@@ -183,7 +183,7 @@ const DATA = {
   const pageErrs = errs.length;
   await page.waitForTimeout(1500);
   const pre = await page.evaluate(() => document.getElementById('lp-palms-frame').getAttribute('src'));
-  ok(pre === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'PALMS is loaded in the background before anybody presses it', pre);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pre), 'PALMS is loaded in the background before anybody presses it', pre);
   await page.evaluate(() => { window.__boardLoads = 0; document.getElementById('lp-palms-frame').addEventListener('load', () => window.__boardLoads++); });
   await page.click('#lp-side button[data-view="palms-board"]');
   await page.waitForTimeout(300);
@@ -197,14 +197,14 @@ const DATA = {
   const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
   ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);
   ok(pb.shown && pb.others, 'the Plot Status Map replaces the plot list and the record', pb);
-  ok(pb.src === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'the frame opens the real PALMS board, embedded', pb.src);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pb.src), 'the frame opens the real PALMS board, embedded', pb.src);
   ok(pb.on.join() === 'palms-board' && pb.side, 'the side bar stays, with Plot Status Map lit', pb.on);
   ok(pb.hash === '#view=palms-board', 'the address says which, so a reload comes back to it', pb.hash);
   await page.click('#lp-side button[data-view="palms-stages"]');
   const ps = await page.evaluate(() => ({ st: document.getElementById('lp-palms-frame-st').getAttribute('src'), board: document.getElementById('lp-palms-frame').getAttribute('src'),
     stShown: getComputedStyle(document.getElementById('lp-palms-frame-st')).display !== 'none', boardShown: getComputedStyle(document.getElementById('lp-palms-frame')).display !== 'none' }));
-  ok(ps.st === '../nursery_ops/nursery_ops_palms_stages.html?embed=1' && ps.stShown && !ps.boardShown, 'PALMS Settings opens the stage list in a frame of its own', ps);
-  ok(ps.board === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'the board frame is left as it was', ps.board);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_stages\.html\?embed=1&t=\d+$/.test(ps.st) && ps.stShown && !ps.boardShown, 'PALMS Settings opens the stage list in a frame of its own', ps);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(ps.board), 'the board frame is left as it was', ps.board);
   await page.click('#lp-side button[data-view="plots"]');
   await page.click('#lp-side button[data-view="palms-board"]');
   await page.waitForTimeout(400);
