@@ -13522,27 +13522,30 @@ function _tfMonthName(ym) {
 const _tfPd = d => (window.MJMPalms ? MJMPalms.prettyD(d) : d);
 const _tfOrd = n => n + ([, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 
+/* The card is ONE line, the office's own drawing: "Transplanting Date —
+   from [26] th to [25] th" ("我不要上面的 我要下面的版本"). The days are
+   the ones the month on screen uses; a month with dates of its own says so
+   in a small line under it, with a × to send it back to every month. */
+function _tfDaysOf(ym) {
+  const w = ym ? tfWindow(tfRule, ym) : null;
+  return w ? { f: Number(w.from.slice(8)), t: Number(w.to.slice(8)) } : { f: tfRule.fromDay, t: tfRule.toDay };
+}
 function renderTfSetting() {
   const box = document.getElementById('tf-set-body');
   if (!box) return;
   const corner = document.getElementById('tf-set-corner');
   const ym = _tfYm();
-  const w = ym ? tfWindow(tfRule, ym) : null;
-  const own = Object.keys(tfRule.months).sort();
+  const d = _tfDaysOf(ym);
+  const own = ym && tfRule.months[ym];
+  const num = (id, v) => tfEditing
+    ? `<input type="number" min="1" max="31" id="${id}" class="tf-day" value="${v}">`
+    : `<b class="tf-day-v" id="${id}-v">${v}</b>`;
   box.innerHTML =
-    (w ? `<div class="tf-row"><span class="tf-lab">${esc(_tfMonthName(ym))}</span>
-         <b id="tf-cur">from ${esc(_tfPd(w.from))} to ${esc(_tfPd(w.to))}</b></div>` : '')
-    + `<div class="tf-row"><span class="tf-lab">Every month</span>
-         <span id="tf-all">from the ${_tfOrd(tfRule.fromDay)} of last month to the ${_tfOrd(tfRule.toDay)} of this month</span></div>`
-    + own.map(m => `<div class="tf-row" data-tf-month="${esc(m)}"><span class="tf-lab">${esc(_tfMonthName(m))} only</span>
-        <span>from ${esc(_tfPd(tfRule.months[m].from))} to ${esc(_tfPd(tfRule.months[m].to))}</span>${tfEditing || !maySetting() ? ''
-          : ` <button type="button" class="tf-x" title="${esc(_tfMonthName(m))} goes back to every month" onclick="tfDropMonth('${esc(m)}')">×</button>`}</div>`).join('')
-    + (tfEditing && w
-      ? `<div class="tf-edit">
-           <label>From<input type="date" id="tf-from" value="${esc(w.from)}"></label>
-           <label>To<input type="date" id="tf-to" value="${esc(w.to)}"></label>
-         </div>
-         <div class="lst-foot">
+    `<div class="tf-line">from ${num('tf-from-day', d.f)} th <span class="tf-to">to</span> ${num('tf-to-day', d.t)} th</div>`
+    + (own ? `<div class="tf-own">${esc(_tfMonthName(ym))} only: ${esc(_tfPd(own.from))} to ${esc(_tfPd(own.to))}${tfEditing || !maySetting() ? ''
+        : ` <button type="button" class="tf-x" title="${esc(_tfMonthName(ym))} goes back to every month" onclick="tfDropMonth('${esc(ym)}')">×</button>`}</div>` : '')
+    + (tfEditing
+      ? `<div class="lst-foot">
            <button class="btn" onclick="tfCancel()">Cancel</button>
            <button class="btn btn-primary" id="tf-save-btn" onclick="tfAsk()">Save</button>
          </div>`
@@ -13553,14 +13556,13 @@ function renderTfSetting() {
 function tfEdit() { if (!maySetting()) return; tfEditing = true; renderTfSetting(); }
 function tfCancel() { tfEditing = false; renderTfSetting(); }
 
-/* EVERY SAVE ASKS: every month (the two DAYS become the rule for all), or
-   only the month on screen (these two dates, that month alone). */
+/* EVERY SAVE ASKS: every month (the two days become the rule), or only the
+   month on screen (the two days, made into that month dates). */
 function tfAsk() {
   if (!maySetting()) return;
-  const f = (document.getElementById('tf-from') || {}).value || '';
-  const t = (document.getElementById('tf-to') || {}).value || '';
-  if (!_tfIso(f) || !_tfIso(t)) { alert('Pick both dates.'); return; }
-  if (f > t) { alert('From is after To.'); return; }
+  const fd = _tfDay((document.getElementById('tf-from-day') || {}).value);
+  const td = _tfDay((document.getElementById('tf-to-day') || {}).value);
+  if (!fd || !td) { alert('Key both days, 1 to 31.'); return; }
   const ym = _tfYm();
   let el = document.getElementById('tf-ask');
   if (!el) {
@@ -13568,14 +13570,13 @@ function tfAsk() {
     el.id = 'tf-ask'; el.className = 'modal-overlay';
     document.body.appendChild(el);
   }
-  const fd = Number(f.slice(8)), td = Number(t.slice(8));
   el.innerHTML = `<div class="modal" style="max-width:460px;padding:20px;">
-      <div class="set-h" style="margin-bottom:10px;">From ${esc(_tfPd(f))} to ${esc(_tfPd(t))}</div>
-      <div style="font-size:13px;color:#475569;margin-bottom:16px;">Every month (from the ${_tfOrd(fd)} of last month to the ${_tfOrd(td)} of this month), or only ${esc(_tfMonthName(ym))}?</div>
+      <div class="set-h" style="margin-bottom:10px;">From the ${_tfOrd(fd)} to the ${_tfOrd(td)}</div>
+      <div style="font-size:13px;color:#475569;margin-bottom:16px;">Every month, or only ${esc(_tfMonthName(ym))}?</div>
       <div class="lst-foot" style="flex-wrap:wrap;">
         <button class="btn" onclick="tfAskClose()">Cancel</button>
-        <button class="btn" id="tf-only-month" onclick="tfSave('${esc(f)}','${esc(t)}','${esc(ym)}')">Only ${esc(_tfMonthName(ym))}</button>
-        <button class="btn btn-primary" id="tf-all-months" onclick="tfSave('${esc(f)}','${esc(t)}','')">Every month</button>
+        <button class="btn" id="tf-only-month" onclick="tfSave(${fd},${td},'${esc(ym)}')">Only ${esc(_tfMonthName(ym))}</button>
+        <button class="btn btn-primary" id="tf-all-months" onclick="tfSave(${fd},${td},'')">Every month</button>
       </div></div>`;
   el.classList.add('open');
 }
@@ -13594,11 +13595,11 @@ async function tfWrite(rule) {
 }
 /* Every month: the two DAYS become the rule, and a month that has its own
    dates keeps them (they were set on purpose). Only this month: that month. */
-async function tfSave(f, t, ym) {
+async function tfSave(fd, td, ym) {
   if (!maySetting()) return;
   const rule = { fromDay: tfRule.fromDay, toDay: tfRule.toDay, months: Object.assign({}, tfRule.months) };
-  if (ym) rule.months[ym] = { from: f, to: t };
-  else { rule.fromDay = Number(f.slice(8)); rule.toDay = Number(t.slice(8)); }
+  if (ym) rule.months[ym] = tfWindow({ fromDay: fd, toDay: td, months: {} }, ym);
+  else { rule.fromDay = fd; rule.toDay = td; }
   if (await tfWrite(rule)) { tfAskClose(); tfEditing = false; renderTfSetting(); }
 }
 async function tfDropMonth(ym) {
