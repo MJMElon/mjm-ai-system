@@ -1305,9 +1305,13 @@
     // ── Side bar: Plots & cycles, or the Transplant record by year ──
     let VIEW = 'plots';
     let REC_YEAR = '';
+    /* A stamp per page load, so the framed PALMS pages are fetched afresh
+       and never served out of the browser cache: a frame keeps its own copy
+       through a hard reload of the page around it. */
+    const LP_LOAD = Date.now();
     const PALMS_PAGES = {
-        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1',  title: 'PALMS', sub: 'every plot and the stage it is on.' },
-        'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1', title: 'Settings',  sub: 'the stages a plot moves through.' },
+        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'PALMS', sub: 'every plot and the stage it is on.' },
+        'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
     function setView(v, quiet) {
         VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
