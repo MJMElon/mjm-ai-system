@@ -226,6 +226,15 @@ const LOG = [
   });
   check('two rounds read as ONE list numbered 5 down to 1, no button', one, { nums: ['5', '4', '3', '2', '1'], tables: 1, button: false });
 
+  /* ── A LONG STAGE NAME stays in its own cell ── over "Meracun secara selingan" */
+  check('a long stage name does not run over the Start date', await page.evaluate(() => {
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    LOGS = { P1: [{ uid: 'm', no: 1, actN: A('meracun'), start: '2026-08-07', end: '2026-08-10', ideal: 2, by: 'Handan' }] };
+    PV_EDIT = null; drawPvRound();
+    const td = document.querySelector('#pv-round .pv-st-name');
+    return td.scrollWidth <= td.clientWidth;
+  }), true);
+
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
 
