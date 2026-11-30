@@ -2643,7 +2643,8 @@ async function loadCullIncentiveForPayroll(ym) {
      before the rule did would name the built-in list. */
   const rl = CI.loadRule(_supabase, ym).then(r => { st.ruleReady = !!(r && r.ready); },
                                         () => { st.ruleReady = false; });
-  await Promise.all([ledger, palms, ov, ck, rl]);
+  const fl = CI.loadFlowRule ? CI.loadFlowRule(_supabase) : null;
+  await Promise.all([ledger, palms, ov, ck, rl, fl]);
   _cullCache[ym] = st;
   _cullLoading[ym] = false;
   renderPayroll();
@@ -13328,6 +13329,7 @@ async function loadSettingLists() {
   {
     const tf = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === TF_KEY);
     tfRule = tfParse(tf && tf.txt_value);
+    if (window.MJMCullIncentive && MJMCullIncentive.setFlowRule) MJMCullIncentive.setFlowRule(tfRule);
   }
   jobScopes = {};
   ((cfgRes && cfgRes.data) || []).forEach(r => {
@@ -13591,6 +13593,7 @@ async function tfWrite(rule) {
     return false;
   }
   tfRule = rule;
+  if (window.MJMCullIncentive && MJMCullIncentive.setFlowRule) MJMCullIncentive.setFlowRule(rule);
   return true;
 }
 /* Every month: the two DAYS become the rule, and a month that has its own

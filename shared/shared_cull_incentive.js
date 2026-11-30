@@ -173,10 +173,57 @@
      days, override, counts (it qualifies or was counted by hand), check (the
      record, when it carries a tick), and `paid` — counted AND checked. A
      checked row reads the dates and days it was agreed on. */
+  /* WHICH DAYS ARE "THIS MONTH". The office: Culling Monitoring follows the
+     same transplanted plots as the Transplanting sheet, so it asks the same
+     window -- from the 26th of the month before to the 25th of this one,
+     or whatever Work Maintenance -> Settings -> Transplanting Date says
+     (nops_maint_config transplant_flow_from). SHARED RULE: tfParse and
+     tfWindow in nursery_ops/plot_maintenance_script.js and in FC-Portal
+     transplantData.js are the other copies; change one, change the others. */
+  const FLOW_KEY = 'transplant_flow_from';
+  const _fIso = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  const _fDay = n => { n = Math.floor(Number(n)); return n >= 1 && n <= 31 ? n : null; };
+  function flowParse(v) {
+    let o = v;
+    if (typeof v === 'string') { try { o = v ? JSON.parse(v) : null; } catch (_) { o = null; } }
+    const out = { fromDay: 26, toDay: 25, months: {} };
+    if (o && _fDay(o.fromDay)) out.fromDay = _fDay(o.fromDay);
+    if (o && _fDay(o.toDay)) out.toDay = _fDay(o.toDay);
+    if (o && o.months && typeof o.months === 'object') {
+      Object.keys(o.months).forEach(m => {
+        const w = o.months[m];
+        if (/^\d{4}-\d{2}$/.test(m) && w && _fIso(w.from) && _fIso(w.to) && w.from <= w.to) out.months[m] = { from: w.from, to: w.to };
+      });
+    }
+    return out;
+  }
+  const _fOn = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-'
+    + String(Math.min(d, new Date(y, m, 0).getDate())).padStart(2, '0');
+  function flowWindow(rule, ym) {
+    rule = rule || flowParse(null);
+    if (rule.months && rule.months[ym]) return rule.months[ym];
+    const [y, m] = ym.split('-').map(Number);
+    const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    return { from: _fOn(py, pm, rule.fromDay), to: _fOn(y, m, rule.toDay) };
+  }
+  let _flowRule = flowParse(null);
+  function setFlowRule(r) { _flowRule = flowParse(r); }
+  /* A read that fails keeps the rule in hand (the 26th to the 25th). */
+  async function loadFlowRule(supa) {
+    if (!supa) return _flowRule;
+    try {
+      const res = await supa.from('nops_maint_config').select('key, txt_value').eq('key', FLOW_KEY);
+      const row = res && !res.error && (res.data || [])[0];
+      if (row) _flowRule = flowParse(row.txt_value);
+    } catch (_) {}
+    return _flowRule;
+  }
+
   function plots(o) {
     const ym = o.ym, monthEnd = ym + '-31';
+    const win = o.window || flowWindow(_flowRule, ym);
     const rows = Object.values(o.transplanted || {})
-      .map(p => ({ plot: p.plot, dates: [...new Set(p.dates.filter(d => d.slice(0, 7) === ym))].sort(),
+      .map(p => ({ plot: p.plot, dates: [...new Set(p.dates.filter(d => d >= win.from && d <= win.to))].sort(),
                    section: sectionOfPlot(p.plot) }))
       .filter(p => p.dates.length && !isReplant(p.plot))
       .map(p => Object.assign(p, runOf(o.palms, p.plot, monthEnd)));
@@ -392,6 +439,7 @@
     get TARGET_DAYS() { return _target(); },
     indexTransplanted, runOf, plots, whoEarns, loadOverrides, loadChecks,
     loadRule, ruleSource, ruleError, resolveName,
+    flowParse, flowWindow, setFlowRule, loadFlowRule, flowRule: () => _flowRule,
     ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates
   };
 })(typeof window !== 'undefined' ? window : globalThis);
