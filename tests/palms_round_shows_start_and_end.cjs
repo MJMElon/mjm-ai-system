@@ -180,6 +180,8 @@ const LOG = [
       tr.querySelector('.pv-row-btn:not(.pv-row-del)') && tr.querySelector('.pv-row-del'));
     // edit: the form is filled with the row
     pvEditRow('P1', 'r1');
+    const inPlace = [!!document.querySelector('#pv-round tr.pv-inline #pv-add-act'),
+      document.querySelectorAll('#pv-round .pv-add').length, document.querySelectorAll('#pv-add-act').length];
     const filled = [document.getElementById('pv-add-act').value === String(A('membesar')),
       document.getElementById('pv-add-start').value, document.getElementById('pv-add-end').value,
       document.getElementById('pv-add-save').textContent];
@@ -201,11 +203,12 @@ const LOG = [
     const gated = window.__del.length;
     CAN_UPDATE = true;
     MJMPalms.loadLogs = loadLogs_;
-    return { viewRows, viewBtns, editRows, perRow, filled, updOut, cancelled, del, gated };
+    return { viewRows, viewBtns, editRows, perRow, filled, inPlace, updOut, cancelled, del, gated };
   });
   check('outside Edit a spell of two parts is one row, with no row buttons', [ch.viewRows, ch.viewBtns], [2, 0]);
   check('in Edit every log entry is its own row, each with edit and delete', [ch.editRows, ch.perRow], [3, true]);
   check('edit fills the form with that row', ch.filled, [true, '2026-08-28', '2026-09-10', 'Save change']);
+  check('the row being changed IS the form, in place, with no second form at the foot', ch.inPlace, [true, 0, 1]);
   check('Save change UPDATES that entry by its client_uid, inserting nothing',
     ch.updOut, ['2026-08-28', '2026-09-09', true, '["client_uid","r1"]', 0]);
   check('delete asks first, and a cancel deletes nothing', ch.cancelled, 0);
