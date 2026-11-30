@@ -203,6 +203,8 @@
   .pv-add-f select, .pv-add-f input { border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; color:#1e293b; min-width:150px; }
   .pv-add-msg { font-size:11px; font-weight:700; color:#94a3b8; margin-top:8px; }
   .pv-add-msg.err { color:#e11d48; }
+  .pv-ongoing { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#475569; margin-top:4px; }
+  .pv-add-f input[type=checkbox] { min-width:0; width:16px; height:16px; padding:0; }
   .pv-st td.pv-row-act { white-space:nowrap; text-align:right; }
   .pv-row-btn { border:1px solid #cbd5e1; background:#fff; border-radius:6px; width:26px; height:26px; margin-left:4px; font-size:12px; font-weight:900; color:#475569; cursor:pointer; }
   .pv-row-btn:hover { background:#f1f5f9; }
@@ -764,9 +766,14 @@ function pvEditHtml(key) {
     '<div class="pv-add-f">' +
       '<label>Stage<select id="pv-add-act">' + opts + '</select></label>' +
       '<label>Start<input type="date" id="pv-add-start" value="' + esc(row && row.start ? row.start : '') + '"></label>' +
-      '<label>End<input type="date" id="pv-add-end" value="' + esc(row && row.end ? row.end : '') + '"></label>' +
+      '<label>End<input type="date" id="pv-add-end" value="' + esc(row && row.end ? row.end : '') + '"' +
+        (row && !row.end ? ' disabled' : '') + '>' +
+        /* "end date也可以要是on going": a date box cannot easily be emptied, so
+           On going is a tick of its own. Ticked, the End is not sent. */
+        '<span class="pv-ongoing"><input type="checkbox" id="pv-add-running"' + (row && !row.end ? ' checked' : '') +
+        ' onchange="pvRunningToggle()"> On going</span></label>' +
     '</div>' +
-    '<div class="pv-add-msg" id="pv-add-msg">Leave End empty for a stage still running.</div>' +
+    '<div class="pv-add-msg" id="pv-add-msg">Tick On going for a stage still running.</div>' +
     '<div class="pv-edit-bar">' +
       '<button type="button" class="pv-edit-btn" onclick="' + (row ? 'pvEditRowCancel()' : 'pvEditClose()') + '">' + (row ? 'Back' : 'Done') + '</button>' +
       '<button type="button" class="pv-edit-btn pv-edit-save" id="pv-add-save" onclick="pvAddRow(\'' + esc(key) + '\')">' + (row ? 'Save change' : 'Save row') + '</button>' +
@@ -775,6 +782,11 @@ function pvEditHtml(key) {
 function pvEditOpen(key) { PV_EDIT = key; PV_ROW = null; drawPvRound(); }
 function pvEditClose() { PV_EDIT = null; PV_ROW = null; drawPvRound(); }
 function pvEditRow(key, uid) { PV_EDIT = key; PV_ROW = uid; drawPvRound(); }
+function pvRunningToggle() {
+  const on = $('pv-add-running').checked, box = $('pv-add-end');
+  box.disabled = on;
+  if (on) box.value = '';
+}
 function pvEditRowCancel() { PV_ROW = null; drawPvRound(); }
 async function pvReloadLogs() {
   LOGS = MJMPalms.withoutReplant(await MJMPalms.loadLogs(_supabase));
@@ -790,7 +802,7 @@ async function pvAddRow(key) {
   if (!CAN_UPDATE) return say('This login may not change a plot.');
   const n = Number($('pv-add-act').value);
   const start = $('pv-add-start').value;
-  const end = $('pv-add-end').value || null;
+  const end = ($('pv-add-running') && $('pv-add-running').checked) ? null : ($('pv-add-end').value || null);
   if (!start) return say('Key the start date.');
   if (end && end < start) return say('End is before Start.');
   const act = MJMPalms.actByN(n);

@@ -212,6 +212,29 @@ const LOG = [
   check('delete removes that entry by its client_uid', ch.del, [1, '["client_uid","r2"]']);
   check('a login that may not change a plot cannot delete', ch.gated, 0);
 
+  /* ── ON GOING ── "end date也可以要是on going" */
+  const og = await page.evaluate(async () => {
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    LOGS = { P1: [{ uid: 'g1', no: 1, actN: A('membesar'), start: '2026-11-01', end: '2026-11-01', ideal: 270, by: 'x' },
+                  { uid: 'g2', no: 2, actN: A('lining'), start: '2026-10-01', end: null, ideal: 2, by: 'x' }] };
+    const loadLogs_ = MJMPalms.loadLogs; MJMPalms.loadLogs = async () => LOGS;
+    pvEditRow('P1', 'g2');
+    const runRow = [document.getElementById('pv-add-running') && document.getElementById('pv-add-running').checked,
+                    document.getElementById('pv-add-end').disabled];
+    pvEditRow('P1', 'g1');
+    const tick = document.getElementById('pv-add-running');
+    const before = tick && tick.checked;
+    tick.checked = true; tick.dispatchEvent(new Event('change'));
+    window.__upd = [];
+    await pvAddRow('P1');
+    MJMPalms.loadLogs = loadLogs_;
+    const u = window.__upd[0] || {};
+    return { runRow, before, sentEnd: 'end_date' in u ? u.end_date : 'none' };
+  });
+  check('a running row opens with On going ticked and the End shut', og.runRow, [true, true]);
+  check('a closed row opens with On going unticked', og.before, false);
+  check('ticking On going saves the row with no End', og.sentEnd, null);
+
   /* ── ONE LIST 1 TO N ── "不用分round 直接show完1-100" */
   const one = await page.evaluate(() => {
     const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
