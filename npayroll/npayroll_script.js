@@ -2743,7 +2743,8 @@ async function loadCullChecks() {
      SCREEN is what has to say which rule it is on. */
   const [ov, ck] = await Promise.all([MJMCullIncentive.loadOverrides(_supabase, monthValue()),
                                       MJMCullIncentive.loadChecks(_supabase, monthValue()),
-                                      MJMCullIncentive.loadRule(_supabase, monthValue())]);
+                                      MJMCullIncentive.loadRule(_supabase, monthValue()),
+                                      MJMCullIncentive.loadFlowRule && MJMCullIncentive.loadFlowRule(_supabase)]);
   cullOverrides = ov.rows;
   cullChecks = ck.rows;
   cullChecksReady = ck.ready;
