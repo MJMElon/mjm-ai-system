@@ -38,6 +38,7 @@ const LOG = [
     const q = (rows) => {
       const p = new Proxy({}, { get(_, k) {
         if (k === 'then') return (a, b) => Promise.resolve({ data: rows, error: null }).then(a, b);
+        if (k === 'insert') return (r) => { (window.__ins = window.__ins || []).push(r); return p; };
         if (k === 'range' || k === 'maybeSingle' || k === 'single')
           return () => Promise.resolve({ data: k === 'range' ? rows : null, error: null });
         return () => p;
@@ -125,6 +126,42 @@ const LOG = [
   const u17 = await panel(round.concat([['membesar', '2026-09-03', null, 4]]));
   check('U17: a stage started before the round closed is IN that round, running',
     u17.stages.includes('Membesar*') && u17.stages.includes('Pengambilan'), true);
+
+  /* ── EDIT: ADD A ROW ── "加一个edit button 我要可以加row" */
+  const ed = await page.evaluate(async () => {
+    CAN_UPDATE = false; drawPvRound();
+    const noBtn = !document.querySelector('#pv-round .pv-edit-btn');
+    CAN_UPDATE = true; drawPvRound();
+    const btn = [...document.querySelectorAll('#pv-round .pv-edit-btn')].find((b) => b.textContent === 'Edit');
+    if (!btn) return { noBtn, edit: false };
+    btn.click();
+    const form = !!document.getElementById('pv-add-act');
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    document.getElementById('pv-add-act').value = String(A('membesar'));
+    document.getElementById('pv-add-save').click();
+    await new Promise((r) => setTimeout(r, 50));
+    const refused = document.getElementById('pv-add-msg').textContent;
+    document.getElementById('pv-add-start').value = '2026-09-28';
+    window.__ins = [];
+    await pvAddRow('P1');
+    const row = (window.__ins[0] || [])[0] || null;
+    return { noBtn, edit: true, form, refused, row: row && [row.plot_name, row.act_n === A('membesar'), row.start_date, row.end_date, row.recorded_by != null] };
+  });
+  check('no Edit for a login that may not change a plot', ed.noBtn, true);
+  check('Edit opens an add-row form', ed.edit && ed.form, true);
+  check('a row with no start is refused, by name', ed.refused, 'Key the start date.');
+  check('Save row writes one plot log entry: plot, stage, start, open end, who',
+    ed.row, ['P1', true, '2026-09-28', null, true]);
+  check('a row added later but dated inside the round is placed by its date',
+    await page.evaluate(() => {
+      const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+      const R = (act, st, en, k) => ({ uid: 'r' + k, no: k, actN: A(act), start: st, end: en, ideal: 2, by: 'x' });
+      LOGS = { P1: [R('saringan', '2026-08-11', '2026-08-28', 0), R('transplanting', '2026-08-12', '2026-08-28', 1),
+                    R('lining', '2026-09-01', '2026-09-03', 2), R('pengambilan', '2026-09-01', '2026-09-27', 3),
+                    { uid: 'z', no: 99, actN: A('membesar'), start: '2026-08-29', end: '2026-08-31', ideal: 270, by: 'x' }] };
+      drawPvRound();
+      return [...document.querySelectorAll('#pv-round tbody tr .pv-st-name')].some((td) => /^Membesar/.test(td.textContent));
+    }), true);
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
 
