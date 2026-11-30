@@ -39,6 +39,9 @@ const LOG = [
       const p = new Proxy({}, { get(_, k) {
         if (k === 'then') return (a, b) => Promise.resolve({ data: rows, error: null }).then(a, b);
         if (k === 'insert') return (r) => { (window.__ins = window.__ins || []).push(r); return p; };
+        if (k === 'update') return (r) => { (window.__upd = window.__upd || []).push(r); return p; };
+        if (k === 'delete') return () => { (window.__del = window.__del || []).push(true); return p; };
+        if (k === 'eq') return (c, v) => { (window.__eq = window.__eq || []).push([c, v]); return p; };
         if (k === 'range' || k === 'maybeSingle' || k === 'single')
           return () => Promise.resolve({ data: k === 'range' ? rows : null, error: null });
         return () => p;
@@ -162,6 +165,56 @@ const LOG = [
       drawPvRound();
       return [...document.querySelectorAll('#pv-round tbody tr .pv-st-name')].some((td) => /^Membesar/.test(td.textContent));
     }), true);
+  /* ── EDIT AND DELETE A ROW ── "可以改和删" */
+  const ch = await page.evaluate(async () => {
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    const R = (act, st, en, k) => ({ uid: 'r' + k, no: k, actN: A(act), start: st, end: en, ideal: 2, by: 'x' });
+    // Two Membesar parts back to back: one row as a spell, two while editing.
+    LOGS = { P1: [R('saringan', '2026-08-11', '2026-08-28', 0), R('membesar', '2026-08-28', '2026-09-10', 1),
+                  R('membesar', '2026-09-10', null, 2)] };
+    const loadLogs_ = MJMPalms.loadLogs;
+    MJMPalms.loadLogs = async () => LOGS;      // the reload hands back what is there
+    PV_EDIT = null; PV_ROW = null; drawPvRound();
+    const viewRows = document.querySelectorAll('#pv-round tbody tr').length;
+    const viewBtns = document.querySelectorAll('#pv-round .pv-row-btn').length;
+    pvEditOpen('P1');
+    const editRows = document.querySelectorAll('#pv-round tbody tr').length;
+    const perRow = [...document.querySelectorAll('#pv-round tbody tr')].every((tr) =>
+      tr.querySelector('.pv-row-btn:not(.pv-row-del)') && tr.querySelector('.pv-row-del'));
+    // edit: the form is filled with the row
+    pvEditRow('P1', 'r1');
+    const filled = [document.getElementById('pv-add-act').value === String(A('membesar')),
+      document.getElementById('pv-add-start').value, document.getElementById('pv-add-end').value,
+      document.getElementById('pv-add-save').textContent];
+    document.getElementById('pv-add-end').value = '2026-09-09';
+    window.__upd = []; window.__eq = []; window.__ins = [];
+    await pvAddRow('P1');
+    const upd = window.__upd[0] || null;
+    const updOut = upd && [upd.start_date, upd.end_date, upd.act_n === A('membesar'), JSON.stringify(window.__eq.slice(-1)[0]), window.__ins.length];
+    // delete asks first; cancelled deletes nothing
+    window.__del = []; window.__eq = [];
+    window.confirm = () => false;
+    await pvDeleteRow('P1', 'r2');
+    const cancelled = window.__del.length;
+    window.confirm = () => true;
+    await pvDeleteRow('P1', 'r2');
+    const del = [window.__del.length, JSON.stringify(window.__eq.slice(-1)[0])];
+    CAN_UPDATE = false; window.__del = [];
+    await pvDeleteRow('P1', 'r2');
+    const gated = window.__del.length;
+    CAN_UPDATE = true;
+    MJMPalms.loadLogs = loadLogs_;
+    return { viewRows, viewBtns, editRows, perRow, filled, updOut, cancelled, del, gated };
+  });
+  check('outside Edit a spell of two parts is one row, with no row buttons', [ch.viewRows, ch.viewBtns], [2, 0]);
+  check('in Edit every log entry is its own row, each with edit and delete', [ch.editRows, ch.perRow], [3, true]);
+  check('edit fills the form with that row', ch.filled, [true, '2026-08-28', '2026-09-10', 'Save change']);
+  check('Save change UPDATES that entry by its client_uid, inserting nothing',
+    ch.updOut, ['2026-08-28', '2026-09-09', true, '["client_uid","r1"]', 0]);
+  check('delete asks first, and a cancel deletes nothing', ch.cancelled, 0);
+  check('delete removes that entry by its client_uid', ch.del, [1, '["client_uid","r2"]']);
+  check('a login that may not change a plot cannot delete', ch.gated, 0);
+
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
 
