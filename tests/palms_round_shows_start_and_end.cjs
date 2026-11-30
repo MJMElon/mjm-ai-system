@@ -97,6 +97,34 @@ const LOG = [
     rows && rows.body[1].slice(2, 6), ['01 Sep 2026', '03 Sep 2026', '2d', '2d']);
   check('a stage still running says so in the End column, and counts its days so far',
     rows && [rows.body[0][2], rows.body[0][3], /d so far$/.test(rows.body[0][4])], ['03 Sep 2026', 'running', true]);
+
+  /* ── THE ROUND THE PLOT IS IN, never the one it finished ───────────────
+     The office: "根本就不对" over U6, then "里面外面不一样" over U17. The
+     board line said Membesar running; the panel showed only the closed
+     round. U6: Membesar keyed AFTER Pengambilan closed is the next round.
+     U17: Membesar started before Pengambilan closed is in that round. */
+  const panel = (rows) => page.evaluate((rows) => {
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    const r = rows.map(([act, s, e, k]) => ({ client_uid: 'x' + k, plot_name: 'P1', act_n: A(act),
+      start_date: s, end_date: e, ideal_days: null, recorded_by: 'Handan', seq_no: k }));
+    LOGS = MJMPalms.logsFromRows(r);
+    pvUnits = () => [{ key: 'P1', label: 'P1', plot: 'P1' }];
+    PV_PLOT = 'P1';
+    drawPvRound();
+    return {
+      stages: [...document.querySelectorAll('#pv-round tbody tr')].map((tr) => tr.querySelector('.pv-st-name').firstChild.textContent.trim() + (tr.classList.contains('now') ? '*' : '')),
+      head: document.querySelector('#pv-round .pv-round-h').textContent,
+    };
+  }, rows);
+  const round = [['saringan', '2026-08-11', '2026-08-28', 0], ['transplanting', '2026-08-12', '2026-08-28', 1],
+                 ['lining', '2026-09-01', '2026-09-03', 2], ['pengambilan', '2026-09-01', '2026-09-27', 3]];
+  const u6 = await panel(round.concat([['membesar', '2026-11-13', null, 4]]));
+  check('U6: a stage opened after the round closed is the round on screen, running',
+    u6.stages, ['Membesar*']);
+  check('…and the last complete round is still named above it', /last complete round/.test(u6.head), true);
+  const u17 = await panel(round.concat([['membesar', '2026-09-03', null, 4]]));
+  check('U17: a stage started before the round closed is IN that round, running',
+    u17.stages.includes('Membesar*') && u17.stages.includes('Pengambilan'), true);
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
 
