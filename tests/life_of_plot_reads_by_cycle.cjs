@@ -388,6 +388,19 @@ const DATA = {
   ok(e8.length === 0, 'no page errors', e8);
   await p8.close();
 
+  console.log('8b. a 3rd culling with no drone count does not complete the cycle');
+  const e8b = [];
+  const p8b = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8b.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8b.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8b.waitForTimeout(600);
+  const tag8b = await p8b.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8b === 'On going', 'B11 cycle 1 with 229 not flown reads On going, not Completed (the office: "3rd 没有drone count的话不算complete")', tag8b);
+  ok(e8b.length === 0, 'no page errors', e8b);
+  await p8b.close();
+
   console.log('9. Settings: the estimates, the map stages and the plans are the office own');
   const e9 = [];
   const SETV = { est2: 5, est3: 10, soonMonth: 8, colMonths: 8, colPct: 80, trMonths: 11, stages: { soon: { label: 'Ready soon', color: '#ff0000' } } };

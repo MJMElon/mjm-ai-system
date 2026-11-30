@@ -975,9 +975,12 @@
     }
     /* Completed is what the card SHOWS: every batch of the cycle with its 3rd
        culling open on the card. A Tab 6 row saved before any sale is not a
-       culling (255 on N1 read Completed over Est. Feb 2027). */
+       culling (255 on N1 read Completed over Est. Feb 2027). And the 3rd
+       culling has to carry its DRONE COUNT (MapQty:): until the plot is
+       flown the culled figure is not known, so the cycle is still On going
+       (the office: "3rd 没有drone count的话不算complete"). */
     function lpCycleDone(c, p) {
-        return !!c.end && c.batches.every(b => !b.tAdj || lpC3On(b, p));
+        return !!c.end && c.batches.every(b => !b.tAdj || (lpC3On(b, p) && b.c3Map != null));
     }
     function cycleHtml(c, p) {
         const bs = c.batches;
