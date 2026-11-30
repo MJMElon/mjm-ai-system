@@ -122,13 +122,10 @@ const LOG = [
   }, rows);
   const round = [['saringan', '2026-08-11', '2026-08-28', 0], ['transplanting', '2026-08-12', '2026-08-28', 1],
                  ['lining', '2026-09-01', '2026-09-03', 2], ['pengambilan', '2026-09-01', '2026-09-27', 3]];
-  const u6 = await panel(round.concat([['membesar', '2026-11-13', null, 4]]));
-  check('U6: a stage opened after the round closed is the round on screen, running',
-    u6.stages, ['Membesar*']);
-  check('…and the last complete round is still named above it', /last complete round/.test(u6.head), true);
-  const u17 = await panel(round.concat([['membesar', '2026-09-03', null, 4]]));
-  check('U17: a stage started before the round closed is IN that round, running',
-    u17.stages.includes('Membesar*') && u17.stages.includes('Pengambilan'), true);
+  const all = await panel(round.concat([['membesar', '2026-11-13', null, 4]]));
+  check('every stage of the plot in one list, newest first — no rounds',
+    all.stages, ['Membesar*', 'Pengambilan', 'Lining', 'Transplanting', 'Saringan Anak Bibit']);
+  check('…headed Stages, not This round', /^Stages/.test(all.head), true);
 
   /* ── EDIT: ADD A ROW ── "加一个edit button 我要可以加row" */
   const ed = await page.evaluate(async () => {
@@ -215,24 +212,19 @@ const LOG = [
   check('delete removes that entry by its client_uid', ch.del, [1, '["client_uid","r2"]']);
   check('a login that may not change a plot cannot delete', ch.gated, 0);
 
-  /* ── EARLIER ROUNDS ── "之前的看不到" */
-  const er = await page.evaluate(() => {
+  /* ── ONE LIST 1 TO N ── "不用分round 直接show完1-100" */
+  const one = await page.evaluate(() => {
     const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
     const R = (act, st, en, k) => ({ uid: 'e' + k, no: k, actN: A(act), start: st, end: en, ideal: 2, by: 'x' });
     LOGS = { P1: [R('saringan', '2026-01-05', '2026-01-20', 0), R('pengambilan', '2026-06-01', '2026-08-30', 1),
                   R('saringan', '2026-10-01', '2026-10-21', 2), R('culling', '2026-10-21', '2026-10-23', 3),
                   R('lining', '2026-11-09', null, 4)] };
-    PV_EDIT = null; PV_OLD.clear(); drawPvRound();
-    const names = () => [...document.querySelectorAll('#pv-round tbody tr .pv-st-name')].map((td) => td.firstChild.textContent.trim());
-    const closed = names();
-    const btn = document.querySelector('#pv-round .pv-old-btn');
-    const label = btn && btn.textContent;
-    btn && btn.click();
-    return { closed, label, open: names(), heads: [...document.querySelectorAll('#pv-round .pv-old-r .pv-round-t')].map((x) => x.textContent) };
+    PV_EDIT = null; drawPvRound();
+    return { nums: [...document.querySelectorAll('#pv-round tbody tr')].map((tr) => tr.firstElementChild.textContent.trim()),
+             tables: document.querySelectorAll('#pv-round table.pv-st').length,
+             button: !!document.querySelector('#pv-round .pv-old-btn') };
   });
-  check('the round the plot is in opens alone', er.closed, ['Lining', 'Culling', 'Saringan Anak Bibit']);
-  check('earlier rounds are one press away, counted', er.label, 'Show earlier rounds (1)');
-  check('pressed, the earlier round is under it', [er.open.slice(3), er.heads], [['Pengambilan', 'Saringan Anak Bibit'], ['Round 1']]);
+  check('two rounds read as ONE list numbered 5 down to 1, no button', one, { nums: ['5', '4', '3', '2', '1'], tables: 1, button: false });
 
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
