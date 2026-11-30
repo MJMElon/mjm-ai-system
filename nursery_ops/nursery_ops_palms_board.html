@@ -200,6 +200,8 @@
   .pv-add-f select, .pv-add-f input { border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; color:#1e293b; min-width:150px; }
   .pv-add-msg { font-size:11px; font-weight:700; color:#94a3b8; margin-top:8px; }
   .pv-add-msg.err { color:#e11d48; }
+  .pv-old { margin-top:12px; }
+  .pv-old-r { margin-top:14px; padding-top:10px; border-top:1px dashed #e2e8f0; }
   .pv-st td.pv-row-act { white-space:nowrap; text-align:right; }
   .pv-row-btn { border:1px solid #cbd5e1; background:#fff; border-radius:6px; width:26px; height:26px; margin-left:4px; font-size:12px; font-weight:900; color:#475569; cursor:pointer; }
   .pv-row-btn:hover { background:#f1f5f9; }
@@ -718,7 +720,7 @@ function drawPvRound() {
           : '') +
       '</div>';
 
-    if (!es.length) {
+    if (!es.length && !log.length) {
       return head + '<div class="pv-round-s">Nothing recorded for this plot yet.</div>';
     }
 
@@ -733,7 +735,10 @@ function drawPvRound() {
        number is not shown: it is a code for the kind of job, the name
        beside it already says which, and two numbers in one circle that mean
        different things is a circle nobody can read. */
-    const rows = es.map((e, i) => {
+    const tableOf = (es) => '<div class="pv-st-wrap"><table class="pv-st">' +
+      '<thead><tr><th></th><th class="l">Stage</th><th>Start</th><th>End</th>' +
+      '<th>Days</th><th>Ideal</th><th>Result</th>' + (editing ? '<th></th>' : '') + '</tr></thead>' +
+      '<tbody>' + es.map((e, i) => {
       const act = MJMPalms.actByN(e.actN);
       const ideal = e.ideal == null ? (act && act.days) : e.ideal;
       let days, vs;
@@ -766,12 +771,40 @@ function drawPvRound() {
             '<button type="button" class="pv-row-btn pv-row-del" title="Delete this row" onclick="pvDeleteRow(\'' + esc(u.key) + '\',\'' + esc(e.uid) + '\')">✕</button>'
           : '') + '</td>' : '') +
         '</tr>';
-    }).join('');
-    return head +
-      '<div class="pv-st-wrap"><table class="pv-st">' +
-        '<thead><tr><th></th><th class="l">Stage</th><th>Start</th><th>End</th>' +
-        '<th>Days</th><th>Ideal</th><th>Result</th>' + (editing ? '<th></th>' : '') + '</tr></thead>' +
-        '<tbody>' + rows + '</tbody></table></div>' + pvEditHtml(u.key);
+    }).join('') + '</tbody></table></div>';
+
+    /* EARLIER ROUNDS — "之前的看不到". The table above is the round the plot
+       is IN; every entry not in it is an earlier round, newest first, behind
+       one press so the round being worked is still what opens. A round is
+       cut at Saringan (cyclesOf); what was keyed before the first Saringan
+       is shown as one group of its own rather than dropped. */
+    const earlier = log.filter((e) => shown.indexOf(e) < 0);
+    let old = '';
+    if (earlier.length) {
+      const groups = [];
+      const placed = new Set();
+      MJMPalms.cyclesOf(log).forEach((c) => {
+        const en = c.entries.filter((e) => earlier.indexOf(e) >= 0);
+        en.forEach((e) => placed.add(e));
+        if (en.length) groups.push(en);
+      });
+      const loose = earlier.filter((e) => !placed.has(e));
+      if (loose.length) groups.push(loose);
+      groups.forEach((g) => g.sort((x, y) => String(x.start).localeCompare(String(y.start)) || (x.no - y.no)));
+      groups.sort((x, y) => String(x[0].start).localeCompare(String(y[0].start)));
+      const open = PV_OLD.has(u.key);
+      old = '<div class="pv-old">' +
+        '<button type="button" class="pv-edit-btn pv-old-btn" onclick="pvOldToggle(\'' + esc(u.key) + '\')">' +
+          (open ? 'Hide earlier rounds' : 'Show earlier rounds (' + groups.length + ')') + '</button>' +
+        (open ? groups.slice().reverse().map((g, i) => {
+          const gEs = (editing ? g.slice() : MJMPalms.mergeSpells(g)).reverse();
+          const last = g.reduce((m, e) => (e.end && String(e.end) > m ? String(e.end) : m), '');
+          return '<div class="pv-old-r"><div class="pv-round-h"><span class="pv-round-t">Round ' + (groups.length - i) + '</span>' +
+            '<span class="pv-round-s">' + MJMPalms.prettyD(g[0].start) + ' → ' + (last ? MJMPalms.prettyD(last) : 'open') + '</span></div>' +
+            tableOf(gEs) + '</div>';
+        }).join('') : '') + '</div>';
+    }
+    return head + tableOf(es) + old + pvEditHtml(u.key);
   }).join('');
 }
 
@@ -781,6 +814,8 @@ function drawPvRound() {
    so every reader of the log sees it. Offered to a login that may change a
    plot status (CAN_UPDATE), and asked again at the write. */
 let PV_EDIT = null;   // unit key whose edit form is open
+const PV_OLD = new Set();   // unit keys whose earlier rounds are unfolded
+function pvOldToggle(key) { PV_OLD.has(key) ? PV_OLD.delete(key) : PV_OLD.add(key); drawPvRound(); }
 let PV_ROW = null;    // client_uid of the row being changed; null = adding a row
 function pvEditHtml(key) {
   if (!CAN_UPDATE) return '';

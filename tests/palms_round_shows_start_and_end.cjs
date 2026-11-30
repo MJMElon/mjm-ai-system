@@ -215,6 +215,25 @@ const LOG = [
   check('delete removes that entry by its client_uid', ch.del, [1, '["client_uid","r2"]']);
   check('a login that may not change a plot cannot delete', ch.gated, 0);
 
+  /* ── EARLIER ROUNDS ── "之前的看不到" */
+  const er = await page.evaluate(() => {
+    const A = (nm) => MJMPalms.ACTIVITIES.find((a) => a.name.toLowerCase().indexOf(nm) === 0).n;
+    const R = (act, st, en, k) => ({ uid: 'e' + k, no: k, actN: A(act), start: st, end: en, ideal: 2, by: 'x' });
+    LOGS = { P1: [R('saringan', '2026-01-05', '2026-01-20', 0), R('pengambilan', '2026-06-01', '2026-08-30', 1),
+                  R('saringan', '2026-10-01', '2026-10-21', 2), R('culling', '2026-10-21', '2026-10-23', 3),
+                  R('lining', '2026-11-09', null, 4)] };
+    PV_EDIT = null; PV_OLD.clear(); drawPvRound();
+    const names = () => [...document.querySelectorAll('#pv-round tbody tr .pv-st-name')].map((td) => td.firstChild.textContent.trim());
+    const closed = names();
+    const btn = document.querySelector('#pv-round .pv-old-btn');
+    const label = btn && btn.textContent;
+    btn && btn.click();
+    return { closed, label, open: names(), heads: [...document.querySelectorAll('#pv-round .pv-old-r .pv-round-t')].map((x) => x.textContent) };
+  });
+  check('the round the plot is in opens alone', er.closed, ['Lining', 'Culling', 'Saringan Anak Bibit']);
+  check('earlier rounds are one press away, counted', er.label, 'Show earlier rounds (1)');
+  check('pressed, the earlier round is under it', [er.open.slice(3), er.heads], [['Pengambilan', 'Saringan Anak Bibit'], ['Round 1']]);
+
   if (process.env.SHOT) await page.locator('#pv-round').screenshot({ path: process.env.SHOT });
   check('no page errors', errs, []);
 
