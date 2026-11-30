@@ -1,5 +1,5 @@
-/* TRANSPLANTING FLOWS TO THE FC PORTAL FROM — a date on Work Maintenance
-   Settings. The office: "这个部分放去setting 我要直接在里面调整日期 每次调整
+/* TRANSPLANTING FLOWS TO THE FC PORTAL — one window a month on Work
+   Maintenance Settings, from last month to this month. The office: "这个部分放去setting 我要直接在里面调整日期 每次调整
    都要问我是全部月份都改 还是一次而已", and "一次而已" is ONLY THE MONTH ON
    SCREEN. The phone half (FC-Portal transplantData.js, tfFloorFor) reads the
    same nops_maint_config row; its own test holds the rule there.
@@ -137,52 +137,58 @@ const cfgRow = (page) => ev(page, () => {
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
-  console.log('1. nothing keyed reads the old date, and Edit asks before saving');
+  console.log('1. every month is its own window, 26th of last month to the 25th');
   const a = await boot(browser, { nops_maint_config: [] }, 'setting');
   const p = a.page;
   await ev(p, () => { document.getElementById('global-month').value = '2026-11'; renderTfSetting(); });
-  check('the card shows the all-months date, 25 Aug 2026',
-    await ev(p, () => (document.getElementById('tf-all') || {}).textContent), '25 Aug 2026');
-  check('Edit is in the corner', await ev(p, () => !!document.querySelector('#tf-set-corner button')), true);
+  check('November reads from 26 Oct to 25 Nov — never August',
+    await ev(p, () => (document.getElementById('tf-cur') || {}).textContent), 'from 26 Oct 2026 to 25 Nov 2026');
+  check('the every-month line says the two days',
+    await ev(p, () => (document.getElementById('tf-all') || {}).textContent.replace(/\s+/g, ' ').trim()),
+    'from the 26th of last month to the 25th of this month');
+  check('January reaches back into December, February is clamped',
+    await ev(p, () => [tfWindow(tfRule, '2027-01'), tfWindow({ fromDay: 31, toDay: 31, months: {} }, '2027-03')]),
+    [{ from: '2026-12-26', to: '2027-01-25' }, { from: '2027-02-28', to: '2027-03-31' }]);
+
+  console.log('2. only this month');
   await ev(p, () => tfEdit());
-  await ev(p, () => { document.getElementById('tf-date').value = '2026-11-10'; });
+  check('Edit offers From and To, filled with the month window',
+    await ev(p, () => [document.getElementById('tf-from').value, document.getElementById('tf-to').value]),
+    ['2026-10-26', '2026-11-25']);
+  await ev(p, () => { document.getElementById('tf-from').value = '2026-10-28'; });
   await ev(p, () => document.getElementById('tf-save-btn').click());
-  check('Save asks: all months, or only the month on screen',
+  check('Save asks: every month, or only the month on screen',
     await ev(p, () => [!!document.querySelector('#tf-ask.open'),
       (document.getElementById('tf-only-month') || {}).textContent,
       (document.getElementById('tf-all-months') || {}).textContent]),
-    [true, 'Only November 2026', 'All months']);
+    [true, 'Only November 2026', 'Every month']);
   check('nothing is written before an answer', await cfgRow(p), null);
   await ev(p, () => document.getElementById('tf-only-month').click());
   await p.waitForTimeout(100);
-  check('Only November: November alone gets the new date, every other month keeps 25 Aug',
-    await cfgRow(p), { all: '2026-08-25', months: { '2026-11': '2026-11-10' } });
-  check('…and the card lists it as November only',
-    await ev(p, () => !!document.querySelector('#tf-set-body [data-tf-month="2026-11"]')), true);
+  check('Only November: November alone carries its two dates',
+    await cfgRow(p), { fromDay: 26, toDay: 25, months: { '2026-11': { from: '2026-10-28', to: '2026-11-25' } } });
+  check('…and December is still the 26th to the 25th',
+    await ev(p, () => tfWindow(tfRule, '2026-12')), { from: '2026-11-26', to: '2026-12-25' });
 
-  console.log('2. all months');
-  await ev(p, () => tfEdit());
-  await ev(p, () => { document.getElementById('tf-date').value = '2026-09-01'; });
+  console.log('3. every month');
+  await ev(p, () => { document.getElementById('global-month').value = '2026-12'; renderTfSetting(); tfEdit(); });
+  await ev(p, () => { document.getElementById('tf-from').value = '2026-11-21'; document.getElementById('tf-to').value = '2026-12-20'; });
   await ev(p, () => document.getElementById('tf-save-btn').click());
   await ev(p, () => document.getElementById('tf-all-months').click());
   await p.waitForTimeout(100);
-  check('All months moves the all-months date and leaves the month set on purpose',
-    await cfgRow(p), { all: '2026-09-01', months: { '2026-11': '2026-11-10' } });
-  check('the rule: a November row is held to 10 Nov, an October row to 1 Sep',
-    await ev(p, () => [tfFloorFor(tfRule, '2026-11-20'), tfFloorFor(tfRule, '2026-10-05')]),
-    ['2026-11-10', '2026-09-01']);
+  check('Every month makes the DAYS the rule, and November keeps its own dates',
+    await cfgRow(p), { fromDay: 21, toDay: 20, months: { '2026-11': { from: '2026-10-28', to: '2026-11-25' } } });
   await ev(p, () => tfDropMonth('2026-11'));
   await p.waitForTimeout(100);
-  check('the × puts November back on the all-months date',
-    await cfgRow(p), { all: '2026-09-01', months: {} });
+  check('the × puts November back on every month', await cfgRow(p), { fromDay: 21, toDay: 20, months: {} });
   check('no page errors', a.errs.filter(e => !/^ALERT/.test(e)), []);
   await p.close();
 
-  console.log('3. a saved row is read back on load');
+  console.log('4. a saved row is read back; the earlier one-date shape is the default');
   const b = await boot(browser, { nops_maint_config: [{ key: 'transplant_flow_from',
-    txt_value: JSON.stringify({ all: '2026-08-01', months: { '2026-10': '2026-10-15' } }) }] }, 'setting');
-  check('the saved rule is what the page holds',
-    await ev(b.page, () => tfRule), { all: '2026-08-01', months: { '2026-10': '2026-10-15' } });
+    txt_value: JSON.stringify({ all: '2026-08-25', months: { '2026-11': '2026-11-10' } }) }] }, 'setting');
+  check('the old one-date row reads as the 26th to the 25th',
+    await ev(b.page, () => tfRule), { fromDay: 26, toDay: 25, months: {} });
   await b.page.close();
 
   await browser.close();
