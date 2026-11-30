@@ -205,6 +205,8 @@
   .pv-add-msg.err { color:#e11d48; }
   .pv-ongoing { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#475569; margin-top:4px; }
   .pv-add-f input[type=checkbox] { min-width:0; width:16px; height:16px; padding:0; }
+  .pv-st tr.pv-inline td { background:#f8fafc; white-space:normal; vertical-align:top; padding-top:10px; padding-bottom:10px; }
+  .pv-st tr.pv-inline .pv-add-f label { text-align:left; }
   .pv-st td.pv-row-act { white-space:nowrap; text-align:right; }
   .pv-row-btn { border:1px solid #cbd5e1; background:#fff; border-radius:6px; width:26px; height:26px; margin-left:4px; font-size:12px; font-weight:900; color:#475569; cursor:pointer; }
   .pv-row-btn:hover { background:#f1f5f9; }
@@ -725,6 +727,12 @@ function drawPvRound() {
           : v < 0 ? '<span class="pv-ahead">' + (-v) + 'd ahead</span>'
           : 'on time';
       }
+      /* "我edit哪一行我要在那一行直接做edit": the row being changed is its own
+         form, in place, so nobody scrolls to the foot of the list to edit it. */
+      if (editing && PV_ROW && e.uid === PV_ROW) {
+        return '<tr class="pv-inline"><td><span class="pv-step-n">' + (es.length - i) + '</span></td>' +
+          '<td colspan="7">' + pvFormHtml(u.key, e) + '</td></tr>';
+      }
       return '<tr class="' + (e.end ? '' : 'now') + '">' +
         '<td><span class="pv-step-n">' + (es.length - i) + '</span></td>' +
         '<td class="pv-st-name">' + esc(act ? act.name : 'Stage ' + e.actN) +
@@ -757,13 +765,18 @@ function pvEditHtml(key) {
   if (PV_EDIT !== key) {
     return '<div class="pv-edit-bar"><button type="button" class="pv-edit-btn" onclick="pvEditOpen(\'' + esc(key) + '\')">Edit</button></div>';
   }
-  const row = PV_ROW ? (LOGS[key] || []).find((e) => e.uid === PV_ROW) : null;
-  if (PV_ROW && !row) PV_ROW = null;
+  if (PV_ROW && !(LOGS[key] || []).some((e) => e.uid === PV_ROW)) PV_ROW = null;
+  /* While a row is being changed in place the add form is not drawn: two
+     forms on screen would carry the same boxes. */
+  if (PV_ROW) return '';
+  return '<div class="pv-add"><div class="pv-add-t">Add a row</div>' + pvFormHtml(key, null) + '</div>';
+}
+/* The boxes of one row: in place over the row being changed, or at the foot
+   to add one. One builder, so the two cannot drift. */
+function pvFormHtml(key, row) {
   const opts = (MJMPalms.ACTIVITIES || []).map((a) =>
     '<option value="' + a.n + '"' + (row && row.actN === a.n ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('');
-  return '<div class="pv-add">' +
-    '<div class="pv-add-t">' + (row ? 'Change this row' : 'Add a row') + '</div>' +
-    '<div class="pv-add-f">' +
+  return '<div class="pv-add-f">' +
       '<label>Stage<select id="pv-add-act">' + opts + '</select></label>' +
       '<label>Start<input type="date" id="pv-add-start" value="' + esc(row && row.start ? row.start : '') + '"></label>' +
       '<label>End<input type="date" id="pv-add-end" value="' + esc(row && row.end ? row.end : '') + '"' +
@@ -775,9 +788,9 @@ function pvEditHtml(key) {
     '</div>' +
     '<div class="pv-add-msg" id="pv-add-msg">Tick On going for a stage still running.</div>' +
     '<div class="pv-edit-bar">' +
-      '<button type="button" class="pv-edit-btn" onclick="' + (row ? 'pvEditRowCancel()' : 'pvEditClose()') + '">' + (row ? 'Back' : 'Done') + '</button>' +
+      '<button type="button" class="pv-edit-btn" onclick="' + (row ? 'pvEditRowCancel()' : 'pvEditClose()') + '">' + (row ? 'Cancel' : 'Done') + '</button>' +
       '<button type="button" class="pv-edit-btn pv-edit-save" id="pv-add-save" onclick="pvAddRow(\'' + esc(key) + '\')">' + (row ? 'Save change' : 'Save row') + '</button>' +
-    '</div></div>';
+    '</div>';
 }
 function pvEditOpen(key) { PV_EDIT = key; PV_ROW = null; drawPvRound(); }
 function pvEditClose() { PV_EDIT = null; PV_ROW = null; drawPvRound(); }
