@@ -28,7 +28,8 @@ VALUES (1, now())
 ON CONFLICT (id) DO UPDATE SET logs_cleared_at = now();
 
 -- The phones read the stamp through mata_malam_state. This is the body from
--- RUN_ME_mata_malam_staff.sql with logs_cleared_at added and nothing else.
+-- RUN_ME_mata_malam_staff.sql with logs_cleared_at added, and it finds the
+-- person through mata_malam_who only where that function exists.
 CREATE OR REPLACE FUNCTION public.mata_malam_state(p_token UUID, p_from DATE DEFAULT NULL)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -40,7 +41,13 @@ DECLARE
   v_from  DATE := COALESCE(p_from, current_date - 35);
   v_set   public.mata_malam_settings;
 BEGIN
-  w := public.mata_malam_who(p_token);
+  -- mata_malam_who exists only where RUN_ME_mata_malam_staff.sql has been run.
+  -- Asked by name at run time, so this works on a database with or without it.
+  IF to_regprocedure('public.mata_malam_who(uuid)') IS NOT NULL THEN
+    EXECUTE 'SELECT * FROM public.mata_malam_who($1)' INTO w USING p_token;
+  ELSE
+    w := public.worker_from_token(p_token);
+  END IF;
   SELECT * INTO v_set FROM public.mata_malam_settings WHERE id = 1;
 
   RETURN jsonb_build_object(

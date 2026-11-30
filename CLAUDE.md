@@ -9298,9 +9298,19 @@ left in storage) and stamps `mata_malam_settings.logs_cleared_at`, which
 history, so `applyLogsCleared` in the app (2026-11-30a) takes off every record
 made before the stamp on its next sync and moves the tracking start to it, so the
 nights before do not come back as missed. Running the file again clears again.
-**`RUN_ME_mata_malam_staff.sql` does not carry the stamp**; run after the clear
-file, it takes the field off `mata_malam_state`, which costs nothing for phones
-that already synced.
+**THE LIVE DATABASE HAS NEVER HAD `RUN_ME_mata_malam_staff.sql` RUN** (no
+`mata_malam_who`, checked 30 Nov 2026). The first clear file copied the staff
+body, so `mata_malam_state` failed on every sync: the phones kept their old
+history, and a phone coming in from the Worker Portal lost its own location
+(`startSession` writes a session with no `myLocations`, and the sync that
+fills it failed) and showed every location.
+`shared/RUN_ME_mata_malam_sync_again.sql` is the repair, and both files now
+ask `to_regprocedure('public.mata_malam_who(uuid)')` and fall back to
+`worker_from_token`, so they work with or without the staff file. **Before
+copying a function body out of a RUN_ME file, check that file was run.**
+`RUN_ME_mata_malam_staff.sql` does not carry the stamp; run after these, it
+takes the field off `mata_malam_state`, which costs nothing for phones that
+already synced.
 
 **A worker sees only the location the Worker Namelist files them under.**
 `mata_malam_my_locations(w)` (`shared/RUN_ME_mata_malam_own_location.sql`)
