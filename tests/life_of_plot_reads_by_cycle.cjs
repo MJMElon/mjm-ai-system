@@ -398,6 +398,15 @@ const DATA = {
   await p8b.waitForTimeout(600);
   const tag8b = await p8b.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
   ok(tag8b === 'On going', 'B11 cycle 1 with 229 not flown reads On going, not Completed (the office: "3rd 没有drone count的话不算complete")', tag8b);
+  const p8c = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { quantity_change: 0, remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8c.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8c.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8c.waitForTimeout(600);
+  const tag8c = await p8c.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8c === 'Completed', 'a 3rd culling of 0 needs no drone, so the cycle is Completed (the office: "如果是0 也是算complete")', tag8c);
+  await p8c.close();
   ok(e8b.length === 0, 'no page errors', e8b);
   await p8b.close();
 
