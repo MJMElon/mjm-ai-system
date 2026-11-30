@@ -9291,6 +9291,17 @@ minimum); `getPinRangeMeters` / `getMinTrackMeters` in the app read them.
 phone History lists; `getHistoryDays` in the app reads it. 35 is the most
 because `mata_malam_state` hands the phone 35 days of check-ins.
 
+**The history can be cleared**, once, by `shared/RUN_ME_clear_mata_malam_history.sql`:
+it deletes every `mata_malam_logs` row (settings, pins and times untouched, photos
+left in storage) and stamps `mata_malam_settings.logs_cleared_at`, which
+`mata_malam_state` hands to the phones. Each phone keeps its own copy of the
+history, so `applyLogsCleared` in the app (2026-11-30a) takes off every record
+made before the stamp on its next sync and moves the tracking start to it, so the
+nights before do not come back as missed. Running the file again clears again.
+**`RUN_ME_mata_malam_staff.sql` does not carry the stamp**; run after the clear
+file, it takes the field off `mata_malam_state`, which costs nothing for phones
+that already synced.
+
 **A worker sees only the location the Worker Namelist files them under.**
 `mata_malam_my_locations(w)` (`shared/RUN_ME_mata_malam_own_location.sql`)
 answers the worker `section` when it is a row of `operation_nurseries`
