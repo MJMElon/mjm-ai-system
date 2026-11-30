@@ -200,6 +200,11 @@
   .pv-add-f select, .pv-add-f input { border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; color:#1e293b; min-width:150px; }
   .pv-add-msg { font-size:11px; font-weight:700; color:#94a3b8; margin-top:8px; }
   .pv-add-msg.err { color:#e11d48; }
+  .pv-st td.pv-row-act { white-space:nowrap; text-align:right; }
+  .pv-row-btn { border:1px solid #cbd5e1; background:#fff; border-radius:6px; width:26px; height:26px; margin-left:4px; font-size:12px; font-weight:900; color:#475569; cursor:pointer; }
+  .pv-row-btn:hover { background:#f1f5f9; }
+  .pv-row-del { color:#e11d48; border-color:#fecdd3; }
+  .pv-row-del:hover { background:#fff1f2; }
   .pv-running { color:#0f766e; font-weight:900; }
   .pv-over { color:#e11d48; font-weight:900; }
   .pv-ahead { color:#059669; font-weight:900; }
@@ -690,7 +695,14 @@ function drawPvRound() {
     const partial = !cur && (after.length > 0 || log.length > 0);
     /* One stage logged in two parts back to back is ONE row — see
        MJMPalms.mergeSpells. */
-    const es = MJMPalms.mergeSpells(cur ? cur.entries : (after.length ? after : (partial ? log.slice() : []))).reverse();
+    const shown = cur ? cur.entries : (after.length ? after : (partial ? log.slice() : []));
+    /* While EDITING, every row is ONE log entry, never a merged spell: a
+       row stands for the thing a press of edit or delete changes, and a
+       spell made of two entries is two things. */
+    const editing = PV_EDIT === u.key && CAN_UPDATE;
+    const es = (editing
+      ? shown.slice().sort((x, y) => String(x.start).localeCompare(String(y.start)) || (x.no - y.no))
+      : MJMPalms.mergeSpells(shown)).reverse();
     const done = MJMPalms.lastRound(LOGS, u.key);
 
     const head =
@@ -749,12 +761,16 @@ function drawPvRound() {
         '<td class="pv-st-num">' + days + '</td>' +
         '<td class="pv-st-num">' + (ideal == null ? '—' : ideal + 'd') + '</td>' +
         '<td class="pv-st-num">' + vs + '</td>' +
+        (editing ? '<td class="pv-row-act">' + (e.uid
+          ? '<button type="button" class="pv-row-btn" title="Edit this row" onclick="pvEditRow(\'' + esc(u.key) + '\',\'' + esc(e.uid) + '\')">✎</button>' +
+            '<button type="button" class="pv-row-btn pv-row-del" title="Delete this row" onclick="pvDeleteRow(\'' + esc(u.key) + '\',\'' + esc(e.uid) + '\')">✕</button>'
+          : '') + '</td>' : '') +
         '</tr>';
     }).join('');
     return head +
       '<div class="pv-st-wrap"><table class="pv-st">' +
         '<thead><tr><th></th><th class="l">Stage</th><th>Start</th><th>End</th>' +
-        '<th>Days</th><th>Ideal</th><th>Result</th></tr></thead>' +
+        '<th>Days</th><th>Ideal</th><th>Result</th>' + (editing ? '<th></th>' : '') + '</tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>' + pvEditHtml(u.key);
   }).join('');
 }
@@ -764,29 +780,42 @@ function drawPvRound() {
    (fcportal_palms_plot_logs), the same table the status dropdown writes,
    so every reader of the log sees it. Offered to a login that may change a
    plot status (CAN_UPDATE), and asked again at the write. */
-let PV_EDIT = null;   // unit key whose add-row form is open
+let PV_EDIT = null;   // unit key whose edit form is open
+let PV_ROW = null;    // client_uid of the row being changed; null = adding a row
 function pvEditHtml(key) {
   if (!CAN_UPDATE) return '';
   if (PV_EDIT !== key) {
     return '<div class="pv-edit-bar"><button type="button" class="pv-edit-btn" onclick="pvEditOpen(\'' + esc(key) + '\')">Edit</button></div>';
   }
+  const row = PV_ROW ? (LOGS[key] || []).find((e) => e.uid === PV_ROW) : null;
+  if (PV_ROW && !row) PV_ROW = null;
   const opts = (MJMPalms.ACTIVITIES || []).map((a) =>
-    '<option value="' + a.n + '">' + esc(a.name) + '</option>').join('');
+    '<option value="' + a.n + '"' + (row && row.actN === a.n ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('');
   return '<div class="pv-add">' +
-    '<div class="pv-add-t">Add a row</div>' +
+    '<div class="pv-add-t">' + (row ? 'Change this row' : 'Add a row') + '</div>' +
     '<div class="pv-add-f">' +
       '<label>Stage<select id="pv-add-act">' + opts + '</select></label>' +
-      '<label>Start<input type="date" id="pv-add-start"></label>' +
-      '<label>End<input type="date" id="pv-add-end"></label>' +
+      '<label>Start<input type="date" id="pv-add-start" value="' + esc(row && row.start ? row.start : '') + '"></label>' +
+      '<label>End<input type="date" id="pv-add-end" value="' + esc(row && row.end ? row.end : '') + '"></label>' +
     '</div>' +
     '<div class="pv-add-msg" id="pv-add-msg">Leave End empty for a stage still running.</div>' +
     '<div class="pv-edit-bar">' +
-      '<button type="button" class="pv-edit-btn" onclick="pvEditClose()">Cancel</button>' +
-      '<button type="button" class="pv-edit-btn pv-edit-save" id="pv-add-save" onclick="pvAddRow(\'' + esc(key) + '\')">Save row</button>' +
+      '<button type="button" class="pv-edit-btn" onclick="' + (row ? 'pvEditRowCancel()' : 'pvEditClose()') + '">' + (row ? 'Back' : 'Done') + '</button>' +
+      '<button type="button" class="pv-edit-btn pv-edit-save" id="pv-add-save" onclick="pvAddRow(\'' + esc(key) + '\')">' + (row ? 'Save change' : 'Save row') + '</button>' +
     '</div></div>';
 }
-function pvEditOpen(key) { PV_EDIT = key; drawPvRound(); }
-function pvEditClose() { PV_EDIT = null; drawPvRound(); }
+function pvEditOpen(key) { PV_EDIT = key; PV_ROW = null; drawPvRound(); }
+function pvEditClose() { PV_EDIT = null; PV_ROW = null; drawPvRound(); }
+function pvEditRow(key, uid) { PV_EDIT = key; PV_ROW = uid; drawPvRound(); }
+function pvEditRowCancel() { PV_ROW = null; drawPvRound(); }
+async function pvReloadLogs() {
+  LOGS = MJMPalms.withoutReplant(await MJMPalms.loadLogs(_supabase));
+  render();
+  drawPvRound();
+}
+/* Save row: a NEW entry while nothing is picked, otherwise the picked entry
+   CHANGED in place (same client_uid, so the phones read it as the same
+   entry corrected, never as a second one). */
 async function pvAddRow(key) {
   const msg = $('pv-add-msg');
   const say = (t) => { msg.textContent = t; msg.classList.add('err'); };
@@ -798,30 +827,57 @@ async function pvAddRow(key) {
   if (end && end < start) return say('End is before Start.');
   const act = MJMPalms.actByN(n);
   const btn = $('pv-add-save');
+  const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const seq = (LOGS[key] || []).reduce((m, e) => Math.max(m, e.no || 0), 0) + 1;
-    const res = await _supabase.from('fcportal_palms_plot_logs').insert([{
-      client_uid: newUid(),
-      nursery_name: MJMPalms.nurseryOfPlot(MJMPalms.plotOf(key)),
-      plot_name: key,
-      act_n: n,
-      start_date: start,
-      end_date: end,
-      ideal_days: act && act.days != null ? act.days : null,
-      recorded_by: ME || 'Office',
-      seq_no: seq,
-      updated_at: new Date().toISOString(),
-    }]);
+    const tbl = _supabase.from('fcportal_palms_plot_logs');
+    const ideal = act && act.days != null ? act.days : null;
+    let res;
+    if (PV_ROW) {
+      res = await tbl.update({ act_n: n, start_date: start, end_date: end, ideal_days: ideal,
+        updated_at: new Date().toISOString() }).eq('client_uid', PV_ROW);
+    } else {
+      const seq = (LOGS[key] || []).reduce((m, e) => Math.max(m, e.no || 0), 0) + 1;
+      res = await tbl.insert([{
+        client_uid: newUid(),
+        nursery_name: MJMPalms.nurseryOfPlot(MJMPalms.plotOf(key)),
+        plot_name: key,
+        act_n: n,
+        start_date: start,
+        end_date: end,
+        ideal_days: ideal,
+        recorded_by: ME || 'Office',
+        seq_no: seq,
+        updated_at: new Date().toISOString(),
+      }]);
+    }
     if (res.error) throw res.error;
-    LOGS = MJMPalms.withoutReplant(await MJMPalms.loadLogs(_supabase));
-    PV_EDIT = null;
-    render();
-    drawPvRound();
+    PV_ROW = null;
+    await pvReloadLogs();
   } catch (err) {
     console.warn(err);
-    btn.disabled = false; btn.textContent = 'Save row';
+    btn.disabled = false; btn.textContent = label;
     say((err && err.message) || 'Could not save.');
+  }
+}
+/* Delete: the row leaves the plot log. The database leaves its client_uid
+   in fcportal_palms_tombstones (migration_palms_no_takebacks.sql), so no
+   phone can push it back. */
+async function pvDeleteRow(key, uid) {
+  if (!CAN_UPDATE) return;
+  const e = (LOGS[key] || []).find((x) => x.uid === uid);
+  if (!e) return;
+  const act = MJMPalms.actByN(e.actN);
+  if (!confirm('Delete ' + (act ? act.name : 'Stage ' + e.actN) + ' on ' + key + ', started ' +
+               MJMPalms.prettyD(e.start) + '?')) return;
+  try {
+    const res = await _supabase.from('fcportal_palms_plot_logs').delete().eq('client_uid', uid);
+    if (res.error) throw res.error;
+    if (PV_ROW === uid) PV_ROW = null;
+    await pvReloadLogs();
+  } catch (err) {
+    console.warn(err);
+    alert('Could not delete: ' + ((err && err.message) || err));
   }
 }
 
@@ -884,7 +940,7 @@ $('hidden-list').addEventListener('click', async (e) => {
 });
 
 /* ── The plot panel's buttons ─────────────────────────────────────────── */
-const closePv = () => { PV_EDIT = null; $('pv-modal').classList.add('hidden'); };
+const closePv = () => { PV_EDIT = null; PV_ROW = null; $('pv-modal').classList.add('hidden'); };
 $('pv-close').addEventListener('click', closePv);
 $('pv-modal').addEventListener('click', (e) => { if (e.target === $('pv-modal')) closePv(); });
 
