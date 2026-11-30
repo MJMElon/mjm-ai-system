@@ -978,9 +978,12 @@
        culling (255 on N1 read Completed over Est. Feb 2027). And the 3rd
        culling has to carry its DRONE COUNT (MapQty:): until the plot is
        flown the culled figure is not known, so the cycle is still On going
-       (the office: "3rd 没有drone count的话不算complete"). */
+       (the office: "3rd 没有drone count的话不算complete"). A 3rd culling
+       of NOUGHT needs no drone flown, so it completes without one (the
+       office: "如果是0 也是算complete 因为不需要飞drone"). */
     function lpCycleDone(c, p) {
-        return !!c.end && c.batches.every(b => !b.tAdj || (lpC3On(b, p) && b.c3Map != null));
+        return !!c.end && c.batches.every(b => !b.tAdj
+            || (lpC3On(b, p) && (b.c3Map != null || (b.c3Has && !b.c3Qty))));
     }
     function cycleHtml(c, p) {
         const bs = c.batches;
