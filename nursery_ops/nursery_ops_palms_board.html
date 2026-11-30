@@ -187,6 +187,19 @@
   .pv-st th:nth-child(n+5), .pv-st td.pv-st-num { text-align:right; }
   .pv-st th:nth-child(-n+4) { text-align:left; }
   .pv-st tr.now td.pv-st-name { color:#0f766e; }
+  .pv-edit-bar { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+  .pv-edit-btn { border:1px solid #cbd5e1; background:#fff; color:#334155; font-weight:800; font-size:12px; border-radius:8px; padding:6px 14px; cursor:pointer; }
+  .pv-edit-btn:hover { background:#f1f5f9; }
+  .pv-edit-save { background:#0f766e; border-color:#0f766e; color:#fff; }
+  .pv-edit-save:hover { background:#115e59; }
+  .pv-edit-btn:disabled { opacity:.55; cursor:default; }
+  .pv-add { margin-top:12px; border:1px solid #e2e8f0; border-radius:10px; padding:12px; }
+  .pv-add-t { font-size:10px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; color:#94a3b8; margin-bottom:8px; }
+  .pv-add-f { display:flex; gap:10px; flex-wrap:wrap; }
+  .pv-add-f label { display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:800; color:#64748b; }
+  .pv-add-f select, .pv-add-f input { border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; color:#1e293b; min-width:150px; }
+  .pv-add-msg { font-size:11px; font-weight:700; color:#94a3b8; margin-top:8px; }
+  .pv-add-msg.err { color:#e11d48; }
   .pv-running { color:#0f766e; font-weight:900; }
   .pv-over { color:#e11d48; font-weight:900; }
   .pv-ahead { color:#059669; font-weight:900; }
@@ -652,7 +665,11 @@ function drawPvRound() {
     if (cur && cur.entries.some((e) => e.actN === MJMPalms.LAST_ACT && e.end)) {
       const closedOn = cur.entries.filter((e) => e.actN === MJMPalms.LAST_ACT && e.end)
         .map((e) => String(e.end)).sort().pop();
-      const late = log.filter((e) => cur.entries.indexOf(e) < 0 && (e.end == null || String(e.start) >= closedOn));
+      const roundFrom = cur.entries.map((e) => String(e.start)).sort()[0] || '';
+      /* A row added by hand on Edit carries the next seq_no whatever its
+         dates, so it is placed by its START, never by when it was keyed. */
+      const late = log.filter((e) => cur.entries.indexOf(e) < 0 &&
+        (e.end == null || String(e.start) >= roundFrom));
       /* A stage that STARTED before the round closed is part of that round,
          only keyed after it (U17: Membesar from 3 Sep, running, while
          Pengambilan closed on 27 Sep), so it joins the round in date order.
@@ -738,8 +755,74 @@ function drawPvRound() {
       '<div class="pv-st-wrap"><table class="pv-st">' +
         '<thead><tr><th></th><th class="l">Stage</th><th>Start</th><th>End</th>' +
         '<th>Days</th><th>Ideal</th><th>Result</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table></div>';
+        '<tbody>' + rows + '</tbody></table></div>' + pvEditHtml(u.key);
   }).join('');
+}
+
+/* ── Edit: add a stage row to a plot log ───────────────────────────────
+   "加一个edit button 我要可以加row". The row is an ordinary plot log entry
+   (fcportal_palms_plot_logs), the same table the status dropdown writes,
+   so every reader of the log sees it. Offered to a login that may change a
+   plot status (CAN_UPDATE), and asked again at the write. */
+let PV_EDIT = null;   // unit key whose add-row form is open
+function pvEditHtml(key) {
+  if (!CAN_UPDATE) return '';
+  if (PV_EDIT !== key) {
+    return '<div class="pv-edit-bar"><button type="button" class="pv-edit-btn" onclick="pvEditOpen(\'' + esc(key) + '\')">Edit</button></div>';
+  }
+  const opts = (MJMPalms.ACTIVITIES || []).map((a) =>
+    '<option value="' + a.n + '">' + esc(a.name) + '</option>').join('');
+  return '<div class="pv-add">' +
+    '<div class="pv-add-t">Add a row</div>' +
+    '<div class="pv-add-f">' +
+      '<label>Stage<select id="pv-add-act">' + opts + '</select></label>' +
+      '<label>Start<input type="date" id="pv-add-start"></label>' +
+      '<label>End<input type="date" id="pv-add-end"></label>' +
+    '</div>' +
+    '<div class="pv-add-msg" id="pv-add-msg">Leave End empty for a stage still running.</div>' +
+    '<div class="pv-edit-bar">' +
+      '<button type="button" class="pv-edit-btn" onclick="pvEditClose()">Cancel</button>' +
+      '<button type="button" class="pv-edit-btn pv-edit-save" id="pv-add-save" onclick="pvAddRow(\'' + esc(key) + '\')">Save row</button>' +
+    '</div></div>';
+}
+function pvEditOpen(key) { PV_EDIT = key; drawPvRound(); }
+function pvEditClose() { PV_EDIT = null; drawPvRound(); }
+async function pvAddRow(key) {
+  const msg = $('pv-add-msg');
+  const say = (t) => { msg.textContent = t; msg.classList.add('err'); };
+  if (!CAN_UPDATE) return say('This login may not change a plot.');
+  const n = Number($('pv-add-act').value);
+  const start = $('pv-add-start').value;
+  const end = $('pv-add-end').value || null;
+  if (!start) return say('Key the start date.');
+  if (end && end < start) return say('End is before Start.');
+  const act = MJMPalms.actByN(n);
+  const btn = $('pv-add-save');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const seq = (LOGS[key] || []).reduce((m, e) => Math.max(m, e.no || 0), 0) + 1;
+    const res = await _supabase.from('fcportal_palms_plot_logs').insert([{
+      client_uid: newUid(),
+      nursery_name: MJMPalms.nurseryOfPlot(MJMPalms.plotOf(key)),
+      plot_name: key,
+      act_n: n,
+      start_date: start,
+      end_date: end,
+      ideal_days: act && act.days != null ? act.days : null,
+      recorded_by: ME || 'Office',
+      seq_no: seq,
+      updated_at: new Date().toISOString(),
+    }]);
+    if (res.error) throw res.error;
+    LOGS = MJMPalms.withoutReplant(await MJMPalms.loadLogs(_supabase));
+    PV_EDIT = null;
+    render();
+    drawPvRound();
+  } catch (err) {
+    console.warn(err);
+    btn.disabled = false; btn.textContent = 'Save row';
+    say((err && err.message) || 'Could not save.');
+  }
 }
 
 /* ── Hidden plots ─────────────────────────────────────────────────────────
@@ -801,7 +884,7 @@ $('hidden-list').addEventListener('click', async (e) => {
 });
 
 /* ── The plot panel's buttons ─────────────────────────────────────────── */
-const closePv = () => $('pv-modal').classList.add('hidden');
+const closePv = () => { PV_EDIT = null; $('pv-modal').classList.add('hidden'); };
 $('pv-close').addEventListener('click', closePv);
 $('pv-modal').addEventListener('click', (e) => { if (e.target === $('pv-modal')) closePv(); });
 
