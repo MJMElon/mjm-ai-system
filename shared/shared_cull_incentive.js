@@ -132,7 +132,17 @@
     const runs = [];
     keys.forEach(k => {
       let latest = null;
-      p.cyclesOf(palms[k]).forEach(cy => {
+      /* Rounds are cut in DATE order, never in the order the rows were
+         keyed. cyclesOf orders by seq_no, so a Transplanting row keyed AFTER
+         a Pengambilan had closed (added by hand on the plot panel, or synced
+         late from a phone) fell into no round, and the plot read
+         "Transplanting not closed in PALMS" with the close on screen (U6:
+         Transplanting 12 to 13 Nov). Renumbered by date here; the log is
+         not touched. */
+      const byDate = (palms[k] || []).slice()
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)) || (a.no - b.no))
+        .map((e, i) => Object.assign({}, e, { no: i }));
+      p.cyclesOf(byDate).forEach(cy => {
         const starts = cy.entries.filter(e => e.actN === lo).map(e => e.start).sort();
         if (!starts.length || starts[0] > monthEnd) return;
         const ends = cy.entries.filter(e => e.actN === hi && e.end).map(e => e.end).sort();
