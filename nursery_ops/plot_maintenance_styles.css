@@ -2291,3 +2291,8 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .tf-edit{margin-top:12px;font-size:12px;font-weight:800;color:#475569;display:flex;gap:14px;flex-wrap:wrap;}
 .tf-edit label{display:flex;flex-direction:column;gap:6px;max-width:240px;}
 .tf-edit input{border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:14px;}
+.tf-line{display:flex;align-items:center;gap:10px;font-size:14px;color:#334155;padding:6px 0;}
+.tf-to{margin-left:14px;}
+.tf-day-v{min-width:24px;text-align:center;font-size:16px;}
+.tf-day{width:64px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;font-size:15px;text-align:center;}
+.tf-own{font-size:12px;color:#64748b;margin-top:4px;}

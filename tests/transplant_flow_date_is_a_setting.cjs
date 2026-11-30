@@ -137,25 +137,23 @@ const cfgRow = (page) => ev(page, () => {
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
-  console.log('1. every month is its own window, 26th of last month to the 25th');
+  console.log('1. the card is one line: from 26 th to 25 th');
   const a = await boot(browser, { nops_maint_config: [] }, 'setting');
   const p = a.page;
   await ev(p, () => { document.getElementById('global-month').value = '2026-11'; renderTfSetting(); });
-  check('November reads from 26 Oct to 25 Nov — never August',
-    await ev(p, () => (document.getElementById('tf-cur') || {}).textContent), 'from 26 Oct 2026 to 25 Nov 2026');
-  check('the every-month line says the two days',
-    await ev(p, () => (document.getElementById('tf-all') || {}).textContent.replace(/\s+/g, ' ').trim()),
-    'from the 26th of last month to the 25th of this month');
+  check('it reads from 26 th to 25 th, under Transplanting Date',
+    await ev(p, () => [document.getElementById('tf-set-body').textContent.replace(/\s+/g, ' ').trim(),
+      document.getElementById('tf-set-body').closest('.card').querySelector('.set-h').textContent]),
+    ['from 26 th to 25 th', 'Transplanting Date']);
   check('January reaches back into December, February is clamped',
     await ev(p, () => [tfWindow(tfRule, '2027-01'), tfWindow({ fromDay: 31, toDay: 31, months: {} }, '2027-03')]),
     [{ from: '2026-12-26', to: '2027-01-25' }, { from: '2027-02-28', to: '2027-03-31' }]);
 
   console.log('2. only this month');
   await ev(p, () => tfEdit());
-  check('Edit offers From and To, filled with the month window',
-    await ev(p, () => [document.getElementById('tf-from').value, document.getElementById('tf-to').value]),
-    ['2026-10-26', '2026-11-25']);
-  await ev(p, () => { document.getElementById('tf-from').value = '2026-10-28'; });
+  check('Edit turns the two days into boxes', await ev(p, () => [document.getElementById('tf-from-day').value,
+    document.getElementById('tf-to-day').value]), ['26', '25']);
+  await ev(p, () => { document.getElementById('tf-from-day').value = '28'; });
   await ev(p, () => document.getElementById('tf-save-btn').click());
   check('Save asks: every month, or only the month on screen',
     await ev(p, () => [!!document.querySelector('#tf-ask.open'),
@@ -165,18 +163,18 @@ const cfgRow = (page) => ev(page, () => {
   check('nothing is written before an answer', await cfgRow(p), null);
   await ev(p, () => document.getElementById('tf-only-month').click());
   await p.waitForTimeout(100);
-  check('Only November: November alone carries its two dates',
+  check('Only November: November is 28 Oct to 25 Nov, every month stays the 26th to the 25th',
     await cfgRow(p), { fromDay: 26, toDay: 25, months: { '2026-11': { from: '2026-10-28', to: '2026-11-25' } } });
-  check('…and December is still the 26th to the 25th',
-    await ev(p, () => tfWindow(tfRule, '2026-12')), { from: '2026-11-26', to: '2026-12-25' });
+  check('…and the card reads from 28 th, saying November only',
+    await ev(p, () => [document.getElementById('tf-from-day-v').textContent, !!document.querySelector('.tf-own')]), ['28', true]);
 
   console.log('3. every month');
   await ev(p, () => { document.getElementById('global-month').value = '2026-12'; renderTfSetting(); tfEdit(); });
-  await ev(p, () => { document.getElementById('tf-from').value = '2026-11-21'; document.getElementById('tf-to').value = '2026-12-20'; });
+  await ev(p, () => { document.getElementById('tf-from-day').value = '21'; document.getElementById('tf-to-day').value = '20'; });
   await ev(p, () => document.getElementById('tf-save-btn').click());
   await ev(p, () => document.getElementById('tf-all-months').click());
   await p.waitForTimeout(100);
-  check('Every month makes the DAYS the rule, and November keeps its own dates',
+  check('Every month makes the days the rule, and November keeps its own dates',
     await cfgRow(p), { fromDay: 21, toDay: 20, months: { '2026-11': { from: '2026-10-28', to: '2026-11-25' } } });
   await ev(p, () => tfDropMonth('2026-11'));
   await p.waitForTimeout(100);
