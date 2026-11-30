@@ -13325,6 +13325,10 @@ async function loadSettingLists() {
     const cg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === CULL_GROUPS_KEY);
     cullGroups = cg && cg.txt_value ? String(cg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
   }
+  {
+    const tf = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === TF_KEY);
+    tfRule = tfParse(tf && tf.txt_value);
+  }
   jobScopes = {};
   ((cfgRes && cfgRes.data) || []).forEach(r => {
     if (!r || String(r.key || '').indexOf(JOB_SCOPE_PREFIX) !== 0) return;
@@ -13459,6 +13463,125 @@ function renderSetting() {
   catch (e) { console.warn('[maint] job scope settings card:', e); }
   try { renderJobCrewSetting(); }
   catch (e) { console.warn('[maint] job worker list settings card:', e); }
+  try { renderTfSetting(); }
+  catch (e) { console.warn('[maint] transplanting flow date card:', e); }
+}
+
+/* ══ TRANSPLANTING FLOWS TO THE FC PORTAL FROM ═══════════════════════════
+   The FC Portal raises a transplanted plot (and asks for its four jobs)
+   only for a Transplanted row dated on or after this day. It was a fixed
+   date in the phone code, TRANSPLANT_FLOW_FROM; the office: "这个部分放去
+   setting 我要直接在里面调整日期 每次调整都要问我是全部月份都改 还是一次而已",
+   and asked, "一次而已" is ONLY THE MONTH ON SCREEN.
+
+   ONE nops_maint_config row, `transplant_flow_from`, txt_value JSON:
+     { "all": "2026-08-25", "months": { "2026-11": "2026-11-10" } }
+   A Transplanted row dated in month M flows when its day is on or after
+   months[M], else `all`. FC-Portal transplantData.js (tfFloorFor) is the
+   other copy of that rule: change one, change the other. Nothing keyed is
+   the old 2026-08-25, so the phones behave as before until somebody saves. */
+const TF_KEY = 'transplant_flow_from';
+const TF_DEFAULT = '2026-08-25';
+let tfRule = { all: TF_DEFAULT, months: {} };
+let tfEditing = false;
+const _tfIso = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+function tfParse(txt) {
+  let o = null;
+  try { o = txt ? JSON.parse(txt) : null; } catch (_) { o = _tfIso(txt) ? { all: txt } : null; }
+  const out = { all: TF_DEFAULT, months: {} };
+  if (o && _tfIso(o.all)) out.all = o.all;
+  if (o && o.months && typeof o.months === 'object') {
+    Object.keys(o.months).forEach(m => { if (/^\d{4}-\d{2}$/.test(m) && _tfIso(o.months[m])) out.months[m] = o.months[m]; });
+  }
+  return out;
+}
+function tfFloorFor(rule, day) {
+  const m = String(day || '').slice(0, 7);
+  return (rule.months && rule.months[m]) || rule.all;
+}
+function _tfYm() { const v = (document.getElementById('global-month') || {}).value || ''; return /^\d{4}-\d{2}$/.test(v) ? v : ''; }
+function _tfMonthName(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-MY', { month: 'long', year: 'numeric' });
+}
+const _tfPd = d => (window.MJMPalms ? MJMPalms.prettyD(d) : d);
+
+function renderTfSetting() {
+  const box = document.getElementById('tf-set-body');
+  if (!box) return;
+  const corner = document.getElementById('tf-set-corner');
+  const ym = _tfYm();
+  const months = Object.keys(tfRule.months).sort();
+  const shown = ym && tfRule.months[ym] ? tfRule.months[ym] : tfRule.all;
+  box.innerHTML =
+    `<div class="tf-row"><span class="tf-lab">All months</span><b id="tf-all">${esc(_tfPd(tfRule.all))}</b></div>`
+    + months.map(m => `<div class="tf-row" data-tf-month="${esc(m)}"><span class="tf-lab">${esc(_tfMonthName(m))} only</span>
+        <b>${esc(_tfPd(tfRule.months[m]))}</b>${tfEditing ? '' : (maySetting()
+          ? ` <button type="button" class="tf-x" title="Use the all-months date for ${esc(_tfMonthName(m))}" onclick="tfDropMonth('${esc(m)}')">×</button>` : '')}</div>`).join('')
+    + (tfEditing
+      ? `<div class="tf-edit"><label>Transplanted on or after
+           <input type="date" id="tf-date" value="${esc(shown)}"></label></div>
+         <div class="lst-foot">
+           <button class="btn" onclick="tfCancel()">Cancel</button>
+           <button class="btn btn-primary" id="tf-save-btn" onclick="tfAsk()">Save</button>
+         </div>`
+      : '');
+  if (corner) corner.innerHTML = tfEditing || !maySetting() ? ''
+    : `<button class="btn btn-sm cm-set-open" onclick="tfEdit()">&#9998; Edit</button>`;
+}
+function tfEdit() { if (!maySetting()) return; tfEditing = true; renderTfSetting(); }
+function tfCancel() { tfEditing = false; renderTfSetting(); }
+
+/* EVERY SAVE ASKS: all months, or only the month on screen. A dialog with
+   two real answers and a cancel, never a confirm(). */
+function tfAsk() {
+  if (!maySetting()) return;
+  const d = (document.getElementById('tf-date') || {}).value || '';
+  if (!_tfIso(d)) { alert('Pick a date.'); return; }
+  const ym = _tfYm();
+  let el = document.getElementById('tf-ask');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'tf-ask'; el.className = 'modal-overlay';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="modal" style="max-width:440px;padding:20px;">
+      <div class="set-h" style="margin-bottom:10px;">Change the date to ${esc(_tfPd(d))}</div>
+      <div style="font-size:13px;color:#475569;margin-bottom:16px;">For every month, or only for ${esc(ym ? _tfMonthName(ym) : 'this month')}?</div>
+      <div class="lst-foot" style="flex-wrap:wrap;">
+        <button class="btn" onclick="tfAskClose()">Cancel</button>
+        ${ym ? `<button class="btn" id="tf-only-month" onclick="tfSave('${esc(d)}','${esc(ym)}')">Only ${esc(_tfMonthName(ym))}</button>` : ''}
+        <button class="btn btn-primary" id="tf-all-months" onclick="tfSave('${esc(d)}','')">All months</button>
+      </div></div>`;
+  el.classList.add('open');
+}
+function tfAskClose() { const el = document.getElementById('tf-ask'); if (el) el.classList.remove('open'); }
+
+async function tfWrite(rule) {
+  const { error } = await _supabase.from('nops_maint_config').upsert(
+    { key: TF_KEY, txt_value: JSON.stringify(rule) }, { onConflict: 'key' });
+  if (error) {
+    alert('Could not save: ' + error.message
+      + (/txt_value/.test(error.message || '') ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
+    return false;
+  }
+  tfRule = rule;
+  return true;
+}
+/* All months: the date for every month, and a month that had its own date
+   keeps it (it was set on purpose). Only this month: that month alone. */
+async function tfSave(d, ym) {
+  if (!maySetting()) return;
+  const rule = { all: tfRule.all, months: Object.assign({}, tfRule.months) };
+  if (ym) rule.months[ym] = d; else rule.all = d;
+  if (await tfWrite(rule)) { tfAskClose(); tfEditing = false; renderTfSetting(); }
+}
+async function tfDropMonth(ym) {
+  if (!maySetting()) return;
+  if (!confirm(`${_tfMonthName(ym)} goes back to the all-months date (${_tfPd(tfRule.all)}).`)) return;
+  const rule = { all: tfRule.all, months: Object.assign({}, tfRule.months) };
+  delete rule.months[ym];
+  if (await tfWrite(rule)) renderTfSetting();
 }
 
 /* ══ THE CARD THE SCOPES ARE KEYED ON ════════════════════════════════════

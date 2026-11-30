@@ -2283,3 +2283,11 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 #recview-list .rec-chk-menu button:hover{background:var(--wr-hover,#eef4f0);}
 #recview-list .rec-chk-menu button.sel{color:var(--green-text,#136c3a);}
 #recview-list .rec-chk-menu button.sel::before{content:"\2713  ";}
+
+/* Transplanting flows to the FC Portal from (Settings) */
+.tf-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #eef2ef;font-size:13px;}
+.tf-lab{min-width:180px;color:#64748b;font-weight:700;}
+.tf-x{border:1px solid #fecdd3;background:#fff;color:#e11d48;border-radius:6px;width:24px;height:24px;cursor:pointer;font-weight:900;}
+.tf-edit{margin-top:12px;font-size:12px;font-weight:800;color:#475569;}
+.tf-edit label{display:flex;flex-direction:column;gap:6px;max-width:240px;}
+.tf-edit input{border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:14px;}
