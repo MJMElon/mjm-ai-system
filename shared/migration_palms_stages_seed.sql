@@ -59,7 +59,7 @@ VALUES
   ('Tunggu buat culling',     2,   3, 'Waiting to cull'),
   ('Culling',                 3,   2, NULL),
   ('Membersih',               4,   1, 'Cleaning'),
-  ('Meracun secara selingan', 5,   1, 'Inter-row spraying'),
+  ('Meracun secara rata', 5,   1, 'Inter-row spraying'),
   ('Angkat tanah',            6,   5, 'Lifting soil'),
   ('Isi polibeg',             7,   5, 'Filling polybags'),
   ('Lining',                  8,   2, NULL),
@@ -93,6 +93,6 @@ HAVING count(*) > 1;
 
      DELETE FROM nops_plot_status_stages
      WHERE name IN (Saringan Anak Bibit,Tunggu buat culling,Culling,Membersih,
-                    Meracun secara selingan,Angkat tanah,Isi polibeg,Lining,
+                    Meracun secara rata,Angkat tanah,Isi polibeg,Lining,
                     Transplanting,Membesar,Pengambilan);
 */
