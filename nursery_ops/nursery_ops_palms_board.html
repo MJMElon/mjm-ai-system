@@ -200,8 +200,6 @@
   .pv-add-f select, .pv-add-f input { border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; color:#1e293b; min-width:150px; }
   .pv-add-msg { font-size:11px; font-weight:700; color:#94a3b8; margin-top:8px; }
   .pv-add-msg.err { color:#e11d48; }
-  .pv-old { margin-top:12px; }
-  .pv-old-r { margin-top:14px; padding-top:10px; border-top:1px dashed #e2e8f0; }
   .pv-st td.pv-row-act { white-space:nowrap; text-align:right; }
   .pv-row-btn { border:1px solid #cbd5e1; background:#fff; border-radius:6px; width:26px; height:26px; margin-left:4px; font-size:12px; font-weight:900; color:#475569; cursor:pointer; }
   .pv-row-btn:hover { background:#f1f5f9; }
@@ -659,45 +657,11 @@ function drawPvRound() {
 
   box.innerHTML = units.map((u) => {
     const log = LOGS[u.key] || [];
-    const cycles = MJMPalms.cyclesOf(log);
-    let cur = cycles.length ? cycles[cycles.length - 1] : null;
-    /* THE ROUND THE PLOT IS IN, never the one it finished. A round closes on
-       Pengambilan; what is keyed after that without a Saringan (a plot
-       taken straight back to Membesar, as U6 was) belongs to no cycle, so
-       the table showed the closed round and NOT the stage the board says is
-       running: "根本就不对". Every stage after the last close, and every open
-       stage, is that next round, shown with the same caption as a log that
-       starts part-way. */
-    let after = [];
-    if (cur && cur.entries.some((e) => e.actN === MJMPalms.LAST_ACT && e.end)) {
-      const closedOn = cur.entries.filter((e) => e.actN === MJMPalms.LAST_ACT && e.end)
-        .map((e) => String(e.end)).sort().pop();
-      const roundFrom = cur.entries.map((e) => String(e.start)).sort()[0] || '';
-      /* A row added by hand on Edit carries the next seq_no whatever its
-         dates, so it is placed by its START, never by when it was keyed. */
-      const late = log.filter((e) => cur.entries.indexOf(e) < 0 &&
-        (e.end == null || String(e.start) >= roundFrom));
-      /* A stage that STARTED before the round closed is part of that round,
-         only keyed after it (U17: Membesar from 3 Sep, running, while
-         Pengambilan closed on 27 Sep), so it joins the round in date order.
-         One that started on or after the close is the NEXT round (U6). */
-      after = late.filter((e) => String(e.start) >= closedOn);
-      const inside = late.filter((e) => String(e.start) < closedOn);
-      if (after.length) cur = null;
-      else if (inside.length) {
-        cur = { entries: cur.entries.concat(inside).sort((x, y) =>
-          String(x.start).localeCompare(String(y.start)) || (x.no - y.no)) };
-      }
-    }
-    /* A round is cut at Saringan Anak Bibit, so a log that begins part-way
-       through one — every plot loaded from an audit snapshot, for instance —
-       has no cycle at all. Those stages still happened, so they are shown,
-       with the caption saying the round's beginning is not in the log rather
-       than the screen saying "nothing recorded" over real work. */
-    const partial = !cur && (after.length > 0 || log.length > 0);
-    /* One stage logged in two parts back to back is ONE row — see
-       MJMPalms.mergeSpells. */
-    const shown = cur ? cur.entries : (after.length ? after : (partial ? log.slice() : []));
+    /* EVERY STAGE THE PLOT HAS EVER HAD, in one list numbered 1 to N, the
+       oldest at the foot. It was the round the plot is in, with earlier
+       rounds behind a button and each round numbered from 1 again; the
+       office: "不用分round 直接show完1-100 不用1-20 1-13这样". */
+    const shown = log.slice();
     /* While EDITING, every row is ONE log entry, never a merged spell: a
        row stands for the thing a press of edit or delete changes, and a
        spell made of two entries is two things. */
@@ -709,8 +673,7 @@ function drawPvRound() {
 
     const head =
       '<div class="pv-round-h">' +
-        '<span class="pv-round-t">' + esc(units.length > 1 ? u.label + ' — this round' : 'This round') + '</span>' +
-        (partial ? '<span class="pv-round-s">' + (after.length ? 'no Saringan keyed for this round' : 'round started before the log') + '</span>' : '') +
+        '<span class="pv-round-t">' + esc(units.length > 1 ? u.label + ' — stages' : 'Stages') + '</span>' +
         (done
           ? '<span class="pv-round-s">last complete round ' + done.actual + 'd against ' + done.ideal + 'd' +
             (done.variance == null ? ''
@@ -720,7 +683,7 @@ function drawPvRound() {
           : '') +
       '</div>';
 
-    if (!es.length && !log.length) {
+    if (!es.length) {
       return head + '<div class="pv-round-s">Nothing recorded for this plot yet.</div>';
     }
 
@@ -773,38 +736,7 @@ function drawPvRound() {
         '</tr>';
     }).join('') + '</tbody></table></div>';
 
-    /* EARLIER ROUNDS — "之前的看不到". The table above is the round the plot
-       is IN; every entry not in it is an earlier round, newest first, behind
-       one press so the round being worked is still what opens. A round is
-       cut at Saringan (cyclesOf); what was keyed before the first Saringan
-       is shown as one group of its own rather than dropped. */
-    const earlier = log.filter((e) => shown.indexOf(e) < 0);
-    let old = '';
-    if (earlier.length) {
-      const groups = [];
-      const placed = new Set();
-      MJMPalms.cyclesOf(log).forEach((c) => {
-        const en = c.entries.filter((e) => earlier.indexOf(e) >= 0);
-        en.forEach((e) => placed.add(e));
-        if (en.length) groups.push(en);
-      });
-      const loose = earlier.filter((e) => !placed.has(e));
-      if (loose.length) groups.push(loose);
-      groups.forEach((g) => g.sort((x, y) => String(x.start).localeCompare(String(y.start)) || (x.no - y.no)));
-      groups.sort((x, y) => String(x[0].start).localeCompare(String(y[0].start)));
-      const open = PV_OLD.has(u.key);
-      old = '<div class="pv-old">' +
-        '<button type="button" class="pv-edit-btn pv-old-btn" onclick="pvOldToggle(\'' + esc(u.key) + '\')">' +
-          (open ? 'Hide earlier rounds' : 'Show earlier rounds (' + groups.length + ')') + '</button>' +
-        (open ? groups.slice().reverse().map((g, i) => {
-          const gEs = (editing ? g.slice() : MJMPalms.mergeSpells(g)).reverse();
-          const last = g.reduce((m, e) => (e.end && String(e.end) > m ? String(e.end) : m), '');
-          return '<div class="pv-old-r"><div class="pv-round-h"><span class="pv-round-t">Round ' + (groups.length - i) + '</span>' +
-            '<span class="pv-round-s">' + MJMPalms.prettyD(g[0].start) + ' → ' + (last ? MJMPalms.prettyD(last) : 'open') + '</span></div>' +
-            tableOf(gEs) + '</div>';
-        }).join('') : '') + '</div>';
-    }
-    return head + tableOf(es) + old + pvEditHtml(u.key);
+    return head + tableOf(es) + pvEditHtml(u.key);
   }).join('');
 }
 
@@ -814,8 +746,6 @@ function drawPvRound() {
    so every reader of the log sees it. Offered to a login that may change a
    plot status (CAN_UPDATE), and asked again at the write. */
 let PV_EDIT = null;   // unit key whose edit form is open
-const PV_OLD = new Set();   // unit keys whose earlier rounds are unfolded
-function pvOldToggle(key) { PV_OLD.has(key) ? PV_OLD.delete(key) : PV_OLD.add(key); drawPvRound(); }
 let PV_ROW = null;    // client_uid of the row being changed; null = adding a row
 function pvEditHtml(key) {
   if (!CAN_UPDATE) return '';

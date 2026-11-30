@@ -100,7 +100,7 @@ check('…with their own dates', logs.N2.map((e) => [e.start, e.end]), [[ago(57)
 console.log('— the board reads its round through it');
 const BOARD = fs.readFileSync(path.join(ROOT, 'nursery_ops', 'nursery_ops_palms_board.html'), 'utf8');
 // Folded wherever the panel is only being READ; while editing, every entry is its own row to change.
-check('drawPvRound folds the spells', /MJMPalms\.mergeSpells\(shown\)/.test(BOARD) && /const shown = cur \? cur\.entries/.test(BOARD), true);
+check('drawPvRound folds the spells', /MJMPalms\.mergeSpells\(shown\)/.test(BOARD) && /const shown = log\.slice\(\)/.test(BOARD), true);
 check('…and says nothing about how many entries it was — the office: "不用写2 entry"', /entries combined/.test(BOARD), false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
