@@ -195,10 +195,19 @@
         rows.push(r);
       }
       r.override = x;
+      /* An ADD supplies the run, and the run is still held to the target —
+         the office: "也要可以add 但是会在底下not eligible部分". So a plot added
+         by hand over the target is ON the list, under NOT earning it, saying
+         why. Its own two days are the run it is timed on. */
+      if (x.action === 'add' && x.saringan_date && x.transplant_date && P()) {
+        r.start = x.saringan_date; r.end = x.transplant_date;
+        r.days = P().diffDays(r.start, r.end);
+        r.state = r.days > _target() ? 'slow' : 'manual';
+      }
     });
 
     rows.forEach(r => {
-      r.counts = r.override ? r.override.action === 'add' : r.state === 'ok';
+      r.counts = r.override ? (r.override.action === 'add' && r.state !== 'slow') : r.state === 'ok';
       const c = (o.checks || []).find(x => x.month === ym && key(x.plot) === key(r.plot) && x.checked_at);
       r.check = c || null;
       if (c) {
