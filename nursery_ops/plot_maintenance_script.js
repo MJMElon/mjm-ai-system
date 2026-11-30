@@ -3002,7 +3002,7 @@ function openCullAdd() {
       const T = MJMCullIncentive.TARGET_DAYS;
       const box = el.querySelector('#ca-days');
       if (d == null) { box.textContent = ''; return; }
-      box.textContent = d <= T ? `${d} days — it qualifies` : `${d} days — over ${T}, this cannot be added`;
+      box.textContent = d <= T ? `${d} days — it qualifies` : `${d} days — over ${T}, it goes under NOT earning it`;
       box.style.color = d <= T ? '#15803d' : '#c0392b';
     };
     const sI = el.querySelector('#ca-start'), eI = el.querySelector('#ca-end');
@@ -3099,11 +3099,9 @@ async function saveCullAdd() {
   if (end < start) { alert('Transplanting ended before the Saringan started. Check the two days.'); return; }
   const days = _cullAddDays();
   if (days == null) { alert('PALMS could not be read, so the run cannot be timed. Reload the page and try again.'); return; }
-  if (days > CI.TARGET_DAYS) {
-    alert(`${plot} took ${days} days, which is over ${CI.TARGET_DAYS}.\n\n`
-      + 'Adding a plot by hand supplies the run PALMS has not got; it does not waive the rule.');
-    return;
-  }
+  /* Over the target is ADDED all the same, and lands under NOT earning it
+     (the office: "也要可以add 但是会在底下not eligible部分"). The rule is
+     not waived: the plot is on the list and pays nothing. */
   /* The reason is OPTIONAL, like the Remove beside it — the office does not
      want a form to fill in. The box stays because an added plot is the one
      somebody asks about in three months, and the two days on the record
