@@ -2998,7 +2998,11 @@ function renderTransplantClaim() {
   catch (e) { console.warn('[payroll] the by-plot table could not be drawn:', e); }
   try { renderCullIncentive(secFilter); }
   catch (e) { console.warn('[payroll] the culling incentive could not be drawn:', e); }
-  try { renderCustomJobClaims('transpl', l => !secFilter || inSection(secFilter, l.section),
+  /* The NURSERY THE ROW IS FOR, never the worker's register section: Wisnu
+     is filed elsewhere and a Seedling incentive row he was ticked on in
+     UNN1 read as nothing Checked under UNN1. Same test the Work
+     Maintenance and Loading sheets put to an added job. */
+  try { renderCustomJobClaims('transpl', l => !secFilter || inSection(secFilter, _tpSection(l.row.nursery) || l.section),
       secFilter ? (secFilter === NO_SECTION ? 'No section' : (SECTION_NAME[secFilter] || secFilter)) : 'All Sections'); }
   catch (e) { console.warn('[payroll] added jobs could not be drawn:', e); }
 
