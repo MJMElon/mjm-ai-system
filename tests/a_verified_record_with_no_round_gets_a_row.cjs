@@ -98,13 +98,20 @@ ok(!(r4b.records.find(r => r.id === 7)._fieldIds || []).length, 'and the Cyper r
 const r4c = safe(fr, [Object.assign({}, twin[0], { _month: 'Oct 2026', _fieldIds: undefined })]);
 ok(!(r4c.records.find(r => r.id === 6)._fieldIds || []).length, 'last month\'s Round 2 row takes nothing');
 
-/* And an added row already standing beside such a twin is taken off, with its ticks. */
+/* An added row standing beside a scheduled Round 2 now STAYS (drawn red on
+   Work Records): the office decides, rather than the work being on no row. */
 const stale = { id: 77, _month: 'Nov 2026', _fromFieldRow: 1, jenis: 'Penyemburan racun kulat dan serangga',
                 racun: 'Round 2: Antracol 50gm', plot: 'U7', tarikh: '2026-11-10', batch: '259' };
 const r5 = safe(fr, [twin[0], Object.assign({}, stale)]);
-ok(!r5.records.some(r => r.id === 77), 'the added Round 2 row beside the scheduled one is taken off', r5.records.map(r => r.id));
-ok(!((r5.payrollData['UNN1_Nov 2026_pd'] || {})[77]), 'and its ticks go with it');
-ok(r5.records.length === 1, 'and nothing is added in its place', r5.records.length);
+ok(r5.records.some(r => r.id === 77), 'the added Round 2 row beside the scheduled one stays', r5.records.map(r => r.id));
+ok((r5.unpaired || []).length === 0, 'and nothing is reported as unpaired', r5.unpaired);
+
+/* The scheduled Round 2 row is dated ANOTHER day: the work cannot go on it,
+   so it gets a row of its own instead of the warning. */
+const datedTwin = [Object.assign({}, twin[0], { tarikh: '2026-11-25', _fieldIds: undefined })];
+const r5b = safe(fr, datedTwin);
+ok(r5b.records.length === 2 && r5b.records.some(r => r._fromFieldRow), 'a row of its own is added beside a Round 2 dated another day', r5b.records.length);
+ok((r5b.unpaired || []).length === 0, 'and no warning', r5b.unpaired);
 
 /* A CHECKED added row is settled and is never taken off. */
 const r6 = safe(fr, [twin[0], Object.assign({}, stale, { checked: true })]);

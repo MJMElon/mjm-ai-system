@@ -7665,38 +7665,12 @@ function applyFieldRecords(nursery, monthLbl) {
      once at the end rather than dropped without a word. */
   const unmatched = new Set();
 
-  /* AN ADDED ROW NEVER SITS BESIDE A ROUND THE SCHEDULE ALREADY HAS. A row is
-     added for a verified record that paired with nothing (see below), and on
-     B9 the schedule DID carry a "Round 2" P & D row: the worker sprayed in a
-     different week from the one that row is slotted in, so the two did not
-     pair, and the page put a second Round 2 row beside it. That is one job on
-     two rows. Such a record is left loose instead, and the office drags it
-     onto its round. An added row already standing beside such a twin, and
-     not Checked, is taken off here with its ticks, before anything pairs. */
-  const _pkA = MJMMaintField.plotKey;
-  const _roundLbl = (r) => {
-    const m = /^\s*Round\s+(\d+)\s*:/i.exec(String((r && r.racun) || ''));
-    return m ? m[1] : '';
-  };
-  const _scheduledTwin = (plot, jenis, rnd, except) => !!rnd && (records || []).some((r) =>
-    r !== except && !r._fromFieldRow && _recInMonth(r, monthLbl)
-    && _pkA(r.plot) === _pkA(plot) && r.jenis === jenis && _roundLbl(r) === String(rnd));
-  let droppedAuto = 0;
-  for (let i = (records || []).length - 1; i >= 0; i--) {
-    const a = records[i];
-    if (!a || !a._fromFieldRow || a.checked || !_recInMonth(a, monthLbl)) continue;
-    if (!plots.includes(String(a.plot || '').trim().toUpperCase())) continue;
-    if (!_scheduledTwin(a.plot, a.jenis, _roundLbl(a), a)) continue;
-    const type = _PAYROLL_TYPE_BY_JENIS[a.jenis];
-    const pkey = type && payrollKey(nursery, monthLbl, type);
-    if (pkey && payrollData[pkey] && payrollData[pkey][a.id]) {
-      delete payrollData[pkey][a.id];
-      persistPayroll(nursery, monthLbl, type);
-    }
-    records.splice(i, 1);
-    droppedAuto++;
-  }
-  if (droppedAuto) { try { persistRecords(); } catch (_) {} }
+  /* A VERIFIED RECORD THAT FITS NO ROW GETS A ROW OF ITS OWN, even where the
+     schedule carries the same Round. It used to be refused one there (one job
+     on two rows), which left the work on no row at all -- the warning
+     "verified in the field but matched no row", which the office does not
+     want to see on any job in any nursery. Such a row is drawn RED on Work
+     Records (`_recBesideRound`), and the office Checks, Edits or Deletes it. */
 
   /* Tick the workers the field said did the job.
    
@@ -8056,8 +8030,7 @@ function applyFieldRecords(nursery, monthLbl) {
     const fj = f.jenis || _FIELD_JENIS[f.work_type];
     const wk = String(k).split('||')[2] || (f.week_no || _weekOfDate(f.work_date));
     const plotName = plots.find(p => MJMMaintField.plotKey(p) === MJMMaintField.plotKey(f.plot_name));
-    if (fj && plotName && /^[0-9]+$/.test(String(wk))
-        && !_scheduledTwin(plotName, fj, wk, null)) {
+    if (fj && plotName && /^[0-9]+$/.test(String(wk))) {
       const chem = String(f.chemical || '').trim();
       const row = {
         id: Date.now() + Math.floor(Math.random() * 1000) + records.length,
@@ -10706,7 +10679,8 @@ function renderRecords() {
          may actually take the record is decided at the drag, by the one
          rule, and only those light up. Written here rather than filtered
          here because the answer depends on which record is in the hand. */
-      html += `<tr${r.checked ? ' class="rec-row-checked"' : ''} data-rec-id="${r.id}"`
+      const _cls = [r.checked ? 'rec-row-checked' : '', _recBesideRound(r) ? 'rec-row-beside' : ''].filter(Boolean).join(' ');
+      html += `<tr${_cls ? ` class="${_cls}"` : ''}${_recBesideRound(r) ? ' title="Added for a verified phone record that fits no row: the schedule already has this Round on another row. Check it, Edit it or Delete it."' : ''} data-rec-id="${r.id}"`
         + ` ondragover="recDragOver(event,${r.id})" ondragleave="recDragLeave(event)"`
         + ` ondrop="recDrop(event,${r.id})">
         <td class="rc-date">${_dateWithChip(r, waitingOn[r.id])}</td>
@@ -11457,6 +11431,18 @@ async function recMergeApply() {
    a row has one and off "Round N:" where it does not, so a bare chemical
    written over a hand-keyed row would move it to another round without a
    word. */
+/* A row the page ADDED for a verified phone record while the schedule
+   already carries a row of the same month, plot, job and Round. Drawn red:
+   it may be the same work twice, and the office decides. */
+function _recBesideRound(r) {
+  if (!r || !r._fromFieldRow) return false;
+  const n = MJMMaintField.recRound(r.racun);
+  if (!n) return false;
+  const pk = MJMMaintField.plotKey;
+  return (records || []).some((x) => x !== r && !x._fromFieldRow && x._month === r._month
+    && pk(x.plot) === pk(r.plot) && x.jenis === r.jenis && MJMMaintField.recRound(x.racun) === n);
+}
+
 function _recKeepRound(row, chem) {
   const n = MJMMaintField.recRound(row && row.racun);
   if (!n) return chem;
