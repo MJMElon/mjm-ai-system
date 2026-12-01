@@ -341,14 +341,14 @@
   /* The key an order is unticked under on the Actual Order window. */
   function orderKey(o) { return normOrder(o.orderNumber) || ('id:' + o.id); }
 
-  /* Still owed and counted: not cash-unpaid, not cancelled, a balance
+  /* Still owed and counted: not unpaid cash or prepaid, not cancelled, a balance
      left, and not unticked by the office. */
   function openOrders(orders, excludedKeys) {
     var ex = excludedKeys || {};
     return (orders || []).filter(function (o) {
-      var isCash = (o.paymentMethod || 'cash') === 'cash';
+      var paysFirst = (o.paymentMethod || 'cash') !== 'credit';
       var unpaid = o.rawStatus === 'Pending Payment' || o.derivedStatus === 'Pending Payment';
-      if (isCash && unpaid) return false;
+      if (paysFirst && unpaid) return false;
       if (o.rawStatus === 'Cancelled') return false;
       if ((Number(o.balance) || 0) <= 0) return false;
       return !ex[orderKey(o)];
