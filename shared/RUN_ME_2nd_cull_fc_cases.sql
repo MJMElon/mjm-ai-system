@@ -71,6 +71,17 @@ DECLARE
   v_n   INT;
 BEGIN
   IF length(v_key) < 3 THEN RETURN NULL; END IF;
+  -- First the FC Portal handlers on Nelos (the PIC list #1, #2, #3).
+  IF to_regclass('public.nelos_handlers') IS NOT NULL THEN
+    SELECT count(*), min(h.user_id::TEXT)::UUID INTO v_n, v_uid FROM public.nelos_handlers h
+     WHERE h.primary_module = 'scan'
+       AND length(upper(replace(coalesce(h.full_name, ''), ' ', ''))) >= 3
+       AND (upper(replace(coalesce(h.full_name, ''), ' ', '')) = v_key
+            OR position(upper(replace(coalesce(h.full_name, ''), ' ', '')) IN v_key) = 1
+            OR position(v_key IN upper(replace(coalesce(h.full_name, ''), ' ', ''))) = 1);
+    IF v_n = 1 THEN RETURN v_uid; END IF;
+    v_uid := NULL;
+  END IF;
   SELECT p.id INTO v_uid FROM public.shared_profiles p
    WHERE upper(replace(coalesce(p.full_name, ''), ' ', '')) = v_key
      AND coalesce(to_jsonb(p) ->> 'user_type', '') <> 'customer'
@@ -96,6 +107,7 @@ DECLARE
   v_key   TEXT := upper(replace(replace(coalesce(p_nursery, ''), ' ', ''), '-', ''));
   v_fc    TEXT;
   v_uid   UUID;
+  v_seat  INT;
   v_case  BIGINT;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not signed in'; END IF;
@@ -123,13 +135,18 @@ BEGIN
     v_uid := public.nops_2nd_cull_login_of(v_fc);
   END IF;
 
+  IF v_uid IS NOT NULL AND to_regclass('public.nelos_handlers') IS NOT NULL THEN
+    SELECT (to_jsonb(h) ->> 'seat_no')::INT, coalesce(h.full_name, v_fc) INTO v_seat, v_fc
+      FROM public.nelos_handlers h WHERE h.user_id = v_uid AND h.primary_module = 'scan';
+  END IF;
+
   INSERT INTO public.nelos_cases
     (title, description, category, priority, status, source_module, assigned_module,
-     source_ref, nursery_name, assignee_id, assignee_name, raised_by)
+     assigned_seat_no, source_ref, nursery_name, assignee_id, assignee_name, raised_by)
   VALUES
     (left('2nd Cull (Pusing Polibeg) ' || v_key || ' ' || p_month, 300),
      p_body, '2nd Cull (Pusing Polibeg)', 'normal', 'open', 'operation', 'scan',
-     '../operation/operation_batch_record.html', v_key,
+     v_seat, '../operation/operation_batch_record.html', v_key,
      v_uid, CASE WHEN v_uid IS NOT NULL THEN v_fc END, '2nd cull (system)')
   RETURNING id INTO v_case;
 
