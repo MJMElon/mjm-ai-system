@@ -3763,7 +3763,7 @@ function renderSeedPlantingPayroll() {
      scroll of its own: the scrollbar belongs to the band that needs it. */
   const parts = SP_JOBS.map(section);
   tbl.innerHTML = `<thead>
-    <tr><th class="wk-th" colspan="${span}">${t('tab.preNursery')}</th></tr>
+    <tr><th class="wk-th" colspan="${span}"></th></tr>
   </thead><tbody>${parts[0] || ''}</tbody>`;
   const hy = parts.slice(1).join('');
   if (hy) {
