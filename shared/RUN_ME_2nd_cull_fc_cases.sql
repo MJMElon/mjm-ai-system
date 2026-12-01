@@ -59,6 +59,33 @@ DROP POLICY IF EXISTS nops_2nd_cull_fc_case_read ON nops_2nd_cull_fc_case;
 CREATE POLICY nops_2nd_cull_fc_case_read ON nops_2nd_cull_fc_case
   FOR SELECT TO authenticated USING (true);
 
+-- The login of a Worker System name. The same name first. Otherwise a login
+-- whose name begins the Worker System name, or the other way round (Akbar
+-- against Akbar Salim Abdul Jalil), but only when exactly one login does,
+-- never a guess between two.
+CREATE OR REPLACE FUNCTION public.nops_2nd_cull_login_of(p_name TEXT)
+RETURNS UUID LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_key TEXT := upper(replace(coalesce(p_name, ''), ' ', ''));
+  v_uid UUID;
+  v_n   INT;
+BEGIN
+  IF length(v_key) < 3 THEN RETURN NULL; END IF;
+  SELECT p.id INTO v_uid FROM public.shared_profiles p
+   WHERE upper(replace(coalesce(p.full_name, ''), ' ', '')) = v_key
+     AND coalesce(to_jsonb(p) ->> 'user_type', '') <> 'customer'
+   ORDER BY p.id LIMIT 1;
+  IF v_uid IS NOT NULL THEN RETURN v_uid; END IF;
+  SELECT count(*), min(p.id::TEXT)::UUID INTO v_n, v_uid FROM public.shared_profiles p
+   WHERE coalesce(to_jsonb(p) ->> 'user_type', '') <> 'customer'
+     AND length(upper(replace(coalesce(p.full_name, ''), ' ', ''))) >= 3
+     AND (position(upper(replace(coalesce(p.full_name, ''), ' ', '')) IN v_key) = 1
+          OR position(v_key IN upper(replace(coalesce(p.full_name, ''), ' ', ''))) = 1);
+  IF v_n = 1 THEN RETURN v_uid; END IF;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.nops_2nd_cull_login_of(TEXT) FROM PUBLIC, anon, authenticated;
+
 -- Opens the case for one month and nursery, once. p_body empty means nothing
 -- is due there: the row is written with no case, so the month still counts it.
 CREATE OR REPLACE FUNCTION public.nops_2nd_cull_open_fc(
@@ -93,12 +120,7 @@ BEGIN
    LIMIT 1;
 
   IF v_fc IS NOT NULL THEN
-    SELECT p.id INTO v_uid
-      FROM public.shared_profiles p
-     WHERE upper(replace(coalesce(p.full_name, ''), ' ', '')) = upper(replace(v_fc, ' ', ''))
-       AND coalesce(to_jsonb(p) ->> 'user_type', '') <> 'customer'
-     ORDER BY p.id
-     LIMIT 1;
+    v_uid := public.nops_2nd_cull_login_of(v_fc);
   END IF;
 
   INSERT INTO public.nelos_cases
@@ -219,10 +241,9 @@ SELECT 'trigger: drone case after the last nursery case',
        CASE WHEN EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'nops_2nd_cull_after_case') THEN 'OK' ELSE 'MISSING' END
 UNION ALL
 SELECT 'FC found in Worker System for ' || k.n,
-       coalesce((SELECT w.full_name || CASE WHEN EXISTS (
-                   SELECT 1 FROM shared_profiles p
-                    WHERE upper(replace(coalesce(p.full_name, ''), ' ', '')) = upper(replace(w.full_name, ' ', '')))
-                   THEN ' -- OK, has a login' ELSE ' -- NO LOGIN, the case goes to the FC Portal unassigned' END
+       coalesce((SELECT w.full_name || coalesce(' -- OK, login: ' || (SELECT coalesce(p.full_name, '') || ' ' || coalesce(p.email, '')
+                     FROM shared_profiles p WHERE p.id = nops_2nd_cull_login_of(w.full_name)),
+                   ' -- NO LOGIN, the case goes to the FC Portal unassigned')
                    FROM mjmnpayroll_workers w
                   WHERE w.active IS NOT FALSE
                     AND upper(replace(replace(coalesce(to_jsonb(w) ->> 'section', ''), ' ', ''), '-', '')) = k.n
