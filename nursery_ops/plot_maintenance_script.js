@@ -12074,6 +12074,61 @@ function dropPhoneQty() {
   if (n) console.info('[maint] took the phone quantity off ' + n + ' row(s); they read the Summary Report now');
   return n;
 }
+/* A ROW ADDED BY HAND FOR WORK THE SCHEDULE ALREADY PLANNED IS THAT ROW.
+   The office asked for it after U10 read twice: Round 1 Antracol and
+   Round 1 Cyper keyed by hand on 07 Nov and Checked under Approved, with
+   the schedule's own Round 1 Antracol and Round 1 Cyper still empty under
+   Pending -- one morning's work on two rows. Adding never looked for the
+   scheduled row; it always pushed a new one.
+
+   The same work is the same month, plot, job and chemical (the Round label
+   included, spaces and case aside). The scheduled row must still be EMPTY
+   -- no date, no batch, no quantity, no remark, not Checked, no field
+   record on it, no ticks -- or it says something of its own and is left.
+
+   The HAND row is kept and takes the scheduled row's slot (`_src`), because
+   its id is what the worker ticks and the Checked figure hang off; the
+   empty scheduled row goes. Only where exactly one of each matches: two of
+   either is a question this cannot answer. */
+function _sameWorkKey(r) {
+  return [r._month, String(r.plot || '').toUpperCase().replace(/\s+/g, ''), r.jenis,
+          String(r.racun || '').toLowerCase().replace(/\s+/g, '')].join('||');
+}
+function _recHasTicks(id) {
+  return Object.values(payrollData || {}).some(st => {
+    const w = st && st[id];
+    return !!w && Object.keys(w).length > 0;
+  });
+}
+function _scheduledRowEmpty(r) {
+  const d = String(r.tarikh == null ? '' : r.tarikh).trim();
+  return !!r._src && (d === '' || d === '-') && !String(r.batch || '').trim()
+    && !(r.qty === 0 || r.qty) && !String(r.remark || '').trim() && !r.checked
+    && !(r._fieldIds && r._fieldIds.length) && !_recHasTicks(r.id);
+}
+function mergeHandRowsIntoSchedule() {
+  const hand = new Map(), sched = new Map();
+  (records || []).forEach(r => {
+    if (!r || !r._month) return;
+    const k = _sameWorkKey(r);
+    const bag = r._src ? sched : hand;
+    if (r._src && !_scheduledRowEmpty(r)) return;
+    if (!bag.has(k)) bag.set(k, []);
+    bag.get(k).push(r);
+  });
+  const drop = new Set();
+  hand.forEach((hs, k) => {
+    const ss = sched.get(k);
+    if (hs.length !== 1 || !ss || ss.length !== 1) return;
+    hs[0]._src = ss[0]._src;
+    drop.add(ss[0]);
+  });
+  if (drop.size) {
+    records = records.filter(r => !drop.has(r));
+    console.info('[maint] ' + drop.size + ' row(s) added by hand took the place of the same scheduled row');
+  }
+  return drop.size;
+}
 function togRec(id,f){ const r=records.find(x=>x.id===id); if(_recLocked(r)) return _denyLocked(); r[f]=r[f]?0:1; renderRecords(); persistRecords(); }
 function openRecModal(pre) {
   editRecId=pre?pre.id:null;
@@ -12515,7 +12570,20 @@ function saveRec(){
     if (mineBatch) { row._batchByHand  = 1; delete row._fromFieldBatch; }
     if (mineQty)   { row._qtyByHand    = 1; delete row._fromFieldQty; }
   }
-  else records.push({id:Date.now(), _month:getMonth(), ...obj});
+  else {
+    /* The same work the schedule already planned fills THAT row rather than
+       standing beside it -- see mergeHandRowsIntoSchedule. */
+    const fresh = {id:Date.now(), _month:getMonth(), ...obj};
+    const k = _sameWorkKey(fresh);
+    const hits = records.filter(r => r._src && _sameWorkKey(r) === k && _scheduledRowEmpty(r));
+    if (hits.length === 1) {
+      const row = hits[0];
+      Object.assign(row, obj);
+      if (obj.tarikh && obj.tarikh !== '-') row._tarikhByHand = 1;
+      if (String(obj.batch || '').trim()) row._batchByHand = 1;
+      if (obj.qty === 0 || obj.qty) row._qtyByHand = 1;
+    } else records.push(fresh);
+  }
   closeRecModal(); renderRecords(); persistRecords();
 }
 
@@ -13690,6 +13758,8 @@ async function initDb() {
      MARK off a row whose field record stopped pairing while leaving the
      VALUE — so a repair run after it would have nothing left to find the
      row by, and the phone figure would sit there for good. */
+  try { if (mergeHandRowsIntoSchedule()) persistRecords(); }
+  catch (e) { console.warn('[maint] could not merge hand rows into the schedule:', e); }
   try { if (dropPhoneQty()) persistRecords(); }
   catch (e) { console.warn('[maint] could not take the phone quantity off:', e); }
   renderAll();
