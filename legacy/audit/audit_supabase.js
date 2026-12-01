@@ -4,7 +4,7 @@
    ================================================================ */
 
 const SUPA_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
-const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpYnFqenRvem9rb2hxbWhxcXFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyMzQzNjIsImV4cCI6MjA4OTgxMDM2Mn0.J7qJUZhWXYf5b9oey4wXJkjdi66jomEMw_NeV9NWF7M';
+const SUPA_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
 
 async function sbFetch(path, options = {}) {
   const url = `${SUPA_URL}/rest/v1/${path}`;
@@ -12,7 +12,6 @@ async function sbFetch(path, options = {}) {
     ...options,
     headers: {
       'apikey': SUPA_KEY,
-      'Authorization': `Bearer ${SUPA_KEY}`,
       'Content-Type': 'application/json',
       'Prefer': options.prefer || 'return=representation',
       ...(options.headers || {})
@@ -51,7 +50,7 @@ const sb = {
     const path = `${filename}_${Date.now()}.${ext}`;
     const res = await fetch(`${SUPA_URL}/storage/v1/object/${bucket}/${path}`, {
       method: 'POST',
-      headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${SUPA_KEY}`, 'Content-Type': mime, 'x-upsert': 'true' },
+      headers: { 'apikey': SUPA_KEY, 'Content-Type': mime, 'x-upsert': 'true' },
       body: blob
     });
     if (!res.ok) { console.error('Photo upload failed', await res.text()); return null; }

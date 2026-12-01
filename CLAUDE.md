@@ -12784,6 +12784,44 @@ paragraphs above about the four-stage map, its key and zoom describe what was.
 Sections 6 and 7 of `tests/life_of_plot_reads_by_cycle.cjs` read the cats off
 the real PALMS board in the frame.
 
+## Storage writes belong to the app that owns the bucket
+
+`shared/RUN_ME_security_before_handover.sql` (audit items C3, H11, H12, H9,
+H8, H10, M8, M10) closed the holes a shop customer could use: every bucket
+is written only by that app's people (`_mjm_ops_staff()`, `_watering_member()`,
+`nelos_has_access()`, Sales Web staff for product images), a customer writes
+only `payment-proofs/<own order id>/` in order-attachments, and the
+`documents` file list is no longer public. **The test is the app, never the
+account type**: watering workers and some auditors are `user_type =
+'customer'` logins, so `user_type` cannot tell a shop customer from staff.
+Viewing by public link is unchanged; making `documents` and
+`order-attachments` private is still owed and needs every reader switched to
+signed links first. The watering delete hook reads its key from Vault
+(`watering_photo_hook_key`), so a rotated service key goes there.
+
+## The API keys are the new ones, and a key is never a Bearer token
+
+Every page and app holds the default **publishable** key
+(`sb_publishable_...`); the legacy anon JWT is gone from all of them. A
+publishable or secret key is not a JWT, so it goes on the `apikey` header
+ONLY. `Authorization: Bearer` carries a signed-in user session and nothing
+else; with nobody signed in the header is left off (the gateway then acts
+as anon). Hand-rolled fetches that used to send `Bearer <key>` were changed
+for this (`audit_supabase.js`, the shop `sbFetch`, Mata Malam).
+
+Edge Functions read `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS`
+(JSON, `default`) with the legacy env keys as fallback (`_shared/keys.ts`
+in the Sales Web). Every function was redeployed with `verify_jwt` off,
+because the platform check only understands the legacy keys; each one
+checks its caller itself. The legacy service_role key in a function env is
+NOT byte-identical to the one in the dashboard, so a function that must
+accept "a secret key" from outside (delete-watering-photos) verifies it
+with an admin-only Auth call rather than an exact string match.
+
+The watering photo hook reads its key from Vault (`watering_photo_hook_key`)
+and sends it on `apikey` (plus Bearer only while it is still a legacy
+JWT), so swapping the Vault value to the new secret key needs no code.
+
 ## Print on a DO OPENS it; the download icon SAVES it
 
 Review DO Details (`operation/operation_delivery.html`): **Print PDF** opens
