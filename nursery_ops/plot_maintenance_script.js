@@ -3740,8 +3740,14 @@ function renderSeedPlantingPayroll() {
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-remove="${j.job}"
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
-    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
-      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+    /* The workers are hidden until Edit is pressed; then the chips show with a
+       cross each, and the picker adds people. */
+    const editing = !!_spNamesOpen[j.job];
+    const edit = _spShowNames(j.job) && !st.noTable
+      ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-edit="${j.job}" onclick="toggleSeedPlantingNames('${j.job}')">${esc(t(editing ? 'pay.spEditDone' : 'pay.spEdit'))}</button>`
+      : '';
+    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</td></tr>
+      ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3837,6 +3843,12 @@ async function toggleSeedPlantingCheck(job, ri) {
    and Add, and -- on a month with none -- last month's list in one press. */
 /* EACH JOB'S WORKERS SIT ABOVE ITS OWN SECTION: its chips, its picker and
    its Add. The batch bar stays above the table. */
+/* Which job's workers are open for editing. Closed by default. */
+const _spNamesOpen = { seed: false, hyplug: false };
+function toggleSeedPlantingNames(job) {
+  _spNamesOpen[job] = !_spNamesOpen[job];
+  renderPayroll();
+}
 function _spNamesBox(m, st, job) {
   if (st.noTable || !_spShowNames(job)) return '';
   const chips = _spNamesOf(st, job).map((w, i) =>
@@ -5705,7 +5717,7 @@ const I18N = {
     'pay.spOffHasFigures':'{j} still has figures keyed this month. Clear them first, then remove the section.',
     'pay.spWorkers':'Workers for {m}:', 'pay.spNoNames':'No names keyed for this month yet.',
     'pay.spNamePh':'Worker name', 'pay.spConfirm':'Confirm', 'pay.spRemove':'Remove',
-    'pay.spPickWorker':'Pick a worker…', 'pay.spPickGroup':'Pick a position…', 'pay.spTickSome':'Tick at least one name, then press Confirm.', 'pay.spLastMonth':'Last month', 'pay.spOtherName':'Other — type a name…',
+    'pay.spPickWorker':'Pick a worker…', 'pay.spEdit':'Edit workers', 'pay.spEditDone':'Done', 'pay.spPickGroup':'Pick a position…', 'pay.spTickSome':'Tick at least one name, then press Confirm.', 'pay.spLastMonth':'Last month', 'pay.spOtherName':'Other — type a name…',
     'pay.spPickBatch':'Pick a batch…', 'pay.spNoLateBatch':'No batch from the last two months',
     'pay.spCheck':'Check', 'pay.spUncheckTip':'Checked — this row is on the Seed Planting payroll. Press to uncheck and correct it.',
     'pay.spCheckOff':'Batch {b}: the workers add up to {k}, but {q} were planted.\n\nCheck it anyway? It goes to the payroll as keyed.',
@@ -5926,7 +5938,7 @@ const I18N = {
     'pay.spOffHasFigures':'{j} masih ada angka bulan ini. Kosongkan dahulu, kemudian buang bahagian ini.',
     'pay.spWorkers':'Pekerja untuk {m}:', 'pay.spNoNames':'Belum ada nama untuk bulan ini.',
     'pay.spNamePh':'Nama pekerja', 'pay.spConfirm':'Sahkan', 'pay.spRemove':'Buang',
-    'pay.spPickWorker':'Pilih pekerja…', 'pay.spPickGroup':'Pilih jawatan…', 'pay.spTickSome':'Tanda sekurang-kurangnya satu nama, kemudian tekan Sahkan.', 'pay.spLastMonth':'Bulan lepas', 'pay.spOtherName':'Lain — taip nama…',
+    'pay.spPickWorker':'Pilih pekerja…', 'pay.spEdit':'Edit pekerja', 'pay.spEditDone':'Selesai', 'pay.spPickGroup':'Pilih jawatan…', 'pay.spTickSome':'Tanda sekurang-kurangnya satu nama, kemudian tekan Sahkan.', 'pay.spLastMonth':'Bulan lepas', 'pay.spOtherName':'Lain — taip nama…',
     'pay.spPickBatch':'Pilih batch…', 'pay.spNoLateBatch':'Tiada batch dari dua bulan lepas',
     'pay.spCheck':'Semak', 'pay.spUncheckTip':'Disemak — baris ini dalam gaji Seed Planting. Tekan untuk nyahsemak dan betulkan.',
     'pay.spCheckOff':'Batch {b}: jumlah pekerja {k}, tetapi {q} ditanam.\n\nSemak juga? Ia masuk gaji seperti diisi.',
