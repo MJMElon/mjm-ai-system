@@ -3762,9 +3762,7 @@ function renderSeedPlantingPayroll() {
      own scroll. The Hyplug band is short, so it is its own table below with no
      scroll of its own: the scrollbar belongs to the band that needs it. */
   const parts = SP_JOBS.map(section);
-  tbl.innerHTML = `<thead>
-    <tr><th class="wk-th" colspan="${span}"></th></tr>
-  </thead><tbody>${parts[0] || ''}</tbody>`;
+  tbl.innerHTML = `<tbody>${parts[0] || ''}</tbody>`;
   const hy = parts.slice(1).join('');
   if (hy) {
     /* Its own card, under the Seed Planting card: the two jobs read as two
