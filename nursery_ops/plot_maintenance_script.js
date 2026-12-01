@@ -7570,8 +7570,30 @@ function fieldRecordIndex(monthLbl) {
    only route (the rule `index` already follows), and a row with no chemical
    asks nothing. Where both carry one they must agree, on `chemKey` — the
    round label off the front, then letters and digits — so `Round 1: Antracol
-   50gm` and `Antracol 50gm` are one answer. */
-function _chemMatched(row, list) {
+   50gm` and `Antracol 50gm` are one answer.
+
+   ── AND IT IS ASKED ONLY WHERE THE ROUND CANNOT ANSWER ───────────────────
+
+   The office settled the other half of it in two sentences. First that the
+   name is not evidence: *"后面的药水名字不用一致 因为可能会被改"* — they
+   edit it, so a row renamed after a record was made would stop matching and
+   that worker would be credited by nothing. Then the exception: *"PxD要看
+   药水"*.
+
+   Both are true, and `ambiguous` is the one line that holds them together:
+   it is the office's own rows that say which case this is. A round carrying
+   ONE row is answered by the round, so the chemical is not asked and a
+   rename cannot break it — which is every Manuring, Weeding and Interrow
+   round. A round carrying TWO is P & D, where the chemical is the only
+   thing that tells the insecticide row from the fungicide one, so it is
+   asked and a rename there DOES break the link. That is the cost, it falls
+   on P & D alone, and it is the office's own rule rather than a guess.
+
+   DERIVED, never a test for the P & D job by name: the question is whether
+   the round identifies the row, and a job that grows a second row per round
+   next year is covered without anybody remembering this. */
+function _chemMatched(row, list, ambiguous) {
+  if (!ambiguous) return (list || []).slice();
   const want = _chemKey(row && row.racun);
   if (!want) return (list || []).slice();
   return (list || []).filter((f) => {
@@ -7684,6 +7706,19 @@ function applyFieldRecords(nursery, monthLbl) {
     chemRows[c] = (chemRows[c] || 0) + 1;
   });
 
+  /* HOW MANY ROWS SHARE ONE ROUND, which is what decides whether the round
+     identifies a row at all. One is Manuring, Weeding and Interrow, where
+     the chemical is a label the office may rename freely. Two is P & D.
+     `_chemMatched` reads this and nothing else — see the note on it. */
+  const roundRows = {};
+  records.forEach(r => {
+    if (!plots.includes(r.plot)) return;
+    const w = MJMMaintField.rowWeek(r);
+    if (!w) return;
+    const k = _fieldKey(r.jenis, r.plot, w);
+    roundRows[k] = (roundRows[k] || 0) + 1;
+  });
+
   records.forEach(r => {
     if (!plots.includes(r.plot)) return;
     // A month's field records fill that month's rows and no other.
@@ -7716,9 +7751,11 @@ function applyFieldRecords(nursery, monthLbl) {
     if (r.checked) {
       const gc = key ? idx[key] : null;
       if (!gc) return;
-      /* …and the CHEMICAL has to agree as well, which the round key does
-         not ask. See _chemMatched: one round can be two rows. */
-      const mine = _chemMatched(r, gc.list);
+      /* …and where the round does NOT identify the row — two rows share it,
+         which is P & D — the chemical has to agree as well. Where one row
+         has the round to itself the chemical is not asked, so the office
+         renaming it cannot cost a worker his tick. See _chemMatched. */
+      const mine = _chemMatched(r, gc.list, (roundRows[key] || 0) > 1);
       if (!mine.length) return;
       const g2 = mine.length === (gc.list || []).length ? gc : _summariseFieldGroup(mine);
       usedKeys.add(key);
@@ -10305,7 +10342,6 @@ function renderRecords() {
      read 2 over a list of 3. Only the DRAWING is per tab. */
   {
     const pk = MJMMaintField.plotKey;
-    const coveredKeys = _checkedRoundKeys(mF);
     pendingFieldRecords.forEach((f) => {
       if (!nurseryPlots.some((p) => pk(p) === pk(f.plot_name))) return;
       /* The record's OWN month, read the way _submissionScheduleRow reads
@@ -10322,8 +10358,38 @@ function renderRecords() {
         const d = f.work_date || '';
         if (!`${d} ${_tarikhDisplay(d)}`.toLowerCase().includes(dF)) return;
       }
-      /* The same work as an approved round is not waiting for anybody. */
-      if (_coveredByChecked(f, coveredKeys)) return;
+      /* A CHECKED ROUND NO LONGER HIDES A SUBMISSION, and that is the whole
+         of what the office found.
+
+         It used to: a submission whose plot, job and round matched a CHECKED
+         row was dropped here, on the reasoning that an approval already
+         stood for it. THAT CONFLATED TWO SIGNATURES. Check is the OFFICE
+         agreeing the capacity; verify is the CONDUCTOR agreeing the work was
+         done. A round the office has settled has not been looked at by
+         anybody in the field.
+
+         The office walked straight into it: *"现在的意思是 在FC portal还没被
+         approved的case居然出现在approved那边并且被checked了"*. Their own
+         press is what hid the warning — before the Check the row sat on
+         Pending wearing the amber chip that named the day and the worker;
+         the moment they checked it, `_recApproved` moved the row to Approved
+         and this line took the chip away with it. The one thing that would
+         have stopped them disappeared because of the thing it should have
+         stopped.
+
+         AND IT IS A CREW'S PAY, not a cosmetic loss. Nothing unverified ever
+         reaches `syncTicks`, so that worker has no tick on the row the
+         office is being paid on — and no office screen mentions his record.
+
+         What it shows instead: the submission pairs to its row as any other
+         does, the row stays on Approved (the Check is real and the office
+         agreed that figure), and the row carries the chip. The chip was
+         never gated to Pending, deliberately, for exactly this.
+
+         `_coveredByVerifiedMorning` STAYS. That one is the conductor's own
+         signature on the same morning, which is a real answer — and the
+         check the office ran says it is hiding nothing at all today:
+         *22 waiting, 0 hidden by this rule*. */
       if (_coveredByVerifiedMorning(f, fieldRecords)) return;
       let row = null;
       try { row = _submissionScheduleRow(f); } catch (_) { row = null; }
@@ -11289,22 +11355,17 @@ async function recUnpinRecord(id) {
   await _reloadSubmissions();
 }
 
-/* A ROUND THE OFFICE HAS CHECKED ALREADY HAS ITS WORK ON RECORD.
+/* WHICH ROUNDS THE OFFICE HAS CHECKED.
 
-   The office checks a round once. A worker's phone can send the same morning
-   again — an outbox that resends, or a second save of the same walk — and that
-   second record has no batch and no quantity, so it pairs with nothing and
-   sits at the foot of Pending as work nobody has done. It has been done, and
-   an approval already stands for it.
+   ONE READER LEFT, and it is the VERIFIED side: `_fieldUnpaired`, which
+   names work that reached the office and attached to no row. A round the
+   office has settled is not a job anybody still owes, so a verified group
+   left over on one of those keys is not reported as lost.
 
-   So a submission whose plot, job and round (week) match a CHECKED row is the
-   same work, and the approved one wins. It is left off Pending and off the
-   chip on the approved row. Nothing is rejected, verified or written: a
-   rejection would send the worker back to a job that is finished, and a
-   verification would be a Field Conductor's signature nobody gave.
-
-   Keyed by the same fieldKey the pairing uses, so this and the pairing cannot
-   disagree about which round a record is. */
+   IT NO LONGER HIDES A WAITING SUBMISSION. `_coveredByChecked` used to read
+   this and drop one off Pending, and the office met the consequence: their
+   own Check took away the chip that was telling them somebody was waiting.
+   The note at that call site is the whole of why. Do not put it back. */
 function _checkedRoundKeys(monthLbl) {
   const keys = new Set();
   records.forEach((r) => {
@@ -11313,14 +11374,6 @@ function _checkedRoundKeys(monthLbl) {
     if (w) keys.add(MJMMaintField.fieldKey(r.jenis, r.plot, w));
   });
   return keys;
-}
-
-function _coveredByChecked(f, keys) {
-  if (!keys || !keys.size) return false;
-  const w = f.week_no || MJMMaintField.weekOfDate(f.work_date);
-  const j = _rejJenis(f);
-  if (!w || !j) return false;
-  return keys.has(MJMMaintField.fieldKey(j, f.plot_name, w));
 }
 
 /* THE SAME WORKER, THE SAME MORNING, ALREADY VERIFIED.
@@ -11727,9 +11780,59 @@ function _denyLocked(){ alert('This record is Checked, so it is locked.\n\n'
   + 'Press Uncheck first — that puts its quantity back to live and lets the row '
   + 'be edited again. A checked row is what the payroll claim pays on.'); }
 
+/* WHO IS STILL WAITING ON THIS ROW.
+
+   The same pairing the chip is drawn from — `_submissionScheduleRow` — so
+   the warning below and the amber chip on Pending cannot come to disagree
+   about which row a submission belongs to. */
+function _waitingOnRow(r) {
+  if (!r || typeof MJMMaintField === 'undefined') return [];
+  return (pendingFieldRecords || []).filter((f) => {
+    let row = null;
+    try { row = _submissionScheduleRow(f); } catch (_) { row = null; }
+    return row && String(row.id) === String(r.id);
+  });
+}
+
 function toggleChecked(id){
   const r = records.find(x=>x.id===id);
   if (!r) return;
+
+  /* ── SOMEBODY IS STILL WAITING ON THIS ROW ───────────────────────────────
+
+     The office pressed Check on a row a worker had recorded and the
+     conductor had not yet verified, and then found the card still sitting
+     in the FC portal: *"在FC portal还没被approved的case居然出现在approved
+     那边并且被checked了"*.
+
+     THE PRESS ITSELF IS THE ONLY MOMENT THIS CAN BE SAID. Before it, the
+     row is on Pending wearing the amber chip that names the day and the
+     worker. After it, `_recApproved` moves the row to Approved, where the
+     office took the chip off months ago — *"Approved tab 的橙色 完全不需要
+     这个功能"* — so there is no screen left that mentions the submission.
+     Asking here is what that removal cost, handed back in the one place it
+     costs nothing: no orange on fifty rows, one sentence on the one press
+     it is about.
+
+     AND IT IS NOT A REFUSAL. Checking is the office agreeing the capacity,
+     which they may perfectly well do before the conductor gets to the
+     record — the record then joins the row when he verifies it, because a
+     checked row takes a name in and never lets one go. What they must not
+     do is press it without knowing. */
+  if (!r.checked) {
+    const w = _waitingOnRow(r);
+    if (w.length) {
+      const who = [...new Set(w.map((f) => _rejWorkedBy(f) || f.reported_by || '?'))];
+      const when = [...new Set(w.map((f) => _tarikhDisplay(f.work_date) || f.work_date))];
+      if (!confirm(w.length + (w.length > 1 ? ' records are' : ' record is')
+          + ' still waiting for the Field Conductor on this row.\n\n'
+          + who.join(', ') + ' — ' + when.join(', ') + '\n\n'
+          + 'Checking agrees the quantity now. Their names reach this row '
+          + 'only once the conductor verifies the record, and nothing on '
+          + 'the Approved tab will mention it again.\n\nCheck it anyway?')) return;
+    }
+  }
+
   /* Both ways, for whoever can do either. It used to refuse the untick to
      anybody but an admin, which made Check a one-way button on a row anybody
      could press it on. Unticking takes nothing away and hides nothing — it
