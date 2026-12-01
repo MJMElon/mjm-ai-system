@@ -11439,8 +11439,26 @@ function _recBesideRound(r) {
   const n = MJMMaintField.recRound(r.racun);
   if (!n) return false;
   const pk = MJMMaintField.plotKey;
+  /* P & D is two sprays that run together, a P and a D -- the office: "cyper,
+     becker, destroy是p, antracol, dithane, thiram, daconil, manzate是d, 这两
+     个药水可以同时进行". So a Cyper row beside an Antracol row of the same
+     Round is not the same work twice and is not red. */
+  const pd = r.jenis === 'Penyemburan racun kulat dan serangga';
+  const kind = (c) => {
+    const v = String(c || '').toLowerCase();
+    if (/cyper|becker|destroy/.test(v)) return 'P';
+    if (/antracol|dithane|thiram|daconil|manzate/.test(v)) return 'D';
+    return '';
+  };
+  const sameSpray = (x) => {
+    if (!pd) return true;
+    const a = kind(r.racun), b = kind(x.racun);
+    if (a && b) return a === b;
+    return MJMMaintField.chemKey(r.racun) === MJMMaintField.chemKey(x.racun);
+  };
   return (records || []).some((x) => x !== r && !x._fromFieldRow && x._month === r._month
-    && pk(x.plot) === pk(r.plot) && x.jenis === r.jenis && MJMMaintField.recRound(x.racun) === n);
+    && pk(x.plot) === pk(r.plot) && x.jenis === r.jenis && MJMMaintField.recRound(x.racun) === n
+    && sameSpray(x));
 }
 
 function _recKeepRound(row, chem) {
