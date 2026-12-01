@@ -14085,8 +14085,12 @@ let cullGroupsDraft = null;
 const CULL_GROUPS_KEY = 'cull_monitoring_groups';
 const JC_SECTION_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2', 'UNE', 'OTHERS'];
 
+/* hyplug_soil is not a side bar entry of its own, so it is named here
+   beside the entry that holds it. It still gets its own row and drop. */
+const JC_OWN_ROW_JOBS = ['hyplug_soil'];
 function _jcJobs() {
-  const own = ((window.MJMJobCrew && MJMJobCrew.JOBS) || []).filter(j => PAYROLL_VIEW_KEYS.includes(j));
+  const own = ((window.MJMJobCrew && MJMJobCrew.JOBS) || [])
+    .filter(j => PAYROLL_VIEW_KEYS.includes(j) || JC_OWN_ROW_JOBS.includes(j));
   return own.concat(customJobs.map(j => j.key));
 }
 
