@@ -242,11 +242,19 @@ const ok = (cond, what) => {
      Cyper 60mL + Bond 15mL" are two P & D rows of the same plot in the same
      week, so ONE field group answers for both. On a checked row that would
      let a worker walk in off the other round and move a settled split. The
-     REAL chemKey is used rather than a restatement of it. */
+     REAL chemKey is used rather than a restatement of it.
+
+     THE THIRD ARGUMENT IS WHETHER THE ROUND CAN ANSWER AT ALL, and every
+     call here passes TRUE because this whole section is the U1 pair. The
+     office settled the other side of it in two sentences -- the chemical
+     name is not evidence because they edit it, except on P & D where two
+     rows share a round -- so a round carrying ONE row no longer asks, and
+     a_check_does_not_hide_who_is_waiting.cjs holds that half. */
   require(path.join(__dirname, '..', 'shared', 'shared_maint_field.js'));
-  const body = slice('function _chemMatched(row, list) {', '\n}', '_chemMatched');
-  const fn = new Function('_chemKey', `${body}\nreturn _chemMatched;`)(
+  const body = slice('function _chemMatched(row, list, ambiguous) {', '\n}', '_chemMatched');
+  const raw = new Function('_chemKey', `${body}\nreturn _chemMatched;`)(
     globalThis.MJMMaintField.chemKey);
+  const fn = (row, list) => raw(row, list, true);
 
   const anta = { id: 1, chemical: 'Round 1: Antracol 50gm + Bond 15mL' };
   const cyp  = { id: 2, chemical: 'Cyper 60mL + Bond 15mL' };

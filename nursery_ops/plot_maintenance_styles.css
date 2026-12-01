@@ -2208,6 +2208,10 @@ tr.sp-job-row td.sp-job .sp-job-btn{float:right;margin:0;padding:3px 10px;font-s
   background:rgba(255,255,255,.75);color:var(--green-text);border:1px solid rgba(0,0,0,.08);border-radius:6px;
   text-transform:none;letter-spacing:0;}
 tr.sp-job-row td.sp-job .sp-job-btn:hover{background:#fff;}
+/* Space between the two Pre Nursery bands: each job has its own area, not one
+   table running straight from one into the other. */
+#payroll-table td.sp-fill{background:transparent !important;border:0 !important;padding:0 !important;}
+#payroll-table tbody tr.sp-gap > td{height:36px;padding:0 !important;border:0 !important;background:transparent !important;}
 tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:var(--green-text);opacity:.7;text-transform:none;letter-spacing:0;}
 
 /* Where Each Job Is Done: jobs the office adds, and the Add job dialog. */
