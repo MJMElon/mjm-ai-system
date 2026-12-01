@@ -3752,7 +3752,7 @@ function renderSeedPlantingPayroll() {
 
   tbl.innerHTML = `<thead>
     <tr><th class="wk-th" colspan="${span}">${t('tab.preNursery')}</th></tr>
-  </thead><tbody>${SP_JOBS.map(section).join('')}</tbody>`;
+  </thead><tbody>${SP_JOBS.map(section).join(`<tr class="sp-gap" aria-hidden="true"><td colspan="${span}"></td></tr>`)}</tbody>`;
 }
 
 /* CHECKED IS WHAT SENDS A ROW TO THE PAYROLL. The figures here are
