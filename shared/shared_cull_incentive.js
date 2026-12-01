@@ -345,6 +345,30 @@
     return { row: null, clash: hits.map(of) };
   }
 
+  /* WHICH REGISTER ROW A PERSON ON THE RULE IS. The office: *"直接跟着我
+     setting里面assign的啊 ... 我setting里面assign的是FC FC是哪一个akbar就是
+     哪一个"*. So a name alone is never the whole answer:
+       1. the register row the rule SAVED (worker_id), where it has one;
+       2. the name, through resolveName;
+       3. a name two rows both answer to, on the Field Conductor list, is the
+          one who IS the Field Conductor of that nursery on the register --
+          the person standing in the group the office dragged. Still two
+          after that is still nobody: picking one moves somebody money. */
+  function resolvePerson(p, list) {
+    const rows = (list || []).filter(Boolean);
+    if (p && p.workerId != null) {
+      const byId = rows.find(w => String(w.id) === String(p.workerId));
+      if (byId) return { row: byId, clash: [] };
+    }
+    const m = resolveName(p && p.name, rows);
+    if (m.row || !(m.clash || []).length || !(p && p.nursery)) return m;
+    const nk = key(p.nursery);
+    const fc = rows.filter(w => m.clash.includes(w.full_name)
+      && ['FIELDCONDUCTOR', 'FC'].includes(key(w.role || w.job_title))
+      && key(sectionOf(w.section) || w.section) === nk);
+    return fc.length === 1 ? { row: fc[0], clash: [] } : m;
+  }
+
   let _ruleSource = 'built-in';
   let _ruleError = null;
   /* What the last load was ABOUT, and every row it saw — the Settings
@@ -438,7 +462,7 @@
     /* PALMS owns it; this is the same number, not a second one. */
     get TARGET_DAYS() { return _target(); },
     indexTransplanted, runOf, plots, whoEarns, loadOverrides, loadChecks,
-    loadRule, ruleSource, ruleError, resolveName,
+    loadRule, ruleSource, ruleError, resolveName, resolvePerson,
     flowParse, flowWindow, setFlowRule, loadFlowRule, flowRule: () => _flowRule,
     ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates
   };
