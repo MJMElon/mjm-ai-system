@@ -1,7 +1,7 @@
 {
   "audit/audit_ribbon.css@20260826a": "233f766f489b",
   "audit/audit_login_guard.js@20261027b": "97d36ed4ce38",
-  "audit/audit_supabase.js@20261105c": "11550c2a77bc",
+  "audit/audit_supabase.js@20261201a": "f8c3159fa418",
   "shared/shared_maint_plots.js@20261117a": "b2082f17221f",
   "audit/audit_plots.js@20261117c": "e4ca8e443cd4",
   "audit/audit_pending.js@20261117a": "c0e66e0c25ac",
@@ -50,7 +50,7 @@
   "shared/shared_cf_select.js@3": "9c056b80d21e",
   "shared/shared_collection_slots.js@20261119b": "5f0b36574f7c",
   "shared/shared_stock_analysis.js@2": "9aff7f223f93",
-  "operation/operation_stock_sales.js@31": "5ea4b16e5ce3",
+  "operation/operation_stock_sales.js@32": "99a26938f66f",
   "pms/pms_styles.css@20261125a": "178eda04e5bc",
   "pms/pms_app.js@20261124b": "ebf6d9d0ea32",
   "reporting/report_menu.js@2": "d3581b02eb2b",
