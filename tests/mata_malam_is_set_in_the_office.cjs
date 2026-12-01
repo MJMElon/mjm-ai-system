@@ -190,13 +190,21 @@ console.log('\n── 1. Nothing saved yet: the card opens on the starting times
     await page.locator('#mm-pin-list .mm-pin-row').nth(1).locator('.mm-x').click(); await page.waitForTimeout(200);
     pins = await page.evaluate(() => mm.pins);
     check('a pin is renamed in the list, and one is removed by its own cross', pins.map(p => p.name), ['Main Gate', 'BNN Pin 3', 'UNN 1 Pin 1']);
-    check('the name on the map follows', await page.$$eval('#mm-map .mm-pin-mark span', e => e.map(x => x.textContent)), ['Main Gate', 'BNN Pin 3', 'UNN 1 Pin 1']);
+    check('the name on the map follows, as the hover of the pin', await page.$$eval('#mm-map .mm-pin-mark .mm-pin-ic', e => e.map(x => x.title)), ['Main Gate', 'BNN Pin 3', 'UNN 1 Pin 1']);
+    check('a pin on the map is an icon with its number in its own location, not its name', await page.$$eval('#mm-map .mm-pin-mark', e => e.map(x => x.textContent.trim())), ['1', '2', '1']);
+    check('and the list carries the same number', await page.$$eval('#mm-pin-list .mm-pin-go', e => e.map(x => x.textContent.trim())), ['1', '2']);
     await page.locator('#mm-locs').scrollIntoViewIfNeeded();
   } else {
     fail++; console.log('  FAIL the map checks were NOT ASKED: no leaflet/dist found (set LEAFLET_DIST)');
   }
 
   console.log('\n── 4. Save writes ONE row, in the shape the app reads ──');
+  check('the capture distance opens on 3 m and the shortest track on 0, what the phones did before',
+        [await page.inputValue('#mm-pin-range').catch(() => 'missing'), await page.inputValue('#mm-min-track').catch(() => 'missing')], ['3', '0']);
+  await page.fill('#mm-pin-range', '5').catch(() => {});
+  await page.fill('#mm-min-track', '20').catch(() => {});
+  check('History shows opens on 7 days, what the phones always showed', await page.inputValue('#mm-history-days').catch(() => 'missing'), '7');
+  await page.fill('#mm-history-days', '14').catch(() => {});
   await page.click('#mm-save').catch(() => {}); await page.waitForTimeout(600);
   const w = await page.evaluate(() => window.__writes);
   check('one write, to mata_malam_settings row 1', w.map(x => [x.table, x.row.id]), [['mata_malam_settings', 1]]);
@@ -204,7 +212,7 @@ console.log('\n── 1. Nothing saved yet: the card opens on the starting times
   check('UNN1 carries its own time, BNN keeps five', [(st.locations || {}).UNN1, ((st.locations || {}).BNN || {}).slots],
         [{ active: true, slots: ['19:30'] }, ['18:00', '21:00', '00:00', '03:00', '06:00']]);
   check('every location is stored with its switch', Object.entries(st.locations || {}).map(([k, v]) => k + ':' + v.active), ['BNN:true', 'UNN1:true', 'UNN2:true', 'PN:false', 'UNE:true']);
-  check('the timing', st.timing, { opensBeforeMinutes: 10, windowMinutes: 60 });
+  check('the timing, with the capture distance and the shortest track', st.timing, { opensBeforeMinutes: 10, windowMinutes: 60, pinRangeMeters: 5, minTrackMeters: 20, historyDays: 14 });
   if (LEAFLET) check('and the pins as a list, each with its name and location', (st.pins || []).map(p => p.location + '|' + p.name + '|' + (Number.isFinite(p.lat) && Number.isFinite(p.lng))), ['BNN|Main Gate|true', 'BNN|BNN Pin 3|true', 'UNN1|UNN 1 Pin 1|true']);
   check('signed with who saved it', (w[0] || { row: {} }).row.updated_by, 'ruth@mjmnursery.com');
   checkTrue('the card says it is saved and the phones follow', /Saved\. The phones follow/.test(await page.textContent('#mm-status').catch(() => '')));
@@ -216,6 +224,10 @@ console.log('\n── 1. Nothing saved yet: the card opens on the starting times
   await page.click('#mm-save').catch(() => {}); await page.waitForTimeout(200);
   checkTrue('a time limit no longer than Appears early is refused', /longer than Appears early/.test(await page.textContent('#mm-status').catch(() => '')));
   await page.fill('#mm-window', '60').catch(() => {});
+  await page.fill('#mm-pin-range', '0').catch(() => {});
+  await page.click('#mm-save').catch(() => {}); await page.waitForTimeout(200);
+  checkTrue('a capture distance of 0 m is refused', /Capture photo within must be/.test(await page.textContent('#mm-status').catch(() => '')));
+  await page.fill('#mm-pin-range', '5').catch(() => {});
   await page.locator('#mm-locs .mm-loc').nth(0).locator('.mm-hh').nth(1).selectOption('18').catch(() => {});
   await page.click('#mm-save').catch(() => {}); await page.waitForTimeout(200);
   checkTrue('the same time twice on one location is refused, naming it', /BNN has the same time twice/.test(await page.textContent('#mm-status').catch(() => '')));

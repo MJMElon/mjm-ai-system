@@ -6016,118 +6016,103 @@ Two things fall out:
 `tests/every_role_has_its_own_row.cjs` drives the real board; 12 of its 17
 checks fail on the previous page.
 
-### The board is a RECORD until somebody presses Edit
+### The Worker Namelist EDITS, and the Worker System is an organisation chart
 
-The office asked for it in one line, over a screenshot of the board: *"help
-to add save button and edit button. Editable only when user click edit
-button. and show last update date & who update."*
+The office: *"是不是在这一页做能改比较好， 然后进入worker system就不能改， 只能看他们
+是在那个岗位（就像organisation chart那种感觉）"*, and the drag was to go.
+So `scan/scan_workers.html` is ONE page with two views, and it is one page
+so there is ONE worker form and one set of rules:
 
-**WHAT THEY WERE LOOKING AT IS WHY.** Every drag on that board wrote to the
-register the moment the name landed — one UPDATE, no confirm, and nothing
-on screen saying it had happened. A drag is the easiest gesture on a
-trackpad to make by accident, and moving a name moves **which nursery pays
-them and which Work Maintenance tick sheets they appear on**. A board that
-writes on contact cannot tell a decision from a sleeve.
+- **The namelist** (the default, any hash but `#chart`) is the only place
+  anything is written: **+ Add Worker**, an Edit on every row, **Waiting to
+  be allocated** at the top (active signups with no section) with Edit and
+  a cross that rejects the registration (`rejectWorker`, still a record,
+  never a deletion), and **Manage Roles**. Every act has its own Save.
+- **The chart** (`#chart`, the Worker System button) only shows: no Edit,
+  no drag, no Add, no cross, no role buttons. A name opens its record
+  read-only. Its back icon returns to the namelist (`showView`); the
+  namelist's goes to the 555 Team page.
+- **`editHere()` is the gate** (`VIEW === 'list'` and the `workers.manage`
+  permission), asked by `openWorker`, `saveWorker`, `rejectWorker`,
+  `openManageRoles` and `saveRoles`, because a hidden button is a paint and
+  each of them is reachable from a console.
+- **The location is a box on the form now**, with **Not allocated yet** as
+  a real choice, so editing a pending signup never files them under the
+  first nursery by accident.
+- **Manage Roles is a window with its own Save** (`roleDraft`): Cancel
+  throws away what was added or removed in it. An added role is stored in
+  `nops_maint_config`, key `worker_roles`, and appended to `ROLES` /
+  `BOARD_ROLES` in place (`applyCustomRoles`), so it is a row on the chart
+  and a choice on the form. An added role is a KNOWN role, so not general
+  nursery work; the record's own tick decides the sheets, which `saveWorker`
+  writes for every nursery worker (the phone's copy of `ROLES` and
+  `shared_job_crew.js` do not know an added role). A role somebody holds,
+  active or not, cannot be removed; the eight built in cannot be.
+- **The Work Maintenance box is on Add and Edit alike.** It used to hide
+  for a worker filed under no nursery, so Add Worker (which opens on Not
+  allocated yet) had no box and Edit did. It is always shown, switched off
+  with a sentence saying why until a nursery is picked. The "Filed under"
+  line shows only on a read-only record; on an editable form the location
+  box says it. (A "+ New role" in the Role box was tried and taken back:
+  roles stay on Manage Roles.)
+- **The setup warnings sit above both views**, so the namelist says which
+  SQL file is missing too.
+- `scan/scan_worker_list.html` only forwards to `scan_workers.html`, for
+  old links; the Worker Namelist tile opens `scan_workers.html`.
 
-So there are two states and **the difference is visible**: in VIEW no chip
-is draggable, no cell offers Add, no signup offers the ✕, and a record opens
-read-only; in EDIT the board is exactly what it always was and the strip is
-tinted, because a live board and a locked one otherwise look identical.
+Nothing to run in the database.
+`tests/the_namelist_edits_and_the_chart_shows.cjs` holds it.
 
-**IT IS A DRAFT AND ONE SAVE**, the shape Where Each Job Is Done already
-uses and for its reasons: a move stored before Save cannot be cancelled, and
-a round trip per chip somebody tried is a board that fights back.
-`boardDraft` is null in view and holds **only the workers who MOVED**, so
-Save knows exactly what it is being asked to write and Cancel has something
-real to throw away.
 
-Eight things in it, and five are rules this file already has:
+### JOBS on the worker form decide who opens Siram Go and Mata Malam
 
-- **TWO DIFFERENT QUESTIONS, and folding them together is how a gate becomes
-  a paint.** `canEdit` is whether this person may EVER write to the register
-  — the permission, unchanged. `editing` is whether the board is unlocked
-  right now. No Edit button is drawn without the first; nothing on the board
-  moves without the second.
-- **THE GATE IS NOT THE PAINT, in four places.** `draggable` is an
-  attribute, Save Worker is hidden by a class, and a disabled input is still
-  a disabled input — none of them stops a call. So `boardDragStart`,
-  `boardDrop`, `rejectWorker` and `saveWorker` each ask in code, and section
-  6 of the test drives every one of them from the console with the board
-  locked. That is the only way to tell a gate from a greyed-out button.
-- **A RECORD STILL OPENS, READ-ONLY.** Looking somebody up is reading, and a
-  board whose names cannot be opened answers nothing. The form fills, the
-  boxes grey, Save Worker goes, a line says where the lever is, Cancel
-  becomes **Close** and the heading reads *Worker* rather than *Edit Worker*
-  — a form headed Edit with no Save is a contradiction somebody has to work
-  out. **`wfApplyReadOnly` only ever turns `disabled` ON**, because the PIN,
-  the two dates and the photo each disable themselves when their column is
-  not in the table yet and a blanket re-enable would hand back a box the
-  database cannot take; `openWorker` clears the form at the TOP instead,
-  which is what stops a record opened once read-only staying dead for the
-  rest of the session. That was a real bug and the test caught it.
-- **A DISABLED BOX HAS TO LOOK DISABLED.** The skinned selects grey
-  themselves and a plain input does not, so Name and Remark sat there
-  looking exactly as they always do. Being unable to type is not an answer.
-- **DRAGGED BACK IS NOT A MOVE.** Without it the draft carries a worker
-  whose two columns are what the register already holds, Save writes a row
-  that changes nothing, and the count beside the button asks the office to
-  save work they had just undone.
-- **ONE WRITE PER WORKER, SENT TOGETHER, AND THE COUNT IS WHAT CAME BACK.**
-  They are independent rows carrying different values, so there is no single
-  statement that does it — and an upsert would have to carry every NOT NULL
-  column of a row this form has not got. A worker whose write was refused
-  **stays in the draft with their name on screen**, so Save can be pressed
-  again; reporting success over a board that only agrees with itself is the
-  one outcome worth avoiding.
-- **THE FORM IS THE MORE SPECIFIC STATEMENT.** Saving a worker on their own
-  record, or rejecting a signup, takes them OFF the draft — left on it, the
-  next Save would put the row the board was holding back over what was
-  keyed. The draft deliberately does **not** hold a whole record: adding a
-  worker, editing one and rejecting a signup are their own acts with their
-  own Save and their own confirm, and queueing a photo upload and a PIN
-  behind this button would be a second, thinner save. They are simply not
-  OFFERED outside edit mode, which is the half the office asked for.
-- **A reload or a typed address never reaches a page's own dialog**, so
-  `beforeunload` is asked for the browser's — only ever over moves that
-  really are unsaved.
+The Work Maintenance box became **Jobs**, three ticks: Work Maintenance
+(the `maint_general` column, as before, needs a nursery location), **Siram
+Go** and **Mata Malam**, stored in the worker row `portal.modules.siram_go`
+/ `.mata_malam`, beside the Maintenance and Settings switches the Worker
+Portal Settings screen keeps there (the save MERGES into `portal`, never
+replaces it).
 
-**AND THE LAST-UPDATED LINE HAD BEEN ON THIS PAGE ALL ALONG**, which is the
-whole of why the office asked for it: it was a **foot-note under thirty-two
-rows of names**, so on the screen anybody actually looks at it was never
-there. A fact about the board belongs where the board starts. It is on the
-strip now, beside Edit, and it reads the NEWEST stamp across the whole
-register rather than off what is on screen — it answers *is what I am
-looking at current*, and a line that went quiet because somebody ticked Show
-inactive would answer it wrongly.
+- **Absent is ON**, which is what every worker had before the ticks, so
+  nothing moved until somebody unticks a person. An existing record opens
+  showing that. A NEW worker is ticked from the role until somebody touches
+  the boxes: Water Pump Operator does Siram Go, a Mata Malam / Night
+  Watchman / Penjaga Malam role does Mata Malam.
+- **The namelist's location filter is the SECTION** (PN, BNN, UNN1, UNN2,
+  UNE, Others, then Not allocated), the same list the form's Location box
+  offers, because Main Nursery is three places. The table's Location column
+  still shows the place with the section under it. Section 10 of the test.
+- **The page borrows `npayroll/npayroll_styles.css`**, which pads BODY for
+  the payroll side bar whenever `#main` is shown. This page has no side bar,
+  so its own style sets that padding back to 0, or the whole page sits right
+  of centre. Section 9 of the test measures it.
+- **The Jobs row is drawn only for a General Worker or a Water Pump
+  Operator** (`roleHasJobs`), and before a role is chosen it is hidden. For
+  any other role Save writes `maint_general` NULL (the sheets follow the
+  role) and leaves `portal` alone, so Siram Go and Mata Malam stay as they
+  were.
+- **`shared/RUN_ME_worker_jobs.sql` is the gate**: `worker_portal` hands the
+  two keys to the phone, `mata_malam_access` answers OFF for an untick (the
+  app then says it is not open for the account), and `mata_malam_submit`
+  refuses that worker a check-in. The Worker Portal M coin
+  (`FloatingDock pinWorker.modules`, FC-Portal) hides an untick.
+- **A staff login is not a register row**, so the app-wide coin on a phone
+  with a staff account still follows the portal column alone. Siram Go is
+  an outside page with no login, so the coin is the only lever there.
 
-**AND IT SHOWS A NAME, NEVER THE ADDRESS IT IS STORED AS** — the rule *A
-tick is a SIGNATURE* already names, asked a fourth time. `shared_people.js`
-is the one resolver, loaded on this page for the first time here and failing
-open, so an unreadable profile table leaves the address standing: an empty
-"by" would be worse than a plain one. The hover on a rejected signup goes
-through it too.
+`tests/the_namelist_edits_and_the_chart_shows.cjs` section 5c, and section 7
+of `FC-Portal/tests/the_dock_obeys_its_portal_column.cjs`.
 
-**Nothing to run in the database.** `updated_at` / `updated_by` have been
-written by every save on this page since it was drawn; what changed is
-where they are read.
+### The chart shows ACTIVE workers only, and has no Show inactive
 
-`tests/the_board_is_read_only_until_edit.cjs` drives the real page in a real
-browser and the drag is the board's own handlers — a `DragEvent` dispatched
-at the chip and the cell, which fires the inline ondragstart / ondragover /
-ondrop exactly as a mouse does. A drag simulated by writing into
-`boardDraft` would prove nothing about the board. **50 of its 76 checks fail
-on the previous page**, each by NAME: every reader is guarded, because on
-the board as it was there is no strip, no Save and no `boardEdit`, and an
-unguarded `$eval` takes the harness down on the first line and leaves the
-seventy under it unasked.
+Inactive workers (left, or a rejected signup) were drawn in a grey card
+under the board when Show inactive was ticked. The office took it off:
+*"不需要show inactive的人， 因为在第一页就已经有inactive的人record了"*. So
+the chart (`workerShown`) is the active register only, with no tick and no
+card, and the Worker Namelist is where an inactive person is found and set
+Active again. The Worker System button is teal. 
+`tests/inactive_workers_sit_under_the_board.cjs`.
 
-The two tests that drove the old always-live board had to learn the gate:
-`a_rejected_signup_leaves_the_queue.cjs` presses Edit in its own `open()`
-(section 1 asks the LOCKED board about the cross first, and section 6's
-plain user deliberately does not unlock), and `every_role_has_its_own_row.cjs`
-asks its Add row in BOTH states — *no Add anywhere* and *no Add on Other*
-are the same answer read off one row, and a check that only ever saw the
-locked board would pass with the Add button deleted outright.
 
 ## The Worker Record reads the conductor's transplanting, and writes ONE column
 
@@ -8282,6 +8267,31 @@ hold the ring under 100 for ever on everything keyed since, with the map on
 screen. `t3CardMaps` is rebuilt by every sync and only ever ADDS — a row
 carrying its own `MapUrl:` answered yes before and still does.
 
+### A card has as many drone maps as it took to fly it, each with a remark
+
+*"transplant map 我要可以upload多张 和 写remark"*. The card stored ONE map
+(`MapUrl:`), so a second picture replaced the first. It is a LIST now:
+`MapList:` on the `Transplant_Card` remark, written with tab 6 own codec
+(`t6EncodeDocs`), and `MapUrl:` stays the FIRST map, so the ring, Life of
+Plot and every older reader go on working. A card from before (a `MapUrl:`
+only, or a map on a tray row) reads as a list of one and is seeded into the
+list the first time it is written (`mapSeed`), so the old picture is kept.
+
+- **The chip opens a panel** (`openT3CardMaps`): every map, each opening in
+  the viewer, each with its own remark box and a cross beside it (a SIBLING,
+  never inside). The chip counts them, `Maps · 3`.
+- **Maps are ADDED, never replaced**, several at a time; each uploads on its
+  own and only those that reached storage are written. The panel then opens
+  with the cursor in the first new map remark.
+- **Remarks have their own Save** (`saveT3CardMapNotes`), lit only once one
+  is typed, and closing over an unsaved remark asks. The panel is outside
+  the tab, so it is not the tab dirty flag that guards it.
+- **Removed by URL, the file left in storage**, like the census.
+- **A signed-off report opens it read only** and every writer refuses in
+  code (`_t3CardLocked`).
+
+`tests/a_transplant_card_has_many_maps.cjs`. Nothing to run in the database.
+
 ### A heading that moved INTO the card left the foot wordless
 
 The office read the bottom of the tab and asked — *这三个是什么 - 1057 1057*.
@@ -9247,6 +9257,9 @@ no point, as before. A record with no point answers every pin of its
 location and time (`logCoversPoint`), so nothing old is marked missed. A pin
 is told apart by its NAME, so the card refuses two pins of one location
 sharing one, and a pin renamed is a new pin from that night on.
+**A pin still wearing its automatic name is renumbered** (`mmRenumber`): removing
+or adding a pin numbers that location automatic pins 1, 2, 3 in list order; a
+name somebody typed is left alone and its number skipped.
 
 **AND ONE ROAD TRACK FOR THE TASK**, started and stopped on that screen,
 running while every pin is checked in. It is stored on the task's first
@@ -9255,8 +9268,10 @@ any check-in waits for the first one. The task stays in the To-Do List
 while its track is still recording, so Stop can always be reached.
 
 **What each person may USE is on Portal View & Function**, a Mata Malam
-row under Maintenance with five switches: `home` (main task), `photo`
-(capture photo), `gps` (GPS track record), `history`, `report`. It is ONE
+row under Maintenance with four switches: `home` (main task), `photo`
+(capture photo), `gps` (GPS track record), `history`. **The Report left the
+app** (see *Monthly Night Watchman Record* below), and a `report` key saved
+before is read by nothing. It is ONE
 app and two columns: a Field Conductor, Assistant Field Conductor, Admin or
 Estate Manager reads the FC Portal column, everybody else the Worker Portal
 column. `mata_malam_access(w)` in the SQL file decides which and
@@ -9265,6 +9280,61 @@ app obeys it. The keys are spelled in `MATA_MALAM_FUNCTIONS` here and
 `ACCESS_FUNCTIONS` in the app. Absent is on, and a phone with no answer
 keeps the last one it had. Photo off is a check-in with no picture; gps
 off is no road track, the check-in still records where it was made.
+
+**Two distances are on the card too**, under General (the box was headed Task timing), stored in
+`timing`: **Capture photo within** (`pinRangeMeters`, 1 to 100, default 3) is
+how close a guard must stand to a pin before its camera opens, and **Shortest
+road track** (`minTrackMeters`, 0 = no minimum) is the shortest track that may
+be stopped or submitted. Absent is what the phones did before (3 m, no
+minimum); `getPinRangeMeters` / `getMinTrackMeters` in the app read them.
+**History shows** (`historyDays`, 1 to 35, default 7) is how many nights the
+phone History lists; `getHistoryDays` in the app reads it. 35 is the most
+because `mata_malam_state` hands the phone 35 days of check-ins.
+
+**The history can be cleared**, once, by `shared/RUN_ME_clear_mata_malam_history.sql`:
+it deletes every `mata_malam_logs` row (settings, pins and times untouched, photos
+left in storage) and stamps `mata_malam_settings.logs_cleared_at`, which
+`mata_malam_state` hands to the phones. Each phone keeps its own copy of the
+history, so `applyLogsCleared` in the app (2026-11-30a) takes off every record
+made before the stamp on its next sync and moves the tracking start to it, so the
+nights before do not come back as missed. Running the file again clears again.
+**THE LIVE DATABASE HAS NEVER HAD `RUN_ME_mata_malam_staff.sql` RUN** (no
+`mata_malam_who`, checked 30 Nov 2026). The first clear file copied the staff
+body, so `mata_malam_state` failed on every sync: the phones kept their old
+history, and a phone coming in from the Worker Portal lost its own location
+(`startSession` writes a session with no `myLocations`, and the sync that
+fills it failed) and showed every location.
+`shared/RUN_ME_mata_malam_sync_again.sql` is the repair, and both files now
+ask `to_regprocedure('public.mata_malam_who(uuid)')` and fall back to
+`worker_from_token`, so they work with or without the staff file. **Before
+copying a function body out of a RUN_ME file, check that file was run.**
+`RUN_ME_mata_malam_staff.sql` does not carry the stamp; run after these, it
+takes the field off `mata_malam_state`, which costs nothing for phones that
+already synced.
+
+**A worker sees only the location the Worker Namelist files them under.**
+`mata_malam_my_locations(w)` (`shared/RUN_ME_mata_malam_own_location.sql`)
+answers the worker `section` when it is a row of `operation_nurseries`
+(letters and digits, so UNN1 is UNN 1), and NULL, meaning every location,
+for Others or no location. `mata_malam_state` hands it to the phone as
+`my_locations`, the app keeps only those locations on the To-Do List,
+History and Report (`isMyLocation`), and `mata_malam_submit` refuses a
+check-in at any other location. A worker filed under UNE, which Mata Malam
+does not patrol, has nothing to do.
+
+**THE FC PORTAL OPENS IT AS THE STAFF ACCOUNT** (`shared/RUN_ME_mata_malam_staff.sql`).
+The office: *"不管是FC portal还是worker portal ... 只要能看到什么内容，是base on
+system setting"*. Most staff accounts have no Worker Namelist row and none has a
+PIN, so a name match was no answer. The FC Portal coin calls
+`mata_malam_staff_session()` signed in as the account (refused for a customer)
+and hands that token over in `#wt=`. Every `mata_malam_*` function asks
+`mata_malam_who(token)`: a worker PIN token is the worker, a staff token is the
+account shaped as a register row with a NEGATIVE id (`mata_malam_staff.id`), no
+section (every location), and it reads the **FC Portal column** whatever its
+job (`mata_malam_access`, `w.id < 0`). The app asks `mata_malam_whoami` and
+falls back to `worker_whoami` on an older database; a staff session's back
+arrow goes to the FC Portal. A worker PIN sign-in is untouched, and the Worker
+Portal coin still hands the worker token over.
 
 `tests/mata_malam_is_set_in_the_office.cjs` drives the card. It needs a
 `leaflet/dist` folder (`LEAFLET_DIST`) for the map half and says so rather
@@ -10153,14 +10223,17 @@ job's sheet for that nursery.
   `shared/shared_job_crew.js` rather than restated, so *BNN · Workers* is
   exactly the list BNN's sheet showed before (the per-worker switch and the
   unlabelled-nursery fallback included). Every other role is matched exactly.
-- **A DROP ADDS, never moves** — a crew can do several jobs, so one group
-  goes onto as many cells as it is dragged onto; the × takes it off. A cell
-  greyed `—` is a job Where Each Job Is Done says is not done there.
-- **NOTHING KEYED IS THE OLD LIST**, drawn on the card as the nursery's own
-  Workers marked *default*. Save writes a cell left as it stood as
-  **`default`** (read as no row at all), so a nursery whose register is
-  empty keeps the old `nops_maint_workers` fallback. An emptied cell is
-  saved as `''`, which is an answer: nobody.
+- **ONE GROUP GOES ONTO AS MANY CELLS AS IT IS DRAGGED ONTO** — a crew can
+  do several jobs — and the × takes it off. A cell greyed `—` is a job Where
+  Each Job Is Done says is not done there. **A drop onto an EMPTY cell gives
+  that cell exactly what was dropped**; see the sub-section on the defaults
+  coming off, which is where that changed and why.
+- **NOTHING KEYED IS THE OLD LIST**, and the cell is EMPTY — it was drawn as
+  the nursery's own Workers marked *default* until the office took the
+  eighteen of them off. Save writes a cell nobody dragged into as
+  **`default`** (read as no row at all), so a nursery whose register is empty
+  keeps the old `nops_maint_workers` fallback. An emptied cell is saved as
+  `''`, which is an answer: nobody.
 - **THE CLAIM PAYS THE SAME LIST.** `jobWorkers(n, job)` on the page and
   `maintJobNames(n, ym, code)` in `npayroll_script.js` both ask the shared
   file; a tick under a name a job's list does not hold has no column on the
@@ -10172,15 +10245,295 @@ job's sheet for that nursery.
 
 Storage is `nops_maint_config`, one row per nursery per job, key
 `job_crew:<NURSERY>:<job>`, groups in `txt_value`. **Nothing to run in the
-database.** Seed Planting keeps its own hand-picked list and Culling
-Monitoring its own named people, so neither is on the card.
+database.**
 `ROLES` in the shared file is the third copy of the Team Board's
 `BOARD_ROLES` — change one, change the others.
 
+#### THE JOBS THAT TAKE NO GROUP ARE ON THE CARD, SAYING SO
+
+Seed Planting and Culling Monitoring were left off, which was right at the
+time, and the card did not say it — so the office counted the sheets on
+Worker Activity against the rows here and asked: *"这一部分少了culling和
+seed planting 吧"*. **A LIST THAT IS QUIETLY SHORT READS AS A LIST WITH A
+BUG IN IT**, the shape this file keeps finding, and somebody having to ask
+is the proof it cost something.
+
+**SEED PLANTING HAS SINCE JOINED THE DRAGGABLE ROWS** — the section below
+is that, and it is why the reason given for leaving it off was only half
+right. **Culling Monitoring is the one that cannot**: it pays NAMED PEOPLE
+AT THEIR OWN RATES — RM 20 to each of two on every nursery and RM 50 to
+that nursery's own Field Conductor — and a group carries no price, so this
+card could not hold the rule even if it held the names. It is set on the
+**Culling Monitoring** card above.
+
+Three things in it:
+
+- **IT IS DERIVED**, never a second hand-written list: whatever Worker
+  Activity has and `MJMJobCrew.JOBS` does not (`_jcElsewhere`). A ninth sheet
+  added next year turns up here by itself rather than going quiet again, and
+  section 5 of the test asks it as *every sheet is on the card* rather than
+  naming the two — a check that named them would be short in exactly the same
+  way the card was.
+- **THE DROP IS THE THING THAT MUST NOT WORK.** A row that merely LOOKS
+  different while still taking a group would write a crew nothing reads,
+  which is worse than the silence it replaced. The row carries no
+  `data-cell` and no drop handler, and the test asserts both and that Save
+  writes no row for either job.
+- **ONE cell across the nurseries**, because the answer is not per nursery:
+  neither is set here at all. Four columns repeating one sentence is noise,
+  and the row beside it on Where Each Job Is Done — which has always listed
+  all eight — says which nurseries the job is done in.
+
+**Nothing to run in the database.** Section 5 is 10 checks and **5 fail on
+the previous card**, the first in the office's own count: six rows against
+eight sheets. Its sheet list is read off the side bar **through one of its
+own buttons** (`#pn-subtab-pd`.closest), never by `.pn-sub` — there are two
+of those bars and the other is Work Records, which answered the first run
+with *Monthly Watering Record* on it. `PAYROLL_VIEW_KEYS` is no use to it
+either: a script-scope `const` is not on `window`.
+
+#### AND CULLING MONITORING IS EDITED ON THIS CARD TOO, by dragging people onto it
+
+*"culling monitoring也要在这里改"*, then *"我drag admin and FC过去culling
+monitoring 这里就会出现他们的名字"*. The row no longer only points at the card
+above: it shows the two lists, **ADMIN** (paid on every nursery) and **FIELD
+CONDUCTOR** (paid on their own nursery), and in Edit it takes a drop.
+
+- **A GROUP DROPPED HERE IS ITS PEOPLE, BY NAME** (`jcCullDrop`). The rule
+  pays named people at their own rates, so the group is not stored: who is
+  in it today is added to the draft, exactly as + Add would. An FC group
+  goes on the Field Conductor list for its own nursery; any other group
+  (Admin) on the every-nursery list. A name already on that list is not
+  added twice, asked through the claim own `resolveName` because the rule
+  spells names short.
+- **ONE DRAFT, ONE WRITER.** The row edits `cmDraft`, the same draft the
+  Culling Monitoring card edits, and `jcSave` hands it to `cmSave` FIRST, so
+  a change made here is DATED like one made there (starts this month, a
+  removal is an end date) and a refusal keeps both drafts on screen.
+  `viaJc` on the draft says which card edits it; the card above reads it as
+  its saved self until Save, so there are never two Save buttons over one
+  change.
+- **IT IS GROUP CHIPS, LIKE EVERY ROW ABOVE, AND ONLY WHAT WAS DRAGGED**
+  (*"要跟上面的一样"*, *"不要自带名字"*, *"不要preset"*). It shipped for an hour
+  as name pickers and then as name chips; the office took both off. The row
+  shows the Team Board groups dragged onto it (`OTHERS · Admin`, `UNN 1 ·
+  FC`), stored as ONE `nops_maint_config` row, `cull_monitoring_groups`, and
+  nothing until somebody drags. The NAMES are on the Culling Monitoring card
+  above (*"上面的culling monitoring setting那边才会需要show 名字"*), which shows
+  the draft live as groups are dropped. A cross takes the group off the row
+  and its people off the rule. People already on the rule before anybody
+  dragged stay paid and are on the card above, not chips here.
+- **THE GROUP IS FOLLOWED, BOTH WAYS, AND IT IS DATED** (*"这个东西是live的
+  但是不影响前面的月份"*, *"什么月份改就影响什么月份 但是在那个月份里的所有
+  变动都是live的"*). On each load of the Setting page, `_cullFollowGroups`
+  makes the rule the people standing in the dragged groups: somebody new in
+  a group is ADDED from this month, and somebody no longer in any dragged
+  group of their kind is ENDED at this month (a row that started this month
+  is deleted, it was never in force anywhere). Earlier months are fixed.
+  Asked per KIND: the FC list is followed only once an FC group is dragged,
+  the every-nursery list only once another group is, so a list nobody has
+  dragged for is left as it stands. **What it costs:** a person on the rule
+  whose group is not dragged here comes off from this month; dragging their
+  group back on puts them back for the whole month.
+- **THE CULLING MONITORING CARD EDITS PRICES AND THE TARGET ONLY**
+  (*"为什么可以drop down? 已经跟着底下的逻辑了"*). Its names are shown, never
+  picked: no dropdown, no Add, no Remove, which were a second writer of the
+  list.
+
+Section 7 of `tests/each_job_has_its_own_worker_list.cjs`. Nothing to run in
+the database.
+
+#### AND SEED PLANTING TAKES A DRAG, which is NOT what the other seven do
+
+Told that dragging a group onto Seed Planting would first need PN workers
+registered on the Team Board, the office corrected the premise rather than
+the answer:
+
+> *"pre nursery 是没有工人的 是由别的职位轮流去做 但是有些职位不能做 所以
+>   要drag"*
+>
+> *"drag了后 当admin要选这个月轮到谁做的时候 可以在seed planting那边drag
+>   down这个月是谁做"*
+>
+> *"例如我drag BNN worker UNN1 worker UNN2 worker 过去seed planting, admin
+>   drag down 可以看到这三个职位，她可以选这个月是谁"*
+>
+> *"选了后 名单就会出来 admin就可以tick 人"*
+
+**THE PRE NURSERY HAS NO CREW OF ITS OWN AND NEVER WILL.** The Team Board
+bears it out — PN carries one Field Conductor and no Workers — so the
+earlier note was wrong to read that as *there is no group to drag*. Other
+positions **TAKE TURNS**, and not every position may, which is a question
+the Team Board can answer perfectly well: it just is not answered by the
+section a person is filed under.
+
+**SO THE GROUPS SAY WHO MAY BE PICKED, AND THE MONTH LIST IS STILL THE
+COLUMNS**, and that split is the whole of the design rather than a detail
+of it. On the other seven jobs the groups ARE the columns. Here they narrow
+the sheet's own **Add worker** dropdown, and the office goes on picking this
+month's people exactly as they asked to in the first place (*"这个月的工人
+名字需要manual key"*). **轮流 is why**: making every eligible person a column
+would put forty names on a sheet that already scrolls sideways at eight, and
+the figures would say who actually did it anyway. Two writers of the columns
+was the fault the old note feared; there is still only one.
+
+Five things in it:
+
+- **THE OPTGROUP IS THE GROUP** — *"可以看到这三个职位"*. Narrowed, the
+  dropdown is grouped as the office dragged it (`BNN · Workers`), not by the
+  raw register section; unnarrowed it is the section, exactly as before. So
+  what they read there is what they put there.
+- **THE DEFAULT IS NOT A GROUP, and it could not be.** Every other job falls
+  back to its own nursery's General Workers; `PN · Workers` stands for
+  nobody. So the cell draws *Everybody on the register — drag a group to
+  narrow it* — **the one cell in the table that says its own fallback**,
+  because it is the only one the line under the table does not cover, and a
+  blank cell there reads as a job nobody can be picked for. **An EMPTIED
+  cell here saves as DEFAULT**, deliberately NOT the other seven's answer,
+  where an emptied cell is `''` meaning nobody: nobody here is a dropdown
+  with nothing in it, which is a sheet that cannot be used, and the office
+  drags to NARROW rather than to close.
+- **`onReg` IS THE WHOLE REGISTER EITHER WAY.** It is what keeps a name out
+  of the *Last month* band, so narrowing it would hand back under that
+  heading exactly the people the office had just excluded.
+- **A PERSON IN TWO GROUPS IS OFFERED ONCE**, under the first that holds
+  them — the rule `crewRows` already follows for a column.
+- **IT FAILS OPEN.** No keyed groups is nobody having been asked, and an
+  unreadable register has no groups to resolve; both offer everybody, which
+  is what this dropdown did before the drag existed.
+
+**Nothing to run in the database.** It is one more `nops_maint_config` row,
+`job_crew:PN:seed_planting`, in the shape the other seven already use.
+
 `tests/each_job_has_its_own_worker_list.cjs` drives the real card and the
 real drag, opens the sheet and reads its columns, and lifts the claim's
-`maintJobNames` out of the shipped file; **18 of its 25 checks fail on the
-previous code**.
+`maintJobNames` out of the shipped file; **11 of its 47 checks fail on the
+previous code**. Section 6 is the office's own example, and the check that
+earns its place is **`eligible is not the same as on the sheet`**: two
+people are made eligible and the sheet shows NEITHER until one is picked.
+Without it every check would pass just as green on a build that made the
+groups the columns, which is the one reading this is not.
+**Its picker had to learn to WAIT** — the sheet loads its month
+asynchronously, so the first open has no dropdown while every later one
+reads a cached month and answers at once, and a check that did not wait
+would be reading the race rather than the rule.
+
+#### THE DEFAULT CHIPS CAME OFF, and taking the PAINT off is not taking the RULE off
+
+The card opened with a dashed `BNN · Workers DEFAULT` chip in every cell
+nobody had keyed — what that cell answers today, said on the cell. The
+office counted eighteen of them and took the lot off in one line:
+*"default的全部不要 我自己drag"*.
+
+**THEY ARE RIGHT ABOUT THE SCREEN.** The one question this table is read
+for is WHICH CELLS HAVE BEEN SET, and eighteen identical chips make a table
+nobody has ever touched look completely full — the cells that ARE set have
+to be picked out of a wall of cells that only look set. An empty cell
+answers it at a glance.
+
+**WHAT MUST NOT CHANGE IS WHAT AN UNTOUCHED CELL DOES**, and that is a
+different sentence from what it DRAWS. An absent answer is nobody having
+been asked: `jobWorkers` falls back to that nursery's own list for a cell
+with no row, exactly as every sheet did before this card existed. Reading
+the removal as *unkeyed means nobody* would empty six jobs in three
+nurseries, and the claim with them, between the deploy and the office
+finishing eighteen drags. So this is the paint and not the rule.
+
+Two things did move, and both fall out of the chip being gone rather than
+being a second decision:
+
+- **A DROP ONTO AN EMPTY CELL GIVES WHAT WAS DROPPED.** It used to be added
+  to the default, which was honest while the default was a chip sitting in
+  the cell and is a lie once the cell is blank. **What it costs:** dragging
+  UNE onto BNN P & D now REPLACES BNN's own workers rather than standing
+  beside them, and keeping both is two drags. It is also the office's own
+  first sentence working as written — drag BNN Workers onto P & D and the
+  sheet shows exactly BNN's workers.
+- **A CELL DRAGGED TO EXACTLY ITS OWN NURSERY'S WORKERS IS STORED
+  LITERALLY**, where `isDef` used to serialise it as DEFAULT. That was
+  invisible while the default was drawn as a chip; with the chip gone it
+  would read as the drag being thrown away on the next load.
+
+**THREE EMPTY STATES, THREE APPEARANCES**, because two of them are opposite
+answers and one blank cell cannot stand for both: nothing dragged (the
+sheet is unchanged — blank in view, a faint *Drag a group here* slot in
+edit), every chip taken off (**Nobody**), and a job whose default is
+everybody (its own sentence, above).
+
+**SAID ONCE, NOT EIGHTEEN TIMES.** The chips were one sentence written into
+every cell; it still has to be said somewhere, because an empty cell and a
+cell reading Nobody look near enough alike and one of them pays nobody. One
+muted line under the table: *A cell with nothing in it is unchanged — that
+job keeps the list its sheet has always used. A cell reading Nobody is an
+answer.*
+
+**AND THE PEOPLE-COUNT CAME OFF THE PALETTE CHIPS** — *"名字后面的人数也不
+用"*, the same pass. It read `BNN · Workers 9`, which is how many that group
+stands for TODAY: a figure that moves with the register, is not what
+somebody dragging is choosing between, and put a second number on every one
+of nineteen chips. **The names are still on the hover**, which is where a
+question about who is in a group is actually answered, so nothing was lost
+but the badge. `.jc-n` went with it rather than being left in the
+stylesheet.
+
+##### AND THE NURSERY COLUMNS WENT, because the CHIP is the nursery
+
+The table was a column per nursery and a cell per (nursery, job). The office
+took the columns off in one line: *"我上面已经有PN BNN UNN1 UNN2的分类了
+底下不需要再分"*.
+
+**THEY ARE RIGHT, AND IT WAS THE SAME ANSWER TWICE.** The palette above is
+already laid out section by section, and every chip is SPELLED with its
+section — `BNN · Workers`. So a BNN column holding a chip that says BNN told
+a reader nothing they did not already have, and it cost **thirty-two cells**,
+nearly all of them empty, to tell them. It is `Job | Who does it` now, one
+cell a row.
+
+**SO THE DROP WORKS THE NURSERY OUT OF THE GROUP** (`_jcTargets`).
+`BNN · Workers` dropped on P & D is keyed against BNN and nowhere else —
+exactly what dropping it in the BNN column did. **A group whose section is
+not one of that job's own nurseries** — UNE or OTHERS, or any of the three
+on a Pre Nursery job — has no sheet of its own to land on, so it goes on
+EVERY nursery the job is done in. That is the crew that comes over to help,
+and it is also what already makes Seed Planting work: BNN, UNN 1 and UNN 2
+Workers dropped on a PN-only job all land on PN. Dropping such a chip on
+NOTHING would be a chip sitting on the card doing nothing.
+
+**THE STORAGE DID NOT MOVE.** It is still one `nops_maint_config` row per
+nursery per job, so `jobWorkers`, `maintJobNames`, the claim and every answer
+the office has already saved are exactly as they were — only the card's
+drawing and its drag changed. The test's section 4 keeps `BNN:pd` as its
+fixture key and says so, because that one IS the storage and not a cell.
+
+Three things fall out:
+
+- **THE ROW SHOWS THE UNION** (`_jcRowGroups`), each group named once
+  however many of the job's nurseries hold it — and `keyed` beside it is
+  what still tells an untouched row from one somebody emptied, the two
+  being the same empty cell and only one of them paying nobody.
+- **THE × TAKES THE GROUP OFF EVERY NURSERY IT IS ON.** Clearing one of
+  them would leave a chip on screen that looks removed and sheets that
+  still have those people.
+- **WHAT IT COSTS, named rather than buried:** the column used to let the
+  office put UNE on BNN's P & D and on neither of the other two. One cell
+  cannot say that, so UNE now goes on all three. An offered column nobody
+  ticks is paid nothing — the ticks are what the claim reads — which is
+  what makes the looser answer safe. The day they want it narrowed, the
+  answer is a nursery on the CHIP and not a column back on the table.
+
+The note under the table says the rule, because the columns were what used
+to say it. **60 checks and 26 fail on the previous card**; the headline ones
+are *the table has no nursery columns* and *UNE, which is on no P & D
+nursery, was keyed against all three*. **Nothing to run in the database.**
+
+**Nothing to run in the database.** The whole of it is on the card.
+`tests/each_job_has_its_own_worker_list.cjs` is 56 checks and **10 fail on
+the previous card**. Section 2b is the pair that says the rule survived the
+paint: **Save with nothing dragged writes DEFAULT everywhere and moves no
+sheet**, and a drag of the nursery's own Workers comes back as a chip
+rather than vanishing. Its *a drop before Edit does nothing* check had to
+start asking for the DRAFT as well — an empty cell before and an empty cell
+after is true whatever the gate did.
 
 ### Worker Activity was two parts, and Seed Planting is the Pre Nursery one
 
@@ -10224,6 +10577,22 @@ in one press. A name with figures against it cannot be removed until those
 figures are cleared, because its column would only come back as a name off
 the list. A figure saved under a name that is no longer on the list still
 gets a column, marked ⚠.
+
+**THE ADD WORKER DROPDOWN IS THE POSITIONS, and picking one draws its people
+as TICKS** — *"我在setting里面放了BNN UNN1 UNN2 worker 所以这里的选项也只有三
+个"*, *"选了后 就出现namelist去tick它"*. The groups are the ones dragged onto
+Seed Planting on Worker List for Each Job (by register section where none
+are), then Last month; Add takes every name ticked. It was one dropdown of
+people under optgroups, and the skinned select draws no optgroup, so the
+office saw a flat wall of names. `_spBands` is what was drawn.
+**And it is FLEXI** (*"选了BNN worker然后就不能选UNN1 worker了 我要flexi的"*):
+a group picked stays OPEN under the dropdown, the dropdown goes back to its
+prompt and stops offering the open ones, ticks ride across groups and
+redraws (`_spPick`), and one Add takes them all. The *Use last month names*
+button came off (*删掉*); last month is a group in the dropdown instead.
+**And there is no standing Add button on either bar** (*"add worker add batch
+不用 直到选的时候 按confirm就直接下去"*): Confirm appears once a position is
+open, Other is picked, or a batch is chosen, and it does what Add did.
 
 **Each worker keys their own figure**, as the office chose (*每人填自己种的数量*).
 The figures go into `nops_seed_planting_batch_workers`, one record per
@@ -10921,6 +11290,66 @@ heading is centred, and that figures are tabular. **11 of its tables fail
 on the previous code**, each by name. `AUDIT=1` prints every table's grid,
 `SHOT=/dir` draws each tab and `VW=400` draws them at phone width.
 
+### And every column is a WIDTH by its type, not by its content
+
+The office, over Loading Seedlings: one job, so four columns stretched over a
+desk screen, a Worker column half the table wide and the figures adrift. They
+asked for fixed, proportionally consistent widths, aligned and symmetrical, at
+every screen size, as a standard and not for one table.
+
+`sizeColumns()` in `npayroll_script.js` runs at the end of `tidyTable()`, so
+every table in the module gets it through the same MutationObserver,
+including a table added next month. It writes a `<colgroup data-sized>` and
+`table-layout:fixed`:
+
+- **Each column has a floor by its TYPE** (the type `tidyTable` already
+  decides for alignment): serial 56, number 104, status 110, media 100,
+  date as wide as the date, text 140 to 240, action as wide as its buttons.
+  A floor is raised to the column's own heading and figures, because a
+  heading cut off is worse than a table that scrolls.
+- **Every figure column of a table is ONE width**, and every status column
+  one, so Capacity and Total read as a pair. Where that would not fit the
+  card (Work Maintenance's nine figure columns at the widest of them), the
+  unequal floors are kept instead (`_colRaw`).
+- **The room left over is shared EQUALLY** among text, number, status and
+  media columns. Serial, action and date never grow: a date is one length,
+  and the office had already said a date must never be the widest column.
+- **A few pixels too wide, a text column gives back what it took over its
+  own heading** and the table fits. Further short than that (a phone), the
+  table keeps every floor and `.tbl-wrap` scrolls: the same table, never a
+  squeezed one.
+- **A column of nothing but dashes is figures** unless its heading names
+  words, so a quiet month's Capacity is still right-aligned and sized as a
+  figure.
+- **It is measured**, so a table drawn on a hidden tab is measured again
+  when shown (a `ResizeObserver` on its wrapper, which also re-spreads the
+  room on a resize). A table with an authored `<colgroup>` is left alone,
+  and so is the calendar board (`.bd`).
+- **The observer ignores `<colgroup>`/`<col>` mutations.** Measuring takes
+  the widths off the cols rather than removing the colgroup; removing and
+  re-adding it is two mutations, and the observer that tidies a table on
+  every mutation went round for ever on the first try.
+
+**The last column sits IN from the card edge** — *"this total too right"*:
+`.inset-last` gives it 34px of right padding, set by `_applyColumnWidths`
+only where the table has 20px or more to spare, so a table with no room
+(Work Maintenance on a laptop) keeps the ordinary padding instead of
+overflowing its card and putting the pinned Subtotal over the last Total.
+Two faults found doing it, both in the measuring: a heading's width is
+read off its CONTENTS (a Range), never the cell, which in a max-content
+table is as wide as the widest figure, so no text column could ever give
+room back; and **every sized table is measured again once the web fonts
+are in** (`document.fonts`), because one measured in the fallback font had
+every figure wider than its column once Plus Jakarta Sans arrived.
+
+**This is the Nursery Reporting System's payroll module only.** The other
+modules build their tables their own way and are not yet on this rule.
+
+Section 7 of `tests/every_payroll_table_lines_up.cjs` asks it of every table
+on all ten tabs: run it with `VW=1500`, `1100`, `900` and `400`. 14 of its
+34 checks fail on the previous code. `MINS=1` prints each table's types and
+floors.
+
 ## Work Records is one clean page, and the dashboard is GONE
 
 The office asked for the Work Records page redesigned: *"MINIMIZE THE
@@ -10992,9 +11421,44 @@ name.
   ids it is handed: a view missing from that list stays lit for ever once
   pressed.
 
+**AND MONTHLY NIGHT WATCHMAN RECORD IS THE MATA MALAM REPORT**, moved off
+the phone: *"把Mata Malam的report整个搬去 ... Monthly Night Watchman Record"*.
+`nursery_ops/watchman_report.js` draws it into `#recview-watchman` for the
+nursery circle and the month picked at the top: one row per night, each
+check-in time with a tick or a cross, done / total, Completed / Not
+Completed / In Progress, the guards, a summary and Print. **The rules are
+the app own, copied** (`dailyWork` in MataMalam app.js, now deleted there):
+the shift day runs past midnight, a time is done when every pin of the
+location was checked in, the times and pins are what System Setting > Mata
+Malam holds NOW, and nothing before the first check-in anybody made is a
+missed night. It READS `mata_malam_settings` and `mata_malam_logs` as the
+staff account and writes nothing; staff reading the logs needs
+`shared/RUN_ME_mata_malam_report_in_office.sql`, and until it is run the
+view says so. The app lost its Report button and page, and Portal View &
+Function lost its Report switch.
+
 `tests/work_records_has_four_entries.cjs` serves the repository itself;
 **18 of its 26 checks fail on the previous page**, each by name. Nothing to
 run in the database.
+
+### Pending shows no Track, Remark, Audit or Nelos, and Done Repair is gone
+
+*"pending部分 图二都不需要"*, then *"done repair in approved也是removed"*.
+On Pending the four are only dashes (they are about approved, audited
+work), so the cells are drawn and hidden by `.rec-pending-view .rc-ph`,
+one renderer for both tabs; every colspan follows `recCols` (7 or 11).
+Done Repair is off both tabs; `r.repaired` is still stored and read by
+nothing on this table. Track Record is 136px so a picture and `1.63 km`
+fit. Section 9 of `the_records_list_is_three_parts.cjs`.
+
+The Actions heading carries a Checked filter, a funnel ICON and a small
+menu, never a dropdown (*"加这样的icon就可以了 不要drop down"*); the value is
+the hidden `rf-filter-check`, on the APPROVED tab only (All,
+Checked, Unchecked; *"action要可以filter check / uncheck"*). It is applied
+after the tab split, never to `filtered`, so the tab counts and the plot
+line still count the whole month; Checked leaves the loose rows off. The
+label sits in its own `<span data-i18n>`, or `applyI18n` would wipe the
+select. Section 10 of the same test.
 
 ### The Records list is THREE parts, and one of them had no reader at all
 
@@ -11092,11 +11556,10 @@ was nobody's.
   waiting on it, and a chip hidden on Approved would be a submission
   invisible on BOTH tabs — which is the exact silence this split exists to
   end.
-- **WORK NO SCHEDULE ROW CLAIMS IS AT THE FOOT, UNDER ITS OWN HEADING**, and
-  on Pending only. These are not rows the office planned; they are work that
-  arrived and attached to nothing — what `_fieldUnpaired` has been counting
-  in silence. Folded in among the plots they would read as planned work. On
-  the Approved tab they would be the one thing that tab promises not to hold.
+- **WORK NO SCHEDULE ROW CLAIMS SITS UNDER ITS OWN PLOT**, and on Pending
+  only — see the sub-section below, which is the office overruling the block
+  this bullet used to describe. On the Approved tab it would be the one thing
+  that tab promises not to hold.
 - **AN EMPTY TAB SAYS WHICH TAB IS EMPTY.** *"No records found"* over Pending
   means everything is approved, which is good news; over Approved it means
   nothing has been signed off yet, which is not. One sentence for both is the
@@ -11130,6 +11593,433 @@ were already lying about something else:
   presses that tab — the checked row only exists there, Check being what
   makes a row approved — and its tab check asks whichever tab is ACTIVE
   rather than Approved by name.
+
+#### AND THE BLOCK CAME DOWN INTO THE PLOTS: 放下去楼下
+
+The unclaimed submissions were a block of their own ABOVE the plots, under
+*"RECORDED ON A PHONE, ON NO SCHEDULED ROW"*, on the argument written out in
+the bullet above: these are not rows the office planned, and folded in among
+the plots they would read as planned work. The office looked at two U7
+records sitting up there and overruled it in one line: *"放下去楼下 就是U7
+interrow 14.11就放去U7那边"*.
+
+**THEY ARE RIGHT ABOUT HOW THE LIST IS READ, and the argument for the block
+was about the DATA rather than about the reading.** Somebody going through a
+month works down it PLOT BY PLOT, so a block at the top is a second place to
+look for U7 — U7's own work was in two parts of one screen and the part up
+there was the part nobody was looking for. A fact about a record does not
+have to be said by WHERE the record is put.
+
+So it is said on the row instead: the row keeps its amber *Waiting for
+approval* chip, keeps its tint, and wears a slate tag reading **No scheduled
+round** whose hover carries the sentence that used to be the block's
+subtitle. Four things in it:
+
+- **IT IS SORTED IN, not appended to its plot.** The loose record is given
+  the four fields `_recRowOrder` reads — a shim and never a record, every
+  cell of the row it draws coming off the submission itself — so it lands on
+  the day and the job it belongs to rather than at the bottom of the plot.
+- **A PLOT THE SCHEDULE HAS NOTHING FOR STILL GETS ITS GROUP**, or the
+  record would be on no screen at all, which is the whole fault the block
+  was raised for. `sortedPlots` is the union of the plots with rows and the
+  plots with loose records.
+- **ITS GROUP LINE DOES NOT READ "Task : 0/0".** Nought of nought is not
+  progress, and on the one plot that is here only because a worker recorded
+  something it reads as work that went missing. It says *Nothing on the
+  schedule this month*.
+- **THE TAG IS SLATE AND THE CHIP IS AMBER.** The chip is the state the row
+  is in — somebody has answered and nobody has agreed — and the tag is a
+  fact about the schedule. Two amber pills side by side would read as one
+  sentence broken in half.
+
+Section 4 of `tests/the_records_list_is_three_parts.cjs` is this, and **6 of
+its 35 checks fail on the previous page**. Its fixture had to grow a second
+loose record, on **B1, which carries two scheduled rounds** — the office's
+own U7 shape. B5, the only loose record there was, is on a plot the schedule
+has nothing for, so every check about it passes just as green on a page that
+draws the block: a fixture whose every loose record is on a plot with
+nothing else on it cannot see where the records were put. The check is
+written as **which group the row falls under**, not as a position in the
+list, because what the office asked for is where it is FILED.
+
+#### AND IT IS DRAGGED ONTO THE ROUND IT BELONGS TO
+
+*"在这里我要可以drag 例如我把这个21 Nov 2026 可以drag去他的下一个上面 drag的
+话 代表它就是on schedule 是同一个工"*.
+
+**WHY A RECORD IS LOOSE AT ALL IS ALMOST ALWAYS THE ROUND, and that is the
+whole of the fix.** The pairing keys on (job, plot, ROUND), and the round a
+record carries is `week_no` — which the phone works out from the day the
+work was done. A worker who ticked round 2 and walked the plot on the 21st
+sends week 3, the office scheduled round 2, and the two never meet. The
+work is real, the row is real, and nothing joins them.
+
+**SO THE DRAG WRITES `week_no` AND NOTHING ELSE.** It is the one field that
+says which round; the phone only ever DERIVED it; and this page already
+corrects it on exactly that reasoning — the sent-back edit modal rewrites it
+whenever the office moves a date, because *"a record dated the 3rd of
+September cannot belong to the August sheet"*. What the worker reported —
+the day, the plot, the job, the batches, who did it — is untouched.
+
+**ONE FACT IN ONE PLACE, which is why this is a write and not a mark on the
+office's own row.** The pairing is read by this screen, by
+`applyFieldRecords` (which has its own copy of the loop) and by
+`maintFieldCredits` in the payroll module, all keyed on the week. A pin
+stored beside the schedule would have to be taught to all three — and a rule
+living in one of them is a rule the other two do not obey, which on this one
+is a crew paid for a round nothing credits them with.
+
+Six things in it, and four are rules this file already has:
+
+- **`recPinRefusal` IS THE ONE RULE, ASKED THREE TIMES** — to decide which
+  rows light up, at the drop, and again at the write, because a row drawn
+  before the month moved is still on the screen. It refuses another plot
+  (that is another plot's capacity paid for work nobody did there), another
+  job (*是同一个工*, the office's own words), a CHECKED row (settled, and
+  the claim is paying on it — Uncheck first), a row carrying no round, and
+  **a round another row of that plot and job already shares**: two rows on
+  one round is the ambiguity the pairing refuses to answer, and a drag that
+  wrote it would leave the record looking filed and still loose.
+- **THE GESTURE IS OFFERED ONLY WHERE IT CAN LAND.** A loose row is
+  `draggable` only where `recPinTargets` finds a row, and where it finds
+  none the tag's own hover says so rather than leaving somebody tugging at a
+  row that will never do anything.
+- **THE WAY BACK IS DERIVED, never remembered.** Nothing records which
+  records this page filed, so the × on a waiting chip is offered on a record
+  whose round is not the week its own day falls in — which is every record
+  the drag moved, and no record that matched by itself, since for those the
+  two numbers are the same and the button would change nothing. A phone can
+  legitimately send such a record too, so the confirm names BOTH numbers and
+  lets the office judge rather than claiming to undo something it cannot
+  know it did.
+- **IT IS A GATE AND NOT A PAINT.** `mayMaintAct('approve','view')` decides
+  whether the row may be picked up AND whether the write goes through, and
+  section 7 of the test calls the writer straight out of the console on a
+  page that drew no handle — the only way to tell the two apart.
+- **THE TINT IS IN THE WORK RECORDS BLOCK, not beside the markup rules.**
+  `#recview-list .rec-table tbody td` carries an ID and sets white, so a
+  class rule cannot reach it however many times it is repeated — the first
+  version wrote the loose tint and both drop tints four hundred lines up,
+  where they looked right in the source and did nothing on the screen. That
+  is also why the loose row's own cream had never shown since the Work
+  Records redesign.
+- **Nothing to run in the database.** `week_no` has been a column since
+  `add_maint_field_batch.sql`, and this page already writes it.
+
+`tests/a_record_is_dragged_onto_its_round.cjs` is 30 checks and **15 fail on
+the previous page**. It fires REAL `DragEvent`s at the real rows, because a
+drag simulated by calling the writer proves nothing about the screen, and it
+asks for the **computed background** of both lit rows as well as the class —
+which is what caught the ID-specificity fault, and what a class check passes
+straight over. Two things its fixture had to learn: the three refusals each
+have to sit on the row they are being refused FOR (`recPinRefusal` asks the
+plot first, so a weeding row on another plot is refused for the plot and the
+job test is never reached), and the checked row has to be a round the record
+does NOT fall in, or it pairs with it and is never loose to begin with.
+
+##### AND THE DROP IS A MERGE: take the side that HAS it, ask where they differ
+
+The office, over a drag in progress: *"现在我要drag去下面一个 每一次merge 你
+要看有什么部分不一样 有的就跟着有的 例如下面的没有工人 上的有工人那就跟着上
+的 上的有日期下的没有 就跟有日期的 但是chemical部分会不一样 如果不一样 你要
+让我选哪一个是对的 还是两个都不对 我可以manual改"*.
+
+**THE TWO ROWS BECOME ONE, AND THE ONE THAT STAYS IS THE SCHEDULE ROW.**
+That is the row the office checks, the row the claim pays and the row that
+carries the round; the record becomes its waiting submission, which is what
+writing `week_no` already did. So the drag did not change — what it opens
+did.
+
+**THREE STATES PER FIELD, and the office named all three.** A field only one
+side has, or one both sides agree on, is **STATED and never asked**: a choice
+with one answer is a question nobody has to read, and a dialog of them is a
+dialog people click through. A disagreement is asked, with **neither, key
+it** as a third answer, because *两个都不对* is a real outcome and a pair of
+wrong options is a dialog somebody has to cancel out of.
+
+**TWO FIELDS ARE NOT MERGED, AND THE WORKER IS ONE OF THEM** — which is the
+office's own FIRST example (*下面的没有工人 上的有工人*), so it cannot simply
+be absent: a dialog silent about the field somebody named reads as the dialog
+ignoring them. It has a row of its own, shown and not asked:
+
+| | |
+|---|---|
+| **the CREW** | a tick is MONEY, written when the Field Conductor APPROVES (`syncTicks`). Copying a name here would either credit somebody for work nobody signed off, or — written as a remark — put a sentence on the row that LOOKS like a credit and pays nobody. The row says when it lands instead. |
+| **the QUANTITY** | the office settled this one themselves — *"link的capacity完全不要管手机送进来的，我要link这个summary report"*. The phone sends the balance of the batches ticked as at the day it was SAVED, counting neither culling, which is not the figure the claim is reconciled against. It is not a field of the dialog at all. |
+
+**THE OFFICE'S OWN EXAMPLE PAIR AGREES, and that is the reading they may want
+to correct.** Their screenshot pointed at the chemical as the thing that
+differs: *Antracol 50gm + Bond 15mL* on the record against *Round 3: Antracol
+50gm + Bond 15mL* on the row. Compared on the pairing's own `chemKey`, which
+strips `^Round N:`, those are ONE chemical wearing a round label — so nothing
+is asked, and only a genuinely different chemical raises the question.
+Section 1 of the test asserts it, so a change to that reading fails here.
+
+Five more things, and three are rules this file already has:
+
+- **THE BATCH IS A SET and the DATE is a DAY.** `255, 271` against
+  `271, 255` is one answer, matched through `PlotMovement.batchList` like
+  every other batch comparison here; `21/11/2026` against `2026-11-21` is
+  one day. Compared as strings either would be a question with one answer.
+- **A VALUE THE OFFICE KEYED IS MARKED AS THEIRS** (`_tarikhByHand` /
+  `_batchByHand`), which is exactly what that mark has always meant, so the
+  field sync does not answer a question they have answered. A value taken
+  off the RECORD carries no mark: it is the field's own first answer, and
+  `applyFieldRecords` fills only an empty cell anyway.
+- **THE ROUND LABEL IS PUT BACK ON A CHEMICAL** (`_recKeepRound`). `rowWeek`
+  reads the week off the slot where a row has one and off `Round N:` where
+  it does not, so a bare chemical written over a hand-keyed row would move
+  it to another round with nothing saying so.
+- **THE ROUND GOES TO THE DATABASE FIRST.** A merge that wrote the office
+  row and then failed on the record would leave a row carrying a worker's
+  day with nothing waiting on it.
+- **ASKED AGAIN AT THE APPLY**, both the permission and `recPinRefusal`: the
+  dialog has been on screen, and the row may have been Checked under it.
+- **IT IS STYLED OFF THE PAGE ROOT TOKENS AND NEVER `--wr-*`.** Those are
+  declared on `#tab-record` and the dialog is drawn at body level, so a
+  `var(--wr-muted)` in there resolves to nothing at all — the same shape as
+  the tint fault one section up, one selector along.
+
+`tests/a_merge_takes_the_side_that_has_it.cjs` is 42 checks and **30 fail on
+the previous page**. `recMergeRows` is pure — states in, states out — so
+section 1 drives the real rule rather than reading the dialog back. Two
+things its fixture had to learn, both of which make the whole file pass over
+what it is for: **no row may be the record's own round**, or the record pairs
+and there is no loose row to drag (the first version wrote one as Round 3
+against a week-3 record and every drag check read *no draggable loose row*);
+and **only ONE side may carry the remark**, or the *one side has it* rule —
+the office's own first sentence — is tested nowhere.
+
+**Nothing to run in the database.** The whole of it is on the screen.
+
+##### AND THE DRAG DID NOTHING, because LAST MONTH'S ROWS were deciding
+
+The office pressed OK on the confirm and sent the screen back: *"我按ok了无事
+发生"*. An N2 record dated **21 Nov**, P & D, dropped on **N2 Round 3** — and
+nothing moved.
+
+**BOTH HALVES OF THAT ARE ONE LINE, and the first one is the real fault: the
+record was never off the schedule at all.** 21 Nov is week 3 and the row is
+Round 3, so the two match perfectly — and `_submissionScheduleRow` was
+reading `records.filter(plot match)`, **every month of it**. `fieldKey` is
+(job, plot, ROUND) and carries NO MONTH, and the schedule draws the same
+rounds every month, so one record matched November's round 3, October's and
+September's alike. `ids.length !== 1` is *more than one row matches, refuse
+to answer* — which is right where it is a real ambiguity and catastrophic
+here, because the ambiguity was invented by the reader.
+
+**THEN THE DRAG COULD NOT FIX IT, which is the half the office saw.** The
+write sets `week_no` to the row's own round, the row is Round 3 and the
+record already carried week 3 — so it wrote the value that was there, the
+re-read found the same three rows, and the screen did not move. A gesture
+that writes what is already written and reports nothing is indistinguishable
+from a dead button.
+
+**AND IT RUNS THE OTHER WAY TOO, which is worse and was invisible.** Where
+this month has NO row of that round and another month does, the record was
+placed on the OTHER MONTH'S row — so it carried no chip anywhere (that row is
+never drawn here) and was not loose either. **A record on no screen at all**,
+which is the fault this board exists to stop, arriving through the very
+function written to stop it.
+
+**The pool is the record's own month** (`_recInMonth`, the page's own EXACT
+test). That narrows nothing real: every other reader of `records` — the
+table itself, `payrollRowsFor`, `applyFieldRecords` — is already month-
+scoped, so a row this rejects is a row that is not on screen in that month
+anyway, and pairing a chip to one was pairing it to something nobody can see.
+
+**IT WAS PROVED BEFORE IT WAS FIXED**, by driving the shipped `index` and
+`pair` over one record and the same row repeated per month: *November alone →
+1 row, PLACED; November and October → 2 rows, LOOSE; Nov, Oct and September →
+3 rows, LOOSE.*
+
+Section 8 of `tests/a_record_is_dragged_onto_its_round.cjs` holds it and **all
+3 of its checks fail on the previous code**, the last naming the record that
+had gone quiet. The fixture needed last month's rows in it, which is the
+point: **a fixture of one month cannot see a rule that reads every month**,
+and the twenty-five checks above it passed over this the whole time.
+
+**Nothing to run in the database.**
+
+##### AND THE CHIP WAS A PILL, so the DATE was the part it threw away
+
+Two messages, and the second is what the first was really about. *"直接放日期
+啊 干嘛这样"* over a chip reading **`21 Nov 2...`**, then *"这什么意思"* over
+an N20-R row reading **`10 Nov 2026`** with that same clipped chip under it.
+
+**A PILL IS ITS BORDER, ITS PADDING AND ITS RADIUS — 19px of chrome round an
+eleven-character date, in a column that is 103px whatever is put in it.** So
+`21 Nov 2026` did not fit and `text-overflow:ellipsis` trimmed it, and what
+it trimmed was the one thing the cell was there to say. No chrome now, and
+**`white-space:normal`**: a long one WRAPS, because two short lines say the
+day and an ellipsis does not.
+
+**AND THE CHECK THAT SHOULD HAVE CAUGHT IT PASSED, which is the part worth
+keeping.** *"the chip stays INSIDE its own cell"* was green the whole time —
+**a pill with an ellipsis always fits its cell; it fits by throwing the
+content away.** Its own comment even said *"a chip that fits by having lost
+the information is not a fix"* and then measured only the box. The check is
+`scrollWidth > clientWidth` now, beside asking for the day in full.
+
+**THE SECOND MESSAGE IS WHY THIS IS NOT SIMPLY A BARE AMBER DATE.** A row can
+carry a day of its OWN and a submission claiming another — the office's N20-R
+exactly — and two dates one above the other with nothing between them is a
+question. The answer was **one glyph in the width of a space** (`⏳`), with
+the sentence and the name in the hover. **That lasted a day — see below.**
+
+The fixture grew B4 for it: **the dash case cannot test this**, because a
+cell with one date in it reads the same whatever the other line is marked
+with.
+
+**Nothing to run in the database.**
+
+##### AND THE GLYPH WAS AN ABSTRACTION TOO: 我不知道这是什么意思
+
+The office opened U12 and read **`⏳ 25 Nov 2026 +1`** under a dash, and
+said the plainest thing there is: *"我不知道这是什么意思"*.
+
+**THEY HAD BEEN TOLD, IN CHAT, THE DAY BEFORE, AND THAT IS THE PART TO
+LEARN FROM.** A glyph means nothing to somebody who has not been told what
+it stands for, and a sentence said in a message is said ONCE, to ONE
+person, on ONE day. This file already had the rule two screens along —
+*a screen that can answer a question and instead prints an abstraction is
+the screen that made somebody ask it* — and the cell had **three** of
+them: the hourglass, the `+1`, and a bare date standing under a dash with
+nothing saying whose day it was.
+
+**SO THE SENTENCE IS IN THE CELL**, on every chip, and the count is in
+words (`rec.waitingN`, *2 records*). The hover keeps the worker NAMES,
+which are the one thing there is genuinely no room for.
+
+**IT IS THE SAME SENTENCE ON TWENTY ROWS AND THAT IS THE POINT.** The
+argument against was noise, and it is wrong here: this is the Pending tab,
+where every chip means the same thing, and repeating it is what makes the
+tab readable. The office has now asked what it means twice.
+
+Four things in it, and the last is what it cost:
+
+- **ONE FACT TO A LINE** — the sentence, the day, the count. The column is
+  the narrowest on the row and the sentence is the longest thing on the
+  page, so the two cannot share a line at any width this table can afford.
+- **THE SENTENCE MAY WRAP AND THE DAY MAY NOT.** *WAITING FOR* over
+  *APPROVAL* reads perfectly well; `21 Nov` over `2026` does not, and a
+  date in two pieces is most of the way back to `21 Nov 2...`. So the day
+  has a line to itself with `nowrap`, and **the date column is given a
+  width of its own** — `table-layout:fixed` with no widths shares the
+  minimum equally, about 94px, of which the cell's padding leaves under
+  75. The other eleven give up about 3px apiece, and all eleven are short
+  or already wrap.
+- **NO ELLIPSIS ANYWHERE IN THE CHIP.** That is what let the date go the
+  first time, and a rule that trims is a rule that will trim the one thing
+  the cell is for.
+- **IT IS THE SAME WORDS AS THE LOOSE ROWS**, which have carried
+  `rec.waiting` in their colspan cell all along. Two wordings for one
+  state is how they drift.
+
+**The sentence has to earn its own test.** *"no bare +n is left"* and *"no
+glyph is left standing in for the sentence"* are asserted as ABSENCES, as
+hard as the words are asserted present, or the next person adds a glyph
+back beside them and every check stays green.
+
+`tests/the_records_list_is_three_parts.cjs` is 48 checks and **7 fail on
+the previous page**. Its fixture grew a SECOND worker on B2's round —
+*"one waiting record per row cannot test a count at all"*, and `+1` was
+half of what the office could not read. The one-line checks are **measured
+against the rendered line-height**, because a width in the stylesheet
+proves nothing about the font that renders it; and the probe finds a
+SCHEDULED row's chip, since the loose rows write the sentence as plain
+text, carry none of the chip's spans, and come first in the list.
+
+**Nothing to run in the database.**
+
+##### AND THE ORANGE CAME OFF APPROVED, because the fault it warned about went
+
+The office looked for the Approved-tab chip twice and could not find one —
+*"我没看到"* — then ruled on it in one line, *"Approved tab 的橙色 完全不需要
+这个功能"*, and in the next breath said what it had really been for:
+*"只是我看到我即将check的行有没有工人的记录还没进来"*.
+
+**THAT IS A WARNING, AND IT WAS WARNING ABOUT A REAL FAULT ONE LAYER DOWN.**
+`applyFieldRecords` opened with `if (!plots.includes(r.plot) || r.checked)
+return;`, so a record the conductor VERIFIED after the office had Checked
+the row reached nothing at all: no tick, no walk, no link for the Audit
+column, and the group was then counted as unpaired. **That worker's share
+of the plot was simply gone, with the row still looking complete.** The
+orange was the office's one chance to notice before pressing Check.
+
+**SO THE FIX IS THE FAULT AND NOT THE WARNING** — *"如果我check了 还有工人的
+工作没被approved FC approved了 所有资料一模一样 除了地图 和 员工 就给他进来
+就对了"*. A checked row now takes exactly two things, which are the two the
+office named, and the orange on that tab goes because there is nothing left
+to be warned about.
+
+Six things in it, and four are rules this file already has:
+
+- **IT ADDS AND IT NEVER TAKES AWAY.** The old refusal was right about half
+  of itself: a PAGE LOAD must not move the piece-rate split under a row the
+  office agreed, with nobody acting and nothing saying so. That is true of a
+  REMOVAL — a settled row must not lose a worker to a record being deleted,
+  unverified again or paired elsewhere — and `syncTicks` merges into what is
+  there rather than replacing it. An UNCHECKED row still follows its group
+  both ways.
+- **WHAT IT COSTS, and the office had it in front of them: the other workers
+  drop a share.** The plot is divided among the people ticked, so a fourth
+  name takes the other three down. That is the RIGHT figure — it was
+  overstated while he was missing — but it moves a row the office had
+  settled, which is why it is written down here rather than left as a
+  pleasant surprise.
+- **A ROW CORRECTED BY HAND IS LEFT ALONE**, checked or not. `byHand` was
+  already the guard and it is asked before any of this.
+- **THE ROUND ROUTE ONLY, never the chemical fallback.** That one is guarded
+  by `usedKeys` and is first come, so a checked row joining the queue would
+  take a group an unchecked row has been taking since the day it was
+  written. A ROUND key cannot steal from anybody — `idx[key]` is a plain
+  lookup — so adding it to `usedKeys` only stops the group being reported as
+  unpaired, which is now the truth about it.
+- **NO DATE AND NO BATCH.** A checked row has both and the field only ever
+  fills an EMPTY cell, so refusing them changes nothing today. It is written
+  out rather than left to that guard because the office asked for the worker
+  and the map and named nothing else, and the test asserts the branch
+  mentions neither. **It is unconditional, which is worth knowing because
+  the office assumed otherwise** — *"本来就是同一个日期 所以才不动"*. True of
+  their case and not the reason: the branch never writes the date, so a
+  record claiming another day could not move it either.
+- **AND THE CHEMICAL IS ASKED, which the round key does not do.** The office
+  found it in a question — *"同一个工种 同一种药水 对吗"* — and the answer was
+  no: the key is (job, plot, ROUND), and **their own U1 carries `Round 1:
+  Antracol 50gm + Bond 15mL` AND `Round 1: Cyper 60mL + Bond 15mL`**, two P &
+  D rows of one plot in one week, so one field group answers for both. On an
+  UNCHECKED row that is what it has always done and is left alone — both
+  rows are open and a tick on the wrong one is the office's to move. On a
+  CHECKED row nobody is looking, so `_chemMatched` narrows the group to the
+  records whose chemical agrees. **Strictly a narrowing:** a record with no
+  chemical has nothing to be matched on and keeps the round as its only
+  route, a row with no chemical asks nothing, and the comparison is
+  `chemKey`, so the `Round N:` label off the front is not a difference.
+- **NOTHING IS STRIPPED.** No group found is not a reason to take a settled
+  row's links, ticks or track away: those belong to the records it was
+  agreed with.
+
+**WHAT THE REMOVAL COSTS, named rather than buried:** a record still waiting
+on an approved row is now on NO tab of this page. It is in no count either,
+so no number promises a row nobody can find, and it is not lost — it is
+sitting in the Field Conductor's Verify Hub, which is where it is waiting,
+and the moment he presses Verify it lands on the row by itself. That last
+clause is only true because of the change above; before it, removing the
+orange would have been hiding the one visible symptom of work going unpaid.
+
+**THE SENTENCE HAS ONE CASE LEFT** and the office kept it: a PENDING row
+carrying a day of its own — their own N20-R, `10 Nov 2026` with a claim for
+the 21st under it. Two dates one above the other with nothing between them
+is a question whatever else is true.
+
+Section 2 of `tests/checked_locks_the_qty_not_the_crew.cjs` is the rule,
+driving the SHIPPED `syncTicks`, and its fixture **seeds the sheet** because
+a group that grew and a group that shrank answer identically on a row with
+nothing on it — the removal half would be tested nowhere. Section 3 asserts
+the wholesale `|| r.checked) return;` is gone and that the branch replacing
+it reaches the worker and the walk and nothing else. **Nothing to run in the
+database.**
 
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
@@ -11350,4 +12240,385 @@ Capacity Heatmap (the heatmap was on top; they asked for the two swapped).
   a batch never measured is left out while a filter is on. The sidebar shows
   each batch's height and audit date, and the map label the tallest batch.
 
+- **The lock is a Material Design icon BEFORE the Maturity Date**
+  (`matLockIconHtml`, lock / lock_open paths), its hover naming who and
+  when; a locked row is orange end to end (`tr.mat-row-locked`), so
+  everybody sees the plot cannot be given to anybody else.
+- **The table fits the screen**: no minimum width, column widths in PER
+  CENT (`MAT_COL_W`), tighter padding. The test measures no sideways
+  overflow at 1280 and 1440 wide.
+- **The waiting list has four statuses**: Waiting, Contacted, Confirmed,
+  Cancelled (`shared/RUN_ME_waiting_list_four_statuses.sql`). A row saved
+  as Allocated reads as Confirmed (`_waitSt`), and the SQL moves it. The
+  month strip counts everything not Cancelled as open.
+- **The Inventory Map** tabs are PN, BNN, UNN 1, UNN 2 in that order and
+  no UNE (`invmapNurseryTabs`); a plot label carries no % collected, a
+  height under 100 cm reads `<100 cm` (`invmapMapHeight`), and a
+  COLLECTION PLOT (something already out on a DO and balance still left)
+  has an orange lorry driving in from the foot of the map and back, on a
+  loop (`.invmap-lorry`, parked still under reduced motion).
+
+- **A full-width row spans the columns SHOWN** (`matColCount()`: 11 on
+  Plot-R, which hides After 10% Culling, 12 elsewhere). A `colspan="12"` on
+  Plot-R made the fixed table grow an EMPTY twelfth column, which squeezed
+  Customers and left a blank band right of Plot Balance. On Plot-R the
+  hidden column width goes to Breed. The DROP CARD HERE box is a faint
+  outline that lights only on hover and while a card is dragged.
+
 `tests/maturity_lock_waiting_list_and_height.cjs` drives all of it.
+
+- **The Inventory Map's batches ARE the Summary Report's**
+  (`shared_plot_batch_balance`, qty > 0): which batches stand in a plot and
+  how many is the report's answer, so the map cannot read "No batch" over a
+  plot the report has seedlings in. It was its own rule for two days and
+  broke twice -- N1 / 255 (a 3rd Culling row keyed with Culled 0) and then
+  N2 / 253 (Culled 4,952 keyed with NO drone map) -- and the sweep found 26
+  plot/batch pairs across every nursery hidden that way. An UNEVIDENCED 3rd
+  culling takes nothing off, here as in the report. If the view cannot be
+  read the map falls back to the ledger, where only a culling with `MapQty:`
+  takes a batch off. Holding trays (Premium Care, Double-Tone) are never on
+  it. A -R plot has no boundary of its own, so it is shown on its parent's
+  label and in the parent's window (`invmapReplantsOf`). With no filter the
+  side list runs in plot sequence (`invmapPlotCmp`).
+  `tests/invmap_n1_and_replant.cjs`.
+
+
+## Available stock is 10 MONTHS and above, or 1.5 m and above
+
+The Stock Analysis Dashboard's rule (`classify` in
+`shared/shared_stock_analysis.js`, the AI agent's copy under
+`supabase/functions/_shared/` byte for byte) was "matured by the end of
+this month" (transplant + 9 months). The office: *"available stock must
+show 10 months and above seedlings and also 1.5 m or above plot qty"*.
+
+- **Age is off the batch SEED-IN date**, days / 30.44 as the Batch Record
+  counts it, as at TODAY: a row is available from the day it turns 10
+  months (`readyDate`, seed-in + 305 days). A row with no seed-in date
+  falls back to the old Maturity Date rule rather than vanishing.
+- **Rows not yet available are filed by the month they turn 10 months**
+  (`upcoming`), and the **Collection forecast is three months**: this
+  month (stock on hand plus what turns 10 months later this month), then
+  the next two, each carrying what the month before left. `_saForecast`
+  takes an order month by month and never more than its balance.
+- `tests/stock_analysis_dashboard.cjs` and
+  `tests/the_mcp_reads_the_dashboard.cjs` share a ledger where U7 is
+  matured by the old rule and only 9 months old, so it is NOT available.
+  **The Edge Function must be redeployed** for the agent to answer by it.
+
+## The M coin follows Portal View & Function, per portal
+
+Every action on the phone dock (PALMS, Culling Calculator, NELOS, Pending
+Verification, Mata Malam, Siram Go) is a row of System Setting → Portal View
+& Function, and the dock reads the column of the portal it is drawn over:
+the Worker Portal column on `/worker`, the FC Portal column elsewhere. NELOS
+and Pending Verification are new rows (`nelos`, `verify`); absent is ticked,
+so nothing moved until somebody unticks one. The keys are `DOCK_ACTION_KEY`
+in Barcode_Counter `src/lib/portalSettings.js` too. Nothing to run in the
+database.
+
+## A job the office adds is decided in the Add job window, and it is a section of its own
+
+Work Maintenance -> Settings -> Where Each Job Is Done -> Edit -> **+ Add job**.
+The office: *"全部东西要在pop out里面决定"*. The window asks the name, a
+description, where it is done (Pre / Main / Both), the side bar (its own entry,
+or under an existing job, which is always a SEPARATE section under that
+sheet; a "together in the same table" option was shown as coming soon and the
+office took it off, and the chip carries no "under ..." wording either), where the rows come from
+(Transplanting one row per nursery with every plot added up, Transplanting one
+row per plot, or rows added by hand), which columns it shows (date, plot,
+batch, remark; quantity always) and how a row is shared (equally among those
+ticked, or each worker keys their own). The job is one entry in
+`nops_maint_config.custom_jobs`; its price is set on Piece Rate, where it waits
+as Pending.
+
+- **Its work is `nops_custom_job_rows`** (`shared/RUN_ME_custom_jobs.sql`),
+  keyed (job_key, month, nursery, row_key). Until that is run the section
+  draws, names the file, and shuts every box.
+- **A Transplanting row is read off the office Transplanting sheet**
+  (`transplantingRows`), each plot once at its own figure; nothing reaches the
+  FC Portal or a worker phone.
+- **Checked writes the figure read into `qty`**, so a linked row stops being a
+  formula once agreed; Uncheck lets it go.
+- **Under a sheet it is drawn into `#cj-sections`** after the sheet's own
+  render (`renderPayroll` wraps `_renderPayrollBody`); its own entry draws a
+  side bar button (`syncCustomSubnav`) and the page is the job.
+- **The claim pays CHECKED rows** (`customJobLines` in
+  `npayroll_script.js`), priced off the Piece Rate whose Used For is the job.
+  With no rate the job is still listed on its sheet, the money blank and a
+  line saying the price waits under Pending; nothing is paid until it is set.
+  Which sheet follows where it was put: under a Work Maintenance job on Work
+  Maintenance, under Seed Planting or Loading Seedlings on those, everything
+  else (Transplanting, Culling Monitoring, its own entry) on Transplanting.
+  The Monthly Payroll files it in that column. The dashboard trend does not
+  count it yet.
+
+`tests/an_added_job_is_a_section_of_its_own.cjs`.
+
+## Life of Plot reads a plot by CYCLE, and carries the Transplant Record by year
+
+`operation/operation_life_of_plot.html`. A plot is filled, grown and 3rd
+culled, then filled again, and each of those is a CYCLE. Its capacity is what
+was transplanted in that cycle, never the plot's whole history added up.
+**The office can set a plot cycles BY HAND** (*我可以自己加cycle 然后drag来drag去*):
+Edit cycles over the plot (Operation admin) turns the cycle CARDS themselves into
+the editor (*我按了edit 我就可以drag整条batch 从current cycle去previous cycle*): each
+batch row is picked up whole and dropped on another card, the cards worked out
+again on each drop; + Add cycle adds an empty card to drop on, Save; Automatic hands the plot back to the rule. One row
+of `nops_maint_config`, key `life_of_plot_cycles`, `{plotKey: [[batch, ...]]}`,
+read again before each save so another plot is not overwritten.
+`lpCyclesByHand`: a batch the saved cycles do not name (transplanted since)
+joins the latest cycle started by its day; an empty cycle is dropped. **A batch the plot never had a
+transplant row for** (233 on B4, only a 2nd culling) is placed by its 2nd
+culling day, then its 3rd (`lpBatchDay`): it sorted LAST before, so a cycle of
+it read as the newest and CURRENT (*你应该auto区分哪一个才是最新的cycle*). Without
+one, `lpCycles` is the rule: batches in transplant-date order, and a batch
+transplanted AFTER the FIRST real 3rd culling (a Cull Date or a drone map) of
+the cycle before it starts a new one. It was the LAST culling, and B1 read as
+one cycle: 234 culled 1 Jun 2026, 252 in on 14 Jun, 237 and 241 culled 2 Aug. A plot opens as one card per cycle, newest first, each card with its own
+dates, days and total. The office's Census & Drone Counting sheet lays B11 out
+the same way: 228 + 229 = 12,121, then 263 to 271 = 12,275. The map colours
+and the list read the CURRENT cycle. **A cycle is Complete when EVERY batch in it has its 3rd culling**,
+wherever it sits, (shown as **Completed**), else **On going**: two cycles can run at once, and a batch
+not yet 3rd culled moved by hand into an older cycle reopens it (B1: 261 into
+cycle 1). **Completed is what the card SHOWS** (`lpCycleDone`): a batch whose 3rd culling still reads Est. (a Tab 6 row saved before any sale, 255 on N1) keeps its cycle On going. **Hide completed cycles** above the cards is a per-device tick
+(localStorage `lp_hide_done`).
+
+The side bar's **Transplant record by year** (`buildTransplantYear`) is the
+office's *Transplant Record 2026* sheet: a row for every plot Seedling Stock
+holds, a column per month, a total per nursery, and the year with the one
+before it on top. The figure is the transplant record PLUS the approved
+calibration, which lands in the batch's transplant month. That is how the
+sheet reads B11 in July 2026: 8,972 = 1,646 + 7,453 - 127.
+
+`tests/life_of_plot_builds_the_sheet.cjs` (builder) and
+`tests/life_of_plot_reads_by_cycle.cjs` (the real page) hold it. Nothing to
+run in the database.
+
+**PALMS opens inside Life of Plot.** Its side bar carries **PALMS** (the Plot
+Status Map) as an ordinary entry under Life of Plot, and **Settings** (the
+stage list, for the whole of Life of Plot) at the foot; each opens the REAL
+PALMS page in a frame under the same side bar (`PALMS_PAGES`, `#view=palms-board`), ONE FRAME EACH and kept, the board loaded in the background once the page is up, so opening PALMS never loads it again (*为什么每次开palms都要load*: they shared one frame and Settings replaced the board). The PALMS
+pages stay their own: they check their own access and write their own
+records. With `?embed=1`, `shared_palms_nav.js` hides their ribbon, their
+own side bar and the NELOS dock, so only one side bar is on screen; opened
+on their own they are exactly as before. Embedded, they also wear Life of
+Plot colours (*PALMS的颜色跟着大主题走*): `retheme()` swaps their teal and slate
+for its cream, brown and green, and `THEME_CSS` does the Tailwind classes. The
+stage MAP colours are data and are not touched. Section 3 of
+`tests/life_of_plot_reads_by_cycle.cjs`.
+
+**The nursery is chosen ONCE, top right** (`#lp-head-nur`), on Plots & cycles
+and on PALMS; the year record and Settings show none. The map panel draws no
+tabs and the Nursery chip row is hidden while a map exists; the Plot chip row
+stays (the office asked for it back). Embedded PALMS hides its own `.pm-tabs`,
+and `syncPalmsNursery` presses the matching one inside the frame, retrying
+while the PALMS map loads.
+
+The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
+same reason: PALMS is reached from Life of Plot now.
+
+**The heading is ALWAYS Life of Plot**, whichever view or plot is open; that
+goes on the line under it. Back sits ABOVE the heading panel, the panel holds
+the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.
+**Life of Plot must not change the batch report** (the office, firmly): a
+Plot Cycle box on Tab 3 was built and taken back out unshipped.
+
+**The Plots & cycles map paints FOUR STAGES, and PALMS decides them** (the
+office: *empty就是PALMS那边是图一 / growing就是membesar / collecting in 1 month
+就是transplant后的第8个月 / Collecting就是PALMS的status变成collecting*). The
+furthest stage OPEN in PALMS for the plot (`ensurePalms`, read through
+`MJMPalms.loadLogs`, matched by NAME in `lpPalmsStage`): Membersih, Meracun
+secara selingan, Angkat tanah, Isi polibeg, Lining, Transplanting (and the
+three before them) are Empty; Membesar is Growing, and Collecting in 1 month
+from the 8th month after transplant (`LP_SOON_MONTHS` 7, off the ledger cycle
+start, else the Membesar start); Pengambilan is Collecting. A plot PALMS has
+nothing open for falls back to the ledger rule (`mapStateOf`): no current
+cycle or 3rd culled Empty, a batch of the cycle on a delivery order
+Collecting, else by age. Section 7 of `tests/life_of_plot_reads_by_cycle.cjs`.
+The labels are Empty, Growing, Collecting in 1 month, Collecting; the key
+carries no explanation lines. Each plot carries the office OWN MJM CATS, moving
+(`operation/lifeplot/cat_*.png`, cut out of the sheet they handed over).
+**The cats are part of the MAP, never of the label** (`lpCats` into
+`#lp-cats`, under the labels): sized off the plot and scattered over its
+shape (`lpCatSpots`, inside the polygon, the label spot left clear), so they
+shrink when the map is zoomed out and are big enough to see what they are
+doing when it is zoomed in (the office: *缩小的时候猫猫也要跟着缩小 放大才看到他们
+在干嘛*). **The movement is the office own Canva animation** (their Oil Palm
+Seedling video, cut cat by cat into `lifeplot/cat_*.webp`, 6 frames a second;
+the `.png` beside each is its still first frame, shown under reduced motion).
+Growing is three cats, one per job (watering, fertiliser, weeding); Empty two
+digging, three on a plot at or above the nursery median size; Collecting in 1
+month one big cat; Collecting the lorry. The labels keep their size at any
+zoom and carry the PLOT NAME only (*cycle 2 xxx不用 只需要看plot名字*); the cycle
+is on the shape hover; the key shows the colour, the cat and the stage name and nothing more.
+The Plot chip row has no All plots chip (*all plot 不需要存在*), and the cycle
+table is drawn calm (*看了眼睛很痛*): ordinary-case muted headings,
+regular-weight figures, a faint tint per section, a soft stripe, no colour under the pointer except in Edit cycles (*除非我按edit*), dashes
+greyed. The Transplant record by year is drawn as a clear GRID (*格子要分明一点*):
+every cell lined, the month row AND the plot column frozen (*freeze住*: the table scrolls in its own frame, `.lp-rec-wrap`), so a figure hover lists the batches only, no plot or month, plot rows striped, the hovered row lit, the plot and Total
+columns set apart; only the PLOT NAME opens the plot, a figure does nothing
+(*我按plot名字才带我去plot*). Hovering a figure floats the batches it is made of
+(`#lp-tip`, off `who` in `buildTransplantYear`). **There is no list of every plot**: the plots view opens straight on
+the first plot of the nursery chosen (B1 / U1 / N1) and the Plot chips move
+between plots (*不用show这个了 我们都没有all plot了*). **No explanation lines anywhere on the page** (*我再说一次 我不要看到
+废话*): the line under the title is only the plot and its nursery, or the
+view name; no notes under the tables or the grids. The delivery orders are read once
+(`ensureRot`) and the map is coloured again when they land.
+
+**Pusingan Jualan over 100 percent**: the cumulative run starts after the
+latest earlier transplant month, so a plot holding two rounds at once (old
+batches still being sold while new ones go in) adds both against one
+capacity. `shared/CHECK_why_collection_goes_over_100.sql` lists every plot and
+month over 100, with the window, what was filled, and the batches sold.
+
+**The figures are the BATCH REPORT own readings** (the office: "life of plot
+里面的资料请去batch report拿 transplant 2nd cull 3rd cull 日期 quantity"), and
+each cycle card is three parts the way the batch report has them —
+Transplanting, 2nd Culling, 3rd Culling, each with its dates, quantities and %.
+
+- **Transplant date** is Tab 3 own (`lpTransplantDay`): the `Date:` in the
+  remark, else `transaction_date`, else the save day. It was
+  `transaction_date` first, which disagreed wherever the two differ.
+- **A culling is ONE saved figure per plot and destination, the NEWEST**
+  (`lpCullFigure`), the way Tabs 5 and 6 load it; destinations add up. It
+  was a SUM of every row, so a plot saved twice read double. Rows with no
+  `DestType` (older saves) are taken one per transplant row, oldest first,
+  as the tabs hand them out.
+- **Cull date is the `CullDate:` in the remark.** Tab 5 falls back to the
+  save day; Tab 6 shows none, so neither does this page — `c3Sort` (last
+  CullSessions day, else the save day) only splits the cycles.
+- **Alive is worked out live**, transplanted after calibration less dead, the
+  way Tab 5 shows it, never the `Alive:` saved in the remark: that is the day
+  of the save and goes stale once a calibration is approved (the office: a
+  row read 2,285 alive + 17 dead over 2,296, *2523不对吧*).
+- **2nd culled %** is over the transplant after approved calibration (Tab 5),
+  **3rd culled %** over the transplant (Tab 6); totals are weighted.
+- **What it does NOT copy**: Tab 6 shows 3rd Culled LIVE (2nd culled +
+  what is left after sales, transfers and adjustments). This page shows the
+  figure that was SAVED, which is that same sum on the day of the save, so the
+  two part only where a sale or transfer was keyed after the culling was saved.
+
+Section 6 of `tests/life_of_plot_builds_the_sheet.cjs`. Nothing to run.
+
+**And each cycle is laid out as the office PLOT SHEET** (their workbook, Sheet13
+and the B11 tab), checked figure for figure against B11:
+
+- **Transplanting**: Map Date, Batch, Census, Total Drone Count, Variance. One
+  group per DAY, because a drone count belongs to the Tab 3 card (one plot on
+  one day, `DroneQty:` on the `Transplant_Card` row, newest save wins). A card
+  saved before `LP_DRONE_FROM` (2026-10-23, the batch report T3_DRONE_FROM)
+  with no count reads as tallying, shown and never stored. A newer one with
+  no count shows a dash. Census is the transplant after approved calibration,
+  the calibration sitting on the first day of its batch.
+- **2nd Culling (the office sheet: 7th Month, 4th month in MN)**: Date, Batch, Alive (`Alive:`
+  in the Tab 5 remark), Dead, Total, Variance, Culling rate, Plot culling rate.
+  A batch not yet culled reads all alive and 0.00%, as the sheet does.
+- **3rd Culling**: Map Date, Batch, Total, Pending culling (the culled figure),
+  Drone Count (`MapQty:`), Variance drone with pending, both rates, Plot
+  culling rate.
+- **Left off, having no data in the system**: the sheet Nurseries, Plot, Drone
+  Area (Ha) and SIN columns.
+- **And then cut down to what the office reads** (*transplanting只需要日期和种下去的qty
+  2nd cull只需要活的和死的和culling rate, 3rd只需要pending cull, drone count, variance
+  和 culling rate*): Transplanting is Date and Transplanted; 2nd Culling is Alive,
+  Dead, Culling rate; 3rd Culling is Pending culling, Drone Count, Variance (drone
+  less pending) and Culling rate (pending over transplanted). The Tab 3 drone
+  count and the 2nd culling variance came off. Both cullings keep their Date
+  (*2nd cull and 3rd cull都要date*).
+- **The 3rd culling opens only once that batch has started SELLING out of the
+  plot** (the office: *3rd cull开不开取决于开始sale了没有*), off the delivery
+  orders (`c3On` in `cycleHtml`). Tab 6 saves 3rd Culled as 2nd culled + what
+  is left, so a row saved before any sale reads the whole balance (250 on U1:
+  447) or nought (255): not a culling, so it shows the estimate. The plot redraws
+  once the delivery orders are read; unreadable, it shows what was saved.
+- **A 3rd culling Variance that is not nought floats the batch report own
+  explanation** (Tab 6 `MismatchNote:`, dotted, `lpVarCell`), or says none was
+  written; the plot total lists every batch reason.
+- **Rows next to each other due in the same month share ONE estimate cell**
+  (`rowspan`; the office: *一样的日期可以merge起来*).
+- **A culling not keyed yet is ONE blank cell saying when it is due**
+  (`lpEst`): the 2nd culling the 4th month after the batch transplant (the
+  office: transplanted Nov 2026, Est. Mar 2027), the 3rd the 9th. Where no
+  batch of the cycle has that culling, its total cells are one blank too.
+
+**And it is ONE table read across, not three stacked** (the office: "改成横着
+的吧 … batch就不用写那么多次"): a row per batch, the batch written once, then
+the Transplanting, 2nd Culling and 3rd Culling column groups side by side, and
+a `Total · plot` row carrying the plot culling rates. Batches sharing a first
+transplant day share one drone-count cell (`rowspan`). The second header row
+wraps so the table fits the card.
+
+**The Transplant record by year and the Site Audit Pusingan Jualan / Pusingan
+Transplant read the SAME record** (the office: "pusingan jualan and transplant
+将会从这个record去pull"). Per plot per month it is the census of the cycle
+cards: the Transplanted rows on the Tab 3 day, plus an approved Transplanting
+calibration on the first day of its batch. `saTransplants` / `saDay` in
+`reporting/nursery_dashboard.html` are the copy (another page, no shared file
+yet); `the_site_audit_dashboard.cjs` lifts Life of Plot builder and compares
+the two plot by plot and month by month. Before, the Site Audit dated a
+transplant by `transaction_date` first and left the calibration out.
+
+**Life of Plot carries the two grids too**, as a side bar entry, Pusingan
+Jualan & Transplant (`#view=rotation`): `lpRotation` in the builder block is
+the Site Audit `buildRotation` over this page own record, delivery orders and
+Work Maintenance capacity read the first time the view opens. The nursery is
+the tabs top right (its own chip row only with no nursery map), with a year
+row. `the_site_audit_dashboard.cjs` asserts the two answer cell for cell.
+
+**The collection is CUMULATIVE over the CURRENT ROUND only** (the office:
+"我要cumulative上去的", "数字也要cumulative", then "cumulative的部分也要考虑cycle
+例如225 和 242 247 是两个cycle" and "不要真的全部cumulative"). The round at a
+month is the batches transplanted into the plot from the same month a year
+before up to it; the cell shows what those batches have sold so far
+and that over the capacity. A month whose sales are only of an older batch
+is NOT DRAWN: the grid shows the plan and this round, cumulative, and nothing
+else (the office: *只需要show plan和cumulative的*; it named the batch for a day);
+the plot cell carries the plot name only, no capacity line. Batches match on the batch number
+(`saBatchKey` / `lpBatchKey`, the batch report own key: `232 (B13)` is 232).
+`saRound` / `lpRound`, the same rule twice; the site audit test asserts them
+cell for cell. The check that found it: before this, every plot over 100
+percent carried the August CAL-BNN / CAL-UNN delivery orders of batches
+224 to 233, the round before (`shared/CHECK_why_collection_goes_over_100.sql`).
+
+**Settings (the side bar foot) is where the office changes these rules
+themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the
+PALMS stage list: the 2nd and 3rd culling estimate months, the four map stage
+names and colours, Collecting in 1 month from which month (on that stage own row, *不要重复*), which map stage
+each PALMS stage is filed under, the collection plan (% and *based on planting age … months after planting*) and
+the transplanting plan (*based on planting age … months after planting*; every age reads in months). ONE row of `nops_maint_config`, key
+`life_of_plot_settings`, JSON (`lpApplySet`); absent or unreadable is the
+built-in values. Edit and Save need Operation admin. EACH SECTION IS LOCKED until its Edit is
+pressed (*default是lock的 加一个edit 按钮*), then shows Cancel and a small Save, and
+locks again after either. EACH SECTION HAS ITS OWN Save
+(*每个section都要有自己的save*): it writes its own fields and every other field as
+SAVED, so an unsaved edit in another section is neither written nor lost. A
+stage colour is picked by pressing its swatch; no PALMS stage dropdowns (taken
+off, *这边不用*), the PALMS stages map by the built-in rule. The Nursery Dashboard
+Site Audit is the PRINTED COPY of the Pusingan grids and reads the same row
+(`SA.plan`), so the two plans cannot differ. Every month is recomputed with
+the setting as it stands; nothing is dated. Nothing to run in the database.
+
+**PALMS and the cycles were merged into one Plot Map for a day and taken back
+out** (the office: "太乱了 我要之前的版本"). One map with a PALMS / cycle
+colour switch, labels carrying both, PALMS columns on the list and a stage
+strip on every cycle card was too much on one screen. Plots & cycles and
+PALMS stay two entries; do not merge them again without being asked.
+
+**And then the cycle MAP went and its cats moved onto PALMS** (the office:
+*"empty就是saringan到lining growing是membesar pengambilan是collection 只有一个
+collection soon没有 所以我想要保留palms的map remove cycle的map 但是在palms上面
+加上猫猫"*). Plots & cycles draws no map now (the plot row and the cycle cards
+only); PALMS keeps its own map, colours and key, and Life of Plot draws its cats
+ON it: `MJMPlotMap` takes a `decorate(unit, pts, status, everyPts)` layer
+(`.pm-deco`, under the labels, no clicks) set with `setDecorate`, the board hands
+its map out as `window.palmsMap()` and adds the stage NAME and start to its
+status, and `lpInstallCats` in Life of Plot sets `lpDecorate` once the frame is
+up. The stage is `lpPalmsStage` off the PALMS stage (Membesar turns Collect soon
+from the month Settings says, off the ledger cycle start, else the Membesar
+start); a shape PALMS has nothing open for reads the ledger (`mapStateOf`). Cat
+pictures are absolute URLs and their CSS (`LP_CAT_CSS`) is put into the frame.
+Opened on its own, the PALMS board has no cats. Settings → Map is one row (Collect
+soon from N months); the stage colours and names went with the map. The
+paragraphs above about the four-stage map, its key and zoom describe what was.
+Sections 6 and 7 of `tests/life_of_plot_reads_by_cycle.cjs` read the cats off
+the real PALMS board in the frame.

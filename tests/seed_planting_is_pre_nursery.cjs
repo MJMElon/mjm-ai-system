@@ -48,8 +48,8 @@ async function boot(browser, opts) {
     if (d.type() === 'confirm') d.accept().catch(() => {}); else d.dismiss().catch(() => {});
   });
   await page.addInitScript((o) => {
-    window.__PDFS = []; window.__WRITES = []; window.__NAMES = []; window.__MOVES = [];
-    const db = { saved: o.saved.slice(), names: o.names.slice(), moves: (o.moves || []).slice() };
+    window.__PDFS = []; window.__WRITES = []; window.__NAMES = []; window.__MOVES = []; window.__CONFIG = [];
+    const db = { config: (o.config || []).slice(), saved: o.saved.slice(), names: o.names.slice(), moves: (o.moves || []).slice() };
     window.__DB = db;
     const fin = (v) => typeof v === 'number' && isFinite(v);
     const guard = (m, a) => a.forEach((v, i) => {
@@ -74,6 +74,14 @@ async function boot(browser, opts) {
         return { data: o.logs.slice(a, b + 1), error: null };
       }
       if (o.noTable && table.indexOf('nops_seed_planting') === 0) return missing(table);
+      if (table === 'nops_maint_config') {
+        if (st.op === 'upsert') {
+          window.__CONFIG.push({ row: st.row, opt: st.opt });
+          db.config = db.config.filter(r => r.key !== st.row.key).concat([st.row]);
+          return { data: null, error: null };
+        }
+        return { data: db.config.filter(r => !st.eq.key || r.key === st.eq.key), error: null };
+      }
       if (table === 'nops_seed_planting_batch_workers') {
         if (st.op === 'upsert') { window.__WRITES.push({ row: st.row, opt: st.opt }); return { data: null, error: null }; }
         const want = st.in.batch_name || [];
@@ -168,7 +176,8 @@ const sheetOf = (page) => page.evaluate(() => {
   let cur = null;
   [...tbl.querySelectorAll('tbody tr')].forEach(tr => {
     if (tr.classList.contains('sp-job-row')) {
-      cur = { band: tr.textContent.trim(), head: [], body: [], foot: [] }; sections.push(cur); return;
+      const nm = tr.querySelector('.sp-job-name');
+      cur = { band: (nm || tr).textContent.trim(), off: tr.classList.contains('sp-job-off'), head: [], body: [], foot: [] }; sections.push(cur); return;
     }
     if (!cur) { cur = { band: '', head: [], body: [], foot: [] }; sections.push(cur); }
     if (tr.classList.contains('sp-head')) { cur.head = [...tr.children].map(th => th.textContent.trim()); return; }
@@ -307,11 +316,44 @@ const sheetOf = (page) => page.evaluate(() => {
   // ── 5. The names, from a dropdown ──
   const bar = await page.evaluate(() => [...document.querySelectorAll('#payroll-names .sp-chip')].map(c => c.firstChild.textContent));
   check('the month list is drawn above the table', bar.slice(0, 2), ['Siti', 'Rina']);
-  const opts = await page.evaluate(() => [...document.querySelectorAll('#sp-new-name optgroup')].map(g =>
-    g.label + ': ' + [...g.querySelectorAll('option')].map(o => o.value).join(',')));
+  /* The dropdown is the POSITIONS; picking one draws its people as ticks
+     -- *"选了后 就出现namelist去tick它"*. */
+  const opts = await page.evaluate(() => typeof _spBands === 'undefined' ? ['no _spBands'] :
+    _spBands.map(b => b.label + ': ' + b.names.join(',')));
   check('Add worker is a dropdown of the active register by section, without names already on the list',
     opts, ['PN: Ani', 'UNN1: Nur Aina', 'Last month: Ana,Budi']);
-  await page.evaluate(() => { const s = document.getElementById('sp-new-name'); s.value = 'Nur Aina'; addSeedPlantingWorker(); });
+  check('the dropdown offers the groups, never the people',
+    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name option')].map(o => o.value)),
+    ['', 'g0', 'g1', 'g2', '__other']);
+  /* NO STANDING ADD BUTTON -- *"add worker add batch 不用 直到选的时候 按
+     confirm就直接下去"*. Confirm shows only once something is picked. */
+  const shown = (id) => page.evaluate((id) => { const b = document.getElementById(id);
+    return b ? getComputedStyle(b).display !== 'none' : 'no #' + id; }, id);
+  check('no Add worker / Add batch buttons left',
+    await page.evaluate(() => [...document.querySelectorAll('#payroll-names button')].map(b => b.textContent.trim())
+      .filter(x => /^\+?\s*Add (worker|batch)/i.test(x))), []);
+  check('Confirm is hidden before a position is picked', await shown('sp-name-confirm'), false);
+  await page.evaluate(() => { const s = document.getElementById('sp-new-name'); s.value = 'g1'; _spPickWorker('g1'); });
+  check('…and shows once one is', await shown('sp-name-confirm'), true);
+  check('picking a group draws its people as ticks',
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
+  /* FLEXI -- *"选了BNN worker然后就不能选UNN1 worker了 我要flexi的"*: a
+     second group opens beside the first, and the dropdown stops offering
+     the ones already open. */
+  await page.evaluate(() => { _spPickWorker('g0'); });
+  check('a second group opens beside the first',
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-head')].map(h => h.firstChild.textContent.trim())),
+    ['UNN1', 'PN']);
+  check('…and the dropdown offers only what is not open yet',
+    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name option')].map(o => o.value)),
+    ['', 'g2', '__other']);
+  if (process.env.SHOT) await page.locator('#payroll-names').screenshot({ path: process.env.SHOT });
+  await page.evaluate(() => { _spCloseGroup('PN'); });
+  check('× closes a group again',
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
+  await page.evaluate(() => { addSeedPlantingWorker(); });
+  check('Add with nothing ticked adds nobody and says so', /Tick at least one/.test(dialogs.pop() || ''), true);
+  await page.evaluate(() => { const x = document.querySelector('#sp-pick-list .sp-pick-tick'); x.checked = true; _spTick(x.value, true); addSeedPlantingWorker(); });
   await page.waitForTimeout(200);
   check('picking one adds it and saves the month',
     await page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.names, x.opt && x.opt.onConflict])),
@@ -331,6 +373,12 @@ const sheetOf = (page) => page.evaluate(() => {
   check('Add batch offers the last two months, newest first, with the day and the total',
     await page.evaluate(() => [...document.querySelectorAll('#sp-new-batch option')].map(o => o.textContent.trim())),
     ['Pick a batch…', '277 · 28/09/2026 · 3,760']);
+  check('batch Confirm is hidden until a batch is picked', await page.evaluate(() => {
+    const c = document.getElementById('sp-batch-confirm'); if (!c) return 'no #sp-batch-confirm';
+    const before = getComputedStyle(c).display === 'none';
+    const sel = document.getElementById('sp-new-batch'); sel.value = '277'; sel.dispatchEvent(new Event('change'));
+    return [before, getComputedStyle(document.getElementById('sp-batch-confirm')).display !== 'none'];
+  }), [true, true]);
   await page.evaluate(() => { document.getElementById('sp-new-batch').value = '277'; addSeedPlantingBatch(); });
   await page.waitForTimeout(700);
   check('the office is asked, naming both months', /^confirm: Move batch 277 from Sep 2026 to Oct 2026\?/.test(dialogs.pop() || ''), true);
@@ -348,9 +396,11 @@ const sheetOf = (page) => page.evaluate(() => {
   await page.evaluate(() => { document.getElementById('global-month').value = '2026-09'; renderPayroll(); });
   await page.waitForTimeout(500);
   sh = await sheetOf(page);
-  check('September no longer counts 277, and says where it went',
-    [sh.body.length, /No seed planting/.test(sh.body[0] && sh.body[0][0] || ''), /Moved out of this month: 277 → Oct 2026/.test(sh.bars)],
-    [1, true, true]);
+  /* It used to add a line saying where 277 went; the office took that and
+     every other standing sentence off the sheet (那种废话全部移除). */
+  check('September no longer counts 277, and adds no sentence about it',
+    [sh.body.length, /No seed planting/.test(sh.body[0] && sh.body[0][0] || ''), /Moved out|planted too late|No names keyed|Rows come from/.test(sh.bars + sh.body.join(' '))],
+    [1, true, false]);
 
   // Taken off again: back to September.
   await page.evaluate(() => { document.getElementById('global-month').value = '2026-10'; renderPayroll(); });
@@ -416,17 +466,88 @@ const sheetOf = (page) => page.evaluate(() => {
     rows: [...document.querySelectorAll('#payroll-table tbody tr')].filter(tr =>
             !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
          && !tr.classList.contains('sp-sub-row')).length,
-    offer: [...document.querySelectorAll('#payroll-names button')].map(b => b.textContent.trim()).find(x => /last month/i.test(x)) || ''
+    offer: [...document.querySelectorAll('#payroll-names button[onclick*="useLastMonth"]')].map(b => b.textContent.trim()).find(x => /last month/i.test(x)) || ''
   }));
   /* Four rows, not two: the same two batches under each of the two jobs. */
   check('no names yet: the batches still show, with no worker columns', [empty.rows, empty.cols],
     [4, ['Planted date', 'Batch', 'Qty planted', 'Keyed by workers', 'Checked']]);
-  check('…and last month is offered, counted', empty.offer, 'Use last month’s names (2)');
-  await c.page.evaluate(() => useLastMonthSeedPlantingNames());
+  /* The one-press button came off at the office request (删掉); last
+     month is a group in the dropdown now, picked and ticked. */
+  check('no Use last month button any more', empty.offer, '');
+  await c.page.evaluate(() => {
+    const i = _spBands.findIndex(b => /last month/i.test(b.label));
+    _spPickWorker('g' + i);
+  });
+  await c.page.evaluate(() => {
+    document.querySelectorAll('#sp-pick-list .sp-pick-tick').forEach(x => { x.checked = true; _spTick(x.value, true); });
+    addSeedPlantingWorker();
+  });
   await c.page.waitForTimeout(200);
-  check('one press makes them this month’s', await c.page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.names])),
+  check('last month is a group, picked and ticked in one Add', await c.page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.names])),
     [['Oct 2026', ['Ana', 'Budi']]]);
   check('no page errors there', c.errs, []);
+
+  // ── 9. A month with no soil filling takes that band off ──
+  /* *"这个mengisi tanah某些月份是没有的 所以要有一个按钮是可以删掉这部分的"*.
+     A mark on the month, never a deletion; refused while figures are keyed
+     against that job; and the band comes back with one press. */
+  {
+    const d = await boot(browser, { logs: LOGS, saved: [], names, noTable: false });
+    let s9 = await sheetOf(d.page);
+    check('the standing explanation over the sheet is gone (删掉)',
+    await d.page.evaluate(() => document.getElementById('payroll-hint').textContent.trim()), '');
+    /* "design很丑 而且planted date batch这些字眼都不在中间". */
+    const look = await d.page.evaluate(() => ({
+      off: [...document.querySelectorAll('tr.sp-head th')].map(th => {
+        const r = th.getBoundingClientRect(), w = (th.firstElementChild || th).getBoundingClientRect();
+        return Math.abs((r.left + r.width / 2) - (w.left + w.width / 2)); }).filter(x => x > 2).length,
+      bands: [...new Set([...document.querySelectorAll('tr.sp-job-row td')].map(td => getComputedStyle(td).backgroundColor))].length,
+      batchTint: [...document.querySelectorAll('#payroll-table td.plot-td')].length
+    }));
+    check('every heading sits in the middle of its column, both job bands are one colour, no plot tint on the batch',
+      [look.off, look.bands, look.batchTint], [0, 1, 0]);
+    check('the soil filling band carries a Remove button; Seed Planting does not',
+      await d.page.evaluate(() => [...document.querySelectorAll('[data-sp-remove]')].map(b => b.dataset.spRemove)), ['hyplug']);
+    try { await d.page.click('[data-sp-remove="hyplug"]', { timeout: 3000 }); } catch (_) {}
+    await d.page.waitForTimeout(400);
+    s9 = await sheetOf(d.page);
+    check('Remove marks the month in nops_maint_config, and writes nothing else',
+      [await d.page.evaluate(() => window.__CONFIG.map(x => [x.row.key, x.row.txt_value, x.opt && x.opt.onConflict])),
+       await d.page.evaluate(() => window.__WRITES.length)],
+      [[['sp_job_off:Oct 2026', 'hyplug', 'key']], 0]);
+    check('…the band is down to one line saying so, with no rows and no boxes under it',
+      [s9.sections.length, s9.sections[1] && s9.sections[1].off, s9.sections[1] && s9.sections[1].body.length,
+       await d.page.evaluate(() => document.querySelectorAll('[id^="sp-hyplug-"]').length)],
+      [2, true, 0, 0]);
+    check('…Seed Planting is untouched', s9.sections[0] && s9.sections[0].body.length, 2);
+    try { await d.page.click('[data-sp-add="hyplug"]', { timeout: 3000 }); } catch (_) {}
+    await d.page.waitForTimeout(400);
+    s9 = await sheetOf(d.page);
+    check('Add back brings the band back, rows and all',
+      [s9.sections[1] && s9.sections[1].off, s9.sections[1] && s9.sections[1].body.length,
+       await d.page.evaluate(() => window.__CONFIG.slice(-1)[0].row.txt_value)], [false, 2, '']);
+    check('no page errors there', d.errs, []);
+    await d.page.close();
+
+    /* Already marked: the sheet opens with the band off, and the PDF leaves it out. */
+    const e = await boot(browser, { logs: LOGS, saved: [], names, noTable: false,
+      config: [{ key: 'sp_job_off:Oct 2026', txt_value: 'hyplug' }] });
+    const s10 = await sheetOf(e.page);
+    check('a month already marked opens with the band off', s10.sections[1] && s10.sections[1].off, true);
+    check('another month is not touched by it', await e.page.evaluate(() => (_spCache['Nov 2026'] || {}).off || null), null);
+    await e.page.close();
+
+    /* Figures keyed: refused, naming the job, and nothing written. */
+    const f = await boot(browser, { logs: LOGS, names, noTable: false,
+      saved: [{ batch_name: '278', job: 'hyplug', month: 'Oct 2026', qty_planted: 3000, workers: { Siti: 50 } }] });
+    try { await f.page.click('[data-sp-remove="hyplug"]', { timeout: 3000 }); } catch (_) {}
+    await f.page.waitForTimeout(400);
+    check('refused while figures are keyed against it, and nothing is written',
+      [f.dialogs.some(x => /still has figures/.test(x)), await f.page.evaluate(() => window.__CONFIG.length),
+       ((await sheetOf(f.page)).sections[1] || {}).off],
+      [true, 0, false]);
+    await f.page.close();
+  }
 
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);

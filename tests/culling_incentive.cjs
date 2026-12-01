@@ -415,18 +415,26 @@ const payOf = (page, sec) => page.evaluate((s) =>
   await mp.click('#ca-save');
   check('both days are required — that is the run, and the run is the rule',
     m.errs.some(e => /Key both days/.test(e)), true);
-  /* THE 15-DAY RULE STILL DECIDES. Adding by hand supplies a run PALMS has
-     not got; it does not waive the test — which is what keeps this from
-     being the Count it button the office took off. */
+  /* THE 15-DAY RULE STILL DECIDES, AND AN OVER-TARGET RUN IS STILL ADDED —
+     the office: "也要可以add 但是会在底下not eligible部分". It goes on the
+     list under NOT earning it and pays nothing. */
   await mp.fill('#ca-start', D(1));
   await mp.fill('#ca-end', D(26));
-  check('the dialog times it as it is keyed, and says it cannot go in',
+  check('the dialog times it as it is keyed, and says where it will go',
     await mp.evaluate(() => document.getElementById('ca-days').textContent),
-    '25 days — over 15, this cannot be added');
+    '25 days — over 15, it goes under NOT earning it');
   await mp.click('#ca-save');
-  check('and the save refuses it, naming the figure',
-    m.errs.some(e => /B9 took 25 days, which is over 15/.test(e)
-                  && /does not waive the rule/.test(e)), true);
+  await mp.waitForFunction(() => document.getElementById('cull-add').style.display === 'none');
+  await mp.waitForFunction(() => /B9/.test(document.getElementById('payroll-table').textContent));
+  check('an over-target run is added, on the list and NOT earning it',
+    (await rowsOf(mp)).find(r => r[0] === 'B9'), ['B9', false, 25, false]);
+  check('…and the NOT-earning list says why',
+    await mp.evaluate(() => _cullWhy(cullIncentiveRows(getNursery(), document.getElementById('global-month').value).find(r => r.plot === 'B9'))),
+    'Over 15 days');
+  await mp.evaluate(() => openCullAdd());
+  await mp.fill('#ca-plot', 'B9');
+  await mp.fill('#ca-start', D(1));
+  await mp.evaluate(() => { window.confirm = () => true; });
   await mp.fill('#ca-end', D(10));
   await mp.fill('#ca-remark', 'PALMS was never closed for this plot');
   await mp.click('#ca-save');
@@ -576,43 +584,18 @@ const payOf = (page, sec) => page.evaluate((s) =>
              adds: [...b.querySelectorAll('.row-add')].length,
              dated: /leaves every month before it alone/.test(b.textContent) };
   });
-  check('Edit opens the office\u2019s own shape: one price a block, a row a person',
+  /* NO PICKERS AND NO ADD/REMOVE -- *"而且为什么可以drop down? 已经跟着底下的
+     逻辑了"*. Who is paid follows the groups on Worker List for Each Job, so
+     this card's Edit is the prices and the target only. */
+  check('Edit on this card is the prices only: names shown, no pickers, no add, no remove',
     [ed.hadEdit, ed.rates, ed.picks, ed.nurseryPicks, ed.removes, ed.adds],
-    [true, ['20', '50'], 5, 3, 5, 2]);
+    [true, ['20', '50'], 0, 0, 0, 0]);
   check('\u2026and Edit is in the CORNER, not at the foot, and goes while editing',
     [ed.hadEdit, ed.editAtFoot, ed.cornerWhileEditing], [true, false, '']);
   check('\u2026and the target is keyed in its own bar, not inside a sentence',
     ed.target, '15');
   check('\u2026and the dated line is said HERE, where the decision is made',
     ed.dated, true);
-  /* THE NAME IS A DROPDOWN OFF THE REGISTER, and it preselects through the
-     CLAIM's own resolver -- the rule says "Florence" and the register says
-     "Florence Anak Jugah", so an exact match alone would mark five people
-     the claim pays perfectly well as strangers to it. */
-  check('the dropdown offers the register, and resolves a short name to its row',
-    await mp.evaluate(() => {
-      const sel = document.querySelectorAll('#cm-set-body .cm-pick:not(.cm-pick-n)');
-      const first = sel[0], florence = sel[1];
-      return [[...first.options].map(o => o.value).includes('Rousell Wayne'),
-              florence.value, [...florence.options].some(o => /not on the register/.test(o.textContent))];
-    }),
-    [true, 'Florence Anak Jugah', false]);
-
-  check('Add puts a row on the block it was pressed on, Remove takes one off',
-    await mp.evaluate(() => {
-      cmAdd('fc');
-      const after = document.querySelectorAll('#cm-set-body .cm-pick-n').length;
-      cmRemove(cmDraft.people.findIndex(p => p.id == null));
-      const back = document.querySelectorAll('#cm-set-body .cm-pick-n').length;
-      /* A row that WAS saved is marked, never spliced -- taking somebody off
-         the rule is a record, and that is the way back. */
-      const i = cmDraft.people.findIndex(p => p.id === 200);
-      cmRemove(i);
-      return [after, back, cmDraft.people.length, cmDraft.people[i].active,
-              document.querySelectorAll('#cm-set-body .cm-pick-n').length];
-    }),
-    [4, 3, 5, false, 2]);
-
   check('a rule with nobody on it is refused, not saved as paying nobody',
     await mp.evaluate(async () => {
       const keep = cmDraft.people.slice();

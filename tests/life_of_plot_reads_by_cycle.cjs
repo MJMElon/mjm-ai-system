@@ -1,0 +1,540 @@
+// Life of Plot, the real page in a real browser: a plot opens as its CYCLES (newest
+// first, each with its own total), and the side bar's Transplant record by year
+// is the office sheet — a row per plot, a column per month.
+// Run: node tests/life_of_plot_reads_by_cycle.cjs   (SHOT=/dir draws both views)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const server = http.createServer((req, res) => {
+  const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  const type = f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'application/octet-stream';
+  res.writeHead(200, { 'content-type': type }); fs.createReadStream(f).pipe(res);
+});
+
+let pass = 0, fail = 0;
+const ok = (c, m, d) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== undefined ? ' -> ' + JSON.stringify(d) : '')); } };
+
+const T = (plot, b, date, qty) => ({ plot_name: plot, transaction_type: 'Transplanted', transaction_date: date, quantity_change: qty, batch_name: b, remark: 'Date: ' + date, created_at: date + 'T00:00:00Z' });
+const C = (type, plot, b, date, qty) => ({ plot_name: plot, transaction_type: type, transaction_date: null, quantity_change: qty, batch_name: b, remark: `Culled. MapQty: ${qty} CullDate: ${date}`, created_at: date + 'T00:00:00Z' });
+const DATA = {
+  shared_plots: [{ plot_name: 'B11', nursery_name: 'BNN' }, { plot_name: 'B13', nursery_name: 'BNN' }, { plot_name: 'U17', nursery_name: 'UNN 1' }],
+  operation_nurseries: [],
+  // 228 and 229 sold out of B11, so their 3rd culling is open; nothing else has sold.
+  shared_do_records: [{ id: 91, delivery_date: '2026-02-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 2000, batch_1: '229', plot_2: 'B11', qty_2: 900, batch_2: '228' }],
+  shared_inventory_logs: [
+    T('B11', '228', '2025-05-22', 3074), T('B11', '229', '2025-05-22', 9047),
+    C('2nd_Culling', 'B11', '228', '2025-09-14', 95), C('2nd_Culling', 'B11', '229', '2025-09-14', 69),
+    C('3rd_Culling', 'B11', '228', '2026-06-12', 178), C('3rd_Culling', 'B11', '229', '2026-06-12', 2884),
+    T('B11', '263', '2026-07-22', 1646), T('B11', '265', '2026-07-24', 7453),
+    { plot_name: 'B11', transaction_type: 'Stock_Calibration', transaction_date: '2026-08-26', quantity_change: -127, batch_name: '265', remark: 'Report: Transplanting. Plot: B11. [APPROVED by x]' },
+    C('2nd_Culling', 'B11', '263', '2026-11-12', 60),
+    // 265 saved its Alive BEFORE the -127 calibration was approved: 7,453 - 41 = 7,412 (stale).
+    Object.assign(C('2nd_Culling', 'B11', '265', '2026-11-12', 41), { remark: '2nd Culling. Alive: 7412, Dead: 41. CullDate: 2026-11-12' }),
+    T('B11', '269', '2026-09-10', 3168), T('B11', '271', '2026-10-24', 135),
+    // the checker drone count on the 24 Oct card (keyed after the drone count existed)
+    { plot_name: 'B11', transaction_type: 'Transplant_Card', transaction_date: '2026-10-24', quantity_change: 0, batch_name: '271', remark: 'Transplant card. Date: 2026-10-24 DroneQty:130 DroneBy:x', created_at: '2026-10-26T00:00:00Z' },
+    T('U17', '240', '2026-01-09', 6872), T('U17', '270', '2026-09-20', 4877), T('U17', '275', '2026-10-31', 2002),
+  ],
+};
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const B = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch();
+  async function openPage(data, errs) {
+    const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+    page.on('pageerror', e => errs.push(e.message));
+    // Tailwind is refused here; .hidden is the one class the page shows and hides with.
+    await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ contentType: 'text/javascript',
+      body: "document.head.insertAdjacentHTML('beforeend','<style>.hidden{display:none!important}</style>');" }));
+    await page.route('**/@supabase/supabase-js**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.supabase={createClient:()=>window.__stub};' }));
+    await page.route('**/shared/shared_staff_gate.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.route('**/shared/shared_access.js', r => r.fulfill({ contentType: 'text/javascript',
+      body: `window.MJMAccess={load:async()=>{},user:()=>({email:'t@t'}),canOpenOperationPage:()=>true,isAdminOf:()=>!window.__notAdmin,canAccess:()=>true,canOpenPage:()=>true,permissions:()=>({}),canDo:()=>true};` }));
+    await page.addInitScript((data) => {
+      const q = (table) => {
+        let rows = (data[table] || []).slice();
+        const base = {
+          select: () => w, order: () => w,
+          in: (col, vals) => { rows = rows.filter(r => vals.indexOf(r[col]) >= 0); return w; },
+          eq: (col, v) => { rows = rows.filter(r => r[col] === v); return w; },
+          maybeSingle: () => Promise.resolve({ data: rows[0] || null, error: null }),
+          upsert: (row) => { (window.__writes = window.__writes || []).push({ table, row }); return Promise.resolve({ error: null }); },
+          range: (a, b) => Promise.resolve({ data: rows.slice(a, b + 1), error: null }),
+          then: (okf, no) => Promise.resolve({ data: rows, error: null }).then(okf, no),
+        };
+        // any other chained call (the PALMS board in the frame asks for more) keeps the rows
+        const w = new Proxy(base, { get: (o, k) => (k in o ? o[k] : (k === 'single' ? () => Promise.resolve({ data: rows[0] || null, error: null }) : () => w)) });
+        return w;
+      };
+      window.__stub = { from: q };
+    }, data);
+    return page;
+  }
+  const errs = [];
+  const page = await openPage(DATA, errs);
+
+  await page.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await page.waitForSelector('#lp-timeline-box .lp-cyc', { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(600);
+
+  console.log('1. a plot opens as its cycles, newest first');
+  const cyc = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => ({
+    n: c.dataset.cycle, head: c.querySelector('.lp-cyc-h').textContent.replace(/\s+/g, ' ').trim(),
+    secs: [...c.querySelectorAll('table.lp-x thead tr.grp-h th')].map(x => x.textContent.trim()),
+    heads: [...c.querySelectorAll('table.lp-x thead tr:not(.grp-h) th')].map(x => x.textContent.trim()).join(),
+    batches: [...c.querySelectorAll('table.lp-x tbody td.batch')].map(td => td.textContent.trim()),
+    rows: [...c.querySelectorAll('table.lp-x tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()).join('|')),
+    foot: [...c.querySelectorAll('table.lp-x tfoot td')].map(td => td.textContent.trim()).join('|'),
+  })));
+  ok(cyc.length === 2, 'B11 shows two cycle cards', cyc.length);
+  ok(cyc[0] && cyc[0].n === '2' && /On going/.test(cyc[0].head) && /12,275/.test(cyc[0].head) && !/→|days/.test(cyc[0].head),
+     'the current cycle is on top, 12,275 transplanted this cycle, and no date span or day count on its head', cyc[0] && cyc[0].head);
+  ok(cyc[0] && cyc[0].batches.join() === '263,265,269,271', '…holding only its own batches', cyc[0] && cyc[0].batches);
+  ok(cyc[1] && /Completed/.test(cyc[1].head) && /12,121/.test(cyc[1].head) && !/→|days/.test(cyc[1].head) && cyc[1].batches.join() === '228,229',
+     'cycle 1 under it: 228 + 229, 12,121', cyc[1] && cyc[1].head);
+  ok(cyc[0] && cyc[0].secs.join() === 'Batch,Transplanting,2nd Culling,3rd Culling' && cyc[0].heads === 'Date,Transplanted,Date,Alive,Dead,Culling rate (%),Date,Pending culling,Drone Count,Variance,Culling rate (%)', 'one table read across: Batch, then Transplanting, 7th Month 2nd Culling, 3rd Culling side by side', cyc[0] && cyc[0].secs);
+  const r265 = cyc[0] && cyc[0].rows.find(r => r.startsWith('265|'));
+  ok(r265 && r265.split('|')[2] === '7,326' && r265.split('|')[4] === '7,285' && r265.split('|')[5] === '41',
+     'Alive is worked out live: 7,326 transplanted (after the -127) less 41 dead is 7,285, never the stale 7,412 saved in the remark', r265);
+  ok(cyc[1] && cyc[1].rows[0] === '228|2025-05-22|3,074|2025-09-14|2,979|95|3.09%|2026-06-12|178|178|0|5.79%',
+     'batch 228 on one line: date and 3,074 transplanted; 2nd alive 2,979, dead 95, 3.09%; 3rd pending 178, drone 178, variance 0, 5.79%', cyc[1] && cyc[1].rows[0]);
+  ok(cyc[1] && cyc[1].rows[1] === '229|2025-05-22|9,047|2025-09-14|8,978|69|0.76%|2026-06-12|2,884|2,884|0|31.88%', 'batch 229 below it', cyc[1] && cyc[1].rows[1]);
+  ok(cyc[1] && cyc[1].foot === 'Total · plot||12,121||11,957|164|1.35%||3,062|3,062|0|25.26%', 'the cycle 1 total is the office B11 sheet: 11,957 / 164 / 1.35%, 3,062 / 25.26%', cyc[1] && cyc[1].foot);
+  ok(cyc[0] && cyc[0].rows[1] === '265|2026-07-24|7,326|2026-11-12|7,285|41|0.56%', 'batch 265: census 7,326 after its -127 calibration; its Est. Apr 2027 is the cell above, shared', cyc[0] && cyc[0].rows[1]);
+  const est1 = await page.evaluate(() => { const c = [...document.querySelectorAll('#lp-timeline-box .lp-cyc')][0].querySelector('td.est[rowspan]'); return c ? c.textContent + '|' + c.rowSpan : null; });
+  ok(est1 === 'Est. Apr 2027|2', 'rows due in the same month share one estimate cell (263 and 265: Est. Apr 2027 over two rows)', est1);
+  ok(cyc[0] && cyc[0].rows[3] === '271|2026-10-24|135|Est. Feb 2027|Est. Jul 2027', 'a culling not keyed yet is one blank cell with when it is due: 2nd the 4th month, 3rd the 9th month after transplant', cyc[0] && cyc[0].rows[3]);
+  ok(cyc[0] && cyc[0].foot.startsWith('Total · plot||12,275||12,174|101|0.82%|') && cyc[0].foot.endsWith('0.82%|'), 'cycle 2 total: transplanted 12,275, alive 12,174, dead 101, 0.82%', cyc[0] && cyc[0].foot);
+  if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'lop_cycles.png'), fullPage: true });
+  const hd0 = await page.evaluate(() => { const l = document.querySelector('.lp-hide-done'); return l ? l.textContent.trim() + '|' + document.getElementById('lp-hide-done').checked : null; });
+  ok(hd0 === 'Hide completed cycles (1)|false', 'a Hide complete cycles tick, off, counting the complete cycles', hd0);
+  await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = true; i.dispatchEvent(new Event('change')); });
+  const hd1 = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join() + '|' + document.getElementById('lp-hide-done').checked + '|' + localStorage.getItem('lp_hide_done'));
+  ok(hd1 === '2|true|1', 'ticked: only the on going cycle is shown, and the choice is kept on this device', hd1);
+  await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = false; i.dispatchEvent(new Event('change')); });
+  const hd2 = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join());
+  ok(hd2 === '2,1', 'unticked: both cycles again', hd2);
+
+  console.log('2. the side bar opens the transplant record by year');
+  const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
+  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Pusingan Jualan & Transplant|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
+  const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Pusingan/.test(b.textContent)).map(b => {
+    const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
+    for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
+    const byTop = {}; words.forEach(([w, top]) => (byTop[top] = byTop[top] || []).push(w));
+    return Object.keys(byTop).sort((a, b) => a - b).map(k => byTop[k].join(' ')); }));
+  ok(lines2[0] && lines2[0].length === 1 || (lines2[0] && lines2[0][1] === 'by year'), 'Transplant record / by year: the line breaks before "by", never between by and year', lines2[0]);
+  ok(lines2[1] && lines2[1].length === 1 || (lines2[1] && lines2[1][1] === '& Transplant'), 'Pusingan Jualan / & Transplant', lines2[1]);
+  await page.click('#lp-side button[data-view="record"]');
+  await page.waitForTimeout(200);
+  const rec = await page.evaluate(() => {
+    const t = document.getElementById('lp-rec-table');
+    const rowOf = n => { const tr = [...t.querySelectorAll('tbody tr')].find(r => r.firstElementChild && r.firstElementChild.textContent.trim() === n); return tr ? [...tr.children].slice(1).map(td => td.textContent.trim()) : null; };
+    return { shown: !document.getElementById('lp-record').classList.contains('hidden') && document.getElementById('lp-plots-view').classList.contains('hidden'),
+      head: [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()),
+      b11: rowOf('B11'), b13: rowOf('B13'), totBNN: rowOf('Total BNN'), sum26: rowOf('Total transplanted 2026'), sum25: rowOf('Total transplanted 2025'),
+      years: [...document.querySelectorAll('#lp-year-row button')].map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')) };
+  });
+  ok(rec.shown, 'the record replaces the plot list');
+  ok(rec.head.join() === 'Month,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec,Total', 'a column per month, then the year total', rec.head);
+  ok(rec.b11 && rec.b11.join('|') === '||||||8,972||3,168|135|||12,275', 'B11: Jul 8,972, Sep 3,168, Oct 135 — the office sheet, calibration included', rec.b11);
+  ok(rec.b13 && rec.b13.every(v => v === ''), 'B13, never transplanted, keeps its empty row', rec.b13);
+  ok(rec.totBNN && rec.totBNN[6] === '8,972' && rec.totBNN[12] === '12,275', 'BNN has a total row', rec.totBNN);
+  ok(rec.sum26 && rec.sum26[0] === '6,872' && rec.sum25 && rec.sum25[4] === '12,121', 'summary on top: 2026 by month, and 2025 beside it', [rec.sum26, rec.sum25]);
+  { const ny = new Date().getFullYear(); ok(rec.years[0] === String(ny + 1) && rec.years[1] === ny + '*' && rec.years.includes('2025'), 'the year chips: next year too, this year picked', rec.years); }
+  if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'lop_record.png'), fullPage: true });
+  const frz = await page.evaluate(() => {
+    const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
+    w.style.maxHeight = '160px'; w.scrollTop = 120;
+    const th = w.querySelector('thead th'); if (!th) return 'no head';
+    return { scrolled: w.scrollTop, gap: Math.round(th.getBoundingClientRect().top - w.getBoundingClientRect().top) };
+  });
+  const frzL = await page.evaluate(() => {
+    const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
+    w.style.maxWidth = '420px'; w.scrollLeft = 200;
+    const td = w.querySelector('tbody tr.plotrow td:first-child'); if (!td) return 'no plot cell';
+    const r = { scrolled: w.scrollLeft, gap: Math.round(td.getBoundingClientRect().left - w.getBoundingClientRect().left) };
+    w.style.maxWidth = ''; w.scrollLeft = 0; return r;
+  });
+  ok(frzL && frzL.scrolled > 0 && Math.abs(frzL.gap) <= 2, 'the plot column stays on the left while the record scrolls sideways', frzL);
+  ok(frz && frz.scrolled > 0 && Math.abs(frz.gap) <= 2, 'the month row stays at the top while the record scrolls', frz);
+  await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
+
+  await page.click('#lp-year-row button[data-year="2025"]');
+  const b11_25 = await page.evaluate(() => { const tr = [...document.querySelectorAll('#lp-rec-table tbody tr')].find(r => r.firstElementChild.textContent.trim() === 'B11'); return [...tr.children].slice(1).map(td => td.textContent.trim()); });
+  ok(b11_25[4] === '12,121', 'picking 2025 shows May 2025: 12,121', b11_25);
+
+  const before = await page.evaluate(() => { document.querySelector('#lp-rec-table tr.plotrow[data-plot="B11"] td:nth-child(5)').click(); return location.hash; });
+  ok(!/plot=/.test(before), 'clicking a figure in the row does not open the plot', before);
+  await page.hover('#lp-rec-table tr.plotrow[data-plot="B11"] td:nth-child(6)');
+  const tip = await page.evaluate(() => { const e = document.getElementById('lp-tip'); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; });
+  ok(/^Batch 228: 3,074\nBatch 229: 9,047$/.test(tip), 'hovering a figure floats only the batches it is made of, no plot or month (both are frozen on screen)', tip);
+  await page.click('#lp-rec-table tr.plotrow[data-plot="B11"] td.batch');
+  await page.waitForTimeout(200);
+  const back = await page.evaluate(() => !document.getElementById('lp-detail').classList.contains('hidden') && document.querySelectorAll('#lp-timeline-box .lp-cyc').length);
+  ok(back === 2, 'a plot in the record opens its cycles', back);
+
+  console.log('3. PALMS opens inside this page, under the same side bar');
+  const pageErrs = errs.length;
+  await page.waitForTimeout(1500);
+  const pre = await page.evaluate(() => document.getElementById('lp-palms-frame').getAttribute('src'));
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pre), 'PALMS is loaded in the background before anybody presses it', pre);
+  await page.evaluate(() => { window.__boardLoads = 0; document.getElementById('lp-palms-frame').addEventListener('load', () => window.__boardLoads++); });
+  await page.click('#lp-side button[data-view="palms-board"]');
+  await page.waitForTimeout(300);
+  const pb = await page.evaluate(() => ({
+    shown: !document.getElementById('lp-palms').classList.contains('hidden'),
+    others: ['lp-record', 'lp-plots-view'].every(id => document.getElementById(id).classList.contains('hidden')),
+    src: document.getElementById('lp-palms-frame').getAttribute('src'),
+    on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
+    side: !!document.getElementById('lp-side').offsetParent,
+    hash: location.hash }));
+  const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
+  ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);
+  ok(pb.shown && pb.others, 'the Plot Status Map replaces the plot list and the record', pb);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pb.src), 'the frame opens the real PALMS board, embedded', pb.src);
+  ok(pb.on.join() === 'palms-board' && pb.side, 'the side bar stays, with Plot Status Map lit', pb.on);
+  ok(pb.hash === '#view=palms-board', 'the address says which, so a reload comes back to it', pb.hash);
+  await page.click('#lp-side button[data-view="palms-stages"]');
+  const ps = await page.evaluate(() => ({ st: document.getElementById('lp-palms-frame-st').getAttribute('src'), board: document.getElementById('lp-palms-frame').getAttribute('src'),
+    stShown: getComputedStyle(document.getElementById('lp-palms-frame-st')).display !== 'none', boardShown: getComputedStyle(document.getElementById('lp-palms-frame')).display !== 'none' }));
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_stages\.html\?embed=1&t=\d+$/.test(ps.st) && ps.stShown && !ps.boardShown, 'PALMS Settings opens the stage list in a frame of its own', ps);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(ps.board), 'the board frame is left as it was', ps.board);
+  await page.click('#lp-side button[data-view="plots"]');
+  await page.click('#lp-side button[data-view="palms-board"]');
+  await page.waitForTimeout(400);
+  const reload = await page.evaluate(() => window.__boardLoads);
+  ok(reload === 0, 'opening PALMS again after Settings and Plots does not load it again', reload);
+  await page.click('#lp-side button[data-view="plots"]');
+  const backToPlots = await page.evaluate(() => document.getElementById('lp-palms').classList.contains('hidden') && !document.getElementById('lp-plots-view').classList.contains('hidden'));
+  ok(backToPlots, 'and Plots & cycles comes back');
+
+  // The embedded PALMS page drops its own navigation, so there is ONE side bar.
+  const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  await p2.route('**/*', r => { const u = r.request().url(); return u.startsWith(B) ? r.continue() : r.fulfill({ body: '', contentType: 'text/javascript' }); });
+  const look = async (q) => { await p2.goto(B + '/nursery_ops/nursery_ops_palms_board.html' + q); await p2.waitForTimeout(500);
+    return p2.evaluate(() => { const v = id => { const e = document.getElementById(id); return e ? getComputedStyle(e).display : 'absent'; }; return { nav: v('palms-nav'), ribbon: v('mjm-ribbon') }; }); };
+  const emb = await look('?embed=1'), alone = await look('');
+  ok(emb.nav === 'none' && emb.ribbon === 'none', 'embedded, the PALMS page hides its own side bar and ribbon', emb);
+  ok(alone.nav !== 'none' && alone.ribbon !== 'none', 'opened on its own it is exactly as before', alone);
+  await p2.close();
+  ok(pageErrs === 0, 'no page errors on Life of Plot', errs.slice(0, pageErrs));
+
+  console.log('4. with a nursery map on screen, the tabs top right choose the nursery; the Plot row stays');
+  const pm = await openPage(Object.assign({}, DATA, { operation_nurseries: [{ name: 'BNN', map_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }] }), []);
+  await pm.goto(B + '/operation/operation_life_of_plot.html');
+  await pm.waitForSelector('#lp-head-nur button', { timeout: 8000 }).catch(() => {});
+  const nr = await pm.evaluate(() => ({ row: getComputedStyle(document.getElementById('lp-nursery-row')).display,
+    label: getComputedStyle(document.getElementById('lp-nursery-label')).display,
+    plots: [...document.querySelectorAll('#lp-plot-row button')].map(b => b.textContent.trim()),
+    plotRow: getComputedStyle(document.getElementById('lp-plot-row')).display,
+    opened: (document.querySelector('#lp-timeline-box .lp-cyc') ? document.getElementById('lp-sub').textContent : ''),
+    list: document.getElementById('lp-plots') ? 'a list' : 'none' }));
+  ok(nr.row === 'none' && nr.label === 'none', 'the Nursery row below is not drawn; the tabs top right choose it', nr);
+  ok(nr.plotRow !== 'none' && nr.plots.join() === 'B11,B13', 'the Plot row stays, following the nursery, with no All plots chip', nr.plots);
+  ok(nr.list === 'none' && /^B11 ·/.test(nr.opened), 'no list of every plot: it opens straight on the first plot of the nursery (B11)', nr);
+  const tabsOf = () => pm.evaluate(() => ({ head: [...document.querySelectorAll('#lp-head-nur button')].map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')),
+    inMap: document.getElementById('lp-map') ? 'a map panel' : 0 }));
+  const t1 = await tabsOf();
+  ok(t1.head.join() === 'BNN*' && t1.inMap === 0, 'the nursery tabs are top right, once, and Plots & cycles draws no map of its own', t1);
+  await pm.click('#lp-side button[data-view="palms-board"]');
+  const t2 = await tabsOf();
+  ok(t2.head.join() === 'BNN*', 'PALMS keeps the same tabs top right', t2);
+  await pm.click('#lp-side button[data-view="record"]');
+  const t3 = await tabsOf();
+  ok(t3.head.length === 0, 'the year record (every nursery) shows none', t3);
+  const navSrc = fs.readFileSync(path.join(ROOT, 'shared', 'shared_palms_nav.js'), 'utf8');
+  ok(/EMBED_CSS[\s\S]{0,400}\.pm-tabs\{display:none/.test(navSrc), 'embedded, PALMS does not draw its own nursery tabs');
+  await pm.close();
+
+  console.log('5. Pusingan Jualan & Transplant, off this page transplant record');
+  const re = [];
+  const pr = await openPage(Object.assign({}, DATA, {
+    shared_do_records: [
+      { id: 1, delivery_date: '2026-04-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 1200, batch_1: '229' },
+      { id: 3, delivery_date: '2026-05-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 600, batch_1: '228 (B11)' },
+      { id: 2, delivery_date: '2026-04-12', status: 'Cancelled', remark: '', plot_1: 'B11', qty_1: 9999 } ],
+    nops_maint_plot_qty: [{ nursery: 'BNN', plot: 'B11', qty: 12000 }] }), re);
+  await pr.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
+  await pr.waitForSelector('#lp-rot-tr .lp-rot-plot', { timeout: 8000 }).catch(() => {});
+  await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  const rot = await pr.evaluate(() => {
+    const row = (id, plot) => { const g = [...document.getElementById(id).children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); return i < 0 ? null : g.slice(i + 1, i + 13).map(c => c.textContent.trim()); };
+    return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
+      tr: row('lp-rot-tr', 'B11'), sales: row('lp-rot-sales', 'B11'), title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
+  });
+  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Pusingan Jualan & Transplant/.test(rot.sub), 'the side bar opens Pusingan Jualan & Transplant; the heading stays Life of Plot', rot);
+  ok(rot.tr && rot.tr[6] === '8,972' && rot.tr[8] === '3,168' && rot.tr[9] === '135', 'Pusingan Transplant B11 2026: Jul 8,972, Sep 3,168, Oct 135 — the transplant record', rot.tr);
+  const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
+  ok(!capWords, 'the plot cell carries no capacity line', capWords);
+  ok(rot.tr && rot.tr[2] === 'Plan12,121', 'Pusingan Transplant March plan: what went in 10 months earlier (May 2025, 12,121)', rot.tr && rot.tr[2]);
+  ok(rot.sales && rot.sales[4] === '1,80015%', 'May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', rot.sales && rot.sales[4]);
+  ok(rot.sales && rot.sales[3] === '1,20010%' && rot.sales[1] === 'Plan10,909', 'Pusingan Jualan B11: April 1,200 collected (10% of 12,000; the cancelled DO left out), February plan 90% of 12,121', rot.sales);
+  ok(re.length === 0, 'no page errors', re);
+  if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
+  await pr.close();
+
+  console.log('6. Plots & cycles draws no map; the cats are drawn on the PALMS map');
+  const SQ = (x, y) => JSON.stringify([{ x, y }, { x: x + 20, y }, { x: x + 20, y: y + 20 }, { x, y: y + 20 }]);
+  const ago = m => { const d = new Date(); d.setDate(d.getDate() - Math.round(m * 30.44)); return d.toISOString().slice(0, 10); };
+  const L = (plot, n, start, end) => ({ client_uid: plot + n + start, plot_name: plot, act_n: n, start_date: start, end_date: end || null, ideal_days: 1, recorded_by: 'x', seq_no: 0 });
+  const palmsFrame = pg => pg.frames().find(f => /nursery_ops_palms_board/.test(f.url()));
+  async function catsOn(pg) {
+    await pg.click('#lp-side button[data-view="palms-board"]');
+    for (let i = 0; i < 40; i++) {
+      const fr = palmsFrame(pg);
+      const n = fr ? await fr.evaluate(() => document.querySelectorAll('.pm-deco .lp-cat-set').length).catch(() => 0) : 0;
+      if (n) break;
+      await pg.waitForTimeout(250);
+    }
+    await pg.waitForTimeout(400);
+    const fr = palmsFrame(pg);
+    return fr ? fr.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pm-deco .lp-cat-set')].map(s => [s.dataset.catPlot, s.dataset.catStage]))) : null;
+  }
+  const me = [];
+  const pm6 = await openPage(Object.assign({}, DATA, {
+    shared_plots: [{ plot_name: 'B11', nursery_name: 'BNN', map_top: SQ(5, 5) }, { plot_name: 'B13', nursery_name: 'BNN', map_top: SQ(30, 5) },
+                   { plot_name: 'B12', nursery_name: 'BNN', map_top: SQ(55, 5) }, { plot_name: 'B14', nursery_name: 'BNN', map_top: SQ(5, 40) }],
+    operation_nurseries: [{ name: 'BNN', map_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }],
+    shared_inventory_logs: DATA.shared_inventory_logs.concat([
+      { plot_name: 'B12', transaction_type: 'Transplanted', transaction_date: ago(8), quantity_change: 2000, batch_name: '250', remark: '', created_at: ago(8) + 'T00:00:00Z' },
+      { plot_name: 'B14', transaction_type: 'Transplanted', transaction_date: ago(10), quantity_change: 3000, batch_name: '248', remark: '', created_at: ago(10) + 'T00:00:00Z' } ]),
+    shared_do_records: [{ id: 1, delivery_date: ago(1), status: 'Completed', remark: '', plot_1: 'B14', qty_1: 500, batch_1: '248' }] }), me);
+  await pm6.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await pm6.waitForSelector('#lp-timeline-box .lp-cyc', { timeout: 8000 }).catch(() => {});
+  const noMap6 = await pm6.evaluate(() => ({ panel: !!document.getElementById('lp-map'), svg: document.querySelectorAll('#lp-plots-view svg polygon').length, cats: document.querySelectorAll('#lp-plots-view .lp-cat').length }));
+  ok(!noMap6.panel && noMap6.svg === 0 && noMap6.cats === 0, 'Plots & cycles draws no map: the plot row and the cycles only', noMap6);
+  const st6 = await catsOn(pm6);
+  ok(st6 && st6.B13 === 'empty' && st6.B11 === 'growing' && st6.B12 === 'soon' && st6.B14 === 'selling',
+     'on the PALMS map, a plot PALMS has nothing open for reads the ledger: B13 Empty, B11 Growing, B12 8 months Collect soon, B14 on a DO Collecting', st6);
+  const fr6 = palmsFrame(pm6);
+  const sc = fr6 ? await fr6.evaluate(() => [...document.querySelectorAll('.pm-deco .lp-cat')].map(c => c.dataset.scene)) : [];
+  const cnt = k => sc.filter(x => x === k).length;
+  ok(cnt('growing') === 3 && cnt('empty') >= 2 && cnt('empty') <= 3 && cnt('soon') === 1 && cnt('selling') === 1, 'Membesar three cats (one per job), Empty two or three, one sitting, one lorry', sc);
+  const where6 = fr6 ? await fr6.evaluate(() => ({ inLabels: !!document.querySelector('.pm-labels .lp-cat'), under: (() => { const d = document.querySelector('.pm-deco'), l = document.querySelector('.pm-labels'); return !!(d && l && (d.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)); })(),
+    clicks: getComputedStyle(document.querySelector('.pm-deco')).pointerEvents, css: !!document.getElementById('lp-cat-css') })) : null;
+  ok(where6 && !where6.inLabels && where6.under && where6.clicks === 'none' && where6.css, 'the cats are a layer on the map, under the labels, taking no click', where6);
+  const anim = fr6 ? await fr6.evaluate(() => [...document.querySelectorAll('.pm-deco img')].every(i => /\/operation\/lifeplot\/cat_\w+\.webp$/.test(i.getAttribute('src')))) : false;
+  ok(anim, 'every cat is the office animation, found from inside the PALMS frame', anim);
+  const cats = fr6 ? await fr6.evaluate(() => Promise.all([...document.querySelectorAll('.pm-deco img')].map(i => i.decode().then(() => i.naturalWidth > 0, () => false)))) : [];
+  ok(cats.length >= 6 && cats.every(Boolean), 'every cat picture loads', cats);
+  if (process.env.SHOT) await pm6.screenshot({ path: path.join(process.env.SHOT, 'lop_stages.png'), fullPage: true });
+  const h1 = fr6 ? await fr6.evaluate(() => document.querySelector('.lp-cat[data-scene="soon"]').getBoundingClientRect().height) : 0;
+  if (fr6) for (let i = 0; i < 4; i++) await fr6.click('.pm-in');
+  const h2 = fr6 ? await fr6.evaluate(() => document.querySelector('.lp-cat[data-scene="soon"]').getBoundingClientRect().height) : 0;
+  ok(h2 > h1 * 1.3, 'the cats grow when the PALMS map is zoomed in', { h1, h2 });
+  ok(me.length === 0, 'no page errors', me);
+  if (process.env.SHOT) await pm6.screenshot({ path: path.join(process.env.SHOT, 'lop_stages_zoomed.png'), fullPage: true });
+  await pm6.close();
+
+  console.log('7. the cats follow PALMS: Saringan to Transplanting Empty, Membesar Growing, the 8th month Collect soon, Pengambilan Collecting');
+  const me7 = [];
+  const pm7 = await openPage(Object.assign({}, DATA, {
+    shared_plots: ['B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17'].map((p, i) => ({ plot_name: p, nursery_name: 'BNN', map_top: SQ(5 + (i % 4) * 24, 5 + Math.floor(i / 4) * 30) })),
+    operation_nurseries: [{ name: 'BNN', map_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }],
+    shared_inventory_logs: DATA.shared_inventory_logs.concat([
+      { plot_name: 'B12', transaction_type: 'Transplanted', transaction_date: ago(7.5), quantity_change: 2000, batch_name: '250', remark: '', created_at: ago(7.5) + 'T00:00:00Z' },
+      { plot_name: 'B16', transaction_type: 'Transplanted', transaction_date: ago(6.5), quantity_change: 2000, batch_name: '251', remark: '', created_at: ago(6.5) + 'T00:00:00Z' },
+      { plot_name: 'B14', transaction_type: 'Transplanted', transaction_date: ago(10), quantity_change: 3000, batch_name: '248', remark: '', created_at: ago(10) + 'T00:00:00Z' },
+      { plot_name: 'B17', transaction_type: 'Transplanted', transaction_date: ago(7.5), quantity_change: 3000, batch_name: '252', remark: '', created_at: ago(7.5) + 'T00:00:00Z' } ]),
+    shared_do_records: [{ id: 1, delivery_date: ago(1), status: 'Completed', remark: '', plot_1: 'B14', qty_1: 500, batch_1: '248' }],
+    fcportal_palms_plot_logs: [
+      L('B11', 10, ago(4), ago(1)), L('B11', 11, ago(1)),          // ledger young, PALMS Pengambilan
+      L('B12', 10, ago(7.5)),                                       // Membesar, 8th month
+      L('B13', 10, ago(3)),                                         // Membesar, no ledger
+      L('B14', 11, ago(3), ago(0.5)), L('B14', 4, ago(0.5)),        // sold out, Membersih now
+      L('B15', 8, ago(0.2)),                                        // Lining
+      L('B16', 10, ago(6.5)),                                       // Membesar, 7th month
+    ] }), me7);
+  await pm7.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await pm7.waitForSelector('#lp-timeline-box .lp-cyc', { timeout: 8000 }).catch(() => {});
+  const st7 = (await catsOn(pm7)) || {};
+  ok(st7.B11 === 'selling', 'PALMS on Pengambilan is Collecting, whatever the ledger says', st7);
+  ok(st7.B12 === 'soon', 'Membesar in the 8th month after transplant is Collect soon', st7);
+  ok(st7.B16 === 'growing', 'Membesar in the 7th month is still Growing', st7);
+  ok(st7.B13 === 'growing', 'Membesar with no ledger cycle is Growing', st7);
+  ok(st7.B14 === 'empty', 'back on Membersih is Empty, though the ledger still has a sale', st7);
+  ok(st7.B15 === 'empty', 'Lining is Empty', st7);
+  ok(st7.B17 === 'soon', 'a plot PALMS has nothing open for reads the ledger: 8th month, Collect soon', st7);
+  const pal7 = palmsFrame(pm7) ? await palmsFrame(pm7).evaluate(() => [...document.querySelectorAll('.pm-shape')].length) : 0;
+  ok(pal7 === 7, 'the colours are PALMS own: every plot is a PALMS shape', pal7);
+  if (process.env.SHOT) await pm7.screenshot({ path: path.join(process.env.SHOT, 'lop_palms_cats.png'), fullPage: true });
+  ok(me7.length === 0, 'no page errors with PALMS on the map', me7);
+  await pm7.close();
+
+  console.log('8. the 3rd culling opens once the batch has started selling, and only then');
+  const e8 = [];
+  const nomap = (plot, b, at, qty) => ({ plot_name: plot, transaction_type: '3rd_Culling', transaction_date: null, quantity_change: qty, batch_name: b, remark: 'Culled. 2ndCulled: 0, Sales: 0', created_at: at + 'T00:00:00Z' });
+  const p8 = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.concat([nomap('U17', '270', '2026-11-05', 4877), nomap('U17', '275', '2026-11-05', 0)]),
+    shared_do_records: [{ id: 1, delivery_date: '2026-11-01', status: 'Completed', remark: '', plot_1: 'U17', qty_1: 100, batch_1: '275' }] }), e8);
+  await p8.goto(B + '/operation/operation_life_of_plot.html#plot=U17');
+  await p8.waitForSelector('.lp-cyc tbody tr', { timeout: 8000 }).catch(() => {});
+  await p8.waitForTimeout(600);
+  const r8 = await p8.evaluate(() => {
+    const o = {};
+    document.querySelectorAll('.lp-cyc tbody tr').forEach(tr => { const c = [...tr.children].map(x => x.textContent.trim()); o[c[0]] = c; });
+    return o;
+  });
+  ok(r8['270'] && /^Est\. /.test(r8['270'][r8['270'].length - 1] || '') && !r8['270'].includes('4,877', 3), '270 saved a 3rd culling of 4,877 and nothing is sold: the cell is the estimate, not 4,877', r8['270']);
+  const tag8 = await p8.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '270')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8 === 'On going', 'a cycle whose 3rd culling still reads Est. is On going, not Completed (the office: 255 on N1)', tag8);
+  ok(r8['275'] && !/Est\./.test((r8['275'] || []).slice(4).join('|')) && r8['275'][5] === '0', '275 has started selling, so its 3rd culling shows', r8['275']);
+  ok(e8.length === 0, 'no page errors', e8);
+  await p8.close();
+
+  console.log('8b. a 3rd culling with no drone count does not complete the cycle');
+  const e8b = [];
+  const p8b = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8b.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8b.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8b.waitForTimeout(600);
+  const tag8b = await p8b.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8b === 'On going', 'B11 cycle 1 with 229 not flown reads On going, not Completed (the office: "3rd 没有drone count的话不算complete")', tag8b);
+  const p8c = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { quantity_change: 0, remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8c.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8c.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8c.waitForTimeout(600);
+  const tag8c = await p8c.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8c === 'Completed', 'a 3rd culling of 0 needs no drone, so the cycle is Completed (the office: "如果是0 也是算complete")', tag8c);
+  await p8c.close();
+  ok(e8b.length === 0, 'no page errors', e8b);
+  await p8b.close();
+
+  console.log('9. Settings: the estimates, the map stages and the plans are the office own');
+  const e9 = [];
+  const SETV = { est2: 5, est3: 10, soonMonth: 8, colMonths: 8, colPct: 80, trMonths: 11, stages: { soon: { label: 'Ready soon', color: '#ff0000' } } };
+  const d9 = Object.assign({}, DATA, {
+    nops_maint_config: [{ key: 'life_of_plot_settings', txt_value: JSON.stringify(SETV) }],
+    shared_do_records: [{ id: 1, delivery_date: '2026-04-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 1200, batch_1: '229' }],
+    nops_maint_plot_qty: [{ nursery: 'BNN', plot: 'B11', qty: 12000 }]
+    });
+  const p9 = await openPage(d9, e9);
+  await p9.goto(B + '/operation/operation_life_of_plot.html#plot=U17');
+  await p9.waitForSelector('.lp-cyc tbody tr', { timeout: 8000 }).catch(() => {});
+  await p9.waitForTimeout(500);
+  const est9 = await p9.evaluate(() => { const tr = [...document.querySelectorAll('.lp-cyc tbody tr')].find(r => r.children[0].textContent.trim() === '275'); return tr ? [...tr.children].map(c => c.textContent.trim()) : null; });
+  ok(est9 && est9[3] === 'Est. Mar 2027' && est9[4] === 'Est. Aug 2027', '275 (Oct 2026): 2nd culling +5 months = Mar 2027, 3rd +10 = Aug 2027', est9);
+  await p9.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
+  await p9.reload();
+  await p9.waitForSelector('#lp-rot-tr .lp-rot-plot', { timeout: 8000 }).catch(() => {});
+  await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  const rot9 = await p9.evaluate(() => { const g = [...document.getElementById('lp-rot-tr').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === 'B11'); return i < 0 ? null : g.slice(i + 1, i + 13).map(c => c.textContent.trim()); });
+  ok(rot9 && rot9[3] === 'Plan12,121', 'Transplanting plan 11 months earlier: April 2026 plans the May 2025 12,121', rot9 && rot9[3]);
+  await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
+  await p9.reload();
+  await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
+  if (process.env.SHOT) await p9.locator('#lp-set').screenshot({ path: path.join(process.env.SHOT, 'lop_settings.png') }).catch(() => {});
+  const s9 = await p9.evaluate(() => ({
+    shown: !document.getElementById('lp-set').classList.contains('hidden'),
+    est2: (document.getElementById('ls-est2') || {}).value, soon: (document.getElementById('ls-soon') || {}).value,
+    selects: document.querySelectorAll('#lp-set select').length,
+    save: document.querySelectorAll('[data-ls-save]').length, edit: document.querySelectorAll('[data-ls-edit]').length, locked: !!(document.getElementById('ls-est2') || {}).disabled }));
+  ok(s9.shown && s9.est2 === '5' && s9.soon === '8' && s9.save === 0 && s9.edit === 3 && s9.locked, 'Settings shows what is saved, LOCKED, with an Edit per section for an admin', s9);
+  const sw9 = await p9.evaluate(() => ({ swatch: document.querySelectorAll('#lp-set .lp-set-sw input[type=color]').length, loose: document.querySelectorAll('#lp-set input[type=color]').length }));
+  ok(sw9.swatch === 0 && sw9.loose === 0, 'no stage colours or names to set: the PALMS map paints the colours', sw9);
+  ok(s9.selects === 0, 'no PALMS stage dropdowns on Settings', s9.selects);
+  await p9.click('[data-ls-edit="cycles"]');
+  await p9.click('[data-ls-edit="plans"]');
+  const ed9 = await p9.evaluate(() => ({ est: document.getElementById('ls-est2').disabled, col: document.getElementById('ls-soon').disabled, saves: document.querySelectorAll('[data-ls-save]').length }));
+  ok(!ed9.est && ed9.col && ed9.saves === 2, 'Edit opens that section only; the others stay locked', ed9);
+  await p9.fill('#ls-est3', '12');
+  const words9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  ok(words9.some(w => w.startsWith('Collection plan based on planting age') && w.endsWith('months after planting'))
+     && words9.some(w => w.startsWith('Transplanting plan based on planting age') && w.endsWith('months after planting')),
+     'the plans read "based on planting age … months after planting"', words9);
+  const soon9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set [data-ls-sec="map"] .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  ok(soon9.length === 1 && /^Ready soon from ?months after transplant$/.test(soon9[0]), 'the Map section is one row: Collect soon from N months after transplant', soon9);
+  ok(words9.filter(w => /after transplant$/.test(w)).every(w => /months after transplant$/.test(w)), 'every "after transplant" row says months', words9);
+  await p9.fill('#ls-trm', '7');   // edited and NOT saved: another section
+  await p9.click('[data-ls-save="cycles"]');
+  await p9.waitForTimeout(300);
+  const after9 = await p9.evaluate(() => ({ est: document.getElementById('ls-est3').disabled, trm: document.getElementById('ls-trm').value, trmOn: !document.getElementById('ls-trm').disabled }));
+  ok(after9.est && after9.trm === '7' && after9.trmOn, 'after Save the section locks again; the other open section keeps what was typed', after9);
+  const w9 = await p9.evaluate(() => (window.__writes || []).filter(w => w.table === 'nops_maint_config').map(w => w.row));
+  const saved = w9.length ? JSON.parse(w9[w9.length - 1].txt_value) : null;
+  ok(w9.length === 1 && w9[0].key === 'life_of_plot_settings' && saved && saved.est3 === 12 && saved.trMonths === 11 && saved.stages.soon.label === 'Ready soon', 'a section Save writes ONE row carrying its own change; another section unsaved edit is not written', saved);
+  await p9.fill('#ls-colpct', '150');
+  await p9.click('[data-ls-save="plans"]');
+  await p9.waitForTimeout(200);
+  const w9b = await p9.evaluate(() => (window.__writes || []).length);
+  ok(w9b === 1, 'a figure out of range is refused, nothing written', w9b);
+  ok(e9.length === 0, 'no page errors', e9);
+  await p9.close();
+  const p9n = await openPage(d9, []);
+  await p9n.addInitScript(() => { window.__notAdmin = true; });
+  await p9n.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
+  await p9n.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
+  const n9 = await p9n.evaluate(() => ({ save: !!document.querySelector('[data-ls-save], [data-ls-edit]'), dis: (document.getElementById('ls-est2') || {}).disabled }));
+  ok(!n9.save && n9.dis === true, 'not an Operation admin: Settings is read only', n9);
+  await p9n.close();
+
+  console.log('10. cycles set by hand: add a cycle and drag a batch into it');
+  const e10 = [];
+  const p10 = await openPage(DATA, e10);
+  await p10.goto(B + '/operation/operation_life_of_plot.html#plot=U17');
+  await p10.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p10.waitForTimeout(500);
+  const before10 = await p10.evaluate(() => document.querySelectorAll('#lp-timeline-box .lp-cyc').length);
+  const bgOf = () => p10.evaluate(() => { const td = document.querySelector('table.lp-x tbody tr td.batch'); return td ? getComputedStyle(td).backgroundColor : 'no row'; });
+  const bg0 = await bgOf();
+  await p10.hover('table.lp-x tbody tr td.batch').catch(() => {});
+  const bg1 = await bgOf();
+  ok(bg0 !== 'no row' && bg0 === bg1, 'outside Edit cycles a row does not change colour under the pointer', [bg0, bg1]);
+  await p10.mouse.move(0, 0);
+  await p10.click('#lp-cyc-edit').catch(() => {});
+  await p10.click('#lp-ce-add').catch(() => {});
+  const boxes10 = await p10.evaluate(() => document.querySelectorAll('.lp-ce-cyc').length);
+  ok(before10 === 1 && boxes10 === 2, 'Edit cycles turns the cycle cards into drop targets; + Add cycle adds an empty one', [before10, boxes10]);
+  await p10.evaluate(() => {
+    const chip = document.querySelector('.lp-ce-cyc tr[data-b="275"]'), to = document.querySelector('.lp-ce-cyc[data-ci="1"]');
+    const dt = new DataTransfer();
+    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  if (process.env.SHOT) await p10.screenshot({ path: path.join(process.env.SHOT, 'lop_cycle_edit.png'), fullPage: true });
+  const moved10 = await p10.evaluate(() => [...document.querySelectorAll('.lp-ce-cyc')].sort((a, b) => a.dataset.ci - b.dataset.ci).map(c => [...c.querySelectorAll('tbody tr[data-b]')].map(x => x.dataset.b).join()));
+  ok(moved10.join('|') === '240,270|275', 'dragging the whole 275 row onto the new cycle moves it there', moved10);
+  await p10.click('#lp-ce-save');
+  await p10.waitForTimeout(400);
+  const w10 = await p10.evaluate(() => (window.__writes || []).filter(w => w.table === 'nops_maint_config').map(w => w.row));
+  const after10 = await p10.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.querySelector('.lp-cyc-n').textContent));
+  ok(w10.length === 1 && w10[0].key === 'life_of_plot_cycles' && JSON.parse(w10[0].txt_value).U17.join('|') === '240,270|275', 'Save writes the plot cycles, one row', w10.map(r => r.txt_value));
+  ok(after10.length === 2, 'the plot now reads two cycles', after10);
+  ok(e10.length === 0, 'no page errors', e10);
+  await p10.close();
+
+  console.log('11. a 3rd culling variance floats the batch report explanation');
+  const e11 = [];
+  const d11 = Object.assign({}, DATA, { shared_inventory_logs: DATA.shared_inventory_logs.map(r =>
+    r.transaction_type === '3rd_Culling' && r.batch_name === '228'
+      ? Object.assign({}, r, { remark: 'Culled. MapQty: 200 CullDate: 2026-06-12 MismatchNote:' + encodeURIComponent('22 dead found after the drone flew') }) : r) });
+  const p11 = await openPage(d11, e11);
+  await p11.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p11.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p11.waitForTimeout(500);
+  const v11 = await p11.evaluate(() => [...document.querySelectorAll('#lp-timeline-box td.var-tip')].map(td => td.textContent + '|' + td.dataset.tip));
+  ok(v11.length === 2 && v11[0] === '+22|Batch 228\n22 dead found after the drone flew', 'the 228 variance (+22) carries the batch report reason on hover', v11);
+  ok(v11[1] === '+22|Batch 228: 22 dead found after the drone flew', 'the plot total variance lists the reason too', v11[1]);
+  await p11.hover('#lp-timeline-box td.var-tip');
+  const t11 = await p11.evaluate(() => { const t = document.getElementById('lp-tip'); return t && t.style.display === 'block' ? t.textContent : null; });
+  ok(t11 && /22 dead found/.test(t11), 'hovering shows it', t11);
+  const z11 = await p11.evaluate(() => [...document.querySelectorAll('#lp-timeline-box tbody tr[data-b="229"] td.var-tip')].length);
+  ok(z11 === 0, 'a variance of nought carries no hover', z11);
+  ok(e11.length === 0, 'no page errors', e11);
+  await p11.close();
+
+  await browser.close(); server.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL harness: ' + e.message); server.close(); process.exit(1); });

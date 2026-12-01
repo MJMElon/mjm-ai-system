@@ -897,6 +897,7 @@ function renderPreNurseryGlance(c) {
 }
 
 function renderSeedPlanting(fromLoad) {
+  try { renderCustomJobClaims('seedplant', null, 'Pre Nursery'); } catch (e) { console.warn('[payroll] added jobs:', e); }
   const tbl = $('seedplant-table'), note = $('seedplant-note'), sub = $('seedplant-sub');
   if (!tbl) return;
   const month = maintMonthLabel(monthValue());
@@ -1058,6 +1059,79 @@ const RATE_GROUP_NAME = Object.fromEntries(RATE_GROUPS.map(g => [g.code, g.name]
 /* False until the group_code column exists — see loadRates. */
 let _rateGroupCol = true;
 
+/* JOBS ADDED ON WORK MAINTENANCE WAIT HERE FOR A PRICE. The office adds a
+   job on Work Maintenance → Settings → Where Each Job Is Done, and says
+   "价钱在这里订 … 这边要detect到 然后add job那边要有一个pending". So the
+   jobs are read from the same nops_maint_config row that card writes
+   (`custom_jobs`), and one with no rate filed under its key is listed as
+   PENDING above the groups, with Set price opening the ordinary Add Job
+   form already filled in. The rate is an ordinary row of this table whose
+   Used For IS the job key, so nothing new is stored and nothing to run. */
+let maintCustomJobs = [];     // [{ key, label, sidebar, under, qtyFrom, scope }]
+async function loadMaintCustomJobs() {
+  maintCustomJobs = [];
+  const { data, error } = await _supabase.from('nops_maint_config').select('key, txt_value')
+    .then(r => r, e => ({ error: e }));
+  if (error || !data) return;
+  const cj = data.find(r => r && r.key === 'custom_jobs');
+  let list = [];
+  try { list = JSON.parse(String((cj && cj.txt_value) || '[]')); } catch (_) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  const scope = {};
+  data.forEach(r => { const k = String((r && r.key) || ''); if (k.indexOf('job_scope:') === 0) scope[k.slice(10)] = String(r.txt_value || ''); });
+  maintCustomJobs = list.filter(j => j && /^cj_[a-z0-9]+$/.test(String(j.key || '')) && String(j.label || '').trim())
+    .map(j => Object.assign({}, j, { scope: scope[j.key] || 'main' }));
+  /* Used For names the job, and the form offers it. */
+  maintCustomJobs.forEach(j => { CAT_LABEL[j.key] = j.label; });
+  const sel = $('rf-cat');
+  if (sel) {
+    [...sel.querySelectorAll('option[data-cj]')].forEach(o => o.remove());
+    maintCustomJobs.forEach(j => {
+      const o = document.createElement('option');
+      o.value = j.key; o.textContent = j.label; o.dataset.cj = '1';
+      sel.appendChild(o);
+    });
+  }
+}
+function pendingMaintJobs() {
+  return maintCustomJobs.filter(j => !rates.some(r => r.category === j.key));
+}
+/* The Work Maintenance sheet a job sits under, in that page's own words. */
+const MAINT_SHEET_LABEL = { pd: 'P & D — Spraying', manuring: 'Manuring', weeding: 'Weeding',
+  interrow: 'Interrow Spray', loading_seedlings: 'Loading Seedlings', transplanting: 'Transplanting',
+  cull_incentive: 'Culling Monitoring', seed_planting: 'Seed Planting & Hyplug' };
+function _pendingHtml() {
+  const list = pendingMaintJobs();
+  if (!list.length) return '';
+  const where = { pre: 'Pre Nursery', main: 'Main Nursery', both: 'Pre & Main Nursery' };
+  const can = may('rates', 'manage');
+  return `<div class="wsec wsec-pending" id="rate-pending">
+      <div class="wsec-head">
+        <span class="wsec-name">Pending — no price yet</span>
+        <span class="wsec-count">${list.length} job${list.length === 1 ? '' : 's'}</span>
+      </div>
+      <div class="wsec-body"><div class="tbl-wrap"><table>
+        <thead><tr><th style="width:44px;">No.</th><th class="l">Job</th><th style="width:220px;">Where</th>
+          <th style="width:200px;">Side bar</th><th style="width:150px;"></th></tr></thead>
+        <tbody>${list.map((j, i) => `<tr data-pending="${esc(j.key)}">
+          <td style="color:var(--text-faint);">${i + 1}</td>
+          <td class="l" style="font-weight:700;color:var(--text-head);">${esc(j.label)}</td>
+          <td>${esc(where[j.scope] || where.main)}</td>
+          <td>${j.sidebar === false && j.under ? 'Under ' + esc(MAINT_SHEET_LABEL[j.under] || j.under) : 'Its own entry'}</td>
+          <td class="r">${can ? `<button class="btn btn-sm btn-primary" onclick="openRateForJob('${esc(j.key)}')">Set price</button>` : ''}</td>
+        </tr>`).join('')}</tbody></table></div></div>
+    </div>`;
+}
+function openRateForJob(key) {
+  const j = maintCustomJobs.find(x => x.key === key);
+  if (!j) return;
+  openRate(null, j.scope === 'pre' ? 'PN' : 'MN');
+  if (!$('rate-modal').classList.contains('open')) return;
+  $('rf-job').value = j.label;
+  $('rf-cat').value = j.key;
+  $('rf-rate').focus();
+}
+
 function renderRates() {
   const codes = RATE_GROUPS.map(g => g.code);
   const ungrouped = rates.filter(r => !codes.includes(r.group_code));
@@ -1066,7 +1140,7 @@ function renderRates() {
   const blocks = RATE_GROUPS.concat(
     ungrouped.length ? [{ code:'', name:'Not grouped yet' }] : []);
 
-  $('rate-groups').innerHTML = blocks.map(g => {
+  $('rate-groups').innerHTML = _pendingHtml() + blocks.map(g => {
     const list = g.code ? rates.filter(r => r.group_code === g.code) : ungrouped;
     const rows = list.length ? list.map((r, i) => `
       <tr>
@@ -1695,6 +1769,7 @@ async function loadTransplantField() {
   transplantGateOff = got.gateOff;
   transplantRowsAll = got.rows;
   splitTransplantField();
+  try { await loadCustomJobRowsForPayroll(); } catch (e) { console.warn('[payroll] added jobs:', e); }
 }
 /* The read, for any month, touching no global — loadTransplantField is the
    open month's, monthTotals() the dashboard trend's. */
@@ -2668,7 +2743,8 @@ async function loadCullChecks() {
      SCREEN is what has to say which rule it is on. */
   const [ov, ck] = await Promise.all([MJMCullIncentive.loadOverrides(_supabase, monthValue()),
                                       MJMCullIncentive.loadChecks(_supabase, monthValue()),
-                                      MJMCullIncentive.loadRule(_supabase, monthValue())]);
+                                      MJMCullIncentive.loadRule(_supabase, monthValue()),
+                                      MJMCullIncentive.loadFlowRule && MJMCullIncentive.loadFlowRule(_supabase)]);
   cullOverrides = ov.rows;
   cullChecks = ck.rows;
   cullChecksReady = ck.ready;
@@ -2920,6 +2996,9 @@ function renderTransplantClaim() {
   catch (e) { console.warn('[payroll] the by-plot table could not be drawn:', e); }
   try { renderCullIncentive(secFilter); }
   catch (e) { console.warn('[payroll] the culling incentive could not be drawn:', e); }
+  try { renderCustomJobClaims('transpl', l => !secFilter || inSection(secFilter, l.section),
+      secFilter ? (secFilter === NO_SECTION ? 'No section' : (SECTION_NAME[secFilter] || secFilter)) : 'All Sections'); }
+  catch (e) { console.warn('[payroll] added jobs could not be drawn:', e); }
 
   const lines = transplantFieldLines()
     .filter(l => !secFilter || inSection(secFilter, l.section));
@@ -4020,10 +4099,207 @@ function tidyTable(tbl) {
   } else {
     bands.push({ heads: tbl.tHead ? Array.from(tbl.tHead.rows) : [], rows: bodyRows.concat(footRows) });
   }
-  bands.forEach(b => _tidyBand(b.heads, b.rows, !!b.footOnly));
+  let widest = [];
+  bands.forEach(b => {
+    const ty = _tidyBand(b.heads, b.rows, !!b.footOnly) || [];
+    if (!b.footOnly && ty.length > widest.length) widest = ty;
+  });
 
   // 3. A heading that spans several columns is centred over them.
   tbl.querySelectorAll('th').forEach(th => { if ((th.colSpan || 1) > 1) th.classList.add('grp'); });
+
+  // 4. Every column a width of its own, by its type. See sizeColumns.
+  try { sizeColumns(tbl, widest); } catch (_) { /* a width is a nicety, never a reason to lose a table */ }
+}
+
+/* ── THE COLUMN WIDTHS ──────────────────────────────────────────────────
+   The office, over Loading Seedlings: one job, so four columns stretched
+   over a whole desk screen -- a Worker column half the table wide, No.
+   floating in the middle of a wide cell, Capacity and Total adrift on the
+   right. "Set fixed or proportionally consistent column widths instead of
+   allowing columns to resize based on content", across the system.
+
+   The rule, one for every table in the module:
+     1. Each column has a FLOOR by its type, raised to its own heading and
+        figures where those are wider (a heading cut off is worse than a
+        table that scrolls):
+           serial 56   number 104   status 110   media 100
+           text   140 to 240        action  as wide as its buttons
+           date   as wide as the date (a date is one length, so it never grows)
+     2. What the screen has left over is shared EQUALLY among the text,
+        number, status and media columns. Serial and action never grow.
+     3. table-layout:fixed on exactly those widths, so nothing moves with
+        the content -- and the same proportions at every screen size.
+        Narrower than the floors together, the table keeps the floors and
+        .tbl-wrap scrolls, so a phone sees the same table, not a squeezed
+        one.
+   Equal shares are what make a short table symmetrical: Loading Seedlings
+   reads No. | Worker | Capacity | Total with the three content columns
+   close to equal, where it was Worker at half the width.
+
+   It is measured, so a table drawn while its tab is hidden is measured
+   again when it is shown (the ResizeObserver on its wrapper). A table
+   whose author wrote its own <colgroup> is left alone. */
+const COL_FLOOR = { serial: 56, number: 104, status: 110, media: 100, text: 140, date: 96, action: 0 };
+const COL_TEXT_CAP = 240;
+const COL_GROWS = { text: 1, number: 1, status: 1, media: 1 };
+
+function _naturalWidths(tbl, n) {
+  // Measured without the last column's inset, which is decided after.
+  tbl.classList.remove('inset-last');
+  const prev = { layout: tbl.style.tableLayout, width: tbl.style.width, minWidth: tbl.style.minWidth };
+  tbl.style.tableLayout = 'auto'; tbl.style.width = 'max-content'; tbl.style.minWidth = '0';
+  // The widths already set are taken off for the measurement, never the
+  // colgroup itself: a colgroup removed and put back is two mutations, and
+  // the observer that tidies a table on every mutation would go round for ever.
+  const own = tbl.querySelector(':scope > colgroup[data-sized]');
+  const was = own ? Array.from(own.children).map(c => c.style.width) : [];
+  if (own) Array.from(own.children).forEach(c => { c.style.width = ''; });
+  const nat = new Array(n).fill(0), head = new Array(n).fill(0);
+  if (tbl.tHead) _tableGrid(Array.from(tbl.tHead.rows)).forEach(row => (row || []).forEach((cell, c) => {
+    if (!cell || (cell.colSpan || 1) > 1 || c >= n) return;
+    // The heading's OWN width, never the cell's: in a max-content table the
+    // cell is as wide as the widest figure under it, which made every text
+    // column look as if its heading needed all of it, and nothing could give.
+    const r = document.createRange(); r.selectNodeContents(cell);
+    const cs = getComputedStyle(cell);
+    const w = r.getBoundingClientRect().width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+            + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    head[c] = Math.max(head[c], w);
+  }));
+  const rows = [];
+  if (tbl.tHead) rows.push(...tbl.tHead.rows);
+  Array.from(tbl.tBodies).forEach(b => rows.push(...b.rows));
+  if (tbl.tFoot) rows.push(...tbl.tFoot.rows);
+  _tableGrid(rows).forEach(row => (row || []).forEach((cell, c) => {
+    if (!cell || (cell.colSpan || 1) > 1 || c >= n) return;
+    const w = cell.getBoundingClientRect().width;
+    if (w > nat[c]) nat[c] = w;
+  }));
+  if (own) Array.from(own.children).forEach((c, i) => { c.style.width = was[i] || ''; });
+  tbl.style.tableLayout = prev.layout; tbl.style.width = prev.width; tbl.style.minWidth = prev.minWidth;
+  nat.head = head;
+  return nat;
+}
+
+function _applyColumnWidths(tbl) {
+  const types = tbl._colTypes;
+  let mins = (tbl._colMins || []).slice();
+  if (!mins.length || !types) return;
+  const wrap = tbl.parentElement;
+  const avail = wrap ? wrap.clientWidth : 0;
+  if (!avail) { tbl._colNeedsMeasure = true; return; }
+  if (tbl._colRaw && mins.reduce((a, b) => a + b, 0) > avail) mins = tbl._colRaw.slice();
+  // Short of room, a wide text column gives back what it took over its
+  // floor first, so a table a few pixels too wide fits rather than scrolls.
+  let floor = mins.reduce((a, b) => a + b, 0);
+  const hard = tbl._colHard || [];
+  const give = (m, i) => (types[i] === 'text' ? Math.max(0, m - (hard[i] || COL_FLOOR.text)) : 0);
+  const slack = mins.reduce((a, m, i) => a + give(m, i), 0);
+  // Only where giving it back makes the table FIT: on a phone it scrolls
+  // anyway, and squeezing the text there only cuts a heading in half.
+  if (floor > avail && floor - avail <= slack) {
+    let deficit = floor - avail;
+    mins.forEach((m, i) => {
+      if (deficit <= 0 || types[i] !== 'text') return;
+      const g = Math.min(deficit, give(m, i));
+      mins[i] = m - g; deficit -= g;
+    });
+    floor = mins.reduce((a, b) => a + b, 0);
+  }
+  const W = Math.max(avail, floor);
+  const growers = types.map((t, i) => (COL_GROWS[t] ? i : -1)).filter(i => i >= 0);
+  const extra = W - floor;
+  // The last column sits in from the card edge only where there is room for
+  // it: the inset is 20px over the ordinary padding, so a table with less
+  // than that to spare keeps the ordinary padding rather than overflowing.
+  tbl.classList.toggle('inset-last', extra >= 20);
+  const each = growers.length ? extra / growers.length : 0;
+  const widths = mins.map((m, i) => m + (COL_GROWS[types[i]] ? each : 0));
+  // The pixels rounding leaves over go one each to the growers in turn, so
+  // the columns add up to W and no column is more than a pixel off another.
+  const px = widths.map(Math.floor);
+  let left = W - px.reduce((a, b) => a + b, 0);
+  for (let k = 0; left > 0 && growers.length; k = (k + 1) % growers.length, left--) px[growers[k]] += 1;
+  let cg = tbl.querySelector(':scope > colgroup[data-sized]');
+  if (!cg) {
+    cg = document.createElement('colgroup');
+    cg.setAttribute('data-sized', '');
+    tbl.insertBefore(cg, tbl.firstChild);
+  }
+  while (cg.children.length > px.length) cg.lastChild.remove();
+  while (cg.children.length < px.length) cg.appendChild(document.createElement('col'));
+  px.forEach((w, i) => {
+    const col = cg.children[i];
+    col.style.width = w + 'px';
+    col.className = 'col-type-' + types[i];
+  });
+  tbl.style.tableLayout = 'fixed';
+  tbl.style.width = W + 'px';
+  tbl.style.minWidth = W + 'px';
+}
+
+function sizeColumns(tbl, types) {
+  if (!tbl || !types || !types.length || tbl.classList.contains('bd')) return;
+  if (tbl.querySelector(':scope > colgroup:not([data-sized])')) return;
+  const wrap = tbl.parentElement;
+  if (!wrap || !wrap.clientWidth) {
+    // Hidden: measured when it is shown.
+    tbl._colTypes = types; tbl._colMins = null; tbl._colNeedsMeasure = true;
+    _watchColumnWrap(tbl);
+    return;
+  }
+  const nat = _naturalWidths(tbl, types.length);
+  tbl._colTypes = types.slice();
+  // The narrowest a text column may be squeezed to: its own heading.
+  tbl._colHard = types.map((t, i) => Math.max(COL_FLOOR.text, Math.ceil((nat.head && nat.head[i]) || 0)));
+  tbl._colMins = types.map((t, i) => {
+    const n = Math.ceil(nat[i] || 0);
+    if (t === 'text') return Math.max(COL_FLOOR.text, Math.min(n, COL_TEXT_CAP));
+    if (t === 'action') return Math.max(64, n);
+    return Math.max(COL_FLOOR[t] || COL_FLOOR.number, n);
+  });
+  // One width for every figure column of a table, and one for every status
+  // column: Capacity and Total side by side are the same width, so a pair
+  // reads as a pair and a row of them is symmetrical.
+  // Kept unequal where equal would not fit the screen (_colRaw): Work
+  // Maintenance's nine figure columns at the widest of them is wider than a
+  // laptop, and a table that scrolls is worse than a Subtotal a few pixels wider.
+  tbl._colRaw = tbl._colMins.slice();
+  ['number', 'status'].forEach(k => {
+    const top = Math.max(0, ...tbl._colMins.filter((_, i) => types[i] === k));
+    tbl._colMins = tbl._colMins.map((m, i) => (types[i] === k ? top : m));
+  });
+  tbl._colNeedsMeasure = false;
+  _applyColumnWidths(tbl);
+  _watchColumnWrap(tbl);
+}
+
+// A web font that arrives after a table was measured makes every figure
+// wider than the column it was given (the Interrow Total under the pinned
+// Subtotal). So every sized table is measured again once the fonts are in.
+const _sizedTables = new Set();
+if (typeof document !== 'undefined' && document.fonts) {
+  const again = () => _sizedTables.forEach(t => {
+    if (!t.isConnected) { _sizedTables.delete(t); return; }
+    if (t._colTypes) sizeColumns(t, t._colTypes);
+  });
+  try { document.fonts.addEventListener('loadingdone', again); } catch (e) {}
+  try { document.fonts.ready.then(again); } catch (e) {}
+}
+
+function _watchColumnWrap(tbl) {
+  _sizedTables.add(tbl);
+  if (tbl._colObserved || typeof ResizeObserver === 'undefined' || !tbl.parentElement) return;
+  tbl._colObserved = true;
+  let last = -1;
+  new ResizeObserver(() => {
+    const w = tbl.parentElement ? tbl.parentElement.clientWidth : 0;
+    if (w === last) return;
+    last = w;
+    if (tbl._colNeedsMeasure && w) { sizeColumns(tbl, tbl._colTypes); return; }
+    _applyColumnWidths(tbl);
+  }).observe(tbl.parentElement);
 }
 
 function _tidyBand(headRows, rows, footOnly) {
@@ -4051,10 +4327,11 @@ function _tidyBand(headRows, rows, footOnly) {
     cellsOf(c).forEach(td => { td.classList.remove('num', 'r', 'c'); cls.forEach(k => td.classList.add(k)); });
     if (th && !footOnly) { th.classList.remove('num', 'r', 'c'); cls.forEach(k => th.classList.add(k)); }
   };
+  const types = [];
   for (let c = 0; c < width; c++) {
     const th = leaf(c);
     const head = th ? th.textContent.trim() : '';
-    let figs = 0, other = 0, rm = 0, btns = 0, media = 0;
+    let figs = 0, other = 0, rm = 0, btns = 0, media = 0, dates = 0;
     cellsOf(c).forEach(td => {
       // A picture with a caption under it is still a picture.
       if (td.querySelector('img, .tp-maps')) { media++; return; }
@@ -4065,6 +4342,7 @@ function _tidyBand(headRows, rows, footOnly) {
         return;
       }
       if (_isFigure(v)) figs++;
+      else if (/^\d{1,2}[ /-](\d{1,2}|[A-Za-z]{3,9})([ /-]\d{2,4})?$|^\d{4}-\d{2}-\d{2}$/.test(v)) dates++;
       else if (v !== '—' && v !== '-') other++;
     });
     let type;
@@ -4072,7 +4350,12 @@ function _tidyBand(headRows, rows, footOnly) {
     else if (/\bstatus\b/i.test(head))           type = 'status';
     else if (!head && btns && !figs && !other)   type = 'action';
     else if (media && !figs && !other)           type = 'media';
-    else if (figs && !other)                     type = 'number';
+    else if (figs && !other && !dates)           type = 'number';
+    else if (dates && !figs && !other)           type = 'date';
+    // Nothing but dashes: figures not keyed yet (Loading Seedlings in a quiet
+    // month), unless the heading says it is words.
+    else if (!figs && !other && !btns && head
+             && !/remark|note|name|worker|plot|batch|date|day|by|who|section|nursery|job/i.test(head)) type = 'number';
     else                                         type = 'text';
     if (type === 'serial') set(c, ['c', 'col-ser'], th);
     else if (type === 'status') set(c, ['c', 'col-st'], th);
@@ -4083,7 +4366,9 @@ function _tidyBand(headRows, rows, footOnly) {
     if (type === 'number' && rm && th && !footOnly && !/RM/.test(th.textContent) && head) {
       th.appendChild(document.createTextNode(' (RM)'));
     }
+    types[c] = type;
   }
+  return types;
 }
 
 /* The claim forms laid out as a group of columns per job. `cats` is the
@@ -4153,6 +4438,10 @@ function decorateMaintTable(tbl) {
     if (!root) return;
     new MutationObserver(muts => {
       muts.forEach(m => {
+        // The widths tidyTable writes (a <colgroup> and its <col>s) are not
+        // new contents, and answering them would go round for ever.
+        const only = (list) => Array.from(list).every(nd => nd.nodeType === 1 && (nd.tagName === 'COLGROUP' || nd.tagName === 'COL'));
+        if ((m.addedNodes.length || m.removedNodes.length) && only(m.addedNodes) && only(m.removedNodes)) return;
         const t = m.target.closest ? m.target.closest('table') : null;
         if (t) pending.add(t);
         m.addedNodes.forEach(nd => {
@@ -4180,6 +4469,7 @@ function renderMaint() {
   const frozen = maintSnapshotFor(n, ym);
   const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(n, ym, monthTxt);
   renderMaintGlance(view);
+  try { renderCustomJobClaims('maint', l => !n || l.row.nursery === n, n || 'All Sections'); } catch (e) { console.warn('[payroll] added jobs:', e); }
   const { wk, rateOf, capWorked, capOf, rmOf, payOf, earned, capSum, rmSum, grand, capAll } = view;
 
   // The two things a claim form has to say about itself, and no preamble.
@@ -4418,6 +4708,7 @@ function renderLoading() {
      see its money again just because it reached a different tab. */
   if (!may('maint')) { if (primary) primary.classList.add('hidden'); return; }
   if (primary) primary.classList.remove('hidden');
+  try { renderCustomJobClaims('seedling', l => !$('maint-nursery').value || l.row.nursery === $('maint-nursery').value, $('maint-nursery').value || 'All Sections'); } catch (e) { console.warn('[payroll] added jobs:', e); }
 
   const sel = $('maint-nursery');
   if (!sel) return;
@@ -4941,6 +5232,20 @@ function monthlyRows(sec) {
       touch(p.known.full_name, p.section || '').transpl += p.amount;
     });
   } catch (e) { console.warn('[payroll] culling incentive left off the monthly payroll:', e); }
+
+  /* Jobs the office added, CHECKED rows only, priced where a rate exists,
+     into the column of the sheet they are listed on. */
+  try {
+    customJobLines().forEach(l => {
+      if (!l.known || !l.amount) return;
+      if (secFilter && (l.section || '') !== secFilter) return;
+      const row = touch(l.known.full_name, l.known.section || '');
+      const sh = customJobSheet(l.job);
+      if (sh === 'maint') row.maint += l.amount;
+      else if (sh === 'seedling') row.seedling += l.amount;
+      else row.transpl += l.amount;
+    });
+  } catch (e) { console.warn('[payroll] added jobs left off the monthly payroll:', e); }
 
   // Keyed sheets.
   entries.filter(e => e.month === month).forEach(e => {
@@ -6869,6 +7174,7 @@ async function loadRates() {
     .select('*').order('sort_order').order('job_desc');
   if (error) { flagSetup(error.message); return; }
   rates = data || [];
+  await loadMaintCustomJobs();
 
   /* MN / PN / Machinery live in group_code, added after the module shipped.
      Ask the database rather than guessing: on an empty table there is no row
@@ -7129,3 +7435,111 @@ document.addEventListener('keydown', (e) => {
     window.location.href = '../index.html';
   }
 })();
+
+/* ════════════ JOBS THE OFFICE ADDED, ON THE CLAIM ════════════
+   A job added on Work Maintenance → Settings → Where Each Job Is Done is
+   recorded on Worker Activity (nops_custom_job_rows) and reaches the claim
+   once a row is CHECKED there — "就等于我check了进payroll". It is priced off
+   the Piece Rate row whose Used For is the job; with none yet it is still
+   listed, its money left blank and the line saying the price is waiting on
+   Settings → Piece Rate, where the job sits under Pending
+   ("payroll没有他的piece rate 后面setting detect到").
+
+   Which sheet it lands on follows where it was put: under a Work
+   Maintenance job → Work Maintenance; under Seed Planting → Seed Planting;
+   under Loading Seedlings → Loading Seedlings; under Transplanting, under
+   Culling Monitoring, or a side bar entry of its own → Transplanting. The
+   Monthly Payroll files its money in that sheet's column. */
+let customJobRows = [];
+let customJobRowsErr = '';
+const CJ_MAINT_HOSTS = ['pd', 'manuring', 'weeding', 'interrow'];
+function customJobSheet(job) {
+  const h = job && job.sidebar === false ? job.under : null;
+  if (CJ_MAINT_HOSTS.includes(h)) return 'maint';
+  if (h === 'seed_planting') return 'seedplant';
+  if (h === 'loading_seedlings') return 'seedling';
+  return 'transpl';
+}
+async function loadCustomJobRowsForPayroll() {
+  customJobRows = []; customJobRowsErr = '';
+  if (!_supabase) return;
+  const { data, error } = await _supabase.from('nops_custom_job_rows').select('*')
+    .eq('month', maintMonthLabel(monthValue())).then(r => r, e => ({ error: e }));
+  if (error) {
+    customJobRowsErr = /does not exist|schema cache|relation/i.test(error.message || '') ? '' : (error.message || '');
+    return;
+  }
+  customJobRows = data || [];
+}
+function customJobRate(job) {
+  const r = rates.find(x => x.category === job.key && x.active !== false);
+  return r ? { rate: Number(r.rate) || 0, unit: r.unit || '' } : null;
+}
+/* Every worker line of every CHECKED row, priced where a rate exists. */
+function customJobLines(sheet) {
+  const out = [];
+  (maintCustomJobs || []).forEach(job => {
+    if (sheet && customJobSheet(job) !== sheet) return;
+    const rate = customJobRate(job);
+    customJobRows.filter(r => r.job_key === job.key && r.checked_at).forEach(r => {
+      const cells = r.workers || {};
+      const names = Object.keys(cells).filter(w => cells[w]);
+      const qty = Number(r.qty) || 0;
+      names.forEach(w => {
+        const share = job.split === 'each' ? Number(cells[w]) || 0 : (names.length ? qty / names.length : 0);
+        const known = workers.find(x => (x.full_name || '').trim().toLowerCase() === String(w).trim().toLowerCase());
+        const amount = rate ? Math.round(cap2(share) * Math.round(rate.rate * 100000) / 1000) / 100 : null;
+        out.push({ job, row: r, worker: w, known, share, amount, rate,
+                   section: (known && known.section) || r.nursery || '' });
+      });
+    });
+  });
+  return out;
+}
+/* The section under a sheet: one table per job with a checked row. */
+function renderCustomJobClaims(sheet, keep, scopeTxt) {
+  const pane = document.getElementById('sub-' + sheet);
+  if (!pane) return;
+  let box = pane.querySelector('.cj-claims');
+  if (!box) {
+    box = document.createElement('div'); box.className = 'cj-claims';
+    /* On Transplanting it is a section of its own UNDER Culling Monitoring,
+       which is where the office asked for it. Elsewhere it closes the sheet. */
+    const after = sheet === 'transpl' ? document.getElementById('cull-inc-wrap') : null;
+    if (after && after.parentNode) after.parentNode.insertBefore(box, after.nextSibling);
+    else pane.appendChild(box);
+  }
+  const lines = customJobLines(sheet).filter(l => !keep || keep(l));
+  /* Every job filed under this sheet draws its section, Checked rows or not:
+     a section that only appears once something is paid reads as a job that
+     never reached the payroll. */
+  const jobs = (maintCustomJobs || []).filter(j => customJobSheet(j) === sheet);
+  const monthTxt = monthLabelFull(monthValue());
+  box.innerHTML = (customJobRowsErr ? `<p class="foot-note">Jobs added on Work Maintenance could not be read: ${esc(customJobRowsErr)}</p>` : '')
+    + jobs.map(job => {
+      const ls = lines.filter(l => l.job.key === job.key);
+      const rate = customJobRate(job);
+      const per = new Map();
+      ls.forEach(l => {
+        const k = l.known ? l.known.full_name : l.worker;
+        const e = per.get(k) || { name: k, known: !!l.known, section: l.section, qty: 0, amount: 0 };
+        e.qty += l.share; e.amount += l.amount || 0;
+        per.set(k, e);
+      });
+      const rows = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const totQ = rows.reduce((a, r) => a + r.qty, 0), totA = rows.reduce((a, r) => a + r.amount, 0);
+      const view = job.sidebar === false ? job.under : job.key;
+      const head = `<div class="cj-claim-bar">
+          <div class="sec-label cj-claim-head">${esc(job.label)} — Checked — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
+          <a class="btn btn-sm" href="../nursery_ops/nursery_ops_maintenance.html?view=${encodeURIComponent(view || '')}">Check on Worker Activity &rarr;</a>
+        </div>`;
+      const table = rows.length ? `<div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>No.</th><th>Worker</th><th>Qty</th><th>Rate (RM)</th><th>Amount (RM)</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}${r.known ? '' : ' <span class="cj-unknown">(not on register)</span>'}</td>
+          <td>${capFmt(r.qty)}</td><td>${rate ? esc(String(rate.rate)) : '—'}</td><td>${rate ? moneyFig(r.amount) : '—'}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="2">TOTAL</td><td>${capFmt(totQ)}</td><td></td><td>${rate ? moneyFig(totA) : '—'}</td></tr></tfoot>
+      </table></div></div>`
+        : `<div class="card cj-claim-empty">Nothing of ${esc(job.label)} has been Checked for ${esc(monthTxt)} yet.</div>`;
+      return `<div class="cj-claim" data-cj="${esc(job.key)}">${head}${table}${rate ? '' : `<p class="foot-note cj-norate">No piece rate yet for ${esc(job.label)} — set it on Settings → Piece Rate, where it is waiting under Pending. Until then this work is listed and not paid.</p>`}</div>`;
+    }).join('');
+}

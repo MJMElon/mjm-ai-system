@@ -966,8 +966,8 @@ function payrollKey(n, m, type) { return `${n}_${m}_${type}`; }
 const PAYROLL_VIEW_KEYS = ['pd', 'manuring', 'weeding', 'interrow', 'loading_seedlings', 'transplanting', 'cull_incentive', 'seed_planting'];
 function switchPayrollView(type) {
   _payrollView = type;
-  _syncSubNav('subtab-', PAYROLL_VIEW_KEYS, type);
-  _syncSubNav('pn-subtab-', PAYROLL_VIEW_KEYS, type);
+  _syncSubNav('subtab-', payrollViewKeys(), type);
+  _syncSubNav('pn-subtab-', payrollViewKeys(), type);
   /* The circles follow the side tab — 上面nursery的圈圈就会跟着side tab
      show. Before the render, or the sheet draws against a nursery that is
      about to be taken off the row above it. */
@@ -1009,6 +1009,37 @@ const JOB_SCOPE_WAS = { seed_planting: 'pre' };
 let jobScopes = {};          // job key → 'pre' | 'main' | 'both', only what is KEYED
 const JOB_SCOPE_PREFIX = 'job_scope:';
 
+/* ── JOBS THE OFFICE ADDS ──────────────────────────────────────────────
+   "这边要可以add job", then what a job carries when it is added: its
+   name, where it is done (Pre / Main / Both), whether it has a side bar
+   entry of its own or sits under an existing job's sheet the way Mengisi
+   Tanah ke Hyplug sits under Seed Planting, and where its quantity comes
+   from. Its PRICE is set on Nursery Payroll → Settings → Piece Rate, which
+   lists the job as Pending until it has one. And "添加后这里同步增加": the job is a row on
+   Worker List for Each Job as soon as it is saved.
+
+   ONE nops_maint_config row, `custom_jobs`, a JSON list. The key is made
+   once (`cj_` + a time stamp) and never changes, so a renamed job keeps
+   its scope and its crew rows. Nothing to run in the database. */
+const CUSTOM_JOBS_KEY = 'custom_jobs';
+let customJobs = [];          // [{ key, label, desc, sidebar, under, attach, rows, cols, split }]
+let jobCustomDraft = null;    // the list while Where Each Job Is Done is being edited
+function _cjParse(v) {
+  try {
+    const a = JSON.parse(String(v || '[]'));
+    return Array.isArray(a) ? a.filter(j => j && /^cj_[a-z0-9]+$/.test(String(j.key || '')) && String(j.label || '').trim()) : [];
+  } catch (_) { return []; }
+}
+function customJob(key, list) { return (list || customJobs).find(j => j.key === key) || null; }
+function allJobKeys(list) { return PAYROLL_VIEW_KEYS.concat((list || customJobs).map(j => j.key)); }
+/* MJMJobCrew.JOBS is read by every reader of the crew rows, so an added
+   job is put into it IN PLACE, the way applyCustomRoles feeds ROLES. */
+function _cjFeedCrew(list) {
+  const J = window.MJMJobCrew && MJMJobCrew.JOBS;
+  if (!J) return;
+  (list || customJobs).forEach(j => { if (!J.includes(j.key)) J.push(j.key); });
+}
+
 function jobScopeOf(key) {
   const keyed = jobScopes[key];
   return JOB_SCOPE_ROWS.includes(keyed) ? keyed : (JOB_SCOPE_WAS[key] || 'main');
@@ -1027,6 +1058,8 @@ function jobNurseries(key) { return scopeNurseries(jobScopeOf(key)); }
    here — the same rule the section head follows, so one wording and one
    language toggle. */
 function jobLabel(key) {
+  const cj = customJob(key, jobCustomDraft || customJobs) || customJob(key);
+  if (cj) return cj.label;
   const btn = document.getElementById('pn-subtab-' + key);
   const span = btn && btn.querySelector('[data-i18n]');
   if (span) return t(span.getAttribute('data-i18n'));
@@ -1053,7 +1086,7 @@ function orderJobSubnav() {
   const first = document.getElementById('pn-subtab-' + PAYROLL_VIEW_KEYS[0]);
   const box = first && first.parentNode;
   if (!box) return;
-  const btns = PAYROLL_VIEW_KEYS
+  const btns = payrollViewKeys()
     .map(k => document.getElementById('pn-subtab-' + k))
     .filter(el => el && el.parentNode === box);
   if (btns.length < 2) return;
@@ -1199,7 +1232,12 @@ function payrollTotalsFor(type) {
   return { perWorker, capTotal };
 }
 
+/* The sheet, then the sections of the jobs the office added under it. */
 function renderPayroll() {
+  _renderPayrollBody();
+  try { renderCustomSections(); } catch (e) { console.warn('[maint] added-job sections:', e); }
+}
+function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
   if (!tbl) return;
   /* Culling Monitoring's own buttons below the table; every other view
@@ -1227,6 +1265,7 @@ function renderPayroll() {
   if (_payrollView === 'transplanting')     { renderTransplantingPayroll(); return; }
   if (_payrollView === 'cull_incentive')    { renderCullIncentivePayroll(); return; }
   if (SP_VIEWS[_payrollView])               { renderSeedPlantingPayroll(); return; }
+  { const cj = customJob(_payrollView); if (cj) { renderCustomJobPage(cj); return; } }
   resolveWorkers();                      // the month decides who has a column
   const n = getNursery(), m = getMonth();
   const cfg = PAYROLL_TYPES[_payrollView];
@@ -2164,7 +2203,7 @@ function renderTransplantingPayroll() {
        asked to stop -- and the Check buttons below would refuse one by one
        with nothing saying why. */
     const noGate = !!_tpNoGate[key];
-    hint.textContent = noGate ? t('pay.tpNoGate') : t('pay.transplantHint');
+    hint.textContent = noGate ? t('pay.tpNoGate') : '';
     hint.classList.toggle('pay-hint-warn', noGate);
   }
   const off = document.getElementById('payroll-offreg');
@@ -2604,7 +2643,8 @@ async function loadCullIncentiveForPayroll(ym) {
      before the rule did would name the built-in list. */
   const rl = CI.loadRule(_supabase, ym).then(r => { st.ruleReady = !!(r && r.ready); },
                                         () => { st.ruleReady = false; });
-  await Promise.all([ledger, palms, ov, ck, rl]);
+  const fl = CI.loadFlowRule ? CI.loadFlowRule(_supabase) : null;
+  await Promise.all([ledger, palms, ov, ck, rl, fl]);
   _cullCache[ym] = st;
   _cullLoading[ym] = false;
   renderPayroll();
@@ -2963,7 +3003,7 @@ function openCullAdd() {
       const T = MJMCullIncentive.TARGET_DAYS;
       const box = el.querySelector('#ca-days');
       if (d == null) { box.textContent = ''; return; }
-      box.textContent = d <= T ? `${d} days — it qualifies` : `${d} days — over ${T}, this cannot be added`;
+      box.textContent = d <= T ? `${d} days — it qualifies` : `${d} days — over ${T}, it goes under NOT earning it`;
       box.style.color = d <= T ? '#15803d' : '#c0392b';
     };
     const sI = el.querySelector('#ca-start'), eI = el.querySelector('#ca-end');
@@ -3060,11 +3100,9 @@ async function saveCullAdd() {
   if (end < start) { alert('Transplanting ended before the Saringan started. Check the two days.'); return; }
   const days = _cullAddDays();
   if (days == null) { alert('PALMS could not be read, so the run cannot be timed. Reload the page and try again.'); return; }
-  if (days > CI.TARGET_DAYS) {
-    alert(`${plot} took ${days} days, which is over ${CI.TARGET_DAYS}.\n\n`
-      + 'Adding a plot by hand supplies the run PALMS has not got; it does not waive the rule.');
-    return;
-  }
+  /* Over the target is ADDED all the same, and lands under NOT earning it
+     (the office: "也要可以add 但是会在底下not eligible部分"). The rule is
+     not waived: the plot is on the list and pays nothing. */
   /* The reason is OPTIONAL, like the Remove beside it — the office does not
      want a form to fill in. The box stays because an added plot is the one
      somebody asks about in three months, and the two days on the record
@@ -3256,8 +3294,52 @@ const SP_VIEWS = { seed_planting: 'seed' };
    one job it heads. */
 const SP_JOBS = [
   { job: 'seed',   label: 'pay.jobSeed' },
-  { job: 'hyplug', label: 'pay.jobHyplug' },
+  { job: 'hyplug', label: 'pay.jobHyplug', removable: true },
 ];
+
+/* A MONTH WITH NO SOIL FILLING TAKES THE BAND OFF. The office:
+   *"这个mengisi tanah某些月份是没有的 所以要有一个按钮是可以删掉这部分的"*.
+   It is a MARK on the month and never a deletion -- one nops_maint_config
+   row, `sp_job_off:<month>`, naming the jobs taken off -- so the band comes
+   back with one press of Add back, and no figure is touched. It is refused
+   while any figure is keyed against that job this month: a band taken off
+   over figures would hide work the claim still pays. An unreadable mark
+   reads as nothing taken off, so the band shows -- the fail-open every
+   other gate here follows. */
+const SP_OFF_PREFIX = 'sp_job_off:';
+function _spJobOff(st, job) { return !!(st && st.off && st.off.includes(job)); }
+function _spJobHasFigures(st, job) {
+  return !!st && st.rows.some(r => _spKeyed(st.saved[_spKey(r.key, job)]) > 0);
+}
+async function setSeedPlantingJobOff(job, on) {
+  if (!wrAllows('seed_planting')) return;
+  const m = getMonth();
+  const st = _spCache[m];
+  const j = SP_JOBS.find(x => x.job === job);
+  if (!st || !j || !j.removable) return;
+  if (on && _spJobHasFigures(st, job)) {
+    alert(t('pay.spOffHasFigures', { j: t(j.label) }));
+    return;
+  }
+  const next = (st.off || []).filter(x => x !== job);
+  if (on) next.push(job);
+  const { error } = await _supabase.from('nops_maint_config').upsert({
+    key: SP_OFF_PREFIX + m,
+    txt_value: next.join(','),
+    note: 'Pre Nursery jobs not done this month (their band is taken off the '
+        + 'Seed Planting & Hyplug sheet). Work Maintenance, Worker Activity.',
+    updated_by: (typeof userEmail !== 'undefined' && userEmail) || window.currentUserEmail || null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
+  if (error) {
+    alert('Could not save — ' + (error.message || 'try again')
+      + (/txt_value/i.test(error.message || '')
+        ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
+    return;
+  }
+  st.off = next;
+  renderPayroll();
+}
 function _spKey(batch, job) { return String(batch) + '|' + (job || 'seed'); }
 
 /* THE JOB IS SENT ONLY BY A DATABASE THAT HAS THE COLUMN. Naming a column a
@@ -3365,6 +3447,13 @@ async function loadSeedPlantingForPayroll(m) {
     if (me) { noMoveTable = true; console.warn('[maint] seed planting batches read:', me.message); }
     else (mv || []).forEach(r => { if (r.batch_name && r.month) moved[String(r.batch_name).trim()] = r.month; });
     const rows = seedPlantingRows(logs, m, moved);
+    /* The jobs taken off this month. Unreadable reads as none. */
+    let off = [];
+    const { data: oc, error: oe } = await _supabase.from('nops_maint_config')
+      .select('key, txt_value').eq('key', SP_OFF_PREFIX + m)
+      .then(r => r, e => ({ error: e }));
+    if (oe) console.warn('[maint] seed planting jobs off read:', oe.message);
+    else (oc || []).forEach(r => { off = String(r.txt_value || '').split(',').map(x => x.trim()).filter(Boolean); });
 
     /* Asked by the BATCHES on this sheet, not by the month written on the
        record: a batch keyed under September and then moved into October
@@ -3433,7 +3522,7 @@ async function loadSeedPlantingForPayroll(m) {
       if (b && d && (!home[b] || d < home[b])) home[b] = d;
       if (b && d) homeQty[b] = (homeQty[b] || 0) + (Number(l.quantity_change) || 0);
     });
-    _spCache[m] = { rows, saved, names, prevNames, noTable, noJob, moved, noMoveTable, home, homeQty };
+    _spCache[m] = { rows, saved, names, prevNames, noTable, noJob, moved, noMoveTable, home, homeQty, off };
   } catch (e) {
     _spErr[m] = 'Could not read the Seed Planting records: ' + (e && e.message || e);
   } finally {
@@ -3507,7 +3596,7 @@ function renderSeedPlantingPayroll() {
        boxes whose save the database will refuse. Seed Planting is
        unaffected -- those rows save as they always have. */
     const noJob = !!(st && !st.noTable && st.noJob);
-    hint.textContent = noTable ? t('pay.spNoTable') : noJob ? t('pay.spNoJobCol') : t('pay.spHint');
+    hint.textContent = noTable ? t('pay.spNoTable') : noJob ? t('pay.spNoJobCol') : '';
     hint.classList.toggle('pay-hint-warn', noTable || noJob);
   }
   if (_spLoading[m] || !st) {
@@ -3530,6 +3619,12 @@ function renderSeedPlantingPayroll() {
      下两部分就好"* -- which is also how the claim they flow into is laid
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
+    if (_spJobOff(st, j.job)) {
+      return `<tr class="sp-job-row sp-job-off"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
+        <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
+        <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
+          onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></td></tr>`;
+    }
     /* The soil filling half cannot be stored without the column; the seed
        half always can, because that is the row the table has always had. */
     const shut = st.noTable || (st.noJob && j.job !== 'seed');
@@ -3556,7 +3651,7 @@ function renderSeedPlantingPayroll() {
           : `<span style="color:#b45309;font-weight:700;">${keyed.toLocaleString(USAGE_LOCALE)} · ${diff < 0 ? t('pay.spShort', { n: (-diff).toLocaleString(USAGE_LOCALE) }) : t('pay.spOver', { n: diff.toLocaleString(USAGE_LOCALE) })}</span>`;
         body += `<tr>
           <td style="font-weight:600;white-space:nowrap;">${esc(_spDay(r.date))}</td>
-          <td class="plot-td">${esc(r.batch)}</td>
+          <td class="sp-batch">${esc(r.batch)}</td>
           <td>${r.qty.toLocaleString(USAGE_LOCALE)}</td>
           ${wk.map((w, wi) => {
             const v = cells[w];
@@ -3573,7 +3668,11 @@ function renderSeedPlantingPayroll() {
     /* The band names the job and nothing else. Its own total sits under its
        own rows: one figure under both would be two jobs added together, and
        they are not the same thing even where the unit is. */
-    return `<tr class="sp-job-row"><td class="sp-job" colspan="${span}">${esc(t(j.label))}</td></tr>
+    const rm = j.removable && !st.noTable
+      ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-remove="${j.job}"
+          title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
+      : '';
+    return `<tr class="sp-job-row"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3660,18 +3759,14 @@ function _spDrawNames(m, st) {
   const chips = st.names.map((w, i) =>
     `<span class="sp-chip">${esc(w)}<button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
       onclick="removeSeedPlantingWorker(${i})" aria-label="${esc(t('pay.spRemove'))} ${esc(w)}">×</button></span>`).join('');
-  const copy = !st.names.length && st.prevNames.length
-    ? `<button type="button" class="btn btn-sm" onclick="useLastMonthSeedPlantingNames()">${esc(t('pay.spCopyPrev', { n: st.prevNames.length }))}</button>`
-    : '';
   box.innerHTML = `<div class="sp-names">
     <span class="sp-names-lbl">${esc(t('pay.spWorkers', { m }))}</span>
-    ${chips || `<span class="sp-names-none">${esc(t('pay.spNoNames'))}</span>`}
+    ${chips}
     <span class="sp-names-add">
       ${_spWorkerSelect(st)}
       <input type="text" id="sp-new-name-other" maxlength="60" placeholder="${esc(t('pay.spNamePh'))}" style="display:none;"
         onkeydown="if(event.key==='Enter'){event.preventDefault();addSeedPlantingWorker();}">
-      <button type="button" class="btn btn-sm btn-primary" onclick="addSeedPlantingWorker()">+ ${esc(t('pay.spAdd'))}</button>
-      ${copy}
+      <button type="button" id="sp-name-confirm" class="btn btn-sm btn-primary" onclick="addSeedPlantingWorker()"${_spPick.open.length ? '' : ' style="display:none;"'}>${esc(t('pay.spConfirm'))}</button>
     </span></div>${_spBatchBar(m, st)}`;
 }
 
@@ -3679,20 +3774,15 @@ function _spDrawNames(m, st) {
 function _spBatchBar(m, st) {
   if (st.noMoveTable) return `<div class="sp-names sp-names-warn">${esc(t('pay.spNoMoveTable'))}</div>`;
   const ins = Object.keys(st.moved).filter(b => st.moved[b] === m).sort();
-  const outs = Object.keys(st.moved).filter(b => st.moved[b] !== m && st.home[b] && _spMonthOfDate(st.home[b]) === m).sort();
   const chips = ins.map(b =>
     `<span class="sp-chip">${esc(b)}<span class="sp-chip-sub">${esc(t('pay.spPlantedOn', { d: _spDay(st.home[b] || '') }))}</span><button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
       onclick="removeSeedPlantingBatch('${esc(b).replace(/'/g, "\\'")}')" aria-label="${esc(t('pay.spRemove'))} ${esc(b)}">×</button></span>`).join('');
-  const out = outs.length
-    ? `<span class="sp-names-none">${esc(t('pay.spMovedOut', { list: outs.map(b => b + ' → ' + st.moved[b]).join(', ') }))}</span>`
-    : '';
   return `<div class="sp-names">
     <span class="sp-names-lbl">${esc(t('pay.spBatches'))}</span>
-    ${chips || `<span class="sp-names-none">${esc(t('pay.spNoBatches'))}</span>`}
-    ${out}
+    ${chips}
     <span class="sp-names-add">
       ${_spBatchSelect(m, st)}
-      <button type="button" class="btn btn-sm btn-primary" onclick="addSeedPlantingBatch()">+ ${esc(t('pay.spAddBatch'))}</button>
+      <button type="button" id="sp-batch-confirm" class="btn btn-sm btn-primary" onclick="addSeedPlantingBatch()" style="display:none;">${esc(t('pay.spConfirm'))}</button>
     </span></div>`;
 }
 
@@ -3701,32 +3791,141 @@ function _spBatchBar(m, st) {
    Nursery crew is filed under whichever nursery they belong to; then last
    month's names the register cannot place; and an Other that opens a box
    for a name on neither. Names already on this month's list are left out. */
+/* ── AND THE DRAG IS WHAT NARROWS IT ─────────────────────────────────────
+   Settings → Worker List for Each Job carries Seed Planting & Hyplug now,
+   and dropping a Team Board group on it says that position MAY be picked.
+   The office asked for the two halves in one sentence —
+
+     *"drag了后 当admin要选这个月轮到谁做的时候 可以在seed planting那边
+       drag down这个月是谁做"*
+
+   — so the drag narrows THIS dropdown and nothing else. The month list the
+   office picks here is still what the sheet's columns are, which is what
+   they keyed by hand before and asked for in the first place; the groups
+   only decide who is on offer. On a month where other positions take turns
+   that is the difference between eight columns and forty.
+
+   Three things in it:
+
+     · **THE OPTGROUP IS THE GROUP** — *"admin drag down 可以看到这三个
+       职位"*. Narrowed, the list is grouped as the office dragged it (BNN ·
+       Workers), not by the raw register section, so what they see here is
+       what they put there. Unnarrowed it is the section, exactly as before.
+     · **A PERSON IN TWO GROUPS IS OFFERED ONCE**, under the first that
+       holds them, the rule `crewRows` already follows for a column.
+     · **`onReg` IS THE WHOLE REGISTER EITHER WAY.** It is what keeps a name
+       out of the *Last month* list, so narrowing it would hand back under
+       that heading exactly the people the office has just excluded. */
 function _spWorkerSelect(st) {
   const have = new Set(st.names.map(w => w.toLowerCase()));
-  const bySec = {};
+  const offer = (r) => {
+    const name = String((r && r.full_name) || '').trim();
+    return name && r.active !== false && !r.rejected_at && !have.has(name.toLowerCase())
+      ? name : '';
+  };
+  /* Every name the register carries, narrowed or not — see above. */
+  const onReg = new Set();
   (_registerRows || []).forEach(r => {
-    const name = String(r.full_name || '').trim();
-    if (!name || r.active === false || r.rejected_at || have.has(name.toLowerCase())) return;
-    const sec = String(r.section || r.nursery || '').trim() || '—';
-    (bySec[sec] = bySec[sec] || new Set()).add(name);
+    const n = String((r && r.full_name) || '').trim();
+    if (n && r.active !== false && !r.rejected_at) onReg.add(n.toLowerCase());
   });
-  const onReg = new Set(); Object.values(bySec).forEach(set => set.forEach(n => onReg.add(n.toLowerCase())));
+
+  /* FAILS OPEN: no keyed groups is nobody having been asked, and an
+     unreadable register has no groups to resolve — both offer everybody,
+     which is what this dropdown did before the drag existed. */
+  const keyed = window.MJMJobCrew ? jobCrewKeyed(SP_NURSERY, 'seed_planting') : null;
+  const narrow = keyed && !_linkErr && (_registerRows || []).length;
+
+  const bands = [];
+  if (narrow) {
+    const seen = new Set();
+    keyed.forEach(g => {
+      const names = MJMJobCrew.rowsOf(_registerRows, g, CREW_OPTS).map(offer)
+        .filter(n => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+      if (names.length) bands.push({ label: _jcGroupLabel(g), names: names.sort((a, b) => a.localeCompare(b)) });
+    });
+  } else {
+    const bySec = {};
+    (_registerRows || []).forEach(r => {
+      const name = offer(r);
+      if (!name) return;
+      const sec = String(r.section || r.nursery || '').trim() || '—';
+      (bySec[sec] = bySec[sec] || new Set()).add(name);
+    });
+    Object.keys(bySec).sort().forEach(sec =>
+      bands.push({ label: sec, names: [...bySec[sec]].sort((a, b) => a.localeCompare(b)) }));
+  }
+
   const prev = st.prevNames.filter(w => !have.has(w.toLowerCase()) && !onReg.has(w.toLowerCase()));
-  const opt = n => `<option value="${esc(n)}">${esc(n)}</option>`;
-  const groups = Object.keys(bySec).sort().map(sec =>
-    `<optgroup label="${esc(sec)}">${[...bySec[sec]].sort((a, b) => a.localeCompare(b)).map(opt).join('')}</optgroup>`).join('');
+  if (prev.length) bands.push({ label: t('pay.spLastMonth'), names: prev });
+  /* THE DROPDOWN IS THE POSITIONS, AND THE PEOPLE ARE A TICK LIST UNDER IT.
+     *"我在setting里面放了BNN UNN1 UNN2 worker 所以这里的选项也只有三个"*,
+     then *"选了后 就出现namelist去tick它"*. The first version put every
+     person in one long dropdown under optgroup headings -- and the skinned
+     select draws no optgroup, so the office saw a flat wall of names and
+     none of the three positions they had dragged. So the dropdown offers
+     the GROUPS, and picking one draws that group own people as ticks; Add
+     takes every name ticked. `_spBands` is what was drawn, so the list a
+     tick reads is the list the office was shown. */
+  _spBands = bands;
+  /* FLEXI: a group picked is OPENED and stays open, and the dropdown goes
+     back to its prompt so the next group can be picked as well --
+     *"我现在选了BNN worker然后就不能选UNN1 worker了 我要flexi的"*. Ticks
+     ride across every open group and across redraws, keyed by name, so a
+     morning can be put together from BNN and UNN 1 in one Add. A group
+     already open is not offered again. A new month starts with nothing
+     open and nothing ticked. */
+  const m = getMonth();
+  if (_spPick.month !== m) _spPick = { month: m, open: [], ticked: new Set() };
+  const labels = new Set(bands.map(b => b.label));
+  _spPick.open = _spPick.open.filter(l => labels.has(l));
+  const offered = new Set(bands.flatMap(b => b.names.map(n => n.toLowerCase())));
+  [..._spPick.ticked].forEach(n => { if (!offered.has(n.toLowerCase())) _spPick.ticked.delete(n); });
+  const openSet = new Set(_spPick.open);
+  const lists = _spPick.open.map(l => {
+    const bd = bands.find(x => x.label === l);
+    const ticks = bd.names.map(n => `<label class="sp-pick-item"><input type="checkbox" class="sp-pick-tick" value="${esc(n)}"${
+      _spPick.ticked.has(n) ? ' checked' : ''} onchange="_spTick(this.value, this.checked)"> ${esc(n)}</label>`).join('');
+    return `<span class="sp-pick-group"><span class="sp-pick-head">${esc(l)}
+      <button type="button" class="sp-chip-x" onclick="_spCloseGroup(${JSON.stringify(l).replace(/"/g, '&quot;')})"
+        title="${esc(t('pay.spRemove'))}" aria-label="${esc(t('pay.spRemove'))} ${esc(l)}">×</button></span>${ticks}</span>`;
+  }).join('');
   return `<select id="sp-new-name" class="sp-pick" onchange="_spPickWorker(this.value)">
-    <option value="">${esc(t('pay.spPickWorker'))}</option>
-    ${groups}
-    ${prev.length ? `<optgroup label="${esc(t('pay.spLastMonth'))}">${prev.map(opt).join('')}</optgroup>` : ''}
+    <option value="">${esc(t('pay.spPickGroup'))}</option>
+    ${bands.map((b, i) => openSet.has(b.label) ? ''
+      : `<option value="g${i}">${esc(b.label)} (${b.names.length})</option>`).join('')}
     <option value="__other">${esc(t('pay.spOtherName'))}</option>
-  </select>`;
+  </select><span id="sp-pick-list" class="sp-pick-list"${lists ? '' : ' style="display:none;"'}>${lists}</span>`;
+}
+let _spBands = [];
+let _spPick = { month: '', open: [], ticked: new Set() };
+function _spRedrawNames() {
+  const m = getMonth(), st = _spCache[m];
+  if (st) _spDrawNames(m, st);
 }
 function _spPickWorker(v) {
   const box = document.getElementById('sp-new-name-other');
-  if (!box) return;
-  box.style.display = v === '__other' ? '' : 'none';
-  if (v === '__other') box.focus();
+  if (box) {
+    box.style.display = v === '__other' ? '' : 'none';
+    if (v === '__other') box.focus();
+  }
+  /* Confirm shows only once there is something to confirm: a group open,
+     or Other picked. No standing Add button (*"不用 直到选的时候 按confirm"*). */
+  const ok = document.getElementById('sp-name-confirm');
+  if (ok) ok.style.display = (v === '__other' || _spPick.open.length) ? '' : 'none';
+  const b = /^g\d+$/.test(v || '') ? _spBands[+v.slice(1)] : null;
+  if (!b) return;
+  if (!_spPick.open.includes(b.label)) _spPick.open.push(b.label);
+  _spRedrawNames();
+}
+function _spTick(name, on) {
+  if (on) _spPick.ticked.add(name); else _spPick.ticked.delete(name);
+}
+function _spCloseGroup(label) {
+  _spPick.open = _spPick.open.filter(l => l !== label);
+  const bd = _spBands.find(x => x.label === label);
+  if (bd) bd.names.forEach(n => _spPick.ticked.delete(n));
+  _spRedrawNames();
 }
 
 /* ADD BATCH IS A DROPDOWN of the batches planted in the two months before
@@ -3745,7 +3944,9 @@ function _spBatchSelect(m, st) {
       .map(b => `<option value="${esc(b)}">${esc(b)} · ${esc(_spDay(st.home[b]))} · ${(st.homeQty[b] || 0).toLocaleString(USAGE_LOCALE)}${st.moved[b] ? ' (' + esc(st.moved[b]) + ')' : ''}</option>`)
       .join('');
   }
-  return `<select id="sp-new-batch" class="sp-pick">
+  /* NO STANDING ADD BUTTON -- *"add worker add batch 不用 直到选的时候 按
+     confirm就直接下去"*. Confirm appears once something is picked. */
+  return `<select id="sp-new-batch" class="sp-pick" onchange="(function(v){var c=document.getElementById('sp-batch-confirm');if(c)c.style.display=v?'':'none';})(this.value)">
     <option value="">${esc(t(opts ? 'pay.spPickBatch' : 'pay.spNoLateBatch'))}</option>${opts}
   </select>`;
 }
@@ -3808,13 +4009,27 @@ function addSeedPlantingWorker() {
   const el = document.getElementById('sp-new-name');
   if (!st || st.noTable || !el) return;
   const other = document.getElementById('sp-new-name-other');
-  const raw = el.value === '__other' ? (other ? other.value : '') : el.value;
+  /* EVERY NAME TICKED, in every open group, goes on in one save. Other
+     with a name typed goes on beside them. */
+  const ticked = [..._spPick.ticked]
+    .map(x => String(x || '').replace(/\s+/g, ' ').trim())
+    .filter(n => n && !st.names.some(w => w.toLowerCase() === n.toLowerCase()));
+  if (el.value !== '__other') {
+    if (!ticked.length) { alert(t('pay.spTickSome')); return; }
+    st.names.push(...ticked);
+    _spPick = { month: m, open: [], ticked: new Set() };
+    _spSaveNames(m);
+    renderPayroll();
+    return;
+  }
+  const raw = other ? other.value : '';
   const name = String(raw || '').replace(/\s+/g, ' ').trim();
-  if (!name) { (el.value === '__other' && other ? other : el).focus(); return; }
+  if (!name) { (other || el).focus(); return; }
   if (st.names.some(w => w.toLowerCase() === name.toLowerCase())) {
     alert(t('pay.spDup', { w: name })); return;
   }
-  st.names.push(name);
+  st.names.push(...ticked.filter(n => n.toLowerCase() !== name.toLowerCase()), name);
+  _spPick = { month: m, open: [], ticked: new Set() };
   _spSaveNames(m);
   renderPayroll();
 }
@@ -3844,13 +4059,8 @@ function removeSeedPlantingWorker(i) {
   renderPayroll();
 }
 
-function useLastMonthSeedPlantingNames() {
-  const m = getMonth(), st = _spCache[m];
-  if (!st || st.noTable || st.names.length) return;
-  st.names = st.prevNames.slice();
-  _spSaveNames(m);
-  renderPayroll();
-}
+/* "Use last month names" came off -- *删掉*. Last month people are still
+   offered as their own group in the Add dropdown, ticked like any other. */
 
 /* A figure keyed against one worker on one tray-day. Kept on the page at
    once, written a moment later, and the sheet redrawn with the cursor put
@@ -4271,7 +4481,7 @@ function downloadPayrollPDF(opts) {
     for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
 
     let started = false;
-    SP_JOBS.forEach((j) => {
+    SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
       const job = j.job, label = t(j.label);
       chunks.forEach((chunk, ci) => {
         if (started) newPage();
@@ -5357,33 +5567,32 @@ const I18N = {
     'pay.work':'Work', 'pay.qtyTransplant':'Qty (seedlings)',
     'pay.batch':'Batch', 'pay.spPlantedDate':'Planted date', 'pay.qtyPlanted':'Qty planted', 'pay.spKeyed':'Keyed by workers',
     'pay.spShort':'short by {n}', 'pay.spOver':'over by {n}',
-    'pay.spNone':'No seed planting in the Pre Nursery for {m}. Rows come from the batch report\u2019s Seed Planting, by its date.',
-    'pay.spHint':'Each row is a batch planted this month, with its total planted quantity from the batch report\u2019s Seed Planting. Pick the month\u2019s workers above, then key how many each one planted. Check a batch to send it to the Pre Nursery payroll, where it is priced. The sheet carries BOTH Pre Nursery jobs, one under the other: sowing the seed on top, and filling the hyplug trays with soil below it, each with its own figures and its own Check.',
+    'pay.spNone':'No seed planting in {m}.',
     'pay.spNoTable':'Seed Planting cannot save yet: run shared/RUN_ME_seed_planting_workers.sql in Supabase. The rows below are read from the batch report as normal.',
     'pay.spNoJobCol':'Mengisi Tanah ke Hyplug cannot save yet: run shared/RUN_ME_hyplug_soil.sql in Supabase. The rows below are read from the batch report as normal, and Seed Planting is unaffected.',
     'pay.qtyHoles':'Qty to fill',
     'pay.jobSeed':'Seed Planting', 'pay.jobHyplug':'Mengisi Tanah ke Hyplug',
-    'pay.spWorkers':'Workers for {m}:', 'pay.spNoNames':'No names keyed for this month yet. Add the workers who planted.',
-    'pay.spNamePh':'Worker name', 'pay.spAdd':'Add worker', 'pay.spRemove':'Remove',
-    'pay.spPickWorker':'Pick a worker…', 'pay.spLastMonth':'Last month', 'pay.spOtherName':'Other — type a name…',
+    'pay.spOffRemove':'Remove for this month', 'pay.spOffTip':'This job was not done this month: take its section off. Add it back any time.',
+    'pay.spOffAdd':'+ Add back', 'pay.spOffNote':'not done in {m}',
+    'pay.spOffHasFigures':'{j} still has figures keyed this month. Clear them first, then remove the section.',
+    'pay.spWorkers':'Workers for {m}:', 'pay.spNoNames':'No names keyed for this month yet.',
+    'pay.spNamePh':'Worker name', 'pay.spConfirm':'Confirm', 'pay.spRemove':'Remove',
+    'pay.spPickWorker':'Pick a worker…', 'pay.spPickGroup':'Pick a position…', 'pay.spTickSome':'Tick at least one name, then press Confirm.', 'pay.spLastMonth':'Last month', 'pay.spOtherName':'Other — type a name…',
     'pay.spPickBatch':'Pick a batch…', 'pay.spNoLateBatch':'No batch from the last two months',
     'pay.spCheck':'Check', 'pay.spUncheckTip':'Checked — this row is on the Seed Planting payroll. Press to uncheck and correct it.',
     'pay.spCheckOff':'Batch {b}: the workers add up to {k}, but {q} were planted.\n\nCheck it anyway? It goes to the payroll as keyed.',
     'pay.spUncheckQ':'Uncheck batch {b}?\n\nIt comes off the Seed Planting payroll until somebody checks it again.',
-    'pay.spLocked':'Batch {b} is Checked, so it is on the payroll as it stands. Uncheck it first to change a figure.',
-    'pay.spCopyPrev':'Use last month\u2019s names ({n})', 'pay.spDup':'{w} is already on this month\u2019s list.',
+    'pay.spLocked':'Batch {b} is Checked, so it is on the payroll as it stands. Uncheck it first to change a figure.', 'pay.spDup':'{w} is already on this month\u2019s list.',
     'pay.spInUse':'{w} has figures on {n} row(s). Clear those figures first, then remove the name.',
     'pay.spRemoveQ':'Remove {w} from the {m} list?',
-    'pay.spBatches':'Batches added by hand:', 'pay.spNoBatches':'None. A batch planted too late for its own month can be added here.',
-    'pay.spBatchPh':'Batch no.', 'pay.spAddBatch':'Add batch', 'pay.spPlantedOn':'planted {d}',
-    'pay.spMovedOut':'Moved out of this month: {list}',
+    'pay.spBatches':'Batches added by hand:',
+    'pay.spBatchPh':'Batch no.', 'pay.spPlantedOn':'planted {d}',
     'pay.spNoSuchBatch':'Batch {b} has no Seed Planting on any batch report.',
     'pay.spBatchHere':'Batch {b} is already on the {m} sheet.',
     'pay.spMoveQ':'Move batch {b} from {from} to {m}?\n\nIt leaves the {from} sheet and is counted here instead. Figures already keyed go with it.',
     'pay.spUnmoveQ':'Take batch {b} off {m}?\n\nIt goes back to {back}, the month it was planted in. Figures already keyed go with it.',
     'pay.spNoMoveTable':'Batches cannot be added by hand yet: run shared/RUN_ME_seed_planting_workers.sql in Supabase.',
     'pay.noTransplant':'No transplanting job has been recorded for this nursery this month yet.',
-    'pay.transplantHint':'Recorded by the Field Conductor on the FC Portal — the plot, the job, the day and the crew. Tick Checked once you have been through a row: ONLY a checked row reaches the transplanting salary claim. A wrong name or a wrong figure: press Edit on an unchecked row, correct the ticks and the figures under them, and Save.',
     'pay.checked':'Checked',
     'pay.tpHeldLabel':'Held back',
     'pay.tpHeld':'{n} row(s) are not Checked yet, so this capacity is NOT being sent to the transplanting salary claim. Press ✓ Check on a row once you have agreed it. (A month already verified on the claim goes on being paid as it was.)',
@@ -5474,11 +5683,24 @@ const I18N = {
     'rec.partPending':'Pending',
     'rec.partPendingSub':'Every ticked schedule row that nobody has approved yet, and the work a worker recorded that is still waiting for a Field Conductor',
     'rec.waiting':'Waiting for approval',
+    'rec.waitingN':'{n} records',
     'rec.waitingTip':'A worker recorded this job and no Field Conductor has approved it yet, so nothing of it has reached the row — no date, no batch, no quantity. Approve it in the Verify Hub and it moves to Approved.',
-    'rec.looseHead':'Recorded on a phone, on no scheduled row',
+    /* `looseHead` is GONE with the block it was a heading for. The sentence
+       is said on the row itself now — `looseTag` in the cell, `looseSub` on
+       its hover — so the fact travels with the work instead of sitting above
+       the plots. `looseOnly` is the group sub-line of a plot the schedule
+       has nothing for this month. */
+    /* THE OFFICE'S OWN WORDS — *"后面小remark not on schedule"*. It read
+       "No scheduled round", which says the same thing in words nobody
+       used; a tag one word off the one somebody asked for is a tag they
+       have to ask about. */
+    'rec.looseTag':'Not on schedule',
+    'rec.looseOnly':'Nothing on the schedule this month',
     'rec.looseSub':'Work that reached the office and matched no round this month — add the round on the schedule, or approve it and check where it lands',
     'rec.nonePending':'Nothing is waiting — every row here has been approved',
     'rec.noneApproved':'Nothing approved yet — it is all still in Pending',
+    'rec.noneChecked':'No checked row matches','rec.noneUnchecked':'No unchecked row matches',
+    'rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
     'rec.partRejected':'Rejected',
     'rec.partRejectedSub':'Records a Field Conductor refused — approve one and it flows back into the approved section',
     'rej.workedBy':'Worked By', 'rej.reportedBy':'Reported By',
@@ -5565,33 +5787,32 @@ const I18N = {
     'pay.work':'Kerja', 'pay.qtyTransplant':'Kuantiti (bibit)',
     'pay.batch':'Batch', 'pay.spPlantedDate':'Tarikh tanam', 'pay.qtyPlanted':'Kuantiti ditanam', 'pay.spKeyed':'Diisi pekerja',
     'pay.spShort':'kurang {n}', 'pay.spOver':'lebih {n}',
-    'pay.spNone':'Tiada penanaman benih di Pre Nursery untuk {m}. Baris diambil dari Seed Planting dalam laporan batch, mengikut tarikhnya.',
-    'pay.spHint':'Setiap baris ialah batch yang ditanam bulan ini, dengan jumlah ditanam dari Seed Planting laporan batch. Pilih pekerja bulan ini di atas, kemudian isi berapa yang ditanam setiap seorang. Semak satu batch untuk menghantarnya ke gaji Pre Nursery, di mana ia diberi harga. Helaian ini membawa KEDUA-DUA kerja Pre Nursery, satu di bawah satu lagi: menanam benih di atas, mengisi tanah ke hyplug di bawahnya, masing-masing dengan angka dan Check sendiri.',
+    'pay.spNone':'Tiada penanaman benih pada {m}.',
     'pay.spNoTable':'Seed Planting belum boleh disimpan: jalankan shared/RUN_ME_seed_planting_workers.sql di Supabase. Baris di bawah dibaca dari laporan batch seperti biasa.',
     'pay.spNoJobCol':'Mengisi Tanah ke Hyplug belum boleh disimpan: jalankan shared/RUN_ME_hyplug_soil.sql di Supabase. Baris di bawah dibaca dari laporan batch seperti biasa, dan Penanaman Benih tidak terjejas.',
     'pay.qtyHoles':'Kuantiti diisi',
     'pay.jobSeed':'Penanaman Benih', 'pay.jobHyplug':'Mengisi Tanah ke Hyplug',
-    'pay.spWorkers':'Pekerja untuk {m}:', 'pay.spNoNames':'Belum ada nama untuk bulan ini. Tambah pekerja yang menanam.',
-    'pay.spNamePh':'Nama pekerja', 'pay.spAdd':'Tambah pekerja', 'pay.spRemove':'Buang',
-    'pay.spPickWorker':'Pilih pekerja…', 'pay.spLastMonth':'Bulan lepas', 'pay.spOtherName':'Lain — taip nama…',
+    'pay.spOffRemove':'Buang untuk bulan ini', 'pay.spOffTip':'Kerja ini tidak dibuat bulan ini: buang bahagiannya. Boleh tambah semula bila-bila masa.',
+    'pay.spOffAdd':'+ Tambah semula', 'pay.spOffNote':'tidak dibuat pada {m}',
+    'pay.spOffHasFigures':'{j} masih ada angka bulan ini. Kosongkan dahulu, kemudian buang bahagian ini.',
+    'pay.spWorkers':'Pekerja untuk {m}:', 'pay.spNoNames':'Belum ada nama untuk bulan ini.',
+    'pay.spNamePh':'Nama pekerja', 'pay.spConfirm':'Sahkan', 'pay.spRemove':'Buang',
+    'pay.spPickWorker':'Pilih pekerja…', 'pay.spPickGroup':'Pilih jawatan…', 'pay.spTickSome':'Tanda sekurang-kurangnya satu nama, kemudian tekan Sahkan.', 'pay.spLastMonth':'Bulan lepas', 'pay.spOtherName':'Lain — taip nama…',
     'pay.spPickBatch':'Pilih batch…', 'pay.spNoLateBatch':'Tiada batch dari dua bulan lepas',
     'pay.spCheck':'Semak', 'pay.spUncheckTip':'Disemak — baris ini dalam gaji Seed Planting. Tekan untuk nyahsemak dan betulkan.',
     'pay.spCheckOff':'Batch {b}: jumlah pekerja {k}, tetapi {q} ditanam.\n\nSemak juga? Ia masuk gaji seperti diisi.',
     'pay.spUncheckQ':'Nyahsemak batch {b}?\n\nIa keluar dari gaji Seed Planting sehingga disemak semula.',
-    'pay.spLocked':'Batch {b} sudah disemak, jadi ia dalam gaji seperti sekarang. Nyahsemak dahulu untuk menukar angka.',
-    'pay.spCopyPrev':'Guna nama bulan lepas ({n})', 'pay.spDup':'{w} sudah ada dalam senarai bulan ini.',
+    'pay.spLocked':'Batch {b} sudah disemak, jadi ia dalam gaji seperti sekarang. Nyahsemak dahulu untuk menukar angka.', 'pay.spDup':'{w} sudah ada dalam senarai bulan ini.',
     'pay.spInUse':'{w} ada angka pada {n} baris. Kosongkan angka itu dahulu, kemudian buang nama.',
     'pay.spRemoveQ':'Buang {w} daripada senarai {m}?',
-    'pay.spBatches':'Batch ditambah sendiri:', 'pay.spNoBatches':'Tiada. Batch yang ditanam terlalu lewat untuk bulannya boleh ditambah di sini.',
-    'pay.spBatchPh':'No. batch', 'pay.spAddBatch':'Tambah batch', 'pay.spPlantedOn':'ditanam {d}',
-    'pay.spMovedOut':'Dipindah keluar bulan ini: {list}',
+    'pay.spBatches':'Batch ditambah sendiri:',
+    'pay.spBatchPh':'No. batch', 'pay.spPlantedOn':'ditanam {d}',
     'pay.spNoSuchBatch':'Batch {b} tiada Seed Planting dalam mana-mana laporan batch.',
     'pay.spBatchHere':'Batch {b} sudah ada dalam {m}.',
     'pay.spMoveQ':'Pindah batch {b} dari {from} ke {m}?\n\nIa keluar dari {from} dan dikira di sini. Angka yang sudah diisi ikut sekali.',
     'pay.spUnmoveQ':'Keluarkan batch {b} dari {m}?\n\nIa kembali ke {back}, bulan ia ditanam. Angka yang sudah diisi ikut sekali.',
     'pay.spNoMoveTable':'Batch belum boleh ditambah sendiri: jalankan shared/RUN_ME_seed_planting_workers.sql di Supabase.',
     'pay.noTransplant':'Tiada kerja pemindahan direkodkan untuk nurseri ini bulan ini.',
-    'pay.transplantHint':'Direkod oleh Field Conductor di FC Portal — plot, kerja, tarikh dan pekerja. Tandakan Disemak selepas anda menyemak satu baris: HANYA baris yang disemak masuk ke tuntutan gaji pemindahan bibit. Nama atau angka salah: tekan Edit pada baris yang belum disemak, betulkan tanda dan angka di bawahnya, dan Simpan.',
     'pay.checked':'Disemak',
     'pay.tpHeldLabel':'Ditahan',
     'pay.tpHeld':'{n} baris belum Disemak, jadi kapasiti ini TIDAK dihantar ke tuntutan gaji pemindahan bibit. Tekan ✓ Check pada baris itu selepas anda setuju. (Bulan yang sudah disahkan pada tuntutan tetap dibayar seperti sebelumnya.)',
@@ -5671,11 +5892,15 @@ const I18N = {
     'rec.partPending':'Belum Lulus',
     'rec.partPendingSub':'Semua baris jadual yang ditanda dan belum diluluskan, serta kerja yang direkod pekerja yang masih menunggu Field Conductor',
     'rec.waiting':'Menunggu kelulusan',
+    'rec.waitingN':'{n} rekod',
     'rec.waitingTip':'Seorang pekerja merekod kerja ini dan belum ada Field Conductor meluluskannya, jadi tiada apa-apa sampai ke baris ini — tiada tarikh, batch atau kuantiti. Luluskan di Verify Hub dan ia berpindah ke Diluluskan.',
-    'rec.looseHead':'Direkod di telefon, tiada baris jadual',
+    'rec.looseTag':'Tiada dalam jadual',
+    'rec.looseOnly':'Tiada dalam jadual bulan ini',
     'rec.looseSub':'Kerja yang sampai ke pejabat tetapi tidak sepadan dengan mana-mana pusingan bulan ini',
     'rec.nonePending':'Tiada yang menunggu — semua baris di sini sudah diluluskan',
     'rec.noneApproved':'Belum ada yang diluluskan — semuanya masih di Belum Lulus',
+    'rec.noneChecked':'Tiada baris disemak','rec.noneUnchecked':'Tiada baris belum disemak',
+    'rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
     'rec.partRejected':'Ditolak',
     'rec.partRejectedSub':'Rekod yang ditolak Field Conductor — luluskan dan ia kembali ke bahagian diluluskan',
     'rej.workedBy':'Dibuat Oleh', 'rej.reportedBy':'Dilapor Oleh',
@@ -6374,6 +6599,8 @@ function renderAll() {
   // Re-render analytics when its sub-view inside Work Record is showing
   const chartView = document.getElementById('recview-chart');
   if (chartView && chartView.classList.contains('active')) renderPerformance();
+  // The night watchman record follows the nursery and the month picked at the top
+  if (typeof renderWatchman === 'function') renderWatchman();
   const payTab = document.getElementById('tab-payroll');
   if (payTab && payTab.classList.contains('active')) renderPayroll();
 }
@@ -7211,6 +7438,37 @@ function fieldRecordIndex(monthLbl) {
   return MJMMaintField.index(fieldRecords, monthLbl, _fieldTracks);
 }
 
+/* WHICH OF A ROUND GROUP'S RECORDS REALLY BELONG TO **THIS** ROW.
+
+   The round key is (job, plot, ROUND) and says nothing about the chemical,
+   which is fine while a round is one row — and the office's own U1 is not:
+   `Round 1: Antracol 50gm + Bond 15mL` and `Round 1: Cyper 60mL + Bond 15mL`
+   are TWO P & D rows of the same plot in the same week, so one field group
+   answers for both of them. The office put their finger on it in a question
+   — *"同一个工种 同一种药水 对吗"* — and the answer was no, the chemical was
+   not being asked at all.
+
+   On an UNCHECKED row that is what it has always done and is left alone:
+   both rows are open, the office is still working the month, and a tick on
+   the wrong one of two rows they are looking at is theirs to move. On a
+   CHECKED row it is not — nobody is looking at it, and a worker walking in
+   off the other round's record moves a settled piece-rate split.
+
+   SO THE CHECKED ROW ASKS, AND IT IS STRICTLY A NARROWING: a record with no
+   chemical on it has nothing to be matched on and keeps the round as its
+   only route (the rule `index` already follows), and a row with no chemical
+   asks nothing. Where both carry one they must agree, on `chemKey` — the
+   round label off the front, then letters and digits — so `Round 1: Antracol
+   50gm` and `Antracol 50gm` are one answer. */
+function _chemMatched(row, list) {
+  const want = _chemKey(row && row.racun);
+  if (!want) return (list || []).slice();
+  return (list || []).filter((f) => {
+    const got = _chemKey(f.chemical);
+    return !got || got === want;
+  });
+}
+
 function applyFieldRecords(nursery, monthLbl) {
   const idx = fieldRecordIndex(monthLbl);
   const plots = NURSERY_PLOTS[nursery] || [];
@@ -7230,15 +7488,32 @@ function applyFieldRecords(nursery, monthLbl) {
   const syncTicks = (rec, group) => {
     const type = _PAYROLL_TYPE_BY_JENIS[rec.jenis];
     if (!type) return;
-    /* A Checked row is settled, and THE FIELD does not reopen it -- which is
-       not the same rule as the screen's, and the two deliberately parted
-       company the day the office asked for the ticks back (see
-       togglePayrollTick). A PERSON may now correct a name on a checked row;
-       a PAGE LOAD may not, because that moves the piece-rate split under a
-       row the office has agreed with nobody acting and nothing saying so.
-       Same shape as "the field fills an empty cell, it never writes over a
-       full one", one row along. */
-    if (_recLocked(rec)) return;
+    /* A CHECKED ROW TAKES A NAME IN AND NEVER LETS ONE GO — *"如果我check了
+       还有工人的工作没被approved FC approved了 所有资料一模一样 除了地图 和
+       员工 就给他进来就对了"*.
+
+       It used to refuse outright, on the reasoning that a PAGE LOAD moving
+       the piece-rate split under a row the office has agreed, with nobody
+       acting and nothing saying so, is the same fault as the field writing
+       over a full cell. THAT IS STILL TRUE OF A REMOVAL, and it is the half
+       that is kept below.
+
+       It was wrong about the ADDITION, and the office found the case: the
+       conductor presses Verify on a second worker's record AFTER the row is
+       checked, and everything on it is the same morning bar the walk and the
+       person. Refused, that worker is credited by NOTHING — his record is
+       verified, it reaches no tick, and his share of the plot is simply
+       gone, with the row still looking complete. Letting him in is what
+       would have happened had the conductor pressed Verify an hour earlier.
+
+       WHAT IT COSTS, and the office has it in front of them: the plot is
+       divided among the people ticked, so a fourth name takes the other
+       three down a share. That is the RIGHT figure — it was overstated while
+       he was missing — but it does move a row the office had settled.
+
+       A row somebody corrected BY HAND is still left alone, checked or not:
+       that is their answer and this is a page load. */
+    const lockedRow = _recLocked(rec);
     const k = payrollKey(nursery, monthLbl, type);
     const store = payrollData[k] || (payrollData[k] = {});
     const cells = store[rec.id] || {};
@@ -7258,6 +7533,22 @@ function applyFieldRecords(nursery, monthLbl) {
       else unmatched.add(n);
     });
 
+    if (lockedRow) {
+      /* ADD ONLY, and that asymmetry is the whole of what is left of the old
+         refusal. A name the group no longer carries STAYS ticked: a settled
+         row must not lose a worker to a record being deleted, unverified
+         again or paired elsewhere — nobody acted, and the office agreed that
+         row with him on it. */
+      const merged = Object.assign({}, cells);
+      let added = 0;
+      Object.keys(next).forEach((col) => {
+        if (!merged[col]) { merged[col] = 'field'; added++; }
+      });
+      if (!added) return;
+      store[rec.id] = merged;
+      touched.add(type);
+      return;
+    }
     // Nothing to say and nothing was said before: leave the row alone.
     if (!Object.keys(next).length && !Object.keys(cells).length) return;
     if (Object.keys(next).length) store[rec.id] = next;
@@ -7283,12 +7574,49 @@ function applyFieldRecords(nursery, monthLbl) {
   });
 
   records.forEach(r => {
-    if (!plots.includes(r.plot) || r.checked) return;
+    if (!plots.includes(r.plot)) return;
     // A month's field records fill that month's rows and no other.
     if (!_recInMonth(r, monthLbl)) return;
     // The slot's week, not the label — see MJMMaintField.srcWeek.
     const week = MJMMaintField.rowWeek(r);
     let key = week ? _fieldKey(r.jenis, r.plot, week) : null;
+
+    /* A CHECKED ROW IS SETTLED, AND EXACTLY TWO THINGS STILL REACH IT: the
+       worker and his walk — *"除了地图 和 员工 就给他进来就对了"*. The
+       office's own sentence and what the addition costs are in syncTicks.
+
+       THREE THINGS DO NOT reach it, and each is a way a settled row would
+       otherwise move under somebody:
+
+         · THE ROUND ROUTE ONLY, never the chemical fallback. That one is
+           guarded by usedKeys and is first come, so a checked row joining
+           the queue would take a group an unchecked row has been taking
+           since the day it was written. A ROUND key cannot steal from
+           anybody — idx[key] is a plain lookup, guarded by nothing — so
+           adding it to usedKeys only stops the group being reported as
+           unpaired, which is now the truth about it.
+         · NO DATE AND NO BATCH. A checked row has both, and the field only
+           ever fills an EMPTY cell, so refusing them changes nothing today.
+           It is written out rather than left to that guard because the
+           office asked for the worker and the map and named nothing else.
+         · NOTHING IS TAKEN AWAY. No group found is not a reason to strip a
+           settled row of its links, its ticks or its track: those belong to
+           the records it was agreed with. */
+    if (r.checked) {
+      const gc = key ? idx[key] : null;
+      if (!gc) return;
+      /* …and the CHEMICAL has to agree as well, which the round key does
+         not ask. See _chemMatched: one round can be two rows. */
+      const mine = _chemMatched(r, gc.list);
+      if (!mine.length) return;
+      const g2 = mine.length === (gc.list || []).length ? gc : _summariseFieldGroup(mine);
+      usedKeys.add(key);
+      r._fieldIds = g2.ids.slice();
+      r._fieldTracks = (g2.tracks || []).slice();
+      syncTicks(r, g2);
+      return;
+    }
+
     let g = key ? idx[key] : null;
     /* The round did not find it. Try the chemical — the office scheduled
        this exact spray on this exact plot, and the only thing the two sides
@@ -7989,6 +8317,13 @@ function fitTableToWrap(wrap) {
   // offsetParent is null on a hidden tab (display:none up the tree) — nothing
   // to measure, and nothing left scaled from the last time it was open.
   if (wrap.offsetParent === null) return;
+  /* Worker Activity is NOT scaled: the office asked for the type at its own
+     size and a sideways scroll instead (transplanting字体放大 可以scroll去旁边).
+     Shrunk, a sheet of twelve workers read at two thirds size, and the
+     height set below left the wrapper's padding short, so a vertical
+     scrollbar stood beside a table that needed none. Its own
+     overflow-x:auto scrolls only when the table is wider than the room. */
+  if (wrap.closest('#tab-payroll')) return;
   const availW = wrap.clientWidth;
   const naturalW = table.scrollWidth;
   if (!availW || !naturalW) return;
@@ -8125,8 +8460,9 @@ function _syncSubNav(prefix, ids, activeKey) {
 
 /* Work Record sub-views: the maintenance list and the performance charts. */
 let _recordView = 'list';
-/* `watchman` and `watering` are ENTRIES ONLY for now: the office asked for
-   the two under Work Records and said what they hold comes later. They are
+/* `watering` is an ENTRY ONLY for now: the office asked for it under Work
+   Records and said what it holds comes later. `watchman` is the Mata Malam
+   report, drawn by watchman_report.js. They are
    in this list so the side bar lights the right one and un-lights the rest
    -- _syncSubNav only touches the ids it is handed, so a view missing from
    here stays lit for ever once pressed. Neither draws or reads anything. */
@@ -8140,6 +8476,7 @@ function switchRecordView(view) {
   if (el) el.classList.add('active');
   if (view === 'chart') renderPerformance();
   else if (view === 'list') renderRecords();
+  else if (view === 'watchman' && typeof renderWatchman === 'function') renderWatchman();
 }
 
 /* Inside the maintenance list: approved work, or what was sent back.
@@ -9267,6 +9604,58 @@ function _dateCell(r) {
        + `${_datesDisplay(ds)}</span>`;
 }
 
+/* THE DASH GOES WHERE THE CHIP SPEAKS — *"符号 - 就不用了"*, over a cell
+   reading `-` above WAITING FOR APPROVAL and a day.
+
+   The dash means the office has keyed no date, and on an ordinary row that
+   is worth saying: an empty cell reads as a column that failed to draw.
+   Under a chip it says nothing the chip does not already say, in a place
+   where it reads as a CONTRADICTION — a dash over a date, with nothing
+   between them to say the two are about different things.
+
+   It is only ever the DASH that goes. A row carrying a day of its own keeps
+   it whatever is underneath (the office's own N20-R: `10 Nov 2026` with a
+   claim for the 21st under it), because those really are two facts and
+   dropping either is the one thing this cell must not do. */
+/* AND THE CHIP IS A PENDING THING ONLY — *"Approved tab 的橙色 完全不需要
+   这个功能"*.
+
+   It was drawn on both tabs, because a row the conductor signed off CAN
+   still carry a second worker's record waiting on it, and the argument was
+   that the Approved tab says the opposite of waiting so such a row has to
+   say so. The office looked for one, could not find one, and then said what
+   the orange had really been for: *"只是我看到我即将check的行有没有工人的
+   记录还没进来"* — a warning, before pressing Check, that somebody's work
+   was still outstanding on that row.
+
+   THE WARNING IS GONE BECAUSE THE FAULT IT WARNED ABOUT IS. A record
+   verified after the row was checked used to reach nothing at all; it is
+   let in now, the worker and his walk, which is the change in
+   applyFieldRecords and the office's own ruling on it. There is nothing
+   left to be warned about before pressing Check, so the orange on that tab
+   is a question sitting on the one list that holds answers.
+
+   WHAT IT COSTS, named rather than buried: a record still waiting on an
+   approved row is now on NO tab of this page. It is not lost and it is in
+   no count here, so no number promises a row nobody can find — it is
+   sitting in the Field Conductor's Verify Hub, which is where it is
+   waiting, and the moment he presses Verify it lands on the row by itself.
+
+   THE SENTENCE HAS ONE CASE LEFT and the office kept it: a PENDING row
+   carrying a day of its own — their own N20-R, `10 Nov 2026` with a claim
+   for the 21st under it. Two dates one above the other with nothing between
+   them is a question, and the sentence is the one thing that answers it. A
+   pending row whose own date is a dash is the day and nothing else, which
+   is every row they were looking at; the hover carries the whole sentence
+   and the worker names either way. */
+function _dateWithChip(r, list) {
+  const cell = _dateCell(r);
+  if (_recSection !== 'pending') return cell;
+  const bare = cell === '-';
+  const chip = _waitingChip(list, { label: !bare });
+  return (chip && bare) ? chip : cell + chip;
+}
+
 const _mvPlotKey    = PlotMovement.plotKey;
 const _mvBatchKey   = PlotMovement.batchKey;
 const _mvBatchList  = PlotMovement.batchList;
@@ -9609,6 +9998,28 @@ const _recApproved = (r) =>
   (Array.isArray(r._fieldIds) && r._fieldIds.length > 0) || !!r.gaia
   || !!r.checked;
 
+/* The Checked filter on the Actions heading: a funnel icon and a small menu,
+   "加这样的icon就可以了 不要drop down". The value lives in #rf-filter-check. */
+function toggleRecChkMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById('rec-chk-menu');
+  if (!m) return;
+  const v = document.getElementById('rf-filter-check').value;
+  m.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+  m.hidden = !m.hidden;
+}
+function setRecChk(v) {
+  const inp = document.getElementById('rf-filter-check');
+  inp.value = v;
+  document.getElementById('rec-chk-menu').hidden = true;
+  document.getElementById('rec-chk-btn').classList.toggle('on', !!v);
+  renderRecords();
+}
+document.addEventListener('click', (e) => {
+  const m = document.getElementById('rec-chk-menu');
+  if (m && !m.hidden && !e.target.closest('#rec-chk-menu')) m.hidden = true;
+});
+
 function renderRecords() {
   const jF   = document.getElementById('rf-filter-jenis').value;
   const pF   = document.getElementById('rf-filter-plot').value;
@@ -9659,8 +10070,15 @@ function renderRecords() {
      Rejected keeps a pane of its own, so this table is HIDDEN while that
      tab is open and what it holds is not on screen; `filtered` is simply
      the least surprising thing to leave in it. */
-  const sectioned = _recSection === 'rejected' ? filtered
-    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved'));
+  /* THE ACTIONS HEADING FILTERS ON CHECKED. "action要可以filter check /
+     uncheck". Applied after the tab split and never to `filtered`, so the
+     tab counts and the plot line still answer for the whole month. A loose
+     submission is never checked, so Checked leaves them off as well. */
+  const cSel = document.getElementById('rf-filter-check');
+  const cF = cSel && _recSection === 'approved' ? cSel.value : '';   // "这个选项只需要在approved tab出现"
+  const sectioned = (_recSection === 'rejected' ? filtered
+    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved')))
+    .filter((r) => !cF || (cF === 'checked') === !!r.checked);
 
   /* THE PLOT LINE COUNTS THE MONTH, NEVER THE TAB.
      "Task : 2/3" is how far through a plot the work is, which is a fact
@@ -9765,15 +10183,30 @@ function renderRecords() {
   }
 
   const tbody = document.getElementById('rec-body');
-  if (!sectioned.length && !waitingLoose.length) {
+  /* PENDING SHOWS NO TRACK, REMARK, AUDIT, NELOS OR REPAIR. The office:
+     "pending部分 图二都不需要". Those five are about work that has been
+     approved and audited, so on a row still waiting they are only dashes.
+     The cells are drawn and hidden (.rc-ph), so the row stays one renderer;
+     every colspan follows the count. */
+  const _pend = _recSection === 'pending';
+  tbody.closest('table').classList.toggle('rec-pending-view', _pend);
+  const recCols = _pend ? 7 : 11;   // Done Repair came off both tabs: "done repair in approved也是removed"
+  /* WHAT WILL ACTUALLY BE DRAWN, never what was collected. The loose rows
+     are PENDING ONLY, so on Approved a month whose every row is unapproved
+     answered this guard with waitingLoose.length and then drew a table with
+     nothing in it and no sentence — an empty screen saying nothing, which
+     is the one thing the three messages below exist to stop. */
+  const drawLoose = _recSection === 'pending' && waitingLoose.length > 0 && cF !== 'checked';
+  if (!sectioned.length && !drawLoose) {
     /* WHICH tab is empty, because the three mean different things and the
        one sentence read as all of them. "Nothing matches" over Approved on
        a month of finished work is the office hunting for a fault; what it
        means is that everything is still waiting. */
-    const why = filtered.length
+    const why = cF ? (cF === 'checked' ? 'rec.noneChecked' : 'rec.noneUnchecked')
+      : filtered.length
       ? (_recSection === 'approved' ? 'rec.noneApproved' : 'rec.nonePending')
       : 'rec.none';
-    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:2.5rem;color:var(--text-faint);">${esc(t(why))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${recCols}" style="text-align:center;padding:2.5rem;color:var(--text-faint);">${esc(t(why))}</td></tr>`;
     _recTabCounts(filtered, waitingLoose);
     return;
   }
@@ -9793,53 +10226,93 @@ function renderRecords() {
     if (!plotGroups[r.plot]) plotGroups[r.plot] = [];
     plotGroups[r.plot].push(r);
   });
-  const sortedPlots = Object.keys(plotGroups).sort(plotOrder);
 
-  let html = '';
-  /* THE LOOSE ROWS GO FIRST, above the plots, when the Pending tab is open. */
-  /* WHAT NO SCHEDULE ROW CLAIMS, at the foot and under its own heading.
-     Never folded in among the plots: these are not rows the office planned,
-     they are work that arrived and found nothing to attach to — the exact
-     thing `_fieldUnpaired` has been counting in silence. The heading is
-     what makes the list honest; the rows are drawn in the same table, so
-     one body and one renderer still serve the whole tab. */
-  /* PENDING ONLY. These are records nobody has approved, so on the Approved
-     tab they would be the one thing that tab promises not to hold. The
-     WAITING CHIP above is deliberately NOT gated the same way: a row the
-     conductor approved off one record can still have a second waiting on
-     it, and a chip hidden there would be a submission invisible on both
-     tabs — which is the silence this whole split exists to end. */
-  if (_recSection === 'pending' && waitingLoose.length) {
-    const byPlot = {};
+  /* ── WHAT NO SCHEDULE ROW CLAIMS SITS UNDER ITS OWN PLOT ─────────────────
+     It was a block of its own ABOVE the plots, on the argument that these
+     are not rows the office planned and folding them in among the plots
+     would read as planned work. The office looked at two U7 records sitting
+     up there and overruled it: *"放下去楼下 就是U7 interrow 14.11就放去U7
+     那边"*.
+
+     THEY ARE RIGHT ABOUT HOW THE LIST IS READ. Somebody going through this
+     month works down it PLOT BY PLOT, and a block at the top is a second
+     place to look for U7 — so U7's own work was in two parts of one screen
+     and the part up there was the part nobody was looking for.
+
+     WHAT THE BLOCK WAS REALLY FOR IS KEPT, and it is the row that carries
+     it now rather than a heading: the row is tinted, and it wears its own
+     tag saying no scheduled round claims it, with the sentence that used to
+     be the block's subtitle on the tag's hover. A record that reached the
+     office and attached to nothing is still the one thing this list must
+     not swallow; what changed is that it is said beside the work instead of
+     above it.
+
+     A PLOT THE SCHEDULE HAS NOTHING FOR THIS MONTH still gets its group,
+     or the record would be on no screen at all — which is the whole fault
+     the block was raised for. Its sub-line says so rather than reading
+     "Task : 0/0", which is a count of nothing dressed as progress. */
+  const looseByPlot = {};
+  if (drawLoose) {
     waitingLoose.forEach((f) => {
-      (byPlot[f.plot_name || '—'] = byPlot[f.plot_name || '—'] || []).push(f);
-    });
-    html += `<tr class="plot-group-row"><td colspan="12" class="rec-group-cell">
-      <span class="rec-group-plot">${esc(t('rec.looseHead'))}</span>
-      <span class="rec-group-sub">${esc(t('rec.looseSub'))}</span></td></tr>`;
-    Object.keys(byPlot).sort(plotOrder).forEach((plot) => {
-      byPlot[plot].slice()
-        .sort((a, b) => String(a.work_date || '').localeCompare(String(b.work_date || ''))
-                     || (a.id || 0) - (b.id || 0))
-        .forEach((f) => {
-          const jenis = _rejJenis(f);
-          html += `<tr class="rec-row-loose">
-            <td class="rc-date">${esc(_tarikhDisplay(f.work_date))}</td>
-            <td class="rc-jenis">${esc(jenisLabel(jenis) || '—')}</td>
-            <td class="rc-chem"><span class="pill ${pillCls(jenis)}">${esc(f.chemical || '—')}</span></td>
-            <td class="rc-plot">${esc(f.plot_name || '—')}</td>
-            <td class="rc-batch">${esc(f.batch_name || '—')}</td>
-            <td class="rc-qty">${f.qty == null || f.qty === '' ? '—' : numMY(Number(f.qty))}</td>
-            <td class="rc-track">—</td>
-            <td class="rc-remark">${esc(_rejWorkedBy(f) || '—')}</td>
-            <td class="rc-c" colspan="4">
-              <span class="rec-waiting" title="${esc(t('rec.waitingTip'))}">${esc(t('rec.waiting'))}</span>
-            </td>
-          </tr>`;
-        });
+      const p = f.plot_name || '—';
+      (looseByPlot[p] = looseByPlot[p] || []).push(f);
     });
   }
+  const sortedPlots = Object.keys(plotGroups)
+    .concat(Object.keys(looseByPlot).filter((p) => !plotGroups[p]))
+    .sort(plotOrder);
 
+  /* ONE LOOSE RECORD, drawn where its plot is. PENDING ONLY — nobody has
+     approved these, so on the Approved tab they would be the one thing that
+     tab promises not to hold. (The WAITING CHIP on a planned row is
+     deliberately NOT gated the same way: a row the conductor approved off
+     one record can still have a second waiting on it, and a chip hidden
+     there would be a submission invisible on both tabs.) */
+  /* A LOOSE ROW IS DRAGGED ONTO THE ROUND IT BELONGS TO — the office's own
+     gesture (*"我要可以drag … drag的话 代表它就是on schedule 是同一个工"*).
+     It is made draggable only where there IS somewhere for it to go, so a
+     drag that could never land is one the screen does not offer; where
+     there is nowhere, the tag's own hover says that rather than leaving
+     somebody tugging at a row. `recPinRefusal` is the rule in both
+     directions. */
+  /* AND THE SENTENCE IS GONE FROM THE LOOSE ROW TOO, which is the same rule
+     the chip follows one column along: a loose row is drawn on the PENDING
+     tab and nowhere else (see `drawLoose`), so the tab already says it is
+     waiting. What the tab does NOT say is that the schedule has no round
+     for this work, so the slate tag stays, and its hover carries the whole
+     of it.
+
+     THE NOTE IS HERE AND NOT IN THE MARKUP, because the markup below is a
+     template literal and one backtick inside a comment there ENDS it — the
+     page then dies with `Unexpected identifier` and nothing on screen says
+     why. This file already has a heading about that, and it happened again
+     writing this very note. */
+  const mayPin = mayMaintAct('approve', 'view');
+  const looseRowHtml = (f) => {
+    const jenis = _rejJenis(f);
+    const targets = mayPin ? recPinTargets(f) : [];
+    const drag = targets.length
+      ? ` draggable="true" ondragstart="recDragStart(event,${f.id})" ondragend="recDragEnd(event)"`
+      : '';
+    const tagTip = targets.length
+      ? t('rec.looseSub') + ' — drag this row onto the round it belongs to'
+      : t('rec.looseSub');
+    return `<tr class="rec-row-loose${targets.length ? ' rec-row-drag' : ''}"${drag}>
+      <td class="rc-date">${esc(_tarikhDisplay(f.work_date))}</td>
+      <td class="rc-jenis">${esc(jenisLabel(jenis) || '—')}</td>
+      <td class="rc-chem"><span class="pill ${pillCls(jenis)}">${esc(f.chemical || '—')}</span></td>
+      <td class="rc-plot">${esc(f.plot_name || '—')}</td>
+      <td class="rc-batch">${esc(f.batch_name || '—')}</td>
+      <td class="rc-qty">${f.qty == null || f.qty === '' ? '—' : numMY(Number(f.qty))}</td>
+      <td class="rc-track rc-ph">—</td>
+      <td class="rc-remark rc-ph">${esc(_rejWorkedBy(f) || '—')}</td>
+      <td class="rc-c" colspan="${_pend ? 1 : 3}">
+        <span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span>
+      </td>
+    </tr>`;
+  };
+
+  let html = '';
   sortedPlots.forEach(plot => {
     /* Inside a plot: the four jobs in the order the rest of the page already
        puts them, and inside each job the days in the order they happened.
@@ -9849,31 +10322,57 @@ function renderRecords() {
        ticked later) landed at the bottom and broke the grouping. Sorting it
        here rather than reordering `records` keeps the saved list alone: this
        is how the office reads a plot, not what the plot is. */
-    const recs = plotGroups[plot].slice().sort(_recRowOrder);
+    /* SORTED TOGETHER, by the same rule, so a loose record lands on the day
+       and the job it belongs to rather than at the end of the plot. It is
+       given the four fields `_recRowOrder` reads and nothing else — a shim
+       and not a record, because every cell of the row it draws comes off the
+       submission itself. */
+    const recs = (plotGroups[plot] || []).slice()
+      .concat((looseByPlot[plot] || []).map((f) => ({
+        _loose: f,
+        jenis: _rejJenis(f),
+        tarikh: f.work_date || '',
+        racun: f.chemical || '',
+        id: f.id || 0,
+      })))
+      .sort(_recRowOrder);
+    /* A PLOT WITH NOTHING ON THE SCHEDULE SAYS SO, rather than "Task : 0/0".
+       Nought of nought is not progress, and on a plot that is here only
+       because a worker recorded something it reads as work that went
+       missing. */
+    const sub = plotAll[plot]
+      ? `Task : ${plotDone[plot] || 0}/${plotAll[plot] || 0}`
+      : t('rec.looseOnly');
     html += `<tr class="plot-group-row">
-      <td colspan="12" class="rec-group-cell">
+      <td colspan="${recCols}" class="rec-group-cell">
         <span class="rec-group-plot">Plot ${plot}</span>
-        <span class="rec-group-sub">Task : ${plotDone[plot] || 0}/${plotAll[plot] || 0}</span>
+        <span class="rec-group-sub">${esc(sub)}</span>
       </td>
     </tr>`;
     recs.forEach(r => {
+      if (r._loose) { html += looseRowHtml(r._loose); return; }
       /* Settled rows carry a tint. The badge alone is at the far right of a
          wide table, so scanning down the middle of the sheet — the dates, the
          quantities — gave no clue which rows were agreed and which were still
          moving. The tint is very light on purpose: it marks the row without
          fighting the figures on it. */
-      html += `<tr${r.checked ? ' class="rec-row-checked"' : ''}>
-        <td class="rc-date">${_dateCell(r)}${_waitingChip(waitingOn[r.id])}</td>
+      /* EVERY scheduled row is a drop target in the markup; which of them
+         may actually take the record is decided at the drag, by the one
+         rule, and only those light up. Written here rather than filtered
+         here because the answer depends on which record is in the hand. */
+      html += `<tr${r.checked ? ' class="rec-row-checked"' : ''} data-rec-id="${r.id}"`
+        + ` ondragover="recDragOver(event,${r.id})" ondragleave="recDragLeave(event)"`
+        + ` ondrop="recDrop(event,${r.id})">
+        <td class="rc-date">${_dateWithChip(r, waitingOn[r.id])}</td>
         <td class="rc-jenis">${jenisLabel(r.jenis)}</td>
         <td class="rc-chem"><span class="pill ${pillCls(r.jenis)}">${r.racun||'—'}</span></td>
         <td class="rc-plot">${r.plot}</td>
         <td class="rc-batch">${_batchCell(r)}</td>
         <td class="rc-qty">${_qtyCell(r)}</td>
-        <td class="rc-track">${_trackCell(r)}</td>
-        <td class="rc-remark">${r.remark||'—'}</td>
-        <td class="rc-c">${_auditCell(r)}</td>
-        <td class="rc-c">${_nelosCell(r)}</td>
-        <td class="rc-c">${_flagCell(r, 'repaired', !!(r.nelos || _nelosCaseOf(r)), t('rec.repairedNa'))}</td>
+        <td class="rc-track rc-ph">${_trackCell(r)}</td>
+        <td class="rc-remark rc-ph">${r.remark||'—'}</td>
+        <td class="rc-c rc-ph">${_auditCell(r)}</td>
+        <td class="rc-c rc-ph">${_nelosCell(r)}</td>
         <td class="rc-act">
           ${r.checked
             /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
@@ -9932,16 +10431,79 @@ function _recTabCounts(filtered, loose) {
    — so this cell is otherwise a dash, and the one thing it can usefully
    say is that a worker claims the 12th. Several waiting records read as
    the earliest and a +n, and every name is in the tooltip. */
-function _waitingChip(list) {
+function _waitingChip(list, opts) {
   if (!Array.isArray(list) || !list.length) return '';
   const who = [...new Set(list.map(_rejWorkedBy).filter(Boolean))];
   const day = list.map((f) => f.work_date).filter(Boolean).sort()[0];
-  const short = (day ? _tarikhDisplay(day) : t('rec.waiting'))
-    + (list.length > 1 ? ' +' + (list.length - 1) : '');
+  /* `label` defaults ON, because a caller that has not thought about it is
+     better served by the sentence than by a bare amber date. `_dateWithChip`
+     is the one place that decides to leave it off, and says why — and a
+     record carrying NO work day overrules it, because the day is the whole
+     of what is left and a chip with nothing in it is no chip at all. */
+  const withLabel = !opts || opts.label !== false || !day;
+  /* IT SAYS IT IN WORDS, and the hourglass that was here is the reason it
+     has to. It was a pill reading `21 Nov 2...`, which trimmed away the one
+     thing the cell was there to say; the pill came off and a `⏳` went in
+     its place, on the argument that a row can carry a day of its own AND a
+     submission claiming another, and that one glyph tells them apart in the
+     width of a space. The office read `⏳ 25 Nov 2026 +1` on U12 and asked
+     *"我不知道这是什么意思"*.
+
+     THEY HAD BEEN TOLD, IN CHAT, AND THAT IS THE PART TO LEARN FROM: a
+     glyph means nothing to somebody who has not been told, and a sentence
+     said in a message is said once to one person on one day. This file
+     already has the rule, two screens along — *a screen that can answer a
+     question and instead prints an abstraction is the screen that made
+     somebody ask it*. There were THREE abstractions in that cell: the
+     hourglass, the `+1`, and a bare date standing under a dash with
+     nothing saying whose day it was.
+
+     So the sentence is IN the cell, on every chip, and the count is in
+     words. It is the same sentence on twenty rows and that is the point —
+     this is the Pending tab, where every chip means the same thing, and
+     the office has now asked what it means twice. The hover keeps the
+     worker names, which are the one thing there is no room for. */
   const full = [t('rec.waiting'), day ? _tarikhDisplay(day) : '', who.join(', ')]
     .filter(Boolean).join(' · ');
+  /* THE WAY BACK OFF A ROUND, offered only on a record whose round is not
+     the one its own work day falls in — which is every record the drag put
+     here, and no record that matched by itself, since for those the two
+     numbers are the same and the button would change nothing. A button that
+     does nothing is how a screen teaches people its buttons do nothing.
+
+     It is NOT offered only on what this page filed, because nothing records
+     that: a phone sends the round the worker was ticking, which can
+     legitimately differ from his walking day. So the confirm names BOTH
+     numbers and lets the office judge rather than claiming to undo
+     something it cannot know it did. */
+  const off = list.filter(_recOffItsOwnWeek);
+  const x = (mayMaintAct('approve', 'view') ? off : []).map((f) =>
+    `<button type="button" class="rec-unpin" title="Take this record off this round"`
+    + ` aria-label="Take this record off this round"`
+    + ` onclick="recUnpinRecord(${f.id})">&times;</button>`).join('');
+  /* ONE FACT TO A LINE, and the day is the one that must never break.
+     The column is the narrowest on the row and the sentence is the
+     longest thing on the page, so the two cannot share a line at any
+     width this table can afford; stacked, each line is whole and the
+     sentence wrapping over two reads perfectly well, where a date broken
+     across two does not. */
   return ` <span class="rec-waiting" title="${esc(full + ' — ' + t('rec.waitingTip'))}">`
-       + `${esc(short)}</span>`;
+       + (withLabel ? `<span class="rw-lab">${esc(t('rec.waiting'))}</span>` : '')
+       /* WITH NO LABEL THE DAY IS THE WHOLE CHIP, so it must still say it
+          is a claim and not the row's own date. The amber is what says so,
+          and on a row with a date of its own the label is drawn — which is
+          exactly the case the colour alone could not carry. */
+       + (day ? `<span class="rw-day">${esc(_tarikhDisplay(day))}</span>` : '')
+       + (list.length > 1
+           ? `<span class="rw-n">${esc(t('rec.waitingN', { n: list.length }))}</span>` : '')
+       + `</span>${x}`;
+}
+
+/* The round on the record is not the week its own work date falls in. */
+function _recOffItsOwnWeek(f) {
+  if (!f || !f.week_no || !f.work_date || typeof MJMMaintField === 'undefined') return false;
+  const own = MJMMaintField.weekOfDate(f.work_date);
+  return !!own && Number(f.week_no) !== Number(own);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -10134,7 +10696,23 @@ function _submissionScheduleRow(f) {
   const month = f.schedule_month || MJMMaintField.isoMonthLabel(f.work_date);
   if (!month) return null;
   const pk   = MJMMaintField.plotKey;
-  const pool = records.filter((r) => pk(r.plot) === pk(f.plot_name));
+  /* THE RECORD'S OWN MONTH, AND THAT IS NOT A TIDY-UP — it is the whole of
+     why a record the office could see was perfectly placeable read as off
+     the schedule, and why dragging it did NOTHING.
+
+     `fieldKey` is (job, plot, ROUND) and carries no month, and the schedule
+     draws the same rounds every month — so N2 P & D Round 3 exists in
+     November, in October and in September alike. Pairing one record
+     against every month's rows therefore found THREE rows, and
+     `ids.length !== 1` is read as *more than one row matches, refuse to
+     answer*, which draws the record as NOT ON SCHEDULE.
+
+     And then the drag could not fix it: the record is week 3, the row it
+     is dropped on is Round 3, so the write set the round it already
+     carried, the re-read found the same three rows, and the office pressed
+     OK over a screen that did not move. */
+  const pool = records.filter((r) => pk(r.plot) === pk(f.plot_name)
+                                  && _recInMonth(r, month));
   if (!pool.length) return null;
   const idx  = MJMMaintField.index([f], month);
   // skipChecked:false on purpose — a CHECKED row is one the office has
@@ -10143,6 +10721,422 @@ function _submissionScheduleRow(f) {
   const ids = Object.keys(pairs);
   if (ids.length !== 1) return null;
   return pool.find((r) => String(r.id) === ids[0]) || null;
+}
+
+/* ── THE OFFICE SAYS WHICH ROUND A RECORD IS FOR ──────────────────────────
+   *"在这里我要可以drag 例如我把这个21 Nov 2026 可以drag去他的下一个上面
+   drag的话 代表它就是on schedule 是同一个工"*.
+
+   A record comes to rest in its plot wearing NOT ON SCHEDULE because the
+   pairing could not place it: the rule keys on (job, plot, ROUND), and the
+   round a record carries is the week its day falls in. A worker who ticked
+   round 2 and walked the plot on the 21st sends week 3, the office
+   scheduled round 2, and the two never meet — the work is real, the row is
+   real, and nothing joins them.
+
+   SO THE DRAG WRITES THE ROUND, AND NOTHING ELSE. `week_no` is the one
+   field that says which round, the phone only ever DERIVED it from the work
+   date, and this page already corrects it on exactly that reasoning — the
+   sent-back edit modal rewrites it whenever the office moves a date,
+   because *"a record dated the 3rd of September cannot belong to the August
+   sheet"*. What the worker actually reported — the day, the plot, the job,
+   the batches, who did it — is untouched.
+
+   ONE FACT IN ONE PLACE, which is why this is a write and not a mark on the
+   office's own row. The pairing is read by this screen, by
+   `applyFieldRecords` (which has its own copy of the loop) and by the
+   salary claim in the other repository, all keyed on the week. A pin stored
+   beside the schedule would have to be taught to all three, and a rule
+   living in one of them is a rule the other two do not obey — which on this
+   one would be a crew paid for a round nothing credits them with.
+
+   IT IS REVERSIBLE BY THE SAME GESTURE. Dragging the row out again puts the
+   week back to the day's own (`weekOfDate`), which is what the phone sends
+   unless the worker ticked one round and walked in another — so the undo is
+   honest about the ordinary case and says so in the confirm.
+
+   REFUSED RATHER THAN GUESSED, and `recPinRefusal` is the one rule: the
+   same plot and the same job (*"是同一个工"*), a row nobody has Checked, a
+   row that carries a round at all, and a round no OTHER row of that plot
+   and job shares — two rows on one round is the ambiguity the pairing
+   already refuses to answer, and a drag that wrote it would leave the
+   record looking filed and still loose. */
+let _recDragId = null;
+
+function _pendingById(id) {
+  return (pendingFieldRecords || []).find((x) => String(x.id) === String(id)) || null;
+}
+
+/* WHY THIS RECORD CANNOT GO ON THIS ROW, in words, or '' if it can.
+   ONE rule, asked three times: to decide which rows light up while the row
+   is being dragged, at the drop, and again at the write — a row drawn
+   before the month moved is still on the screen. */
+function recPinRefusal(f, row) {
+  if (!f || !row) return 'That row could not be read.';
+  const pk = MJMMaintField.plotKey;
+  if (pk(f.plot_name) !== pk(row.plot)) {
+    return `This is ${f.plot_name} work and that row is Plot ${row.plot}.\n\n`
+         + 'A record moved onto another plot is that plot\'s capacity paid for '
+         + 'work nobody did there.';
+  }
+  if (_rejJenis(f) !== row.jenis) {
+    return `This is ${jenisLabel(_rejJenis(f)) || _rejJenis(f)} and that row is `
+         + `${jenisLabel(row.jenis) || row.jenis}.\n\n`
+         + 'Only the same job on the same plot — the office asked for it in '
+         + 'those words.';
+  }
+  if (row.checked) {
+    return 'That row is Checked, so it is settled and the payroll claim is '
+         + 'paying on it.\n\nPress Uncheck on it first if the round really is '
+         + 'this work.';
+  }
+  const w = MJMMaintField.rowWeek(row);
+  if (!w) return 'That row carries no round, so there is nothing to file this under.';
+  const m = getMonth();
+  const clash = (records || []).filter((r) => r.id !== row.id && _recInMonth(r, m)
+    && pk(r.plot) === pk(row.plot) && r.jenis === row.jenis
+    && MJMMaintField.rowWeek(r) === w);
+  if (clash.length) {
+    return `Plot ${row.plot} has more than one ${jenisLabel(row.jenis) || row.jenis} `
+         + `row on round ${w} this month.\n\nThe pairing cannot tell which of them `
+         + 'a record belongs to, so this would leave the record looking filed and '
+         + 'still unmatched.';
+  }
+  return '';
+}
+
+/* The rows this record may be dropped on, right now. */
+function recPinTargets(f) {
+  if (!f || typeof MJMMaintField === 'undefined') return [];
+  const m = getMonth();
+  return (records || []).filter((r) => _recInMonth(r, m) && !recPinRefusal(f, r));
+}
+
+function recDragStart(ev, id) {
+  _recDragId = String(id);
+  const f = _pendingById(id);
+  try { ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', String(id)); } catch (_) {}
+  const ok = new Set(recPinTargets(f).map((r) => String(r.id)));
+  document.querySelectorAll('#rec-body tr[data-rec-id]').forEach((tr) => {
+    if (ok.has(tr.getAttribute('data-rec-id'))) tr.classList.add('rec-drop-ok');
+  });
+}
+
+function recDragEnd() {
+  _recDragId = null;
+  document.querySelectorAll('#rec-body tr.rec-drop-ok, #rec-body tr.rec-drop-over')
+    .forEach((tr) => tr.classList.remove('rec-drop-ok', 'rec-drop-over'));
+}
+
+function recDragOver(ev, rowId) {
+  if (!_recDragId) return;
+  const tr = ev.currentTarget;
+  if (!tr.classList.contains('rec-drop-ok')) return;
+  ev.preventDefault();
+  tr.classList.add('rec-drop-over');
+}
+
+function recDragLeave(ev) { ev.currentTarget.classList.remove('rec-drop-over'); }
+
+async function recDrop(ev, rowId) {
+  ev.preventDefault();
+  const id = _recDragId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
+  recDragEnd();
+  if (!id) return;
+  const f = _pendingById(id);
+  const row = (records || []).find((r) => String(r.id) === String(rowId));
+  await recPinRecord(f, row);
+}
+
+/* THE WRITE. The permission is asked here as well as at the drag, because a
+   row drawn before somebody's access changed is still sitting on the
+   screen. */
+async function recPinRecord(f, row) {
+  if (!f || !row) return;
+  if (!mayMaintAct('approve', 'view')) {
+    alert('You are not allowed to file a submitted record against a round.\n\n'
+        + 'Ask an admin to tick "Approve a submitted work record" on Module Assess Control.');
+    return;
+  }
+  const why = recPinRefusal(f, row);
+  if (why) { alert('That record cannot go on that row.\n\n' + why); return; }
+  if (!_supabase) { alert('Not connected to the database.'); return; }
+  openRecMerge(f, row);
+}
+
+/* ── THE DROP IS A MERGE, AND A DISAGREEMENT IS ASKED ─────────────────────
+   *"每一次merge 你要看有什么部分不一样 有的就跟着有的 例如下面的没有工人
+   上的有工人那就跟着上的 上的有日期下的没有 就跟有日期的 但是chemical部分
+   会不一样 如果不一样 你要让我选哪一个是对的 还是两个都不对 我可以manual
+   改"*.
+
+   THE TWO ROWS BECOME ONE, and the one that stays is the SCHEDULE ROW —
+   that is the row the office checks, the row the claim pays, and the row
+   that carries the round. The record becomes its waiting submission, which
+   is what writing `week_no` does.
+
+   THREE STATES PER FIELD, and the office named all three:
+
+     ONE SIDE HAS IT      the other is empty, so there is nothing to decide
+                          and nothing is asked. *有的就跟着有的.*
+     THEY AGREE           nothing to decide either.
+     THEY DIFFER          the dialog asks, and offers a third answer —
+                          neither, key it — because *两个都不对* is a real
+                          outcome and a dialog with two wrong options is a
+                          dialog somebody has to cancel out of.
+
+   TWO FIELDS ARE DELIBERATELY NOT MERGED, AND THE WORKER IS ONE OF THEM —
+   which the dialog has to SAY, in a row of its own, because the worker is
+   the office's own first example (*下面的没有工人 上的有工人*) and a dialog
+   silent about the field somebody named reads as the dialog ignoring them:
+
+     THE CREW. A tick is MONEY, and it is written when the Field Conductor
+     APPROVES the record (`syncTicks`), not when the office files it
+     against a round. Copying a name here would either credit somebody for
+     work nobody has signed off, or — written as a remark — put a sentence
+     on the row that LOOKS like a credit and pays nobody. So it is shown
+     with the day it lands on the sheet, and it is not asked about.
+
+     THE QUANTITY. The office settled this one themselves — *"link的
+     capacity完全不要管手机送进来的，我要link这个summary report"* — and the
+     reason stands: the phone sends the balance of the batches ticked, as
+     at the day it was SAVED, counting neither culling, which is not the
+     figure the claim is reconciled against. The row keeps the link.
+
+   THE CHEMICAL IS COMPARED ON `chemKey`, which is what the pairing itself
+   uses: the office writes *Round 3: Antracol 50gm + Bond 15mL* and the
+   worker writes *Antracol 50gm + Bond 15mL*, and those are the same
+   chemical under a round label. Asking about that would be a question with
+   one answer, every time. Two genuinely different chemicals is a question,
+   and it is asked.
+
+   AND THE ROUND LABEL SURVIVES THE ANSWER. A row with no `_src` — one
+   somebody keyed by hand — takes its WEEK off the "Round N:" on the front
+   of its chemical (`rowWeek` falls back to `recRound`), so writing a bare
+   chemical over it would silently move the row to another round. The
+   prefix is put back. */
+let _recMerge = null;
+
+const REC_MERGE_FIELDS = [
+  /* ISO, which is what `applyFieldRecords` writes into this cell, so a day
+     taken off the record at the merge is stored exactly as the field sync
+     would have stored it. */
+  { key: 'tarikh', label: 'Date', kind: 'date',
+    rec: (f) => String(f.work_date || '').slice(0, 10),
+    row: (r) => (r.tarikh && r.tarikh !== '-') ? String(r.tarikh) : '',
+    show: (v) => (v ? _tarikhDisplay(v) : ''),
+    /* COMPARED AS DAYS. The office keys 21/11/2026 and the record carries
+       2026-11-21; on a string compare those are a disagreement and the
+       dialog would ask a question with one answer. */
+    agree: (a, b) => {
+      const x = _mvParseDate(a), y = _mvParseDate(b);
+      return (x != null && y != null) ? x === y : a === b;
+    } },
+  { key: 'racun', label: 'Chemical', kind: 'text',
+    rec: (f) => String(f.chemical || '').trim(),
+    row: (r) => String(r.racun || '').trim(),
+    agree: (a, b) => MJMMaintField.chemKey(a) === MJMMaintField.chemKey(b) },
+  { key: 'batch', label: 'Batch', kind: 'text',
+    rec: (f) => String(f.batch_name || '').trim(),
+    row: (r) => String(r.batch || '').trim(),
+    /* The set rule every batch comparison here uses, so "255, 271" and
+       "271,255" are one answer and a stray space asks nothing. */
+    agree: (a, b) => {
+      const bl = (typeof PlotMovement !== 'undefined' && PlotMovement.batchList)
+        ? PlotMovement.batchList : (v) => String(v || '').split(/[^0-9A-Za-z]+/).filter(Boolean);
+      const k = (v) => [...new Set(bl(v))].sort().join('|');
+      return k(a) === k(b);
+    } },
+  { key: 'remark', label: 'Remark', kind: 'text',
+    rec: (f) => String(f.remark || '').trim(),
+    row: (r) => String(r.remark || '').trim() },
+  /* SHOWN AND NEVER MERGED — see the note above. It is last because it is
+     the one row nobody has to do anything about. */
+  { key: 'worker', label: 'Worker', kind: 'locked',
+    rec: (f) => _rejWorkedBy(f),
+    row: () => '',
+    note: 'credited when the Field Conductor approves the record' },
+];
+
+/* WHAT THE MERGE WOULD DO, field by field. Pure, so the test drives the
+   real rule rather than reading the dialog back. */
+function recMergeRows(f, row) {
+  return REC_MERGE_FIELDS.map((d) => {
+    const a = d.rec(f) || '', b = d.row(row) || '';
+    let state;
+    if (d.kind === 'locked') state = a ? 'locked' : 'empty';
+    else if (!a && !b) state = 'empty';
+    else if (!b) state = 'rec';                       // only the record has it
+    else if (!a) state = 'row';                       // only the row has it
+    else if (d.agree ? d.agree(a, b) : a === b) state = 'same';
+    else state = 'differ';
+    return { key: d.key, label: d.label, kind: d.kind, rec: a, row: b, state,
+             note: d.note || '', show: d.show || ((v) => v) };
+  });
+}
+
+function openRecMerge(f, row) {
+  const fields = recMergeRows(f, row);
+  _recMerge = { f, row, fields, pick: {}, typed: {} };
+  fields.forEach((x) => { if (x.state === 'differ') _recMerge.pick[x.key] = 'rec'; });
+  const el = (id) => document.getElementById(id);
+  el('rec-merge-title').textContent = 'Merge into ' + _scheduleRowLabel(row);
+  el('rec-merge-sub').textContent =
+    `${jenisLabel(_rejJenis(f)) || _rejJenis(f)} · Plot ${f.plot_name}`
+    + `${f.work_date ? ' · ' + _tarikhDisplay(f.work_date) : ''}`
+    + `${_rejWorkedBy(f) ? ' · ' + _rejWorkedBy(f) : ''}`;
+  el('rec-merge-list').innerHTML = fields.map(_recMergeFieldHtml).join('');
+  el('rec-merge-modal').classList.add('open');
+}
+function closeRecMerge() {
+  _recMerge = null;
+  document.getElementById('rec-merge-modal').classList.remove('open');
+}
+
+function _recMergeFieldHtml(x) {
+  const v = (s) => esc(x.show(s)) || '<span class="rm-none">empty</span>';
+  if (x.state === 'empty') return '';
+  if (x.state === 'same') {
+    return `<div class="rm-row rm-agree" data-f="${esc(x.key)}">
+      <div class="rm-lab">${esc(x.label)}</div>
+      <div class="rm-val">${v(x.row)}<span class="rm-tag">both agree</span></div></div>`;
+  }
+  if (x.state === 'locked') {
+    return `<div class="rm-row rm-locked" data-f="${esc(x.key)}">
+      <div class="rm-lab">${esc(x.label)}</div>
+      <div class="rm-val">${v(x.rec)}<span class="rm-tag">${esc(x.note)}</span></div></div>`;
+  }
+  if (x.state === 'rec' || x.state === 'row') {
+    const from = x.state === 'rec' ? 'from the record' : 'already on the row';
+    return `<div class="rm-row rm-taken" data-f="${esc(x.key)}">
+      <div class="rm-lab">${esc(x.label)}</div>
+      <div class="rm-val">${v(x.state === 'rec' ? x.rec : x.row)}<span class="rm-tag">${from}</span></div></div>`;
+  }
+  const opt = (which, val, note) =>
+    `<label class="rm-opt"><input type="radio" name="rm-${esc(x.key)}" value="${which}"
+       ${which === 'rec' ? 'checked' : ''} onchange="recMergePick('${esc(x.key)}','${which}')">
+     <span>${v(val)}<span class="rm-tag">${note}</span></span></label>`;
+  return `<div class="rm-row rm-differ" data-f="${esc(x.key)}">
+    <div class="rm-lab">${esc(x.label)}<span class="rm-q">which is right?</span></div>
+    <div class="rm-opts">
+      ${opt('rec', x.rec, 'the record')}
+      ${opt('row', x.row, 'the row')}
+      <label class="rm-opt"><input type="radio" name="rm-${esc(x.key)}" value="own"
+         onchange="recMergePick('${esc(x.key)}','own')">
+        <span>Neither — key it</span></label>
+      <input class="rm-own" id="rm-own-${esc(x.key)}" type="${x.kind === 'date' ? 'date' : 'text'}"
+        placeholder="${esc(x.label)}" disabled oninput="recMergeTyped('${esc(x.key)}',this.value)">
+    </div></div>`;
+}
+
+function recMergePick(key, which) {
+  if (!_recMerge) return;
+  _recMerge.pick[key] = which;
+  const box = document.getElementById('rm-own-' + key);
+  if (box) { box.disabled = which !== 'own'; if (which === 'own') box.focus(); }
+}
+function recMergeTyped(key, v) { if (_recMerge) _recMerge.typed[key] = v; }
+
+/* What each field ends up as, off the picks. A field nobody had to decide
+   answers with whichever side has it — *有的就跟着有的* — and a field the
+   office keyed answers with what they keyed. */
+function recMergeResult() {
+  const m = _recMerge;
+  if (!m) return {};
+  const out = {};
+  m.fields.forEach((x) => {
+    /* A LOCKED FIELD IS WRITTEN BY NOBODY HERE. Left to fall through it
+       would land in the `differ` branch and be written as an ordinary
+       value — the crew as a remark, which is the one shape this must not
+       have. */
+    if (x.state === 'empty' || x.state === 'locked') return;
+    if (x.state === 'rec') out[x.key] = { value: x.rec, byHand: false };
+    else if (x.state === 'row' || x.state === 'same') out[x.key] = { value: x.row, byHand: false };
+    else {
+      const p = m.pick[x.key] || 'rec';
+      if (p === 'own') out[x.key] = { value: String(m.typed[x.key] || '').trim(), byHand: true };
+      else out[x.key] = { value: p === 'rec' ? x.rec : x.row, byHand: false };
+    }
+  });
+  return out;
+}
+
+async function recMergeApply() {
+  const m = _recMerge;
+  if (!m) return;
+  const { f, row } = m;
+  /* ASKED AGAIN, because the dialog has been on screen while somebody may
+     have checked the row or changed what this login may do. */
+  if (!mayMaintAct('approve', 'view')) { closeRecMerge(); return; }
+  const why = recPinRefusal(f, row);
+  if (why) { alert('That record cannot go on that row.\n\n' + why); closeRecMerge(); return; }
+  if (!_supabase) { alert('Not connected to the database.'); return; }
+
+  const res = recMergeResult();
+  const blank = m.fields.filter((x) => x.state === 'differ'
+    && (m.pick[x.key] === 'own') && !String(m.typed[x.key] || '').trim());
+  if (blank.length) { alert('Key a value for: ' + blank.map((x) => x.label).join(', ')); return; }
+
+  /* THE ROUND IS WHAT PAIRS THEM, and it goes to the database first: a
+     merge that wrote the office row and then failed on the record would
+     leave a row carrying a worker's day with nothing waiting on it. */
+  const w = MJMMaintField.rowWeek(row);
+  const { error } = await _supabase.from('nops_maint_field_records')
+    .update({ week_no: w }).eq('id', f.id);
+  if (error) {
+    alert('Could not file it against that round: ' + (error.message || error));
+    return;
+  }
+
+  const live = (records || []).find((r) => String(r.id) === String(row.id)) || row;
+  Object.keys(res).forEach((k) => {
+    let v = res[k].value;
+    if (k === 'racun') v = _recKeepRound(live, v);
+    if (String(live[k] || '') === String(v || '')) return;
+    live[k] = v;
+    /* A VALUE THE OFFICE KEYED IS THEIR ANSWER, and the field sync must not
+       fill it in again later — the mark `_tarikhByHand` / `_batchByHand`
+       has always meant exactly that. A value taken off the record is the
+       field's own first answer and carries no mark. */
+    if (res[k].byHand && k === 'tarikh') { live._tarikhByHand = 1; delete live._fromFieldDate; }
+    if (res[k].byHand && k === 'batch')  { live._batchByHand  = 1; delete live._fromFieldBatch; }
+  });
+  persistRecords();
+  closeRecMerge();
+  await _reloadSubmissions();
+}
+
+/* THE ROUND LABEL IS PUT BACK. `rowWeek` reads the week off the slot where
+   a row has one and off "Round N:" where it does not, so a bare chemical
+   written over a hand-keyed row would move it to another round without a
+   word. */
+function _recKeepRound(row, chem) {
+  const n = MJMMaintField.recRound(row && row.racun);
+  if (!n) return chem;
+  if (MJMMaintField.recRound(chem)) return chem;
+  return `Round ${n}: ${chem}`;
+}
+
+/* OUT AGAIN, by the same gesture it went in with. The week goes back to the
+   day's own, which is what the phone sends unless the worker ticked one
+   round and walked the plot in another — so the confirm says that rather
+   than promising to restore something nothing recorded. */
+async function recUnpinRecord(id) {
+  const f = _pendingById(id);
+  if (!f) return;
+  if (!mayMaintAct('approve', 'view')) return;
+  if (!_supabase) { alert('Not connected to the database.'); return; }
+  const w = MJMMaintField.weekOfDate(f.work_date) || null;
+  if (!confirm(`Take this record off round ${f.week_no}?\n\n`
+             + `Its own work date, ${_tarikhDisplay(f.work_date)}, falls in round ${w}, `
+             + `and that is where it goes back to.\n\n`
+             + 'It will most likely read as not on the schedule again, and can be '
+             + 'dragged onto a round from there.')) return;
+  const { error } = await _supabase.from('nops_maint_field_records')
+    .update({ week_no: w }).eq('id', f.id);
+  if (error) { alert('Could not take it off: ' + (error.message || error)); return; }
+  await _reloadSubmissions();
 }
 
 /* A ROUND THE OFFICE HAS CHECKED ALREADY HAS ITS WORK ON RECORD.
@@ -12388,14 +13382,29 @@ async function loadSettingLists() {
   ((tsRes && tsRes.data) || []).forEach(r => { traySize[r.nursery] = +r.per_tray || 0; });
   const cfg = ((cfgRes && cfgRes.data) || []).find(r => r.key === 'pump_coverage');
   if (cfg && +cfg.num_value > 0) pumpCoverage = +cfg.num_value;
+  {
+    const cr = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === CUSTOM_JOBS_KEY);
+    customJobs = cr ? _cjParse(cr.txt_value) : [];
+    _cjFeedCrew();
+    setTimeout(() => { try { syncCustomSubnav(); } catch (e) { console.warn('[maint] added-job side bar:', e); } }, 0);
+  }
   try { jobCrews = window.MJMJobCrew ? MJMJobCrew.readConfig((cfgRes && cfgRes.data) || []) : {}; }
   catch (e) { jobCrews = {}; console.warn('[maint] job worker lists:', e); }
+  {
+    const cg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === CULL_GROUPS_KEY);
+    cullGroups = cg && cg.txt_value ? String(cg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
+  }
+  {
+    const tf = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === TF_KEY);
+    tfRule = tfParse(tf && tf.txt_value);
+    if (window.MJMCullIncentive && MJMCullIncentive.setFlowRule) MJMCullIncentive.setFlowRule(tfRule);
+  }
   jobScopes = {};
   ((cfgRes && cfgRes.data) || []).forEach(r => {
     if (!r || String(r.key || '').indexOf(JOB_SCOPE_PREFIX) !== 0) return;
     const key = String(r.key).slice(JOB_SCOPE_PREFIX.length);
     const v = String(r.txt_value || '').trim().toLowerCase();
-    if (PAYROLL_VIEW_KEYS.includes(key) && JOB_SCOPE_ROWS.includes(v)) jobScopes[key] = v;
+    if (allJobKeys().includes(key) && JOB_SCOPE_ROWS.includes(v)) jobScopes[key] = v;
   });
   chemicals   = (chRes && chRes.data) || [];
   fertilisers = (feRes && feRes.data) || [];
@@ -12524,6 +13533,152 @@ function renderSetting() {
   catch (e) { console.warn('[maint] job scope settings card:', e); }
   try { renderJobCrewSetting(); }
   catch (e) { console.warn('[maint] job worker list settings card:', e); }
+  try { renderTfSetting(); }
+  catch (e) { console.warn('[maint] transplanting flow date card:', e); }
+}
+
+/* ══ TRANSPLANTING FLOWS TO THE FC PORTAL: ONE WINDOW A MONTH ═════════════
+   The FC Portal raises a transplanted plot (and asks for its four jobs) only
+   for a Transplanted row inside the CURRENT month window. It was one fixed
+   date, then one date in Settings; the office: "不要这样的 每个月就每个月的
+   不要一直用8月 里面写from last month xx to this month date xx", and asked,
+   every month with nothing saved is from the 26th of last month to the 25th
+   of this month, and the board shows THAT window only (nothing carried on).
+   Every Save still asks: all months, or only the month on screen.
+
+   ONE nops_maint_config row, `transplant_flow_from`, txt_value JSON:
+     { "fromDay": 26, "toDay": 25,
+       "months": { "2026-11": { "from": "2026-10-28", "to": "2026-11-25" } } }
+   SHARED RULE: tfWindow in FC-Portal transplantData.js is the other copy;
+   change one, change the other. A row that cannot be read, or the earlier
+   one-date shape, is the 26th to the 25th. */
+const TF_KEY = 'transplant_flow_from';
+const TF_FROM_DAY = 26, TF_TO_DAY = 25;
+let tfRule = { fromDay: TF_FROM_DAY, toDay: TF_TO_DAY, months: {} };
+let tfEditing = false;
+const _tfIso = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+const _tfDay = n => { n = Math.floor(Number(n)); return n >= 1 && n <= 31 ? n : null; };
+function tfParse(txt) {
+  let o = null;
+  try { o = txt ? JSON.parse(txt) : null; } catch (_) { o = null; }
+  const out = { fromDay: TF_FROM_DAY, toDay: TF_TO_DAY, months: {} };
+  if (o && _tfDay(o.fromDay)) out.fromDay = _tfDay(o.fromDay);
+  if (o && _tfDay(o.toDay)) out.toDay = _tfDay(o.toDay);
+  if (o && o.months && typeof o.months === 'object') {
+    Object.keys(o.months).forEach(m => {
+      const w = o.months[m];
+      if (/^\d{4}-\d{2}$/.test(m) && w && _tfIso(w.from) && _tfIso(w.to) && w.from <= w.to) out.months[m] = { from: w.from, to: w.to };
+    });
+  }
+  return out;
+}
+/* The day `d` of month y-m, clamped to the month (31 in February is the 28th). */
+function _tfOn(y, m, d) {
+  const last = new Date(y, m, 0).getDate();
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, last)).padStart(2, '0');
+}
+/* Month ym's window: its own, else from fromDay of the month before to toDay of ym. */
+function tfWindow(rule, ym) {
+  if (rule.months && rule.months[ym]) return rule.months[ym];
+  const [y, m] = ym.split('-').map(Number);
+  const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+  return { from: _tfOn(py, pm, rule.fromDay), to: _tfOn(y, m, rule.toDay) };
+}
+function _tfYm() { const v = (document.getElementById('global-month') || {}).value || ''; return /^\d{4}-\d{2}$/.test(v) ? v : ''; }
+function _tfMonthName(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-MY', { month: 'long', year: 'numeric' });
+}
+const _tfPd = d => (window.MJMPalms ? MJMPalms.prettyD(d) : d);
+const _tfOrd = n => n + ([, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+
+/* The card is ONE line, the office's own drawing: "Transplanting Date —
+   from [26] th to [25] th" ("我不要上面的 我要下面的版本"). The days are
+   the ones the month on screen uses; a month with dates of its own says so
+   in a small line under it, with a × to send it back to every month. */
+function _tfDaysOf(ym) {
+  const w = ym ? tfWindow(tfRule, ym) : null;
+  return w ? { f: Number(w.from.slice(8)), t: Number(w.to.slice(8)) } : { f: tfRule.fromDay, t: tfRule.toDay };
+}
+function renderTfSetting() {
+  const box = document.getElementById('tf-set-body');
+  if (!box) return;
+  const corner = document.getElementById('tf-set-corner');
+  const ym = _tfYm();
+  const d = _tfDaysOf(ym);
+  const own = ym && tfRule.months[ym];
+  const num = (id, v) => tfEditing
+    ? `<input type="number" min="1" max="31" id="${id}" class="tf-day" value="${v}">`
+    : `<b class="tf-day-v" id="${id}-v">${v}</b>`;
+  box.innerHTML =
+    `<div class="tf-line">from ${num('tf-from-day', d.f)} th <span class="tf-to">to</span> ${num('tf-to-day', d.t)} th</div>`
+    + (own ? `<div class="tf-own">${esc(_tfMonthName(ym))} only: ${esc(_tfPd(own.from))} to ${esc(_tfPd(own.to))}${tfEditing || !maySetting() ? ''
+        : ` <button type="button" class="tf-x" title="${esc(_tfMonthName(ym))} goes back to every month" onclick="tfDropMonth('${esc(ym)}')">×</button>`}</div>` : '')
+    + (tfEditing
+      ? `<div class="lst-foot">
+           <button class="btn" onclick="tfCancel()">Cancel</button>
+           <button class="btn btn-primary" id="tf-save-btn" onclick="tfAsk()">Save</button>
+         </div>`
+      : '');
+  if (corner) corner.innerHTML = tfEditing || !maySetting() || !ym ? ''
+    : `<button class="btn btn-sm cm-set-open" onclick="tfEdit()">&#9998; Edit</button>`;
+}
+function tfEdit() { if (!maySetting()) return; tfEditing = true; renderTfSetting(); }
+function tfCancel() { tfEditing = false; renderTfSetting(); }
+
+/* EVERY SAVE ASKS: every month (the two days become the rule), or only the
+   month on screen (the two days, made into that month dates). */
+function tfAsk() {
+  if (!maySetting()) return;
+  const fd = _tfDay((document.getElementById('tf-from-day') || {}).value);
+  const td = _tfDay((document.getElementById('tf-to-day') || {}).value);
+  if (!fd || !td) { alert('Key both days, 1 to 31.'); return; }
+  const ym = _tfYm();
+  let el = document.getElementById('tf-ask');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'tf-ask'; el.className = 'modal-overlay';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="modal" style="max-width:460px;padding:20px;">
+      <div class="set-h" style="margin-bottom:10px;">From the ${_tfOrd(fd)} to the ${_tfOrd(td)}</div>
+      <div style="font-size:13px;color:#475569;margin-bottom:16px;">Every month, or only ${esc(_tfMonthName(ym))}?</div>
+      <div class="lst-foot" style="flex-wrap:wrap;">
+        <button class="btn" onclick="tfAskClose()">Cancel</button>
+        <button class="btn" id="tf-only-month" onclick="tfSave(${fd},${td},'${esc(ym)}')">Only ${esc(_tfMonthName(ym))}</button>
+        <button class="btn btn-primary" id="tf-all-months" onclick="tfSave(${fd},${td},'')">Every month</button>
+      </div></div>`;
+  el.classList.add('open');
+}
+function tfAskClose() { const el = document.getElementById('tf-ask'); if (el) el.classList.remove('open'); }
+
+async function tfWrite(rule) {
+  const { error } = await _supabase.from('nops_maint_config').upsert(
+    { key: TF_KEY, txt_value: JSON.stringify(rule) }, { onConflict: 'key' });
+  if (error) {
+    alert('Could not save: ' + error.message
+      + (/txt_value/.test(error.message || '') ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
+    return false;
+  }
+  tfRule = rule;
+  if (window.MJMCullIncentive && MJMCullIncentive.setFlowRule) MJMCullIncentive.setFlowRule(rule);
+  return true;
+}
+/* Every month: the two DAYS become the rule, and a month that has its own
+   dates keeps them (they were set on purpose). Only this month: that month. */
+async function tfSave(fd, td, ym) {
+  if (!maySetting()) return;
+  const rule = { fromDay: tfRule.fromDay, toDay: tfRule.toDay, months: Object.assign({}, tfRule.months) };
+  if (ym) rule.months[ym] = tfWindow({ fromDay: fd, toDay: td, months: {} }, ym);
+  else { rule.fromDay = fd; rule.toDay = td; }
+  if (await tfWrite(rule)) { tfAskClose(); tfEditing = false; renderTfSetting(); }
+}
+async function tfDropMonth(ym) {
+  if (!maySetting()) return;
+  if (!confirm(`${_tfMonthName(ym)} goes back to every month: from the ${_tfOrd(tfRule.fromDay)} of last month to the ${_tfOrd(tfRule.toDay)}.`)) return;
+  const rule = { fromDay: tfRule.fromDay, toDay: tfRule.toDay, months: Object.assign({}, tfRule.months) };
+  delete rule.months[ym];
+  if (await tfWrite(rule)) renderTfSetting();
 }
 
 /* ══ THE CARD THE SCOPES ARE KEYED ON ════════════════════════════════════
@@ -12554,17 +13709,25 @@ const JOB_ROW_NAME = { pre: 'Pre Nursery', main: 'Main Nursery', both: 'Both' };
 
 function _jsScopes() {
   const out = {};
-  PAYROLL_VIEW_KEYS.forEach(k => { out[k] = jobScopeOf(k); });
+  allJobKeys().forEach(k => { out[k] = jobScopeOf(k); });
   return out;
 }
 
 function _jsRowHtml(scope, scopes, editing) {
-  const jobs = PAYROLL_VIEW_KEYS.filter(k => scopes[k] === scope);
+  const list = editing ? jobCustomDraft : customJobs;
+  const jobs = allJobKeys(list).filter(k => scopes[k] === scope);
   const circles = scopeNurseries(scope).map(nurseryShort).join(' · ');
   const chips = jobs.length
-    ? jobs.map(k => `<span class="jb-chip"${editing ? ' draggable="true"' : ''}
+    ? jobs.map(k => {
+        const cj = customJob(k, list);
+        /* No "under …" on the chip: the office took it off (under transplanting字眼不需要). */
+        const sub = '';
+        const x = cj && editing ? `<button type="button" class="jb-x" data-cj-remove="${esc(k)}" title="Remove this job"
+            onclick="jsRemoveJob('${esc(k)}')">×</button>` : '';
+        return `<span class="jb-chip${cj ? ' jb-chip-cj' : ''}"${editing ? ' draggable="true"' : ''}
           ondragstart="jsDragStart(event,'${esc(k)}')" ondragend="jsDragEnd(event)"
-        >${esc(jobLabel(k))}</span>`).join('')
+        >${esc(jobLabel(k))}${sub}${x}</span>`;
+      }).join('')
     /* An empty row STANDS, because it is where a job is dragged. The Team
        Board keeps a company section's column up for the same reason. */
     : `<span class="jb-none">${editing ? 'Drag a job here' : 'No job'}</span>`;
@@ -12583,10 +13746,8 @@ function renderJobScopeSetting() {
   const scopes = editing ? jobScopeDraft : _jsScopes();
   box.innerHTML = JOB_SCOPE_ROWS.map(s => _jsRowHtml(s, scopes, editing)).join('')
     + (editing
-      ? `<div class="jb-note">The side bar lists every job whatever row it is
-           in; it is the nursery circles above a sheet that follow this. Saving
-           writes all three rows.</div>
-         <div class="lst-foot">
+      ? `<div class="lst-foot">
+           <button class="btn jb-add" id="js-add-job" onclick="jsOpenAddJob()">+ Add job</button>
            <button class="btn" onclick="jsCancel()">Cancel</button>
            <button class="btn btn-primary" id="js-save-btn" onclick="jsSave()">Save</button>
          </div>`
@@ -12600,9 +13761,112 @@ function renderJobScopeSetting() {
 function jsEdit() {
   if (!maySetting()) return;
   jobScopeDraft = _jsScopes();
+  jobCustomDraft = customJobs.map(j => Object.assign({}, j));
   renderJobScopeSetting();
 }
-function jsCancel() { jobScopeDraft = null; renderJobScopeSetting(); }
+function jsCancel() { jobScopeDraft = null; jobCustomDraft = null; jsCloseAddJob(); renderJobScopeSetting(); }
+
+/* The Add job dialog. Never prompt(): a job carries six answers. */
+function jsOpenAddJob() {
+  if (!jobScopeDraft || !maySetting()) return;
+  jsCloseAddJob();
+  const opts = PAYROLL_VIEW_KEYS.map(k => `<option value="${esc(k)}">${esc(jobLabel(k))}</option>`).join('');
+  const radio = (name, v, label, on, extra) => `<label class="jb-r"><input type="radio" name="${name}" value="${v}"${on ? ' checked' : ''}${extra || ''} onchange="jsAddJobSide()"> ${label}</label>`;
+  const d = document.createElement('div');
+  d.id = 'jb-dlg';
+  d.className = 'jb-dlg-back';
+  d.innerHTML = `<div class="jb-dlg" role="dialog" aria-modal="true" aria-labelledby="jb-dlg-h">
+      <div class="jb-dlg-h" id="jb-dlg-h">Add job</div>
+      <label class="jb-f"><span>Job name</span><input type="text" id="jb-name" maxlength="60" placeholder="e.g. Seedlings Incentive"></label>
+      <label class="jb-f"><span>Description</span><input type="text" id="jb-desc" maxlength="120" placeholder="e.g. Transfer seedling to big polybag"></label>
+      <label class="jb-f"><span>Where it is done</span><select id="jb-scope">
+        <option value="main">Main Nursery (BNN · UNN 1 · UNN 2)</option>
+        <option value="pre">Pre Nursery (PN)</option>
+        <option value="both">Both</option></select></label>
+      <div class="jb-f"><span>Side bar</span>
+        ${radio('jb-sb', 'own', 'Its own entry', true)}
+        ${radio('jb-sb', 'under', 'Under an existing job', false)}
+        <select id="jb-under" disabled>${opts}</select></div>
+      <div class="jb-f"><span>Rows &amp; quantity from</span>
+        ${radio('jb-rows', 'tp_nursery', 'Transplanting — one row per nursery (all plots added up)', true)}
+        ${radio('jb-rows', 'tp_plot', 'Transplanting — one row per plot', false)}
+        ${radio('jb-rows', 'manual', 'Rows added and keyed by hand', false)}</div>
+      <div class="jb-f"><span>Columns</span>
+        <div class="jb-ticks">${Object.keys(CJ_COLS).map(k => `<label class="jb-r"><input type="checkbox" id="jb-col-${k}"> ${CJ_COLS[k]}</label>`).join('')}
+          <label class="jb-r"><input type="checkbox" checked disabled> Quantity</label></div></div>
+      <div class="jb-f"><span>Quantity to the workers</span>
+        ${radio('jb-split', 'equal', 'Shared equally among the workers ticked', true)}
+        ${radio('jb-split', 'each', 'Each worker keys their own figure', false)}</div>
+      <div class="jb-dlg-err" id="jb-err"></div>
+      <div class="lst-foot">
+        <button class="btn" onclick="jsCloseAddJob()">Cancel</button>
+        <button class="btn btn-primary" id="jb-add-go" onclick="jsAddJob()">Add</button>
+      </div></div>`;
+  d.addEventListener('mousedown', e => { if (e.target === d) jsCloseAddJob(); });
+  document.body.appendChild(d);
+  jsAddJobSide();
+  const n = document.getElementById('jb-name');
+  if (n) n.focus();
+}
+/* What one answer makes of the others: the job list belongs to "under"
+   (always a separate section under that sheet; "together in the same table"
+   was offered as coming soon and the office took it off), and a nursery row
+   has no date, plot or batch to show. */
+function jsAddJobSide() {
+  const pick = name => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+  const under = pick('jb-sb') === 'under';
+  const u = document.getElementById('jb-under'); if (u) u.disabled = !under;
+  const rows = pick('jb-rows');
+  ['date', 'plot', 'batch'].forEach(k => {
+    const c = document.getElementById('jb-col-' + k);
+    if (!c) return;
+    const off = rows === 'tp_nursery' || (k === 'plot' && rows === 'tp_plot');
+    if (k === 'plot' && rows === 'tp_plot') c.checked = true;
+    if (rows === 'tp_nursery') c.checked = false;
+    c.disabled = off;
+  });
+}
+function jsCloseAddJob() { const d = document.getElementById('jb-dlg'); if (d) d.remove(); }
+function jsAddJob() {
+  if (!jobScopeDraft || !jobCustomDraft || !maySetting()) return;
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const pick = name => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+  const err = document.getElementById('jb-err');
+  const say = m => { if (err) err.textContent = m; };
+  const label = v('jb-name').trim().replace(/\s+/g, ' ');
+  const kk = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!label) return say('Key the job name.');
+  if (allJobKeys(jobCustomDraft).some(k => kk(jobLabel(k)) === kk(label))) return say(`${label} is already a job.`);
+  const side = pick('jb-sb') || 'own';
+  /* THE PRICE IS SET ON THE PAYROLL, not here: "价钱在这里订". Nursery
+     Payroll → Settings → Piece Rate lists this job as Pending until it has
+     one. */
+  const scope = JOB_SCOPE_ROWS.includes(v('jb-scope')) ? v('jb-scope') : 'main';
+  const rows = CJ_ROWS[pick('jb-rows')] ? pick('jb-rows') : 'manual';
+  const cols = {};
+  Object.keys(CJ_COLS).forEach(k => { const c = document.getElementById('jb-col-' + k); if (c && c.checked && !c.disabled) cols[k] = true; });
+  if (rows === 'tp_plot') cols.plot = true;
+  const job = {
+    key: 'cj_' + Date.now().toString(36),
+    label, desc: v('jb-desc').trim().replace(/\s+/g, ' '),
+    sidebar: side !== 'under',
+    under: side === 'under' && PAYROLL_VIEW_KEYS.includes(v('jb-under')) ? v('jb-under') : null,
+    attach: 'separate',
+    rows, cols,
+    split: pick('jb-split') === 'each' ? 'each' : 'equal',
+  };
+  if (side === 'under' && !job.under) return say('Pick the job it goes under.');
+  jobCustomDraft.push(job);
+  jobScopeDraft[job.key] = scope;
+  jsCloseAddJob();
+  renderJobScopeSetting();
+}
+function jsRemoveJob(key) {
+  if (!jobCustomDraft) return;
+  jobCustomDraft = jobCustomDraft.filter(j => j.key !== key);
+  delete jobScopeDraft[key];
+  renderJobScopeSetting();
+}
 
 function jsDragStart(ev, key) {
   if (!jobScopeDraft) { ev.preventDefault(); return; }
@@ -12647,20 +13911,28 @@ async function jsSave() {
   if (!maySetting()) { alert('Setting is not open to you.'); return; }
   if (!_supabase) { alert('Not signed in — nothing was saved.'); return; }
   const draft = jobScopeDraft;
+  const cjDraft = jobCustomDraft || customJobs;
   const btn = document.getElementById('js-save-btn');
   _jsSaving = true;
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
     const now = new Date().toISOString();
+    const by = (typeof userEmail !== 'undefined' && userEmail) || window.currentUserEmail || null;
     const { error } = await _supabase.from('nops_maint_config').upsert(
-      PAYROLL_VIEW_KEYS.map(k => ({
+      allJobKeys(cjDraft).map(k => ({
         key: JOB_SCOPE_PREFIX + k,
         txt_value: draft[k],
         note: 'Which nurseries this job is done in: pre, main or both. Keyed on '
             + 'Work Maintenance, Settings, Where Each Job Is Done.',
-        updated_by: (typeof userEmail !== 'undefined' && userEmail) || null,
+        updated_by: by,
         updated_at: now,
-      })), { onConflict: 'key' }).then(r => r, e => ({ error: e }));
+      })).concat((cjDraft.length || customJobs.length) ? [{
+        key: CUSTOM_JOBS_KEY,
+        txt_value: JSON.stringify(cjDraft),
+        note: 'Jobs the office added on Where Each Job Is Done: name, side bar or under which job, quantity source. Priced on Nursery Payroll, Piece Rate.',
+        updated_by: by,
+        updated_at: now,
+      }] : []), { onConflict: 'key' }).then(r => r, e => ({ error: e }));
     if (error) {
       /* A database old enough to have no txt_value refuses the whole write.
          Dropping the column and writing anyway would store eight rows
@@ -12673,8 +13945,14 @@ async function jsSave() {
       return;
     }
     jobScopes = Object.assign({}, draft);
+    customJobs = cjDraft.map(j => Object.assign({}, j));
+    _cjFeedCrew();
+    try { syncCustomSubnav(); } catch (e) { console.warn('[maint] added-job side bar:', e); }
     jobScopeDraft = null;
+    jobCustomDraft = null;
     renderJobScopeSetting();
+    /* 添加后这里同步增加: the Worker List card gains or loses the row now. */
+    try { if (typeof renderJobCrewSetting === 'function') renderJobCrewSetting(); } catch (e) { console.warn('[maint] job crew redraw:', e); }
     /* The side bar does not re-order — every job is in it whatever row it
        is in — but the circles over Worker Activity do move, so a sheet
        left open behind this card is put right before anybody goes back. */
@@ -12710,12 +13988,178 @@ async function jsSave() {
 let jobCrewDraft = null;         // null = not editing; else { 'BNN:pd': [groups] | null }
 let _jcDrag = null;              // the group being dragged
 let _jcSaving = false;
+/* The groups dragged onto Culling Monitoring on this card, and ONLY those --
+   *"不要preset"*. Stored as one nops_maint_config row; the people they stand
+   for live in the dated rule, shown by name on the Culling Monitoring card. */
+let cullGroups = [];
+let cullGroupsDraft = null;
+const CULL_GROUPS_KEY = 'cull_monitoring_groups';
 const JC_SECTION_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2', 'UNE', 'OTHERS'];
 
 function _jcJobs() {
-  return ((window.MJMJobCrew && MJMJobCrew.JOBS) || []).filter(j => PAYROLL_VIEW_KEYS.includes(j));
+  const own = ((window.MJMJobCrew && MJMJobCrew.JOBS) || []).filter(j => PAYROLL_VIEW_KEYS.includes(j));
+  return own.concat(customJobs.map(j => j.key));
 }
-function _jcDefault(n) { return [MJMJobCrew.group(n, MJMJobCrew.GENERAL)]; }
+
+/* ── THE TWO JOBS WHOSE CREW IS NOT A TEAM BOARD GROUP ───────────────────
+   The office counted the sheets on Worker Activity against the rows on
+   this card and found two short — *"这一部分少了culling和seed planting
+   吧"*. They are right about the count, and the two are left off on
+   purpose, which is the half the card never said. **A LIST THAT IS
+   QUIETLY SHORT READS AS A LIST WITH A BUG IN IT**, which is the shape
+   this file keeps finding, and the proof here is that somebody had to
+   ask.
+
+   NEITHER CREW IS A GROUP, and that is why dragging one onto this card
+   would be wrong rather than merely unnecessary:
+
+     · **Seed Planting & Hyplug names are KEYED BY HAND**, one list per
+       month, on the sheet itself — the office asked for exactly that
+       (*"这个月的工人名字需要manual key"*) because the Pre Nursery crew
+       is not a section of its own on the register, so there is no group
+       to drag. A second way to name them here is two writers and two
+       answers, which is the fault this file has a heading about.
+     · **Culling Monitoring pays NAMED PEOPLE AT THEIR OWN RATES** — RM 20
+       to each of two on every nursery and RM 50 to that nursery's own
+       Field Conductor. A group carries no price, so this card cannot
+       hold the rule even if it held the names.
+
+   IT IS DERIVED, never a second hand-written list: whatever Worker
+   Activity has and `MJMJobCrew.JOBS` does not. A job added to one and
+   not the other turns up here by itself rather than going quiet again. */
+function _jcElsewhere() {
+  const own = (window.MJMJobCrew && MJMJobCrew.JOBS) || [];
+  return PAYROLL_VIEW_KEYS.filter(j => !own.includes(j));
+}
+const JC_SET_ELSEWHERE = {};
+
+/* ── CULLING MONITORING IS EDITED HERE TOO, through the SAME draft ───────
+   The office, over that row: *"culling monitoring也要在这里改"*. A group
+   still cannot go on it -- it pays NAMED people at their own rates, and a
+   group carries no price -- so the row takes no drop. What it takes is the
+   NAMES: the two paid on every nursery and each nursery's own Field
+   Conductor, added, removed and swapped right here.
+
+   ONE RULE, ONE WRITER. The row edits `cmDraft`, the draft the Culling
+   Monitoring card above edits, and Save hands it to `cmSave` -- so a
+   change made here is DATED exactly as one made there: it starts at this
+   month, a removal is an end date, and September goes on paying who
+   September paid. A second writer of that table would be a second answer
+   to who is paid, which is the fault this file has a heading about.
+
+   THE PRICES STAY ABOVE. This card is who does the work; what it pays is
+   the card above, and two boxes for one price is two places to disagree.
+
+   `viaJc` on the draft says which card is editing it, so the card above
+   reads it as its saved self until Save -- never two Save buttons over
+   one change. A draft already open above is left to that card. */
+function _jcCullRowHtml() {
+  /* GROUP CHIPS, EXACTLY THE ROWS ABOVE, and only what was DRAGGED here --
+     *"不要自带名字"*, *"上面的culling monitoring setting那边才会需要show 名字"*,
+     *"不要preset"*. The names are on the Culling Monitoring card above; a
+     drop here adds a group's people to that card's list, and the cross takes
+     them off it again, through the same dated save. */
+  const editing = !!(jobCrewDraft && cmDraft && cmDraft.viaJc && cullGroupsDraft);
+  const list = editing ? cullGroupsDraft : cullGroups;
+  const html = list.map(g => {
+    const x = editing ? `<button type="button" class="jc-x" title="Take this group off" aria-label="Remove ${esc(_jcGroupLabel(g))}"
+         onclick="jcCullRemove('${esc(g)}')">&times;</button>` : '';
+    return `<span class="jb-chip jc-chip" title="${esc(_jcNames(g).join(', ') || 'Nobody in this group today')}">${esc(_jcGroupLabel(g))}${x}</span>`;
+  }).join('');
+  if (html) return html;
+  return editing ? '<span class="jc-drop-here">Drag a group here</span>' : '';
+}
+/* The Team Board group a name on the rule stands in, matched through the
+   claim own resolver (the rule spells names short). Workers last, so an
+   Admin or an FC reads as that rather than as general work. */
+function _cmGroupOfName(name) {
+  const CI = window.MJMCullIncentive;
+  if (!window.MJMJobCrew || !name) return '';
+  const groups = MJMJobCrew.groupsOnRegister(_registerRows, CREW_OPTS)
+    .sort((a, b) => (a.role === 'General Worker') - (b.role === 'General Worker'));
+  const k = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const g of groups) {
+    const names = MJMJobCrew.rowsOf(_registerRows, g.group, CREW_OPTS)
+      .filter(r => r.active !== false).map(r => String(r.full_name).trim());
+    if (names.some(n => k(n) === k(name)
+        || (CI && CI.resolveName && CI.resolveName(name, [n], x => x).row === n))) return g.group;
+  }
+  return '';
+}
+/* The cross takes the group off this row AND its people off the rule
+   (the card above), every person that group stands for. */
+function jcCullRemove(g) {
+  if (!jobCrewDraft || !cmDraft || !cmDraft.viaJc || !cullGroupsDraft) return;
+  cullGroupsDraft = cullGroupsDraft.filter(x => x !== g);
+  for (let i = cmDraft.people.length - 1; i >= 0; i--) {
+    const r = cmDraft.people[i];
+    if (r.active === false || _cmGroupOfName(r.name) !== g) continue;
+    if (r.id == null) cmDraft.people.splice(i, 1);
+    else r.active = false;
+  }
+  _cmRedraw();
+}
+
+/* ── THE DEFAULT IS NOT DRAWN, AND THAT CHANGED WHAT A DROP DOES ─────────
+   The card opened with a dashed `BNN · Workers DEFAULT` chip in every cell
+   nobody had keyed — what that cell answers today, said on the cell. The
+   office looked at eighteen of them and took the lot off in one line:
+   *"default的全部不要 我自己drag"*.
+
+   THEY ARE RIGHT ABOUT THE SCREEN. The one question this table is read for
+   is WHICH CELLS HAVE BEEN SET, and eighteen identical chips make a table
+   nobody has ever touched look completely full — the cells that ARE set
+   have to be picked out of a wall of cells that only look set. An empty
+   cell answers it at a glance.
+
+   WHAT MUST NOT CHANGE IS WHAT AN UNTOUCHED CELL DOES, and the two are not
+   the same sentence. An absent answer is nobody having been asked:
+   `jobWorkers` falls back to that nursery's own list for a cell with no
+   row, exactly as every sheet did before this card existed. Reading the
+   removal as *unkeyed means nobody* would empty six jobs in three
+   nurseries, and the claim with them, between the deploy and the office
+   finishing eighteen drags. So this is the PAINT and not the rule, and ONE
+   LINE under the table says what an empty cell does — a cell that is
+   silent about a rule deciding who is paid is the fault this file keeps
+   finding.
+
+   TWO THINGS DID MOVE, and both fall out of the chip being gone rather
+   than being a second decision:
+
+     · A DROP ONTO AN EMPTY CELL GIVES WHAT WAS DROPPED. It used to add to
+       the default, which was honest while the default was a chip sitting
+       in the cell and is a lie once the cell is blank. What you see is
+       what you get — so dragging UNE onto BNN P & D now REPLACES BNN's own
+       workers rather than standing beside them, and keeping both is two
+       drags. That is also the office's own first sentence working as
+       written: drag BNN Workers onto P & D and the sheet shows exactly
+       BNN's workers.
+     · A CELL DRAGGED TO EXACTLY ITS OWN NURSERY'S WORKERS IS STORED
+       LITERALLY, where it used to serialise as DEFAULT. That was invisible
+       while the default was drawn as a chip; with the chip gone it would
+       read as the drag being thrown away on the next load.
+
+   THREE EMPTY STATES, THREE APPEARANCES, because two of them are opposite
+   answers and a blank cell cannot stand for both: nothing dragged (the
+   sheet is unchanged), every chip taken off (nobody), and a job whose
+   default is everybody (the sentence below). */
+
+/* ── A JOB WHOSE DEFAULT IS NOT A GROUP ──────────────────────────────────
+   Every other job falls back to its own nursery's General Workers, which
+   is what its sheet drew before this card existed. SEED PLANTING CANNOT:
+   the office said it plainly — *"pre nursery 是没有工人的"* — and the Team
+   Board bears them out, PN carrying one Field Conductor and no Workers at
+   all. A `PN · Workers` chip there would have been a default standing for
+   nobody.
+
+   What it falls back to is what its dropdown has always offered: EVERYBODY
+   on the register. So an EMPTIED cell here saves as DEFAULT rather than as
+   `''`, which is deliberately NOT the other six's answer: nobody on this
+   job is a dropdown with nothing in it, which is a sheet that cannot be
+   used, and the office drags to NARROW the list rather than to close it. */
+const JC_ANY_DEFAULT = {
+  seed_planting: 'Everybody on the register — drag a group to narrow it',
+};
 function _jcSectionName(s) { return MAINT_NURSERIES.includes(s) ? nurseryShort(s) : s; }
 function _jcGroupLabel(g) {
   const p = MJMJobCrew.splitGroup(g);
@@ -12736,17 +14180,76 @@ function _jcState() {
   return out;
 }
 
+/* ── THE TABLE HAS NO NURSERY COLUMNS, BECAUSE THE CHIP IS THE NURSERY ────
+   It was a column per nursery and a cell per (nursery, job), and the office
+   took the columns off in one line: *"我上面已经有PN BNN UNN1 UNN2的分类了
+   底下不需要再分"*.
+
+   **THEY ARE RIGHT, AND IT IS THE SAME ANSWER TWICE.** The palette above is
+   already laid out section by section, and every chip is SPELLED with its
+   section — `BNN · Workers`. So a BNN column holding a chip that says BNN
+   says nothing a reader did not already have, and it cost thirty-two cells,
+   nearly all of them empty, to say it.
+
+   SO THE DROP WORKS THE NURSERY OUT OF THE GROUP. `BNN · Workers` dropped
+   on P & D is keyed against BNN and nowhere else, which is exactly what
+   dropping it in the BNN column did.
+
+   A GROUP FROM A SECTION THAT IS NOT ONE OF THE JOB'S OWN NURSERIES — UNE
+   or OTHERS, or any of them on a Pre Nursery job — has no sheet of its own
+   to land on, so it goes on EVERY nursery that job is done in. That is the
+   crew that comes over to help, and it is what already makes Seed Planting
+   work: BNN, UNN 1 and UNN 2 Workers dropped on a PN-only job all land on
+   PN. Dropping such a chip on NOTHING instead would be a chip sitting on
+   the card doing nothing, which is the fault this file keeps finding.
+
+   **WHAT IT COSTS, and it is named rather than buried:** the column used to
+   let the office put UNE on BNN's P & D and on neither of the other two.
+   One cell cannot say that, so UNE now goes on all three. An offered column
+   nobody ticks is paid nothing — the ticks are what the claim reads — which
+   is what makes the looser answer safe. The day they want it narrowed, the
+   answer is a nursery on the CHIP and not a column back on the table.
+
+   THE STORAGE DID NOT MOVE. It is still one `nops_maint_config` row per
+   nursery per job, so `jobWorkers`, the claim and every saved answer are
+   exactly as they were; only the card's drawing and its drag changed. */
+function _jcTargets(job, g) {
+  const on = jobNurseries(job);
+  const p = MJMJobCrew.splitGroup(g);
+  return on.includes(p ? p.section : '') ? [p.section] : on.slice();
+}
+
+/* What the ONE cell shows: every group keyed against any of the job's own
+   nurseries, each named once. `keyed` is what tells an untouched row from
+   one somebody emptied — the two are both an empty cell and only one of
+   them pays nobody. */
+function _jcRowGroups(state, job) {
+  const seen = {}, list = [];
+  let keyed = false;
+  jobNurseries(job).forEach(n => {
+    const k = state[`${n}:${job}`];
+    if (!k) return;
+    keyed = true;
+    k.forEach(g => { if (!seen[g]) { seen[g] = 1; list.push(g); } });
+  });
+  return { list, keyed };
+}
+
 function _jcChipHtml(g, opts) {
   const names = _jcNames(g);
   const tip = names.length ? names.join(', ') : 'Nobody in this group today';
-  const cls = 'jb-chip jc-chip' + (opts.def ? ' jc-def' : '');
+  const cls = 'jb-chip jc-chip';
   const drag = opts.palette && opts.editing
     ? ` draggable="true" ondragstart="jcDragStart(event,'${esc(g)}')" ondragend="jcDragEnd(event)"` : '';
   const x = opts.removable
     ? `<button type="button" class="jc-x" title="Take this group off" aria-label="Remove ${esc(_jcGroupLabel(g))}"
-         onclick="jcRemove('${esc(opts.cell)}','${esc(g)}')">&times;</button>` : '';
-  const count = opts.palette ? ` <span class="jc-n">${names.length}</span>` : '';
-  return `<span class="${cls}" title="${esc(tip)}"${drag}>${esc(_jcGroupLabel(g))}${count}${opts.def ? ' <span class="jc-dtag">default</span>' : ''}${x}</span>`;
+         onclick="jcRemove('${esc(opts.job)}','${esc(g)}')">&times;</button>` : '';
+  /* NO COUNT AFTER THE NAME — the office took it off (*"名字后面的人数也不
+     用"*). It said how many people a group stands for TODAY, which is a
+     figure that moves with the register and is not what somebody dragging
+     is choosing. The NAMES are still on the hover, which is where a
+     question about who is in a group is actually answered. */
+  return `<span class="${cls}" title="${esc(tip)}"${drag}>${esc(_jcGroupLabel(g))}${x}</span>`;
 }
 
 function renderJobCrewSetting() {
@@ -12768,29 +14271,57 @@ function renderJobCrewSetting() {
         ${bySec[s].map(g => _jcChipHtml(g, { palette: true, editing })).join('')}</div>`).join('')
     : `<span class="jb-none">${_linkErr ? 'The Team Board could not be read — every sheet keeps its own nursery workers.' : 'Nobody is on the Team Board yet.'}</span>`;
 
-  const head = `<tr><th class="jc-job">Job</th>${MAINT_NURSERIES.map(n => `<th>${esc(nurseryShort(n))}</th>`).join('')}</tr>`;
+  const head = `<tr><th class="jc-job">Job</th><th>Who does it</th></tr>`;
   const body = jobs.map(j => {
-    const on = jobNurseries(j);
-    return `<tr><th class="jc-job" scope="row">${esc(jobLabel(j))}</th>${MAINT_NURSERIES.map(n => {
-      const cell = `${n}:${j}`;
-      if (!on.includes(n)) return `<td class="jc-off" title="${esc(jobLabel(j))} is not done in ${esc(nurseryShort(n))} (Where Each Job Is Done)">—</td>`;
-      const keyed = state[cell];
-      const list = keyed || _jcDefault(n);
-      const chips = list.length
-        ? list.map(g => _jcChipHtml(g, { def: !keyed, removable: editing, cell })).join('')
-        : `<span class="jb-none">Nobody</span>`;
-      const drop = editing
-        ? ` ondragover="jcDragOver(event)" ondragleave="jsDragLeave(event)" ondrop="jcDrop(event,'${esc(cell)}')"` : '';
-      return `<td class="jc-cell" data-cell="${esc(cell)}"${drop}>${chips}</td>`;
-    }).join('')}</tr>`;
+    const row = _jcRowGroups(state, j);
+    /* THREE EMPTY STATES AND THEY ARE NOT ONE. Nothing dragged leaves the
+       sheets exactly as they were; every chip taken off is NOBODY; and a
+       job whose default is everybody says so on the cell, being the only
+       row in the table whose fallback is not the line underneath it. Drawn
+       alike, the first two would be one blank cell standing for a sheet
+       that works and a sheet that pays nobody. */
+    let chips;
+    if (row.list.length) chips = row.list.map(g => _jcChipHtml(g, { removable: editing, job: j })).join('');
+    else if (JC_ANY_DEFAULT[j]) chips = `<span class="jb-none jc-any">${esc(JC_ANY_DEFAULT[j])}</span>`;
+    else if (!row.keyed) chips = editing ? `<span class="jc-drop-here">Drag a group here</span>` : '';
+    else chips = `<span class="jb-none">Nobody</span>`;
+    const drop = editing
+      ? ` ondragover="jcDragOver(event)" ondragleave="jsDragLeave(event)" ondrop="jcDrop(event,'${esc(j)}')"` : '';
+    return `<tr><th class="jc-job" scope="row">${esc(jobLabel(j))}</th>`
+      + `<td class="jc-cell" data-cell="${esc(j)}"${drop}>${chips}</td></tr>`;
   }).join('');
 
+  /* A job whose crew is set somewhere else says so where the groups would
+     be, and takes no drop — a row that merely LOOKS different while still
+     taking a group would write a crew nothing reads. */
+  const elsewhere = _jcElsewhere().map(j =>
+    `<tr class="jc-elsewhere${j === 'cull_incentive' ? ' jc-cull' : ''}"><th class="jc-job" scope="row">${esc(jobLabel(j))}</th>`
+    + `<td${j !== 'cull_incentive' ? ''
+         : editing && cmDraft && cmDraft.viaJc
+         ? ` class="jc-cell jc-cm-drop" ondragover="jcDragOver(event)" ondragleave="jsDragLeave(event)" ondrop="jcCullDrop(event)"`
+         : ' class="jc-cell"'}>${j === 'cull_incentive' ? _jcCullRowHtml()
+         : esc(JC_SET_ELSEWHERE[j] || 'The crew for this job is set outside this card.')}</td>`
+    + `</tr>`).join('');
+
   box.innerHTML = `<div class="jc-pal${editing ? ' jc-pal-live' : ''}">${palette}</div>
-    <div class="tbl-wrap jc-wrap"><table class="jc-tbl"><thead>${head}</thead><tbody>${body}</tbody></table></div>`
+    <div class="tbl-wrap jc-wrap"><table class="jc-tbl"><thead>${head}</thead>`
+    + `<tbody>${body}${elsewhere}</tbody></table></div>`
+    /* SAID ONCE, NOT EIGHTEEN TIMES. The default chips were this sentence
+       written into every cell, which is what the office took off. It still
+       has to be said somewhere: an empty cell and a cell reading Nobody
+       look near enough alike, and one of them pays nobody. */
+    + `<div class="jb-note jc-empty-note">A cell with nothing in it is <b>unchanged</b> —
+         that job keeps the list its sheet has always used. A cell reading
+         <b>Nobody</b> is an answer.</div>`
     + (editing
       ? `<div class="jb-note">Drag a group from the Team Board above onto a job. Its
-           people become that job&rsquo;s columns on Worker Activity for that
-           nursery, and the salary claim pays the same list.</div>
+           people become that job&rsquo;s columns on Worker Activity, and the salary
+           claim pays the same list. <b>The group says which nursery</b> —
+           ${esc(_jcSectionName('BNN'))}&nbsp;&middot;&nbsp;Workers goes on
+           ${esc(_jcSectionName('BNN'))}&rsquo;s sheet. A group from anywhere else
+           goes on every nursery that job is done in. A drop gives the cell exactly
+           what was dropped, so to keep a nursery&rsquo;s own workers as well, drag
+           those too.</div>
          <div class="lst-foot">
            <button class="btn" onclick="jcCancel()">Cancel</button>
            <button class="btn btn-primary" id="jc-save-btn" onclick="jcSave()">Save</button>
@@ -12800,14 +14331,44 @@ function renderJobCrewSetting() {
     corner.innerHTML = editing || !maySetting() ? ''
       : `<button class="btn btn-sm cm-set-open" onclick="jcEdit()">&#9998; Edit</button>`;
   }
+  /* The rule, the register and the stored groups arrive in no fixed order,
+     so the follow is asked again whenever this card draws; it does its work
+     once, when all three are in hand. */
+  _cullFollowGroups();
 }
 
 function jcEdit() {
   if (!maySetting()) return;
   jobCrewDraft = _jcState();
+  cullGroupsDraft = cullGroups.slice();
+  /* Culling Monitoring's names open with the rest, unless the card above
+     is already editing them. Only a keyed rule can be: the built-in list
+     has no rows to date a change against. */
+  _jcOpenCullDraft();
+  renderJobCrewSetting();
+  /* THE RULE MAY NOT HAVE BEEN READ YET. Edit pressed before the read
+     lands found the built-in list and opened nothing, so the row stayed
+     read-only for the whole edit. Ask, and open the names once it answers. */
+  const CI = window.MJMCullIncentive;
+  if (!cmDraft && CI && CI.loadRule && _supabase) {
+    CI.loadRule(_supabase, cmMonth()).then(() => {
+      if (jobCrewDraft && _jcOpenCullDraft()) renderJobCrewSetting();
+    }, () => {});
+  }
+}
+function _jcOpenCullDraft() {
+  const CI = window.MJMCullIncentive;
+  if (cmDraft || !CI || !CI.ruleSource || CI.ruleSource() !== 'office') return false;
+  _cmOpenDraft(true);
+  renderCullMonitoringSetting();
+  return true;
+}
+function jcCancel() {
+  jobCrewDraft = null;
+  cullGroupsDraft = null;
+  if (cmDraft && cmDraft.viaJc) { cmDraft = null; renderCullMonitoringSetting(); }
   renderJobCrewSetting();
 }
-function jcCancel() { jobCrewDraft = null; renderJobCrewSetting(); }
 
 function jcDragStart(ev, g) {
   if (!jobCrewDraft) { ev.preventDefault(); return; }
@@ -12827,31 +14388,156 @@ function jcDragOver(ev) {
   ev.dataTransfer.dropEffect = 'copy';
   ev.currentTarget.classList.add('jb-cell-over');
 }
-function jcDrop(ev, cell) {
+function jcDrop(ev, job) {
   ev.preventDefault();
   ev.currentTarget.classList.remove('jb-cell-over');
   const g = _jcDrag;
   _jcDrag = null;
-  if (!g || !jobCrewDraft || !(cell in jobCrewDraft)) return;
-  const n = cell.split(':')[0];
-  const list = (jobCrewDraft[cell] || _jcDefault(n)).slice();
-  if (list.includes(g)) return;                 // already on it
-  list.push(g);
-  jobCrewDraft[cell] = list;
+  if (!g || !jobCrewDraft) return;
+  /* The group says which nursery, so one drop can key more than one cell —
+     see _jcTargets. FROM NOTHING, never from the default: the default is
+     not drawn any more, so adding to it would put a group on a sheet
+     nobody dropped one on. */
+  _jcTargets(job, g).forEach(n => {
+    const cell = `${n}:${job}`;
+    if (!(cell in jobCrewDraft)) return;
+    const list = (jobCrewDraft[cell] || []).slice();
+    if (list.includes(g)) return;               // already on it
+    list.push(g);
+    jobCrewDraft[cell] = list;
+  });
   renderJobCrewSetting();
 }
-function jcRemove(cell, g) {
-  if (!jobCrewDraft || !(cell in jobCrewDraft)) return;
-  const n = cell.split(':')[0];
-  jobCrewDraft[cell] = (jobCrewDraft[cell] || _jcDefault(n)).filter(x => x !== g);
+/* ── A GROUP DROPPED ON CULLING MONITORING IS ITS PEOPLE, BY NAME ───────
+   *"我drag admin and FC过去culling monitoring 这里就会出现他们的名字"*. The
+   rule pays NAMED people, so a drop does not store the group: it reads who
+   is in it TODAY and adds each name to the draft, exactly as + Add would.
+   An FC group goes on the Field Conductor list for ITS OWN nursery (the
+   section the group says); any other group -- Admin -- goes on the list
+   paid on every nursery. A name already on that list is not added twice,
+   and nothing is written until Save, which is the dated `cmSave`. */
+function jcCullDrop(ev) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('jb-cell-over');
+  const g = _jcDrag;
+  _jcDrag = null;
+  if (!g || !jobCrewDraft || !cmDraft || !cmDraft.viaJc || !cullGroupsDraft) return;
+  const p = MJMJobCrew.splitGroup(g);
+  if (!p) return;
+  if (!cullGroupsDraft.includes(g)) cullGroupsDraft.push(g);
+  _cullAddGroupPeople(g);
+  _cmRedraw();
+}
+/* Put every person standing in group g today onto the draft, once. FC
+   goes on the Field Conductor list for its own nursery; anything else on
+   the every-nursery list. Answers how many it added. */
+function _cullAddGroupPeople(g) {
+  const p = MJMJobCrew.splitGroup(g);
+  if (!p || !cmDraft) return 0;
+  const CI = window.MJMCullIncentive;
+  const kind = p.role === 'Field Conductor' ? 'fc' : 'admin';
+  const nursery = kind === 'fc' ? ((CI.sectionOf && CI.sectionOf(p.section)) || p.section) : '';
+  const k = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /* Already on that list is asked through the CLAIM own resolver, because
+     the rule spells a name short (Florence) where the register spells it
+     out -- a plain compare would put her on twice. */
+  const on = cmDraft.people
+    .filter(r => r.kind === kind && r.active !== false && (kind !== 'fc' || k(r.nursery) === k(nursery)));
+  const already = (nm) => on.some(r => k(r.name) === k(nm)
+    || (CI.resolveName && CI.resolveName(r.name, [nm], x => x).row === nm));
+  let added = 0;
+  _jcNames(g).forEach(nm => {
+    if (already(nm)) return;
+    on.push({ name: nm });
+    cmDraft.people.push({ id: null, kind, name: nm, workerId: _cmWorkerId(nm), nursery, active: true });
+    added++;
+  });
+  return added;
+}
+
+/* ── THE GROUP IS FOLLOWED, NOT COPIED ONCE ──────────────────────────────
+   The office moved Surnano into Admin on the Team Board and the Culling
+   Monitoring card did not move: a drop copied the group's people onto the
+   rule on the day it was made and never looked again. *"如果worker namelist
+   那边drag了上面的部分也会改"* -- the group dragged here IS the answer, so
+   somebody who joins it later joins the rule too.
+
+   So once the rule, the register and the stored groups are all in hand,
+   anybody now standing in a dragged group who is not on the rule is
+   ADDED, through the same dated cmSave (from this month). It only ever
+   ADDS: taking somebody off moves money, and that stays a press (the
+   cross on the group here, or Remove on the card above). Once per page
+   load, never under an open edit, and only for a login that may edit the
+   setting. */
+let _cullFollowed = false;
+async function _cullFollowGroups() {
+  const CI = window.MJMCullIncentive;
+  if (_cullFollowed || cmDraft || jobCrewDraft || !cullGroups.length) return;
+  if (!CI || !CI.ruleSource || CI.ruleSource() !== 'office' || !maySetting()) return;
+  if (!Array.isArray(_registerRows) || !_registerRows.length || !window.MJMJobCrew) return;
+  _cullFollowed = true;
+  _cmOpenDraft(true);
+  let added = 0;
+  cullGroups.forEach(g => { added += _cullAddGroupPeople(g); });
+  /* AND IT TAKES OFF, which it did not for a day -- *"我把surnano和amri拿掉
+     了 为什么还在"*, *"这个东西是live的 但是不影响前面的月份"*. Somebody no
+     longer standing in any dragged group of their kind leaves the rule, and
+     the save ENDS them at this month, so every month before it goes on
+     paying who it paid. Asked per KIND: the Field Conductor list is only
+     followed once an FC group has been dragged, and the every-nursery list
+     once any other group has, so a list nobody has dragged for is left as
+     it stands rather than emptied. */
+  const k = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const want = { admin: [], fc: [] };
+  const kinds = new Set();
+  cullGroups.forEach(g => {
+    const p = MJMJobCrew.splitGroup(g);
+    if (!p) return;
+    const kind = p.role === 'Field Conductor' ? 'fc' : 'admin';
+    const nursery = kind === 'fc' ? ((CI.sectionOf && CI.sectionOf(p.section)) || p.section) : '';
+    kinds.add(kind);
+    _jcNames(g).forEach(nm => want[kind].push({ name: nm, nursery }));
+  });
+  const stays = (r) => want[r.kind].some(w => (r.kind !== 'fc' || k(w.nursery) === k(r.nursery))
+    && (k(w.name) === k(r.name) || (CI.resolveName && CI.resolveName(r.name, [w.name], x => x).row === w.name)));
+  let removed = 0;
+  for (let i = cmDraft.people.length - 1; i >= 0; i--) {
+    const r = cmDraft.people[i];
+    if (r.active === false || !kinds.has(r.kind) || stays(r)) continue;
+    if (r.id == null) cmDraft.people.splice(i, 1); else r.active = false;
+    removed++;
+  }
+  if (!added && !removed) { cmDraft = null; return; }
+  await cmSave();
+  if (cmDraft && cmDraft.viaJc) { cmDraft = null; _cmRedraw(); }
+}
+
+/* OFF EVERY NURSERY IT IS ON, never only the one the chip was drawn from:
+   the row shows one chip per group however many cells hold it, so a × that
+   cleared one of them would leave a chip on screen that looks removed and
+   a sheet that still has those people. */
+function jcRemove(job, g) {
+  if (!jobCrewDraft) return;
+  jobNurseries(job).forEach(n => {
+    const cell = `${n}:${job}`;
+    if (!jobCrewDraft[cell]) return;
+    jobCrewDraft[cell] = jobCrewDraft[cell].filter(x => x !== g);
+  });
   renderJobCrewSetting();
 }
 
-/* One nops_maint_config row per nursery per job. A cell still showing its
-   default is written as DEFAULT — the same answer as no row at all — and a
-   cell somebody put back to exactly the default group is too, so the sheet
-   goes on taking that nursery's old fallback list where its register is
-   empty. The permission is asked again at the write. */
+/* One nops_maint_config row per nursery per job. A cell NOBODY DRAGGED INTO
+   is written as DEFAULT — the same answer as no row at all — so its sheet
+   goes on taking that nursery's old fallback list, which is what makes
+   pressing Save on a table full of empty cells change nothing.
+
+   A cell dragged to exactly that nursery's own Workers is NOT folded back
+   into DEFAULT. It used to be, which was invisible while the default was
+   drawn as a chip and would now read as the drag being thrown away. The
+   one emptied cell that still saves as DEFAULT is a job whose default is
+   everybody, for the reason written above JC_ANY_DEFAULT.
+
+   The permission is asked again at the write. */
 async function jcSave() {
   if (!jobCrewDraft || _jcSaving) return;
   if (!maySetting()) { alert('Setting is not open to you.'); return; }
@@ -12861,12 +14547,16 @@ async function jcSave() {
   _jcSaving = true;
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
+    /* Culling Monitoring FIRST, through its own writer: a refusal there
+       (nobody left on either list, a write the database would not take)
+       keeps both drafts on screen, rather than saving half of one press. */
+    if (cmDraft && cmDraft.viaJc && !(await cmSave())) return;
     const now = new Date().toISOString();
     const next = {};
     const rows = Object.keys(draft).map(cell => {
       const [n, j] = cell.split(':');
       const list = draft[cell];
-      const isDef = !list || MJMJobCrew.serialise(list) === MJMJobCrew.serialise(_jcDefault(n));
+      const isDef = !list || (!!JC_ANY_DEFAULT[j] && !list.length);
       if (!isDef) next[cell] = MJMJobCrew.parse(list.join(','));
       return {
         key: MJMJobCrew.configKey(n, j),
@@ -12877,6 +14567,10 @@ async function jcSave() {
         updated_at: now,
       };
     });
+    if (cullGroupsDraft) rows.push({ key: CULL_GROUPS_KEY, txt_value: cullGroupsDraft.join(','),
+      note: 'Team Board groups dragged onto Culling Monitoring on Worker List for Each Job. '
+          + 'The people are in the dated Culling Monitoring rule.',
+      updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: now });
     const { error } = await _supabase.from('nops_maint_config')
       .upsert(rows, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
     if (error) {
@@ -12888,6 +14582,8 @@ async function jcSave() {
       return;
     }
     jobCrews = next;
+    if (cullGroupsDraft) cullGroups = cullGroupsDraft.slice();
+    cullGroupsDraft = null;
     jobCrewDraft = null;
     renderJobCrewSetting();
   } finally {
@@ -12985,7 +14681,7 @@ function renderCullMonitoringSetting() {
   if (cmDraft || !CI || !CI.loadRule || !_supabase || _cmRuleAsked === M) return;
   _cmRuleAsked = M;
   CI.loadRule(_supabase, M).then(
-    (r) => { if (!cmDraft) renderCullMonitoringSetting();
+    (r) => { if (!cmDraft) { renderCullMonitoringSetting(); renderJobCrewSetting(); _cullFollowGroups(); }
              if (!(r && r.ready)) _cmRuleAsked = ''; },
     (e) => { console.warn('[maint] Culling Monitoring rule not read:', e); _cmRuleAsked = ''; });
 }
@@ -13033,10 +14729,6 @@ function cmRegisterRows() {
   return (Array.isArray(_registerRows) ? _registerRows : [])
     .filter(w => w && w.full_name && w.active !== false);
 }
-function cmRegisterNames() {
-  return [...new Set(cmRegisterRows().map(w => String(w.full_name).trim()))]
-    .sort((a, b) => a.localeCompare(b));
-}
 function _cmWorkerId(name) {
   const ws = cmRegisterRows();
   const CI = window.MJMCullIncentive;
@@ -13062,45 +14754,25 @@ function cmEdit() {
      MOVED, and whether the row it is moving was ever in force in an earlier
      month. A name swapped on a row that started in January is January's
      conductor being replaced, and January has to keep him. */
+  _cmOpenDraft(false);
+  renderCullMonitoringSetting();
+  renderJobCrewSetting();
+}
+/* The draft, opened from either card. `viaJc` says which card edits it. */
+function _cmOpenDraft(viaJc) {
+  const CI = window.MJMCullIncentive;
   const take = (p, kind, nursery) => ({ id: p.id, kind, nursery,
     name: p.name, workerId: p.workerId, from: p.from || '', active: true,
     wasName: p.name, wasNursery: nursery });
-  cmDraft = {
+  cmDraft = { viaJc: !!viaJc,
     rate: { admin: _cmRate('admin'), fc: _cmRate('fc'), target: _cmRate('target') },
     people: (CI.RULE.everyPlot || []).map(p => take(p, 'admin', ''))
       .concat((CI.RULE.ownNursery || []).map(p => take(p, 'fc', p.nursery)))
   };
-  renderCullMonitoringSetting();
 }
-function cmCancel() { cmDraft = null; renderCullMonitoringSetting(); }
+function _cmRedraw() { renderCullMonitoringSetting(); renderJobCrewSetting(); }
+function cmCancel() { cmDraft = null; _cmRedraw(); }
 function cmSetRate(kind, v) { if (cmDraft) cmDraft.rate[kind] = v === '' ? '' : Number(v); }
-function cmSetName(i, v) {
-  if (!cmDraft || !cmDraft.people[i]) return;
-  cmDraft.people[i].name = v;
-  cmDraft.people[i].workerId = _cmWorkerId(v);
-}
-function cmSetNursery(i, v) { if (cmDraft && cmDraft.people[i]) cmDraft.people[i].nursery = v; }
-function cmRemove(i) {
-  if (!cmDraft || !cmDraft.people[i]) return;
-  /* A row that was never saved is dropped; one that WAS is marked, because
-     taking somebody off the rule is a record and not a deletion. */
-  if (cmDraft.people[i].id == null) cmDraft.people.splice(i, 1);
-  else cmDraft.people[i].active = false;
-  renderCullMonitoringSetting();
-}
-function cmAdd(kind) {
-  if (!cmDraft) return;
-  const CI = window.MJMCullIncentive;
-  const names = cmRegisterNames();
-  if (!names.length) {
-    alert('The worker register has not loaded, so there is nobody to choose.\n\n'
-        + 'Reload the page and try again.');
-    return;
-  }
-  cmDraft.people.push({ id: null, kind, name: names[0], workerId: _cmWorkerId(names[0]),
-    nursery: kind === 'fc' ? ((CI.NURSERIES && CI.NURSERIES[0]) || 'BNN') : '', active: true });
-  renderCullMonitoringSetting();
-}
 
 /* THE MONTH AN EDIT STARTS FROM. Settings carries no month picker — it is
    the one panel that is not about a month — so an edit starts from the one
@@ -13117,16 +14789,16 @@ function _cmMonthName(ym) {
 }
 
 async function cmSave() {
-  if (!cmDraft) return;
+  if (!cmDraft) return true;
   const d = cmDraft, M = cmMonth();
   const bad = ['admin', 'fc'].filter(k => !(Number(d.rate[k]) >= 0));
-  if (bad.length) { alert('A price has to be a number, and not less than nought.'); return; }
+  if (bad.length) { alert('A price has to be a number, and not less than nought.'); return false; }
   /* A target of nought or less is every plot off the incentive at once, and
      it is not a number anybody means to key. */
   if (!(Number(d.rate.target) >= 1)) {
     alert('The target has to be at least 1 day.\n\n'
         + 'A target of nought would take every plot off Culling Monitoring.');
-    return;
+    return false;
   }
   /* A rule with nobody on it pays nobody, and it is the one save somebody
      makes by accident -- the last Remove on a block. Said, and refused. */
@@ -13134,7 +14806,7 @@ async function cmSave() {
   if (!liveOf('admin').length && !liveOf('fc').length) {
     alert('Nobody is on either list, so this would pay nobody at all.\n\n'
         + 'Add somebody, or press Cancel.');
-    return;
+    return false;
   }
   const btn = document.getElementById('cm-save');
   const was = btn ? btn.innerHTML : '';
@@ -13205,11 +14877,13 @@ async function cmSave() {
     /* The money is priced off the rule, so every month on screen is now
        showing a figure worked out under the old one. */
     _cullCache = {};
-    renderCullMonitoringSetting();
+    _cmRedraw();
+    return true;
   } catch (e) {
     console.warn('[maint] Culling Monitoring rule not saved:', e);
     alert('The rule was NOT saved.\n\n' + ((e && e.message) || e)
         + '\n\nNothing on screen has been thrown away — press Save again, or Cancel.');
+    return false;
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = was; }
   }
@@ -13221,9 +14895,14 @@ function _cmSettingHtml() {
     return '<div class="set-empty">The Culling Monitoring rule did not load, '
       + 'so this page cannot say what it is set to. Reload the page.</div>';
   }
-  const D = cmDraft;                       // non-null only while editing
+  /* A draft opened from Worker List for Each Job is edited THERE, so this
+     card reads it as its saved self until that Save -- one set of controls
+     for one draft, never two Save buttons for the same change. */
+  const D = cmDraft && !cmDraft.viaJc ? cmDraft : null;   // non-null only while editing here
   const rate = (k) => D ? D.rate[k] : _cmRate(k);
-  const live = (k) => D ? D.people.filter(r => r.kind === k && r.active !== false)
+  /* A draft edited on Worker List shows its NAMES here as they are dragged
+     on -- *"drag了上面的部分也会改"* -- with no controls: those are below. */
+  const live = (k) => cmDraft ? cmDraft.people.filter(r => r.kind === k && r.active !== false)
                         : (k === 'admin' ? CI.RULE.everyPlot : CI.RULE.ownNursery);
 
   /* WHICH RULE IS ON SCREEN, IN ONE LINE. It fails open, so a database that
@@ -13263,39 +14942,24 @@ function _cmSettingHtml() {
      place is money leaving the claim with nothing saying it had gone. A
      name already on the rule that is NOT on the register keeps its place in
      its own list and says so — it is the row somebody has to settle. */
-  const names = cmRegisterNames();
-  const picker = (r, i) => {
-    /* Which register row this name resolves to is the CLAIM's own rule --
-       the names on the rule are short and the register spells them out, so
-       an exact match alone marks five people the claim pays perfectly well
-       as strangers. */
-    const on = CI.resolveName ? (CI.resolveName(r.name, names, x => x).row || '') : '';
-    const opts = names.map(nm =>
-      `<option value="${esc(nm)}"${nm === on ? ' selected' : ''}>${esc(nm)}</option>`).join('');
-    const stray = on ? ''
-      : `<option value="${esc(r.name)}" selected>${esc(r.name)} — not on the register</option>`;
-    return `<select class="cm-pick" onchange="cmSetName(${i}, this.value)">${stray}${opts}</select>`;
-  };
-  const nurseryPick = (r, i) => {
-    const opts = (CI.NURSERIES.length ? CI.NURSERIES : ['BNN', 'UNN1', 'UNN2']).map(n =>
-      `<option value="${esc(n)}"${n === r.nursery ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    return `<select class="cm-pick cm-pick-n" onchange="cmSetNursery(${i}, this.value)">${opts}</select>`;
-  };
-
   const block = (kind, title, perLine) => {
     const rows = live(kind);
     const body = rows.map((r) => {
       const i = D ? D.people.indexOf(r) : -1;
-      const who = D ? picker(r, i) : `<span class="cm-set-k">${esc(r.name)}</span>`;
+      /* NO PICKERS HERE ANY MORE -- *"而且为什么可以drop down? 已经跟着底下的
+         逻辑了"*. Who is paid follows the groups dragged onto Worker List for
+         Each Job, so this card SHOWS the names and edits only the prices and
+         the target. A dropdown here was a second way to change the list, and
+         two writers of one answer is the fault this file keeps finding. */
+      const who = `<span class="cm-set-k">${esc(r.name)}</span>`;
       const where = kind === 'fc'
-        ? (D ? nurseryPick(r, i) : `<span class="cm-set-w">${esc(r.nursery)} only</span>`)
+        ? `<span class="cm-set-w">${esc(r.nursery)} only</span>`
         : `<span class="cm-set-w">Every nursery</span>`;
-      const cut = D ? `<button class="cm-x" title="Take off the rule"
-                        onclick="cmRemove(${i})">&times;</button>` : '<span></span>';
+      const cut = '<span></span>';
       return `<div class="cm-pay-row">${who}${where}${cut}</div>`;
     }).join('') || `<div class="cm-pay-row cm-pay-none"><span>Nobody is on this list, so it
         pays nobody.</span><span></span><span></span></div>`;
-    const add = D ? `<button type="button" class="row-add" onclick="cmAdd('${kind}')">+ Add</button>` : '';
+    const add = D ? `<div class="cm-pay-row cm-pay-note"><span>Who is paid is set on Worker List for Each Job below.</span></div>` : '';
     return `
       <div class="cm-pay">
         <div class="cm-pay-top"><span class="cm-pay-t">${esc(title)}</span>
@@ -15460,4 +17124,327 @@ function renderWorkEditor() {
     ft[r].querySelectorAll('td').forEach(td => { td.style.bottom = off + 'px'; });
     off += h;
   }
+}
+
+/* ══ A JOB THE OFFICE ADDED, ON WORKER ACTIVITY ═══════════════════════════
+   Everything about it is decided in the Add job window on Where Each Job Is
+   Done ("全部东西要在pop out里面决定"): its name and description, where it is
+   done, whether it is a side bar entry of its own or a SECTION of its own
+   under an existing job's sheet ("我不要和transplanting贴在一起 要另外一个
+   section but also under transplanting的side bar"), where its rows come
+   from, which columns it shows and how a row's quantity is shared.
+
+   ROWS:
+     tp_plot     one row per plot on that month's Transplanting sheet, the
+                 quantity being the plot's own Transplanting figure;
+     tp_nursery  one row for the nursery, the quantity being every plot's
+                 Transplanting figure added up ("全部transplanting号码加起来");
+     manual      rows the office adds and keys.
+   Transplanting rows are READ from the office's own Transplanting sheet --
+   nothing goes to the FC Portal or a worker's phone, which see nothing of
+   this ("新加的只有我们看得到").
+
+   SPLIT: 'equal' divides a row among the workers ticked; 'each' takes the
+   figure keyed under each name.
+
+   ONE TABLE, nops_custom_job_rows, keyed (job_key, month, nursery, row_key):
+   the ticks, the figures, Checked, and for a manual row its keyed cells. A
+   linked quantity is written into `qty` only when the row is CHECKED, which
+   is the rule Checked has everywhere on this page: it stops a figure being a
+   formula. Until the SQL is run the section is drawn and every box is shut,
+   with the file to run named. */
+const CJ_TABLE = 'nops_custom_job_rows';
+const CJ_ROWS = { tp_plot: 'Transplanting — one row per plot', tp_nursery: 'Transplanting — one row per nursery (all plots added up)', manual: 'Rows added and keyed by hand' };
+const CJ_COLS = { date: 'Date', plot: 'Plot', batch: 'Batch', remark: 'Remark' };
+const _cjCache = {};     // `${n}|${m}` -> { rows: {job: {rowKey: row}}, noTable, err }
+const _cjLoading = {};
+
+function cjOwnKeys() { return customJobs.filter(j => j.sidebar !== false).map(j => j.key); }
+function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(cjOwnKeys()); }
+function cjUnder(host) { return customJobs.filter(j => j.sidebar === false && j.under === host); }
+
+/* The side bar carries an entry for every job that asked for its own. */
+function syncCustomSubnav() {
+  const first = document.getElementById('pn-subtab-' + PAYROLL_VIEW_KEYS[0]);
+  const box = first && first.parentNode;
+  if (!box) return;
+  const want = new Set(cjOwnKeys());
+  box.querySelectorAll('.cj-subtab').forEach(b => { if (!want.has(b.dataset.cj)) b.remove(); });
+  customJobs.filter(j => want.has(j.key)).forEach(j => {
+    let b = document.getElementById('pn-subtab-' + j.key);
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pn-subtab cj-subtab';
+      b.id = 'pn-subtab-' + j.key;
+      b.dataset.cj = j.key;
+      b.addEventListener('click', () => switchPayrollView(j.key));
+      box.appendChild(b);
+    }
+    b.textContent = j.label;
+  });
+  if (typeof orderJobSubnav === 'function') orderJobSubnav();
+  _syncSubNav('pn-subtab-', payrollViewKeys(), _payrollView);
+}
+
+async function loadCustomJobRows(n, m) {
+  const ck = n + '|' + m;
+  if (!_supabase || _cjLoading[ck]) return;
+  _cjLoading[ck] = true;
+  try {
+    const { data, error } = await _supabase.from(CJ_TABLE).select('*')
+      .eq('month', m).eq('nursery', n).then(r => r, e => ({ error: e }));
+    const out = { rows: {}, noTable: false, err: '' };
+    if (error) {
+      if (/does not exist|schema cache|relation/i.test(error.message || '')) out.noTable = true;
+      else out.err = error.message || 'could not be read';
+    } else {
+      (data || []).forEach(r => { ((out.rows[r.job_key] ||= {}))[r.row_key] = r; });
+    }
+    _cjCache[ck] = out;
+  } finally {
+    _cjLoading[ck] = false;
+    renderPayroll();
+  }
+}
+
+/* The rows a job shows, before anything saved is laid over them. */
+function cjBaseRows(job, n, m) {
+  const st = _cjCache[n + '|' + m] || { rows: {} };
+  const saved = st.rows[job.key] || {};
+  if (job.rows === 'manual') {
+    return Object.values(saved).sort((a, b) => String(a.created_at || a.row_key).localeCompare(String(b.created_at || b.row_key)))
+      .map(s => ({ key: s.row_key, qty: Number(s.qty) || 0, date: s.date || '', plot: s.plot || '', batch: s.batch || '', manual: true }));
+  }
+  const tkey = _tpPayrollKey(n, m);
+  if (_tpRecordsCache[tkey] === undefined) { if (!_tpRecordsLoading[tkey]) loadTransplantRecordsForPayroll(n, m); return null; }
+  const byPlot = {};
+  transplantingRows(n, m).forEach(r => {
+    const p = r.plot_name; if (!p) return;
+    const b = (byPlot[p] ||= { key: p, plot: p, qty: 0, date: '', batches: new Set() });
+    b.qty = Math.max(b.qty, Number(r.source_qty) || 0);
+    const d = String(tpShownDate(r) || '').slice(0, 10);
+    if (d && (!b.date || d < b.date)) b.date = d;
+    String(r.batch_name || '').split(/[,/]/).map(x => x.trim()).filter(Boolean).forEach(x => b.batches.add(x));
+  });
+  const plots = Object.values(byPlot).map(b => ({ key: b.key, plot: b.plot, qty: b.qty, date: b.date, batch: [...b.batches].join(', ') }));
+  if (job.rows === 'tp_nursery') {
+    return plots.length ? [{ key: 'nursery', nurseryRow: true, qty: plots.reduce((a, b) => a + b.qty, 0), plots: plots.length }] : [];
+  }
+  return plots;
+}
+
+function cjShare(job, row, s, w, crew) {
+  const cells = (s && s.workers) || {};
+  if (job.split === 'each') return Number(cells[w]) || 0;
+  return cells[w] && crew ? row.qty / crew : 0;
+}
+
+/* One section: the table rows of a job, for the screen. */
+/* The same heading cell the Transplanting sheet draws (payTh), so a custom
+   section reads at the same size as the table above it. */
+const cjTh = (txt, w) => `<th style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
+
+function cjSectionHtml(job, n, m) {
+  const st = _cjCache[n + '|' + m];
+  if (!st && !_cjLoading[n + '|' + m]) loadCustomJobRows(n, m);
+  const base = st ? cjBaseRows(job, n, m) : null;
+  const cols = job.cols || {};
+  const showDate = !!cols.date && job.rows !== 'tp_nursery';
+  const showPlot = job.rows === 'tp_plot' || (job.rows === 'manual' && !!cols.plot);
+  const showBatch = !!cols.batch && job.rows !== 'tp_nursery';
+  const showRemark = !!cols.remark;
+  const wk = jobWorkers(n, job.key);
+  const lead = (job.rows === 'tp_nursery' ? 1 : 0) + (showDate ? 1 : 0) + (showPlot ? 1 : 0) + (showBatch ? 1 : 0);
+  const span = lead + 1 + wk.length + (showRemark ? 1 : 0) + 1;
+  const head = `<tr><th class="wk-th cj-th" colspan="${span}">${esc(job.label)}${job.desc ? `<div class="cj-desc">${esc(job.desc)}</div>` : ''}</th></tr>
+    <tr>${job.rows === 'tp_nursery' ? cjTh('Nursery', 190) : ''}${showDate ? cjTh(t('pay.date'), 92) : ''}${showPlot ? cjTh(t('pay.plot'), 84) : ''}${showBatch ? cjTh('Batch', 104) : ''}
+      ${cjTh(t('pay.qtyTransplant'), 104)}${wk.map(w => cjTh(esc(w), 108)).join('')}${showRemark ? cjTh('Remark', 160) : ''}${cjTh(t('pay.checked'), 132)}</tr>`;
+  if (!st || base === null) {
+    return { head, body: `<tr><td colspan="${span}" class="cj-empty">${t('pay.loading')}</td></tr>`, foot: '', job, span };
+  }
+  const shut = !!st.noTable || workRecLocked(job.key);
+  const saved = st.rows[job.key] || {};
+  const totals = {}; wk.forEach(w => { totals[w] = 0; });
+  let qtyTotal = 0;
+  let body = '';
+  if (!base.length) {
+    body = `<tr><td colspan="${span}" class="cj-empty">${job.rows === 'manual' ? 'No row yet.' : `Nothing on the Transplanting sheet for ${esc(m)}.`}</td></tr>`;
+  }
+  base.forEach(r => {
+    const s = saved[r.key];
+    const checked = !!(s && s.checked_at);
+    const qty = checked && s.qty != null ? Number(s.qty) : r.qty;
+    const row = Object.assign({}, r, { qty });
+    const crew = Object.keys((s && s.workers) || {}).filter(w => (s.workers[w])).length;
+    const lock = shut || checked;
+    const rk = esc(r.key).replace(/'/g, "\\'");
+    const jk = esc(job.key);
+    qtyTotal += qty;
+    const inp = (field, val, type) => job.rows === 'manual'
+      ? `<input class="cj-in" type="${type || 'text'}" value="${esc(val == null ? '' : String(val))}"${lock ? ' disabled' : ''}
+           onchange="setCustomJobField('${jk}','${rk}','${field}',this.value)">`
+      : esc(val || '—');
+    body += `<tr data-cj-row="${esc(r.key)}"${checked ? ' class="cj-checked"' : ''}>
+      ${job.rows === 'tp_nursery' ? `<td>${esc(NURSERY_NAMES[n] || n)}<div class="cj-sub">${r.plots} plot${r.plots === 1 ? '' : 's'}</div></td>` : ''}
+      ${showDate ? `<td>${job.rows === 'manual' ? inp('date', s && s.date, 'date') : esc(r.date ? _spDay(r.date) : '—')}</td>` : ''}
+      ${showPlot ? `<td class="plot-td">${job.rows === 'manual' ? inp('plot', s && s.plot) : esc(r.plot)}</td>` : ''}
+      ${showBatch ? `<td>${job.rows === 'manual' ? inp('batch', s && s.batch) : esc(r.batch || '—')}</td>` : ''}
+      <td>${job.rows === 'manual' ? inp('qty', s && s.qty, 'number') : (qty ? qty.toLocaleString(USAGE_LOCALE) : '—')}</td>
+      ${wk.map(w => {
+        const share = cjShare(job, row, s, w, crew);
+        totals[w] += share;
+        if (job.split === 'each') {
+          const v = s && s.workers && s.workers[w];
+          return `<td class="cj-cell"><input class="cj-in cj-num" type="number" min="0" step="1" value="${v ? esc(String(v)) : ''}"${lock ? ' disabled' : ''}
+            onchange="setCustomJobWorker('${jk}','${rk}','${esc(w).replace(/'/g, "\\'")}',this.value)" aria-label="${esc(w)}"></td>`;
+        }
+        const on = !!(s && s.workers && s.workers[w]);
+        return `<td class="cj-cell"><input type="checkbox"${on ? ' checked' : ''}${lock ? ' disabled' : ''}
+            onchange="setCustomJobWorker('${jk}','${rk}','${esc(w).replace(/'/g, "\\'")}',this.checked?1:0)" aria-label="${esc(w)}">
+            <div class="cj-sub">${on && share ? capFmt(share) : ''}</div></td>`;
+      }).join('')}
+      ${showRemark ? `<td><input class="cj-in" type="text" value="${esc((s && s.remark) || '')}"${lock ? ' disabled' : ''}
+            onchange="setCustomJobField('${jk}','${rk}','remark',this.value)"></td>` : ''}
+      <td style="white-space:nowrap;">${st.noTable ? '—' : checked
+        ? `<span class="rec-checked-badge" title="Checked on ${esc(_maintWhen(s.checked_at))}">✓ ${esc(_maintWho(s.checked_by) || 'Checked')}</span>
+           <button class="btn btn-sm" onclick="toggleCustomJobCheck('${jk}','${rk}')">Uncheck</button>`
+        : `<button class="btn btn-sm btn-check" onclick="toggleCustomJobCheck('${jk}','${rk}')"${shut ? ' disabled' : ''}>✓ Check</button>
+           ${job.rows === 'manual' ? `<button class="btn btn-sm" title="Remove this row" onclick="removeCustomJobRow('${jk}','${rk}')"${shut ? ' disabled' : ''}>✕</button>` : ''}`}</td>
+    </tr>`;
+  });
+  const foot = `<tr class="jumlah-tr"><td class="th-left" colspan="${lead || 1}">${esc(job.label)} — ${t('pay.totalCap')}</td>
+      ${lead ? `<td>${qtyTotal ? qtyTotal.toLocaleString(USAGE_LOCALE) : '—'}</td>` : ''}
+      ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}${showRemark ? '<td></td>' : ''}<td></td></tr>`;
+  return { head, body, foot, job, span, noTable: st.noTable, err: st.err };
+}
+
+function cjBlockHtml(job, n, m) {
+  const s = cjSectionHtml(job, n, m);
+  const add = job.rows === 'manual' && !s.noTable
+    ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '';
+  const warn = s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>`
+    : s.err ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(s.err)}</div>` : '';
+  return `<div class="cj-block" data-cj="${esc(job.key)}">${warn}
+    <div class="card"><div class="tbl-wrap"><table class="sched-table cj-tbl">
+      <thead>${s.head}</thead><tbody>${s.body}</tbody>${s.foot ? `<tfoot>${s.foot}</tfoot>` : ''}
+    </table></div></div>${add}</div>`;
+}
+
+/* The sections under the sheet on screen, one per job added under it. */
+function renderCustomSections() {
+  const box = document.getElementById('cj-sections');
+  if (!box) return;
+  const jobs = cjUnder(_payrollView);
+  box.innerHTML = jobs.length ? jobs.map(j => cjBlockHtml(j, getNursery(), getMonth())).join('') : '';
+}
+/* A job with its own side bar entry is the whole page. */
+function renderCustomJobPage(job) {
+  const tbl = document.getElementById('payroll-table');
+  if (!tbl) return;
+  const n = getNursery(), m = getMonth();
+  const line = document.getElementById('payroll-form-line');
+  if (line) line.textContent = `${t('pay.form')} (${NURSERY_NAMES[n]}) — ${t('pay.month')} ${m}`;
+  const hint = document.getElementById('payroll-hint');
+  if (hint) { hint.textContent = ''; hint.classList.remove('pay-hint-warn'); }
+  const off = document.getElementById('payroll-offreg');
+  if (off) off.style.display = 'none';
+  const s = cjSectionHtml(job, n, m);
+  tbl.innerHTML = `<thead>${s.head}</thead><tbody>${s.body}</tbody>${s.foot ? `<tfoot>${s.foot}</tfoot>` : ''}`;
+  const extra = document.getElementById('payroll-extra');
+  if (extra) {
+    extra.innerHTML = (s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>` : '')
+      + (job.rows === 'manual' && !s.noTable ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '');
+  }
+}
+
+function _cjState(jobKey) {
+  const job = customJob(jobKey);
+  const n = getNursery(), m = getMonth();
+  const st = _cjCache[n + '|' + m];
+  return { job, n, m, st };
+}
+function _cjRowOf(st, jobKey, rowKey, n, m) {
+  const rows = (st.rows[jobKey] ||= {});
+  return rows[rowKey] || (rows[rowKey] = { job_key: jobKey, month: m, nursery: n, row_key: rowKey, workers: {} });
+}
+async function _cjPersist(row) {
+  const payload = {
+    job_key: row.job_key, month: row.month, nursery: row.nursery, row_key: row.row_key,
+    qty: row.qty == null || row.qty === '' ? null : Number(row.qty),
+    date: row.date || null, plot: row.plot || null, batch: row.batch || null, remark: row.remark || null,
+    workers: row.workers || {}, checked_at: row.checked_at || null, checked_by: row.checked_by || null,
+    updated_by: window.currentUserEmail || _signingAs() || null, updated_at: new Date().toISOString(),
+  };
+  const { error } = await _supabase.from(CJ_TABLE).upsert(payload, { onConflict: 'job_key,month,nursery,row_key' })
+    .then(r => r, e => ({ error: e }));
+  if (error) alert('That did not save, so nothing has changed:\n\n' + (error.message || error));
+  return !error;
+}
+function _cjAllowed(job, st, row) {
+  if (!job || !st || st.noTable) return false;
+  if (!wrAllows(job.key)) return false;
+  if (row && row.checked_at) { alert(`${job.label}: this row is Checked. Uncheck it first to change it.`); renderPayroll(); return false; }
+  return true;
+}
+async function setCustomJobWorker(jobKey, rowKey, name, val) {
+  const { job, n, m, st } = _cjState(jobKey);
+  const row = st && _cjRowOf(st, jobKey, rowKey, n, m);
+  if (!_cjAllowed(job, st, row)) return;
+  row.workers = Object.assign({}, row.workers || {});
+  const v = job.split === 'each' ? Math.max(0, Math.round(Number(val) || 0)) : (Number(val) ? 1 : 0);
+  if (v) row.workers[name] = v; else delete row.workers[name];
+  renderPayroll();
+  await _cjPersist(row);
+}
+async function setCustomJobField(jobKey, rowKey, field, val) {
+  const { job, n, m, st } = _cjState(jobKey);
+  const row = st && _cjRowOf(st, jobKey, rowKey, n, m);
+  if (!_cjAllowed(job, st, row)) return;
+  if (!['date', 'plot', 'batch', 'remark', 'qty'].includes(field)) return;
+  if (field === 'qty') {
+    if (job.rows !== 'manual') return;
+    row.qty = String(val).trim() === '' ? null : Math.max(0, Number(val) || 0);
+  } else row[field] = String(val || '').trim();
+  renderPayroll();
+  await _cjPersist(row);
+}
+async function addCustomJobRow(jobKey) {
+  const { job, n, m, st } = _cjState(jobKey);
+  if (!job || job.rows !== 'manual' || !_cjAllowed(job, st)) return;
+  const row = _cjRowOf(st, jobKey, 'm' + Date.now().toString(36), n, m);
+  row.created_at = new Date().toISOString();
+  renderPayroll();
+  await _cjPersist(row);
+}
+async function removeCustomJobRow(jobKey, rowKey) {
+  const { job, st } = _cjState(jobKey);
+  const row = st && (st.rows[jobKey] || {})[rowKey];
+  if (!row || !_cjAllowed(job, st, row)) return;
+  if (!confirm('Remove this row?')) return;
+  const { error } = await _supabase.from(CJ_TABLE).delete().eq('job_key', jobKey).eq('month', row.month)
+    .eq('nursery', row.nursery).eq('row_key', rowKey).then(r => r, e => ({ error: e }));
+  if (error) { alert('That did not save, so nothing has changed:\n\n' + (error.message || error)); return; }
+  delete st.rows[jobKey][rowKey];
+  renderPayroll();
+}
+/* CHECKED WRITES DOWN WHAT THE ROW READ, so a linked quantity stops being a
+   formula once somebody has agreed it; Uncheck lets it go again. */
+async function toggleCustomJobCheck(jobKey, rowKey) {
+  const { job, n, m, st } = _cjState(jobKey);
+  if (!job || !st || st.noTable || !wrAllows(job.key)) return;
+  const row = _cjRowOf(st, jobKey, rowKey, n, m);
+  const base = (cjBaseRows(job, n, m) || []).find(r => r.key === rowKey);
+  const was = { at: row.checked_at, by: row.checked_by, qty: row.qty };
+  if (row.checked_at) {
+    if (!confirm('Uncheck this row?')) return;
+    row.checked_at = null; row.checked_by = null;
+    if (job.rows !== 'manual') row.qty = null;
+  } else {
+    row.checked_at = new Date().toISOString();
+    row.checked_by = window.currentUserEmail || _signingAs() || null;
+    if (job.rows !== 'manual' && base) row.qty = base.qty;
+  }
+  renderPayroll();
+  if (!(await _cjPersist(row))) { row.checked_at = was.at; row.checked_by = was.by; row.qty = was.qty; renderPayroll(); }
 }

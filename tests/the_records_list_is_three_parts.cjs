@@ -147,15 +147,57 @@ async function boot(browser) {
       row({ id: 601, plot: 'B1', tarikh: '04-11-2026', qty: 2341, _fieldIds: [9001] }),
       row({ id: 602, plot: 'B1', racun: 'Round 2: Antracol 50gm + Bond 15mL' }),
       row({ id: 603, plot: 'B2', jenis: 'Merumput', racun: 'Round 1: Manual' }),
+      /* THE OFFICE'S OWN N20-R, which is the one shape that makes the two
+         dates a QUESTION: a row carrying a day of its OWN, with a
+         submission underneath it claiming another. They read
+         `10 Nov 2026` over `21 Nov 2...` and asked what it meant. */
+      row({ id: 604, plot: 'B4', jenis: 'Merumput', tarikh: '10-11-2026',
+            racun: 'Round 3: Manual' }),
     ];
     pendingFieldRecords = [
       { id: 9101, plot_name: 'B2', work_type: 'weeding', jenis: 'Merumput',
         chemical: 'Manual', qty: 900, work_date: '2026-11-12', week_no: 2,
         schedule_month: m, worked_by: 'Siti', reported_by: 'Siti',
         verified_at: null, rejected_at: null },
+      /* A SECOND WORKER ON THE SAME ROUND, and it is the office's own U12:
+         two people recorded that morning, so the chip stood for both and
+         said so as `+1`, which they read and asked what it meant. One
+         waiting record per row cannot test a count at all. */
+      { id: 9105, plot_name: 'B2', work_type: 'weeding', jenis: 'Merumput',
+        chemical: 'Manual', qty: 400, work_date: '2026-11-13', week_no: 2,
+        schedule_month: m, worked_by: 'Lina', reported_by: 'Lina',
+        verified_at: null, rejected_at: null },
       { id: 9102, plot_name: 'B5', work_type: 'weeding', jenis: 'Merumput',
         chemical: 'Manual', qty: 300, work_date: '2026-11-15', week_no: 3,
         schedule_month: m, worked_by: 'Rahim', reported_by: 'Rahim',
+        verified_at: null, rejected_at: null },
+      /* THE OFFICE'S OWN CASE, which B5 cannot test: a submission that
+         matches no round on a plot the schedule DOES carry rows for.
+         *"放下去楼下 就是U7 interrow 14.11就放去U7那边"* — B1 has two P & D
+         rounds and no weeding round, so this one has nowhere to pair and
+         has to come to rest inside B1's own group. A fixture whose every
+         loose record is on a plot with nothing else on it passes just as
+         green on a page that draws them in a block of their own. */
+      { id: 9103, plot_name: 'B1', work_type: 'weeding', jenis: 'Merumput',
+        chemical: 'Manual', qty: 120, work_date: '2026-11-14', week_no: 2,
+        schedule_month: m, worked_by: 'Hadi', reported_by: 'Hadi',
+        verified_at: null, rejected_at: null },
+      /* PAIRS WITH 601, WHICH IS APPROVED. The office has since taken the
+         orange off that tab altogether, so this record is what makes the
+         ABSENCE worth asserting: without it the fixture has no approved row
+         that could carry a chip, and "no chip on Approved" passes just as
+         green on a page that draws one. */
+      { id: 9106, plot_name: 'B1', work_type: 'pd',
+        jenis: 'Penyemburan racun kulat dan serangga',
+        chemical: 'Antracol 50gm + Bond 15mL', qty: 700,
+        work_date: '2026-11-05', week_no: 1,
+        schedule_month: m, worked_by: 'Jaya', reported_by: 'Jaya',
+        verified_at: null, rejected_at: null },
+      /* Pairs with 604 (B4 weeding round 3), so it lands as a chip on a
+         row that already shows a date of its own. */
+      { id: 9104, plot_name: 'B4', work_type: 'weeding', jenis: 'Merumput',
+        chemical: 'Manual', qty: 450, work_date: '2026-11-21', week_no: 3,
+        schedule_month: m, worked_by: 'Anton', reported_by: 'Anton',
         verified_at: null, rejected_at: null },
     ];
     rejectedFieldRecords = [];
@@ -194,8 +236,8 @@ async function boot(browser) {
   await open('pending');
   const r = await rows();
   const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[3]);
-  check('the two unapproved rows are here', plots.sort(), ['B1', 'B2']);
-  check('and the approved one is NOT', plots.indexOf('B1') >= 0 && plots.length === 2, true);
+  check('the unapproved rows are here', plots.sort(), ['B1', 'B2', 'B4']);
+  check('and the approved one is NOT', plots.indexOf('B1') >= 0 && plots.length === 3, true);
   } catch (e) { fail++; console.log('  FAIL 2. pending -- ' + String(e.message).split('\n')[0]); }
 
   try {
@@ -206,7 +248,8 @@ async function boot(browser) {
                     chip: tr.querySelector('.rec-waiting').textContent.replace(/\s+/g, ' ').trim() })));
   check('the B2 row says somebody is waiting on it', (waiting[0] || {}).plot, 'B2');
   check('and the day they say they did it', /12 Nov/.test((waiting[0] || {}).chip || ''), true);
-  check('only that row carries one', waiting.length, 1);
+  /* B2 (no date of its own) and B4 (one of its own) — the two shapes. */
+  check('two rows carry one', waiting.length, 2);
   /* THE WHOLE SENTENCE IS IN THE TOOLTIP, and the chip is the day alone.
      `.rec-table` is table-layout:fixed, so the date column is 103px
      whatever goes in it: written out in full the chip is 260px and runs
@@ -214,8 +257,15 @@ async function boot(browser) {
      which makes two rows unreadable rather than one. So the sentence is
      asked of the title and the CELL is measured. Both halves, because a
      chip that fits by having lost the information is not a fix. */
+  /* THE PLOT ROW'S CHIP, never simply the first `.rec-waiting` in the body.
+     The unclaimed-submissions block was moved ABOVE the plots, and its own
+     rows carry the whole sentence as text with only the explanation in the
+     title — so a bare querySelector started measuring that one instead and
+     reported a working chip as having lost its name. */
   const fit = await ev(() => {
-    const el = document.querySelector('#rec-body .rec-waiting');
+    const row = [...document.querySelectorAll('#rec-body tr')]
+      .find((tr) => tr.querySelector('.rec-waiting') && !tr.classList.contains('rec-row-loose'));
+    const el = row && row.querySelector('.rec-waiting');
     if (!el) return 'no chip';
     const td = el.closest('td');
     return { tip: el.getAttribute('title') || '',
@@ -225,37 +275,202 @@ async function boot(browser) {
   check('the tooltip names who did it', /Siti/.test((fit || {}).tip || ''), true);
   check('…and says it is waiting for approval', /waiting/i.test((fit || {}).tip || ''), true);
   check('the chip stays INSIDE its own cell', (fit || {}).inside, true);
+  /* AND IT IS NOT CUT OFF, which the check above cannot see and which is
+     the whole of what the office reported: *"直接放日期啊 干嘛这样"* over a
+     chip reading `21 Nov 2...`. A pill with `text-overflow:ellipsis`
+     always FITS its cell — it fits by throwing the date away, which is
+     the one thing the cell is there to say. So the rendered width is
+     asked against the SCROLL width, and the day is asked for in full. */
+  const whole = await ev(() => {
+    const row = [...document.querySelectorAll('#rec-body tr')]
+      .find((tr) => tr.querySelector('.rec-waiting') && !tr.classList.contains('rec-row-loose'));
+    const el = row && row.querySelector('.rec-waiting');
+    if (!el) return 'no chip';
+    return { clipped: el.scrollWidth > el.clientWidth + 1,
+             text: el.textContent.replace(/\s+/g, ' ').trim() };
+  });
+  check('nothing of it is clipped', (whole || {}).clipped, false);
+  check('…so the whole day is readable', /12 Nov 2026/.test((whole || {}).text || ''), true);
+  /* AND THE COUNT IS IN WORDS. It read `+1`, which is the office's own
+     U12 screenshot and the half of *"我不知道这是什么意思"* that no
+     tooltip was ever going to answer, there being no tooltip on a phone. */
+  check('…and the second worker is counted in words',
+        /2 records/i.test((whole || {}).text || ''), true);
+  check('no bare +n is left', /\+\s*\d/.test((whole || {}).text || ''), false);
+  /* THE DAY IS NEVER BROKEN IN HALF, which is the whole reason the date
+     column was given a width of its own. The SENTENCE may wrap and reads
+     fine over two lines; `21 Nov` over `2026` does not, and a date in
+     two pieces is most of the way back to `21 Nov 2...`. Measured,
+     because a width in the stylesheet proves nothing about the font that
+     renders it. */
+  const lines = await ev(() => {
+    /* B2's chip: the day and the count, which is what has to stay on one
+       line each. It is found by its PLOT and never by "the first chip with
+       a label", because on Pending the chip with a label is B4's — the one
+       row that has a date of its own — and that one carries no count, so
+       the count check would silently read a row it is not about. */
+    const row = [...document.querySelectorAll('#rec-body tr')]
+      .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === 'B2'
+                 && tr.querySelector('.rec-waiting'));
+    const el = row && row.querySelector('.rec-waiting');
+    if (!el) return 'no chip';
+    const one = (s) => {
+      const n = el.querySelector(s);
+      if (!n) return 0;
+      return Math.round(n.getBoundingClientRect().height
+                        / parseFloat(getComputedStyle(n).lineHeight));
+    };
+    const lab = el.querySelector('.rw-lab');
+    return { day: one('.rw-day'), n: one('.rw-n'),
+             lab: lab ? lab.textContent.replace(/\s+/g, ' ').trim() : null };
+  });
+  check('the day is on ONE line', (lines || {}).day, 1);
+  check('…and so is the count', (lines || {}).n, 1);
+  /* AND THE SENTENCE IS NOT REPEATED ON THE TAB THAT SAYS IT — *"waiting
+     for approval 也拿掉 因为它已经under pending了"*. B2 is a Pending row
+     whose own date is a dash, so the chip is the day and the count and
+     nothing else. The two rows below are where it survives. */
+  check('on Pending, a chip with no other date says only the day',
+        (lines || {}).lab, null);
+  /* THE OFFICE'S OWN N20-R: a row with a day of its own and a claim under
+     it. *"这什么意思"* — two dates one above the other with nothing
+     between them is a question, so the claim wears a mark the row's own
+     date does not. Asked of the CELL, because what they were reading is
+     the two lines together. */
+  const both = await ev(() => {
+    const row = [...document.querySelectorAll('#rec-body tr')]
+      .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === 'B4'
+                 && tr.querySelector('.rec-waiting'));
+    if (!row) return 'no B4 row';
+    const td = row.children[0], el = row.querySelector('.rec-waiting');
+    return { cell: td.textContent.replace(/\s+/g, ' ').trim(),
+             claim: el.textContent.replace(/\s+/g, ' ').trim(),
+             own: td.firstChild ? String(td.firstChild.textContent || '').trim() : '',
+             clipped: el.scrollWidth > el.clientWidth + 1 };
+  });
+  /* THE DASH GOES WHERE THE CHIP SPEAKS — *"符号 - 就不用了"*. It means the
+     office keyed no date, which the chip under it already says; over a day
+     it reads as a contradiction. Asked in BOTH directions, because "no dash
+     anywhere" would pass just as green on a page that stopped drawing it at
+     all, and an empty date cell reads as a column that failed to draw. */
+  const dash = await ev(() => {
+    const cellOf = (plot) => {
+      const row = [...document.querySelectorAll('#rec-body tr')]
+        .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === plot
+                   && !tr.classList.contains('rec-row-loose'));
+      return row ? row.children[0].textContent.replace(/\s+/g, ' ').trim() : 'no ' + plot;
+    };
+    /* B2 is waiting and the office keyed nothing; B1 round 2 is keyed
+       nothing and has no chip, which is the control. */
+    return { waiting: cellOf('B2'), plain: cellOf('B1') };
+  });
+  check('a cell with a chip under it carries no dash',
+        /^-/.test((dash || {}).waiting || '') , false);
+  check('…and a cell with no date and no chip still does',
+        (dash || {}).plain, '-');
+  check('the row keeps its own day', (both || {}).own, '10 Nov 2026');
+  check('…and the claim is the other day, in full',
+        /21 Nov 2026/.test((both || {}).claim || ''), true);
+  check('…not cut off either', (both || {}).clipped, false);
+  /* IT SAYS IT IN WORDS, and a glyph is what it had to replace. The chip
+     carried `⏳ 25 Nov 2026 +1` and the office asked *"我不知道这是什么意
+     思"* — a hourglass means nothing to somebody who has not been told,
+     and `+1` means nothing to anybody.
+
+     THIS IS THE ROW THE SENTENCE SURVIVES ON, even on Pending where the
+     office took it off everywhere else: two dates one above the other with
+     nothing between them is a question whatever tab they are on, and the
+     sentence is the one thing that answers it. */
+  check('…and SAYS it is waiting, in words',
+        /waiting for approval/i.test((both || {}).claim || ''), true);
+  check('no glyph is left standing in for the sentence',
+        /⏳/.test((both || {}).cell || ''), false);
+  check('the row own date carries no such words',
+        /waiting/i.test((both || {}).own || ''), false);
   /* AMBER, NEVER GREEN. Green here is the Checked badge two cells along,
      which means the opposite — settled. */
   const amber = await ev(() => {
-    const el = document.querySelector('#rec-body .rec-waiting');
+    const row = [...document.querySelectorAll('#rec-body tr')]
+      .find((tr) => tr.querySelector('.rec-waiting') && !tr.classList.contains('rec-row-loose'));
+    const el = row && row.querySelector('.rec-waiting');
     return el ? getComputedStyle(el).color : 'no chip';
   });
   check('the chip is amber and not the settled green', amber, 'rgb(146, 64, 14)');
   } catch (e) { fail++; console.log('  FAIL 3. waiting -- ' + String(e.message).split('\n')[0]); }
 
   try {
-  console.log('\n4. A submission no scheduled round claims is at the top, named');
+  console.log('\n4. A submission no scheduled round claims sits under ITS OWN PLOT');
   const r = await rows();
   const loose = (r.filter ? r : []).filter((x) => x.loose);
-  check('B5 is drawn', loose.length && loose[0].cells[3], 'B5');
-  check('with the worker on it', loose.length ? /Rahim/.test(loose[0].cells[7]) : 'no row', true);
-  const head = await ev(() => {
-    const tr = document.querySelector('#rec-body tr.plot-group-row');
-    return tr ? tr.textContent.replace(/\s+/g, ' ').trim() : 'no heading';
+  check('both are drawn', (loose.map ? loose : []).map((x) => x.cells[3]).sort(), ['B1', 'B5']);
+  check('with the worker on it',
+        loose.length ? /Rahim|Hadi/.test(loose[0].cells[7]) : 'no row', true);
+  /* THE OFFICE'S OWN SENTENCE, and the one check that cannot pass on the
+     previous page: the B1 submission is inside B1's group, under B1's own
+     heading, not in a block above the plots. Read as the group the row
+     falls under rather than as a position, because what the office asked
+     for is where it is FILED. */
+  const under = await ev(() => {
+    const out = [];
+    let plot = null;
+    [...document.querySelectorAll('#rec-body tr')].forEach((tr) => {
+      if (tr.classList.contains('plot-group-row')) {
+        const p = tr.querySelector('.rec-group-plot');
+        plot = p ? p.textContent.replace(/\s+/g, ' ').trim() : '';
+        return;
+      }
+      if (tr.classList.contains('rec-row-loose')) {
+        out.push({ plot: tr.children[3].textContent.trim(), group: plot });
+      }
+    });
+    return out;
   });
-  check('under a heading that says what it is',
-        /on no scheduled row/i.test(head), true);
-  /* It sits ABOVE the plots, as one block, and is never mixed in among the
-     scheduled rows: these are not rows the office planned, and a list that
-     mixed them would be the office reading work they never scheduled as a
-     round they did. The office asked for it at the top, so it is checked as
-     a block before the first scheduled row. */
-  const order = (r.filter ? r : []).map((x) => (x.loose ? 'L' : x.group ? 'G' : 'R')).join('');
-  const li = order.indexOf('L'), lj = order.lastIndexOf('L');
-  check('and never mixed in among the scheduled rows',
-        li >= 0 && lj >= li && !/R/.test(order.slice(li, lj + 1)) && (order.indexOf('R') < 0 || lj < order.indexOf('R')),
-        true);
+  check('the B1 submission is filed under Plot B1',
+        ((under.filter ? under : []).find((x) => x.plot === 'B1') || {}).group, 'Plot B1');
+  check('…and B5 under Plot B5',
+        ((under.filter ? under : []).find((x) => x.plot === 'B5') || {}).group, 'Plot B5');
+  /* NO BLOCK ABOVE THE PLOTS ANY MORE. The heading it used to carry is
+     gone with it, so a half-removal that leaves the block drawn and the
+     rows folded in as well — the same morning twice — fails here. */
+  const heads = await ev(() => [...document.querySelectorAll('#rec-body tr.plot-group-row')]
+    .map((tr) => tr.textContent.replace(/\s+/g, ' ').trim()));
+  check('no "on no scheduled row" block is drawn',
+        (heads.some ? heads : []).some((h) => /on no scheduled row/i.test(h)), false);
+  /* WHAT THE BLOCK WAS FOR IS STILL SAID, on the row: a record that
+     reached the office and attached to nothing is the one thing this list
+     must not swallow, so the tag says so and its hover carries the
+     sentence that used to be the block's subtitle. */
+  const tag = await ev(() => {
+    const el = document.querySelector('#rec-body tr.rec-row-loose .rec-loose-tag');
+    return el ? { text: el.textContent.replace(/\s+/g, ' ').trim(),
+                  tip: el.getAttribute('title') || '' } : 'no tag';
+  });
+  /* THE OFFICE'S OWN WORDS, asked for as written: *"后面小remark not on
+     schedule"*. */
+  check('the row says it is not on the schedule',
+        /not on schedule/i.test((tag || {}).text || ''), true);
+  check('…and the hover says what to do about it',
+        /schedule/i.test((tag || {}).tip || ''), true);
+  /* B5 IS ON THE SCHEDULE FOR NOTHING THIS MONTH, so its group line cannot
+     read "Task : 0/0" — a count of nothing dressed as progress, on the one
+     plot that is here only because a worker recorded something. */
+  const b5line = await ev(() => {
+    const tr = [...document.querySelectorAll('#rec-body tr.plot-group-row')]
+      .find((x) => /Plot B5$/.test(((x.querySelector('.rec-group-plot') || {}).textContent || '').trim()));
+    const s = tr && tr.querySelector('.rec-group-sub');
+    return s ? s.textContent.replace(/\s+/g, ' ').trim() : 'no line';
+  });
+  check('a plot with nothing scheduled says so instead of 0/0',
+        b5line, 'Nothing on the schedule this month');
+  /* AND A PLOT THAT HAS BOTH still counts its scheduled rows. B1 carries
+     two rounds and one loose record; its line is about the rounds. */
+  const b1line = await ev(() => {
+    const tr = [...document.querySelectorAll('#rec-body tr.plot-group-row')]
+      .find((x) => /Plot B1$/.test(((x.querySelector('.rec-group-plot') || {}).textContent || '').trim()));
+    const s = tr && tr.querySelector('.rec-group-sub');
+    return s ? s.textContent.replace(/\s+/g, ' ').trim() : 'no line';
+  });
+  check('…and a plot that has both still counts its rounds', b1line, 'Task : 1/2');
   } catch (e) { fail++; console.log('  FAIL 4. loose -- ' + String(e.message).split('\n')[0]); }
 
   try {
@@ -264,8 +479,21 @@ async function boot(browser) {
   const r = await rows();
   const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[3]);
   check('only the linked row', plots, ['B1']);
-  check('no waiting chip can appear here',
-        await ev(() => document.querySelectorAll('#rec-body .rec-waiting').length), 0);
+  /* NO CHIP HERE AT ALL — *"Approved tab 的橙色 完全不需要这个功能"*. 9106
+     is a second submission waiting on the approved B1 row, so the fixture
+     has one to draw and this is an ABSENCE rather than a check that passes
+     over nothing. What the orange was for — a warning before pressing Check
+     — went when the fault went: a record verified after the row is checked
+     is let in now, rather than reaching nothing. */
+  const appr = await ev(() => {
+    const el = document.querySelector('#rec-body .rec-waiting');
+    if (!el) return null;
+    return el.textContent.replace(/\s+/g, ' ').trim();
+  });
+  check('no waiting chip is drawn on the Approved tab', appr, null);
+  check('…and not the sentence either, anywhere on it',
+        await ev(() => /Waiting for approval/i.test(
+          (document.getElementById('rec-body') || {}).textContent || '')), false);
   check('and no unscheduled submission either',
         await ev(() => document.querySelectorAll('#rec-body .rec-row-loose').length), 0);
   } catch (e) { fail++; console.log('  FAIL 5. approved -- ' + String(e.message).split('\n')[0]); }
@@ -276,9 +504,9 @@ async function boot(browser) {
     pending: (document.getElementById('rec-count-pending') || {}).textContent,
     approved: (document.getElementById('rec-count-approved') || {}).textContent,
   }));
-  /* Two unapproved rows plus the one submission nothing claims. A count
+  /* Two unapproved rows plus the two submissions nothing claims. A count
      that disagrees with its own list is the whole risk in splitting a tab. */
-  check('Pending counts 3', n.pending, '3');
+  check('Pending counts 5', n.pending, '5');
   check('Approved counts 1', n.approved, '1');
   } catch (e) { fail++; console.log('  FAIL 6. counts -- ' + String(e.message).split('\n')[0]); }
 
@@ -378,6 +606,67 @@ async function boot(browser) {
     }
     console.log('\n  drew ' + SHOT + '/records-{pending,approved,rejected}.png');
   }
+
+  /* ── 9. WHICH COLUMNS EACH TAB DRAWS ─────────────────────────────────
+     "pending部分 图二都不需要": Pending shows no Track Record, Remark, Audit
+     or Nelos Case. "done repair in approved也是removed": Done Repair is on
+     neither. And Track Record must hold its picture and distance in full. */
+  const heads = () => page.evaluate(() => [...document.querySelectorAll('#recview-list .rec-table:not(.rej-table) thead th')]
+    .filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()));
+  const overflow = () => page.evaluate(() => {
+    const t = document.querySelector('#recview-list .rec-table:not(.rej-table)');
+    const bad = [...t.querySelectorAll('tbody td')].filter((td) => td.offsetWidth > 0 && td.scrollWidth > td.clientWidth + 1)
+      .map((td) => td.className + ':' + td.textContent.trim().slice(0, 20));
+    const rows = [...t.querySelectorAll('tbody tr')].filter((tr) => tr.offsetWidth > 0)
+      .map((tr) => [...tr.cells].filter((c) => c.offsetWidth > 0).reduce((n, c) => n + c.colSpan, 0));
+    return { bad, spans: [...new Set(rows)] };
+  });
+  await open('pending');
+  check('Pending draws seven columns, none of the five', (await heads()).length + ' ' + (await heads()).some((h) => /Track|Remark|Audit|Nelos|Repair/i.test(h)), '7 false');
+  check('every Pending row spans exactly those seven', JSON.stringify((await overflow()).spans), '[7]');
+  await open('approved');
+  const ah = await heads();
+  check('Approved draws eleven columns and no Done Repair', ah.length + ' ' + ah.some((h) => /Repair/i.test(h)), '11 false');
+  check('every Approved row spans those eleven', JSON.stringify((await overflow()).spans), '[11]');
+  await page.evaluate(() => {
+    const td = document.querySelector('#recview-list .rec-table:not(.rej-table) tbody td.rc-track');
+    if (td) td.innerHTML = '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg><span class="trk-far">1.63 km</span></button>';
+  });
+  check('a Track Record of 1.63 km fits its cell', (await overflow()).bad.filter((b) => /rc-track/.test(b)).join(','), '');
+
+  /* ── 10. THE ACTIONS HEADING FILTERS CHECKED / UNCHECKED ─────────── */
+  const pick = async (v) => { await page.click('#rec-chk-btn');
+    await page.click('#rec-chk-menu button[data-v="' + v + '"]'); await page.waitForTimeout(80); };
+  const rowsNow = () => page.evaluate(() => [...document.querySelectorAll('#rec-body tr')]
+    .filter((tr) => !tr.querySelector('.rec-group-cell') && tr.cells.length > 1)
+    .map((tr) => !!tr.querySelector('.rec-checked-badge')));
+  await open('approved');
+  await page.evaluate(() => {
+    /* One row of the month checked and one approved by Gaia and not checked,
+       so both answers have something to show. */
+    const mine = records.filter((x) => NURSERY_PLOTS[getNursery()].includes(x.plot) && _recInMonth(x, getMonth()));
+    if (mine[0]) mine[0].checked = true;
+    if (mine[0]) records.push(Object.assign({}, mine[0], { id: 990001, checked: false, gaia: 1 }));
+    renderRecords(); });
+  const allA = await rowsNow();
+  await pick('checked');
+  const chk = await rowsNow();
+  await pick('unchecked');
+  const unc = await rowsNow();
+  check('the Actions heading carries a filter ICON, not a dropdown',
+    await page.evaluate(() => !!document.querySelector('.rec-act-th #rec-chk-btn svg') && !document.querySelector('.rec-act-th select, .rec-act-th .cf-wrap')), true);
+  check('the icon is filled while a filter is on', await page.evaluate(() => document.getElementById('rec-chk-btn').classList.contains('on')), true);
+  check('Checked shows only checked rows', chk.length > 0 && chk.every(Boolean), true);
+  check('Unchecked shows only unchecked rows', unc.length > 0 && unc.every((x) => !x), true);
+  check('the two add up to All', chk.length + unc.length, allA.length);
+  const counts = await page.evaluate(() => document.getElementById('rec-count-approved').textContent.trim());
+  await pick('');
+  check('the tab count does not move with the filter', await page.evaluate(() => document.getElementById('rec-count-approved').textContent.trim()), counts);
+  await pick('checked');
+  await open('pending');
+  check('Pending carries no filter icon', await page.evaluate(() => document.getElementById('rec-chk-btn').offsetWidth), 0);
+  check('a filter left on Approved does not narrow Pending', await page.evaluate(() => /No checked row/.test(document.getElementById('rec-body').textContent)), false);
+  await open('approved'); await pick('');
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   await browser.close();

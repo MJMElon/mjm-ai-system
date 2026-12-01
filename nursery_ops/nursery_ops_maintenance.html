@@ -23,7 +23,7 @@
        note in CLAUDE.md on the plate being the module. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b4332'/%3E%3Cg transform='translate(9.6 9.6) scale(1.8667)' fill='%23ffffff'%3E%3Cpath d='M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z'/%3E%3C/g%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="plot_maintenance_styles.css?v=124">
+  <link rel="stylesheet" href="plot_maintenance_styles.css?v=157">
     <script src="../shared/shared_cf_select.js"></script>
 </head>
 <body>
@@ -319,20 +319,19 @@
             <colgroup>
               <col style="width:90px;" ><!-- Date     — "03 Sep 2026" over two lines is fine -->
               <col style="width:96px;" ><!-- Work Type -->
-              <col style="width:196px;"><!-- Chemical — the pill WRAPS inside this; see .rec-table .pill -->
+              <col style="width:156px;"><!-- Chemical — the pill WRAPS inside this; see .rec-table .pill -->
               <col style="width:52px;" ><!-- Plot     -->
               <col style="width:138px;"><!-- Batch    — three a line, so five wrap to two -->
               <col style="width:78px;" ><!-- Quantity -->
-              <col style="width:96px;" ><!-- Track Record -->
+              <col class="rc-ph" style="width:136px;"><!-- Track Record: picture + distance, e.g. 1.63 km -->
               <!-- Remark and Audit sat 125 and 105 apart in a table whose
                    spare width is shared out among the columns, so the wider
                    Remark took most of it and left a hand's breadth of nothing
                    between a dash and a verdict. Narrowed to what each holds:
                    Remark is usually empty, Audit is one word. -->
-              <col style="width:80px;" ><!-- Remark   -->
-              <col style="width:84px;" ><!-- Audit    -->
-              <col style="width:58px;" ><!-- Nelos Case  -->
-              <col style="width:58px;" ><!-- Done Repair -->
+              <col class="rc-ph" style="width:80px;" ><!-- Remark   -->
+              <col class="rc-ph" style="width:84px;" ><!-- Audit    -->
+              <col class="rc-ph" style="width:70px;" ><!-- Nelos Case  -->
               <col style="width:128px;"><!-- Check / Edit / Del — three icon buttons on one line -->
             </colgroup>
             <thead><tr>
@@ -346,20 +345,25 @@
                    records the Field Conductor has signed off. Only those: an
                    unverified record is not yet evidence of anything, and
                    loadFieldRecords never reads one. -->
-              <th class="th-c" data-i18n="rec.track">Track Record</th>
-              <th class="th-left"          data-i18n="rec.remark">Remark</th>
+              <th class="th-c rc-ph" data-i18n="rec.track">Track Record</th>
+              <th class="th-left rc-ph"   data-i18n="rec.remark">Remark</th>
               <!-- The Auditor Portal's verdict on this job. Read-only here:
                    the audit is conducted there, this list only shows how it
                    came out. -->
-              <th class="th-c" data-i18n="rec.audit">Audit</th>
+              <th class="th-c rc-ph" data-i18n="rec.audit">Audit</th>
               <!-- What happens AFTER an Unsatisfied verdict, and in order:
                    the auditor opens a case on Nelos, the conductor repairs
                    the work and closes it. Both are ticks kept here rather
                    than read from Nelos, because Nelos does not know which
                    maintenance row a case belongs to — see _nelosCell. -->
-              <th class="th-c" data-i18n="rec.nelos">Nelos Case</th>
-              <th class="th-c" data-i18n="rec.repaired">Done Repair</th>
-              <th class="th-c" data-i18n="rec.actions">Actions</th>
+              <th class="th-c rc-ph" data-i18n="rec.nelos">Nelos Case</th>
+              <th class="th-c rec-act-th"><span data-i18n="rec.actions">Actions</span><button type="button" class="rec-chk-btn" id="rec-chk-btn" onclick="toggleRecChkMenu(event)" title="Filter: checked / unchecked" aria-label="Filter checked / unchecked"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" fill="currentColor"/></svg></button>
+                <input type="hidden" id="rf-filter-check" value="" onchange="renderRecords()">
+                <div class="rec-chk-menu" id="rec-chk-menu" hidden>
+                  <button type="button" data-v="" onclick="setRecChk('')"><span data-i18n="rec.chkAll">All</span></button>
+                  <button type="button" data-v="checked" onclick="setRecChk('checked')"><span data-i18n="rec.chkChecked">Checked</span></button>
+                  <button type="button" data-v="unchecked" onclick="setRecChk('unchecked')"><span data-i18n="rec.chkUnchecked">Unchecked</span></button>
+                </div></th>
             </tr></thead>
             <tbody id="rec-body"></tbody>
           </table>
@@ -504,18 +508,11 @@
         </div><!-- /perf-charts -->
 
       </div>
-      <!-- NIGHT WATCHMAN and WATERING: the ENTRY exists, the record does
-           not yet. The office asked for the two menu entries and said the
-           columns come later, so each view says exactly that and draws no
-           table, no + and no figure -- a sheet of invented columns is a
-           record somebody would start keying into. Nothing is read and
-           nothing is stored for either. -->
-      <div id="recview-watchman" class="recview">
-        <div class="rec-soon">
-          <div class="rec-soon-title" data-i18n="tab.watchman">Monthly Night Watchman Record</div>
-          <div class="rec-soon-note" data-i18n="rec.notSetUp">This record is not set up yet. Nothing is recorded here.</div>
-        </div>
-      </div>
+      <!-- NIGHT WATCHMAN is the Mata Malam report, moved here off the phone
+           (watchman_report.js draws it into this box). WATERING is still an
+           entry only: the office said its columns come later, so it draws no
+           table, no + and no figure. -->
+      <div id="recview-watchman" class="recview"></div>
       <div id="recview-watering" class="recview">
         <div class="rec-soon">
           <div class="rec-soon-title" data-i18n="tab.watering">Monthly Watering Record</div>
@@ -597,6 +594,8 @@
       <div id="payroll-offreg" style="display:none;font-size:11.5px;font-weight:700;color:#92400e;background:var(--gold-bg);border:1.5px solid var(--gold-border);border-radius:var(--r-sm);padding:9px 12px;margin-top:8px;"></div>
       <div id="payroll-hint" style="font-size:11px;color:var(--text-faint);margin-top:8px;"></div>
       <div id="payroll-extra"></div>
+      <!-- Jobs the office added under this sheet (Where Each Job Is Done -> Add job), each a section of its own. -->
+      <div id="cj-sections"></div>
     </div>
 
     <!-- SETTING —————————————————————————————————————————————
@@ -814,6 +813,17 @@
           <div id="js-set-corner"></div>
         </div>
         <div id="js-set-body"></div>
+      </div>
+      <!-- TRANSPLANTING FLOWS TO THE FC PORTAL FROM. The office: "这个部分放去
+           setting 我要直接在里面调整日期 每次调整都要问我是全部月份都改 还是一次而已".
+           One nops_maint_config row, `transplant_flow_from`, read by the
+           FC Portal board and sheet. -->
+      <div class="card" style="padding:18px;margin-bottom:16px;">
+        <div class="lst-top">
+          <div class="set-h">Transplanting Date</div>
+          <div id="tf-set-corner"></div>
+        </div>
+        <div id="tf-set-body"></div>
       </div>
       <!-- WORKER LIST FOR EACH JOB. Team Board groups dragged onto a job
            decide that job's columns on Worker Activity, per nursery. The
@@ -1048,6 +1058,31 @@
   </div>
 </div>
 
+<!-- ═══ MERGE A SUBMITTED RECORD INTO A SCHEDULED ROUND ═══ -->
+<!-- The drop on Work Records opens this. A field only ONE side has is taken
+     without being asked; a field they DISAGREE on is asked, with "neither,
+     key it" as a third answer. Filled by openRecMerge(). -->
+<div class="modal-overlay" id="rec-merge-modal" onclick="if(event.target===this)closeRecMerge()">
+  <div class="modal" style="width:520px;">
+    <div class="modal-top">
+      <div class="modal-title" id="rec-merge-title">Merge</div>
+      <button class="modal-close" onclick="closeRecMerge()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="rec-merge-sub" style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px;"></div>
+      <div id="rec-merge-list"></div>
+      <div id="rec-merge-note" style="font-size:11.5px;color:var(--text-faint);margin-top:14px;line-height:1.55;">
+        The <b>quantity</b> is not merged — the row keeps the Summary Report link, which is what the claim is reconciled against.
+        Merging writes the round onto the record, so it stops reading as off the schedule and waits for approval on that row instead.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeRecMerge()">Cancel</button>
+      <button class="btn btn-primary" id="rec-merge-go" onclick="recMergeApply()">Merge</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="pdf-modal">
   <div class="modal" style="width:420px;">
     <div class="modal-top">
@@ -1095,7 +1130,7 @@
      name the register has since corrected still has to find its column.
      Read by this page AND by the one that prices it. -->
 <script src="../shared/shared_maint_workers.js?v=1"></script>
-<script src="../shared/shared_job_crew.js?v=1"></script>
+<script src="../shared/shared_job_crew.js?v=2"></script>
 <!-- Pairing the field's work to a schedule row. Shared with the payroll
      module's salary claim, which prices what this page ticks. -->
 <script src="../shared/shared_maint_field.js?v=2"></script>
@@ -1103,8 +1138,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <!-- PALMS, and the culling incentive rule both this page and the payroll
      read. See shared_cull_incentive.js. -->
-<script src="../shared/shared_palms.js?v=7"></script>
-<script src="../shared/shared_cull_incentive.js?v=4"></script>
+<script src="../shared/shared_palms.js?v=8"></script>
+<script src="../shared/shared_cull_incentive.js?v=7"></script>
 <!-- A person's NAME behind the email every "by <person>" is stored as.
      The payroll module has read this since it was written; this page
      showed the raw address on three Checked badges. -->
@@ -1117,7 +1152,8 @@
      page's own, and the office asked for it here; the rules are shared, so
      the file is shared. -->
 <script src="../shared/shared_npayroll_lock.js?v=3"></script>
-<script src="plot_maintenance_script.js?v=207"></script>
+<script src="plot_maintenance_script.js?v=255"></script>
+<script src="watchman_report.js?v=1"></script>
 
 <!-- Back to the top of the Work Record list. The record table runs to
      hundreds of rows and the filters, the month picker and the sub-tabs are

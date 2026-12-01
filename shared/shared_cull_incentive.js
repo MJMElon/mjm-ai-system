@@ -132,7 +132,17 @@
     const runs = [];
     keys.forEach(k => {
       let latest = null;
-      p.cyclesOf(palms[k]).forEach(cy => {
+      /* Rounds are cut in DATE order, never in the order the rows were
+         keyed. cyclesOf orders by seq_no, so a Transplanting row keyed AFTER
+         a Pengambilan had closed (added by hand on the plot panel, or synced
+         late from a phone) fell into no round, and the plot read
+         "Transplanting not closed in PALMS" with the close on screen (U6:
+         Transplanting 12 to 13 Nov). Renumbered by date here; the log is
+         not touched. */
+      const byDate = (palms[k] || []).slice()
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)) || (a.no - b.no))
+        .map((e, i) => Object.assign({}, e, { no: i }));
+      p.cyclesOf(byDate).forEach(cy => {
         const starts = cy.entries.filter(e => e.actN === lo).map(e => e.start).sort();
         if (!starts.length || starts[0] > monthEnd) return;
         const ends = cy.entries.filter(e => e.actN === hi && e.end).map(e => e.end).sort();
@@ -163,10 +173,57 @@
      days, override, counts (it qualifies or was counted by hand), check (the
      record, when it carries a tick), and `paid` — counted AND checked. A
      checked row reads the dates and days it was agreed on. */
+  /* WHICH DAYS ARE "THIS MONTH". The office: Culling Monitoring follows the
+     same transplanted plots as the Transplanting sheet, so it asks the same
+     window -- from the 26th of the month before to the 25th of this one,
+     or whatever Work Maintenance -> Settings -> Transplanting Date says
+     (nops_maint_config transplant_flow_from). SHARED RULE: tfParse and
+     tfWindow in nursery_ops/plot_maintenance_script.js and in FC-Portal
+     transplantData.js are the other copies; change one, change the others. */
+  const FLOW_KEY = 'transplant_flow_from';
+  const _fIso = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  const _fDay = n => { n = Math.floor(Number(n)); return n >= 1 && n <= 31 ? n : null; };
+  function flowParse(v) {
+    let o = v;
+    if (typeof v === 'string') { try { o = v ? JSON.parse(v) : null; } catch (_) { o = null; } }
+    const out = { fromDay: 26, toDay: 25, months: {} };
+    if (o && _fDay(o.fromDay)) out.fromDay = _fDay(o.fromDay);
+    if (o && _fDay(o.toDay)) out.toDay = _fDay(o.toDay);
+    if (o && o.months && typeof o.months === 'object') {
+      Object.keys(o.months).forEach(m => {
+        const w = o.months[m];
+        if (/^\d{4}-\d{2}$/.test(m) && w && _fIso(w.from) && _fIso(w.to) && w.from <= w.to) out.months[m] = { from: w.from, to: w.to };
+      });
+    }
+    return out;
+  }
+  const _fOn = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-'
+    + String(Math.min(d, new Date(y, m, 0).getDate())).padStart(2, '0');
+  function flowWindow(rule, ym) {
+    rule = rule || flowParse(null);
+    if (rule.months && rule.months[ym]) return rule.months[ym];
+    const [y, m] = ym.split('-').map(Number);
+    const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    return { from: _fOn(py, pm, rule.fromDay), to: _fOn(y, m, rule.toDay) };
+  }
+  let _flowRule = flowParse(null);
+  function setFlowRule(r) { _flowRule = flowParse(r); }
+  /* A read that fails keeps the rule in hand (the 26th to the 25th). */
+  async function loadFlowRule(supa) {
+    if (!supa) return _flowRule;
+    try {
+      const res = await supa.from('nops_maint_config').select('key, txt_value').eq('key', FLOW_KEY);
+      const row = res && !res.error && (res.data || [])[0];
+      if (row) _flowRule = flowParse(row.txt_value);
+    } catch (_) {}
+    return _flowRule;
+  }
+
   function plots(o) {
     const ym = o.ym, monthEnd = ym + '-31';
+    const win = o.window || flowWindow(_flowRule, ym);
     const rows = Object.values(o.transplanted || {})
-      .map(p => ({ plot: p.plot, dates: [...new Set(p.dates.filter(d => d.slice(0, 7) === ym))].sort(),
+      .map(p => ({ plot: p.plot, dates: [...new Set(p.dates.filter(d => d >= win.from && d <= win.to))].sort(),
                    section: sectionOfPlot(p.plot) }))
       .filter(p => p.dates.length && !isReplant(p.plot))
       .map(p => Object.assign(p, runOf(o.palms, p.plot, monthEnd)));
@@ -185,10 +242,19 @@
         rows.push(r);
       }
       r.override = x;
+      /* An ADD supplies the run, and the run is still held to the target —
+         the office: "也要可以add 但是会在底下not eligible部分". So a plot added
+         by hand over the target is ON the list, under NOT earning it, saying
+         why. Its own two days are the run it is timed on. */
+      if (x.action === 'add' && x.saringan_date && x.transplant_date && P()) {
+        r.start = x.saringan_date; r.end = x.transplant_date;
+        r.days = P().diffDays(r.start, r.end);
+        r.state = r.days > _target() ? 'slow' : 'manual';
+      }
     });
 
     rows.forEach(r => {
-      r.counts = r.override ? r.override.action === 'add' : r.state === 'ok';
+      r.counts = r.override ? (r.override.action === 'add' && r.state !== 'slow') : r.state === 'ok';
       const c = (o.checks || []).find(x => x.month === ym && key(x.plot) === key(r.plot) && x.checked_at);
       r.check = c || null;
       if (c) {
@@ -373,6 +439,7 @@
     get TARGET_DAYS() { return _target(); },
     indexTransplanted, runOf, plots, whoEarns, loadOverrides, loadChecks,
     loadRule, ruleSource, ruleError, resolveName,
+    flowParse, flowWindow, setFlowRule, loadFlowRule, flowRule: () => _flowRule,
     ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates
   };
 })(typeof window !== 'undefined' ? window : globalThis);

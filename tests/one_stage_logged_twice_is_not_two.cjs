@@ -54,7 +54,7 @@ const ROW = (plot, actN, start, end) => ({
   plot_name: plot, act_n: actN, start_date: start, end_date: end || null,
   ideal_days: null, recorded_by: 'Ali', seq_no: 1
 });
-// 4 Membersih, 5 Meracun secara selingan, 10 Membesar — the built-in eleven.
+// 4 Membersih, 5 Meracun secara rata, 10 Membesar — the built-in eleven.
 const logsOf = (rows) => P.logsFromRows(rows);
 
 console.log('\nTwo rows open on one stage are ONE stage');
@@ -74,9 +74,9 @@ console.log('\nTwo DIFFERENT stages really are two, and PALMS allows that');
 {
   const logs = logsOf([ROW('N16', 4, '2026-10-01'), ROW('N16', 5, '2026-10-02')]);
   check('both are named', P.openActivities(logs, 'N16').map(a => a.name),
-        ['Membersih', 'Meracun secara selingan']);
+        ['Membersih', 'Meracun secara rata']);
   check('…in stage order, which is what the board prints',
-        P.plotLine(logs, 'N16').status, 'Membersih + Meracun secara selingan');
+        P.plotLine(logs, 'N16').status, 'Membersih + Meracun secara rata');
 }
 {
   // The mixed case: one stage doubled, one on its own. Two running, not three.

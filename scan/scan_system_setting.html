@@ -127,7 +127,8 @@
   /* The module above it is off, so this does nothing until it goes back on.
      Still settable — the answer is kept — but it should not look live. */
   .pt-dim { opacity:.4; }
-  .pt-cell.m-cant.on .sw { background:#f59e0b; }
+  /* A switch with nothing yet behind its ON (CANNOT_YET) is the SAME purple
+     as every other: the office asked for no orange. Its hover still says why. */
 
   .btn { padding:10px 20px; border:0; border-radius:12px; cursor:pointer;
          background:#7c3aed; color:white; font-family:inherit;
@@ -174,10 +175,16 @@
   .mm-pin small { display:block; font-size:10px; font-weight:600; opacity:.8; }
   #mm-map { height:380px; border:1px solid #ede9fe; border-radius:14px; background:#f8fafc;
             display:grid; place-items:center; font-size:12px; color:#94a3b8; z-index:0; }
-  .mm-pin-mark span { display:inline-block; transform:translate(-50%,-100%); background:#6d28d9;
-            color:white; font-size:11px; font-weight:900; padding:3px 8px; border-radius:8px;
-            white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.35); }
-  .mm-pin-mark.on span { background:#dc2626; }
+  /* A pin on the map is a small teardrop with its number, not its name: names ran into each
+     other where pins stand close. The name is the hover, and the list below says it in full. */
+  .mm-pin-ic { position:relative; display:inline-grid; place-items:center; width:24px; height:24px;
+            background:#6d28d9; border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+            box-shadow:0 1px 4px rgba(0,0,0,.35); cursor:pointer; }
+  .mm-pin-ic b { transform:rotate(45deg); color:white; font-size:11px; font-weight:900; line-height:1; }
+  .mm-pin-mark .mm-pin-ic { position:absolute; left:-12px; top:-30px; }
+  .mm-pin-mark.on .mm-pin-ic, .mm-pin-row.on .mm-pin-ic { background:#dc2626; }
+  .mm-pin-go .mm-pin-ic { width:20px; height:20px; margin:2px 4px 0; }
+  .mm-pin-go .mm-pin-ic b { font-size:10px; }
   .mm-pin-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid #ede9fe;
                 border-radius:12px; margin-bottom:6px; }
   .mm-pin-row.on { border-color:#dc2626; background:#fef2f2; }
@@ -272,9 +279,8 @@
            everybody. What is left is the one thing the table cannot say —
            that a tick is stored and not yet obeyed — and it says it on the
            row itself as well as here. -->
-      <!-- No paragraph here. An amber switch is one with nothing behind its ON
-           yet, and hovering it says which and why — that is the whole of what
-           used to be written out underneath. -->
+      <!-- No paragraph here. A switch with nothing behind its ON yet says
+           so on hover, and is drawn the same purple as the rest. -->
       <div class="flex items-center gap-3" style="margin-top:14px;">
         <button class="btn" id="m-save" onclick="savePortals()">Save switches</button>
         <span id="m-status" class="muted"></span>
@@ -299,14 +305,19 @@
     <div class="card-body">
       <div id="mm-note" class="muted" style="margin-bottom:10px;"></div>
 
-      <div class="mm-h">Task timing</div>
+      <div class="mm-h">General</div>
       <div class="mm-timing">
         <label>Appears early (minutes)
           <input class="mm-in" type="number" id="mm-opens" min="0" max="120" step="5" oninput="mmDirty()"></label>
         <label>Time limit (minutes)
           <input class="mm-in" type="number" id="mm-window" min="5" max="240" step="5" oninput="mmDirty()"></label>
+        <label>Capture photo within (m)
+          <input class="mm-in" type="number" id="mm-pin-range" min="1" max="100" step="1" oninput="mmDirty()"></label>
+        <label>Shortest road track (m, 0 = none)
+          <input class="mm-in" type="number" id="mm-min-track" min="0" max="5000" step="5" oninput="mmDirty()"></label>
+        <label>History shows (days)
+          <input class="mm-in" type="number" id="mm-history-days" min="1" max="35" step="1" oninput="mmDirty()"></label>
       </div>
-      <div id="mm-timing-eg" class="muted" style="margin-top:6px;"></div>
 
       <div class="mm-h">Location &amp; time</div>
       <div id="mm-locs"></div>
@@ -501,8 +512,10 @@ const MATA_MALAM_FUNCTIONS = [
   { key:'home',    name:'Main task (home)' },
   { key:'photo',   name:'— Capture photo' },
   { key:'gps',     name:'— GPS track record' },
-  { key:'history', name:'History' },
-  { key:'report',  name:'Report' }
+  { key:'history', name:'History' }
+  /* No Report switch: the report left the app for the office, Nursery Work &
+     Schedule > Work Records > Monthly Night Watchman Record. A key saved
+     before stays in the row and is read by nothing. */
 ];
 
 /* Switches whose ON is not yet worth anything, and saying so on the switch
@@ -521,16 +534,19 @@ const MATA_MALAM_FUNCTIONS = [
    minutes. See shared/RUN_ME_worker_photos.sql, which has to have been run
    for this switch to mean anything.
 
-   Scan / Delivery Order / PALMS / Culling: the Worker Portal has no such
-   screen built yet. The switch is here because the decision is yours to record
+   Scan / Delivery Order: the Worker Portal has no such screen built yet.
+   PALMS / Culling / NELOS / Pending Verification reach the Worker Portal only
+   through the floating dock, which is drawn only for a staff sign-in. The switch is here because the decision is yours to record
    — and the day one of them is built it arrives already set the way you set
    it, rather than appearing on every worker's phone unannounced. */
 const CANNOT_YET = {
   worker: {
     scan:    'No Scan Barcode Counter on a worker phone yet — off is obeyed, on waits for one.',
     do:      'No Issue Collection DO screen on a worker phone yet — off is obeyed, on waits for one.',
-    palms:   'No PALMS screen on a worker phone yet — off is obeyed, on waits for one.',
-    culling: 'No Culling Calculator on a worker phone yet — off is obeyed, on waits for one.'
+    palms:   'Only on the dock (the M coin), on a phone also signed in as staff.',
+    culling: 'Only on the dock (the M coin), on a phone also signed in as staff.',
+    nelos:   'Only on the dock (the M coin), on a phone also signed in as staff.',
+    verify:  'Only on the dock (the M coin), on a phone also signed in as staff.'
   }
 };
 
@@ -560,7 +576,13 @@ const PORTAL_MODULES = {
        the other. */
     { key:'siram_go',    name:'Siram Go' },
     { key:'palms',       name:'PALMS' },
-    { key:'culling',     name:'Culling Calculator' }
+    { key:'culling',     name:'Culling Calculator' },
+    /* Two more actions of the floating dock (the M coin). Every action on
+       the dock obeys the column of the portal it is drawn over, ticked to
+       show. The keys are spelled in DOCK_ACTION_KEY in Barcode_Counter
+       src/lib/portalSettings.js too. Change one, change the other. */
+    { key:'nelos',       name:'NELOS' },
+    { key:'verify',      name:'Pending Verification' }
   ],
   /* Every module the company has, not only the two the Worker Portal draws
      today. Whether a worker sees a module is decided here and nowhere else, so
@@ -580,6 +602,8 @@ const PORTAL_MODULES = {
     { key:'siram_go',    name:'Siram Go' },
     { key:'palms',       name:'PALMS' },
     { key:'culling',     name:'Culling Calculator' },
+    { key:'nelos',       name:'NELOS' },
+    { key:'verify',      name:'Pending Verification' },
     /* Not on the office outline, because that outline is the FC PORTAL
        column and this module is the Worker Portal's alone. Absent from one
        column is not the same as gone. */
@@ -663,8 +687,8 @@ function drawPortals() {
 
     /* The caveat is not written across the row any more — five lines of red
        under five names is a wall of text on a screen that is meant to be read
-       across, not down. The switch still carries it: amber rather than
-       purple, and the sentence on hover. The note under the table says which
+       across, not down. The switch still carries it, as the sentence
+       on hover; it is drawn purple like the rest. The note under the table says which
        ones and why, once. */
 
     return `<tr class="${r.kind === 'fn' ? 'pt-sub' : 'pt-mod'}">
@@ -1039,7 +1063,7 @@ async function clearBoundary() {
    app is told:
 
      { locations: { BNN: { active, slots: ['18:00', …] }, … },
-       timing:    { opensBeforeMinutes, windowMinutes },
+       timing:    { opensBeforeMinutes, windowMinutes, pinRangeMeters, minTrackMeters, historyDays },
        pins:      [ { name, location: 'BNN', lat, lng }, … ] }     any number per location
 
    It is the shape the app has read since it was linked to this database, so
@@ -1051,7 +1075,7 @@ async function clearBoundary() {
    card above lists. A location nobody has decided about follows the app's
    own default, which is the main nursery on and everything else off. */
 const MM_DEFAULT_SLOTS = ['18:00', '21:00', '00:00', '03:00', '06:00'];
-const MM_DEFAULT_TIMING = { opensBeforeMinutes: 15, windowMinutes: 60 };
+const MM_DEFAULT_TIMING = { opensBeforeMinutes: 15, windowMinutes: 60, pinRangeMeters: 3, minTrackMeters: 0, historyDays: 7 };
 const MM_MAX_SLOTS = 12;
 const MM_COLORS = ['#16a34a', '#d97706', '#7c3aed', '#db2777', '#2563eb'];
 let mm = null;            // the draft on screen
@@ -1071,17 +1095,8 @@ const mmSlotsOk = (a) => Array.isArray(a) && a.length > 0 && a.every(t => /^\d{2
 function mmDirty() {
   mmUnsaved = true;
   $('mm-status').textContent = 'Not saved yet.';
-  mmTimingExample();
 }
 
-function mmTimingExample() {
-  const o = Number($('mm-opens').value), w = Number($('mm-window').value);
-  const box = $('mm-timing-eg');
-  if (!Number.isFinite(o) || !Number.isFinite(w)) { box.textContent = ''; return; }
-  const at = (min) => { const t = ((18 * 60 + min) % 1440 + 1440) % 1440;
-                        return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
-  box.textContent = `Example: an 18:00 check-in appears at ${at(-o)} and must be submitted by ${at(-o + w)}.`;
-}
 
 function mmRenderLocs() {
   $('mm-locs').innerHTML = mmLocs.map((l, i) => {
@@ -1166,6 +1181,23 @@ function mmNextName(code) {
   for (let n = 1; ; n++) { const name = `${mmLocName(code)} Pin ${n}`; if (!used.has(name)) return name; }
 }
 
+/* A pin still wearing its automatic name (<location> Pin <n>, or none) is renumbered
+   1, 2, 3 in list order whenever a pin of that location is removed or added, so the
+   office never renames them by hand. A name somebody typed is left alone, and its
+   number is skipped so two pins never share a name. */
+function mmRenumber(code) {
+  const prefix = mmLocName(code) + ' Pin ';
+  const auto = (p) => { const n = String(p.name || '').trim();
+    return !n || (n.startsWith(prefix) && /^[0-9]+$/.test(n.slice(prefix.length))); };
+  const mine = mmPinsOf(code);
+  const taken = new Set(mine.filter(p => !auto(p)).map(p => String(p.name).trim()));
+  let n = 1;
+  mine.filter(auto).forEach(p => {
+    while (taken.has(prefix + n)) n++;
+    p.name = prefix + n; n++;
+  });
+}
+
 function mmRenderPins() {
   const act = mmActive();
   if (!act.some(l => l.code === mmSel)) mmSel = act.length ? act[0].code : null;
@@ -1181,6 +1213,15 @@ function mmRenderPins() {
   mmDrawMap();
 }
 
+/* A pin is numbered within its own location, in the order the list shows them: the same number on
+   the map and in the list is how one is found from the other. */
+function mmPinNo(p, i) {
+  return mm.pins.slice(0, i + 1).filter(q => q.location === p.location).length;
+}
+function mmPinIcon(p, i) {
+  return `<span class="mm-pin-ic" title="${esc(p.name || mmLocName(p.location))}"><b>${mmPinNo(p, i)}</b></span>`;
+}
+
 function mmRenderPinList() {
   /* Only the location picked above: every pin of every location in one list was long and hard to read.
      The map still shows them all, so a pin is never placed on top of another location's without seeing it. */
@@ -1188,7 +1229,7 @@ function mmRenderPinList() {
   $('mm-pin-list').innerHTML = rows.length ? rows.map(({ p, i }) => {
     const off = !(mm.locations[p.location] && mm.locations[p.location].active);
     return `<div class="mm-pin-row${i === mmPinSel ? ' on' : ''}${off ? ' off' : ''}" data-pin="${i}">
-      <button type="button" class="mm-pin-go" title="Show this pin on the map" onclick="mmShowPin(${i})">${esc(mmLocName(p.location))}</button>
+      <button type="button" class="mm-pin-go" title="Show this pin on the map" onclick="mmShowPin(${i})">${mmPinIcon(p, i)}</button>
       <input class="mm-in mm-pin-name" value="${esc(p.name)}" maxlength="40" aria-label="Pin name"
              oninput="mmRenamePin(${i}, this.value)" onfocus="mmSelectPin(${i})" ${mmCanSave ? '' : 'disabled'}>
       <span class="mm-pin-at">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${off ? ' · location is off' : ''}</span>
@@ -1239,7 +1280,9 @@ function mmRenamePin(i, name) {
 
 function mmRemovePin(i) {
   if (!mm.pins[i]) return;
+  const code = mm.pins[i].location;
   mm.pins.splice(i, 1);
+  mmRenumber(code);
   mmPinSel = -1;
   mmDirty(); mmRenderPins();
 }
@@ -1255,6 +1298,7 @@ function mmInitMap() {
     if (!mmCanSave || !mmSel) return;
     mm.pins.push({ name: mmNextName(mmSel), location: mmSel,
                    lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) });
+    mmRenumber(mmSel);
     mmPinSel = mm.pins.length - 1;
     mmDirty(); mmRenderPins();
   });
@@ -1291,7 +1335,8 @@ function mmDrawMap() {
   mm.pins.forEach((p, i) => {
     const on = i === mmPinSel;
     const mk = L.marker([p.lat, p.lng], { draggable: mmCanSave, zIndexOffset: on ? 1000 : 0,
-      icon: L.divIcon({ className: 'mm-pin-mark' + (on ? ' on' : ''), html: `<span>${esc(p.name || mmLocName(p.location))}</span>`, iconSize: [0, 0] }) }).addTo(mmMap);
+      title: p.name || mmLocName(p.location),
+      icon: L.divIcon({ className: 'mm-pin-mark' + (on ? ' on' : ''), html: mmPinIcon(p, i), iconSize: [0, 0] }) }).addTo(mmMap);
     mk.on('click', () => { mmSel = p.location; mmPinSel = i; mmRenderPins(); });
     mk.on('dragend', () => { const q = mk.getLatLng(); p.lat = Number(q.lat.toFixed(6)); p.lng = Number(q.lng.toFixed(6)); mmPinSel = i; mmDirty(); mmRenderPins(); });
     mmLayers.push(mk);
@@ -1329,7 +1374,12 @@ async function loadMataMalam() {
       };
     });
     const t = saved.timing || {};
-    if (Number.isFinite(t.opensBeforeMinutes) && Number.isFinite(t.windowMinutes)) mm.timing = { opensBeforeMinutes: t.opensBeforeMinutes, windowMinutes: t.windowMinutes };
+    if (Number.isFinite(t.opensBeforeMinutes) && Number.isFinite(t.windowMinutes)) mm.timing = { ...mm.timing, opensBeforeMinutes: t.opensBeforeMinutes, windowMinutes: t.windowMinutes };
+    /* The two distances: absent is what the phones did before they could be set (3 m, no minimum). */
+    if (Number.isFinite(t.pinRangeMeters) && t.pinRangeMeters > 0) mm.timing.pinRangeMeters = t.pinRangeMeters;
+    if (Number.isFinite(t.minTrackMeters) && t.minTrackMeters >= 0) mm.timing.minTrackMeters = t.minTrackMeters;
+    /* How many nights History shows: absent is the 7 the phones always showed. */
+    if (Number.isInteger(t.historyDays) && t.historyDays >= 1) mm.timing.historyDays = Math.min(t.historyDays, 35);
     /* A list now. The one-pin-per-location shape it had for a day, { BNN: [lat, lng] }, is still
        read, so a row saved in it opens with its pins rather than without them. */
     const known = new Set(mmLocs.map(l => l.code));
@@ -1346,13 +1396,15 @@ async function loadMataMalam() {
     }
     $('mm-opens').value = mm.timing.opensBeforeMinutes;
     $('mm-window').value = mm.timing.windowMinutes;
+    $('mm-pin-range').value = mm.timing.pinRangeMeters;
+    $('mm-min-track').value = mm.timing.minTrackMeters;
+    $('mm-history-days').value = mm.timing.historyDays;
     mmCanSave = true;
     mmUnsaved = false;
     note.textContent = set.data && set.data.updated_at
       ? `Last saved ${String(set.data.updated_at).slice(0, 16).replace('T', ' ')}${set.data.updated_by ? ' by ' + set.data.updated_by : ''}.`
       : 'Nothing has been saved yet, so the phones are on the starting times shown here. Press Save Mata Malam to make them the company\'s.';
     $('mm-status').textContent = '';
-    mmTimingExample();
     mmRenderLocs();
     mmRenderPins();
   } catch (e) {
@@ -1367,9 +1419,14 @@ async function mmSave() {
   if (!mm || !mmCanSave) return;
   const status = $('mm-status');
   const opens = Number($('mm-opens').value), win = Number($('mm-window').value);
+  const pinRange = Number($('mm-pin-range').value), minTrack = Number($('mm-min-track').value);
+  const historyDays = Number($('mm-history-days').value);
   let problem = '';
   if (!Number.isInteger(opens) || opens < 0 || opens > 120) problem = 'Appears early must be between 0 and 120 minutes.';
   else if (!Number.isInteger(win) || win < 5 || win > 240) problem = 'Time limit must be between 5 and 240 minutes.';
+  else if (!Number.isInteger(pinRange) || pinRange < 1 || pinRange > 100) problem = 'Capture photo within must be between 1 and 100 metres.';
+  else if (!Number.isInteger(minTrack) || minTrack < 0 || minTrack > 5000) problem = 'Shortest road track must be between 0 and 5000 metres (0 means no minimum).';
+  else if (!Number.isInteger(historyDays) || historyDays < 1 || historyDays > 35) problem = 'History shows must be between 1 and 35 days.';
   else if (win <= opens) problem = 'Time limit must be longer than Appears early, so the deadline falls after the check-in time.';
   else if (!mmActive().length) problem = 'At least one location must be On.';
   else if (mmActive().some(l => mm.locations[l.code].slots.some(t => !mmTimeOk(t)))) {
@@ -1389,7 +1446,7 @@ async function mmSave() {
   }
   if (problem) { status.innerHTML = `<span style="color:#b91c1c">${esc(problem)}</span>`; return; }
 
-  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win }, pins: [] };
+  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack, historyDays }, pins: [] };
   mmLocs.forEach(l => {
     const d = mm.locations[l.code];
     settings.locations[l.code] = { active: d.active, slots: mmSort(d.slots) };

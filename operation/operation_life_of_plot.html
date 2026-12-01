@@ -13,6 +13,7 @@
     <script src="../shared/shared_supabase.js"></script>
     <script src="../shared/shared_staff_gate.js"></script>
     <script src="../shared/shared_access.js"></script>
+    <script src="../shared/shared_palms.js?v=8"></script>
     <style>
         /* Batch Record's look, so the two read as one system. */
         body { background-color: #f8f4ec; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
@@ -44,54 +45,226 @@
         .lp-tabs { display:flex; gap:8px; flex-wrap:wrap; background:#f1ead9; border:1px solid #e8dcc8; border-radius:16px; padding:6px; }
         .lp-tab { padding:8px 16px; font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.08em; border-radius:12px; color:#8a7a68; background:#fdfaf4; border:1.5px solid transparent; cursor:pointer; }
         .lp-tab:hover { color:#3d2610; }
+        .lp-head-tabs { min-width:90px; justify-content:flex-end; }
+        .lp-head-tabs:empty { display:none; }
         .lp-tab.on { background:#4a7a2e; color:#fdfaf4; border-color:#3f6a26; }
-        .lp-viewport { position:relative; width:100%; height:min(70vh, 640px); min-height:380px; overflow:hidden; background:#efe8d8; border-radius:16px; touch-action:none; }
-        .lp-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; cursor:grab; transform-origin:center center; }
-        .lp-stage.drag { cursor:grabbing; }
-        .lp-map-img { max-height:calc(min(70vh, 640px) - 24px); width:auto; display:block; user-select:none; -webkit-user-drag:none; }
-        .lp-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-        .lp-shape { pointer-events:auto; cursor:pointer; transition:fill .2s, stroke-width .2s; }
-        .lp-shape:hover { stroke-width:.8; }
-        .lp-labels { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-        .lp-label { position:absolute; display:flex; flex-direction:column; align-items:center; text-align:center; transform:translate(-50%,-50%) scale(calc(1 / var(--lp-z, 1))); transform-origin:center center; max-width:140px; }
-        .lp-tag { font-size:10px; font-weight:900; background:#fff; padding:2px 7px; border-radius:6px; color:#3d2610; border:1px solid #e8dcc8; text-transform:uppercase; letter-spacing:.04em; box-shadow:0 2px 6px rgba(61,38,16,.15); }
-        .lp-line { font-size:9px; font-weight:800; line-height:1.15; color:#3d2610; background:rgba(255,255,255,.88); padding:1px 5px; border-radius:4px; margin-top:2px; white-space:nowrap; }
-        .lp-line.empty { color:#8a7a68; font-weight:700; background:transparent; }
-        .lp-zoom { position:absolute; top:8px; right:8px; display:flex; flex-direction:column; gap:4px; z-index:5; background:#fff; border-radius:10px; padding:4px; border:1px solid #e8dcc8; box-shadow:0 4px 10px rgba(61,38,16,.12); }
-        .lp-zbtn { width:28px; height:28px; border:none; background:#fff; color:#5c3d1e; font-weight:900; font-size:14px; border-radius:6px; cursor:pointer; }
-        .lp-zbtn:hover { background:#f1ead9; }
-        .lp-zlvl { font-size:9px; font-weight:800; color:#8a7a68; text-align:center; padding:2px 0; border-top:1px solid #e8dcc8; border-bottom:1px solid #e8dcc8; }
+        /* Side bar: the two ways into the plots. */
+        .lp-shell { display:grid; grid-template-columns:230px minmax(0,1fr); gap:24px; align-items:start; }
+        .lp-side { position:sticky; top:16px; padding:16px 12px; border-radius:1.5rem; display:flex; flex-direction:column; gap:4px; }
+        .lp-side-h { font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#8a7a68; padding:4px 10px 10px; }
+        .lp-side-b { display:flex; align-items:center; gap:10px; text-align:left; padding:10px 12px; border-radius:12px; border:none; background:transparent; font-weight:700; font-size:13px; color:#5c3d1e; cursor:pointer; }
+        .lp-side-b:hover { background:#f1ead9; }
+        .lp-side-b.on { background:#4a7a2e; color:#fdfaf4; }
+        .lp-side-i { width:18px; text-align:center; opacity:.85; }
+        .lp-side-foot { margin-top:12px; position:relative; }
+        .lp-side-foot::before { content:''; position:absolute; left:0; right:0; top:-7px; border-top:1px solid #e8dcc8; }
+        .lp-palms-box { overflow:hidden; padding:0; }
+        /* Settings: what the office set by hand, keyed here instead. */
+        .lp-set-sec { padding:20px 24px; margin-bottom:18px; }
+        .lp-set-h { font-size:13px; font-weight:900; color:#3d2610; margin-bottom:12px; }
+        .lp-set-row { display:grid; grid-template-columns:230px auto 1fr; align-items:center; gap:12px; padding:6px 0; font-size:13px; font-weight:700; color:#5c3d1e; }
+        @media (max-width: 640px) { .lp-set-row { grid-template-columns:1fr auto; } .lp-set-row > span:last-child { grid-column:1 / -1; } }
+        .lp-set-row input[type=number] { width:76px; padding:6px 8px; border:1px solid #e8dcc8; border-radius:8px; font-weight:800; text-align:right; background:#fff; }
+        .lp-set-row input[type=text] { width:220px; padding:6px 8px; border:1px solid #e8dcc8; border-radius:8px; font-weight:700; background:#fff; }
+        .lp-set-row select { padding:6px 8px; border:1px solid #e8dcc8; border-radius:8px; font-weight:700; background:#fff; }
+        .lp-set-row i { display:inline-block; width:22px; height:22px; border-radius:6px; border:2px solid; }
+        .lp-set-foot { display:flex; align-items:center; gap:8px; justify-content:flex-end; margin-top:6px; min-height:4px; }
+        /* Cycles set by hand: the bar over a plot, and the editor. */
+        .lp-cyc-bar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px; }
+        .lp-cyc-bar:empty { display:none; }
+        .lp-cyc-bar { align-items:center; }
+        .lp-hide-done { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#8a7a68; cursor:pointer; user-select:none; }
+        .lp-hide-done input { accent-color:#3f6a26; width:15px; height:15px; cursor:pointer; }
+        .lp-ce-cyc { outline:2px dashed transparent; outline-offset:-2px; transition:outline-color .12s, background .12s; }
+        .lp-ce-cyc.over { outline-color:#4a7a2e; background:#f3f7ec; }
+        .lp-ce-row { cursor:grab; }
+        .lp-ce-row td.batch::before { content:'⠿'; color:#b9a88e; margin-right:8px; font-weight:400; }
+        .lp-ce-row:hover td { background:#f6efe2 !important; }
+        .lp-ce-row.drag { opacity:.4; }
+        .lp-ce-new { border:2px dashed #d9c8a8; background:#fffdf8; }
+        .lp-ce-drop { padding:22px; text-align:center; font-size:12px; font-weight:800; color:#a8957a; }
+        .lp-ce-x { margin-left:auto; border:1px solid #e8dcc8; background:#fff; color:#8a7a68; border-radius:8px; width:26px; height:26px; cursor:pointer; font-weight:900; }
+        .lp-set-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
+        .lp-set-top .lp-set-h { margin-bottom:0; }
+        .lp-set-save, .lp-set-edit, .lp-set-cancel { padding:5px 14px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; }
+        .lp-set-save { border:0; background:#4a7a2e; color:#fdfaf4; }
+        .lp-set-edit, .lp-set-cancel { border:1px solid #e8dcc8; background:#fff; color:#5c3d1e; }
+        .lp-set-edit:hover, .lp-set-cancel:hover { background:#f1ead9; }
+        .lp-set-row input:disabled { background:#fbf7ef; color:#5c3d1e; }
+        .lp-set-save:disabled { opacity:.5; cursor:default; }
+        .lp-set-msg { font-size:12px; font-weight:700; color:#8a7a68; }
+        #lp-palms-frame, #lp-palms-frame-st { display:block; width:100%; height:calc(100vh - 190px); min-height:620px; border:0; border-radius:2rem; background:#fff; }
+        #lp-palms-frame.hidden, #lp-palms-frame-st.hidden { display:none; }
+        @media (max-width: 900px) {
+            .lp-shell { grid-template-columns:1fr; }
+            .lp-side { position:static; flex-direction:row; flex-wrap:wrap; }
+            .lp-side-h { display:none; }
+        }
+        /* Cycles: one card per cycle, newest first, each with its own total. */
+        .lp-cyc { margin-bottom:20px; }
+        .lp-cyc-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 18px; padding:16px 18px 6px; }
+        .lp-cyc-n { font-size:15px; font-weight:900; color:#3d2610; }
+        .lp-cyc-tag { font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:999px; background:#f1ead9; color:#8a7a68; }
+        .lp-cyc-tag.cur { background:#e5f0dc; color:#3f6a26; }
+        .lp-cyc-cap { margin-left:auto; font-size:12px; font-weight:700; color:#8a7a68; }
+        .lp-cyc-cap b { font-size:16px; color:#3d2610; font-weight:900; }
+        /* Pusingan Jualan / Transplant: a plot per row, a month per column. */
+        .lp-rot-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px 20px; margin-bottom:14px; }
+        .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
+        .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
+        .lp-rot-wrap { overflow-x:auto; }
+        .lp-rot-grid { display:grid; grid-template-columns:110px repeat(12, minmax(62px,1fr)); gap:6px; min-width:960px; font-variant-numeric:tabular-nums; }
+        .lp-rot-mh { text-align:center; font-size:11px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.06em; padding:4px 0; }
+        .lp-rot-mh.now { color:#a83020; }
+        .lp-rot-plot { align-self:center; }
+        .lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; }
+        .lp-rot-c { height:46px; border:1px solid #e8dcc8; border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#3d2610; }
+        .lp-rot-c small { font-size:10px; font-weight:600; }
+        .lp-rot-c.fut { background:#f1ede2; border-color:#f1ede2; }
+        .lp-rot-c.c1 { background:#F5E6C8; border-color:#F5E6C8; color:#5B3F12; }
+        .lp-rot-c.c2 { background:#DDA04B; border-color:#DDA04B; color:#3F2A08; }
+        .lp-rot-c.c3 { background:#B8730E; border-color:#B8730E; color:#fff; }
+        .lp-rot-c.t1 { background:#2E7D4F; border-color:#2E7D4F; color:#fff; }
+        .lp-rot-c.old { background:#fff; border:1px solid #DDA04B; color:#8a7a68; font-weight:600; }
+        .lp-rot-c.pc { border:2px dashed #B8732A; color:#8a7a68; font-weight:600; }
+        .lp-rot-c.pt { border:2px dashed #2E7D4F; color:#8a7a68; font-weight:600; }
+        /* One cycle, one table read across: a rule before each part, its heading coloured. */
+        /* The cycle table is read for a long time, so it is calm: headings in
+           ordinary case and muted, figures in a regular weight, the three
+           sections each on a faint tint of their own, a soft stripe to keep
+           the eye on the row, and a dash greyed out so empty reads as empty. */
+        table.lp-x th, table.lp-x td { padding:10px 12px; white-space:nowrap; }
+        table.lp-x td { font-weight:500; color:#3a3328; font-size:13px; }
+        table.lp-x td.batch { font-weight:800; color:#1a150d; }
+        table.lp-x td.cull { color:#3a3328; }
+        table.lp-x .s1 { border-left:1px solid #e3d7c3; }
+        table.lp-x thead th { text-transform:none; letter-spacing:0; font-size:11.5px; font-weight:600; color:#8a7a68; border-bottom:1px solid #e8dcc8; }
+        table.lp-x thead tr:not(.grp-h) th { white-space:normal; line-height:1.3; vertical-align:bottom; }
+        .lp-x-wrap { overflow-x:auto; }
+        table.lp-x tr.grp-h th { text-align:center; font-size:12px; font-weight:800; letter-spacing:.02em; border-bottom:1px solid #e8dcc8; }
+        table.lp-x th.g-t { color:#3f6a26; }
+        table.lp-x th.g-c { color:#8a4a2a; }
+        table.lp-x col.c-t { background:rgba(106,168,60,.05); }
+        table.lp-x col.c-2 { background:rgba(217,119,6,.045); }
+        table.lp-x col.c-3 { background:rgba(168,48,32,.04); }
+        table.lp-x tbody tr:nth-child(even) td { background:rgba(61,38,16,.025); }
+        table.lp-x td { border-bottom:1px solid #f1ead9; }
+        table.lp-x td.est { text-align:center; color:#a8957c; font-weight:600; font-style:italic; }
+        table.lp-x .mute { color:#c9bba8; font-weight:400; }
+        table.lp-x tfoot td { font-weight:800; color:#1a150d; background:#f6f0e4; }
+        /* Transplant record: the office sheet, a column per month. */
+        table.lp tr.grp td { text-align:left; }
+        /* The year record is a GRID (the office: "格子要分明一点"): every cell has
+           its line, a soft stripe on the plot rows, the row under the pointer lit,
+           the plot and Total columns set apart. */
+        table.lp-rec { border-collapse:collapse; }
+        table.lp-rec th, table.lp-rec td { padding:8px 10px; border:1px solid #e6dccb; }
+        table.lp-rec thead th { background:#f3ecdf; color:#5c3d1e; font-size:11px; text-transform:none; letter-spacing:.02em; font-weight:800; border-bottom:2px solid #d9cbb2; }
+        table.lp-rec td { font-weight:500; color:#3a3328; }
+        /* The month row stays on screen (the office: freeze住). The table scrolls in its own
+           frame, both ways, so the row can stick to the top of THAT frame. */
+        .lp-rec-wrap { overflow:auto; max-height:calc(100vh - 120px); }
+        table.lp-rec thead th { position:sticky; top:0; z-index:3; box-shadow:inset 0 -2px 0 #d9cbb2; }
+        /* and the plot column stays on the left, so a cell needs no plot or month on its hover */
+        table.lp-rec td:first-child, table.lp-rec th:first-child { position:sticky; left:0; z-index:2; background:#fdfaf4; box-shadow:inset -2px 0 0 #d9cbb2; }
+        table.lp-rec thead th:first-child { z-index:4; background:#f3ecdf; }
+        table.lp-rec tr.plotrow:nth-child(even) td:first-child { background:#faf6ee; }
+        table.lp-rec tr.grp td:first-child { background:#efe5d2; }
+        table.lp-rec tr.sumrow td:first-child { background:#fbf6ec; }
+        table.lp-rec tr.tot td:first-child { background:#f4ecdc; }
+        table.lp-rec td:first-child, table.lp-rec th:first-child { border-right:2px solid #d9cbb2; }
+        table.lp-rec tr.grp td { background:#efe5d2; color:#5c3d1e; border-top:2px solid #d9cbb2; }
+        table.lp-rec tr.plotrow:nth-child(even) td { background:#faf6ee; }
+        table.lp-rec tr.plotrow:hover td { background:#eaf3e0; }
+        table.lp-rec tbody tr.plotrow { cursor:default; }
+        table.lp-rec tr.plotrow td.batch { cursor:pointer; color:#2f6b1f; text-decoration:underline; text-decoration-color:rgba(47,107,31,.35); text-underline-offset:3px; }
+        table.lp-rec tr.plotrow td.batch:hover { text-decoration-color:#2f6b1f; }
+        table.lp-rec td.has-tip { cursor:help; }
+        table.lp-x td.var-tip { cursor:help; text-decoration:underline dotted #b07a3a; text-underline-offset:3px; }
+        #lp-tip { white-space:pre-wrap !important; max-width:360px; }
+        table.lp-rec td.has-tip:hover { background:#e4efd6 !important; }
+        #lp-tip { position:fixed; z-index:50; pointer-events:none; background:#2b2116; color:#fdfaf4; font-size:12px; font-weight:600; line-height:1.5; padding:8px 11px; border-radius:10px; white-space:pre; box-shadow:0 8px 20px rgba(0,0,0,.25); display:none; }
+        table.lp-rec td.sum { color:#5c3d1e; }
+        table.lp-rec tr.sumrow td { background:#fbf6ec; }
+        table.lp-rec tr.tot td { font-weight:900; color:#3d2610; border-top:2px solid #d9cbb2; background:#f4ecdc; }
+        table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#f4ecdc; border-left:2px solid #d9cbb2; }
     </style>
 </head>
 <body class="min-h-screen p-4 md:p-8 relative">
 <div class="bg-pattern"></div>
 
 <div class="max-w-[1400px] mx-auto py-4">
-    <div class="panel p-6 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
-        <a id="lp-back" href="operation_dashboard.html" class="lp-back">&#8592; Back</a>
-        <div class="text-center">
-            <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-[#3d2610]" id="lp-title" style="word-spacing:.2em">Life of Plot</h1>
-            <p class="text-[11px] font-bold text-[#8a7a68] mt-1" id="lp-sub">Every plot, and what happened to it.</p>
-        </div>
-        <div class="hidden md:block w-[90px]"></div>
+    <!-- Back sits ABOVE the heading, the heading panel carries the title and
+         nothing else, and the nursery choice is BELOW it (the office: "back
+         在上面一点 BNN UNN1 UNN2在下面 中间只会有标题"). -->
+    <div class="mb-3"><a id="lp-back" href="operation_dashboard.html" class="lp-back inline-block">&#8592; Back</a></div>
+    <div class="panel p-6 mb-3 text-center">
+        <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-[#3d2610]" id="lp-title" style="word-spacing:.2em">Life of Plot</h1>
+        <p class="text-[11px] font-bold text-[#8a7a68] mt-1" id="lp-sub"></p>
+    </div>
+    <!-- ONE nursery choice for the whole page: the plot map and PALMS both
+         follow it, so neither draws tabs of its own. -->
+    <div class="flex justify-end mb-6"><div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div></div>
+
+    <div class="lp-shell">
+    <aside class="lp-side panel" id="lp-side">
+        <div class="lp-side-h">Life of Plot</div>
+        <button type="button" class="lp-side-b on" data-view="plots"><span class="lp-side-i">&#9638;</span>Plots &amp; cycles</button>
+        <button type="button" class="lp-side-b" data-view="record"><span class="lp-side-i">&#9776;</span>Transplant record by&nbsp;year</button>
+        <button type="button" class="lp-side-b" data-view="rotation"><span class="lp-side-i">&#8635;</span>Pusingan Jualan &amp;&nbsp;Transplant</button>
+        <button type="button" class="lp-side-b" data-view="palms-board"><span class="lp-side-i">&#9673;</span>PALMS</button>
+        <!-- Settings is the whole module's, so it sits apart at the foot. -->
+        <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages"><span class="lp-side-i">&#9881;</span>Settings</button>
+    </aside>
+    <main class="lp-main">
+
+    <!-- PALMS, opened inside this page. The PALMS pages are their own (they
+         check their own access and write their own records); ?embed=1 makes
+         them drop their ribbon and their own side bar, so this one is the
+         only navigation on screen. -->
+    <!-- Settings: the rules the office used to ask for by hand. Saved in
+         nops_maint_config as life_of_plot_settings; the Nursery Dashboard
+         Site Audit (the printed copy) reads the same row. -->
+    <div id="lp-set" class="hidden"></div>
+
+    <div id="lp-palms" class="hidden">
+        <div class="panel lp-palms-box"><iframe id="lp-palms-frame" title="PALMS" src="about:blank"></iframe><iframe id="lp-palms-frame-st" class="hidden" title="PALMS stages" src="about:blank"></iframe></div>
     </div>
 
-    <div id="lp-map" class="panel p-6 mb-6 hidden">
-        <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
-            <div class="lp-chip-label">Map · click a plot for its cycles</div>
-            <div class="lp-legend">
-                <span><i style="background:#f59e0b"></i>In the field</span>
-                <span><i style="background:#3b82f6"></i>Being culled</span>
-                <span><i style="background:#22c55e"></i>3rd culled</span>
-                <span><i style="background:#94a3b8"></i>No batch</span>
-            </div>
+    <!-- Pusingan Jualan and Pusingan Transplant, off THIS page transplant
+         record (the Nursery Dashboard Site Audit reads the same figures). -->
+    <div id="lp-rot" class="hidden">
+        <div class="panel p-6 mb-6 space-y-3">
+            <div id="lp-rot-nur-wrap"><div class="lp-chip-label">Nursery</div><div id="lp-rot-nur" class="lp-chips"></div></div>
+            <div class="lp-chip-label">Year</div>
+            <div id="lp-rot-year" class="lp-chips"></div>
         </div>
-        <div id="lp-map-tabs" class="lp-tabs mb-4"></div>
-        <div id="lp-map-body"></div>
+        <div class="panel p-6 mb-6">
+            <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-sales-t">Pusingan Jualan</div></div>
+                <div class="lp-legend"><span><i style="background:#F5E6C8"></i>Collected &lt;40%</span><span><i style="background:#DDA04B"></i>40–79%</span><span><i style="background:#B8730E"></i>&ge;80%</span><span><i style="border:2px dashed #B8732A;background:#fff"></i>Collection plan</span></div></div>
+            <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-sales"></div></div>
+        </div>
+        <div class="panel p-6 mb-6">
+            <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-tr-t">Pusingan Transplant</div></div>
+                <div class="lp-legend"><span><i style="background:#2E7D4F"></i>Transplanted</span><span><i style="border:2px dashed #2E7D4F;background:#fff"></i>Transplanting plan</span></div></div>
+            <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-tr"></div></div>
+            <p class="text-[11px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
+        </div>
     </div>
 
-    <div class="panel p-6 mb-6 space-y-3">
-        <div class="lp-chip-label">Nursery</div>
+    <div id="lp-record" class="hidden">
+        <div class="panel p-6 mb-6 space-y-3">
+            <div class="lp-chip-label">Year</div>
+            <div id="lp-year-row" class="lp-chips"></div>
+        </div>
+        <div class="panel lp-rec-wrap">
+            <table class="lp lp-rec" id="lp-rec-table"></table>
+        </div>
+    </div>
+
+    <div id="lp-plots-view">
+    <div class="panel p-6 mb-6 space-y-3" id="lp-pick">
+        <div class="lp-chip-label" id="lp-nursery-label">Nursery</div>
         <div id="lp-nursery-row" class="lp-chips"></div>
         <div class="lp-chip-label">Plot</div>
         <div id="lp-plot-row" class="lp-chips"></div>
@@ -99,16 +272,14 @@
 
     <div id="lp-status" class="panel p-8 text-center text-sm font-bold text-[#8a7a68]">Loading…</div>
 
-    <div id="lp-list" class="hidden panel overflow-x-auto">
-        <table class="lp" id="lp-plots"></table>
-    </div>
 
     <div id="lp-detail" class="hidden">
-        <button id="lp-up" class="lp-back mb-4">&#8592; All plots</button>
-        <div class="panel overflow-x-auto">
-            <table class="lp" id="lp-timeline"></table>
-        </div>
+        <div id="lp-cyc-bar" class="lp-cyc-bar"></div>
+        <div id="lp-timeline-box"></div>
         <p id="lp-note" class="text-[11px] font-bold text-[#8a7a68] mt-3"></p>
+    </div>
+    </div>
+    </main>
     </div>
 </div>
 
@@ -125,14 +296,63 @@
     function lpPlotKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(\d)/g, '$1$2'); }
     function lpIsReplant(s) { return /-R/i.test(String(s || '')); }
     function lpNatural(a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true }); }
-    // A row's day: its own transaction_date, else the Date: written in its remark, else the day it was saved.
-    function lpDayOf(r, key) {
-        const td = String(r.transaction_date || '').slice(0, 10);
-        if (td) return td;
-        const rem = String(r.remark || '');
-        const m = rem.match(new RegExp(key + ':\\s*(\\d{4}-\\d{2}-\\d{2})'));
+    /* THE BATCH REPORT OWN READINGS, so this page and the batch report say the
+       same day and the same figure (the office: "life of plot 里面的资料请去
+       batch report拿").
+       Transplant day: Tab 3, the Date: in the remark, else transaction_date,
+       else the day it was saved. */
+    function lpTransplantDay(r) {
+        const m = String(r.remark || '').match(/Date:\s*(\d{4}-\d{2}-\d{2})/);
         if (m) return m[1];
-        return String(r.created_at || '').slice(0, 10) || null;
+        const td = String(r.transaction_date || '').slice(0, 10);
+        return td || String(r.created_at || '').slice(0, 10) || null;
+    }
+    /* A culling: Tabs 5 and 6 keep ONE saved figure per plot and destination
+       (DestType in the remark), the NEWEST; a row with no DestType is an older
+       save and counts only where no keyed one exists. Their figures are added
+       across destinations, as Tab 5 merges MAIN and D-TONE of one plot.
+       Day: the CullDate in the remark. Tab 5 falls back to the day it was
+       saved; Tab 6 shows no date, so `day` is null there and `sortDay` (the
+       last session, else the save day) is used only to split the cycles. */
+    function lpCullFigure(rows, saveDayFallback, nTransplants) {
+        const sorted = (rows || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+        const keyed = {}, legacy = [];
+        sorted.forEach(r => {
+            const rem = String(r.remark || '');
+            const dm = rem.match(/DestType:\s*(main|premium|doubletone)/);
+            if (dm) keyed[dm[1]] = r; else legacy.push(r);
+        });
+        let use = Object.keys(keyed).map(k => keyed[k]);
+        // Older saves: one per transplant row, oldest first, the way Tabs 5 and 6 hand them out.
+        if (!use.length && legacy.length) use = legacy.slice(0, Math.max(1, nTransplants || 0));
+        if (!use.length) return { qty: 0, day: null, sortDay: null, rows: 0 };
+        const dayOf = r => {
+            const rem = String(r.remark || '');
+            const m = rem.match(/CullDate:\s*(\d{4}-\d{2}-\d{2})/);
+            if (m) return m[1];
+            return saveDayFallback ? (String(r.created_at || '').slice(0, 10) || null) : null;
+        };
+        const sessDay = r => {
+            const m = String(r.remark || '').match(/CullSessions:(\S+)/);
+            if (!m) return null;
+            return lpLatest(m[1].split(';').map(x => (x.match(/^(\d{4}-\d{2}-\d{2})/) || [])[1]));
+        };
+        const main = keyed.main || use[0];
+        const day = dayOf(main) || lpEarliest(use.map(dayOf));
+        const num = (re) => use.reduce((a, r) => { const m = String(r.remark || '').match(re); return m ? a + Number(m[1]) : a; }, 0);
+        const has = (re) => use.some(r => re.test(String(r.remark || '')));
+        return {
+            qty: use.reduce((a, r) => a + Math.abs(Number(r.quantity_change) || 0), 0),
+            // Tab 5 writes Alive:, Tab 6 writes MapQty: (the drone count of what was culled).
+            alive: has(/Alive:\s*\d/) ? num(/Alive:\s*(\d+)/) : null,
+            map: has(/MapQty:\s*\d/) ? num(/MapQty:\s*(\d+)/) : null,
+            day,
+            sortDay: day || lpLatest(use.map(sessDay)) || lpLatest(use.map(r => String(r.created_at || '').slice(0, 10))),
+            rows: use.length,
+            // Why the drone map and the culled qty disagree: Tab 6 own MismatchNote.
+            note: use.map(r => { const m = String(r.remark || '').match(/MismatchNote:(\S+)/); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } })
+                     .filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('\n') || null,
+        };
     }
     function lpEarliest(days) { return days.filter(Boolean).sort()[0] || null; }
     function lpLatest(days) { return days.filter(Boolean).sort().slice(-1)[0] || null; }
@@ -140,6 +360,166 @@
     function lpIsApprovedTransplantCal(r) {
         const rem = String(r.remark || '');
         return r.transaction_type === 'Stock_Calibration' && /^Report:\s*Transplanting/i.test(rem) && /APPROVED/i.test(rem);
+    }
+    /* A plot is filled, grown and 3rd culled, then filled again: each of those
+       is a CYCLE, and its capacity is what was transplanted in that cycle, never
+       the plot's whole history added up. Batches run in transplant-date order; a
+       batch transplanted AFTER the latest 3rd culling of the cycle before it
+       starts a new cycle. A batch with no transplant date of its own (a cull
+       with nothing transplanted here) stays in the cycle it falls in. */
+    /* THE OFFICE MAY SET A PLOT'S CYCLES BY HAND (the office: "我可以自己加cycle
+       然后drag来drag去"): `override` is the cycles as lists of batch keys. A batch
+       it does not name (one transplanted since) goes into the latest cycle that
+       had started by its transplant day. Without one, the rule below decides. */
+    /* The day a batch is placed in time by: its transplant day, else (a batch the
+       plot never had a transplant row for, one that came by transfer) the first
+       thing that happened to it there, its 2nd culling, then its 3rd. A batch with
+       no transplant day used to sort LAST, so a cycle made of one read as the
+       newest whatever its dates said (the office: "你应该auto区分哪一个才是最新的
+       cycle"). */
+    function lpBatchDay(b) { return (b && (b.tDate || b.c2Date || b.c3Sort || b.c3Date)) || null; }
+    function lpCyclesByHand(batches, override) {
+        const groups = override.map(() => []), at = {}, loose = [];
+        override.forEach((list, i) => (list || []).forEach(k => { at[String(k)] = i; }));
+        (batches || []).forEach(b => { const i = at[lpBatchKey(b.batch)]; if (i != null) groups[i].push(b); else loose.push(b); });
+        loose.forEach(b => {
+            let best = -1;
+            groups.forEach((g, i) => { const st = lpEarliest(g.map(lpBatchDay)); if (st && lpBatchDay(b) && st <= lpBatchDay(b)) best = i; });
+            if (best < 0) best = groups.findIndex(g => g.length);
+            groups[best < 0 ? 0 : best].push(b);
+        });
+        const byDay = (x, y) => (lpBatchDay(x) || '9999').localeCompare(lpBatchDay(y) || '9999') || lpNatural(x.batch, y.batch);
+        return groups.filter(g => g.length).map(g => g.slice().sort(byDay))
+            .sort((x, y) => (lpEarliest(x.map(lpBatchDay)) || '9999').localeCompare(lpEarliest(y.map(lpBatchDay)) || '9999'));
+    }
+    function lpCycles(batches, override) {
+        const cycles = [];
+        let cur = null;
+        if (override && override.length) lpCyclesByHand(batches, override).forEach(g => cycles.push({ batches: g }));
+        else (batches || []).forEach(b => {
+            /* A new cycle starts with a batch transplanted after the plot's 3rd
+               culling BEGAN: the FIRST real culling of the cycle (one carrying a
+               Cull Date or a drone map), not the last. B1: 234 culled 1 Jun 2026,
+               252 went in 14 Jun, while 237 and 241 were culled on 2 Aug; asked of
+               the last culling, 252 to 268 were read as the same cycle. A Tab 6 row
+               saved with neither is not a culling and is not asked; a cycle with
+               only such rows falls back to its latest, as before. */
+            const real = cur ? cur.batches.filter(x => x.c3Sort && (x.c3Date || x.c3Map != null)).map(x => x.c3Sort) : [];
+            const cutC3 = cur ? (real.length ? lpEarliest(real) : lpLatest(cur.batches.map(x => x.c3Sort))) : null;
+            if (!cur || (b.tDate && cutC3 && b.tDate > cutC3)) { cur = { batches: [] }; cycles.push(cur); }
+            cur.batches.push(b);
+        });
+        return cycles.map((c, i) => {
+            const bs = c.batches;
+            /* A cycle is finished when EVERY batch in it has its 3rd culling,
+               wherever it sits: two cycles can run at once (a batch moved by
+               hand into an older cycle reopens it). */
+            const done = bs.some(b => b.c3Sort) && bs.every(b => b.c3Sort || !b.tAdj);
+            return {
+                n: i + 1, batches: bs, current: i === cycles.length - 1,
+                start: lpEarliest(bs.map(b => b.tDate)) || lpEarliest(bs.map(lpBatchDay)),
+                end: done ? lpLatest(bs.map(b => b.c3Sort)) : null,
+                tQty: bs.reduce((a, b) => a + b.tQty, 0),
+                adj: bs.reduce((a, b) => a + b.adj, 0),
+                tAdj: bs.reduce((a, b) => a + b.tAdj, 0),
+                c2: bs.reduce((a, b) => a + b.c2Qty, 0),
+                c3: bs.reduce((a, b) => a + b.c3Qty, 0),
+            };
+        });
+    }
+    /* The Transplant Record for one year, laid out the way the office sheet is:
+       a row per plot, a column per month, a total per nursery, and the year with
+       the one before it on top. Every plot Seedling Stock holds gets its row,
+       transplanted into or not. */
+    function buildTransplantYear(model, year) {
+        const Y = String(year), P = String(Number(year) - 1);
+        const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+        const yearTotals = (yy) => months.map(mm => {
+            let t = 0;
+            model.groups.forEach(g => g.plots.forEach(p => p.batches.forEach(b => { t += b.tByMonth[yy + '-' + mm] || 0; })));
+            return t;
+        });
+        const cum = (xs) => { let a = 0; return xs.map(x => (a += x)); };
+        const groups = model.groups.map(g => {
+            const plots = g.plots.map(p => {
+                const m = months.map(mm => p.batches.reduce((a, b) => a + (b.tByMonth[Y + '-' + mm] || 0), 0));
+                // which batches make each month's figure (the hover on the cell)
+                const who = months.map(mm => p.batches.filter(b => b.tByMonth[Y + '-' + mm]).map(b => ({ batch: b.batch, qty: b.tByMonth[Y + '-' + mm] })));
+                return { plot: p.plot, months: m, who, total: m.reduce((a, x) => a + x, 0) };
+            });
+            const tot = months.map((_, i) => plots.reduce((a, p) => a + p.months[i], 0));
+            return { key: g.key, label: g.label, plots, months: tot, total: tot.reduce((a, x) => a + x, 0) };
+        }).filter(gr => gr.key !== 'OTHER' || gr.total);
+        const thisY = yearTotals(Y), prevY = yearTotals(P);
+        return { year: Y, prev: P, groups, thisY, thisCum: cum(thisY), prevY, prevCum: cum(prevY),
+                 total: thisY.reduce((a, x) => a + x, 0), prevTotal: prevY.reduce((a, x) => a + x, 0) };
+    }
+    /* Pusingan Jualan and Pusingan Transplant, per plot and month of `year`.
+       Transplanted is THIS record (tByMonth: the Tab 3 day plus approved
+       calibration); collected is the delivery-order lines of that plot by the
+       delivery date; capacity is Work Maintenance > Setting. The rule is the
+       Nursery Dashboard Site Audit own (buildRotation): collection plan = 90%
+       of the transplant 9 months earlier, transplanting plan = the transplant
+       10 months earlier, % = collected over capacity, rounded down.
+       the_site_audit_dashboard.cjs compares the two. */
+    function lpShiftYM(ym, by) {
+        const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by;
+        return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0');
+    }
+    /* The collection % is CUMULATIVE over the CURRENT ROUND only: the batches
+       transplanted into the plot from the same month a year before (the
+       plans count). A sale of an older batch is the round before, counted apart
+       (`older`). SHARED RULE: saRound on the Nursery Dashboard. */
+    const lpBatchKey = v => String(v == null ? '' : v).trim().toUpperCase().replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
+    function lpRound(fills, sales, ym) {
+        const from = lpShiftYM(ym, -13);   // the same month last year counts
+        let cum = 0, older = 0, mine = 0; const olderB = [];
+        Object.keys(sales || {}).forEach(b => {
+            const inRound = Object.keys((fills || {})[b] || {}).some(m => m > from && m <= ym);
+            Object.keys(sales[b]).forEach(m => {
+                if (m > ym) return;
+                if (inRound) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
+            });
+        });
+        return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
+    }
+    function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
+        // plan: the Settings figures (collection: months back and %, transplanting: months back).
+        const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
+        const g = model.groups.find(x => x.key === nursery);
+        const S = {}, SB = {};
+        (sales || []).forEach(r => {
+            const k = lpPlotKey(r.plot), ym = String(r.day || '').slice(0, 7);
+            if (!k || ym.length !== 7) return;
+            (S[k] = S[k] || {})[ym] = (S[k][ym] || 0) + (Number(r.qty) || 0);
+            const pb = ((SB[k] = SB[k] || {})[lpBatchKey(r.batch)] = (SB[k] || {})[lpBatchKey(r.batch)] || {});
+            pb[ym] = (pb[ym] || 0) + (Number(r.qty) || 0);
+        });
+        return (g ? g.plots : []).map(p => {
+            const k = lpPlotKey(p.plot), cap = Number((caps || {})[k]) || 0;
+            const tm = {};
+            const fills = {};
+            p.batches.forEach(b => Object.keys(b.tByMonth).forEach(ym => {
+                tm[ym] = (tm[ym] || 0) + b.tByMonth[ym];
+                const f = (fills[lpBatchKey(b.batch)] = fills[lpBatchKey(b.batch)] || {});
+                f[ym] = (f[ym] || 0) + b.tByMonth[ym];
+            }));
+            const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
+            const months = [];
+            for (let m = 1; m <= 12; m++) {
+                const ym = year + '-' + String(m).padStart(2, '0');
+                const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [] }, cum = rd.cum;
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
+                    colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
+                    colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)) });
+            }
+            return { plot: p.plot, key: k, cap, months };
+        });
+    }
+    function lpYears(model) {
+        const ys = new Set();
+        model.groups.forEach(g => g.plots.forEach(p => p.batches.forEach(b => Object.keys(b.tByMonth).forEach(k => ys.add(k.slice(0, 4))))));
+        return [...ys].filter(y => /^\d{4}$/.test(y)).sort();
     }
     function buildPlotHistory(plots, rows) {
         const nurOfPlot = new Map();
@@ -153,7 +533,7 @@
             const k = lpPlotKey(r.plot_name);
             if (!byPlot.has(k)) {
                 const known = nurOfPlot.get(k);
-                byPlot.set(k, { name: known ? known.name : r.plot_name, nursery: known ? known.nursery : 'OTHER', batches: new Map() });
+                byPlot.set(k, { name: known ? known.name : r.plot_name, nursery: known ? known.nursery : 'OTHER', batches: new Map(), cards: {} });
             }
             return byPlot.get(k);
         };
@@ -169,9 +549,22 @@
             else if (lpIsApprovedTransplantCal(r)) batchOf(plotOf(r), r).adjRows.push(r);
             else if (t === '2nd_Culling') batchOf(plotOf(r), r).c2Rows.push(r);
             else if (t === '3rd_Culling') batchOf(plotOf(r), r).c3Rows.push(r);
+            else if (t === 'Transplant_Card') {
+                /* The Tab 3 card: one plot on one day, its drone count in the
+                   remark (DroneQty:), newest save wins, as Tab 3 reads it. */
+                const rem = String(r.remark || '');
+                const dm = rem.match(/Date:\s*(\d{4}-\d{2}-\d{2})/);
+                const day = dm ? dm[1] : String(r.transaction_date || '').slice(0, 10);
+                if (!day) return;
+                const pl = plotOf(r), cur = pl.cards[day];
+                const at = String(r.created_at || '');
+                if (cur && cur.at > at) return;
+                const q = rem.match(/DroneQty:(\d+)/);
+                pl.cards[day] = { at, drone: q ? Number(q[1]) : null };
+            }
         });
         // A plot in Seedling Stock with nothing recorded still gets a row, so an empty plot shows as empty.
-        nurOfPlot.forEach((v, k) => { if (!byPlot.has(k) && v.nursery !== 'OTHER') byPlot.set(k, { name: v.name, nursery: v.nursery, batches: new Map() }); });
+        nurOfPlot.forEach((v, k) => { if (!byPlot.has(k) && v.nursery !== 'OTHER') byPlot.set(k, { name: v.name, nursery: v.nursery, batches: new Map(), cards: {} }); });
 
         const sum = (xs, f) => xs.reduce((a, r) => a + (Number(f(r)) || 0), 0);
         const out = NURSERY_ORDER.map(key => {
@@ -180,18 +573,36 @@
                 const batches = [...p.batches.values()].map(b => {
                     const tQty = sum(b.tRows, r => r.quantity_change);
                     const adj = sum(b.adjRows, r => r.quantity_change);
+                    const tDate = lpEarliest(b.tRows.map(lpTransplantDay));
+                    // Each transplant row lands in the month it was done; an approved
+                    // calibration corrects the transplant, so it lands with it.
+                    const tByMonth = {};
+                    b.tRows.forEach(r => {
+                        const ym = String(lpTransplantDay(r) || '').slice(0, 7);
+                        if (ym) tByMonth[ym] = (tByMonth[ym] || 0) + (Number(r.quantity_change) || 0);
+                    });
+                    if (adj && tDate) tByMonth[tDate.slice(0, 7)] = (tByMonth[tDate.slice(0, 7)] || 0) + adj;
+                    // Each day this batch went into the plot, the census of that day; an
+                    // approved calibration sits on the first day, as the office sheet has it.
+                    const tDays = {};
+                    b.tRows.forEach(r => {
+                        const d = lpTransplantDay(r) || '';
+                        const e = tDays[d] || (tDays[d] = { day: d, qty: 0, at: '' });
+                        e.qty += Number(r.quantity_change) || 0;
+                        if (String(r.created_at || '') > e.at) e.at = String(r.created_at || '');
+                    });
+                    if (adj && tDays[tDate || '']) tDays[tDate || ''].qty += adj;
+                    const c2 = lpCullFigure(b.c2Rows, true, b.tRows.length), c3 = lpCullFigure(b.c3Rows, false, b.tRows.length);
                     return {
                         batch: b.batch,
-                        tDate: lpEarliest(b.tRows.map(r => lpDayOf(r, 'Date'))),
+                        tDate, tByMonth, tDays: Object.values(tDays).sort((x, y) => x.day.localeCompare(y.day)),
                         tQty, adj, tAdj: tQty + adj,
-                        c2Date: lpEarliest(b.c2Rows.map(r => lpDayOf(r, 'CullDate'))),
-                        c2Qty: sum(b.c2Rows, r => r.quantity_change),
-                        c3Date: lpEarliest(b.c3Rows.map(r => lpDayOf(r, 'CullDate'))),
-                        c3Qty: sum(b.c3Rows, r => r.quantity_change),
+                        c2Date: c2.day, c2Qty: c2.qty, c2Alive: c2.alive, c2Has: c2.rows > 0,
+                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note,
                     };
-                }).sort((x, y) => (x.tDate || '9999').localeCompare(y.tDate || '9999') || lpNatural(x.batch, y.batch));
+                }).sort((x, y) => (lpBatchDay(x) || '9999').localeCompare(lpBatchDay(y) || '9999') || lpNatural(x.batch, y.batch));
                 return {
-                    plot: p.name, nursery: p.nursery, batches,
+                    plot: p.name, nursery: p.nursery, batches, cycles: lpCycles(batches), cards: p.cards || {},
                     tAdj: batches.reduce((a, b) => a + b.tAdj, 0),
                     c2: batches.reduce((a, b) => a + b.c2Qty, 0),
                     c3: batches.reduce((a, b) => a + b.c3Qty, 0),
@@ -217,26 +628,102 @@
     const dash = v => (v ? nf(v) : '–');
     let MODEL = null;
     let MAPS = {};        // nursery key -> map image url
-    let PLOT_SHAPES = {}; // plot key -> { name, nur, pts } from shared_plots.map_top
     let MAP_NUR = '';
-    const MAP_ZOOM = {};
-    const MAP_FILL = {
-        none:     ['rgba(148,163,184,.22)', '#94a3b8'],
-        field:    ['rgba(251,191,36,.40)',  '#f59e0b'],
-        culling:  ['rgba(96,165,250,.40)',  '#3b82f6'],
-        finished: ['rgba(74,222,128,.40)',  '#22c55e'],
-    };
+    /* THE MAP SAYS WHERE THE PLOT IS IN ITS ROUND, four stages (the office:
+       "empty, growing, 即将可以售卖, 售卖中"), each its own colour, with the key
+       standing beside the map. `stage` is the key, `fill` / `stroke` the paint. */
+    const LP_STAGES = [
+        { key: 'empty', label: 'Empty' },
+        { key: 'growing', label: 'Growing' },
+        { key: 'soon', label: 'Collect soon' },
+        { key: 'selling', label: 'Collecting' },
+    ];
+    /* The 8th month after transplant is Collecting in 1 month (the office:
+       "collecting in 1 month 就是transplant后的第8个月"), so 7 full months.
+       Settings can move it (soonMonth). */
+    let LP_SOON_MONTHS = 7;
+    let LP_EST_C2 = 4, LP_EST_C3 = 9;   // the 2nd and 3rd culling estimates: months after transplant
+    const LP_STAGES_BUILTIN = LP_STAGES.map(x => Object.assign({}, x));
+    /* SETTINGS (the office: "下次我需要改东西我不要叫你了 我在setting里面改").
+       One row of nops_maint_config, key life_of_plot_settings, JSON. Absent
+       or unreadable is the built-in values, which are what the page has
+       always done. */
+    const LP_SET_KEY = 'life_of_plot_settings';
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, stages: {} };
+    let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
+    function lpApplySet(v) {
+        const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
+        const D = LP_SET_DEFAULT, o = v || {};
+        LP_SET = {
+            est2: int(o.est2, D.est2, 1, 24), est3: int(o.est3, D.est3, 1, 36), soonMonth: int(o.soonMonth, D.soonMonth, 1, 36),
+            colMonths: int(o.colMonths, D.colMonths, 1, 36), colPct: int(o.colPct, D.colPct, 1, 100), trMonths: int(o.trMonths, D.trMonths, 1, 36),
+            stages: Object.assign({}, o.stages || {}),
+        };
+        LP_EST_C2 = LP_SET.est2; LP_EST_C3 = LP_SET.est3; LP_SOON_MONTHS = LP_SET.soonMonth - 1;
+        LP_STAGES.forEach((x, i) => {
+            const b = LP_STAGES_BUILTIN[i], st = LP_SET.stages[x.key] || {};
+            x.label = String(st.label || '').trim() || b.label;
+        });
+    }
+    lpApplySet(null);
 
     // ── Map view ──────────────────────────────────────────────
-    // Colour is how far the plot has got through its 3rd cull, read off the
-    // same figures the list shows. The pct is 3rd culled over the adjusted
-    // transplant, so it is the same answer the table gives.
-    function mapStateOf(p) {
-        if (!p || !p.batches.length || p.tAdj <= 0) return { key: 'none', pct: 0 };
-        const pct = Math.round(Math.min(100, (p.c3 / p.tAdj) * 100));
-        if (p.c3 <= 0) return { key: 'field', pct };
-        if (p.c3 >= p.tAdj) return { key: 'finished', pct: 100 };
-        return { key: 'culling', pct };
+    function curCycle(p) { return p && p.cycles && p.cycles.length ? p.cycles[p.cycles.length - 1] : null; }
+    /* THE STAGE IS PALMS (the office): the stage a plot is on in PALMS decides,
+         Membersih, Meracun secara rata, Angkat tanah, Isi polibeg, Lining,
+         Transplanting (and Saringan, Tunggu buat culling, Culling before them) -> Empty
+         Membesar -> Growing, or Collecting in 1 month from the 8th month after transplant
+         Pengambilan (collecting) -> Collecting
+       Matched by NAME, as PALMS anchors its round. A plot PALMS has nothing open
+       for falls back to the ledger: no current cycle or 3rd culled is Empty, a
+       batch of the cycle on a delivery order is Collecting, else by age. */
+    const lpStageName = s => String(s || '').trim().toLowerCase();
+    function lpPalmsStage(actName, months) {
+        const n = lpStageName(actName);
+        if (!n) return null;
+        if (n === 'pengambilan' || n.indexOf('collect') >= 0) return 'selling';
+        if (n === 'membesar') return months != null && months >= LP_SOON_MONTHS ? 'soon' : 'growing';
+        return 'empty';
+    }
+    let PALMS_NOW = null; // plot key -> { name, start } : the furthest stage open in PALMS
+    let PALMS_P = null;
+    function ensurePalms() {
+        if (PALMS_P) return PALMS_P;
+        PALMS_P = (async () => {
+            const P = window.MJMPalms;
+            if (!P) return;
+            await P.loadStages(_supabase);
+            const logs = await P.loadLogs(_supabase);
+            const now = {};
+            Object.keys(logs).forEach(unit => {
+                const open = P.openActivities(logs, unit);
+                if (!open.length) return;
+                const a = open[open.length - 1];
+                const k = lpPlotKey(P.plotOf(unit));
+                const e = (logs[unit] || []).find(x => x.end === null && x.actN === a.n);
+                if (!now[k] || a.n > now[k].n) now[k] = { name: a.name, n: a.n, start: e ? e.start : null };
+            });
+            PALMS_NOW = now;
+        })().catch(e => { console.warn('[life of plot] PALMS not read, the map reads the ledger:', (e && e.message) || e); });
+        return PALMS_P;
+    }
+    function mapStateOf(p, plotName) {
+        const c = curCycle(p);
+        const k = lpPlotKey(plotName || (p && p.plot) || '');
+        const pal = PALMS_NOW && PALMS_NOW[k];
+        const since = d => d ? (Date.now() - Date.parse(String(d).slice(0, 10) + 'T00:00:00Z')) / 86400000 / 30.44 : null;
+        const liveC = c && c.tAdj > 0 && !lpCycleDone(c, p) ? c : null;
+        if (pal) {
+            const months = since(liveC ? liveC.start : pal.start);
+            const key = lpPalmsStage(pal.name, months);
+            if (key) return { key, months, palms: pal.name };
+        }
+        if (!liveC) return { key: 'empty', months: null };
+        const months = since(liveC.start) || 0;
+        const mine = new Set(liveC.batches.map(b => lpBatchKey(b.batch)));
+        const sold = (ROT && ROT.sales.some(r => lpPlotKey(r.plot) === k && mine.has(lpBatchKey(r.batch)) && String(r.day) >= String(liveC.start)));
+        if (sold) return { key: 'selling', months };
+        return { key: months >= LP_SOON_MONTHS ? 'soon' : 'growing', months };
     }
     const fmtN = n => Number(n || 0).toLocaleString('en-MY');
     function mapPlotIndex() {
@@ -244,132 +731,182 @@
         MODEL.groups.forEach(g => g.plots.forEach(p => { idx[lpPlotKey(p.plot)] = p; }));
         return idx;
     }
+    /* Plots & cycles draws NO map of its own any more (the office: "保留palms的map
+       remove cycle的map 但是在palms上面加上猫猫"): PALMS is the map, and the cats
+       below are drawn on it. This only chooses the nursery the tabs top right
+       show, which is a nursery with a map uploaded. */
     function renderMap() {
-        const box = document.getElementById('lp-map');
         const keys = NURSERY_ORDER.filter(k => MAPS[k]);
-        if (!keys.length) { box.classList.add('hidden'); return; }
-        box.classList.remove('hidden');
+        if (!keys.length) return;
         if (!keys.includes(MAP_NUR)) MAP_NUR = keys.includes(NUR) ? NUR : keys[0];
-        document.getElementById('lp-map-tabs').innerHTML = keys.map(k =>
-            `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('');
-        drawMap();
+        renderHeadTabs();
     }
-    function openPlotFromMap(name) {
-        showPlot(name);
-        document.getElementById('lp-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    /* The tabs top right. Shown on the views that are about one nursery (the
+       plots and PALMS), not on the year record (every nursery) or Settings. */
+    function renderHeadTabs() {
+        const el = document.getElementById('lp-head-nur');
+        const keys = NURSERY_ORDER.filter(k => MAPS[k] && k !== 'OTHER');
+        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation');
+        el.innerHTML = show ? keys.map(k =>
+            `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
     }
-    function drawMap() {
-        const k = MAP_NUR;
-        const body = document.getElementById('lp-map-body');
-        const idx = mapPlotIndex();
-        const z = MAP_ZOOM[k] || (MAP_ZOOM[k] = { z: 1, x: 0, y: 0 });
-        body.innerHTML = `
-            <div class="lp-viewport" id="lp-viewport">
-                <div class="lp-stage" id="lp-stage">
-                    <div class="relative inline-block">
-                        <img class="lp-map-img" src="${MAPS[k]}" alt="Map ${NURSERY_LABEL[k]}" draggable="false">
-                        <svg class="lp-svg" id="lp-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
-                        <div class="lp-labels" id="lp-labels"></div>
-                    </div>
-                </div>
-                <div class="lp-zoom">
-                    <button type="button" class="lp-zbtn" data-z="0.25" title="Zoom in">+</button>
-                    <div class="lp-zlvl" id="lp-zlvl"></div>
-                    <button type="button" class="lp-zbtn" data-z="-0.25" title="Zoom out">−</button>
-                    <button type="button" class="lp-zbtn" data-z="reset" title="Reset zoom">↺</button>
-                </div>
-            </div>`;
-        const svg = document.getElementById('lp-svg');
-        const labels = document.getElementById('lp-labels');
-        const vp = document.getElementById('lp-viewport');
-        const stage = document.getElementById('lp-stage');
-
-        Object.values(PLOT_SHAPES).filter(s => s.nur === k).forEach(s => {
-            const p = idx[lpPlotKey(s.name)];
-            const st = mapStateOf(p);
-            const [fill, stroke] = MAP_FILL[st.key];
-            const ptsStr = s.pts.map(pt => pt.x + ',' + pt.y).join(' ');
-            const cx = s.pts.reduce((a, pt) => a + pt.x, 0) / s.pts.length;
-            const cy = s.pts.reduce((a, pt) => a + pt.y, 0) / s.pts.length;
-            const tip = p ? `Transplanted ${fmtN(p.tAdj)} · 2nd cull ${fmtN(p.c2)} · 3rd cull ${fmtN(p.c3)}` : 'Nothing recorded';
-            svg.insertAdjacentHTML('beforeend',
-                `<polygon class="lp-shape" data-plot="${s.name.replace(/"/g, '&quot;')}" points="${ptsStr}" fill="${fill}" stroke="${stroke}" stroke-width=".4"><title>${s.name}: ${tip}</title></polygon>`);
-            const line = st.key === 'none'
-                ? '<div class="lp-line empty">No batch</div>'
-                : `<div class="lp-line" title="${tip}">${st.pct}% 3rd culled</div>`;
-            labels.insertAdjacentHTML('beforeend',
-                `<div class="lp-label" style="left:${cx}%; top:${cy}%"><div class="lp-tag">${s.name}</div>${line}</div>`);
-        });
-        svg.addEventListener('click', e => {
-            const el = e.target.closest && e.target.closest('.lp-shape');
-            if (el) openPlotFromMap(el.dataset.plot);
-        });
-
-        const apply = () => {
-            stage.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.z})`;
-            labels.style.setProperty('--lp-z', z.z);
-            document.getElementById('lp-zlvl').textContent = Math.round(z.z * 100) + '%';
-        };
-        const zoomTo = (nz, cx = 0, cy = 0) => {
-            const old = z.z;
-            z.z = Math.max(0.6, Math.min(5, nz));
-            const f = z.z / old;
-            z.x = (z.x - cx) * f + cx;
-            z.y = (z.y - cy) * f + cy;
-            if (z.z <= 1.01) { z.z = 1; z.x = 0; z.y = 0; }
-            apply();
-        };
-        body.querySelectorAll('.lp-zbtn').forEach(b => b.addEventListener('click', () => {
-            if (b.dataset.z === 'reset') { z.z = 1; z.x = 0; z.y = 0; apply(); }
-            else zoomTo(z.z + Number(b.dataset.z));
-        }));
-        vp.addEventListener('wheel', e => {
-            e.preventDefault();
-            const r = vp.getBoundingClientRect();
-            zoomTo(z.z + (e.deltaY < 0 ? 0.15 : -0.15), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
-        }, { passive: false });
-        let last = null;
-        vp.addEventListener('pointerdown', e => {
-            if (e.target.closest('.lp-zoom')) return;
-            last = { x: e.clientX, y: e.clientY };
-            stage.classList.add('drag');
-        });
-        vp.addEventListener('pointermove', e => {
-            if (!last) return;
-            z.x += e.clientX - last.x;
-            z.y += e.clientY - last.y;
-            last = { x: e.clientX, y: e.clientY };
-            apply();
-        });
-        const endDrag = () => { last = null; stage.classList.remove('drag'); };
-        vp.addEventListener('pointerup', endDrag);
-        vp.addEventListener('pointerleave', endDrag);
-        vp.addEventListener('pointercancel', endDrag);
-        apply();
+    /* PALMS draws its own tabs (hidden when embedded); press the one that
+       matches. The map loads after the page, so keep asking for a while. */
+    let _palmsSyncT = null;
+    function syncPalmsNursery(tries) {
+        clearTimeout(_palmsSyncT);
+        if (VIEW !== 'palms-board' || !MAP_NUR) return;
+        let done = false;
+        try {
+            const doc = document.getElementById('lp-palms-frame').contentDocument;
+            const tabs = doc ? [...doc.querySelectorAll('.pm-tab')] : [];
+            const t = tabs.find(b => lpNurKey(b.dataset.pmTab || b.textContent) === MAP_NUR);
+            if (t) { if (!t.classList.contains('active')) t.click(); done = true; }
+        } catch (e) { /* not loaded yet */ }
+        const n = tries == null ? 60 : tries;
+        if (!done && n > 0) _palmsSyncT = setTimeout(() => syncPalmsNursery(n - 1), 300);
     }
+    /* ── The scenes: the office own MJM cats, moved by the stylesheet. ──
+       Growing is the three working cats taking turns (watering, fertiliser,
+       weeding); Empty is the cat digging soil; Collecting in 1 month is the
+       cat sitting happy; Collecting is the cat driving the lorry of seedlings.
+       The pictures are lifeplot/cat_*.png, cut out of the sheet the office
+       handed over. */
+    /* The office own animation (their Canva video, cut cat by cat): each cat is an
+       animated picture that moves by itself. Under reduced motion the still first
+       frame is shown instead. */
+    // Absolute, because the cats are drawn inside the PALMS frame, which lives in
+    // another folder (nursery_ops/) and would read a relative path against it.
+    const LP_CAT = n => new URL(`lifeplot/cat_${n}.png`, location.href).href;
+    const LP_CAT_ANIM = n => new URL(`lifeplot/cat_${n}.webp`, location.href).href;
+    const lpCatImg = (n, cls) => `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${LP_CAT(n)}"><img class="${cls || ''}" src="${LP_CAT_ANIM(n)}" alt=""></picture>`;
+    // Where the cats stand in one plot: spread over the shape, the label
+    // spot left clear. Points are in the map's own percent units.
+    function lpCatSpots(pts, n) {
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const inside = (x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0;
+        const cand = [];
+        for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+            const x = x0 + w * i / 8, y = y0 + h * j / 8;
+            // the base AND the top of the cat inside the plot, and off the label
+            if (inside(x, y) && inside(x, y - h * 0.18) && !(Math.abs(x - cx) < w * 0.2 && Math.abs(y - cy) < h * 0.22)) cand.push({ x, y });
+        }
+        const out = [];
+        while (out.length < n && cand.length) {
+            let best = 0, bd = -1;
+            cand.forEach((c, i) => { const d = out.length ? Math.min(...out.map(o => (o.x - c.x) ** 2 + (o.y - c.y) ** 2)) : -((c.x - x0) ** 2 + (c.y - y0) ** 2); if (d > bd) { bd = d; best = i; } });
+            out.push(cand.splice(best, 1)[0]);
+        }
+        return { spots: out, x0, x1, y0, y1, w, h, cx, cy };
+    }
+    // One stage's cats for one plot: growing is the three working cats
+    // (watering, fertiliser, weeding) spread over the plot, empty is cats
+    // digging, ready for collection is one big cat sitting happy in the
+    // middle, collecting is the lorry driving across it.
+    function lpCats(key, pts, big) {
+        // Membesar: three cats, one per job. Empty: two, three on a big plot.
+        const g = lpCatSpots(pts, key === 'growing' ? 3 : key === 'empty' ? (big ? 3 : 2) : 0);
+        const cat = (x, y, hgt, img) => `<div class="lp-cat" data-scene="${key}" style="left:${x}%;top:${y}%;height:${hgt}%">${lpCatImg(img)}</div>`;
+        const small = Math.min(g.h * 0.28, g.w * 0.55);
+        if (key === 'growing') return g.spots.map((p, i) => cat(p.x, p.y, small, ['grow_water', 'grow_feed', 'grow_weed'][i % 3])).join('');
+        if (key === 'empty') return g.spots.map(p => cat(p.x, p.y, small, 'empty_dig')).join('');
+        if (key === 'soon') return cat(g.cx, Math.min(g.y1 - g.h * 0.1, g.cy + g.h * 0.4), Math.min(g.h * 0.45, g.w * 0.8), 'ready');
+        if (key === 'selling') return `<div class="lp-cat wide" data-scene="selling" style="left:${g.cx}%;top:${Math.min(g.y1 - g.h * 0.1, g.cy + g.h * 0.38)}%;width:${g.w * 0.6}%">${lpCatImg('collecting')}</div>`;
+        return '';
+    }
+    /* ── The cats on the PALMS map ──
+       The office: "empty就是saringan到lining growing是membesar pengambilan是
+       collection 只有一个collection soon没有 所以我想要保留palms的map remove cycle
+       的map 但是在palms上面加上猫猫". So the colours are PALMS's own and the cats
+       are this page's: each shape on the PALMS map gets the cats of the stage
+       lpPalmsStage reads off its PALMS stage, Membesar turning Collect soon from
+       the month Settings says (off this page own ledger cycle, else the
+       Membesar start). A shape PALMS has nothing open for reads the ledger
+       (mapStateOf). Drawn through MJMPlotMap.setDecorate, into a layer under
+       the labels, so they zoom with the map and never take a click. */
+    const LP_CAT_CSS = `
+        .lp-cat { position:absolute; transform:translate(-50%,-100%); filter:drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+        .lp-cat img { display:block; height:100%; width:auto; transform-origin:50% 100%; }
+        .lp-cat picture { display:block; height:100%; }
+        .lp-cat.wide picture { height:auto; width:100%; }
+        .lp-cat.wide img { width:100%; height:auto; }`;
+    const lpArea = pts => { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j].x + pts[i].x) * (pts[j].y - pts[i].y); return Math.abs(a / 2); };
+    function lpCatStage(unit, st) {
+        const plot = unit.plot || unit.key || '';
+        const p = MODEL ? mapPlotIndex()[lpPlotKey(plot)] : null;
+        if (st && st.act) {
+            const c = curCycle(p), live = c && c.tAdj > 0 && !lpCycleDone(c, p) ? c : null;
+            const from = live ? live.start : st.start;
+            const months = from ? (Date.now() - Date.parse(String(from).slice(0, 10) + 'T00:00:00Z')) / 86400000 / 30.44 : null;
+            const k = lpPalmsStage(st.act, months);
+            if (k) return k;
+        }
+        return mapStateOf(p, plot).key;
+    }
+    function lpDecorate(unit, pts, st, every) {
+        const areas = (every || []).map(lpArea).sort((a, b) => a - b);
+        const big = areas.length ? lpArea(pts) >= areas[Math.floor(areas.length / 2)] : false;
+        const key = lpCatStage(unit, st);
+        return `<div class="lp-cat-set" data-cat-plot="${String(unit.key || '').replace(/"/g, '&quot;')}" data-cat-stage="${key}">${lpCats(key, pts, big)}</div>`;
+    }
+    /* Put the layer on the PALMS map in the frame, once it is there. The map is
+       built after the PALMS page reads its data, so keep asking for a while. */
+    let _catsT = null, _catsMap = null;
+    function lpInstallCats(tries) {
+        clearTimeout(_catsT);
+        let map = null;
+        try {
+            const w = document.getElementById('lp-palms-frame').contentWindow;
+            map = w && typeof w.palmsMap === 'function' ? w.palmsMap() : null;
+            if (map && typeof map.setDecorate === 'function') {
+                const doc = map.doc();
+                if (!doc.getElementById('lp-cat-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="lp-cat-css">${LP_CAT_CSS}</style>`);
+                _catsMap = map;
+                map.setDecorate(lpDecorate);
+                return;
+            }
+        } catch (e) { /* not loaded yet */ }
+        const n = tries == null ? 80 : tries;
+        if (n > 0) _catsT = setTimeout(() => lpInstallCats(n - 1), 300);
+    }
+    // The ledger, the delivery orders or PALMS arrived: draw the cats again.
+    function lpRedecorate() { try { if (_catsMap) _catsMap.refresh(); } catch (e) { /* frame gone */ } }
     function setNursery(k) {
         NUR = k;
         if (MAPS[k]) MAP_NUR = k;
         fillNurserySelect();
         fillPlotSelect('');
-        renderList();
         renderMap();
         showList();
     }
 
+    /* There is no list of every plot any more (the office: "不用show这个了 我们都没有
+       all plot了 直接从B1/U1/N1开始"): the plots view opens on the first plot of
+       the nursery chosen, and the Plot chips move between them. */
     function showList() {
+        if (VIEW !== 'plots') setView('plots', true);
+        const first = MODEL && MODEL.groups.filter(g => !NUR || g.key === NUR).flatMap(g => g.plots.map(p => p.plot))[0];
+        if (first) return showPlot(first);
         fillPlotSelect('');
-        document.getElementById('lp-list').classList.remove('hidden');
         document.getElementById('lp-detail').classList.add('hidden');
         document.getElementById('lp-title').textContent = 'Life of Plot';
-        document.getElementById('lp-sub').textContent = 'Every plot, and what happened to it. Click a plot for its timeline.';
-        history.replaceState(null, '', location.pathname);
+        document.getElementById('lp-sub').textContent = '';
     }
 
     let NUR = '';
     const chip = (attr, val, label, on) =>
         `<button type="button" class="lp-chip${on ? ' on' : ''}" data-${attr}="${String(val).replace(/"/g, '&quot;')}">${label}</button>`;
     function fillNurserySelect() {
+        /* The map's own tabs above choose the nursery, so a second row of the
+           same choice is not drawn while the map is on screen. With no map
+           (no nursery photo), this row is the only way to choose and stays. */
+        const byMap = NURSERY_ORDER.some(k => MAPS[k]);
+        /* Only the NURSERY row goes: the tabs top right choose it. The Plot
+           row stays (the office asked for it back, "这个保留"). */
+        document.getElementById('lp-nursery-label').classList.toggle('hidden', byMap);
+        document.getElementById('lp-nursery-row').classList.toggle('hidden', byMap);
         const keys = MODEL.groups.filter(g => g.plots.length).map(g => g.key);
         document.getElementById('lp-nursery-row').innerHTML =
             chip('nur', '', 'All nurseries', !NUR) + keys.map(k => chip('nur', k, NURSERY_LABEL[k], NUR === k)).join('');
@@ -378,49 +915,557 @@
         const names = MODEL.groups.filter(g => !NUR || g.key === NUR).flatMap(g => g.plots.map(p => p.plot));
         const cur = keep && names.includes(keep) ? keep : '';
         document.getElementById('lp-plot-row').innerHTML =
-            chip('plot', '', 'All plots', !cur) + names.map(n => chip('plot', n, n, cur === n)).join('');
+            names.map(n => chip('plot', n, n, cur === n)).join('');
     }
 
-    function renderList() {
-        let h = '<thead><tr><th class="l">Plot</th><th class="l">Nursery</th><th>Transplanted (adjusted)</th><th>2nd cull</th><th>3rd cull</th></tr></thead><tbody>';
-        MODEL.groups.filter(g => !NUR || g.key === NUR).forEach(g => {
-            h += `<tr class="grp"><td colspan="5">${g.label} · ${g.plots.length} plot${g.plots.length === 1 ? '' : 's'}</td></tr>`;
-            g.plots.forEach(p => {
-                h += `<tr class="plotrow" data-plot="${p.plot.replace(/"/g, '&quot;')}"><td class="l batch">${p.plot}</td><td class="l">${g.label}</td><td>${dash(p.tAdj)}</td><td class="cull">${dash(p.c2)}</td><td class="cull">${dash(p.c3)}</td></tr>`;
+
+    const lpPct = (n, d) => (d > 0 ? ((n || 0) / d * 100).toFixed(2) + '%' : '–');
+    const lpVar = v => (v == null ? '–' : (v > 0 ? '+' : '') + nf(v) || '0');
+    /* A 3rd culling variance carries the batch report own explanation on hover
+       (the office: "如果3rd culling有variance 这个variance也是加一个hover"). */
+    const lpAttr = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const lpVarCell = (v, tip) => v ? `<td class="has-tip var-tip" data-tip="${lpAttr(tip)}">${lpVar(v)}</td>` : `<td>${lpVar(v)}</td>`;
+    function lpBindTips(root) {
+        let tip = document.getElementById('lp-tip');
+        if (!tip) { tip = document.createElement('div'); tip.id = 'lp-tip'; document.body.appendChild(tip); }
+        root.querySelectorAll('td.has-tip').forEach(td => {
+            td.addEventListener('mouseenter', () => { tip.textContent = td.dataset.tip; tip.style.display = 'block'; });
+            td.addEventListener('mousemove', e => {
+                const w = tip.offsetWidth, x = e.clientX + 14 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 14;
+                tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
             });
-            if (!g.plots.length) h += '<tr><td colspan="5" class="l" style="color:#94a3b8;font-weight:700">No plots.</td></tr>';
+            td.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
         });
-        h += '</tbody>';
-        document.getElementById('lp-plots').innerHTML = h;
-        document.querySelectorAll('#lp-plots tr.plotrow').forEach(tr => tr.addEventListener('click', () => showPlot(tr.dataset.plot)));
+    }
+    // A card saved before the drone count existed has the picture and no number,
+    // and reads as tallying — shown, never stored (the batch report T3_DRONE_FROM rule).
+    const LP_DRONE_FROM = '2026-10-23T00:00:00Z';
+    /* One card per cycle, ONE table read across (the office: "改成横着的吧 …
+       batch就不用写那么多次"): a row per batch, the batch written once, then
+       the three parts of the office plot sheet side by side — Transplanting
+       (Map Date, Census, Total Drone Count, Variance), the 7th month 2nd
+       culling (Date, Alive, Dead, Variance, Culling rate) and the 3rd culling
+       (Map Date, Pending culling, Drone Count, Variance, both rates). Census
+       is the transplant after approved calibration and every rate is over it;
+       the Total row carries the plot culling rates. A drone count belongs to
+       a Tab 3 card (one plot, one day), so batches that went in on the same
+       first day share one drone cell. */
+    /* When a culling not yet keyed is due: the month that many months after the
+       batch went in (2nd: the 4th month, 3rd: the 9th). */
+    function lpEst(day, add) {
+        if (!day) return '';
+        const y = +day.slice(0, 4), m = +day.slice(5, 7) - 1 + add;
+        const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return 'Est. ' + M[m % 12] + ' ' + (y + Math.floor(m / 12));
+    }
+    function lpHideDone(v) {
+        try {
+            if (v === undefined) return localStorage.getItem('lp_hide_done') === '1';
+            localStorage.setItem('lp_hide_done', v ? '1' : '0');
+        } catch (e) {}
+        return !!v;
+    }
+    /* The 3rd culling of a batch is shown only once that batch has started
+       selling out of the plot (see cycleHtml). */
+    function lpC3On(b, p) {
+        const pk = lpPlotKey((p && p.plot) || '');
+        const salesKnown = !!(ROT && ROT.done && !ROT.missing.some(m => m.indexOf('delivery orders') === 0));
+        return (b.c3Has || b.c3Map != null) && (!salesKnown
+            || ROT.sales.some(r => lpPlotKey(r.plot) === pk && lpBatchKey(r.batch) === lpBatchKey(b.batch)));
+    }
+    /* Completed is what the card SHOWS: every batch of the cycle with its 3rd
+       culling open on the card. A Tab 6 row saved before any sale is not a
+       culling (255 on N1 read Completed over Est. Feb 2027). And the 3rd
+       culling has to carry its DRONE COUNT (MapQty:): until the plot is
+       flown the culled figure is not known, so the cycle is still On going
+       (the office: "3rd 没有drone count的话不算complete"). A 3rd culling
+       of NOUGHT needs no drone flown, so it completes without one (the
+       office: "如果是0 也是算complete 因为不需要飞drone"). */
+    function lpCycleDone(c, p) {
+        return !!c.end && c.batches.every(b => !b.tAdj
+            || (lpC3On(b, p) && (b.c3Map != null || (b.c3Has && !b.c3Qty))));
+    }
+    function cycleHtml(c, p) {
+        const bs = c.batches;
+        const cards = (p && p.cards) || {};
+        let h = `<div class="panel lp-cyc" data-cycle="${c.n}"><div class="lp-cyc-h">`
+              + `<span class="lp-cyc-n">Cycle ${c.n}</span>`
+              + `<span class="lp-cyc-tag${lpCycleDone(c, p) ? '' : ' cur'}">${lpCycleDone(c, p) ? 'Completed' : 'On going'}</span>`
+              + `<span class="lp-cyc-cap">Transplanted this cycle <b>${nf(c.tAdj) || '0'}</b></span></div>`;
+
+        // Drone groups: batches sharing their first transplant day.
+        const groups = [];
+        bs.forEach(b => {
+            const key = b.tDate || '';
+            let g = groups.find(x => x.key === key);
+            if (!g) { g = { key, batches: [], days: new Set(), census: 0, at: '' }; groups.push(g); }
+            g.batches.push(b); g.census += b.tAdj;
+            (b.tDays || []).forEach(t => { g.days.add(t.day); if (t.at > g.at) g.at = t.at; });
+        });
+        let droneAll = 0, droneKnown = true;
+        groups.forEach(g => {
+            let drone = 0, known = true;
+            g.days.forEach(day => {
+                const card = cards[day];
+                const census = g.batches.reduce((a, b) => a + ((b.tDays || []).filter(t => t.day === day).reduce((x, t) => x + t.qty, 0)), 0);
+                let v = card && card.drone != null ? card.drone : null;
+                if (v == null && ((card ? card.at : g.at) || '9') < LP_DRONE_FROM) v = census;
+                if (v == null) known = false; else drone += v;
+            });
+            g.drone = known && g.days.size ? drone : null;
+            if (g.drone == null) droneKnown = false; else droneAll += g.drone;
+        });
+
+        /* A 3rd culling is shown once the batch has started selling out of this
+           plot, and only then (the office: "3rd cull开不开取决于开始sale了没有").
+           Tab 6 saves its 3rd Culled as 2nd culled + what is left, so a row saved
+           before any sale reads the whole balance, or nought, and is not a
+           culling. Sales not read yet: shown, and drawn again once they are. */
+        const c3On = b => lpC3On(b, p);
+        let alive2 = 0;
+        const map3 = bs.reduce((a, b) => a + (c3On(b) ? (b.c3Map || 0) : 0), 0);
+        const c3Tot = bs.reduce((a, b) => a + (c3On(b) && b.c3Has ? b.c3Qty : 0), 0);
+        const rows = [];
+        groups.forEach(g => g.batches.forEach(b => {
+            /* Alive is worked out LIVE, the way Tab 5 shows it (transplanted - dead
+               + adjustments), never the Alive: saved in the remark: that is the
+               figure on the day of the save and goes stale once a calibration is
+               approved, so a row read 2,285 alive + 17 dead over 2,296. */
+            const alive = b.c2Has ? Math.max(0, b.tAdj - b.c2Qty) : b.tAdj;
+            alive2 += alive;
+            const c2 = b.c2Has ? b.c2Qty : 0, c3 = c3On(b) && b.c3Has ? b.c3Qty : 0, m3 = b.c3Map || 0;
+            rows.push({
+                head: `<tr data-b="${lpBatchKey(b.batch)}"><td class="l batch">${b.batch}</td>`
+                    // Transplanting: the day and how many went in (the office: only these two)
+                    + `<td class="l s1">${b.tDate || '–'}</td><td>${nf(b.tAdj) || '0'}</td>`,
+                // 2nd culling: alive, dead, culling rate. Nothing keyed yet is one blank
+                // cell carrying when it is due: the 4th month after transplant.
+                c2: b.c2Has ? `<td class="l s1">${b.c2Date || '–'}</td><td>${nf(alive) || '0'}</td><td class="cull">${nf(b.c2Qty) || '0'}</td><td class="cull">${lpPct(c2, b.tAdj)}</td>` : null,
+                c2Est: b.c2Has ? null : lpEst(b.tDate, LP_EST_C2),
+                // 3rd culling: pending culling, drone count, variance, culling rate; nothing
+                // keyed yet is due the 9th month after transplant.
+                c3: c3On(b) ? `<td class="l s1">${b.c3Date || '–'}</td><td class="cull">${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
+                      + lpVarCell(m3 - c3, 'Batch ' + b.batch + '\n' + (b.c3Note || 'No reason written on the batch report')) + `<td class="cull">${lpPct(c3, b.tAdj)}</td>` : null,
+                c3Est: c3On(b) ? null : lpEst(b.tDate, LP_EST_C3),
+            });
+        }));
+        /* Rows next to each other due in the same month share ONE estimate cell
+           (the office: "一样的日期可以merge起来"). */
+        const span = (k, i) => { let n = 1; while (i + n < rows.length && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
+        let body = '';
+        rows.forEach((r, i) => {
+            body += r.head;
+            if (r.c2 != null) body += r.c2;
+            else if (!(i > 0 && rows[i - 1].c2Est === r.c2Est)) { const n = span('c2Est', i); body += `<td class="l s1 est" colspan="4"${n > 1 ? ` rowspan="${n}"` : ''}>${r.c2Est}</td>`; }
+            if (r.c3 != null) body += r.c3;
+            else if (!(i > 0 && rows[i - 1].c3Est === r.c3Est)) { const n = span('c3Est', i); body += `<td class="l s1 est" colspan="5"${n > 1 ? ` rowspan="${n}"` : ''}>${r.c3Est}</td>`; }
+            body += '</tr>';
+        });
+        h += `<div class="lp-x-wrap"><table class="lp lp-x">`
+           + `<colgroup><col><col span="2" class="c-t"><col span="4" class="c-2"><col span="5" class="c-3"></colgroup>`
+           + `<thead><tr class="grp-h"><th class="l" rowspan="2">Batch</th>`
+           + `<th class="s1 g-t" colspan="2">Transplanting</th><th class="s1 g-c" colspan="4">2nd Culling</th><th class="s1 g-c" colspan="5">3rd Culling</th></tr>`
+           + `<tr><th class="l s1">Date</th><th>Transplanted</th>`
+           + `<th class="l s1">Date</th><th>Alive</th><th>Dead</th><th>Culling rate (%)</th>`
+           + `<th class="l s1">Date</th><th>Pending culling</th><th>Drone Count</th><th>Variance</th><th>Culling rate (%)</th></tr></thead>`
+           + `<tbody>${body}</tbody>`
+           + `<tfoot><tr class="tot"><td class="l">Total · plot</td>`
+           + `<td class="s1"></td><td>${dash(c.tAdj)}</td>`
+           + (bs.some(b => b.c2Has) ? `<td class="s1"></td><td>${dash(alive2)}</td><td>${dash(c.c2)}</td><td>${lpPct(c.c2, c.tAdj)}</td>` : `<td class="s1" colspan="4"></td>`)
+           + (bs.some(c3On) ? `<td class="s1"></td><td>${dash(c3Tot)}</td><td>${dash(map3)}</td>${lpVarCell(map3 - c3Tot, bs.filter(b => c3On(b) && (b.c3Map || 0) !== (b.c3Has ? b.c3Qty : 0)).map(b => 'Batch ' + b.batch + ': ' + (b.c3Note || 'No reason written on the batch report')).join('\n'))}<td>${lpPct(c3Tot, c.tAdj)}</td>` : `<td class="s1" colspan="5"></td>`)
+           + `</tr></tfoot>`
+           + `</table></div>`;
+        h = h.replace(/>–</g, '><span class="mute">–</span><');
+        return h + '</div>';
     }
 
     function showPlot(name) {
         const p = MODEL.groups.flatMap(g => g.plots).find(x => x.plot === name);
         if (!p) return;
+        setView('plots', true);
         NUR = p.nursery;
         if (MAPS[p.nursery]) MAP_NUR = p.nursery;
         renderMap();
         fillNurserySelect();
         fillPlotSelect(p.plot);
-        document.getElementById('lp-list').classList.add('hidden');
         document.getElementById('lp-detail').classList.remove('hidden');
-        document.getElementById('lp-title').textContent = 'Life of Plot · ' + p.plot;
+        // The heading is ALWAYS Life of Plot (the office: "标题永远都是life of plot");
+        // which plot or view is open is the line under it.
+        document.getElementById('lp-title').textContent = 'Life of Plot';
         const nurLabel = NURSERY_LABEL[p.nursery];
-        document.getElementById('lp-sub').textContent = nurLabel + ' · transplant, 2nd cull and 3rd cull by batch, in date order. Transplant includes approved calibration.';
+        document.getElementById('lp-sub').textContent = p.plot + ' · ' + nurLabel;
         history.replaceState(null, '', '#plot=' + encodeURIComponent(p.plot));
-        let h = '<thead><tr><th class="l">Batch</th><th class="l">Transplant date</th><th>Transplant qty</th><th>Calibration</th><th>Adjusted</th>'
-              + '<th class="l">2nd cull date</th><th>2nd cull qty</th><th class="l">3rd cull date</th><th>3rd cull qty</th></tr></thead><tbody>';
-        if (!p.batches.length) h += '<tr><td colspan="9" class="l" style="color:#94a3b8;font-weight:700">Nothing recorded on this plot yet.</td></tr>';
-        p.batches.forEach(b => {
-            h += `<tr><td class="l batch">${b.batch}</td><td class="l">${b.tDate || '–'}</td><td>${dash(b.tQty)}</td>`
-               + `<td class="${b.adj ? 'adj' : 'dash'}">${b.adj ? (b.adj > 0 ? '+' : '') + nf(b.adj) : '–'}</td><td>${dash(b.tAdj)}</td>`
-               + `<td class="l">${b.c2Date || '–'}</td><td class="cull">${dash(b.c2Qty)}</td><td class="l">${b.c3Date || '–'}</td><td class="cull">${dash(b.c3Qty)}</td></tr>`;
+        if (CYC_EDIT && CYC_EDIT.plot === p.plot) { lpDrawCycleEditor(p); return; }
+        CYC_EDIT = null;
+        const can = lpMayEditSettings();
+        // Hide complete cycles: a per-device choice, kept in localStorage.
+        const hide = lpHideDone();
+        const nDone = p.cycles.filter(c => lpCycleDone(c, p)).length;
+        document.getElementById('lp-cyc-bar').innerHTML =
+            (nDone ? `<label class="lp-hide-done"><input type="checkbox" id="lp-hide-done"${hide ? ' checked' : ''}>Hide completed cycles (${nDone})</label>` : '')
+            + (can && p.batches.length ? `<button type="button" class="lp-set-edit" id="lp-cyc-edit">Edit cycles</button>` : '');
+        const hd = document.getElementById('lp-hide-done');
+        if (hd) hd.addEventListener('change', () => { lpHideDone(hd.checked); showPlot(p.plot); });
+        const ce = document.getElementById('lp-cyc-edit');
+        if (ce) ce.addEventListener('click', () => lpOpenCycleEditor(p));
+        const shown = hide ? p.cycles.filter(c => !lpCycleDone(c, p)) : p.cycles;
+        document.getElementById('lp-timeline-box').innerHTML = shown.length
+            ? shown.slice().reverse().map(c => cycleHtml(c, p)).join('')
+            : p.cycles.length
+                ? '<div class="panel p-8 text-center text-sm font-bold text-[#94a3b8]">Every cycle on this plot is completed.</div>'
+                : '<div class="panel p-8 text-center text-sm font-bold text-[#94a3b8]">Nothing recorded on this plot yet.</div>';
+        document.getElementById('lp-note').textContent = '';
+        lpBindTips(document.getElementById('lp-timeline-box'));
+        // The 3rd culling waits on the sales; draw again once they are read.
+        if (!(ROT && ROT.done)) ensureRot().then(() => {
+            if (VIEW === 'plots' && location.hash === '#plot=' + encodeURIComponent(p.plot)) showPlot(p.plot);
+        }).catch(() => {});
+    }
+
+    // ── Settings ──
+    async function lpLoadSettings() {
+        try {
+            const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', LP_SET_KEY).maybeSingle();
+            if (r && r.data && r.data.txt_value) lpApplySet(JSON.parse(r.data.txt_value));
+        } catch (e) { console.warn('[lifeplot] settings not read, the built-in values stand:', (e && e.message) || e); }
+    }
+    const lpMayEditSettings = () => { try { return !!(window.MJMAccess && MJMAccess.isAdminOf && MJMAccess.isAdminOf('operation')); } catch (e) { return false; } };
+    /* Each section is LOCKED until its Edit is pressed (the office: "default是lock的
+       加一个edit 按钮 才可以edit"); Save or Cancel locks it again. A section is
+       drawn on its own, so opening or closing one never touches another. */
+    const LP_SET_EDITING = new Set();
+    function lpSetSectionHtml(sec) {
+        const can = lpMayEditSettings(), on = can && LP_SET_EDITING.has(sec), dis = on ? '' : ' disabled';
+        const S = LP_SET, esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const num = (id, v, lo, hi) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="1" value="${v}"${dis}>`;
+        const head = title => `<div class="lp-set-top"><div class="lp-set-h">${title}</div>${can && !on ? `<button type="button" class="lp-set-edit" data-ls-edit="${sec}">Edit</button>` : ''}</div>`;
+        const foot = on ? `<div class="lp-set-foot"><span class="lp-set-msg" data-ls-msg="${sec}"></span><button type="button" class="lp-set-cancel" data-ls-cancel="${sec}">Cancel</button><button type="button" class="lp-set-save" data-ls-save="${sec}">Save</button></div>` : `<div class="lp-set-foot"><span class="lp-set-msg" data-ls-msg="${sec}"></span></div>`;
+        let body = '';
+        if (sec === 'cycles') body = head('Plots &amp; cycles')
+            + `<div class="lp-set-row"><label for="ls-est2">2nd culling estimate</label>${num('ls-est2', S.est2, 1, 24)}<span>months after transplant</span></div>`
+            + `<div class="lp-set-row"><label for="ls-est3">3rd culling estimate</label>${num('ls-est3', S.est3, 1, 36)}<span>months after transplant</span></div>`;
+        // The PALMS map paints the colours now, so the only figure here is when
+        // Membesar turns Collect soon, which decides the cats drawn on it.
+        if (sec === 'map') body = head('Map')
+            + `<div class="lp-set-row"><label for="ls-soon">${esc(LP_STAGES[2].label)} from</label>${num('ls-soon', S.soonMonth, 1, 36)}<span>months after transplant</span></div>`;
+        if (sec === 'plans') body = head('Pusingan Jualan &amp; Transplant')
+            + `<div class="lp-set-row"><label for="ls-colpct">Collection plan</label>${num('ls-colpct', S.colPct, 1, 100)}<span>% of the transplant</span></div>`
+            + `<div class="lp-set-row"><label for="ls-colm">Collection plan based on planting age</label>${num('ls-colm', S.colMonths, 1, 36)}<span>months after planting</span></div>`
+            + `<div class="lp-set-row"><label for="ls-trm">Transplanting plan based on planting age</label>${num('ls-trm', S.trMonths, 1, 36)}<span>months after planting</span></div>`;
+        return `<div class="panel lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
+    }
+    function lpSetDrawSection(sec, note) {
+        const old = document.querySelector(`#lp-set [data-ls-sec="${sec}"]`);
+        if (!old) return;
+        old.outerHTML = lpSetSectionHtml(sec);
+        const el = document.querySelector(`#lp-set [data-ls-sec="${sec}"]`);
+        lpSetBind(el);
+        if (note) { const m = el.querySelector('[data-ls-msg]'); if (m) m.textContent = note; }
+    }
+    function lpSetBind(root) {
+        root.querySelectorAll('[data-ls-edit]').forEach(b => b.addEventListener('click', () => { if (!lpMayEditSettings()) return; LP_SET_EDITING.add(b.dataset.lsEdit); lpSetDrawSection(b.dataset.lsEdit); }));
+        root.querySelectorAll('[data-ls-cancel]').forEach(b => b.addEventListener('click', () => { LP_SET_EDITING.delete(b.dataset.lsCancel); lpSetDrawSection(b.dataset.lsCancel); }));
+        root.querySelectorAll('[data-ls-save]').forEach(b => b.addEventListener('click', () => saveSettings(b.dataset.lsSave)));
+    }
+    async function renderSettings() {
+        const box = document.getElementById('lp-set');
+        LP_SET_EDITING.clear();
+        box.innerHTML = ['cycles', 'map', 'plans'].map(lpSetSectionHtml).join('');
+        lpSetBind(box);
+    }
+    /* Save ONE section: its own fields off the screen, every other field as it
+       is SAVED, so an unsaved edit in another section is neither written nor
+       thrown away. */
+    async function saveSettings(sec) {
+        const msg = document.querySelector(`[data-ls-msg="${sec}"]`), btn = document.querySelector(`[data-ls-save="${sec}"]`);
+        const say = t => { if (msg) msg.textContent = t; };
+        if (!lpMayEditSettings()) { say('Only an Operation admin can change Settings.'); return; }
+        const val = id => { const e = document.getElementById(id); return e ? Number(e.value) : NaN; };
+        const ok = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+        const v = JSON.parse(JSON.stringify(LP_SET));
+        let checks = [];
+        if (sec === 'cycles') { v.est2 = val('ls-est2'); v.est3 = val('ls-est3'); checks = [['est2', 1, 24], ['est3', 1, 36]]; }
+        if (sec === 'plans') { v.colPct = val('ls-colpct'); v.colMonths = val('ls-colm'); v.trMonths = val('ls-trm'); checks = [['colPct', 1, 100], ['colMonths', 1, 36], ['trMonths', 1, 36]]; }
+        if (sec === 'map') {
+            v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];
+        }
+        if (checks.some(([k, lo, hi]) => !ok(v[k], lo, hi))) { say('Whole numbers only, in range.'); return; }
+        if (btn) btn.disabled = true;
+        say('Saving…');
+        try {
+            const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
+            const { error } = await _supabase.from('nops_maint_config').upsert({ key: LP_SET_KEY, txt_value: JSON.stringify(v), note: 'Life of Plot Settings', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+            if (error) throw error;
+            lpApplySet(v);
+            lpRedecorate();
+            if (MODEL) renderHeadTabs();
+            LP_SET_EDITING.delete(sec);
+            lpSetDrawSection(sec, 'Saved.');
+            return;
+        } catch (e) {
+            say('Not saved: ' + ((e && e.message) || e));
+        }
+        if (btn) btn.disabled = false;
+    }
+
+    // ── Cycles set by hand ──
+    // One row of nops_maint_config, key life_of_plot_cycles: { plotKey: [[batch, ...], ...] }.
+    const LP_CYC_KEY = 'life_of_plot_cycles';
+    let LP_CYC = {};
+    let CYC_EDIT = null;   // { plot, groups: [[batchKey, ...], ...] } while the editor is open
+    async function lpReadCycles() {
+        const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', LP_CYC_KEY).maybeSingle();
+        if (r && r.error) throw r.error;
+        return r && r.data && r.data.txt_value ? (JSON.parse(r.data.txt_value) || {}) : {};
+    }
+    async function lpLoadCycles() {
+        try { LP_CYC = await lpReadCycles(); } catch (e) { LP_CYC = {}; console.warn('[lifeplot] cycles set by hand not read, the rule stands:', (e && e.message) || e); }
+    }
+    function lpApplyCycles() {
+        if (!MODEL) return;
+        MODEL.groups.forEach(g => g.plots.forEach(p => {
+            const ov = LP_CYC[lpPlotKey(p.plot)];
+            p.cycles = lpCycles(p.batches, Array.isArray(ov) && ov.length ? ov : null);
+        }));
+    }
+    function lpOpenCycleEditor(p) {
+        if (!lpMayEditSettings()) return;
+        CYC_EDIT = { plot: p.plot, groups: p.cycles.map(c => c.batches.map(b => lpBatchKey(b.batch))) };
+        lpDrawCycleEditor(p);
+    }
+    /* The editor IS the cycle cards (the office: "我按了edit 我就可以drag整条batch
+       从current cycle去previous cycle"): each batch row is picked up whole and
+       dropped on another card; the cards are worked out again on each drop. */
+    function lpCanonCycles(p) {
+        const full = CYC_EDIT.groups.filter(g => g.length), empty = CYC_EDIT.groups.length - full.length;
+        const cyc = full.length ? lpCycles(p.batches, full) : [];
+        CYC_EDIT.groups = cyc.map(c => c.batches.map(b => lpBatchKey(b.batch))).concat(Array.from({ length: empty }, () => []));
+        return cyc;
+    }
+    function lpDrawCycleEditor(p) {
+        const cyc = lpCanonCycles(p);
+        document.getElementById('lp-cyc-bar').innerHTML = `<span class="lp-set-msg" id="lp-ce-msg"></span>`
+            + `<button type="button" class="lp-set-cancel" id="lp-ce-add">+ Add cycle</button>`
+            + (LP_CYC[lpPlotKey(p.plot)] ? `<button type="button" class="lp-set-cancel" id="lp-ce-auto">Automatic</button>` : '')
+            + `<button type="button" class="lp-set-cancel" id="lp-ce-cancel">Cancel</button><button type="button" class="lp-set-save" id="lp-ce-save">Save</button>`;
+        const box = document.getElementById('lp-timeline-box');
+        let h = '';
+        for (let i = CYC_EDIT.groups.length - 1; i >= cyc.length; i--)
+            h += `<div class="panel lp-cyc lp-ce-cyc lp-ce-new" data-ci="${i}"><div class="lp-cyc-h"><span class="lp-cyc-n">Cycle ${i + 1}</span>`
+               + `<button type="button" class="lp-ce-x" data-cx="${i}" title="Remove">×</button></div><div class="lp-ce-drop">Drop a batch here</div></div>`;
+        h += cyc.slice().reverse().map(c => cycleHtml(c, p).replace('class="panel lp-cyc"', `class="panel lp-cyc lp-ce-cyc" data-ci="${c.n - 1}"`)).join('');
+        box.innerHTML = h;
+        lpBindTips(box);
+        let dragKey = null;
+        box.querySelectorAll('.lp-ce-cyc tbody tr[data-b]').forEach(tr => {
+            tr.draggable = true; tr.classList.add('lp-ce-row');
+            tr.addEventListener('dragstart', e => { dragKey = tr.dataset.b; tr.classList.add('drag'); try { e.dataTransfer.setData('text/plain', dragKey); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
+            tr.addEventListener('dragend', () => tr.classList.remove('drag'));
         });
-        h += `</tbody><tfoot><tr class="tot"><td class="l">Total</td><td></td><td>${dash(p.batches.reduce((a, b) => a + b.tQty, 0))}</td>`
-           + `<td>${dash(p.batches.reduce((a, b) => a + b.adj, 0)) || '–'}</td><td>${dash(p.tAdj)}</td><td></td><td>${dash(p.c2)}</td><td></td><td>${dash(p.c3)}</td></tr></tfoot>`;
-        document.getElementById('lp-timeline').innerHTML = h;
-        document.getElementById('lp-note').textContent = 'Dates come from the transplant and cull records: the record\'s own date, else the Date / CullDate written in its remark, else the day it was saved.';
+        box.querySelectorAll('.lp-ce-cyc').forEach(cy => {
+            cy.addEventListener('dragover', e => { e.preventDefault(); cy.classList.add('over'); });
+            cy.addEventListener('dragleave', e => { if (!cy.contains(e.relatedTarget)) cy.classList.remove('over'); });
+            cy.addEventListener('drop', e => {
+                e.preventDefault(); cy.classList.remove('over');
+                let k = dragKey; try { k = e.dataTransfer.getData('text/plain') || k; } catch (x) {}
+                if (!k) return;
+                const to = +cy.dataset.ci;
+                if (CYC_EDIT.groups[to] && CYC_EDIT.groups[to].includes(k)) return;
+                CYC_EDIT.groups = CYC_EDIT.groups.map(g => g.filter(x => x !== k));
+                CYC_EDIT.groups[to].push(k);
+                lpDrawCycleEditor(p);
+            });
+        });
+        box.querySelectorAll('[data-cx]').forEach(x => x.addEventListener('click', () => { CYC_EDIT.groups.splice(+x.dataset.cx, 1); lpDrawCycleEditor(p); }));
+        document.getElementById('lp-ce-add').addEventListener('click', () => { CYC_EDIT.groups.push([]); lpDrawCycleEditor(p); });
+        document.getElementById('lp-ce-cancel').addEventListener('click', () => { CYC_EDIT = null; showPlot(p.plot); });
+        const auto = document.getElementById('lp-ce-auto');
+        if (auto) auto.addEventListener('click', () => lpSaveCycles(p, null));
+        document.getElementById('lp-ce-save').addEventListener('click', () => lpSaveCycles(p, CYC_EDIT.groups.filter(g => g.length)));
+    }
+    // groups: the cycles to keep for this plot; null hands the plot back to the rule.
+    async function lpSaveCycles(p, groups) {
+        const msg = document.getElementById('lp-ce-msg');
+        if (!lpMayEditSettings()) { if (msg) msg.textContent = 'Only an Operation admin can change cycles.'; return; }
+        if (msg) msg.textContent = 'Saving…';
+        try {
+            const all = await lpReadCycles();   // read again: another plot may have been saved since
+            const k = lpPlotKey(p.plot);
+            if (groups && groups.length) all[k] = groups; else delete all[k];
+            const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
+            const { error } = await _supabase.from('nops_maint_config').upsert({ key: LP_CYC_KEY, txt_value: JSON.stringify(all), note: 'Life of Plot cycles set by hand', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+            if (error) throw error;
+            LP_CYC = all;
+            lpApplyCycles();
+            CYC_EDIT = null;
+            showPlot(p.plot);
+            lpRedecorate();
+        } catch (e) {
+            if (msg) msg.textContent = 'Not saved: ' + ((e && e.message) || e);
+        }
+    }
+
+    // ── Side bar: Plots & cycles, or the Transplant record by year ──
+    let VIEW = 'plots';
+    let REC_YEAR = '';
+    /* A stamp per page load, so the framed PALMS pages are fetched afresh
+       and never served out of the browser cache: a frame keeps its own copy
+       through a hard reload of the page around it. */
+    const LP_LOAD = Date.now();
+    const PALMS_PAGES = {
+        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'PALMS', sub: 'every plot and the stage it is on.' },
+        'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
+    };
+    function setView(v, quiet) {
+        VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
+        document.querySelectorAll('#lp-side .lp-side-b').forEach(b => b.classList.toggle('on', b.dataset.view === VIEW));
+        document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
+        document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
+        document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
+        document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
+        document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
+        if (VIEW === 'palms-stages') renderSettings();
+        if (MODEL) renderHeadTabs();
+        if (PALMS_PAGES[VIEW]) {
+            const pg = PALMS_PAGES[VIEW];
+            /* One frame per PALMS page, each loaded once and kept: sharing one frame
+               replaced the board every time Settings was opened, so PALMS loaded again. */
+            const st = VIEW === 'palms-stages';
+            const fr = document.getElementById(st ? 'lp-palms-frame-st' : 'lp-palms-frame');
+            document.getElementById('lp-palms-frame').classList.toggle('hidden', st);
+            document.getElementById('lp-palms-frame-st').classList.toggle('hidden', !st);
+            if (fr.getAttribute('src') !== pg.href) fr.setAttribute('src', pg.href);
+            document.getElementById('lp-title').textContent = 'Life of Plot';
+            document.getElementById('lp-sub').textContent = pg.title;
+            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
+            syncPalmsNursery();
+        } else if (VIEW === 'rotation') {
+            document.getElementById('lp-title').textContent = 'Life of Plot';
+            document.getElementById('lp-sub').textContent = 'Pusingan Jualan & Transplant';
+            if (!quiet) history.replaceState(null, '', '#view=rotation');
+            renderRotation();
+        } else if (VIEW === 'record') {
+            document.getElementById('lp-title').textContent = 'Life of Plot';
+            document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+            if (!quiet) history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
+            renderRecord();
+        } else if (!quiet) {
+            showList();
+        }
+    }
+    // Delivery orders and plot capacity are read the first time this view opens.
+    let ROT = null, ROT_YEAR = '', ROT_P = null;
+    // ONE read of the delivery orders, shared by the map and the rotation view.
+    const ensureRot = () => ROT_P || (ROT_P = loadRotation());
+    async function loadRotation() {
+        const soft = (pr, what) => pr.catch(e => { ROT.missing.push(what + ': ' + (e && e.message ? e.message : e)); return []; });
+        ROT = { missing: [], sales: [], caps: {} };
+        const [dos, caps] = await Promise.all([
+            soft(lpFetchAll(() => _supabase.from('shared_do_records').select('id, delivery_date, status, remark, plot_1, qty_1, plot_2, qty_2, plot_3, qty_3, plot_4, qty_4, plot_5, qty_5, batch_1, batch_2, batch_3, batch_4, batch_5').order('id', { ascending: true })), 'delivery orders'),
+            soft(lpFetchAll(() => _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty').order('plot')), 'plot capacity'),
+        ]);
+        (dos || []).forEach(d => {
+            if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]')) return;
+            const day = String(d.delivery_date || '').slice(0, 10);
+            for (let i = 1; i <= 5; i++) { const q = Math.abs(Number(d['qty_' + i]) || 0); if (q && d['plot_' + i]) ROT.sales.push({ plot: d['plot_' + i], batch: d['batch_' + i], day, qty: q }); }
+        });
+        (caps || []).forEach(r => { if (Number(r.qty) > 0) (ROT.caps[lpNurKey(r.nursery)] = ROT.caps[lpNurKey(r.nursery)] || {})[lpPlotKey(r.plot)] = Number(r.qty); });
+        ROT.done = true;
+    }
+    async function renderRotation() {
+        if (!MODEL) return;
+        if (!ROT_P || !ROT || !ROT.done) {
+            document.getElementById('lp-rot-sales').innerHTML = '<div class="lp-rot-mh" style="grid-column:1/-1">Loading…</div>';
+            await ensureRot();
+            if (VIEW !== 'rotation') return;
+        }
+        const keys = NURSERY_ORDER.filter(k => k !== 'OTHER' && MODEL.groups.some(g => g.key === k && g.plots.length));
+        if (!keys.includes(NUR)) NUR = keys[0] || '';
+        const byMap = NURSERY_ORDER.some(k => MAPS[k]);
+        document.getElementById('lp-rot-nur-wrap').classList.toggle('hidden', byMap);
+        document.getElementById('lp-rot-nur').innerHTML = keys.map(k => chip('rnur', k, NURSERY_LABEL[k], k === NUR)).join('');
+        const now = new Date(), nowY = String(now.getFullYear()), todayYM = nowY + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        const years = lpYears(MODEL);
+        ROT.sales.forEach(r => { const y = String(r.day).slice(0, 4); if (/^\d{4}$/.test(y) && !years.includes(y)) years.push(y); });
+        // Next year too: its plans are already known from this year transplants.
+        [nowY, String(+nowY + 1)].forEach(y => { if (!years.includes(y)) years.push(y); });
+        years.sort();
+        if (!ROT_YEAR || !years.includes(ROT_YEAR)) ROT_YEAR = nowY;
+        document.getElementById('lp-rot-year').innerHTML = years.slice().reverse().map(y => chip('ryear', y, y, y === ROT_YEAR)).join('');
+        const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, ROT.caps[NUR] || {}, todayYM, LP_SET);
+        const lab = NURSERY_LABEL[NUR] || NUR;
+        document.getElementById('lp-rot-sales-t').textContent = `Pusingan Jualan — ${lab}, ${ROT_YEAR}`;
+        document.getElementById('lp-rot-tr-t').textContent = `Pusingan Transplant — ${lab}, ${ROT_YEAR}`;
+        const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const head = '<div></div>' + MON.map((m, i) => `<div class="lp-rot-mh${ROT_YEAR + '-' + String(i + 1).padStart(2, '0') === todayYM ? ' now' : ''}">${m}</div>`).join('');
+        const plotCell = r => `<div class="lp-rot-plot"><b>${r.plot}</b></div>`;
+        let hs = head, ht = head;
+        rows.forEach(r => {
+            hs += plotCell(r); ht += plotCell(r);
+            r.months.forEach(x => {
+                const tip = `${r.plot} · ${x.ym} · Collected ${fmtN(x.col)} · this round so far ${fmtN(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmtN(x.colOlder) + ' of an earlier round, not counted' : ''} · Plan ${fmtN(x.colPlan)}`;
+                if (x.colMine > 0) {
+                    const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
+                    hs += `<div class="lp-rot-c ${cls}" title="${tip}">${fmtN(x.colCum)}${x.colPct != null ? `<small>${x.colPct}%</small>` : ''}</div>`;
+                }
+                // A month that sold only the round before is not drawn: plan and
+                // cumulative only (the office: "只需要show plan和cumulative的").
+                else if (x.colPlan > 0) hs += `<div class="lp-rot-c pc${x.future ? ' fut' : ''}" title="${tip}"><small>Plan</small>${fmtN(x.colPlan)}</div>`;
+                else hs += `<div class="lp-rot-c${x.future ? ' fut' : ''}"></div>`;
+                const tipT = `${r.plot} · ${x.ym} · Transplanted ${fmtN(x.tr)} · Plan ${fmtN(x.trPlan)}`;
+                if (x.tr > 0) ht += `<div class="lp-rot-c t1" title="${tipT}">${fmtN(x.tr)}</div>`;
+                else if (x.trPlan > 0) ht += `<div class="lp-rot-c pt${x.future ? ' fut' : ''}" title="${tipT}"><small>Plan</small>${fmtN(x.trPlan)}</div>`;
+                else ht += `<div class="lp-rot-c${x.future ? ' fut' : ''}"></div>`;
+            });
+        });
+        const empty = '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
+        document.getElementById('lp-rot-sales').innerHTML = rows.length ? hs : empty;
+        document.getElementById('lp-rot-tr').innerHTML = rows.length ? ht : empty;
+        document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
+    }
+    document.getElementById('lp-rot').addEventListener('click', e => {
+        const n = e.target.closest('button[data-rnur]'), y = e.target.closest('button[data-ryear]');
+        if (n) { NUR = MAP_NUR = n.dataset.rnur; renderRotation(); }
+        if (y) { ROT_YEAR = y.dataset.ryear; renderRotation(); }
+    });
+    function renderRecord() {
+        if (!MODEL) return;
+        const years = lpYears(MODEL);
+        const nowY = String(new Date().getFullYear());
+        // Next year too: its plans are already known from this year transplants.
+        [nowY, String(+nowY + 1)].forEach(y => { if (!years.includes(y)) years.push(y); });
+        years.sort();
+        if (!REC_YEAR || !years.includes(REC_YEAR)) REC_YEAR = years.includes(nowY) ? nowY : years[years.length - 1];
+        document.getElementById('lp-title').textContent = 'Life of Plot';
+        document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+        document.getElementById('lp-year-row').innerHTML = years.slice().reverse().map(y => chip('year', y, y, y === REC_YEAR)).join('');
+        const R = buildTransplantYear(MODEL, REC_YEAR);
+        const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const cell = v => (v ? `<td>${nf(v)}</td>` : '<td class="dash"></td>');
+        const sumRow = (label, xs, total) => `<tr class="sumrow"><td class="l batch">${label}</td>${xs.map(v => `<td class="sum">${v ? nf(v) : '–'}</td>`).join('')}<td class="yt">${total == null ? '' : nf(total) || '0'}</td></tr>`;
+        let h = `<thead><tr><th class="l">Month</th>${MON.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+        h += '<tr class="grp"><td colspan="14">Summary</td></tr>';
+        h += sumRow('Total transplanted ' + R.year, R.thisY, R.total);
+        h += sumRow('Cumulative ' + R.year, R.thisCum, null);
+        h += sumRow('Total transplanted ' + R.prev, R.prevY, R.prevTotal);
+        h += sumRow('Cumulative ' + R.prev, R.prevCum, null);
+        R.groups.forEach(g => {
+            h += `<tr class="grp"><td colspan="14">${g.label}</td></tr>`;
+            g.plots.forEach(p => {
+                h += `<tr class="plotrow" data-plot="${p.plot.replace(/"/g, '&quot;')}"><td class="l batch">${p.plot}</td>${p.months.map((v, i) => v ? `<td class="has-tip" data-tip="${p.who[i].map(w => 'Batch ' + w.batch + ': ' + nf(w.qty)).join('\n')}">${nf(v)}</td>` : '<td class="dash"></td>').join('')}<td class="yt">${p.total ? nf(p.total) : ''}</td></tr>`;
+            });
+            h += `<tr class="tot"><td class="l">Total ${g.label}</td>${g.months.map(v => `<td>${nf(v) || '0'}</td>`).join('')}<td>${nf(g.total) || '0'}</td></tr>`;
+        });
+        h += '</tbody>';
+        const t = document.getElementById('lp-rec-table');
+        t.innerHTML = h;
+        // Each figure floats the batches it is made of.
+        lpBindTips(t);
+                // Only the plot NAME opens the plot (the office: "我按plot名字才带我去plot").
+        t.querySelectorAll('tr.plotrow td.batch').forEach(td => td.addEventListener('click', () => {
+            showPlot(td.parentElement.dataset.plot);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }));
     }
 
     async function load() {
@@ -431,43 +1476,67 @@
                 lpFetchAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name, map_top').order('plot_name')),
                 lpFetchAll(() => _supabase.from('shared_inventory_logs')
                     .select('id, plot_name, transaction_type, transaction_date, quantity_change, batch_name, remark, created_at')
-                    .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling'])
+                    .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card'])
                     .order('id', { ascending: true })),
                 _supabase.from('operation_nurseries').select('name, map_image_url').then(r => (r.data || []), () => []),
+                lpLoadSettings(),
             ]);
             MAPS = {};
             (nurs || []).forEach(n => { if (n.map_image_url) MAPS[lpNurKey(n.name)] = n.map_image_url; });
-            PLOT_SHAPES = {};
-            (plots || []).forEach(p => {
-                if (lpIsReplant(p.plot_name) || !String(p.map_top || '').startsWith('[')) return;
-                try {
-                    const nk = lpNurKey(p.nursery_name);
-                    PLOT_SHAPES[lpPlotKey(p.plot_name)] = { name: p.plot_name, nur: NURSERY_ORDER.includes(nk) ? nk : 'OTHER', pts: JSON.parse(p.map_top) };
-                } catch (e) { /* a shape that will not parse is simply not drawn */ }
-            });
             MODEL = buildPlotHistory(plots, rows);
+            await lpLoadCycles();
+            lpApplyCycles();
+            // With the map choosing the nursery there is no "All nurseries", so
+            // the list opens on the nursery the map opens on.
+            if (!NUR) { const k0 = NURSERY_ORDER.find(k => MAPS[k]); if (k0) NUR = k0; }
             document.getElementById('lp-status').classList.add('hidden');
             fillNurserySelect();
             fillPlotSelect('');
-            renderList();
-            renderMap();
+                renderMap();
+            // The delivery orders decide Selling; read them now and colour the map again.
+            ensureRot().then(lpRedecorate).catch(() => {});
+            ensurePalms().then(lpRedecorate);
+            lpRedecorate();
             const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
-            if (deep) showPlot(deep); else showList();
+            REC_YEAR = (location.hash.match(/year=(\d{4})/) || [])[1] || '';
+            const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+            if (deep) showPlot(deep);
+            else if (viewIn === 'record' || viewIn === 'rotation' || PALMS_PAGES[viewIn]) setView(viewIn);
+            else showList();
         } catch (e) {
             document.getElementById('lp-status').textContent = 'Could not read the plot records: ' + (e && e.message ? e.message : e);
         }
     }
 
-    document.getElementById('lp-up').addEventListener('click', showList);
+    document.getElementById('lp-side').addEventListener('click', e => {
+        const b = e.target.closest('button[data-view]');
+        if (b) setView(b.dataset.view);
+    });
+    document.getElementById('lp-year-row').addEventListener('click', e => {
+        const b = e.target.closest('button[data-year]');
+        if (!b) return;
+        REC_YEAR = b.dataset.year;
+        history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
+        renderRecord();
+    });
     document.getElementById('lp-nursery-row').addEventListener('click', e => {
         const b = e.target.closest('button[data-nur]');
         if (!b) return;
         setNursery(b.dataset.nur);
     });
-    document.getElementById('lp-map-tabs').addEventListener('click', e => {
+    document.getElementById('lp-head-nur').addEventListener('click', e => {
         const b = e.target.closest('button[data-map]');
-        if (b) setNursery(b.dataset.map);
+        if (!b) return;
+        if (VIEW === 'rotation') {
+            NUR = MAP_NUR = b.dataset.map;
+            renderHeadTabs(); renderRotation();
+        } else if (VIEW === 'palms-board') {
+            NUR = MAP_NUR = b.dataset.map;
+            fillNurserySelect(); fillPlotSelect(''); renderMap();
+            syncPalmsNursery();
+        } else setNursery(b.dataset.map);
     });
+    document.getElementById('lp-palms-frame').addEventListener('load', () => { syncPalmsNursery(); lpInstallCats(); });
     document.getElementById('lp-plot-row').addEventListener('click', e => {
         const b = e.target.closest('button[data-plot]');
         if (!b) return;
@@ -475,7 +1544,10 @@
     });
     window.addEventListener('hashchange', () => {
         const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
-        if (MODEL && deep) showPlot(deep); else if (MODEL) showList();
+        const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+        if (MODEL && deep) showPlot(deep);
+        else if (MODEL && (viewIn === 'record' || viewIn === 'rotation' || PALMS_PAGES[viewIn])) setView(viewIn);
+        else if (MODEL) showList();
     });
 
     (async function boot() {
@@ -487,6 +1559,12 @@
                 return;
             }
             await load();
+            // PALMS is loaded in the background once the page is up, so opening it shows it at once.
+            setTimeout(() => {
+                const fr = document.getElementById('lp-palms-frame');
+                const href = PALMS_PAGES['palms-board'].href;
+                if (fr.getAttribute('src') !== href) fr.setAttribute('src', href);
+            }, 1200);
         } catch (e) {
             document.getElementById('lp-status').textContent = 'Could not sign you in: ' + (e && e.message ? e.message : e);
         }
