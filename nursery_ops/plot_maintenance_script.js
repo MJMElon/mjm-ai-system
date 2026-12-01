@@ -3589,18 +3589,19 @@ function spWorkerColumns(rows, saved, names, hyNames) {
 
 /* One job's own names: its list, then anybody keyed against that job the
    list does not hold. The job is 'seed' or 'hyplug'. */
-/* The soil filling's people. Its crew in Setting is read live. With one
-   person in that crew they ARE the people and there is no picker; with
-   more than one, the people picked for the month are kept (st.hyNames). */
+/* The soil filling's people, like Seed Planting's, come from the month's own
+   picks (st.hyNames). Until anybody has picked for the month they fall back to
+   its crew in Setting, read live, so a month nobody has touched still reads
+   the crew it always did. */
 function _spHyCrew() { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
 function _spHyNames(st) {
-  const crew = _spHyCrew();
-  return crew.length > 1 ? (st.hyNames || []) : crew;
+  const picked = (st && st.hyNames) || [];
+  return picked.length ? picked : _spHyCrew();
 }
-/* Seed Planting always has its picker. The soil filling only when its crew
-   has more than one person to pick from. */
+/* Each job has its own picker, so each band has its own names row: the soil
+   filling does not hide its picker behind the size of its crew. */
 function _spShowNames(job) {
-  return job === 'seed' || _spHyCrew().length > 1;
+  return job === 'seed' || job === 'hyplug';
 }
 function _spNamesOf(st, job) {
   return job === 'hyplug' ? _spHyNames(st) : (st.names || []);
