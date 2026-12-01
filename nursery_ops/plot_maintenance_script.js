@@ -1244,6 +1244,10 @@ function renderPayroll() {
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
   if (!tbl) return;
+  /* The Hyplug table is only drawn by the Pre Nursery sheet; any other sheet
+     must not carry it. */
+  const hyWrap = document.getElementById('sp-hy-wrap');
+  if (hyWrap) hyWrap.remove();
   /* Culling Monitoring's own buttons below the table; every other view
      leaves it empty. */
   const extra = document.getElementById('payroll-extra');
@@ -3754,9 +3758,20 @@ function renderSeedPlantingPayroll() {
         <td>${fig(grand)}</td><td></td>${fill}</tr>`;
   };
 
+  /* The Seed Planting band is the sheet table, with the Pre Nursery bar and its
+     own scroll. The Hyplug band is short, so it is its own table below with no
+     scroll of its own: the scrollbar belongs to the band that needs it. */
+  const parts = SP_JOBS.map(section);
   tbl.innerHTML = `<thead>
     <tr><th class="wk-th" colspan="${span}">${t('tab.preNursery')}</th></tr>
-  </thead><tbody>${SP_JOBS.map(section).join(`<tr class="sp-gap" aria-hidden="true"><td colspan="${span}"></td></tr>`)}</tbody>`;
+  </thead><tbody>${parts[0] || ''}</tbody>`;
+  const hy = parts.slice(1).join('');
+  if (hy) {
+    const wrap = document.createElement('div');
+    wrap.id = 'sp-hy-wrap';
+    wrap.innerHTML = `<table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table>`;
+    tbl.parentElement.insertAdjacentElement('afterend', wrap);
+  }
 }
 
 /* CHECKED IS WHAT SENDS A ROW TO THE PAYROLL. The figures here are
