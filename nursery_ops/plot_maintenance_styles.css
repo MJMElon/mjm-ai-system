@@ -2306,3 +2306,9 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 
 #sp-hy-wrap{margin-top:40px !important;padding-top:4px;overflow:hidden;}
 #sp-hy-table{width:100%;}
+/* Mengisi Tanah ke Hyplug has its own colour, so it reads as a different job
+   from Seed Planting above it. */
+#payroll-table tbody tr.sp-job-row.sp-job-hyplug > td.sp-job,
+#sp-hy-table tbody tr.sp-job-row.sp-job-hyplug > td.sp-job{background:#dbeafe !important;color:#1e3a8a !important;}
+#payroll-table tbody tr.sp-job-row.sp-job-hyplug:hover > td.sp-job,
+#sp-hy-table tbody tr.sp-job-row.sp-job-hyplug:hover > td.sp-job{background:#dbeafe !important;}

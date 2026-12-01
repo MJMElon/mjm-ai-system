@@ -3740,7 +3740,7 @@ function renderSeedPlantingPayroll() {
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-remove="${j.job}"
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
-    return `<tr class="sp-job-row"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
+    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
       ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
