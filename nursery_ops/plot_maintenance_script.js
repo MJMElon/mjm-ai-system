@@ -3589,8 +3589,11 @@ function spWorkerColumns(rows, saved, names, hyNames) {
 
 /* One job's own names: its list, then anybody keyed against that job the
    list does not hold. The job is 'seed' or 'hyplug'. */
+/* The soil filling's people are its crew in Setting, read live: there is
+   no picker for them. Seed Planting keeps its own hand-picked list. */
+function _spHyNames(st) { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
 function _spNamesOf(st, job) {
-  return job === 'hyplug' ? (st.hyNames || []) : (st.names || []);
+  return job === 'hyplug' ? _spHyNames(st) : (st.names || []);
 }
 function spOwnColumns(st, job) {
   const own = _spNamesOf(st, job).slice();
@@ -3647,7 +3650,7 @@ function renderSeedPlantingPayroll() {
   }
 
   const { rows, saved } = st;
-  const { wk, extra } = spWorkerColumns(rows, saved, st.names, st.hyNames);
+  const { wk, extra } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
   _spDrawNames(m, st);
   const payTh = (txt, w) =>
     `<th style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
@@ -3717,6 +3720,7 @@ function renderSeedPlantingPayroll() {
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
     return `<tr class="sp-job-row"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
+      ${j.job === 'seed' ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3796,35 +3800,29 @@ async function toggleSeedPlantingCheck(job, ri) {
 
 /* The month's names, above the table: a chip per name with a cross, a box
    and Add, and -- on a month with none -- last month's list in one press. */
-/* THE NAMES BOX HOLDS ONE JOB'S LIST AT A TIME. Seed Planting and the soil
-   filling each keep their own list, so a switch above the box names which
-   one the chips, the picker and Add and Remove are working on. */
-let _spNamesJob = 'seed';
-function setSeedPlantingNamesJob(job) {
-  if (job !== 'seed' && job !== 'hyplug') return;
-  _spNamesJob = job;
-  renderPayroll();
+/* EACH JOB'S WORKERS SIT ABOVE ITS OWN SECTION: its chips, its picker and
+   its Add. The batch bar stays above the table. */
+function _spNamesBox(m, st, job) {
+  if (st.noTable || job !== 'seed') return '';
+  const chips = _spNamesOf(st, job).map((w, i) =>
+    `<span class="sp-chip">${esc(w)}<button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
+      onclick="removeSeedPlantingWorker(${i}, '${job}')" aria-label="${esc(t('pay.spRemove'))} ${esc(w)}">×</button></span>`).join('');
+  const p = _spPk(job);
+  return `<div class="sp-names">
+    <span class="sp-names-lbl">${esc(t('pay.spWorkers', { m }))}</span>
+    ${chips}
+    <span class="sp-names-add">
+      ${_spWorkerSelect(st, job)}
+      <input type="text" id="sp-new-name-other-${job}" maxlength="60" placeholder="${esc(t('pay.spNamePh'))}" style="display:none;"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();addSeedPlantingWorker('${job}');}">
+      <button type="button" id="sp-name-confirm-${job}" class="btn btn-sm btn-primary" onclick="addSeedPlantingWorker('${job}')"${p.open.length ? '' : ' style="display:none;"'}>${esc(t('pay.spConfirm'))}</button>
+    </span></div>`;
 }
 function _spDrawNames(m, st) {
   const box = document.getElementById('payroll-names');
   if (!box) return;
   if (st.noTable) { box.innerHTML = ''; return; }
-  const job = _spNamesJob;
-  const chips = _spNamesOf(st, job).map((w, i) =>
-    `<span class="sp-chip">${esc(w)}<button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
-      onclick="removeSeedPlantingWorker(${i})" aria-label="${esc(t('pay.spRemove'))} ${esc(w)}">×</button></span>`).join('');
-  const sw = SP_JOBS.map(j =>
-    `<button type="button" class="btn btn-sm${j.job === job ? ' btn-primary' : ''}" data-sp-names="${j.job}"
-      onclick="setSeedPlantingNamesJob('${j.job}')">${esc(t(j.label))}</button>`).join(' ');
-  box.innerHTML = `<div class="sp-names sp-names-jobs">${sw}</div><div class="sp-names">
-    <span class="sp-names-lbl">${esc(t('pay.spWorkers', { m }))}</span>
-    ${chips}
-    <span class="sp-names-add">
-      ${_spWorkerSelect(st, job)}
-      <input type="text" id="sp-new-name-other" maxlength="60" placeholder="${esc(t('pay.spNamePh'))}" style="display:none;"
-        onkeydown="if(event.key==='Enter'){event.preventDefault();addSeedPlantingWorker();}">
-      <button type="button" id="sp-name-confirm" class="btn btn-sm btn-primary" onclick="addSeedPlantingWorker()"${_spPick.open.length ? '' : ' style="display:none;"'}>${esc(t('pay.spConfirm'))}</button>
-    </span></div>${_spBatchBar(m, st)}`;
+  box.innerHTML = _spBatchBar(m, st);
 }
 
 /* Batches added to this month by hand, and the ones taken out of it. */
@@ -3929,7 +3927,7 @@ function _spWorkerSelect(st, job) {
      the GROUPS, and picking one draws that group own people as ticks; Add
      takes every name ticked. `_spBands` is what was drawn, so the list a
      tick reads is the list the office was shown. */
-  _spBands = bands;
+  _spBandsOf[job] = bands;
   /* FLEXI: a group picked is OPENED and stays open, and the dropdown goes
      back to its prompt so the next group can be picked as well --
      *"我现在选了BNN worker然后就不能选UNN1 worker了 我要flexi的"*. Ticks
@@ -3937,56 +3935,63 @@ function _spWorkerSelect(st, job) {
      morning can be put together from BNN and UNN 1 in one Add. A group
      already open is not offered again. A new month starts with nothing
      open and nothing ticked. */
-  const m = getMonth();
-  if (_spPick.month !== m || _spPick.job !== job) _spPick = { month: m, job, open: [], ticked: new Set() };
+  const p = _spPk(job);
   const labels = new Set(bands.map(b => b.label));
-  _spPick.open = _spPick.open.filter(l => labels.has(l));
+  p.open = p.open.filter(l => labels.has(l));
   const offered = new Set(bands.flatMap(b => b.names.map(n => n.toLowerCase())));
-  [..._spPick.ticked].forEach(n => { if (!offered.has(n.toLowerCase())) _spPick.ticked.delete(n); });
-  const openSet = new Set(_spPick.open);
-  const lists = _spPick.open.map(l => {
+  [...p.ticked].forEach(n => { if (!offered.has(n.toLowerCase())) p.ticked.delete(n); });
+  const openSet = new Set(p.open);
+  const lists = p.open.map(l => {
     const bd = bands.find(x => x.label === l);
     const ticks = bd.names.map(n => `<label class="sp-pick-item"><input type="checkbox" class="sp-pick-tick" value="${esc(n)}"${
-      _spPick.ticked.has(n) ? ' checked' : ''} onchange="_spTick(this.value, this.checked)"> ${esc(n)}</label>`).join('');
+      p.ticked.has(n) ? ' checked' : ''} onchange="_spTick(this.value, this.checked, '${job}')"> ${esc(n)}</label>`).join('');
     return `<span class="sp-pick-group"><span class="sp-pick-head">${esc(l)}
-      <button type="button" class="sp-chip-x" onclick="_spCloseGroup(${JSON.stringify(l).replace(/"/g, '&quot;')})"
+      <button type="button" class="sp-chip-x" onclick="_spCloseGroup(${JSON.stringify(l).replace(/"/g, '&quot;')}, '${job}')"
         title="${esc(t('pay.spRemove'))}" aria-label="${esc(t('pay.spRemove'))} ${esc(l)}">×</button></span>${ticks}</span>`;
   }).join('');
-  return `<select id="sp-new-name" class="sp-pick" onchange="_spPickWorker(this.value)">
+  return `<select id="sp-new-name-${job}" class="sp-pick" onchange="_spPickWorker(this.value, '${job}')">
     <option value="">${esc(t('pay.spPickGroup'))}</option>
     ${bands.map((b, i) => openSet.has(b.label) ? ''
       : `<option value="g${i}">${esc(b.label)} (${b.names.length})</option>`).join('')}
     <option value="__other">${esc(t('pay.spOtherName'))}</option>
-  </select><span id="sp-pick-list" class="sp-pick-list"${lists ? '' : ' style="display:none;"'}>${lists}</span>`;
+  </select><span id="sp-pick-list-${job}" class="sp-pick-list"${lists ? '' : ' style="display:none;"'}>${lists}</span>`;
 }
-let _spBands = [];
-let _spPick = { month: '', open: [], ticked: new Set() };
-function _spRedrawNames() {
-  const m = getMonth(), st = _spCache[m];
-  if (st) _spDrawNames(m, st);
+/* THE PICKER IS ONE PER JOB. Each job's open groups and ticks are its own,
+   so opening a group under Seed Planting does not touch the soil filling. */
+const _spPicks = { seed: null, hyplug: null };
+const _spBandsOf = { seed: [], hyplug: [] };
+function _spPk(job) {
+  const m = getMonth();
+  let p = _spPicks[job];
+  if (!p || p.month !== m) p = _spPicks[job] = { month: m, open: [], ticked: new Set() };
+  return p;
 }
-function _spPickWorker(v) {
-  const box = document.getElementById('sp-new-name-other');
+function _spRedrawNames() { renderPayroll(); }
+function _spPickWorker(v, job) {
+  const box = document.getElementById('sp-new-name-other-' + job);
   if (box) {
     box.style.display = v === '__other' ? '' : 'none';
     if (v === '__other') box.focus();
   }
   /* Confirm shows only once there is something to confirm: a group open,
      or Other picked. No standing Add button (*"不用 直到选的时候 按confirm"*). */
-  const ok = document.getElementById('sp-name-confirm');
-  if (ok) ok.style.display = (v === '__other' || _spPick.open.length) ? '' : 'none';
-  const b = /^g\d+$/.test(v || '') ? _spBands[+v.slice(1)] : null;
+  const p = _spPk(job);
+  const ok = document.getElementById('sp-name-confirm-' + job);
+  if (ok) ok.style.display = (v === '__other' || p.open.length) ? '' : 'none';
+  const b = /^g\d+$/.test(v || '') ? _spBandsOf[job][+v.slice(1)] : null;
   if (!b) return;
-  if (!_spPick.open.includes(b.label)) _spPick.open.push(b.label);
+  if (!p.open.includes(b.label)) p.open.push(b.label);
   _spRedrawNames();
 }
-function _spTick(name, on) {
-  if (on) _spPick.ticked.add(name); else _spPick.ticked.delete(name);
+function _spTick(name, on, job) {
+  const p = _spPk(job);
+  if (on) p.ticked.add(name); else p.ticked.delete(name);
 }
-function _spCloseGroup(label) {
-  _spPick.open = _spPick.open.filter(l => l !== label);
-  const bd = _spBands.find(x => x.label === label);
-  if (bd) bd.names.forEach(n => _spPick.ticked.delete(n));
+function _spCloseGroup(label, job) {
+  const p = _spPk(job);
+  p.open = p.open.filter(l => l !== label);
+  const bd = _spBandsOf[job].find(x => x.label === label);
+  if (bd) bd.names.forEach(n => p.ticked.delete(n));
   _spRedrawNames();
 }
 
@@ -4078,23 +4083,23 @@ function _spSaveNames(m, job) {
     });
 }
 
-function addSeedPlantingWorker() {
+function addSeedPlantingWorker(job) {
   if (!wrAllows('seed_planting')) return;
   const m = getMonth(), st = _spCache[m];
-  const el = document.getElementById('sp-new-name');
+  const el = document.getElementById('sp-new-name-' + job);
   if (!st || st.noTable || !el) return;
-  /* The names box is on ONE job at a time, and Add writes to that job. */
-  const job = _spNamesJob, list = _spNamesOf(st, job);
-  const other = document.getElementById('sp-new-name-other');
+  const list = _spNamesOf(st, job);
+  const p = _spPk(job);
+  const other = document.getElementById('sp-new-name-other-' + job);
   /* EVERY NAME TICKED, in every open group, goes on in one save. Other
      with a name typed goes on beside them. */
-  const ticked = [..._spPick.ticked]
+  const ticked = [...p.ticked]
     .map(x => String(x || '').replace(/\s+/g, ' ').trim())
     .filter(n => n && !list.some(w => w.toLowerCase() === n.toLowerCase()));
   if (el.value !== '__other') {
     if (!ticked.length) { alert(t('pay.spTickSome')); return; }
     list.push(...ticked);
-    _spPick = { month: m, job, open: [], ticked: new Set() };
+    _spPicks[job] = null;
     _spSaveNames(m, job);
     renderPayroll();
     return;
@@ -4106,7 +4111,7 @@ function addSeedPlantingWorker() {
     alert(t('pay.spDup', { w: name })); return;
   }
   list.push(...ticked.filter(n => n.toLowerCase() !== name.toLowerCase()), name);
-  _spPick = { month: m, job, open: [], ticked: new Set() };
+  _spPicks[job] = null;
   _spSaveNames(m, job);
   renderPayroll();
 }
@@ -4119,14 +4124,14 @@ function addSeedPlantingWorker() {
    planting against it and a morning of hyplug filling would otherwise come
    off this list from the Seed Planting sheet, and its figures would reappear
    on the other one as a column marked unknown. */
-function removeSeedPlantingWorker(i) {
+function removeSeedPlantingWorker(i, job) {
   if (!wrAllows('seed_planting')) return;
   const m = getMonth(), st = _spCache[m];
   if (!st || st.noTable) return;
   /* The list on the box, which is one job's own. A name is only in use on
      that job's figures: the other job keeps its own list and its own
      figures, so it does not stop this name coming off. */
-  const job = _spNamesJob, list = _spNamesOf(st, job);
+  const list = _spNamesOf(st, job);
   const w = list[i];
   if (w == null) return;
   const used = st.rows.filter(r => {
@@ -4153,7 +4158,7 @@ function setSeedPlantingQty(job, ri, wi, raw) {
   const st = _spCache[m];
   if (!st || st.noTable || (st.noJob && job !== 'seed')) return;
   const r = st.rows[ri];
-  const { wk } = spWorkerColumns(st.rows, st.saved, st.names, st.hyNames);
+  const { wk } = spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st));
   const w = wk[wi];
   /* A column that is not this job's own takes no figure for this job. */
   if (!r || !w || !spOwnColumns(st, job).includes(w)) return;
@@ -4558,7 +4563,7 @@ function downloadPayrollPDF(opts) {
   function drawSeedPlantingSheet() {
     const st = _spCache[m];
     const rows = st.rows, saved = st.saved;
-    const { wk: cols } = spWorkerColumns(rows, saved, st.names, st.hyNames);
+    const { wk: cols } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
@@ -4908,7 +4913,7 @@ function downloadPayrollPDF(opts) {
     } else if (spView) {
       const st = _spCache[m];
       if (!st || _spLoading[m]) { alert(_spErr[m] || t('pay.loading')); return; }
-      if (!spWorkerColumns(st.rows, st.saved, st.names, st.hyNames).wk.length) { alert(t('pay.spNoNames')); return; }
+      if (!spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st)).wk.length) { alert(t('pay.spNoNames')); return; }
     }
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
@@ -4929,7 +4934,7 @@ function downloadPayrollPDF(opts) {
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
-      startSection(orientFor('seed', spWorkerColumns(st.rows, st.saved, st.names, st.hyNames).wk.length));
+      startSection(orientFor('seed', spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st)).wk.length));
       drawSeedPlantingSheet();
     } else if (ciView) {
       startSection('portrait');
