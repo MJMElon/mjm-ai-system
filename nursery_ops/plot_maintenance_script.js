@@ -7942,6 +7942,40 @@ function applyFieldRecords(nursery, monthLbl) {
     syncTicks(r, g);
   });
 
+  /* A RECORD WHOSE WEEK FOUND NO ROW GOES ON THE ROW LABELLED WITH ITS ROUND.
+     The office: N12 P & D on 10 Nov is week 2, and the schedule has its
+     "Round 2: Antracol" row slotted in another week, so the week found
+     nothing and the verified work was on no row at all — not on Approved,
+     so nobody could Check it. It goes on that row: one row of this month,
+     plot and job with that Round (and the same chemical where two rows
+     share the round). MJMMaintField.labelPairs is the rule, and the salary
+     claim asks the same one. A checked row takes the worker in and nothing
+     else, exactly as on the week route. */
+  {
+    const taken = new Set();
+    records.forEach(r => { if (_recInMonth(r, monthLbl)) (r._fieldIds || []).forEach(id => taken.add(String(id))); });
+    const cand = records.filter(r => plots.includes(r.plot) && _recInMonth(r, monthLbl));
+    MJMMaintField.labelPairs(cand, idx, usedKeys, monthLbl, taken).forEach(({ row: r, list }) => {
+      const have = new Set((r._fieldIds || []).map(String));
+      const prior = (fieldRecords || []).filter(f => have.has(String(f.id)));
+      const g = _summariseFieldGroup(prior.concat(list));
+      r._fieldIds = g.ids.slice();
+      r._fieldTracks = (g.tracks || []).slice();
+      if (!r.checked) {
+        if (!r._tarikhByHand && (!r.tarikh || r.tarikh === '-')) {
+          r.tarikh = g.dates[0] || '-';
+          r._fieldDates = g.dates.slice();
+          r._fromFieldDate = 1;
+        }
+        if (g.batches.length && !r._batchByHand && !String(r.batch || '').trim()) {
+          r.batch = g.batches.join(', ');
+          r._fromFieldBatch = 1;
+        }
+      }
+      syncTicks(r, g);
+    });
+  }
+
   /* Save only the sheets that changed, and only if something did — this runs
      on every schedule sync and an unconditional write would be four upserts a
      minute for nothing. */

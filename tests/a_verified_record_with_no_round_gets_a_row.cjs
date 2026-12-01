@@ -78,7 +78,21 @@ const twin = [{ id: 6, _month: 'Nov 2026', _src: 'pd|W3|P|U7', jenis: 'Penyembur
                 racun: 'Round 2: Antracol 50gm + Bond 15mL', plot: 'U7', tarikh: '-', batch: '' }];
 const r4 = safe(fr, twin);
 ok(r4.records.length === 1, 'no second Round 2 row is added beside the scheduled one', r4.records.length);
-ok((r4.unpaired || []).length === 1, 'the record is reported as matching no row instead', r4.unpaired);
+/* …and it goes ON that Round 2 row: the office, over N12 P & D Round 2 on
+   10 Nov, said put it on the row labelled with its round. */
+ok(JSON.stringify((r4.records[0]._fieldIds || []).map(Number)) === '[11,12]', 'the record goes on the Round 2 row', r4.records[0]._fieldIds);
+ok(Object.keys((r4.payrollData['UNN1_Nov 2026_pd'] || {})[6] || {}).length === 2, 'and its two workers are ticked there', r4.payrollData);
+ok((r4.unpaired || []).length === 0, 'and nothing is reported as unpaired', r4.unpaired);
+
+/* Two rows share Round 2 (two chemicals): the chemical decides. */
+const two = [Object.assign({}, twin[0], { racun: 'Round 2: Antracol 50gm' }), { id: 7, _month: 'Nov 2026', _src: 'pd|W4|P|U7', jenis: 'Penyemburan racun kulat dan serangga',
+                        racun: 'Round 2: Cyper 60mL + Bond 15mL', plot: 'U7', tarikh: '-', batch: '' }];
+const r4b = safe(fr, two);
+ok((r4b.records.find(r => r.id === 6)._fieldIds || []).length === 2, 'with two Round 2 rows the chemical picks the Antracol one');
+ok(!(r4b.records.find(r => r.id === 7)._fieldIds || []).length, 'and the Cyper row takes nothing');
+/* Last month's Round 2 row does not count. */
+const r4c = safe(fr, [Object.assign({}, twin[0], { _month: 'Oct 2026', _fieldIds: undefined })]);
+ok(!(r4c.records.find(r => r.id === 6)._fieldIds || []).length, 'last month\'s Round 2 row takes nothing');
 
 /* And an added row already standing beside such a twin is taken off, with its ticks. */
 const stale = { id: 77, _month: 'Nov 2026', _fromFieldRow: 1, jenis: 'Penyemburan racun kulat dan serangga',
@@ -91,5 +105,14 @@ ok(r5.records.length === 1, 'and nothing is added in its place', r5.records.leng
 /* A CHECKED added row is settled and is never taken off. */
 const r6 = safe(fr, [twin[0], Object.assign({}, stale, { checked: true })]);
 ok(r6.records.some(r => r.id === 77), 'a Checked added row stays', r6.records.map(r => r.id));
+/* THE SALARY CLAIM ASKS THE SAME RULE (shared pair), or the row would be
+   ticked on the page and unpaid on the claim. */
+{
+  const rows = [{ id: 6, _month: 'Nov 2026', _src: 'pd|W3|P|U7', jenis: 'Penyemburan racun kulat dan serangga',
+                  racun: 'Round 2: Antracol 50gm + Bond 15mL', plot: 'U7' }];
+  const idx = ctx.MJMMaintField.index(fr.map(f => Object.assign({}, f)), 'Nov 2026');
+  const c = ctx.MJMMaintField.creditsByRecord(rows, idx, (n) => n, 'Nov 2026');
+  ok(JSON.stringify((c.credits[6] || []).slice().sort()) === '["Ahmad","Budi"]', 'the claim credits the same two workers on that row', c.credits);
+}
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -223,15 +223,71 @@
       used.add(key);
       pairs[r.id] = { group: g, key };
     });
+    const cand = (records || []).filter(r => !(skipChecked && r.checked));
+    const taken = new Set();
+    Object.keys(pairs).forEach(id => (pairs[id].group.list || []).forEach(f => taken.add(String(f.id))));
+    labelPairs(cand, idx, used, opts && opts.month, taken).forEach(({ row, key, list }) => {
+      const had = pairs[row.id];
+      const all = had ? had.group.list.concat(list.filter(f => !had.group.list.includes(f))) : list;
+      pairs[row.id] = { group: summarise(all), key: had ? had.key : key };
+    });
     return { pairs, used, chemRows };
+  }
+
+  /* A RECORD WHOSE WEEK FOUND NO ROW GOES ON THE ROW LABELLED WITH ITS ROUND.
+
+     The office, over N12 P & D Round 2 recorded on 10 Nov: the schedule has a
+     "Round 2: Antracol" row for N12, slotted in another week, so pairing by
+     week found nothing and the verified work landed on no row at all. Their
+     answer: put it on that row. So a record left over after the week pairing
+     is put on the ONE row of the same month, plot and job whose "Round N" is
+     the record's round. Where two rows carry that round (P & D's two
+     chemicals) the chemical has to agree as well; where it still is not one
+     row, nothing is guessed and the record stays reported as unpaired.
+
+     `rows` are the candidate rows; `used` the keys the week pairing already
+     took; `month` keeps last month's identical rounds out; `taken` the ids
+     of records already on a row. Returns
+     [{ row, key, list }] and adds a key to `used` once every one of its
+     records has a row. The Work Maintenance page runs the same thing in
+     applyFieldRecords. */
+  function labelPairs(rows, idx, used, month, taken) {
+    const out = [], byRow = new Map();
+    const inMonth = (r) => !month || r._month === month;
+    Object.keys(idx || {}).forEach(k => {
+      if (k === '__byChem' || (used && used.has(k)) || !idx[k] || !Array.isArray(idx[k].list)) return;
+      /* A record the chemical route already put on a row is not placed twice. */
+      const list = idx[k].list.filter(f => !(taken && taken.has(String(f.id))));
+      if (!list.length) return;
+      let placed = 0;
+      list.forEach(f => {
+        const jenis = f.jenis || JENIS[f.work_type];
+        const week  = Number(f.week_no || weekOfDate(f.work_date));
+        if (!jenis || !week) return;
+        let cands = (rows || []).filter(r => r && inMonth(r) && r.jenis === jenis
+          && plotKey(r.plot) === plotKey(f.plot_name) && recRound(r.racun) === week);
+        if (cands.length > 1) {
+          const ck = chemKey(f.chemical);
+          cands = ck ? cands.filter(r => chemKey(r.racun) === ck) : [];
+        }
+        if (cands.length !== 1) return;
+        const r = cands[0];
+        let e = byRow.get(r);
+        if (!e) { e = { row: r, key: k, list: [] }; byRow.set(r, e); out.push(e); }
+        e.list.push(f);
+        placed++;
+      });
+      if (placed && placed === list.length && used) used.add(k);
+    });
+    return out;
   }
 
   /* recordId → the names the field credited, for a caller that only wants to
      know who to pay. `resolve` turns a credited name into the column/row name
      the caller holds (matching on letters and digits, usually), and anything
      it cannot place is collected in `unmatched` rather than dropped. */
-  function creditsByRecord(records, idx, resolve) {
-    const { pairs } = pair(records, idx);
+  function creditsByRecord(records, idx, resolve, month) {
+    const { pairs } = pair(records, idx, month ? { month } : undefined);
     const out = {}, unmatched = new Set(), noTaker = {};
     Object.keys(pairs).forEach(id => {
       const names = pairs[id].group.workers || [];
@@ -261,7 +317,7 @@
 
   global.MJMMaintField = {
     JENIS, plotKey, chemKey, recRound, srcWeek, rowWeek, weekOfDate, isoMonthLabel,
-    fieldKey, fieldChemKey, credits, summarise, index, pair, creditsByRecord,
+    fieldKey, fieldChemKey, credits, summarise, index, pair, labelPairs, creditsByRecord,
     nameKey, nameResolver
   };
 })(typeof window !== 'undefined' ? window : globalThis);

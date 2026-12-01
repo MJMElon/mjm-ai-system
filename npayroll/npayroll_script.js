@@ -7333,7 +7333,7 @@ function maintFieldCredits(nursery, monthLbl, wk) {
   let reg = null;
   try { if (window.MJMMaintWorkers && workers && workers.length) reg = MJMMaintWorkers.index(workers); } catch (_) {}
   const resolve = (n) => direct(n) || (reg ? direct(MJMMaintWorkers.canonical(reg, n)) : null);
-  return MJMMaintField.creditsByRecord(mine, idx, resolve);
+  return MJMMaintField.creditsByRecord(mine, idx, resolve, monthLbl);
 }
 
 /* ════════════ BOOT ════════════ */
