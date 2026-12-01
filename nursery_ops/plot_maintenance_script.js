@@ -3689,11 +3689,14 @@ function renderSeedPlantingPayroll() {
     /* This section's own width. Each job is drawn with only its own worker
        columns, so the two sections can differ in width. */
     const bspan = 3 + ownCols.length + 2;
+    /* Each band fills the full width of the sheet: the cells past its own columns
+       are an empty filler, so the Seed and the Hyplug bands are the same width. */
+    const fill = span > bspan ? `<td class="sp-fill" colspan="${span - bspan}"></td>` : '';
     const totals = {}; ownCols.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
     let body = '';
     if (!rows.length) {
-      body = `<tr><td colspan="${bspan}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.spNone', { m })}</td></tr>`;
+      body = `<tr><td colspan="${span}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.spNone', { m })}</td></tr>`;
     } else {
       rows.forEach((r, ri) => {
         const s = saved[_spKey(r.key, j.job)];
@@ -3721,7 +3724,7 @@ function renderSeedPlantingPayroll() {
               onchange="setSeedPlantingQty('${j.job}', ${ri}, ${wi}, this.value)" aria-label="${esc(w)}"></td>`;
           }).join('')}
           <td style="white-space:nowrap;">${state}</td>
-          <td style="white-space:nowrap;">${_spCheckCell(j.job, ri, s, keyed, shut)}</td>
+          <td style="white-space:nowrap;">${_spCheckCell(j.job, ri, s, keyed, shut)}</td>${fill}
         </tr>`;
       });
     }
@@ -3734,21 +3737,21 @@ function renderSeedPlantingPayroll() {
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
     return `<tr class="sp-job-row"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
-      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${bspan}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
         ${payTh(t(j.job === 'hyplug' ? 'pay.qtyHoles' : 'pay.qtyPlanted'), 100)}
         ${ownCols.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
         ${payTh(t('pay.spKeyed'), 120)}
-        ${payTh(t('pay.checked'), 132)}
+        ${payTh(t('pay.checked'), 132)}${fill}
       </tr>
       ${body}
       <tr class="sp-sub-row">
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
         ${ownCols.map(w => `<td>${fig(totals[w])}</td>`).join('')}
-        <td>${fig(grand)}</td><td></td></tr>`;
+        <td>${fig(grand)}</td><td></td>${fill}</tr>`;
   };
 
   tbl.innerHTML = `<thead>
