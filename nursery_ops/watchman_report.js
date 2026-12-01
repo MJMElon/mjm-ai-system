@@ -32,7 +32,7 @@
     en: {
       title: 'Monthly Night Watchman Record', print: 'Print',
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
-      ok: 'Completed', no: 'Not Completed', wait: 'In Progress',
+      ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -42,7 +42,7 @@
     bm: {
       title: 'Rekod Jaga Malam Bulanan', print: 'Cetak',
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
-      ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan',
+      ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -125,13 +125,17 @@
     const guards = new Set();
     const times = plan.times.map(time => {
       const at = mine.filter(l => l.slot === time);
-      const done = plan.points.every(pt => at.some(l => covers(l, pt)));
+      // Can't patrol (flood, heavy rain): ONE record for the whole time, with a reason and a video.
+      // It answers the time, so the night is not Not Completed over it, but it reads as what it is.
+      const np = at.find(l => l.status === 'no_patrol');
+      const done = !!np || plan.points.every(pt => at.some(l => covers(l, pt)));
       at.forEach(l => { if (l.worker_name) guards.add(l.worker_name); });
       const closes = windowOf(date, time, plan.timing);
-      return { time, done, state: done ? 'ok' : (now < closes ? 'wait' : 'no') };
+      return { time, done, state: np ? 'rain' : (done ? 'ok' : (now < closes ? 'wait' : 'no')),
+        reason: np ? (np.reason || '') : '', video: np ? (np.video_url || '') : '' };
     });
     const done = times.filter(t => t.done).length;
-    const state = !times.length ? null : (done === times.length ? 'ok' : (times.some(t => t.state === 'wait') ? 'wait' : 'no'));
+    const state = !times.length ? null : (done === times.length ? (times.some(t => t.state === 'rain') ? 'rain' : 'ok') : (times.some(t => t.state === 'wait') ? 'wait' : 'no'));
     return { date, times, done, state, guards: [...guards] };
   }
 
@@ -155,14 +159,18 @@
 
     let settings = {}, logs = [];
     try {
-      const [s, l, f] = await Promise.all([
+      // reason and video_url come with RUN_ME_mata_malam_no_patrol.sql; a database without them
+      // still gives the report, asked again without the two columns
+      const readLogs = cols => _supabase.from('mata_malam_logs').select(cols)
+        .gte('shift_date', from).lte('shift_date', to).limit(20000);
+      const [s, l0, f] = await Promise.all([
         _supabase.from('mata_malam_settings').select('settings').eq('id', 1).maybeSingle(),
-        _supabase.from('mata_malam_logs')
-          .select('location, point, shift_date, slot, status, worker_name')
-          .gte('shift_date', from).lte('shift_date', to).limit(20000),
+        readLogs('location, point, shift_date, slot, status, worker_name, reason, video_url'),
         firstLogDate ? Promise.resolve({ data: [{ shift_date: firstLogDate }] })
           : _supabase.from('mata_malam_logs').select('shift_date').order('shift_date', { ascending: true }).limit(1)
       ]);
+      const l = l0.error && /reason|video_url/.test(String(l0.error.message || ''))
+        ? await readLogs('location, point, shift_date, slot, status, worker_name') : l0;
       if (l.error) throw l.error;
       settings = (s && s.data && s.data.settings) || {};
       logs = l.data || [];
@@ -187,7 +195,7 @@
       }
     }
     const over = rows.filter(r => r.state !== 'wait');
-    const ok = over.filter(r => r.state === 'ok').length;
+    const ok = over.filter(r => r.state === 'ok' || r.state === 'rain').length;
 
     let body;
     if (!plan.active) body = `<div class="wm-note">${escH(L('off', { n: placeName }))}</div>`;
@@ -198,7 +206,7 @@
         <thead><tr><th>${escH(L('date'))}</th><th>${escH(L('times'))}</th><th class="wm-c">${escH(L('done'))}</th><th class="wm-c">${escH(L('day'))}</th><th>${escH(L('guards'))}</th></tr></thead>
         <tbody>${rows.map(r => `<tr class="wm-row-${r.state}">
           <td class="wm-date">${escH(r.date)}</td>
-          <td><span class="wm-times">${r.times.map(t => `<span class="wm-time ${t.state}">${t.state === 'ok' ? '✓' : (t.state === 'no' ? '✕' : '…')} ${escH(clock(t.time))}</span>`).join('')}</span></td>
+          <td><span class="wm-times">${r.times.map(t => `<span class="wm-time ${t.state}">${t.state === 'ok' ? '✓' : (t.state === 'no' ? '✕' : (t.state === 'rain' ? '🌧' : '…'))} ${escH(clock(t.time))}${t.state === 'rain' ? ` ${escH(t.reason)}${t.video ? ` <a class="wm-video" href="${escH(t.video)}" target="_blank" rel="noopener">${escH(L('video'))}</a>` : ''}` : ''}</span>`).join('')}</span></td>
           <td class="wm-c">${r.done} / ${r.times.length}</td>
           <td class="wm-c"><span class="wm-day ${r.state}">${escH(L(r.state))}</span></td>
           <td>${escH(r.guards.length ? r.guards.join(', ') : '-')}</td>
@@ -228,7 +236,7 @@
       .wm-sum{margin:0 0 8px}table{width:100%;border-collapse:collapse}
       th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f3f2}
       .wm-c{text-align:center}.wm-time{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}
-      .wm-time.no,.wm-day.no{color:#b42318}.wm-time.ok,.wm-day.ok{color:#1b6b3a}
+      .wm-time.no,.wm-day.no{color:#b42318}.wm-time.ok,.wm-day.ok{color:#1b6b3a}.wm-time.rain,.wm-day.rain{color:#9a6700}.wm-video{display:none}
     </style></head><body>${wrap.innerHTML}</body></html>`);
     doc.close();
     setTimeout(() => {
