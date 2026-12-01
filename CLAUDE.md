@@ -12821,3 +12821,16 @@ with an admin-only Auth call rather than an exact string match.
 The watering photo hook reads its key from Vault (`watering_photo_hook_key`)
 and sends it on `apikey` (plus Bearer only while it is still a legacy
 JWT), so swapping the Vault value to the new secret key needs no code.
+
+## Print on a DO OPENS it; the download icon SAVES it
+
+Review DO Details (`operation/operation_delivery.html`): **Print PDF** opens
+the DO in a new tab to look at and print from (*"click in just direct to view
+the docs first"*), and the **download icon** beside it saves the file.
+`printCurrentDO('view' | 'download')` is the one builder for both, so the two
+cannot disagree; the signed-original-from-the-bucket rule is the same either
+way. The tab is opened INSIDE the click, before any await, or a popup blocker
+eats it, and a blocked tab falls back to a download rather than to nothing.
+`tests/a_signed_do_downloads_signed.cjs` section 5. Headless Chromium has no
+PDF viewer, so there the tab turns the PDF into a download of ITS OWN, which
+the test reads as the tab having got the PDF. Nothing to run in the database.

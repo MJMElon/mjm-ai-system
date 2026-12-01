@@ -2124,10 +2124,10 @@
         let pendingCollection = 0;
 
         (allCustomerOrders || []).forEach(o => {
-            const isCash   = (o.paymentMethod || 'cash') === 'cash';
+            const paysFirst   = (o.paymentMethod || 'cash') !== 'credit';
             const isUnpaid = o.rawStatus === 'Pending Payment' || o.derivedStatus === 'Pending Payment';
 
-            if (isCash && isUnpaid) return;
+            if (paysFirst && isUnpaid) return;
             if (o.rawStatus === 'Cancelled') return;
 
             // A booking only counts as "pending pickup" while its order
@@ -2599,12 +2599,13 @@
 
         let allRows = allCustomerOrders.filter(r => {
             // Visibility rule (per product spec):
-            //   • Cash payment + Unpaid → HIDE (customer hasn't paid yet)
-            //   • Cash payment + Paid (any collection state) → SHOW
+            //   • Cash or Prepaid + Unpaid → HIDE (customer hasn't paid yet)
+            //   • Cash or Prepaid + Paid (any collection state) → SHOW
             //   • Credit payment (any state) → SHOW (treated like an invoice flow)
-            const isCash    = (r.paymentMethod || 'cash') === 'cash';
+            //   Prepaid only holds its stock longer on Sales Web; here it is cash.
+            const paysFirst    = (r.paymentMethod || 'cash') !== 'credit';
             const isUnpaid  = r.rawStatus === 'Pending Payment' || r.derivedStatus === 'Pending Payment';
-            if (isCash && isUnpaid) return false;
+            if (paysFirst && isUnpaid) return false;
 
             if (search && !(r.orderNumber || '').toLowerCase().includes(search)
                        && !(r.customer     || '').toLowerCase().includes(search)
@@ -2794,9 +2795,9 @@
         // of this filter for why) so a completed order is still found here
         // whatever the dropdown happens to be set to.
         let allRows = allCustomerOrders.filter(r => {
-            const isCash    = (r.paymentMethod || 'cash') === 'cash';
+            const paysFirst    = (r.paymentMethod || 'cash') !== 'credit';
             const isUnpaid  = r.rawStatus === 'Pending Payment' || r.derivedStatus === 'Pending Payment';
-            if (isCash && isUnpaid) return false;
+            if (paysFirst && isUnpaid) return false;
             if (search && !(r.orderNumber || '').toLowerCase().includes(search)
                        && !(r.customer     || '').toLowerCase().includes(search)
                        && !(r.alNumber     || '').toLowerCase().includes(search)) return false;
@@ -3604,10 +3605,10 @@
         // CREDIT-terms orders — 66,589 pcs between them — off the drawer
         // while the Collection tab showed them with their balances. Credit
         // is the invoice flow: the order is real and allocatable before
-        // the payment lands. Cash + unpaid stays hidden, same as there.
-        const isCash   = (o.paymentMethod || 'cash') === 'cash';
+        // the payment lands. Cash or prepaid + unpaid stays hidden, same as there.
+        const paysFirst   = (o.paymentMethod || 'cash') !== 'credit';
         const isUnpaid = o.rawStatus === 'Pending Payment' || o.derivedStatus === 'Pending Payment';
-        if (isCash && isUnpaid) return false;
+        if (paysFirst && isUnpaid) return false;
         if (o.rawStatus === 'Cancelled' || o.alCancelled) return false;
         if (o.rawStatus === 'Closed'    || o.alClosed)    return false;
         return true;
@@ -5238,9 +5239,9 @@
     // The orders still owed, by the Pending Collection card's own rule.
     function _saOpenOrders() {
         return (allCustomerOrders || []).filter(o => {
-            const isCash   = (o.paymentMethod || 'cash') === 'cash';
+            const paysFirst   = (o.paymentMethod || 'cash') !== 'credit';
             const isUnpaid = o.rawStatus === 'Pending Payment' || o.derivedStatus === 'Pending Payment';
-            if (isCash && isUnpaid) return false;
+            if (paysFirst && isUnpaid) return false;
             if (o.rawStatus === 'Cancelled') return false;
             return (Number(o.balance) || 0) > 0;
         });

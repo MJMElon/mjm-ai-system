@@ -63,7 +63,7 @@ const SUPA = `window.SHARED_SUPA_URL='x';window.SHARED_SUPA_KEY='y';
   splitTextToSize(t){return [String(t)];}
   getImageProperties(d){if(!/^data:image/.test(String(d)))throw new Error('not an image data url');return{width:200,height:100,fileType:'PNG'};}
   addImage(d,f,x,y,w,h){chk(x,y,w,h);this.rec.addImage.push({w,h});}
-  output(){return new Blob(['pdf'],{type:'application/pdf'});}
+  output(){this.rec.saved=this.rec.saved||'blob';return new Blob(['%PDF-built'],{type:'application/pdf'});}
   save(name){this.rec.saved=name;}
  }};
  // shared_profiles is preloaded so the staff gate lets the page boot;
@@ -131,7 +131,7 @@ const check = (ok, m) => { console.log((ok ? '  ok  ' : ' FAIL ') + m); if (!ok)
   // ── 1. A pre-fix DO downloads the SIGNED ORIGINAL from the bucket ────────
   await page.evaluate(() => { document.getElementById('manage-do-id').value = '1'; });
   const dl1 = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
-  await page.evaluate(() => printCurrentDO());
+  await page.evaluate(() => printCurrentDO('download'));
   const d1 = await dl1;
   check(!!d1, 'a DO with no signature on the row still produces a download');
   if (d1) {
@@ -149,7 +149,7 @@ const check = (ok, m) => { console.log((ok ? '  ok  ' : ' FAIL ') + m); if (!ok)
   // ── 2. A DO WITH its signature on the row builds as before ───────────────
   await page.evaluate(() => { document.getElementById('manage-do-id').value = '2'; window.__pdfCalls = []; storageBefore = 0; });
   const hitsBefore2 = storageHits.length;
-  await page.evaluate(() => printCurrentDO());
+  await page.evaluate(() => printCurrentDO('download'));
   await page.waitForFunction('window.__pdfCalls.some(c => c.saved)', null, { timeout: 8000 });
   const sigBuild = await page.evaluate(() => window.__pdfCalls.find(c => c.saved));
   check(!!sigBuild && sigBuild.addImage.length >= 1, `the signature image is DRAWN into the built PDF (got ${sigBuild && sigBuild.addImage.length} images)`);
@@ -158,21 +158,61 @@ const check = (ok, m) => { console.log((ok ? '  ok  ' : ' FAIL ') + m); if (!ok)
   // ── 3. No signature anywhere: the storage JSON error is never a "PDF" ────
   await page.evaluate(() => { document.getElementById('manage-do-id').value = '3'; window.__pdfCalls = []; });
   const dl3 = page.waitForEvent('download', { timeout: 2500 }).catch(() => null);
-  await page.evaluate(() => printCurrentDO());
+  await page.evaluate(() => printCurrentDO('download'));
   await page.waitForFunction('window.__pdfCalls.some(c => c.saved)', null, { timeout: 8000 });
   const miss = await page.evaluate(() => window.__pdfCalls.find(c => c.saved));
   check(!!miss && miss.saved && miss.text.some(t => /No photo captured/.test(t)),
     'a bucket MISS falls back to building the PDF exactly as before');
   check(storageHits.some(u => u.includes('DO-MISS0101')), 'after actually asking the bucket');
   const d3 = await dl3;
-  check(!d3, 'and the 404 JSON error body was never handed over as a download');
+  const body3 = d3 ? fs.readFileSync(await d3.path()).toString() : '';
+  check(!/^\s*[{[]/.test(body3), 'and the 404 JSON error body was never handed over as a download');
 
   // ── 4. A MANUAL- AL never had an attachment, so the bucket is not asked ──
   const hitsBefore4 = storageHits.length;
   await page.evaluate(() => { document.getElementById('manage-do-id').value = '4'; window.__pdfCalls = []; });
-  await page.evaluate(() => printCurrentDO());
+  await page.evaluate(() => printCurrentDO('download'));
   await page.waitForFunction('window.__pdfCalls.some(c => c.saved)', null, { timeout: 8000 });
   check(storageHits.length === hitsBefore4, 'a MANUAL- AL goes straight to the build — nothing to fetch');
+
+  // ── 5. PRINT opens the PDF to look at; the download icon saves it ───────
+  // The office: "For the print button, click in just direct to view the docs
+  // first. If I want to download, I will click the download icon."
+  const btns = await page.evaluate(() => ({
+    print: (document.getElementById('do-print-btn') || {}).getAttribute ? document.getElementById('do-print-btn').getAttribute('onclick') : null,
+    dl: !!document.getElementById('do-download-btn'),
+    dlClick: document.getElementById('do-download-btn') ? document.getElementById('do-download-btn').getAttribute('onclick') : null,
+  }));
+  check(/printCurrentDO\('view'\)/.test(btns.print || ''), `Print PDF opens the view (got ${btns.print})`);
+  check(btns.dl && /'download'/.test(btns.dlClick || ''), 'a download icon sits beside it and downloads');
+  for (const id of ['2', '1']) {
+    await page.evaluate(i => { document.getElementById('manage-do-id').value = i; window.__pdfCalls = []; }, id);
+    let tabDl = null;
+    const onPage = pg => pg.on('download', d => { tabDl = d; });
+    page.context().on('page', onPage);
+    const pop = page.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
+    const dlv = page.waitForEvent('download', { timeout: 2500 }).catch(() => null);
+    await page.click('#do-print-btn');
+    const p = await pop;
+    // Headless Chromium has no PDF viewer, so a tab handed a PDF turns it into
+    // a download OF THAT TAB. Either way the tab got the PDF, not the page.
+    let url = '', inTab = null;
+    if (p) {
+      let got = null;
+      for (let i = 0; i < 40 && !got; i++) {
+        if (tabDl) got = { d: tabDl };
+        else if (/^blob:/.test(p.url())) got = { u: p.url() };
+        else await new Promise(r => setTimeout(r, 200));
+      }
+      if (got && got.u) url = got.u;
+      if (got && got.d) { inTab = fs.readFileSync(await got.d.path()).slice(0, 5).toString(); url = 'blob (pdf ' + inTab + ')'; }
+    }
+    check(!!p && /blob/.test(url), `DO ${id}: Print opens the PDF in a tab to look at (got ${url || 'no tab'})`);
+    if (inTab !== null) check(inTab === '%PDF-', `DO ${id}: and what the tab holds is the PDF`);
+    check(!(await dlv), `DO ${id}: and Print downloads nothing`);
+    page.context().off('page', onPage);
+    if (p) await p.close();
+  }
 
   await browser.close(); server.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
