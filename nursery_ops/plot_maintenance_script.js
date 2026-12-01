@@ -7863,6 +7863,7 @@ function applyFieldRecords(nursery, monthLbl) {
      like work nobody has done — while a worker has done it, a conductor has
      signed it off, and neither of them can tell. */
   const unpaired = [];
+  let addedRows = 0;
   const coveredKeys = _checkedRoundKeys(monthLbl);
   Object.keys(idx).forEach((k) => {
     if (k === '__byChem' || usedKeys.has(k)) return;
@@ -7878,9 +7879,47 @@ function applyFieldRecords(nursery, monthLbl) {
                                          f0.plot_name, f0.chemical))) return;
     const f = (g.list || [])[0];
     if (!f || !plots.includes(String(f.plot_name || '').trim().toUpperCase())) return;
+    /* VERIFIED IS APPROVED, SO IT GETS A ROW OF ITS OWN. The office: "我
+       checked了代表我approve了 就是要给钱". Making them tick the round on the
+       schedule and sync again was a second approval of work already
+       approved. So the record becomes a row of this month, the same shape a
+       row keyed by hand is (no _src, so no schedule sync ever takes it
+       away), carrying the round in its chemical so it pairs with this
+       record on every later sync, and its workers ticked by syncTicks. It
+       then waits on Checked like every other row, and Checked pays it. */
+    const fj = f.jenis || _FIELD_JENIS[f.work_type];
+    const wk = String(k).split('||')[2] || (f.week_no || _weekOfDate(f.work_date));
+    const plotName = plots.find(p => MJMMaintField.plotKey(p) === MJMMaintField.plotKey(f.plot_name));
+    if (fj && plotName && /^[0-9]+$/.test(String(wk))) {
+      const chem = String(f.chemical || '').trim();
+      const row = {
+        id: Date.now() + Math.floor(Math.random() * 1000) + records.length,
+        _month: monthLbl, _fromFieldRow: 1,
+        tarikh: (g.dates && g.dates[0]) || '-',
+        jenis: fj,
+        racun: `Round ${wk}: ` + (chem || jenisLabel(fj)),
+        plot: plotName,
+        batch: (g.batches || []).join(', '),
+        qty: null, carlos: 0, gaia: 0, remark: ''
+      };
+      if (g.dates && g.dates.length > 1) row._fieldDates = g.dates.slice();
+      row._fromFieldDate = 1;
+      if (row.batch) row._fromFieldBatch = 1;
+      row._fieldIds = (g.ids || []).slice();
+      row._fieldTracks = (g.tracks || []).slice();
+      records.push(row);
+      usedKeys.add(k);
+      syncTicks(row, g);
+      addedRows++;
+      return;
+    }
     unpaired.push(`${f.plot_name} ${jenisLabel(f.jenis)} `
       + `(${t('pay.roundN', { n: f.week_no || _weekOfDate(f.work_date) })})`);
   });
+  if (addedRows) {
+    touched.forEach((type) => persistPayroll(nursery, monthLbl, type));
+    try { persistRecords(); } catch (_) {}
+  }
   _fieldUnpaired[`${nursery}_${monthLbl}`] = [...new Set(unpaired)].sort();
 
   _fieldUnmatched[`${nursery}_${monthLbl}`] = [...unmatched].sort();
