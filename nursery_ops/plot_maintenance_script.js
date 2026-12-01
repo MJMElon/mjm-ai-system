@@ -3768,7 +3768,10 @@ function renderSeedPlantingPayroll() {
   const hy = parts.slice(1).join('');
   if (hy) {
     const wrap = document.createElement('div');
+    /* The same wrapper the sheet's table sits in, so every rule written for
+       that wrapper (the padding, the full width of the table) applies here too. */
     wrap.id = 'sp-hy-wrap';
+    wrap.className = 'tbl-wrap';
     wrap.innerHTML = `<table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table>`;
     tbl.parentElement.insertAdjacentElement('afterend', wrap);
   }
