@@ -12322,10 +12322,45 @@ function _scheduleTicksFor(rec, n, m) {
   return hits;
 }
 
-function deleteRec(id){
+async function deleteRec(id){
   const r = records.find(x => x.id === id);
   if (!r) return;
   if (_recLocked(r)) return _denyLocked();
+
+  /* A ROW THE PAGE ADDED FOR A VERIFIED PHONE RECORD comes straight back if
+     only the row goes: the record is still verified and still pairs with
+     nothing, so the next sync adds it again. The office: "我刚删掉了为什么又
+     回来". So deleting one SENDS THE RECORDS BACK -- the same three columns a
+     Field Conductor reject writes -- and they wait on the Rejected tab, where
+     they can be deleted for good or approved again. */
+  const fids = (r._fromFieldRow && Array.isArray(r._fieldIds)) ? r._fieldIds.slice() : [];
+  if (fids.length) {
+    const what0 = `${jenisLabel(r.jenis)} · ${r.racun || ''} · Plot ${r.plot}`;
+    if (!confirm(`Delete this row?\n\n    ${what0}\n\n`
+      + `It was added for ${fids.length} verified phone record${fids.length === 1 ? '' : 's'} `
+      + `that matched no row on the schedule. ${fids.length === 1 ? 'That record goes' : 'Those records go'} `
+      + `to the Rejected tab as well, so the row does not come back. From there `
+      + `${fids.length === 1 ? 'it' : 'they'} can be deleted or approved again.`)) return;
+    if (!_supabase) { alert('Not connected to the database.'); return; }
+    const { error } = await _supabase.from('nops_maint_field_records')
+      .update({ verified_at: null, verified_by: null, rejected_at: new Date().toISOString(),
+                rejected_by: _signingAs() || null,
+                reject_reason: 'Row deleted by the office on Work Records' })
+      .in('id', fids);
+    if (error) { alert('Nothing was deleted, the phone records could not be sent back:\n\n' + (error.message || error)); return; }
+    const gone = new Set(fids.map(String));
+    fieldRecords = (fieldRecords || []).filter(f => !gone.has(String(f.id)));
+    records = records.filter(x => x.id !== id);
+    const type = _PAYROLL_TYPE_BY_JENIS[r.jenis];
+    const n0 = getNursery(), m0 = getMonth();
+    const pk = type && payrollKey(n0, m0, type);
+    if (pk && payrollData[pk] && payrollData[pk][id]) { delete payrollData[pk][id]; try { persistPayroll(n0, m0, type); } catch (_) {} }
+    persistRecords();
+    try { await _reloadSubmissions(); } catch (_) {}
+    renderRecords();
+    try { renderAll(); } catch (_) {}
+    return;
+  }
 
   const n = getNursery(), m = getMonth();
   let ticks = [];
