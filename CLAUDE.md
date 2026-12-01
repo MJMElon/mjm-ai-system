@@ -12021,6 +12021,105 @@ the wholesale `|| r.checked) return;` is gone and that the branch replacing
 it reaches the worker and the walk and nothing else. **Nothing to run in the
 database.**
 
+##### AND A CHECK DOES NOT HIDE WHO IS STILL WAITING
+
+Two screenshots side by side, and the office's own reading of them: *"现在的
+意思是 在FC portal还没被approved的case居然出现在approved那边并且被checked了"*.
+
+**BOTH SCREENS WERE RIGHT AND THE PAGE WAS HIDING THE DIFFERENCE, which is
+the fault and not the row.** The office had keyed that row by hand and
+Checked it, so it is approved — the section above is why, and that half is
+correct. What was wrong is what the Check then did to the WORKER'S OWN
+record: `_coveredByChecked` left a waiting submission off the Pending list
+whenever a CHECKED office row covered the same morning, so pressing Check
+took the worker's record off the one screen that was asking about it.
+
+**THE ROW LEAVING PENDING AND THE RECORD LEAVING PENDING ARE TWO DIFFERENT
+STATEMENTS, and only the first is true.** The office agreeing a quantity says
+nothing whatever about whether the Field Conductor has verified the morning —
+and until he does, `syncTicks` reaches that row with nothing (the ADD-ONLY
+branch one section up is what finally lets a late verification land). So the
+screen was reporting a crew as settled while the name behind it had still not
+arrived, with the FC Portal card sitting there and the office unable to see
+why the two did not add up.
+
+**IT WAS INVISIBLE BOTH WAYS, which is why it took a screenshot.** The row
+reads complete on Approved, the record is gone from Pending, and the FC card
+is on a different phone — three screens, none of them saying a word.
+
+Four things in it, and three are rules this file already has:
+
+- **`_coveredByChecked` IS DELETED, not narrowed.** The one thing it did was
+  hide work, and the whole argument of the Pending tab is that an arrived
+  submission nobody has looked at belongs on a screen. `_checkedRoundKeys`
+  stays, with one reader left (`_fieldUnpaired`) and a doc comment saying so,
+  because a group a checked row is pairing with is not *verified work that
+  reached the office and attached to nothing*.
+- **THE REMOVAL ALONE CHANGES NO PIXEL, and that is the near-miss worth
+  keeping.** The waiting chip is drawn on PENDING ONLY — the office took the
+  Approved-tab orange off themselves (*"Approved tab 的橙色 完全不需要这个功
+  能"*) — and the row they were looking at is approved, so deleting the hide
+  puts nothing back on their screen. Shipping that as *the fix* would have
+  been a true change that answered nothing they had asked.
+- **SO THE CHECK ASKS, at the moment of the press.** `_waitingOnRow(r)` is
+  `_submissionScheduleRow` asked the other way round, and `toggleChecked`
+  names the worker, the day and the count before it writes, and says plainly
+  that nothing on the Approved tab will mention it again. **Asked only on the
+  way IN**: an untick is the office taking the agreement back, which is the
+  safe direction and already has a confirm of its own.
+- **IT DOES NOT REFUSE.** The office may well mean to agree the figure ahead
+  of the conductor — that is their screen and their decision — and a gate
+  here would be this page overruling them. The press is answered, not blocked.
+
+`tests/a_check_does_not_hide_who_is_waiting.cjs` drives the real page: **24
+checks, 17 of them failing on the previous build**, the headline one in the
+office's own terms — *the waiting record is still on Pending after the row is
+Checked*. **Nothing to run in the database.**
+
+##### AND THE CHEMICAL NAME IS NOT EVIDENCE, EXCEPT ON P & D
+
+The office, over an Interrow card for Muhamad Azhar on N1 whose chemical read
+differently from the office row: *"现在的做法是对的 只要日期 工人 round 对
+就可以进去 chemical就跟着operation那边的"*, then *"chemical那行 对round 1
+round 2这样 后面的药水名字不用一致 因为可能会被改"*.
+
+**THEY OVERRULED THE OBVIOUS FIX TWICE, and the reason is a fact about their
+own data: the chemical on a row GETS EDITED.** A round is a fact about the
+work; the chemical beside it is a label the office changes. So a phone sending
+`Acosta 120mL` against an office row reading `Round 2: Acosta 120mL` — or
+against `Round 2: Monex` after somebody corrected it — is the SAME morning,
+and `_coveredByVerifiedMorning` comparing the day, the plot, the job and the
+worker and nothing else is right.
+
+**AND THEN ONE EXCEPTION, in three words: `PxD要看药水`.** P & D really does
+run two different chemicals on one plot in one week — their own U1 carries
+`Round 1: Antracol 50gm + Bond 15mL` and `Round 1: Cyper 60mL + Bond 15mL` —
+so there the chemical is the only thing that tells two mornings apart.
+
+**IT IS ASKED ONLY WHERE THE ROUND CANNOT ANSWER.** `_chemMatched(row, list,
+ambiguous)` takes a third argument, and `ambiguous` is **two or more office
+rows sharing one `_fieldKey`** (job, plot, round) — counted once into
+`roundRows` before the loop. On every ordinary row the chemical is not
+consulted at all, so nothing the office said is overruled; on the one shape
+where the round is not an answer, the group is narrowed to the records whose
+`_chemKey` agrees. **Strictly a narrowing**: a record with no chemical, or a
+row with none, keeps the round as its only route.
+
+**THE CHECK IS WHAT STOPPED TWO MORE CHANGES.** The same reading suggested
+adding the ROUND to `_coveredByVerifiedMorning` (two rounds of one job on one
+morning read as one) and the chemical beside it.
+`shared/CHECK_a_second_round_the_same_morning.sql` is read-only and answers it
+off the real data; the office ran it and it came back **22 waiting, 0 hidden
+by this rule, 0 of them on a DIFFERENT round** — so neither change moved
+anything at all, and both were dropped. *"What does this actually move"*
+reversing a decision that reads perfectly well on paper, for the third time in
+this file.
+
+Section 1 of `tests/checked_locks_the_qty_not_the_crew.cjs` lifts the shipped
+`_chemMatched` and drives it both ways round, and its wrapper passes
+`ambiguous` TRUE on purpose: that section is about the narrowing, and lifted
+with the flag false every check in it would pass over the rule.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
