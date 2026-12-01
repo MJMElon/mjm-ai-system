@@ -147,6 +147,14 @@
       dates:   uniq(list.map(f => f.work_date)).sort(),
       batches: uniq(list.flatMap(f => String(f.batch_name || '').split(',').map(x => x.trim()))),
       workers: uniq(list.flatMap(credits)),
+      /* Names credited ONLY because a record named no crew and fell back to
+         whoever keyed it. A caller may decline to credit such a name when
+         the keyer is not a worker (a Field Conductor keying for the office):
+         that record names nobody, and the office ticks the crew by hand. */
+      keyers:  uniq(list.filter(f => !String((f && f.worked_by) || '').trim())
+                        .map(f => String((f && f.reported_by) || '').trim()))
+                 .filter(n => !list.some(f => String((f && f.worked_by) || '')
+                   .split(',').map(x => x.trim()).includes(n))),
       qty:     newest ? newest.qty : null
     };
   }
@@ -286,11 +294,13 @@
      know who to pay. `resolve` turns a credited name into the column/row name
      the caller holds (matching on letters and digits, usually), and anything
      it cannot place is collected in `unmatched` rather than dropped. */
-  function creditsByRecord(records, idx, resolve, month) {
+  function creditsByRecord(records, idx, resolve, month, notAWorker) {
     const { pairs } = pair(records, idx, month ? { month } : undefined);
     const out = {}, unmatched = new Set(), noTaker = {};
     Object.keys(pairs).forEach(id => {
-      const names = pairs[id].group.workers || [];
+      const g = pairs[id].group;
+      const keyers = new Set(g.keyers || []);
+      const names = (g.workers || []).filter(n => !(keyers.has(n) && notAWorker && notAWorker(n)));
       const hits = [], missed = [];
       names.forEach(n => {
         const got = resolve ? resolve(n) : n;

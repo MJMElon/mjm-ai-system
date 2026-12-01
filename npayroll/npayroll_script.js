@@ -7333,7 +7333,15 @@ function maintFieldCredits(nursery, monthLbl, wk) {
   let reg = null;
   try { if (window.MJMMaintWorkers && workers && workers.length) reg = MJMMaintWorkers.index(workers); } catch (_) {}
   const resolve = (n) => direct(n) || (reg ? direct(MJMMaintWorkers.canonical(reg, n)) : null);
-  return MJMMaintField.creditsByRecord(mine, idx, resolve, monthLbl);
+  /* A keyer who is not a worker (a Field Conductor) is not credited for a
+     record that names no crew -- the Work Maintenance page asks the same. */
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const notAWorker = (n) => {
+    const hit = (workers || []).find(w => key(w.full_name || w.name) === key(n));
+    if (!hit) return false;
+    try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
+  };
+  return MJMMaintField.creditsByRecord(mine, idx, resolve, monthLbl, notAWorker);
 }
 
 /* ════════════ BOOT ════════════ */
