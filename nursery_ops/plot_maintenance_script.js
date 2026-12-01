@@ -7478,7 +7478,20 @@ function _matchWorkerName(nursery, name, type) {
   /* The job's OWN list where the job is known: a name with no column on
      that sheet is not a tick that sheet can carry. */
   const list = type ? jobWorkers(nursery, type) : (workers[nursery] || []);
-  return list.find((w) => key(w) === want) || null;
+  const hit = list.find((w) => key(w) === want);
+  if (hit) return hit;
+  /* A NAME THE ROW USED TO HAVE. A phone record keeps the name of the day
+     it was saved, so a worker renamed on the register since (Fauzan, now
+     Muhamad Fauzan) is still that row: previous_names says so, and
+     MJMMaintWorkers is the one resolver that reads it. */
+  try {
+    if (window.MJMMaintWorkers && Array.isArray(_registerRows) && _registerRows.length) {
+      const now = MJMMaintWorkers.canonical(MJMMaintWorkers.index(_registerRows), name);
+      const k2 = key(now);
+      if (k2 && k2 !== want) return list.find((w) => key(w) === k2) || null;
+    }
+  } catch (_) {}
+  return null;
 }
 
 /* All of these are shared/shared_maint_field.js's, named locally so the rest
