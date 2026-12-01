@@ -319,6 +319,15 @@
           <input class="mm-in" type="number" id="mm-history-days" min="1" max="35" step="1" oninput="mmDirty()"></label>
       </div>
 
+      <div class="mm-h">Can't patrol</div>
+      <div class="muted" style="margin-bottom:8px;">When flood or heavy rain stops a patrol, the guard presses Can't Patrol on the task, picks a reason and records a video of this many seconds. It stops by itself. The reasons are shown on the phone exactly as typed here.</div>
+      <div class="mm-timing">
+        <label>Video length (seconds)
+          <input class="mm-in" type="number" id="mm-np-secs" min="5" max="60" step="1" oninput="mmDirty()"></label>
+      </div>
+      <div id="mm-np-reasons" style="margin-top:8px;"></div>
+      <button type="button" class="btn" style="margin-top:6px;background:#fff;color:#4c1d95;border:1.5px dashed #c4b5fd;" onclick="mmNpAdd()">+ Add reason</button>
+
       <div class="mm-h">Location &amp; time</div>
       <div id="mm-locs"></div>
 
@@ -1076,6 +1085,32 @@ async function clearBoundary() {
    own default, which is the main nursery on and everything else off. */
 const MM_DEFAULT_SLOTS = ['18:00', '21:00', '00:00', '03:00', '06:00'];
 const MM_DEFAULT_TIMING = { opensBeforeMinutes: 15, windowMinutes: 60, pinRangeMeters: 3, minTrackMeters: 0, historyDays: 7 };
+/* Can't patrol: the video length and the reasons the guard picks from. Absent is 10 seconds and
+   these two. The phone shows a reason exactly as typed (one language, the office's choice). */
+const MM_DEFAULT_NO_PATROL = { seconds: 10, reasons: ['Banjir', 'Hujan lebat'] };
+function mmNpRender() {
+  const box = $('mm-np-reasons');
+  box.innerHTML = '';
+  mm.noPatrol.reasons.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    row.style.marginBottom = '6px';
+    row.innerHTML = '<input class="mm-in" type="text" maxlength="40" style="flex:1;max-width:320px;"><button type="button" class="btn" style="background:#fff;color:#b91c1c;border:1.5px solid #fecaca;padding:6px 10px;" title="Remove">✕</button>';
+    const inp = row.querySelector('input');
+    inp.value = r;
+    inp.oninput = () => { mm.noPatrol.reasons[i] = inp.value; mmDirty(); };
+    row.querySelector('button').onclick = () => { mm.noPatrol.reasons.splice(i, 1); mmDirty(); mmNpRender(); };
+    box.appendChild(row);
+  });
+}
+function mmNpAdd() {
+  if (!mm) return;
+  mm.noPatrol.reasons.push('');
+  mmDirty();
+  mmNpRender();
+  const all = $('mm-np-reasons').querySelectorAll('input');
+  if (all.length) all[all.length - 1].focus();
+}
 const MM_MAX_SLOTS = 12;
 const MM_COLORS = ['#16a34a', '#d97706', '#7c3aed', '#db2777', '#2563eb'];
 let mm = null;            // the draft on screen
@@ -1364,7 +1399,7 @@ async function loadMataMalam() {
     mmLocs.sort((a, b) => (mmIsMain(a.code) ? 0 : 1) - (mmIsMain(b.code) ? 0 : 1) || a.code.localeCompare(b.code, 'en', { numeric: true }));
 
     const saved = (set.data && set.data.settings) || {};
-    mm = { locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [] };
+    mm = { locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [], noPatrol: { seconds: MM_DEFAULT_NO_PATROL.seconds, reasons: MM_DEFAULT_NO_PATROL.reasons.slice() } };
     mmPinSel = -1;
     mmLocs.forEach(l => {
       const s = (saved.locations || {})[l.code] || {};
@@ -1399,6 +1434,11 @@ async function loadMataMalam() {
     $('mm-pin-range').value = mm.timing.pinRangeMeters;
     $('mm-min-track').value = mm.timing.minTrackMeters;
     $('mm-history-days').value = mm.timing.historyDays;
+    const np = saved.noPatrol || {};
+    if (Number.isInteger(np.seconds) && np.seconds >= 5 && np.seconds <= 60) mm.noPatrol.seconds = np.seconds;
+    if (Array.isArray(np.reasons)) mm.noPatrol.reasons = np.reasons.map(r => String(r || '').trim()).filter(Boolean).slice(0, 20);
+    $('mm-np-secs').value = mm.noPatrol.seconds;
+    mmNpRender();
     mmCanSave = true;
     mmUnsaved = false;
     note.textContent = set.data && set.data.updated_at
@@ -1427,6 +1467,9 @@ async function mmSave() {
   else if (!Number.isInteger(pinRange) || pinRange < 1 || pinRange > 100) problem = 'Capture photo within must be between 1 and 100 metres.';
   else if (!Number.isInteger(minTrack) || minTrack < 0 || minTrack > 5000) problem = 'Shortest road track must be between 0 and 5000 metres (0 means no minimum).';
   else if (!Number.isInteger(historyDays) || historyDays < 1 || historyDays > 35) problem = 'History shows must be between 1 and 35 days.';
+  else if (!Number.isInteger(Number($('mm-np-secs').value)) || Number($('mm-np-secs').value) < 5 || Number($('mm-np-secs').value) > 60) problem = 'Video length must be between 5 and 60 seconds.';
+  else if (!mm.noPatrol.reasons.some(r => String(r).trim())) problem = 'Can\'t patrol needs at least one reason.';
+  else if (new Set(mm.noPatrol.reasons.map(r => String(r).trim().toLowerCase()).filter(Boolean)).size !== mm.noPatrol.reasons.map(r => String(r).trim()).filter(Boolean).length) problem = 'Can\'t patrol has the same reason twice.';
   else if (win <= opens) problem = 'Time limit must be longer than Appears early, so the deadline falls after the check-in time.';
   else if (!mmActive().length) problem = 'At least one location must be On.';
   else if (mmActive().some(l => mm.locations[l.code].slots.some(t => !mmTimeOk(t)))) {
@@ -1446,7 +1489,8 @@ async function mmSave() {
   }
   if (problem) { status.innerHTML = `<span style="color:#b91c1c">${esc(problem)}</span>`; return; }
 
-  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack, historyDays }, pins: [] };
+  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack, historyDays }, pins: [],
+    noPatrol: { seconds: Number($('mm-np-secs').value), reasons: mm.noPatrol.reasons.map(r => String(r).trim()).filter(Boolean) } };
   mmLocs.forEach(l => {
     const d = mm.locations[l.code];
     settings.locations[l.code] = { active: d.active, slots: mmSort(d.slots) };
