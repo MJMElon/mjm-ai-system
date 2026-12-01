@@ -5773,7 +5773,7 @@ const I18N = {
     /* The other half of the same warning: work that never reached the sheet
        at all, as against work that reached it with a name nobody could
        place. */
-    'pay.unpaired':'⚠ Verified in the field but matched no row on this month\u2019s schedule, so it was not ticked and is not paid. Add the row to the schedule for this month, then Sync from Schedule:',
+    'pay.unpaired':'⚠ Verified by the Field Conductor but matched no row on this month\u2019s schedule (usually recorded in a different week from the round), so it is not ticked and not paid yet. Open Work Records \u2192 Pending: it sits under its plot as \u201cNot on schedule\u201d \u2014 drag it onto its round, then Check that row:',
     'pay.roundN':'Round {n}',
     'pay.noRows':'No records for this nursery and month yet — tick the schedule, then Sync from Schedule.',
     'pay.tickHint':'Tick each worker who did the job. Capacity per worker = plot capacity ÷ number of ticks on that row. Pay is worked out from this record in the Nursery Payroll.',
@@ -5983,7 +5983,7 @@ const I18N = {
     'pay.whyUnknown':'ada dalam daftar sebagai pekerja am nurseri ini \u2014 muat semula halaman',
     'pay.whyNotInCrew':'tiada dalam senarai pekerja kerja ini \u2014 Tetapan, Senarai Pekerja Setiap Kerja',
     'pay.saveFailed':'⚠ Tanda ini tidak disimpan, jadi Sistem Payroll Nurseri tidak dapat melihatnya dan tidak akan membayarnya. Cuba tanda semula:',
-    'pay.unpaired':'⚠ Disahkan di ladang tetapi tiada baris sepadan pada jadual bulan ini, jadi ia tidak ditanda dan tidak dibayar. Tambah baris itu pada jadual bulan ini, kemudian Sync dari Jadual:',
+    'pay.unpaired':'⚠ Disahkan oleh Field Conductor tetapi tiada baris sepadan pada jadual bulan ini (biasanya direkod pada minggu lain daripada pusingannya), jadi belum ditanda dan belum dibayar. Buka Work Records \u2192 Pending: ia berada di bawah plotnya sebagai \u201cTiada dalam jadual\u201d \u2014 seret ke pusingannya, kemudian Check baris itu:',
     'pay.roundN':'Pusingan {n}',
     /* Borang tuntutan gaji (PDF) */
     'pay.no':'Bil.', 'pay.worker':'Nama Pekerja', 'pay.workersRange':'Pekerja', 'pay.ofTotal':'daripada',
@@ -10473,6 +10473,35 @@ function renderRecords() {
       if (row) (waitingOn[row.id] = waitingOn[row.id] || []).push(f);
       else waitingLoose.push(f);
     });
+
+    /* VERIFIED WORK THAT FOUND NO ROW IS DRAWN HERE TOO, and it was on no
+       screen at all. The banner over the Worker Record named it — *"N12 P &
+       D Spraying (Round 2) matched no row"* — and told the office to add the
+       row to the schedule, over a schedule that HAS a Round 2 row for N12:
+       the worker recorded it in a week that row is not slotted in. The
+       answer to that is the drag this list already offers, and it only ever
+       offered it for records nobody had verified. So a verified record that
+       no row of the month claims (`_fieldIds`) sits under its plot as well,
+       draggable onto its round; filed, it pairs and its workers are ticked
+       on the next sync, which the drop runs. */
+    const claimed = new Set();
+    (records || []).forEach((r) => {
+      if (!_recInMonth(r, mF)) return;
+      (r._fieldIds || []).forEach((id) => claimed.add(String(id)));
+    });
+    (fieldRecords || []).forEach((f) => {
+      if (!f || claimed.has(String(f.id))) return;
+      if (!nurseryPlots.some((p) => pk(p) === pk(f.plot_name))) return;
+      const fm = f.schedule_month || MJMMaintField.isoMonthLabel(f.work_date);
+      if (fm !== mF) return;
+      if (jF && _rejJenis(f) !== jF) return;
+      if (pF && pk(f.plot_name) !== pk(pF)) return;
+      if (dF) {
+        const d = f.work_date || '';
+        if (!`${d} ${_tarikhDisplay(d)}`.toLowerCase().includes(dF)) return;
+      }
+      waitingLoose.push(Object.assign({}, f, { _verifiedLoose: 1 }));
+    });
   }
 
   const tbody = document.getElementById('rec-body');
@@ -11057,7 +11086,10 @@ function _submissionScheduleRow(f) {
 let _recDragId = null;
 
 function _pendingById(id) {
-  return (pendingFieldRecords || []).find((x) => String(x.id) === String(id)) || null;
+  /* A verified record that no row claims is draggable too — see the loose
+     rows in renderRecords. */
+  return (pendingFieldRecords || []).find((x) => String(x.id) === String(id))
+      || (fieldRecords || []).find((x) => String(x.id) === String(id)) || null;
 }
 
 /* WHY THIS RECORD CANNOT GO ON THIS ROW, in words, or '' if it can.
@@ -11249,7 +11281,7 @@ const REC_MERGE_FIELDS = [
   { key: 'worker', label: 'Worker', kind: 'locked',
     rec: (f) => _rejWorkedBy(f),
     row: () => '',
-    note: 'credited when the Field Conductor approves the record' },
+    note: 'ticked on the sheet once the Field Conductor has verified the record' },
 ];
 
 /* WHAT THE MERGE WOULD DO, field by field. Pure, so the test drives the
