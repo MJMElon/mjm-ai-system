@@ -17,7 +17,7 @@ vm.runInContext(SHARED, ctx);
 const helpers = slice('const _recRound      = MJMMaintField.recRound;', 'function applyFieldRecords(');
 const apply = slice('function applyFieldRecords(', '\n/* ── WHICH ROUND THIS IS');
 const matchName = slice('function _matchWorkerName(', '\n/* All of these are shared');
-const checked = slice('function _checkedRoundKeys(monthLbl) {', '\nfunction _coveredByChecked');
+const checked = slice('function _checkedRoundKeys(monthLbl) {', '\n}\n') + '\n}';
 vm.runInContext(`
   const PAYROLL_TYPES = { pd:{jenis:'Penyemburan racun kulat dan serangga'}, manuring:{jenis:'Membaja'},
     weeding:{jenis:'Merumput'}, interrow:{jenis:'Meracun rumput secara selingan'} };

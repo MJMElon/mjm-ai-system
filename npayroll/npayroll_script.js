@@ -7315,7 +7315,13 @@ function maintFieldCredits(nursery, monthLbl, wk) {
   if (!maint.field || !maint.field.length || !window.MJMMaintField) return out;
   const idx  = MJMMaintField.index(maint.field, monthLbl);
   const mine = maint.records.filter(r => r.__nursery === nursery);
-  return MJMMaintField.creditsByRecord(mine, idx, MJMMaintField.nameResolver(wk));
+  /* A name the register row USED to have (previous_names) resolves to the
+     row's name now, the same way the Worker Record matches it. */
+  const direct = MJMMaintField.nameResolver(wk);
+  let reg = null;
+  try { if (window.MJMMaintWorkers && workers && workers.length) reg = MJMMaintWorkers.index(workers); } catch (_) {}
+  const resolve = (n) => direct(n) || (reg ? direct(MJMMaintWorkers.canonical(reg, n)) : null);
+  return MJMMaintField.creditsByRecord(mine, idx, resolve);
 }
 
 /* ════════════ BOOT ════════════ */
