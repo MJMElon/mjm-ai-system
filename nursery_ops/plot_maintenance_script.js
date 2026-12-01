@@ -3673,7 +3673,7 @@ function renderSeedPlantingPayroll() {
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
     if (_spJobOff(st, j.job)) {
-      return `<tr class="sp-job-row sp-job-off"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
+      return `<tr class="sp-job-row sp-job-off"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>
         <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
         <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
           onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></td></tr>`;
@@ -3683,12 +3683,16 @@ function renderSeedPlantingPayroll() {
     const shut = st.noTable || (st.noJob && j.job !== 'seed');
     /* This band's own columns. The rest of the shared columns stay empty
        here and take no input: those names belong to the other job. */
-    const own = new Set(spOwnColumns(st, j.job));
-    const totals = {}; wk.forEach(w => totals[w] = 0);
+    const ownCols = spOwnColumns(st, j.job);
+    const own = new Set(ownCols);
+    /* This section's own width. Each job is drawn with only its own worker
+       columns, so the two sections can differ in width. */
+    const bspan = 3 + ownCols.length + 2;
+    const totals = {}; ownCols.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
     let body = '';
     if (!rows.length) {
-      body = `<tr><td colspan="${span}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.spNone', { m })}</td></tr>`;
+      body = `<tr><td colspan="${bspan}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.spNone', { m })}</td></tr>`;
     } else {
       rows.forEach((r, ri) => {
         const s = saved[_spKey(r.key, j.job)];
@@ -3700,7 +3704,7 @@ function renderSeedPlantingPayroll() {
         const locked = !!(s && s.checked_at) || workRecLocked('seed_planting');
         qtyTotal += r.qty;
         const keyed = _spKeyed(s);
-        wk.forEach(w => { totals[w] += Number(cells[w]) || 0; });
+        ownCols.forEach(w => { totals[w] += Number(cells[w]) || 0; });
         const diff = keyed - r.qty;
         const state = !keyed ? '<span style="color:var(--text-faint);">—</span>'
           : diff === 0 ? `<span style="color:#15803d;font-weight:700;">✓ ${keyed.toLocaleString(USAGE_LOCALE)}</span>`
@@ -3709,8 +3713,7 @@ function renderSeedPlantingPayroll() {
           <td style="font-weight:600;white-space:nowrap;">${esc(_spDay(r.date))}</td>
           <td class="sp-batch">${esc(r.batch)}</td>
           <td>${r.qty.toLocaleString(USAGE_LOCALE)}</td>
-          ${wk.map((w, wi) => {
-            if (!own.has(w)) return '<td class="sp-cell sp-na"></td>';
+          ${ownCols.map((w, wi) => {
             const v = cells[w];
             return `<td class="sp-cell"><input type="number" min="0" step="1" inputmode="numeric" class="sp-in"
               id="sp-${j.job}-${ri}-${wi}" value="${v != null && v !== '' ? esc(String(v)) : ''}"${shut || locked ? ' disabled' : ''}
@@ -3721,7 +3724,7 @@ function renderSeedPlantingPayroll() {
         </tr>`;
       });
     }
-    const grand = wk.reduce((a, w) => a + totals[w], 0);
+    const grand = ownCols.reduce((a, w) => a + totals[w], 0);
     /* The band names the job and nothing else. Its own total sits under its
        own rows: one figure under both would be two jobs added together, and
        they are not the same thing even where the unit is. */
@@ -3729,13 +3732,13 @@ function renderSeedPlantingPayroll() {
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-remove="${j.job}"
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
-    return `<tr class="sp-job-row"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
-      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+    return `<tr class="sp-job-row"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
+      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${bspan}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
         ${payTh(t(j.job === 'hyplug' ? 'pay.qtyHoles' : 'pay.qtyPlanted'), 100)}
-        ${wk.map(w => own.has(w) ? payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96) : '<th class="sp-na"></th>').join('')}
+        ${ownCols.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
         ${payTh(t('pay.spKeyed'), 120)}
         ${payTh(t('pay.checked'), 132)}
       </tr>
@@ -3743,7 +3746,7 @@ function renderSeedPlantingPayroll() {
       <tr class="sp-sub-row">
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
-        ${wk.map(w => own.has(w) ? `<td>${fig(totals[w])}</td>` : '<td class="sp-na"></td>').join('')}
+        ${ownCols.map(w => `<td>${fig(totals[w])}</td>`).join('')}
         <td>${fig(grand)}</td><td></td></tr>`;
   };
 
@@ -4168,10 +4171,10 @@ function setSeedPlantingQty(job, ri, wi, raw) {
   const st = _spCache[m];
   if (!st || st.noTable || (st.noJob && job !== 'seed')) return;
   const r = st.rows[ri];
-  const { wk } = spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st));
-  const w = wk[wi];
-  /* A column that is not this job's own takes no figure for this job. */
-  if (!r || !w || !spOwnColumns(st, job).includes(w)) return;
+  /* The column is the job's own list at this index: each section numbers
+     its own columns, so the union list is no longer the thing to index. */
+  const w = spOwnColumns(st, job)[wi];
+  if (!r || !w) return;
   const k = _spKey(r.key, job);
   if (st.saved[k] && st.saved[k].checked_at) {
     alert(t('pay.spLocked', { b: r.batch }));
