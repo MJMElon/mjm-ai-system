@@ -3740,7 +3740,7 @@ function renderSeedPlantingPayroll() {
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-remove="${j.job}"
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
-    return `<tr class="sp-job-row"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
+    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
       ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
@@ -3763,17 +3763,19 @@ function renderSeedPlantingPayroll() {
      scroll of its own: the scrollbar belongs to the band that needs it. */
   const parts = SP_JOBS.map(section);
   tbl.innerHTML = `<thead>
-    <tr><th class="wk-th" colspan="${span}">${t('tab.preNursery')}</th></tr>
+    <tr><th class="wk-th" colspan="${span}"></th></tr>
   </thead><tbody>${parts[0] || ''}</tbody>`;
   const hy = parts.slice(1).join('');
   if (hy) {
+    /* Its own card, under the Seed Planting card: the two jobs read as two
+       separate blocks, not one sheet. The card and the table keep the same
+       look as the sheet's own. */
+    const seedCard = tbl.parentElement.parentElement;
     const wrap = document.createElement('div');
-    /* The same wrapper the sheet's table sits in, so every rule written for
-       that wrapper (the padding, the full width of the table) applies here too. */
     wrap.id = 'sp-hy-wrap';
-    wrap.className = 'tbl-wrap';
-    wrap.innerHTML = `<table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table>`;
-    tbl.parentElement.insertAdjacentElement('afterend', wrap);
+    wrap.className = 'card';
+    wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table></div>`;
+    seedCard.insertAdjacentElement('afterend', wrap);
   }
 }
 
