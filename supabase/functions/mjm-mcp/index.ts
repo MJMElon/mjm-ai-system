@@ -16,14 +16,23 @@
 //   supabase functions deploy mjm-mcp --no-verify-jwt
 // --no-verify-jwt is required: Claude sends no Supabase login, and the key
 // in the path is what is checked instead. SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY are provided to every Edge Function by Supabase.
+// SUPABASE_SECRET_KEYS are provided to every Edge Function by Supabase.
 
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { TOOLS } from "./tools.mjs";
 
 const SECRET = Deno.env.get("MCP_SECRET") || "";
-const db = createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", {
+// The secret key: the new one (SUPABASE_SECRET_KEYS, JSON keyed by name) when
+// it is there, the legacy service_role key only while it still works.
+function secretKey(): string {
+  try {
+    const k = (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}") || {})["default"];
+    if (k) return String(k);
+  } catch (_) { /* fall through */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+const db = createClient(Deno.env.get("SUPABASE_URL") || "", secretKey(), {
   auth: { persistSession: false },
 });
 // Tests only: freeze the clock so a month boundary cannot move the figures.
