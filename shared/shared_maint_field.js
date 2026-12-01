@@ -259,6 +259,16 @@
      [{ row, key, list }] and adds a key to `used` once every one of its
      records has a row. The Work Maintenance page runs the same thing in
      applyFieldRecords. */
+  /* A row's day as YYYY-MM-DD, or '' when it has none ('-', blank). */
+  function rowDay(r) {
+    const v = String((r && r.tarikh) || '').trim();
+    let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return '';
+  }
+
   function labelPairs(rows, idx, used, month, taken) {
     const out = [], byRow = new Map();
     const inMonth = (r) => !month || r._month === month;
@@ -272,8 +282,19 @@
         const jenis = f.jenis || JENIS[f.work_type];
         const week  = Number(f.week_no || weekOfDate(f.work_date));
         if (!jenis || !week) return;
-        let cands = (rows || []).filter(r => r && inMonth(r) && r.jenis === jenis
-          && plotKey(r.plot) === plotKey(f.plot_name) && recRound(r.racun) === week);
+        const base = (rows || []).filter(r => r && inMonth(r) && r.jenis === jenis
+          && plotKey(r.plot) === plotKey(f.plot_name));
+        /* THE DAY FIRST. N5-R: the office keyed a row dated 14 Nov for the
+           work the worker recorded on 14 Nov, labelled it Round 1, while the
+           phone filed it in week 2. A row of the same plot and job dated the
+           same day IS that work, whatever the rounds say. */
+        const day = String(f.work_date || '').slice(0, 10);
+        const dated = day ? base.filter(r => rowDay(r) === day) : [];
+        let cands;
+        if (dated.length === 1) cands = dated;
+        /* Then the Round label -- but never onto a row dated another day:
+           the 26 Nov "Round 2" row is not the 14 Nov work. */
+        else cands = base.filter(r => recRound(r.racun) === week && (!rowDay(r) || rowDay(r) === day));
         if (cands.length > 1) {
           const ck = chemKey(f.chemical);
           cands = ck ? cands.filter(r => chemKey(r.racun) === ck) : [];
