@@ -356,8 +356,8 @@ const sheetOf = (page) => page.evaluate(() => {
   await page.evaluate(() => { const x = document.querySelector('#sp-pick-list .sp-pick-tick'); x.checked = true; _spTick(x.value, true); addSeedPlantingWorker(); });
   await page.waitForTimeout(200);
   check('picking one adds it and saves the month',
-    await page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.names, x.opt && x.opt.onConflict])),
-    [['Oct 2026', ['Siti', 'Rina', 'Nur Aina'], 'month']]);
+    await page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.job, x.row.names, x.opt && x.opt.onConflict])),
+    [['Oct 2026', 'seed', ['Siti', 'Rina', 'Nur Aina'], 'month,job']]);
   await page.evaluate(() => {
     const s = document.getElementById('sp-new-name'); s.value = '__other'; _spPickWorker('__other');
     document.getElementById('sp-new-name-other').value = '  Pak   Long ';
@@ -483,8 +483,8 @@ const sheetOf = (page) => page.evaluate(() => {
     addSeedPlantingWorker();
   });
   await c.page.waitForTimeout(200);
-  check('last month is a group, picked and ticked in one Add', await c.page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.names])),
-    [['Oct 2026', ['Ana', 'Budi']]]);
+  check('last month is a group, picked and ticked in one Add', await c.page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.job, x.row.names])),
+    [['Oct 2026', 'seed', ['Ana', 'Budi']]]);
   check('no page errors there', c.errs, []);
 
   // ── 9. A month with no soil filling takes that band off ──
