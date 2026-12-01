@@ -70,5 +70,26 @@ const sched = [{ id: 5, _month: 'Nov 2026', _src: 'pd|W2|P|U7', jenis: 'Penyembu
                  racun: 'Round 1: Antracol 50gm', plot: 'U7', tarikh: '-', batch: '' }];
 const r3 = safe(fr, sched);
 ok(r3.records.length === 1, 'a record the schedule already has is not given a second row', r3.records.length);
+
+/* B9: the schedule has a Round 2 row slotted in WEEK 3, the worker sprayed in
+   week 2. They do not pair, and the page must not add a second Round 2 row
+   beside it: the record stays loose for the office to drag onto its round. */
+const twin = [{ id: 6, _month: 'Nov 2026', _src: 'pd|W3|P|U7', jenis: 'Penyemburan racun kulat dan serangga',
+                racun: 'Round 2: Antracol 50gm + Bond 15mL', plot: 'U7', tarikh: '-', batch: '' }];
+const r4 = safe(fr, twin);
+ok(r4.records.length === 1, 'no second Round 2 row is added beside the scheduled one', r4.records.length);
+ok((r4.unpaired || []).length === 1, 'the record is reported as matching no row instead', r4.unpaired);
+
+/* And an added row already standing beside such a twin is taken off, with its ticks. */
+const stale = { id: 77, _month: 'Nov 2026', _fromFieldRow: 1, jenis: 'Penyemburan racun kulat dan serangga',
+                racun: 'Round 2: Antracol 50gm', plot: 'U7', tarikh: '2026-11-10', batch: '259' };
+const r5 = safe(fr, [twin[0], Object.assign({}, stale)]);
+ok(!r5.records.some(r => r.id === 77), 'the added Round 2 row beside the scheduled one is taken off', r5.records.map(r => r.id));
+ok(!((r5.payrollData['UNN1_Nov 2026_pd'] || {})[77]), 'and its ticks go with it');
+ok(r5.records.length === 1, 'and nothing is added in its place', r5.records.length);
+
+/* A CHECKED added row is settled and is never taken off. */
+const r6 = safe(fr, [twin[0], Object.assign({}, stale, { checked: true })]);
+ok(r6.records.some(r => r.id === 77), 'a Checked added row stays', r6.records.map(r => r.id));
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

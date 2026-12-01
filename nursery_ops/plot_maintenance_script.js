@@ -3768,7 +3768,10 @@ function renderSeedPlantingPayroll() {
   const hy = parts.slice(1).join('');
   if (hy) {
     const wrap = document.createElement('div');
+    /* The same wrapper the sheet's table sits in, so every rule written for
+       that wrapper (the padding, the full width of the table) applies here too. */
     wrap.id = 'sp-hy-wrap';
+    wrap.className = 'tbl-wrap';
     wrap.innerHTML = `<table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table>`;
     tbl.parentElement.insertAdjacentElement('afterend', wrap);
   }
@@ -7639,6 +7642,39 @@ function applyFieldRecords(nursery, monthLbl) {
      once at the end rather than dropped without a word. */
   const unmatched = new Set();
 
+  /* AN ADDED ROW NEVER SITS BESIDE A ROUND THE SCHEDULE ALREADY HAS. A row is
+     added for a verified record that paired with nothing (see below), and on
+     B9 the schedule DID carry a "Round 2" P & D row: the worker sprayed in a
+     different week from the one that row is slotted in, so the two did not
+     pair, and the page put a second Round 2 row beside it. That is one job on
+     two rows. Such a record is left loose instead, and the office drags it
+     onto its round. An added row already standing beside such a twin, and
+     not Checked, is taken off here with its ticks, before anything pairs. */
+  const _pkA = MJMMaintField.plotKey;
+  const _roundLbl = (r) => {
+    const m = /^\s*Round\s+(\d+)\s*:/i.exec(String((r && r.racun) || ''));
+    return m ? m[1] : '';
+  };
+  const _scheduledTwin = (plot, jenis, rnd, except) => !!rnd && (records || []).some((r) =>
+    r !== except && !r._fromFieldRow && _recInMonth(r, monthLbl)
+    && _pkA(r.plot) === _pkA(plot) && r.jenis === jenis && _roundLbl(r) === String(rnd));
+  let droppedAuto = 0;
+  for (let i = (records || []).length - 1; i >= 0; i--) {
+    const a = records[i];
+    if (!a || !a._fromFieldRow || a.checked || !_recInMonth(a, monthLbl)) continue;
+    if (!plots.includes(String(a.plot || '').trim().toUpperCase())) continue;
+    if (!_scheduledTwin(a.plot, a.jenis, _roundLbl(a), a)) continue;
+    const type = _PAYROLL_TYPE_BY_JENIS[a.jenis];
+    const pkey = type && payrollKey(nursery, monthLbl, type);
+    if (pkey && payrollData[pkey] && payrollData[pkey][a.id]) {
+      delete payrollData[pkey][a.id];
+      persistPayroll(nursery, monthLbl, type);
+    }
+    records.splice(i, 1);
+    droppedAuto++;
+  }
+  if (droppedAuto) { try { persistRecords(); } catch (_) {} }
+
   /* Tick the workers the field said did the job.
    
      Provenance matters more than it looks. A tick put here is marked 'field',
@@ -7955,7 +7991,8 @@ function applyFieldRecords(nursery, monthLbl) {
     const fj = f.jenis || _FIELD_JENIS[f.work_type];
     const wk = String(k).split('||')[2] || (f.week_no || _weekOfDate(f.work_date));
     const plotName = plots.find(p => MJMMaintField.plotKey(p) === MJMMaintField.plotKey(f.plot_name));
-    if (fj && plotName && /^[0-9]+$/.test(String(wk))) {
+    if (fj && plotName && /^[0-9]+$/.test(String(wk))
+        && !_scheduledTwin(plotName, fj, wk, null)) {
       const chem = String(f.chemical || '').trim();
       const row = {
         id: Date.now() + Math.floor(Math.random() * 1000) + records.length,
