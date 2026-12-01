@@ -4329,12 +4329,17 @@ function downloadPayrollPDF(opts) {
     const noGate = !!_tpNoGate[key];
     const label = t('tab.transplanting');
 
-    const W_DATE = 20, W_PLOT = 13, W_WORK = 44, W_QTY = 18, W_PER = 20, W_CHK = 16;
-    const FIX = W_DATE + W_PLOT + W_WORK + W_QTY + W_PER + W_CHK;   // 131 of 247 mm
-    const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 11));
-    const tchunks = [];
-    for (let i = 0; i < cols.length; i += per) tchunks.push(cols.slice(i, i + per));
-    if (!tchunks.length) tchunks.push([]);
+    /* EVERY WORKER ON ONE TABLE, fitted to the width -- the office: "fit to
+       宽度 不要分开". It was cut into chunks of 11 mm columns, so an eleventh
+       worker went onto a page of their own with the plots written again.
+       The worker columns now share whatever the fixed ones leave; with a big
+       crew the Work column gives some of its width back first (down to
+       30 mm), and the figures shrink to fit their cell (nowrap). */
+    const W_DATE = 20, W_PLOT = 13, W_QTY = 18, W_PER = 20, W_CHK = 16;
+    const W_WORK = Math.max(30, Math.min(44, CONTENT_W - (W_DATE + W_PLOT + W_QTY + W_PER + W_CHK) - cols.length * 9));
+    const FIX = W_DATE + W_PLOT + W_WORK + W_QTY + W_PER + W_CHK;
+    const per = Math.max(1, cols.length);
+    const tchunks = [cols.slice()];
 
     tchunks.forEach((chunk, ci) => {
       if (ci) newPage();
