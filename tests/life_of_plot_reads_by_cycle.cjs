@@ -31,7 +31,9 @@ const DATA = {
     C('3rd_Culling', 'B11', '228', '2026-06-12', 178), C('3rd_Culling', 'B11', '229', '2026-06-12', 2884),
     T('B11', '263', '2026-07-22', 1646), T('B11', '265', '2026-07-24', 7453),
     { plot_name: 'B11', transaction_type: 'Stock_Calibration', transaction_date: '2026-08-26', quantity_change: -127, batch_name: '265', remark: 'Report: Transplanting. Plot: B11. [APPROVED by x]' },
-    C('2nd_Culling', 'B11', '263', '2026-11-12', 60), C('2nd_Culling', 'B11', '265', '2026-11-12', 41),
+    C('2nd_Culling', 'B11', '263', '2026-11-12', 60),
+    // 265 saved its Alive BEFORE the -127 calibration was approved: 7,453 - 41 = 7,412 (stale).
+    Object.assign(C('2nd_Culling', 'B11', '265', '2026-11-12', 41), { remark: '2nd Culling. Alive: 7412, Dead: 41. CullDate: 2026-11-12' }),
     T('B11', '269', '2026-09-10', 3168), T('B11', '271', '2026-10-24', 135),
     // the checker drone count on the 24 Oct card (keyed after the drone count existed)
     { plot_name: 'B11', transaction_type: 'Transplant_Card', transaction_date: '2026-10-24', quantity_change: 0, batch_name: '271', remark: 'Transplant card. Date: 2026-10-24 DroneQty:130 DroneBy:x', created_at: '2026-10-26T00:00:00Z' },
@@ -96,6 +98,9 @@ const DATA = {
   ok(cyc[1] && /Completed/.test(cyc[1].head) && /12,121/.test(cyc[1].head) && !/→|days/.test(cyc[1].head) && cyc[1].batches.join() === '228,229',
      'cycle 1 under it: 228 + 229, 12,121', cyc[1] && cyc[1].head);
   ok(cyc[0] && cyc[0].secs.join() === 'Batch,Transplanting,2nd Culling,3rd Culling' && cyc[0].heads === 'Date,Transplanted,Date,Alive,Dead,Culling rate (%),Date,Pending culling,Drone Count,Variance,Culling rate (%)', 'one table read across: Batch, then Transplanting, 7th Month 2nd Culling, 3rd Culling side by side', cyc[0] && cyc[0].secs);
+  const r265 = cyc[0] && cyc[0].rows.find(r => r.startsWith('265|'));
+  ok(r265 && r265.split('|')[2] === '7,326' && r265.split('|')[4] === '7,285' && r265.split('|')[5] === '41',
+     'Alive is worked out live: 7,326 transplanted (after the -127) less 41 dead is 7,285, never the stale 7,412 saved in the remark', r265);
   ok(cyc[1] && cyc[1].rows[0] === '228|2025-05-22|3,074|2025-09-14|2,979|95|3.09%|2026-06-12|178|178|0|5.79%',
      'batch 228 on one line: date and 3,074 transplanted; 2nd alive 2,979, dead 95, 3.09%; 3rd pending 178, drone 178, variance 0, 5.79%', cyc[1] && cyc[1].rows[0]);
   ok(cyc[1] && cyc[1].rows[1] === '229|2025-05-22|9,047|2025-09-14|8,978|69|0.76%|2026-06-12|2,884|2,884|0|31.88%', 'batch 229 below it', cyc[1] && cyc[1].rows[1]);
@@ -178,7 +183,7 @@ const DATA = {
   const pageErrs = errs.length;
   await page.waitForTimeout(1500);
   const pre = await page.evaluate(() => document.getElementById('lp-palms-frame').getAttribute('src'));
-  ok(pre === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'PALMS is loaded in the background before anybody presses it', pre);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pre), 'PALMS is loaded in the background before anybody presses it', pre);
   await page.evaluate(() => { window.__boardLoads = 0; document.getElementById('lp-palms-frame').addEventListener('load', () => window.__boardLoads++); });
   await page.click('#lp-side button[data-view="palms-board"]');
   await page.waitForTimeout(300);
@@ -192,14 +197,14 @@ const DATA = {
   const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
   ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);
   ok(pb.shown && pb.others, 'the Plot Status Map replaces the plot list and the record', pb);
-  ok(pb.src === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'the frame opens the real PALMS board, embedded', pb.src);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pb.src), 'the frame opens the real PALMS board, embedded', pb.src);
   ok(pb.on.join() === 'palms-board' && pb.side, 'the side bar stays, with Plot Status Map lit', pb.on);
   ok(pb.hash === '#view=palms-board', 'the address says which, so a reload comes back to it', pb.hash);
   await page.click('#lp-side button[data-view="palms-stages"]');
   const ps = await page.evaluate(() => ({ st: document.getElementById('lp-palms-frame-st').getAttribute('src'), board: document.getElementById('lp-palms-frame').getAttribute('src'),
     stShown: getComputedStyle(document.getElementById('lp-palms-frame-st')).display !== 'none', boardShown: getComputedStyle(document.getElementById('lp-palms-frame')).display !== 'none' }));
-  ok(ps.st === '../nursery_ops/nursery_ops_palms_stages.html?embed=1' && ps.stShown && !ps.boardShown, 'PALMS Settings opens the stage list in a frame of its own', ps);
-  ok(ps.board === '../nursery_ops/nursery_ops_palms_board.html?embed=1', 'the board frame is left as it was', ps.board);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_stages\.html\?embed=1&t=\d+$/.test(ps.st) && ps.stShown && !ps.boardShown, 'PALMS Settings opens the stage list in a frame of its own', ps);
+  ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(ps.board), 'the board frame is left as it was', ps.board);
   await page.click('#lp-side button[data-view="plots"]');
   await page.click('#lp-side button[data-view="palms-board"]');
   await page.waitForTimeout(400);
@@ -382,6 +387,28 @@ const DATA = {
   ok(r8['275'] && !/Est\./.test((r8['275'] || []).slice(4).join('|')) && r8['275'][5] === '0', '275 has started selling, so its 3rd culling shows', r8['275']);
   ok(e8.length === 0, 'no page errors', e8);
   await p8.close();
+
+  console.log('8b. a 3rd culling with no drone count does not complete the cycle');
+  const e8b = [];
+  const p8b = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8b.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8b.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8b.waitForTimeout(600);
+  const tag8b = await p8b.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8b === 'On going', 'B11 cycle 1 with 229 not flown reads On going, not Completed (the office: "3rd 没有drone count的话不算complete")', tag8b);
+  const p8c = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.map(r => r.transaction_type === '3rd_Culling' && r.plot_name === 'B11' && r.batch_name === '229'
+      ? Object.assign({}, r, { quantity_change: 0, remark: 'Culled. CullDate: 2026-06-12' }) : r) }), e8b);
+  await p8c.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p8c.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p8c.waitForTimeout(600);
+  const tag8c = await p8c.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
+  ok(tag8c === 'Completed', 'a 3rd culling of 0 needs no drone, so the cycle is Completed (the office: "如果是0 也是算complete")', tag8c);
+  await p8c.close();
+  ok(e8b.length === 0, 'no page errors', e8b);
+  await p8b.close();
 
   console.log('9. Settings: the estimates, the map stages and the plans are the office own');
   const e9 = [];

@@ -305,7 +305,7 @@
     <div class="card-body">
       <div id="mm-note" class="muted" style="margin-bottom:10px;"></div>
 
-      <div class="mm-h">Task timing</div>
+      <div class="mm-h">General</div>
       <div class="mm-timing">
         <label>Appears early (minutes)
           <input class="mm-in" type="number" id="mm-opens" min="0" max="120" step="5" oninput="mmDirty()"></label>
@@ -313,11 +313,20 @@
           <input class="mm-in" type="number" id="mm-window" min="5" max="240" step="5" oninput="mmDirty()"></label>
         <label>Capture photo within (m)
           <input class="mm-in" type="number" id="mm-pin-range" min="1" max="100" step="1" oninput="mmDirty()"></label>
-        <label>Shortest road track (m)
+        <label>Shortest road track (m, 0 = none)
           <input class="mm-in" type="number" id="mm-min-track" min="0" max="5000" step="5" oninput="mmDirty()"></label>
+        <label>History shows (days)
+          <input class="mm-in" type="number" id="mm-history-days" min="1" max="35" step="1" oninput="mmDirty()"></label>
       </div>
-      <div class="muted" style="margin-top:6px;">Capture photo within: a pin opens its camera only when the guard is this close to it. Shortest road track: a road track shorter than this cannot be stopped or submitted (0 means no minimum).</div>
-      <div id="mm-timing-eg" class="muted" style="margin-top:6px;"></div>
+
+      <div class="mm-h">Can't patrol</div>
+      <div class="muted" style="margin-bottom:8px;">When flood or heavy rain stops a patrol, the guard presses Can't Patrol on the task, picks a reason and records a video of this many seconds. It stops by itself. The reasons are shown on the phone exactly as typed here.</div>
+      <div class="mm-timing">
+        <label>Video length (seconds)
+          <input class="mm-in" type="number" id="mm-np-secs" min="5" max="60" step="1" oninput="mmDirty()"></label>
+      </div>
+      <div id="mm-np-reasons" style="margin-top:8px;"></div>
+      <button type="button" class="btn" style="margin-top:6px;background:#fff;color:#4c1d95;border:1.5px dashed #c4b5fd;" onclick="mmNpAdd()">+ Add reason</button>
 
       <div class="mm-h">Location &amp; time</div>
       <div id="mm-locs"></div>
@@ -512,8 +521,10 @@ const MATA_MALAM_FUNCTIONS = [
   { key:'home',    name:'Main task (home)' },
   { key:'photo',   name:'— Capture photo' },
   { key:'gps',     name:'— GPS track record' },
-  { key:'history', name:'History' },
-  { key:'report',  name:'Report' }
+  { key:'history', name:'History' }
+  /* No Report switch: the report left the app for the office, Nursery Work &
+     Schedule > Work Records > Monthly Night Watchman Record. A key saved
+     before stays in the row and is read by nothing. */
 ];
 
 /* Switches whose ON is not yet worth anything, and saying so on the switch
@@ -1061,7 +1072,7 @@ async function clearBoundary() {
    app is told:
 
      { locations: { BNN: { active, slots: ['18:00', …] }, … },
-       timing:    { opensBeforeMinutes, windowMinutes, pinRangeMeters, minTrackMeters },
+       timing:    { opensBeforeMinutes, windowMinutes, pinRangeMeters, minTrackMeters, historyDays },
        pins:      [ { name, location: 'BNN', lat, lng }, … ] }     any number per location
 
    It is the shape the app has read since it was linked to this database, so
@@ -1073,7 +1084,33 @@ async function clearBoundary() {
    card above lists. A location nobody has decided about follows the app's
    own default, which is the main nursery on and everything else off. */
 const MM_DEFAULT_SLOTS = ['18:00', '21:00', '00:00', '03:00', '06:00'];
-const MM_DEFAULT_TIMING = { opensBeforeMinutes: 15, windowMinutes: 60, pinRangeMeters: 3, minTrackMeters: 0 };
+const MM_DEFAULT_TIMING = { opensBeforeMinutes: 15, windowMinutes: 60, pinRangeMeters: 3, minTrackMeters: 0, historyDays: 7 };
+/* Can't patrol: the video length and the reasons the guard picks from. Absent is 10 seconds and
+   these two. The phone shows a reason exactly as typed (one language, the office's choice). */
+const MM_DEFAULT_NO_PATROL = { seconds: 10, reasons: ['Banjir', 'Hujan lebat'] };
+function mmNpRender() {
+  const box = $('mm-np-reasons');
+  box.innerHTML = '';
+  mm.noPatrol.reasons.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    row.style.marginBottom = '6px';
+    row.innerHTML = '<input class="mm-in" type="text" maxlength="40" style="flex:1;max-width:320px;"><button type="button" class="btn" style="background:#fff;color:#b91c1c;border:1.5px solid #fecaca;padding:6px 10px;" title="Remove">✕</button>';
+    const inp = row.querySelector('input');
+    inp.value = r;
+    inp.oninput = () => { mm.noPatrol.reasons[i] = inp.value; mmDirty(); };
+    row.querySelector('button').onclick = () => { mm.noPatrol.reasons.splice(i, 1); mmDirty(); mmNpRender(); };
+    box.appendChild(row);
+  });
+}
+function mmNpAdd() {
+  if (!mm) return;
+  mm.noPatrol.reasons.push('');
+  mmDirty();
+  mmNpRender();
+  const all = $('mm-np-reasons').querySelectorAll('input');
+  if (all.length) all[all.length - 1].focus();
+}
 const MM_MAX_SLOTS = 12;
 const MM_COLORS = ['#16a34a', '#d97706', '#7c3aed', '#db2777', '#2563eb'];
 let mm = null;            // the draft on screen
@@ -1093,17 +1130,8 @@ const mmSlotsOk = (a) => Array.isArray(a) && a.length > 0 && a.every(t => /^\d{2
 function mmDirty() {
   mmUnsaved = true;
   $('mm-status').textContent = 'Not saved yet.';
-  mmTimingExample();
 }
 
-function mmTimingExample() {
-  const o = Number($('mm-opens').value), w = Number($('mm-window').value);
-  const box = $('mm-timing-eg');
-  if (!Number.isFinite(o) || !Number.isFinite(w)) { box.textContent = ''; return; }
-  const at = (min) => { const t = ((18 * 60 + min) % 1440 + 1440) % 1440;
-                        return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
-  box.textContent = `Example: an 18:00 check-in appears at ${at(-o)} and must be submitted by ${at(-o + w)}.`;
-}
 
 function mmRenderLocs() {
   $('mm-locs').innerHTML = mmLocs.map((l, i) => {
@@ -1188,6 +1216,23 @@ function mmNextName(code) {
   for (let n = 1; ; n++) { const name = `${mmLocName(code)} Pin ${n}`; if (!used.has(name)) return name; }
 }
 
+/* A pin still wearing its automatic name (<location> Pin <n>, or none) is renumbered
+   1, 2, 3 in list order whenever a pin of that location is removed or added, so the
+   office never renames them by hand. A name somebody typed is left alone, and its
+   number is skipped so two pins never share a name. */
+function mmRenumber(code) {
+  const prefix = mmLocName(code) + ' Pin ';
+  const auto = (p) => { const n = String(p.name || '').trim();
+    return !n || (n.startsWith(prefix) && /^[0-9]+$/.test(n.slice(prefix.length))); };
+  const mine = mmPinsOf(code);
+  const taken = new Set(mine.filter(p => !auto(p)).map(p => String(p.name).trim()));
+  let n = 1;
+  mine.filter(auto).forEach(p => {
+    while (taken.has(prefix + n)) n++;
+    p.name = prefix + n; n++;
+  });
+}
+
 function mmRenderPins() {
   const act = mmActive();
   if (!act.some(l => l.code === mmSel)) mmSel = act.length ? act[0].code : null;
@@ -1270,7 +1315,9 @@ function mmRenamePin(i, name) {
 
 function mmRemovePin(i) {
   if (!mm.pins[i]) return;
+  const code = mm.pins[i].location;
   mm.pins.splice(i, 1);
+  mmRenumber(code);
   mmPinSel = -1;
   mmDirty(); mmRenderPins();
 }
@@ -1286,6 +1333,7 @@ function mmInitMap() {
     if (!mmCanSave || !mmSel) return;
     mm.pins.push({ name: mmNextName(mmSel), location: mmSel,
                    lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) });
+    mmRenumber(mmSel);
     mmPinSel = mm.pins.length - 1;
     mmDirty(); mmRenderPins();
   });
@@ -1351,7 +1399,7 @@ async function loadMataMalam() {
     mmLocs.sort((a, b) => (mmIsMain(a.code) ? 0 : 1) - (mmIsMain(b.code) ? 0 : 1) || a.code.localeCompare(b.code, 'en', { numeric: true }));
 
     const saved = (set.data && set.data.settings) || {};
-    mm = { locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [] };
+    mm = { locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [], noPatrol: { seconds: MM_DEFAULT_NO_PATROL.seconds, reasons: MM_DEFAULT_NO_PATROL.reasons.slice() } };
     mmPinSel = -1;
     mmLocs.forEach(l => {
       const s = (saved.locations || {})[l.code] || {};
@@ -1365,6 +1413,8 @@ async function loadMataMalam() {
     /* The two distances: absent is what the phones did before they could be set (3 m, no minimum). */
     if (Number.isFinite(t.pinRangeMeters) && t.pinRangeMeters > 0) mm.timing.pinRangeMeters = t.pinRangeMeters;
     if (Number.isFinite(t.minTrackMeters) && t.minTrackMeters >= 0) mm.timing.minTrackMeters = t.minTrackMeters;
+    /* How many nights History shows: absent is the 7 the phones always showed. */
+    if (Number.isInteger(t.historyDays) && t.historyDays >= 1) mm.timing.historyDays = Math.min(t.historyDays, 35);
     /* A list now. The one-pin-per-location shape it had for a day, { BNN: [lat, lng] }, is still
        read, so a row saved in it opens with its pins rather than without them. */
     const known = new Set(mmLocs.map(l => l.code));
@@ -1383,13 +1433,18 @@ async function loadMataMalam() {
     $('mm-window').value = mm.timing.windowMinutes;
     $('mm-pin-range').value = mm.timing.pinRangeMeters;
     $('mm-min-track').value = mm.timing.minTrackMeters;
+    $('mm-history-days').value = mm.timing.historyDays;
+    const np = saved.noPatrol || {};
+    if (Number.isInteger(np.seconds) && np.seconds >= 5 && np.seconds <= 60) mm.noPatrol.seconds = np.seconds;
+    if (Array.isArray(np.reasons)) mm.noPatrol.reasons = np.reasons.map(r => String(r || '').trim()).filter(Boolean).slice(0, 20);
+    $('mm-np-secs').value = mm.noPatrol.seconds;
+    mmNpRender();
     mmCanSave = true;
     mmUnsaved = false;
     note.textContent = set.data && set.data.updated_at
       ? `Last saved ${String(set.data.updated_at).slice(0, 16).replace('T', ' ')}${set.data.updated_by ? ' by ' + set.data.updated_by : ''}.`
       : 'Nothing has been saved yet, so the phones are on the starting times shown here. Press Save Mata Malam to make them the company\'s.';
     $('mm-status').textContent = '';
-    mmTimingExample();
     mmRenderLocs();
     mmRenderPins();
   } catch (e) {
@@ -1405,11 +1460,16 @@ async function mmSave() {
   const status = $('mm-status');
   const opens = Number($('mm-opens').value), win = Number($('mm-window').value);
   const pinRange = Number($('mm-pin-range').value), minTrack = Number($('mm-min-track').value);
+  const historyDays = Number($('mm-history-days').value);
   let problem = '';
   if (!Number.isInteger(opens) || opens < 0 || opens > 120) problem = 'Appears early must be between 0 and 120 minutes.';
   else if (!Number.isInteger(win) || win < 5 || win > 240) problem = 'Time limit must be between 5 and 240 minutes.';
   else if (!Number.isInteger(pinRange) || pinRange < 1 || pinRange > 100) problem = 'Capture photo within must be between 1 and 100 metres.';
   else if (!Number.isInteger(minTrack) || minTrack < 0 || minTrack > 5000) problem = 'Shortest road track must be between 0 and 5000 metres (0 means no minimum).';
+  else if (!Number.isInteger(historyDays) || historyDays < 1 || historyDays > 35) problem = 'History shows must be between 1 and 35 days.';
+  else if (!Number.isInteger(Number($('mm-np-secs').value)) || Number($('mm-np-secs').value) < 5 || Number($('mm-np-secs').value) > 60) problem = 'Video length must be between 5 and 60 seconds.';
+  else if (!mm.noPatrol.reasons.some(r => String(r).trim())) problem = 'Can\'t patrol needs at least one reason.';
+  else if (new Set(mm.noPatrol.reasons.map(r => String(r).trim().toLowerCase()).filter(Boolean)).size !== mm.noPatrol.reasons.map(r => String(r).trim()).filter(Boolean).length) problem = 'Can\'t patrol has the same reason twice.';
   else if (win <= opens) problem = 'Time limit must be longer than Appears early, so the deadline falls after the check-in time.';
   else if (!mmActive().length) problem = 'At least one location must be On.';
   else if (mmActive().some(l => mm.locations[l.code].slots.some(t => !mmTimeOk(t)))) {
@@ -1429,7 +1489,8 @@ async function mmSave() {
   }
   if (problem) { status.innerHTML = `<span style="color:#b91c1c">${esc(problem)}</span>`; return; }
 
-  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack }, pins: [] };
+  const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack, historyDays }, pins: [],
+    noPatrol: { seconds: Number($('mm-np-secs').value), reasons: mm.noPatrol.reasons.map(r => String(r).trim()).filter(Boolean) } };
   mmLocs.forEach(l => {
     const d = mm.locations[l.code];
     settings.locations[l.code] = { active: d.active, slots: mmSort(d.slots) };

@@ -13,7 +13,7 @@
     <script src="../shared/shared_supabase.js"></script>
     <script src="../shared/shared_staff_gate.js"></script>
     <script src="../shared/shared_access.js"></script>
-    <script src="../shared/shared_palms.js?v=7"></script>
+    <script src="../shared/shared_palms.js?v=8"></script>
     <style>
         /* Batch Record's look, so the two read as one system. */
         body { background-color: #f8f4ec; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
@@ -670,7 +670,7 @@
     // ── Map view ──────────────────────────────────────────────
     function curCycle(p) { return p && p.cycles && p.cycles.length ? p.cycles[p.cycles.length - 1] : null; }
     /* THE STAGE IS PALMS (the office): the stage a plot is on in PALMS decides,
-         Membersih, Meracun secara selingan, Angkat tanah, Isi polibeg, Lining,
+         Membersih, Meracun secara rata, Angkat tanah, Isi polibeg, Lining,
          Transplanting (and Saringan, Tunggu buat culling, Culling before them) -> Empty
          Membesar -> Growing, or Collecting in 1 month from the 8th month after transplant
          Pengambilan (collecting) -> Collecting
@@ -975,9 +975,15 @@
     }
     /* Completed is what the card SHOWS: every batch of the cycle with its 3rd
        culling open on the card. A Tab 6 row saved before any sale is not a
-       culling (255 on N1 read Completed over Est. Feb 2027). */
+       culling (255 on N1 read Completed over Est. Feb 2027). And the 3rd
+       culling has to carry its DRONE COUNT (MapQty:): until the plot is
+       flown the culled figure is not known, so the cycle is still On going
+       (the office: "3rd 没有drone count的话不算complete"). A 3rd culling
+       of NOUGHT needs no drone flown, so it completes without one (the
+       office: "如果是0 也是算complete 因为不需要飞drone"). */
     function lpCycleDone(c, p) {
-        return !!c.end && c.batches.every(b => !b.tAdj || lpC3On(b, p));
+        return !!c.end && c.batches.every(b => !b.tAdj
+            || (lpC3On(b, p) && (b.c3Map != null || (b.c3Has && !b.c3Qty))));
     }
     function cycleHtml(c, p) {
         const bs = c.batches;
@@ -1021,7 +1027,11 @@
         const c3Tot = bs.reduce((a, b) => a + (c3On(b) && b.c3Has ? b.c3Qty : 0), 0);
         const rows = [];
         groups.forEach(g => g.batches.forEach(b => {
-            const alive = b.c2Has ? (b.c2Alive != null ? b.c2Alive : b.tAdj - b.c2Qty) : b.tAdj;
+            /* Alive is worked out LIVE, the way Tab 5 shows it (transplanted - dead
+               + adjustments), never the Alive: saved in the remark: that is the
+               figure on the day of the save and goes stale once a calibration is
+               approved, so a row read 2,285 alive + 17 dead over 2,296. */
+            const alive = b.c2Has ? Math.max(0, b.tAdj - b.c2Qty) : b.tAdj;
             alive2 += alive;
             const c2 = b.c2Has ? b.c2Qty : 0, c3 = c3On(b) && b.c3Has ? b.c3Qty : 0, m3 = b.c3Map || 0;
             rows.push({
@@ -1298,9 +1308,13 @@
     // ── Side bar: Plots & cycles, or the Transplant record by year ──
     let VIEW = 'plots';
     let REC_YEAR = '';
+    /* A stamp per page load, so the framed PALMS pages are fetched afresh
+       and never served out of the browser cache: a frame keeps its own copy
+       through a hard reload of the page around it. */
+    const LP_LOAD = Date.now();
     const PALMS_PAGES = {
-        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1',  title: 'PALMS', sub: 'every plot and the stage it is on.' },
-        'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1', title: 'Settings',  sub: 'the stages a plot moves through.' },
+        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'PALMS', sub: 'every plot and the stage it is on.' },
+        'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
     function setView(v, quiet) {
         VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');

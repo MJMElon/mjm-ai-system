@@ -30,7 +30,7 @@
     { n: 2,  name: 'Tunggu buat culling',        days: 3 },
     { n: 3,  name: 'Culling',                    days: 2 },
     { n: 4,  name: 'Membersih',                  days: 1 },
-    { n: 5,  name: 'Meracun secara selingan',    days: 1 },
+    { n: 5,  name: 'Meracun secara rata',    days: 1 },
     { n: 6,  name: 'Angkat tanah',               days: 5 },
     { n: 7,  name: 'Isi polibeg',                days: 5 },
     { n: 8,  name: 'Lining',                     days: 2 },

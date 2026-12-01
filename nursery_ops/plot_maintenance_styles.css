@@ -183,7 +183,7 @@ th.p-th{background:#dcfce7 !important;color:#166534 !important;border-bottom:2px
 th.d-th{background:var(--gold-bg) !important;color:#92400e !important;border-bottom:2px solid var(--gold-border) !important;}
 th.f-th{background:var(--blue-bg) !important;color:#1e40af !important;border-bottom:2px solid var(--blue-border) !important;}
 td.chem-td{font-size:10px;color:var(--text-muted);background:#f7faf8;padding:5px 10px;font-weight:600;border-bottom:1px solid var(--border) !important;}
-td.plot-td{font-weight:700;font-size:14px;color:var(--green-text);text-align:center;vertical-align:middle;padding-left:16px;border-right:2px solid var(--border);background:#f7faf8;}
+td.plot-td{white-space:nowrap;font-weight:700;font-size:14px;color:var(--green-text);text-align:center;vertical-align:middle;padding-left:16px;border-right:2px solid var(--border);background:#f7faf8;}
 /* Real CSS-drawn 20px check box. The cell has no text — the box + tick are
    drawn entirely from the .ticked class, which every render/toggle sets. */
 td.check-td{position:relative;cursor:pointer;font-size:0;line-height:0;padding:9px 6px;text-align:center;vertical-align:middle;transition:background 0.12s;user-select:none;}
@@ -1516,11 +1516,11 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
   #sm-nav .pn-subgroup:first-child{padding-top:2px;}
 }
 /* Seed Planting: one number box per worker. */
-#payroll-table td.sp-cell{padding:3px 4px;}
-#payroll-table input.sp-in{width:100%;min-width:64px;box-sizing:border-box;
+#payroll-table td.sp-cell, #sp-hy-table td.sp-cell{padding:3px 4px;}
+#payroll-table input.sp-in, #sp-hy-table input.sp-in{width:100%;min-width:64px;box-sizing:border-box;
   padding:5px 6px;border:1px solid var(--border,#d6dfd9);border-radius:7px;
   font:inherit;font-size:12.5px;text-align:right;background:#fff;}
-#payroll-table input.sp-in:disabled{background:#f3f4f6;color:#9ca3af;}
+#payroll-table input.sp-in:disabled, #sp-hy-table input.sp-in:disabled{background:#f3f4f6;color:#9ca3af;}
 /* Icon-collapsed rail: no room for a label, let alone a sub-list under one. */
 .sm-frame.nav-hid #sm-nav .pn-sub{display:none !important;}
 /* Phone: the in-panel subtabs-bar is the only way to switch this, same as
@@ -1770,8 +1770,8 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
    greyed out: the work IS recorded and the row is readable, it is only
    waiting on somebody — and a row that looks disabled reads as a row with
    nothing to do on it, which is the opposite of what this one wants. */
-#payroll-table tbody tr.tp-row-held > td{background:#fffbeb;}
-#payroll-table tbody tr.tp-row-held:hover > td{background:#fef3c7;}
+#payroll-table tbody tr.tp-row-held > td, #sp-hy-table tbody tr.tp-row-held > td{background:#fffbeb;}
+#payroll-table tbody tr.tp-row-held:hover > td, #sp-hy-table tbody tr.tp-row-held:hover > td{background:#fef3c7;}
 
 /* Seed Planting: the month's names, keyed by hand. */
 .sp-names{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;
@@ -1788,7 +1788,7 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
 .sp-chip-sub{font-weight:600;font-size:10.5px;opacity:.7;margin-left:6px;}
 .sp-names-warn{color:#92400e;background:var(--gold-bg,#fffbeb);border-color:var(--gold-border,#fcd34d);font-size:12px;font-weight:700;}
 .sp-pick{padding:6px 9px;border:1px solid var(--border,#d6dfd9);border-radius:8px;font:inherit;font-size:12.5px;min-width:200px;background:#fff;}
-#payroll-table .sp-checked{background:#ecfdf5;color:#15803d;border-color:#a7f3d0;font-weight:700;}
+#payroll-table .sp-checked, #sp-hy-table .sp-checked{background:#ecfdf5;color:#15803d;border-color:#a7f3d0;font-weight:700;}
 /* ── CULLING MONITORING: THE RULE, KEYED ────────────────────────────────
    The office asked for the things that can affect it on Settings, and the
    reason is that not one of them was on a screen: the 15-day target, the
@@ -2196,18 +2196,22 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
    capped block and sat on the left of its cell; the second job band lost its
    green to the zebra rule; the batch cell carried the Work Record plot
    tint and a heavy rule beside it. */
-#payroll-table tr.sp-head th .th-wrap{margin:0 auto;text-align:center;}
-#payroll-table tbody tr.sp-job-row > td.sp-job{background:var(--green-mid) !important;color:var(--green-text) !important;
+#payroll-table tr.sp-head th .th-wrap, #sp-hy-table tr.sp-head th .th-wrap{margin:0 auto;text-align:center;}
+#payroll-table tbody tr.sp-job-row > td.sp-job, #sp-hy-table tbody tr.sp-job-row > td.sp-job{background:var(--green-mid) !important;color:var(--green-text) !important;
   padding:9px 14px;vertical-align:middle;}
-#payroll-table tbody tr.sp-job-row:hover > td.sp-job{background:var(--green-mid) !important;}
-#payroll-table td.sp-batch{font-weight:700;text-align:center;}
-#payroll-table input.sp-in{text-align:center;}
-#payroll-table tbody tr:not(.sp-job-row):not(.sp-head):not(.sp-sub-row) > td{vertical-align:middle;}
+#payroll-table tbody tr.sp-job-row:hover > td.sp-job, #sp-hy-table tbody tr.sp-job-row:hover > td.sp-job{background:var(--green-mid) !important;}
+#payroll-table td.sp-batch, #sp-hy-table td.sp-batch{font-weight:700;text-align:center;}
+#payroll-table input.sp-in, #sp-hy-table input.sp-in{text-align:center;}
+#payroll-table tbody tr:not(.sp-job-row):not(.sp-head):not(.sp-sub-row) > td, #sp-hy-table tbody tr:not(.sp-job-row):not(.sp-head):not(.sp-sub-row) > td{vertical-align:middle;}
 tr.sp-job-row td.sp-job .sp-job-name{display:inline-block;vertical-align:middle;}
 tr.sp-job-row td.sp-job .sp-job-btn{float:right;margin:0;padding:3px 10px;font-size:11px;font-weight:700;line-height:1.4;
   background:rgba(255,255,255,.75);color:var(--green-text);border:1px solid rgba(0,0,0,.08);border-radius:6px;
   text-transform:none;letter-spacing:0;}
 tr.sp-job-row td.sp-job .sp-job-btn:hover{background:#fff;}
+/* Space between the two Pre Nursery bands: each job has its own area, not one
+   table running straight from one into the other. */
+#payroll-table td.sp-fill, #sp-hy-table td.sp-fill{background:transparent !important;border:0 !important;padding:0 !important;}
+#payroll-table tbody tr.sp-gap > td, #sp-hy-table tbody tr.sp-gap > td{height:36px;padding:0 !important;border:0 !important;background:transparent !important;}
 tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:var(--green-text);opacity:.7;text-transform:none;letter-spacing:0;}
 
 /* Where Each Job Is Done: jobs the office adds, and the Add job dialog. */
@@ -2241,3 +2245,70 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .cj-tbl tr.cj-checked td{background:#f6fbf7;}
 .cj-add{margin-top:8px;}
 .cj-warn{margin-bottom:8px;}
+
+/* Monthly Night Watchman Record (watchman_report.js): the Mata Malam report */
+.wm-wrap{background:#fff;border:1px solid var(--wr-line,#e6ebe8);border-radius:12px;padding:16px;}
+.wm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.wm-title{font-size:16px;font-weight:800;color:var(--wr-text,#1f2a24);}
+.wm-sub{font-size:13px;color:var(--wr-muted,#6b7a72);margin-top:2px;}
+.wm-print{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--wr-line,#d9e0dc);background:#fff;font-weight:700;cursor:pointer;}
+.wm-print:hover{background:#f3f6f4;}
+.wm-sum{display:inline-block;margin:0 0 12px;padding:8px 12px;border:1px solid var(--wr-line,#e6ebe8);border-radius:10px;font-size:13px;}
+.wm-note{font-size:13px;color:var(--wr-muted,#6b7a72);padding:8px 0;}
+.wm-note.wm-bad{color:#b42318;}
+.wm-table td{vertical-align:top;}
+.wm-c{text-align:center;}
+.wm-date{white-space:nowrap;}
+.wm-times{display:flex;flex-wrap:wrap;gap:4px;}
+.wm-time{display:inline-block;padding:2px 7px;border-radius:999px;font-size:12px;white-space:nowrap;background:#f1f4f2;color:#55625b;}
+.wm-time.ok{background:#e7f4ec;color:#1b6b3a;}
+.wm-time.no{background:#fdecea;color:#b42318;}
+.wm-day{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#f1f4f2;color:#55625b;}
+.wm-day.ok{background:#e7f4ec;color:#1b6b3a;}
+.wm-day.no{background:#fdecea;color:#b42318;}
+.wm-time.rain{background:#fff4d6;color:#9a6700;}
+.wm-day.rain{background:#fff4d6;color:#9a6700;}
+.wm-video{margin-left:4px;color:#9a6700;font-weight:700;text-decoration:underline;}
+
+/* Pending shows no Track, Remark, Audit, Nelos or Repair (renderRecords). */
+.rec-table.rec-pending-view .rc-ph{display:none;}
+
+/* The Actions heading carries the Checked filter: a funnel icon, not a dropdown.
+   Outline while All, a filled green square while a filter is on. */
+#recview-list .rec-act-th{position:relative;white-space:nowrap;}
+#recview-list .rec-chk-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;
+  vertical-align:middle;border:none;border-radius:4px;background:transparent;color:var(--wr-muted,#6b7a72);cursor:pointer;padding:0;}
+#recview-list .rec-chk-btn:hover{background:var(--wr-hover,#eef4f0);color:var(--green-text,#136c3a);}
+#recview-list .rec-chk-btn.on{background:#14532d;color:#fff;}
+/* Approved only: Pending draws no checked row, so it carries no filter. */
+#recview-list .rec-pending-view .rec-chk-btn,#recview-list .rec-pending-view .rec-chk-menu{display:none;}
+#recview-list .rec-chk-menu{position:absolute;right:8px;top:100%;z-index:30;min-width:130px;background:#fff;border:1px solid var(--wr-line,#dde5df);
+  border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;text-align:left;}
+#recview-list .rec-chk-menu[hidden]{display:none;}
+#recview-list .rec-chk-menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:7px 10px;border-radius:6px;
+  font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:#1f2a24;cursor:pointer;}
+#recview-list .rec-chk-menu button:hover{background:var(--wr-hover,#eef4f0);}
+#recview-list .rec-chk-menu button.sel{color:var(--green-text,#136c3a);}
+#recview-list .rec-chk-menu button.sel::before{content:"\2713  ";}
+
+/* Transplanting flows to the FC Portal from (Settings) */
+.tf-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #eef2ef;font-size:13px;}
+.tf-lab{min-width:180px;color:#64748b;font-weight:700;}
+.tf-x{border:1px solid #fecdd3;background:#fff;color:#e11d48;border-radius:6px;width:24px;height:24px;cursor:pointer;font-weight:900;}
+.tf-edit{margin-top:12px;font-size:12px;font-weight:800;color:#475569;display:flex;gap:14px;flex-wrap:wrap;}
+.tf-edit label{display:flex;flex-direction:column;gap:6px;max-width:240px;}
+.tf-edit input{border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:14px;}
+.tf-line{display:flex;align-items:center;gap:10px;font-size:14px;color:#334155;padding:6px 0;}
+.tf-to{margin-left:14px;}
+.tf-day-v{min-width:24px;text-align:center;font-size:16px;}
+.tf-day{width:64px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;font-size:15px;text-align:center;}
+.tf-own{font-size:12px;color:#64748b;margin-top:4px;}
+
+#sp-hy-wrap{margin-top:16px;}
+#sp-hy-table{width:100%;}
+/* Mengisi Tanah ke Hyplug has its own colour, so it reads as a different job
+   from Seed Planting above it. */
+#payroll-table tbody tr.sp-job-row.sp-job-hyplug > td.sp-job,
+#sp-hy-table tbody tr.sp-job-row.sp-job-hyplug > td.sp-job{background:#dbeafe !important;color:#1e3a8a !important;}
+#payroll-table tbody tr.sp-job-row.sp-job-hyplug:hover > td.sp-job,
+#sp-hy-table tbody tr.sp-job-row.sp-job-hyplug:hover > td.sp-job{background:#dbeafe !important;}

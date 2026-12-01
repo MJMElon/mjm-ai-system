@@ -8267,6 +8267,31 @@ hold the ring under 100 for ever on everything keyed since, with the map on
 screen. `t3CardMaps` is rebuilt by every sync and only ever ADDS — a row
 carrying its own `MapUrl:` answered yes before and still does.
 
+### A card has as many drone maps as it took to fly it, each with a remark
+
+*"transplant map 我要可以upload多张 和 写remark"*. The card stored ONE map
+(`MapUrl:`), so a second picture replaced the first. It is a LIST now:
+`MapList:` on the `Transplant_Card` remark, written with tab 6 own codec
+(`t6EncodeDocs`), and `MapUrl:` stays the FIRST map, so the ring, Life of
+Plot and every older reader go on working. A card from before (a `MapUrl:`
+only, or a map on a tray row) reads as a list of one and is seeded into the
+list the first time it is written (`mapSeed`), so the old picture is kept.
+
+- **The chip opens a panel** (`openT3CardMaps`): every map, each opening in
+  the viewer, each with its own remark box and a cross beside it (a SIBLING,
+  never inside). The chip counts them, `Maps · 3`.
+- **Maps are ADDED, never replaced**, several at a time; each uploads on its
+  own and only those that reached storage are written. The panel then opens
+  with the cursor in the first new map remark.
+- **Remarks have their own Save** (`saveT3CardMapNotes`), lit only once one
+  is typed, and closing over an unsaved remark asks. The panel is outside
+  the tab, so it is not the tab dirty flag that guards it.
+- **Removed by URL, the file left in storage**, like the census.
+- **A signed-off report opens it read only** and every writer refuses in
+  code (`_t3CardLocked`).
+
+`tests/a_transplant_card_has_many_maps.cjs`. Nothing to run in the database.
+
 ### A heading that moved INTO the card left the foot wordless
 
 The office read the bottom of the tab and asked — *这三个是什么 - 1057 1057*.
@@ -9232,6 +9257,9 @@ no point, as before. A record with no point answers every pin of its
 location and time (`logCoversPoint`), so nothing old is marked missed. A pin
 is told apart by its NAME, so the card refuses two pins of one location
 sharing one, and a pin renamed is a new pin from that night on.
+**A pin still wearing its automatic name is renumbered** (`mmRenumber`): removing
+or adding a pin numbers that location automatic pins 1, 2, 3 in list order; a
+name somebody typed is left alone and its number skipped.
 
 **AND ONE ROAD TRACK FOR THE TASK**, started and stopped on that screen,
 running while every pin is checked in. It is stored on the task's first
@@ -9240,8 +9268,10 @@ any check-in waits for the first one. The task stays in the To-Do List
 while its track is still recording, so Stop can always be reached.
 
 **What each person may USE is on Portal View & Function**, a Mata Malam
-row under Maintenance with five switches: `home` (main task), `photo`
-(capture photo), `gps` (GPS track record), `history`, `report`. It is ONE
+row under Maintenance with four switches: `home` (main task), `photo`
+(capture photo), `gps` (GPS track record), `history`. **The Report left the
+app** (see *Monthly Night Watchman Record* below), and a `report` key saved
+before is read by nothing. It is ONE
 app and two columns: a Field Conductor, Assistant Field Conductor, Admin or
 Estate Manager reads the FC Portal column, everybody else the Worker Portal
 column. `mata_malam_access(w)` in the SQL file decides which and
@@ -9251,12 +9281,36 @@ app obeys it. The keys are spelled in `MATA_MALAM_FUNCTIONS` here and
 keeps the last one it had. Photo off is a check-in with no picture; gps
 off is no road track, the check-in still records where it was made.
 
-**Two distances are on the card too**, under Task timing, stored in
+**Two distances are on the card too**, under General (the box was headed Task timing), stored in
 `timing`: **Capture photo within** (`pinRangeMeters`, 1 to 100, default 3) is
 how close a guard must stand to a pin before its camera opens, and **Shortest
 road track** (`minTrackMeters`, 0 = no minimum) is the shortest track that may
 be stopped or submitted. Absent is what the phones did before (3 m, no
 minimum); `getPinRangeMeters` / `getMinTrackMeters` in the app read them.
+**History shows** (`historyDays`, 1 to 35, default 7) is how many nights the
+phone History lists; `getHistoryDays` in the app reads it. 35 is the most
+because `mata_malam_state` hands the phone 35 days of check-ins.
+
+**The history can be cleared**, once, by `shared/RUN_ME_clear_mata_malam_history.sql`:
+it deletes every `mata_malam_logs` row (settings, pins and times untouched, photos
+left in storage) and stamps `mata_malam_settings.logs_cleared_at`, which
+`mata_malam_state` hands to the phones. Each phone keeps its own copy of the
+history, so `applyLogsCleared` in the app (2026-11-30a) takes off every record
+made before the stamp on its next sync and moves the tracking start to it, so the
+nights before do not come back as missed. Running the file again clears again.
+**THE LIVE DATABASE HAS NEVER HAD `RUN_ME_mata_malam_staff.sql` RUN** (no
+`mata_malam_who`, checked 30 Nov 2026). The first clear file copied the staff
+body, so `mata_malam_state` failed on every sync: the phones kept their old
+history, and a phone coming in from the Worker Portal lost its own location
+(`startSession` writes a session with no `myLocations`, and the sync that
+fills it failed) and showed every location.
+`shared/RUN_ME_mata_malam_sync_again.sql` is the repair, and both files now
+ask `to_regprocedure('public.mata_malam_who(uuid)')` and fall back to
+`worker_from_token`, so they work with or without the staff file. **Before
+copying a function body out of a RUN_ME file, check that file was run.**
+`RUN_ME_mata_malam_staff.sql` does not carry the stamp; run after these, it
+takes the field off `mata_malam_state`, which costs nothing for phones that
+already synced.
 
 **A worker sees only the location the Worker Namelist files them under.**
 `mata_malam_my_locations(w)` (`shared/RUN_ME_mata_malam_own_location.sql`)
@@ -11367,9 +11421,44 @@ name.
   ids it is handed: a view missing from that list stays lit for ever once
   pressed.
 
+**AND MONTHLY NIGHT WATCHMAN RECORD IS THE MATA MALAM REPORT**, moved off
+the phone: *"把Mata Malam的report整个搬去 ... Monthly Night Watchman Record"*.
+`nursery_ops/watchman_report.js` draws it into `#recview-watchman` for the
+nursery circle and the month picked at the top: one row per night, each
+check-in time with a tick or a cross, done / total, Completed / Not
+Completed / In Progress, the guards, a summary and Print. **The rules are
+the app own, copied** (`dailyWork` in MataMalam app.js, now deleted there):
+the shift day runs past midnight, a time is done when every pin of the
+location was checked in, the times and pins are what System Setting > Mata
+Malam holds NOW, and nothing before the first check-in anybody made is a
+missed night. It READS `mata_malam_settings` and `mata_malam_logs` as the
+staff account and writes nothing; staff reading the logs needs
+`shared/RUN_ME_mata_malam_report_in_office.sql`, and until it is run the
+view says so. The app lost its Report button and page, and Portal View &
+Function lost its Report switch.
+
 `tests/work_records_has_four_entries.cjs` serves the repository itself;
 **18 of its 26 checks fail on the previous page**, each by name. Nothing to
 run in the database.
+
+### Pending shows no Track, Remark, Audit or Nelos, and Done Repair is gone
+
+*"pending部分 图二都不需要"*, then *"done repair in approved也是removed"*.
+On Pending the four are only dashes (they are about approved, audited
+work), so the cells are drawn and hidden by `.rec-pending-view .rc-ph`,
+one renderer for both tabs; every colspan follows `recCols` (7 or 11).
+Done Repair is off both tabs; `r.repaired` is still stored and read by
+nothing on this table. Track Record is 136px so a picture and `1.63 km`
+fit. Section 9 of `the_records_list_is_three_parts.cjs`.
+
+The Actions heading carries a Checked filter, a funnel ICON and a small
+menu, never a dropdown (*"加这样的icon就可以了 不要drop down"*); the value is
+the hidden `rf-filter-check`, on the APPROVED tab only (All,
+Checked, Unchecked; *"action要可以filter check / uncheck"*). It is applied
+after the tab split, never to `filtered`, so the tab counts and the plot
+line still count the whole month; Checked leaves the loose rows off. The
+label sits in its own `<span data-i18n>`, or `applyI18n` would wipe the
+select. Section 10 of the same test.
 
 ### The Records list is THREE parts, and one of them had no reader at all
 
@@ -11932,6 +12021,167 @@ the wholesale `|| r.checked) return;` is gone and that the branch replacing
 it reaches the worker and the walk and nothing else. **Nothing to run in the
 database.**
 
+##### AND A CHECK DOES NOT HIDE WHO IS STILL WAITING
+
+Two screenshots side by side, and the office's own reading of them: *"现在的
+意思是 在FC portal还没被approved的case居然出现在approved那边并且被checked了"*.
+
+**BOTH SCREENS WERE RIGHT AND THE PAGE WAS HIDING THE DIFFERENCE, which is
+the fault and not the row.** The office had keyed that row by hand and
+Checked it, so it is approved — the section above is why, and that half is
+correct. What was wrong is what the Check then did to the WORKER'S OWN
+record: `_coveredByChecked` left a waiting submission off the Pending list
+whenever a CHECKED office row covered the same morning, so pressing Check
+took the worker's record off the one screen that was asking about it.
+
+**THE ROW LEAVING PENDING AND THE RECORD LEAVING PENDING ARE TWO DIFFERENT
+STATEMENTS, and only the first is true.** The office agreeing a quantity says
+nothing whatever about whether the Field Conductor has verified the morning —
+and until he does, `syncTicks` reaches that row with nothing (the ADD-ONLY
+branch one section up is what finally lets a late verification land). So the
+screen was reporting a crew as settled while the name behind it had still not
+arrived, with the FC Portal card sitting there and the office unable to see
+why the two did not add up.
+
+**IT WAS INVISIBLE BOTH WAYS, which is why it took a screenshot.** The row
+reads complete on Approved, the record is gone from Pending, and the FC card
+is on a different phone — three screens, none of them saying a word.
+
+Four things in it, and three are rules this file already has:
+
+- **`_coveredByChecked` IS DELETED, not narrowed.** The one thing it did was
+  hide work, and the whole argument of the Pending tab is that an arrived
+  submission nobody has looked at belongs on a screen. `_checkedRoundKeys`
+  stays, with one reader left (`_fieldUnpaired`) and a doc comment saying so,
+  because a group a checked row is pairing with is not *verified work that
+  reached the office and attached to nothing*.
+- **THE REMOVAL ALONE CHANGES NO PIXEL, and that is the near-miss worth
+  keeping.** The waiting chip is drawn on PENDING ONLY — the office took the
+  Approved-tab orange off themselves (*"Approved tab 的橙色 完全不需要这个功
+  能"*) — and the row they were looking at is approved, so deleting the hide
+  puts nothing back on their screen. Shipping that as *the fix* would have
+  been a true change that answered nothing they had asked.
+- **SO THE CHECK ASKS, at the moment of the press.** `_waitingOnRow(r)` is
+  `_submissionScheduleRow` asked the other way round, and `toggleChecked`
+  names the worker, the day and the count before it writes, and says plainly
+  that nothing on the Approved tab will mention it again. **Asked only on the
+  way IN**: an untick is the office taking the agreement back, which is the
+  safe direction and already has a confirm of its own.
+- **IT DOES NOT REFUSE.** The office may well mean to agree the figure ahead
+  of the conductor — that is their screen and their decision — and a gate
+  here would be this page overruling them. The press is answered, not blocked.
+
+`tests/a_check_does_not_hide_who_is_waiting.cjs` drives the real page: **24
+checks, 17 of them failing on the previous build**, the headline one in the
+office's own terms — *the waiting record is still on Pending after the row is
+Checked*. **Nothing to run in the database.**
+
+##### AND THE CHEMICAL NAME IS NOT EVIDENCE, EXCEPT ON P & D
+
+The office, over an Interrow card for Muhamad Azhar on N1 whose chemical read
+differently from the office row: *"现在的做法是对的 只要日期 工人 round 对
+就可以进去 chemical就跟着operation那边的"*, then *"chemical那行 对round 1
+round 2这样 后面的药水名字不用一致 因为可能会被改"*.
+
+**THEY OVERRULED THE OBVIOUS FIX TWICE, and the reason is a fact about their
+own data: the chemical on a row GETS EDITED.** A round is a fact about the
+work; the chemical beside it is a label the office changes. So a phone sending
+`Acosta 120mL` against an office row reading `Round 2: Acosta 120mL` — or
+against `Round 2: Monex` after somebody corrected it — is the SAME morning,
+and `_coveredByVerifiedMorning` comparing the day, the plot, the job and the
+worker and nothing else is right.
+
+**AND THEN ONE EXCEPTION, in three words: `PxD要看药水`.** P & D really does
+run two different chemicals on one plot in one week — their own U1 carries
+`Round 1: Antracol 50gm + Bond 15mL` and `Round 1: Cyper 60mL + Bond 15mL` —
+so there the chemical is the only thing that tells two mornings apart.
+
+**IT IS ASKED ONLY WHERE THE ROUND CANNOT ANSWER.** `_chemMatched(row, list,
+ambiguous)` takes a third argument, and `ambiguous` is **two or more office
+rows sharing one `_fieldKey`** (job, plot, round) — counted once into
+`roundRows` before the loop. On every ordinary row the chemical is not
+consulted at all, so nothing the office said is overruled; on the one shape
+where the round is not an answer, the group is narrowed to the records whose
+`_chemKey` agrees. **Strictly a narrowing**: a record with no chemical, or a
+row with none, keeps the round as its only route.
+
+**THE CHECK IS WHAT STOPPED TWO MORE CHANGES.** The same reading suggested
+adding the ROUND to `_coveredByVerifiedMorning` (two rounds of one job on one
+morning read as one) and the chemical beside it.
+`shared/CHECK_a_second_round_the_same_morning.sql` is read-only and answers it
+off the real data; the office ran it and it came back **22 waiting, 0 hidden
+by this rule, 0 of them on a DIFFERENT round** — so neither change moved
+anything at all, and both were dropped. *"What does this actually move"*
+reversing a decision that reads perfectly well on paper, for the third time in
+this file.
+
+Section 1 of `tests/checked_locks_the_qty_not_the_crew.cjs` lifts the shipped
+`_chemMatched` and drives it both ways round, and its wrapper passes
+`ambiguous` TRUE on purpose: that section is about the narrowing, and lifted
+with the flag false every check in it would pass over the rule.
+
+#### AND A ROW THE OFFICE NEVER PLANNED IS ADDED BY THE FIELD CONDUCTOR
+
+The office: *"如果worker那边没有的schedule 我想要FC可以帮忙加 加了以后工人才
+开始做就有track record了"*.
+
+**THE PHONE IS WHERE THE WHOLE OF IT LIVES, and this section is here for the
+two halves that are the office's.** The worker's to-do list IS
+`nops_maint_state` read through `worker_schedules` and nothing else, so a plot
+the office could not name on the 1st has no row to tick on the 15th — and it
+is the WALK the office is after, which only the person in the plot can
+record. The conductor could already key such a job himself; what he could not
+do was put it in front of the person who walks it.
+`Barcode_Counter/CLAUDE.md` has the rules.
+
+**IT IS NOT WRITTEN INTO `nops_maint_state`, and that is the one thing to
+know before changing anything here.** `saveSchedule` writes that payload
+WHOLE on every press, so a row a phone put inside it is a row the next office
+save drops silently — possibly while a worker is standing in the plot. The
+extra rows therefore live in **`nops_maint_extra_tasks`** beside the plan and
+are merged on the phone, the same way a replant plot is offered without being
+keyed. The office's own Work Maintenance page reads neither and is untouched.
+
+**THERE WAS NO WAY TO DO THIS WITHOUT SQL.** A worker signed in with a PIN is
+`anon` and cannot read any table directly, so the rows reach the phone through
+`worker_extra_tasks(p_token)` like everything else on that portal.
+`shared/RUN_ME_fc_adds_a_row_for_the_worker.sql` is the table, the function
+and the grants. Three things in it:
+
+- **IT IS SCOPED BY PLOT, not merely by nursery** as `worker_schedules` is.
+  `worker_submit_maint` refuses a save against a plot `worker_plots` does not
+  return and raises 42501, so a row offered outside the boundary is a plot
+  somebody walks and is only then refused for — AFTER the walk. The phone
+  filters as well; this is the half that cannot be got round.
+- **A REMOVAL IS A RECORD AND NEVER A DELETE**, and the unique index is
+  PARTIAL on `removed_at` so the same plot can be added again. Same choice
+  the rejected signup and the admin-closed plot made: a conductor who added
+  the wrong plot must not need the dashboard to put it right.
+- **A DATABASE WITHOUT THE TABLE ANSWERS NOTHING RATHER THAN RAISING**
+  (`to_regclass`), so the function can be installed before or after the
+  table and neither order breaks a board.
+
+**WHAT THE OFFICE SEES IS NOTHING UNTIL THE WORK IS DONE**, which is their own
+answer to the question (*"工人做了才出现"*). The record arrives, the conductor
+verifies it, and the row then appears under its plot on the Records list,
+because a verified record matching no planned round is already drawn there —
+*"WORK NO SCHEDULE ROW CLAIMS SITS UNDER ITS OWN PLOT"*, one screen along. So
+no office screen was added for this, and the two changes meet without either
+knowing about the other.
+
+**AND THE `pay.unpaired` BANNER IS WHERE THIS LANDS ON THE SCHEDULE SIDE.**
+Such a record pairs with no planned row, so it is named there — *verified work
+that reached the office and attached to nothing* — and its one remedy, *add
+the row to the schedule for this month, then Sync from Schedule*, is now
+exactly right for it where it is only one of three causes for the others. That
+sentence is owed a second look the day anybody touches it.
+
+Tested on the scratch Postgres against the state production is actually in:
+run fresh, run twice, a duplicate add refused by the index even in another
+letter case, a bounded worker seeing only his own plot while a worker with no
+boundary sees every one, a removal hiding the row, a re-add after a removal,
+and a bad token raising *not signed in*.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
@@ -12398,6 +12648,10 @@ Transplanting, 2nd Culling, 3rd Culling, each with its dates, quantities and %.
 - **Cull date is the `CullDate:` in the remark.** Tab 5 falls back to the
   save day; Tab 6 shows none, so neither does this page — `c3Sort` (last
   CullSessions day, else the save day) only splits the cycles.
+- **Alive is worked out live**, transplanted after calibration less dead, the
+  way Tab 5 shows it, never the `Alive:` saved in the remark: that is the day
+  of the save and goes stale once a calibration is approved (the office: a
+  row read 2,285 alive + 17 dead over 2,296, *2523不对吧*).
 - **2nd culled %** is over the transplant after approved calibration (Tab 5),
   **3rd culled %** over the transplant (Tab 6); totals are weighted.
 - **What it does NOT copy**: Tab 6 shows 3rd Culled LIVE (2nd culled +

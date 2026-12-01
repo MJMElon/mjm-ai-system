@@ -415,18 +415,26 @@ const payOf = (page, sec) => page.evaluate((s) =>
   await mp.click('#ca-save');
   check('both days are required — that is the run, and the run is the rule',
     m.errs.some(e => /Key both days/.test(e)), true);
-  /* THE 15-DAY RULE STILL DECIDES. Adding by hand supplies a run PALMS has
-     not got; it does not waive the test — which is what keeps this from
-     being the Count it button the office took off. */
+  /* THE 15-DAY RULE STILL DECIDES, AND AN OVER-TARGET RUN IS STILL ADDED —
+     the office: "也要可以add 但是会在底下not eligible部分". It goes on the
+     list under NOT earning it and pays nothing. */
   await mp.fill('#ca-start', D(1));
   await mp.fill('#ca-end', D(26));
-  check('the dialog times it as it is keyed, and says it cannot go in',
+  check('the dialog times it as it is keyed, and says where it will go',
     await mp.evaluate(() => document.getElementById('ca-days').textContent),
-    '25 days — over 15, this cannot be added');
+    '25 days — over 15, it goes under NOT earning it');
   await mp.click('#ca-save');
-  check('and the save refuses it, naming the figure',
-    m.errs.some(e => /B9 took 25 days, which is over 15/.test(e)
-                  && /does not waive the rule/.test(e)), true);
+  await mp.waitForFunction(() => document.getElementById('cull-add').style.display === 'none');
+  await mp.waitForFunction(() => /B9/.test(document.getElementById('payroll-table').textContent));
+  check('an over-target run is added, on the list and NOT earning it',
+    (await rowsOf(mp)).find(r => r[0] === 'B9'), ['B9', false, 25, false]);
+  check('…and the NOT-earning list says why',
+    await mp.evaluate(() => _cullWhy(cullIncentiveRows(getNursery(), document.getElementById('global-month').value).find(r => r.plot === 'B9'))),
+    'Over 15 days');
+  await mp.evaluate(() => openCullAdd());
+  await mp.fill('#ca-plot', 'B9');
+  await mp.fill('#ca-start', D(1));
+  await mp.evaluate(() => { window.confirm = () => true; });
   await mp.fill('#ca-end', D(10));
   await mp.fill('#ca-remark', 'PALMS was never closed for this plot');
   await mp.click('#ca-save');
