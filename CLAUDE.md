@@ -12783,3 +12783,16 @@ soon from N months); the stage colours and names went with the map. The
 paragraphs above about the four-stage map, its key and zoom describe what was.
 Sections 6 and 7 of `tests/life_of_plot_reads_by_cycle.cjs` read the cats off
 the real PALMS board in the frame.
+
+## Print on a DO OPENS it; the download icon SAVES it
+
+Review DO Details (`operation/operation_delivery.html`): **Print PDF** opens
+the DO in a new tab to look at and print from (*"click in just direct to view
+the docs first"*), and the **download icon** beside it saves the file.
+`printCurrentDO('view' | 'download')` is the one builder for both, so the two
+cannot disagree; the signed-original-from-the-bucket rule is the same either
+way. The tab is opened INSIDE the click, before any await, or a popup blocker
+eats it, and a blocked tab falls back to a download rather than to nothing.
+`tests/a_signed_do_downloads_signed.cjs` section 5. Headless Chromium has no
+PDF viewer, so there the tab turns the PDF into a download of ITS OWN, which
+the test reads as the tab having got the PDF. Nothing to run in the database.
