@@ -2777,12 +2777,14 @@ function cullIncentivePlots(secFilter) { return _cullAll(secFilter).filter(r => 
 function cullIncentiveHeld(secFilter) { return _cullAll(secFilter).filter(r => r.counts && !r.check); }
 
 /* One configured name to one register row — or to nobody, and why. */
-function cullWorker(name) {
+function cullWorker(name, person) {
   /* THE RULE LIVES IN shared_cull_incentive.js AND THIS IS NOT A SECOND
      COPY OF IT. The dropdown on Settings offers whatever this resolves to,
      so a name the office picked and a name the claim cannot find would be
      two answers to one question. */
-  const m = MJMCullIncentive.resolveName(name, workers);
+  const m = MJMCullIncentive.resolvePerson
+    ? MJMCullIncentive.resolvePerson(Object.assign({ name }, person || {}), workers)
+    : MJMCullIncentive.resolveName(name, workers);
   return { w: m.row, clash: m.clash };
 }
 
@@ -2796,7 +2798,7 @@ function cullIncentivePay(rows, secFilter) {
     .filter(p => !secFilter || p.nursery === secFilter)
     .forEach(p => out.push({ ...p, rule: 'own', plots: ok.filter(r => r.section === p.nursery) }));
   return out.map(p => {
-    const m = cullWorker(p.name);
+    const m = cullWorker(p.name, p);
     return { ...p, known: m.w, clash: m.clash || [], amount: p.plots.length * p.rm,
              // The register's section where it knows them; the FC's own
              // nursery otherwise, so the Monthly Payroll files them somewhere.
@@ -2996,7 +2998,11 @@ function renderTransplantClaim() {
   catch (e) { console.warn('[payroll] the by-plot table could not be drawn:', e); }
   try { renderCullIncentive(secFilter); }
   catch (e) { console.warn('[payroll] the culling incentive could not be drawn:', e); }
-  try { renderCustomJobClaims('transpl', l => !secFilter || inSection(secFilter, l.section),
+  /* The NURSERY THE ROW IS FOR, never the worker's register section: Wisnu
+     is filed elsewhere and a Seedling incentive row he was ticked on in
+     UNN1 read as nothing Checked under UNN1. Same test the Work
+     Maintenance and Loading sheets put to an added job. */
+  try { renderCustomJobClaims('transpl', l => !secFilter || inSection(secFilter, _tpSection(l.row.nursery) || l.section),
       secFilter ? (secFilter === NO_SECTION ? 'No section' : (SECTION_NAME[secFilter] || secFilter)) : 'All Sections'); }
   catch (e) { console.warn('[payroll] added jobs could not be drawn:', e); }
 
