@@ -12120,6 +12120,68 @@ Section 1 of `tests/checked_locks_the_qty_not_the_crew.cjs` lifts the shipped
 `ambiguous` TRUE on purpose: that section is about the narrowing, and lifted
 with the flag false every check in it would pass over the rule.
 
+#### AND A ROW THE OFFICE NEVER PLANNED IS ADDED BY THE FIELD CONDUCTOR
+
+The office: *"如果worker那边没有的schedule 我想要FC可以帮忙加 加了以后工人才
+开始做就有track record了"*.
+
+**THE PHONE IS WHERE THE WHOLE OF IT LIVES, and this section is here for the
+two halves that are the office's.** The worker's to-do list IS
+`nops_maint_state` read through `worker_schedules` and nothing else, so a plot
+the office could not name on the 1st has no row to tick on the 15th — and it
+is the WALK the office is after, which only the person in the plot can
+record. The conductor could already key such a job himself; what he could not
+do was put it in front of the person who walks it.
+`Barcode_Counter/CLAUDE.md` has the rules.
+
+**IT IS NOT WRITTEN INTO `nops_maint_state`, and that is the one thing to
+know before changing anything here.** `saveSchedule` writes that payload
+WHOLE on every press, so a row a phone put inside it is a row the next office
+save drops silently — possibly while a worker is standing in the plot. The
+extra rows therefore live in **`nops_maint_extra_tasks`** beside the plan and
+are merged on the phone, the same way a replant plot is offered without being
+keyed. The office's own Work Maintenance page reads neither and is untouched.
+
+**THERE WAS NO WAY TO DO THIS WITHOUT SQL.** A worker signed in with a PIN is
+`anon` and cannot read any table directly, so the rows reach the phone through
+`worker_extra_tasks(p_token)` like everything else on that portal.
+`shared/RUN_ME_fc_adds_a_row_for_the_worker.sql` is the table, the function
+and the grants. Three things in it:
+
+- **IT IS SCOPED BY PLOT, not merely by nursery** as `worker_schedules` is.
+  `worker_submit_maint` refuses a save against a plot `worker_plots` does not
+  return and raises 42501, so a row offered outside the boundary is a plot
+  somebody walks and is only then refused for — AFTER the walk. The phone
+  filters as well; this is the half that cannot be got round.
+- **A REMOVAL IS A RECORD AND NEVER A DELETE**, and the unique index is
+  PARTIAL on `removed_at` so the same plot can be added again. Same choice
+  the rejected signup and the admin-closed plot made: a conductor who added
+  the wrong plot must not need the dashboard to put it right.
+- **A DATABASE WITHOUT THE TABLE ANSWERS NOTHING RATHER THAN RAISING**
+  (`to_regclass`), so the function can be installed before or after the
+  table and neither order breaks a board.
+
+**WHAT THE OFFICE SEES IS NOTHING UNTIL THE WORK IS DONE**, which is their own
+answer to the question (*"工人做了才出现"*). The record arrives, the conductor
+verifies it, and the row then appears under its plot on the Records list,
+because a verified record matching no planned round is already drawn there —
+*"WORK NO SCHEDULE ROW CLAIMS SITS UNDER ITS OWN PLOT"*, one screen along. So
+no office screen was added for this, and the two changes meet without either
+knowing about the other.
+
+**AND THE `pay.unpaired` BANNER IS WHERE THIS LANDS ON THE SCHEDULE SIDE.**
+Such a record pairs with no planned row, so it is named there — *verified work
+that reached the office and attached to nothing* — and its one remedy, *add
+the row to the schedule for this month, then Sync from Schedule*, is now
+exactly right for it where it is only one of three causes for the others. That
+sentence is owed a second look the day anybody touches it.
+
+Tested on the scratch Postgres against the state production is actually in:
+run fresh, run twice, a duplicate add refused by the index even in another
+letter case, a bounded worker seeing only his own plot while a worker with no
+boundary sees every one, a removal hiding the row, a re-add after a removal,
+and a bad token raising *not signed in*.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
