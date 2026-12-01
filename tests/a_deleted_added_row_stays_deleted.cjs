@@ -44,6 +44,15 @@ vm.runInContext(`
   const plain = { id: 7, _month: 'Nov 2026', jenis: 'Membaja', racun: 'Round 1: X', plot: 'N11' };
   const r2 = await ctx.go([plain], []);
   ok(r2.updates.length === 0 && !r2.records.length, 'a row the office keyed deletes as before and writes no phone record');
+  /* B9: a SCHEDULE row the verified record had landed on. Deleting it used
+     to leave the record verified and paired with nothing, so the next sync
+     added a row for it and B9 came back. */
+  const sched = { id: 7, _src: 'pd|W3|P|B9', _fieldIds: [201], _month: 'Nov 2026', jenis: 'Membaja', racun: 'Round 2: X', plot: 'B9' };
+  let r3;
+  try { r3 = await ctx.go([sched], [{ id: 201 }]); }
+  catch (e) { fail++; console.log('FAIL deleteRec threw:', e.message); r3 = { records: [sched], updates: [] }; }
+  ok(r3.updates.length === 1 && String(r3.updates[0].ids) === '201', 'a schedule row carrying a verified record sends that record back too', r3.updates);
+  ok(!r3.records.length, 'and the row is gone');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })();

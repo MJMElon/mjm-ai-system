@@ -12361,20 +12361,39 @@ async function deleteRec(id){
   if (!r) return;
   if (_recLocked(r)) return _denyLocked();
 
-  /* A ROW THE PAGE ADDED FOR A VERIFIED PHONE RECORD comes straight back if
-     only the row goes: the record is still verified and still pairs with
-     nothing, so the next sync adds it again. The office: "我刚删掉了为什么又
-     回来". So deleting one SENDS THE RECORDS BACK -- the same three columns a
-     Field Conductor reject writes -- and they wait on the Rejected tab, where
-     they can be deleted for good or approved again. */
-  const fids = (r._fromFieldRow && Array.isArray(r._fieldIds)) ? r._fieldIds.slice() : [];
+  /* DELETED IS DELETED, whatever kind of row it is. The office: "如果我删了就
+     删了 不要再回来了", and then B9 came back anyway. A row carrying verified
+     phone records (_fieldIds) comes straight back if only the row goes: the
+     records are still verified, pair with nothing, and the next sync adds a
+     row for them. That was handled for a row the page ADDED; a SCHEDULE row
+     the records had landed on (by week or by its Round label) was missed,
+     and B9 Round 2 returned as an added row. So deleting ANY row sends its
+     records back -- the three columns a Field Conductor reject writes -- and
+     they wait on the Rejected tab, where they can be deleted for good or
+     approved again. A scheduled row also has its schedule tick cleared, or
+     the schedule sync rebuilds it. */
+  const fids = Array.isArray(r._fieldIds) ? r._fieldIds.slice() : [];
+  const n = getNursery(), m = getMonth();
+  let ticks = [];
+  if (!r._fromFieldRow) {
+    try { ticks = _scheduleTicksFor(r, n, m); }
+    catch (e) { console.warn('[maint] the schedule could not be asked about this row:', e); }
+  }
+  const what = `${jenisLabel(r.jenis)} · ${r.racun || ''} · Plot ${r.plot}`;
+  let msg = `Delete this row?\n\n    ${what}`;
   if (fids.length) {
-    const what0 = `${jenisLabel(r.jenis)} · ${r.racun || ''} · Plot ${r.plot}`;
-    if (!confirm(`Delete this row?\n\n    ${what0}\n\n`
-      + `It was added for ${fids.length} verified phone record${fids.length === 1 ? '' : 's'} `
-      + `that matched no row on the schedule. ${fids.length === 1 ? 'That record goes' : 'Those records go'} `
-      + `to the Rejected tab as well, so the row does not come back. From there `
-      + `${fids.length === 1 ? 'it' : 'they'} can be deleted or approved again.`)) return;
+    msg += `\n\nIt carries ${fids.length} verified phone record${fids.length === 1 ? '' : 's'}. `
+      + `${fids.length === 1 ? 'That record goes' : 'Those records go'} to the Rejected tab as well, `
+      + `so the row does not come back. From there ${fids.length === 1 ? 'it' : 'they'} can be `
+      + `deleted or approved again.`;
+  }
+  if (ticks.length) {
+    msg += `\n\nThis job is on ${m}'s schedule; its ${ticks[0].what} tick on plot ${r.plot} `
+      + `is cleared as well, so the schedule does not rebuild it. That also takes the job off `
+      + `the Field Conductors' week board.`;
+  }
+  if (!confirm(msg)) return;
+  if (fids.length) {
     if (!_supabase) { alert('Not connected to the database.'); return; }
     const { error } = await _supabase.from('nops_maint_field_records')
       .update({ verified_at: null, verified_by: null, rejected_at: new Date().toISOString(),
@@ -12384,35 +12403,21 @@ async function deleteRec(id){
     if (error) { alert('Nothing was deleted, the phone records could not be sent back:\n\n' + (error.message || error)); return; }
     const gone = new Set(fids.map(String));
     fieldRecords = (fieldRecords || []).filter(f => !gone.has(String(f.id)));
-    records = records.filter(x => x.id !== id);
     const type = _PAYROLL_TYPE_BY_JENIS[r.jenis];
-    const n0 = getNursery(), m0 = getMonth();
-    const pk = type && payrollKey(n0, m0, type);
-    if (pk && payrollData[pk] && payrollData[pk][id]) { delete payrollData[pk][id]; try { persistPayroll(n0, m0, type); } catch (_) {} }
+    const pk = type && payrollKey(n, m, type);
+    if (pk && payrollData[pk] && payrollData[pk][id]) { delete payrollData[pk][id]; try { persistPayroll(n, m, type); } catch (_) {} }
+  }
+  if (ticks.length) {
+    ticks.forEach(t => { try { t.clear(); } catch (_) {} });
+    try { persistStateSoon(n, m); } catch (e) { console.warn('[maint] schedule not saved:', e); }
+  }
+  if (fids.length) {
+    records = records.filter(x => x.id !== id);
     persistRecords();
     try { await _reloadSubmissions(); } catch (_) {}
     renderRecords();
     try { renderAll(); } catch (_) {}
     return;
-  }
-
-  const n = getNursery(), m = getMonth();
-  let ticks = [];
-  try { ticks = _scheduleTicksFor(r, n, m); }
-  catch (e) { console.warn('[maint] the schedule could not be asked about this row:', e); }
-
-  const what = `${jenisLabel(r.jenis)} · ${r.racun || ''} · Plot ${r.plot}`;
-  if (ticks.length) {
-    if (!confirm(`Delete this row?\n\n    ${what}\n\n`
-      + `THIS JOB IS ON ${m}'s SCHEDULE, which is what this list is rebuilt `
-      + `from — so deleting the row alone would bring it straight back the next `
-      + `time the list is synced.\n\n`
-      + `Its ${ticks[0].what} tick on plot ${r.plot} will be cleared as well. `
-      + `That also takes the job off the Field Conductors' week board.`)) return;
-    ticks.forEach(t => { try { t.clear(); } catch (_) {} });
-    try { persistStateSoon(n, m); } catch (e) { console.warn('[maint] schedule not saved:', e); }
-  } else {
-    if (!confirm(`Delete this row?\n\n    ${what}`)) return;
   }
 
   records = records.filter(x => x.id !== id);
