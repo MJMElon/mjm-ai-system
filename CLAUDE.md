@@ -12822,9 +12822,9 @@ The watering photo hook reads its key from Vault (`watering_photo_hook_key`)
 and sends it on `apikey` (plus Bearer only while it is still a legacy
 JWT), so swapping the Vault value to the new secret key needs no code.
 
-## Print on a DO OPENS it; the download icon SAVES it
+## Preview on a DO OPENS it; the download icon SAVES it
 
-Review DO Details (`operation/operation_delivery.html`): **Print PDF** opens
+Review DO Details (`operation/operation_delivery.html`): **Preview** (a page-and-magnifier icon, it read Print PDF) opens
 the DO in a new tab to look at and print from (*"click in just direct to view
 the docs first"*), and the **download icon** beside it saves the file.
 `printCurrentDO('view' | 'download')` is the one builder for both, so the two

@@ -184,6 +184,9 @@ const check = (ok, m) => { console.log((ok ? '  ok  ' : ' FAIL ') + m); if (!ok)
     dlClick: document.getElementById('do-download-btn') ? document.getElementById('do-download-btn').getAttribute('onclick') : null,
   }));
   check(/printCurrentDO\('view'\)/.test(btns.print || ''), `Print PDF opens the view (got ${btns.print})`);
+  const face = await page.evaluate(() => { const b = document.getElementById('do-print-btn'); return { text: b.textContent.trim(), svg: !!b.querySelector('svg circle') }; });
+  check(face.text === 'Preview', `the button reads Preview (got ${face.text})`);
+  check(face.svg, 'it carries the page-and-magnifier icon');
   check(btns.dl && /'download'/.test(btns.dlClick || ''), 'a download icon sits beside it and downloads');
   for (const id of ['2', '1']) {
     await page.evaluate(i => { document.getElementById('manage-do-id').value = i; window.__pdfCalls = []; }, id);
