@@ -3589,9 +3589,19 @@ function spWorkerColumns(rows, saved, names, hyNames) {
 
 /* One job's own names: its list, then anybody keyed against that job the
    list does not hold. The job is 'seed' or 'hyplug'. */
-/* The soil filling's people are its crew in Setting, read live: there is
-   no picker for them. Seed Planting keeps its own hand-picked list. */
-function _spHyNames(st) { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
+/* The soil filling's people. Its crew in Setting is read live. With one
+   person in that crew they ARE the people and there is no picker; with
+   more than one, the people picked for the month are kept (st.hyNames). */
+function _spHyCrew() { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
+function _spHyNames(st) {
+  const crew = _spHyCrew();
+  return crew.length > 1 ? (st.hyNames || []) : crew;
+}
+/* Seed Planting always has its picker. The soil filling only when its crew
+   has more than one person to pick from. */
+function _spShowNames(job) {
+  return job === 'seed' || _spHyCrew().length > 1;
+}
 function _spNamesOf(st, job) {
   return job === 'hyplug' ? _spHyNames(st) : (st.names || []);
 }
@@ -3720,7 +3730,7 @@ function renderSeedPlantingPayroll() {
           title="${esc(t('pay.spOffTip'))}" onclick="setSeedPlantingJobOff('${j.job}', true)">✕ ${esc(t('pay.spOffRemove'))}</button>`
       : '';
     return `<tr class="sp-job-row"><td class="sp-job" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${rm}</td></tr>
-      ${j.job === 'seed' ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+      ${_spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3803,7 +3813,7 @@ async function toggleSeedPlantingCheck(job, ri) {
 /* EACH JOB'S WORKERS SIT ABOVE ITS OWN SECTION: its chips, its picker and
    its Add. The batch bar stays above the table. */
 function _spNamesBox(m, st, job) {
-  if (st.noTable || job !== 'seed') return '';
+  if (st.noTable || !_spShowNames(job)) return '';
   const chips = _spNamesOf(st, job).map((w, i) =>
     `<span class="sp-chip">${esc(w)}<button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
       onclick="removeSeedPlantingWorker(${i}, '${job}')" aria-label="${esc(t('pay.spRemove'))} ${esc(w)}">×</button></span>`).join('');
