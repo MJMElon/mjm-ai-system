@@ -57,7 +57,7 @@
      Making the groups the columns instead would put every eligible person
      on the sheet whatever they did, which is the wall 轮流 guarantees. */
   var JOBS = ['pd', 'manuring', 'weeding', 'interrow', 'loading_seedlings',
-              'transplanting', 'seed_planting'];
+              'transplanting', 'seed_planting', 'hyplug_soil'];
 
   /* The Team Board's rows, in its order and with its words. A third copy:
      BOARD_ROLES in scan/scan_workers.html is the original. Change one,
