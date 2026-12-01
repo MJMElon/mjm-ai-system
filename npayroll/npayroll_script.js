@@ -2918,9 +2918,15 @@ function renderCullIncentive(secFilter) {
         `<tr>${k === 0 ? plotCells : ''}${personCell(p)}</tr>`).join('');
     }).join('')}</tbody>
     <tfoot><tr><td class="l" colspan="5">TOTAL INCENTIVE — on the salary claim</td><td>${money(grand)}</td></tr></tfoot>`
-    : `<tbody><tr><td class="empty">No plot in ${esc(secFilter ? secName(secFilter) : 'any nursery')} has been Checked for ${
+    /* NOT CHECKED AND NOT QUALIFIED ARE TWO ANSWERS. A month where no plot
+       made the target read as plots waiting for a tick, and the office went
+       looking for a Check nobody owed. */
+    : (_cullAll(secFilter).some(r => r.counts)
+      ? `<tbody><tr><td class="empty">No plot in ${esc(secFilter ? secName(secFilter) : 'any nursery')} has been Checked for ${
         esc(monthTxt)} yet, so nobody is paid this incentive. Plots are gone through on
-        <a href="${CULL_PAGE}">Work Maintenance &rarr; Worker Activity &rarr; Culling Monitoring</a>.</td></tr></tbody>`;
+        <a href="${CULL_PAGE}">Work Maintenance &rarr; Worker Activity &rarr; Culling Monitoring</a>.</td></tr></tbody>`
+      : `<tbody><tr><td class="empty">No plot in ${esc(secFilter ? secName(secFilter) : 'any nursery')} qualifies for Culling Monitoring in ${
+        esc(monthTxt)}, so nobody is paid this incentive.</td></tr></tbody>`);
 
   const notes = [];
   if (!window.MJMCullIncentive) notes.push('The Culling Monitoring rule did not load. Reload the page.');
