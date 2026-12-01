@@ -5471,6 +5471,17 @@ function _whyNoColumn(nursery, name) {
 /* "Name — why", with the register's own spelling where it has one, so a
    spelling that differs only by punctuation is visible as the same person
    rather than read as a second worker. */
+/* Somebody on the register whose role is not general nursery work: a Field
+   Conductor, an Admin. Read for the keyer of a record that names no crew
+   (see syncTicks). A name the register cannot place is NOT this, so a worker
+   recording his own morning is still credited or still warned about. */
+function _notAWorker(name) {
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const hit = (_registerRows || []).find(r => key(r.full_name) === key(name));
+  if (!hit) return false;
+  try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
+}
+
 function _nameWithReason(nursery, name) {
   const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
   const hit = _registerRows.find(r => key(r.full_name) === key(name));
@@ -7733,7 +7744,15 @@ function applyFieldRecords(nursery, monthLbl) {
        workers who each saved their own record for the same job are three
        ticks on one row, and a name on two of those records is still one
        tick — _summariseFieldGroup has already made the list distinct. */
-    const names = (group && group.workers) || [];
+    /* A RECORD THAT NAMES NO CREW CREDITS NOBODY WHEN ITS KEYER IS NOT A
+       WORKER. With worked_by empty the name falls back to reported_by, which
+       is right for a worker who records his own morning and wrong for a
+       Field Conductor keying a job for the office: Lalu Aenal was credited
+       on seven records over three months and the sheet warned about him
+       each time. Asked of the register for EVERY keyer, not one name. */
+    const keyers = new Set((group && group.keyers) || []);
+    const names = ((group && group.workers) || []).filter((n) => !(keyers.has(n)
+      && typeof _notAWorker === 'function' && _notAWorker(n)));
 
     const next = {};
     names.forEach((n) => {

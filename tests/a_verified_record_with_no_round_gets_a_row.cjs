@@ -18,6 +18,7 @@ const helpers = slice('const _recRound      = MJMMaintField.recRound;', 'functio
 const apply = slice('function applyFieldRecords(', '\n/* ── WHICH ROUND THIS IS');
 const matchName = slice('function _matchWorkerName(', '\n/* All of these are shared');
 const checked = slice('function _checkedRoundKeys(monthLbl) {', '\n}\n') + '\n}';
+const notAWorker = slice('function _notAWorker(name) {', '\nfunction _nameWithReason(');
 vm.runInContext(`
   const PAYROLL_TYPES = { pd:{jenis:'Penyemburan racun kulat dan serangga'}, manuring:{jenis:'Membaja'},
     weeding:{jenis:'Merumput'}, interrow:{jenis:'Meracun rumput secara selingan'} };
@@ -40,6 +41,9 @@ vm.runInContext(`
   ${matchName}
   ${helpers}
   ${checked}
+  var _registerRows = [{ full_name: 'Lalu Aenal Mashuri', role: 'Field Conductor' }, { full_name: 'Ahmad', role: 'General Worker' }];
+  const isGeneralWorker = (r) => /general/i.test(r.role || '');
+  ${notAWorker}
   ${apply}
   globalThis.run = (fr, recs) => { fieldRecords = fr; records = recs; payrollData = {};
     applyFieldRecords('UNN1', 'Nov 2026');
@@ -113,6 +117,25 @@ ok(r6.records.some(r => r.id === 77), 'a Checked added row stays', r6.records.ma
   const idx = ctx.MJMMaintField.index(fr.map(f => Object.assign({}, f)), 'Nov 2026');
   const c = ctx.MJMMaintField.creditsByRecord(rows, idx, (n) => n, 'Nov 2026');
   ok(JSON.stringify((c.credits[6] || []).slice().sort()) === '["Ahmad","Budi"]', 'the claim credits the same two workers on that row', c.credits);
+}
+/* A RECORD WITH NO CREW, KEYED BY A FIELD CONDUCTOR, CREDITS NOBODY and
+   raises no warning; one keyed by a worker for himself is still his. */
+{
+  const byFc = [{ id: 31, work_type: 'pd', plot_name: 'U8', work_date: '2026-11-10', week_no: 2,
+                  chemical: 'Antracol 50gm', reported_by: 'Lalu Aenal mashuri', verified_at: 'x' }];
+  const rf = safe(byFc, []);
+  const row = rf.records.find(r => r.plot === 'U8');
+  const tk = row && (rf.payrollData['UNN1_Nov 2026_pd'] || {})[row.id];
+  ok(!!row && !(tk && Object.keys(tk).length), 'a record the FC keyed with no crew ticks nobody', tk);
+  const byW = [{ id: 32, work_type: 'pd', plot_name: 'U8', work_date: '2026-11-10', week_no: 2,
+                 chemical: 'Antracol 50gm', reported_by: 'Ahmad', verified_at: 'x' }];
+  const rw = safe(byW, []);
+  const roww = rw.records.find(r => r.plot === 'U8');
+  ok(roww && Object.keys((rw.payrollData['UNN1_Nov 2026_pd'] || {})[roww.id] || {}).join() === 'Ahmad', 'a worker who recorded his own morning is still ticked');
+  const idx = ctx.MJMMaintField.index(byFc.map(f => Object.assign({}, f)), 'Nov 2026');
+  const rows = [{ id: 9, _month: 'Nov 2026', jenis: 'Penyemburan racun kulat dan serangga', racun: 'Round 2: Antracol 50gm', plot: 'U8' }];
+  const c = ctx.MJMMaintField.creditsByRecord(rows, idx, () => null, 'Nov 2026', (n) => /lalu/i.test(n));
+  ok(!c.unmatched.length && !Object.keys(c.noTaker).length, 'and the claim neither credits nor warns about the FC', c);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
