@@ -1060,6 +1060,10 @@ function jobNurseries(key) { return scopeNurseries(jobScopeOf(key)); }
 function jobLabel(key) {
   const cj = customJob(key, jobCustomDraft || customJobs) || customJob(key);
   if (cj) return cj.label;
+  /* The two Pre Nursery jobs each have their own worker list now, so each
+     names itself and not the side bar entry that holds both. */
+  if (key === 'seed_planting') return t('pay.jobSeed');
+  if (key === 'hyplug_soil')   return t('pay.jobHyplug');
   const btn = document.getElementById('pn-subtab-' + key);
   const span = btn && btn.querySelector('[data-i18n]');
   if (span) return t(span.getAttribute('data-i18n'));
@@ -3498,18 +3502,33 @@ async function loadSeedPlantingForPayroll(m) {
       if (je) { noJob = true; console.warn('[maint] seed planting job column:', je.message); }
     }
     /* The month's names, and last month's to offer when this one has none. */
-    let names = [], prevNames = [];
+    let names = [], prevNames = [], hyNames = [], hyPrevNames = [];
+    let noNameJob = false;
     if (!noTable) {
       const prev = _spPrevMonth(m);
-      const { data: nm, error: ne } = await _supabase.from('nops_seed_planting_names')
-        .select('month, names').in('month', prev ? [m, prev] : [m]);
+      const months = prev ? [m, prev] : [m];
+      let { data: nm, error: ne } = await _supabase.from('nops_seed_planting_names')
+        .select('month, job, names').in('month', months);
+      /* Before RUN_ME_seed_planting_hyplug_names.sql there is no job column.
+         The one list a month has is then the Seed Planting list, and the
+         hyplug list waits behind the same notice as its batch column. */
       if (ne) {
-        noTable = true;
-        console.warn('[maint] seed planting names read:', ne.message);
-      } else {
+        const legacy = await _supabase.from('nops_seed_planting_names')
+          .select('month, names').in('month', months);
+        if (legacy.error) {
+          noTable = true;
+          console.warn('[maint] seed planting names read:', legacy.error.message);
+        } else {
+          noNameJob = true;
+          nm = (legacy.data || []).map(r => ({ month: r.month, job: 'seed', names: r.names }));
+        }
+      }
+      if (!noTable) {
         (nm || []).forEach(r => {
           const list = Array.isArray(r.names) ? r.names.map(x => String(x || '').trim()).filter(Boolean) : [];
-          if (r.month === m) names = list; else prevNames = list;
+          const hy = r.job === 'hyplug';
+          if (hy) { if (r.month === m) hyNames = list; else hyPrevNames = list; }
+          else if (r.month === m) names = list; else prevNames = list;
         });
       }
     }
@@ -3522,7 +3541,7 @@ async function loadSeedPlantingForPayroll(m) {
       if (b && d && (!home[b] || d < home[b])) home[b] = d;
       if (b && d) homeQty[b] = (homeQty[b] || 0) + (Number(l.quantity_change) || 0);
     });
-    _spCache[m] = { rows, saved, names, prevNames, noTable, noJob, moved, noMoveTable, home, homeQty, off };
+    _spCache[m] = { rows, saved, names, prevNames, hyNames, hyPrevNames, noNameJob, noTable, noJob, moved, noMoveTable, home, homeQty, off };
   } catch (e) {
     _spErr[m] = 'Could not read the Seed Planting records: ' + (e && e.message || e);
   } finally {
@@ -3549,8 +3568,15 @@ function _spPrevMonth(m) {
    a scrollbar. The name list is shared anyway, so the only thing that could
    differ is a name carrying figures while off the list, and that belongs in
    both halves or neither. */
-function spWorkerColumns(rows, saved, names) {
-  const wk = (names || []).slice();
+/* THE COLUMNS OF THE ONE TABLE are the two lists side by side: the Seed
+   Planting names, then any hyplug name not already among them. Each band
+   draws only its own job's columns (spOwnColumns) and leaves the others
+   empty, so the two jobs stay apart while the table keeps one set of
+   columns. A name keyed under neither list is an extra, marked. */
+function spWorkerColumns(rows, saved, names, hyNames) {
+  const wk = [];
+  (names || []).forEach(w => { if (!wk.includes(w)) wk.push(w); });
+  (hyNames || []).forEach(w => { if (!wk.includes(w)) wk.push(w); });
   const extra = [];
   rows.forEach(r => SP_JOBS.forEach(j => {
     const s = saved[_spKey(r.key, j.job)];
@@ -3559,6 +3585,20 @@ function spWorkerColumns(rows, saved, names) {
     });
   }));
   return { wk: wk.concat(extra), extra };
+}
+
+/* One job's own names: its list, then anybody keyed against that job the
+   list does not hold. The job is 'seed' or 'hyplug'. */
+function _spNamesOf(st, job) {
+  return job === 'hyplug' ? (st.hyNames || []) : (st.names || []);
+}
+function spOwnColumns(st, job) {
+  const own = _spNamesOf(st, job).slice();
+  (st.rows || []).forEach(r => {
+    const s = st.saved[_spKey(r.key, job)];
+    Object.keys((s && s.workers) || {}).forEach(w => { if (!own.includes(w)) own.push(w); });
+  });
+  return own;
 }
 
 function _spDay(d) { return String(d || "").split("-").reverse().join("/"); }
@@ -3607,7 +3647,7 @@ function renderSeedPlantingPayroll() {
   }
 
   const { rows, saved } = st;
-  const { wk, extra } = spWorkerColumns(rows, saved, st.names);
+  const { wk, extra } = spWorkerColumns(rows, saved, st.names, st.hyNames);
   _spDrawNames(m, st);
   const payTh = (txt, w) =>
     `<th style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
@@ -3628,6 +3668,9 @@ function renderSeedPlantingPayroll() {
     /* The soil filling half cannot be stored without the column; the seed
        half always can, because that is the row the table has always had. */
     const shut = st.noTable || (st.noJob && j.job !== 'seed');
+    /* This band's own columns. The rest of the shared columns stay empty
+       here and take no input: those names belong to the other job. */
+    const own = new Set(spOwnColumns(st, j.job));
     const totals = {}; wk.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
     let body = '';
@@ -3654,6 +3697,7 @@ function renderSeedPlantingPayroll() {
           <td class="sp-batch">${esc(r.batch)}</td>
           <td>${r.qty.toLocaleString(USAGE_LOCALE)}</td>
           ${wk.map((w, wi) => {
+            if (!own.has(w)) return '<td class="sp-cell sp-na"></td>';
             const v = cells[w];
             return `<td class="sp-cell"><input type="number" min="0" step="1" inputmode="numeric" class="sp-in"
               id="sp-${j.job}-${ri}-${wi}" value="${v != null && v !== '' ? esc(String(v)) : ''}"${shut || locked ? ' disabled' : ''}
@@ -3677,7 +3721,7 @@ function renderSeedPlantingPayroll() {
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
         ${payTh(t(j.job === 'hyplug' ? 'pay.qtyHoles' : 'pay.qtyPlanted'), 100)}
-        ${wk.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
+        ${wk.map(w => own.has(w) ? payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96) : '<th class="sp-na"></th>').join('')}
         ${payTh(t('pay.spKeyed'), 120)}
         ${payTh(t('pay.checked'), 132)}
       </tr>
@@ -3685,7 +3729,7 @@ function renderSeedPlantingPayroll() {
       <tr class="sp-sub-row">
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
-        ${wk.map(w => `<td>${fig(totals[w])}</td>`).join('')}
+        ${wk.map(w => own.has(w) ? `<td>${fig(totals[w])}</td>` : '<td class="sp-na"></td>').join('')}
         <td>${fig(grand)}</td><td></td></tr>`;
   };
 
@@ -3752,18 +3796,31 @@ async function toggleSeedPlantingCheck(job, ri) {
 
 /* The month's names, above the table: a chip per name with a cross, a box
    and Add, and -- on a month with none -- last month's list in one press. */
+/* THE NAMES BOX HOLDS ONE JOB'S LIST AT A TIME. Seed Planting and the soil
+   filling each keep their own list, so a switch above the box names which
+   one the chips, the picker and Add and Remove are working on. */
+let _spNamesJob = 'seed';
+function setSeedPlantingNamesJob(job) {
+  if (job !== 'seed' && job !== 'hyplug') return;
+  _spNamesJob = job;
+  renderPayroll();
+}
 function _spDrawNames(m, st) {
   const box = document.getElementById('payroll-names');
   if (!box) return;
   if (st.noTable) { box.innerHTML = ''; return; }
-  const chips = st.names.map((w, i) =>
+  const job = _spNamesJob;
+  const chips = _spNamesOf(st, job).map((w, i) =>
     `<span class="sp-chip">${esc(w)}<button type="button" class="sp-chip-x" title="${esc(t('pay.spRemove'))}"
       onclick="removeSeedPlantingWorker(${i})" aria-label="${esc(t('pay.spRemove'))} ${esc(w)}">×</button></span>`).join('');
-  box.innerHTML = `<div class="sp-names">
+  const sw = SP_JOBS.map(j =>
+    `<button type="button" class="btn btn-sm${j.job === job ? ' btn-primary' : ''}" data-sp-names="${j.job}"
+      onclick="setSeedPlantingNamesJob('${j.job}')">${esc(t(j.label))}</button>`).join(' ');
+  box.innerHTML = `<div class="sp-names sp-names-jobs">${sw}</div><div class="sp-names">
     <span class="sp-names-lbl">${esc(t('pay.spWorkers', { m }))}</span>
     ${chips}
     <span class="sp-names-add">
-      ${_spWorkerSelect(st)}
+      ${_spWorkerSelect(st, job)}
       <input type="text" id="sp-new-name-other" maxlength="60" placeholder="${esc(t('pay.spNamePh'))}" style="display:none;"
         onkeydown="if(event.key==='Enter'){event.preventDefault();addSeedPlantingWorker();}">
       <button type="button" id="sp-name-confirm" class="btn btn-sm btn-primary" onclick="addSeedPlantingWorker()"${_spPick.open.length ? '' : ' style="display:none;"'}>${esc(t('pay.spConfirm'))}</button>
@@ -3816,8 +3873,12 @@ function _spBatchBar(m, st) {
      · **`onReg` IS THE WHOLE REGISTER EITHER WAY.** It is what keeps a name
        out of the *Last month* list, so narrowing it would hand back under
        that heading exactly the people the office has just excluded. */
-function _spWorkerSelect(st) {
-  const have = new Set(st.names.map(w => w.toLowerCase()));
+/* The crew key each job's list is read from. Seed Planting is
+   seed_planting; the soil filling is hyplug_soil. */
+function _spCrewJob(job) { return job === 'hyplug' ? 'hyplug_soil' : 'seed_planting'; }
+
+function _spWorkerSelect(st, job) {
+  const have = new Set(_spNamesOf(st, job).map(w => w.toLowerCase()));
   const offer = (r) => {
     const name = String((r && r.full_name) || '').trim();
     return name && r.active !== false && !r.rejected_at && !have.has(name.toLowerCase())
@@ -3833,7 +3894,7 @@ function _spWorkerSelect(st) {
   /* FAILS OPEN: no keyed groups is nobody having been asked, and an
      unreadable register has no groups to resolve — both offer everybody,
      which is what this dropdown did before the drag existed. */
-  const keyed = window.MJMJobCrew ? jobCrewKeyed(SP_NURSERY, 'seed_planting') : null;
+  const keyed = window.MJMJobCrew ? jobCrewKeyed(SP_NURSERY, _spCrewJob(job)) : null;
   const narrow = keyed && !_linkErr && (_registerRows || []).length;
 
   const bands = [];
@@ -3856,7 +3917,8 @@ function _spWorkerSelect(st) {
       bands.push({ label: sec, names: [...bySec[sec]].sort((a, b) => a.localeCompare(b)) }));
   }
 
-  const prev = st.prevNames.filter(w => !have.has(w.toLowerCase()) && !onReg.has(w.toLowerCase()));
+  const prev = (job === 'hyplug' ? st.hyPrevNames : st.prevNames)
+    .filter(w => !have.has(w.toLowerCase()) && !onReg.has(w.toLowerCase()));
   if (prev.length) bands.push({ label: t('pay.spLastMonth'), names: prev });
   /* THE DROPDOWN IS THE POSITIONS, AND THE PEOPLE ARE A TICK LIST UNDER IT.
      *"我在setting里面放了BNN UNN1 UNN2 worker 所以这里的选项也只有三个"*,
@@ -3876,7 +3938,7 @@ function _spWorkerSelect(st) {
      already open is not offered again. A new month starts with nothing
      open and nothing ticked. */
   const m = getMonth();
-  if (_spPick.month !== m) _spPick = { month: m, open: [], ticked: new Set() };
+  if (_spPick.month !== m || _spPick.job !== job) _spPick = { month: m, job, open: [], ticked: new Set() };
   const labels = new Set(bands.map(b => b.label));
   _spPick.open = _spPick.open.filter(l => labels.has(l));
   const offered = new Set(bands.flatMap(b => b.names.map(n => n.toLowerCase())));
@@ -3989,13 +4051,26 @@ async function removeSeedPlantingBatch(b) {
   _spReloadAll(m);
 }
 
-function _spSaveNames(m) {
+function _spSaveNames(m, job) {
   const st = _spCache[m];
   if (!_supabase || !st) return;
+  const j = job === 'hyplug' ? 'hyplug' : 'seed';
+  const who = window.currentUserEmail || _signingAs() || 'office';
+  const when = new Date().toISOString();
+  /* Before RUN_ME_seed_planting_hyplug_names.sql there is no job column,
+     so the one list is the Seed Planting list and the hyplug list has
+     nowhere to go. The seed list is written the way it always was. */
+  if (st.noNameJob) {
+    if (j === 'hyplug') { alert(t('pay.spNoNameJob')); return; }
+    _supabase.from('nops_seed_planting_names')
+      .upsert({ month: m, names: _spNamesOf(st, 'seed'), updated_by: who, updated_at: when },
+              { onConflict: 'month' })
+      .then(({ error }) => { if (error) alert('The names did not save:\n\n' + error.message); });
+    return;
+  }
   _supabase.from('nops_seed_planting_names')
-    .upsert({ month: m, names: st.names,
-              updated_by: window.currentUserEmail || _signingAs() || 'office',
-              updated_at: new Date().toISOString() }, { onConflict: 'month' })
+    .upsert({ month: m, job: j, names: _spNamesOf(st, j), updated_by: who, updated_at: when },
+            { onConflict: 'month,job' })
     .then(({ error }) => {
       if (!error) return;
       console.warn('[maint] seed planting names save failed:', error.message);
@@ -4008,29 +4083,31 @@ function addSeedPlantingWorker() {
   const m = getMonth(), st = _spCache[m];
   const el = document.getElementById('sp-new-name');
   if (!st || st.noTable || !el) return;
+  /* The names box is on ONE job at a time, and Add writes to that job. */
+  const job = _spNamesJob, list = _spNamesOf(st, job);
   const other = document.getElementById('sp-new-name-other');
   /* EVERY NAME TICKED, in every open group, goes on in one save. Other
      with a name typed goes on beside them. */
   const ticked = [..._spPick.ticked]
     .map(x => String(x || '').replace(/\s+/g, ' ').trim())
-    .filter(n => n && !st.names.some(w => w.toLowerCase() === n.toLowerCase()));
+    .filter(n => n && !list.some(w => w.toLowerCase() === n.toLowerCase()));
   if (el.value !== '__other') {
     if (!ticked.length) { alert(t('pay.spTickSome')); return; }
-    st.names.push(...ticked);
-    _spPick = { month: m, open: [], ticked: new Set() };
-    _spSaveNames(m);
+    list.push(...ticked);
+    _spPick = { month: m, job, open: [], ticked: new Set() };
+    _spSaveNames(m, job);
     renderPayroll();
     return;
   }
   const raw = other ? other.value : '';
   const name = String(raw || '').replace(/\s+/g, ' ').trim();
   if (!name) { (other || el).focus(); return; }
-  if (st.names.some(w => w.toLowerCase() === name.toLowerCase())) {
+  if (list.some(w => w.toLowerCase() === name.toLowerCase())) {
     alert(t('pay.spDup', { w: name })); return;
   }
-  st.names.push(...ticked.filter(n => n.toLowerCase() !== name.toLowerCase()), name);
-  _spPick = { month: m, open: [], ticked: new Set() };
-  _spSaveNames(m);
+  list.push(...ticked.filter(n => n.toLowerCase() !== name.toLowerCase()), name);
+  _spPick = { month: m, job, open: [], ticked: new Set() };
+  _spSaveNames(m, job);
   renderPayroll();
 }
 
@@ -4046,16 +4123,20 @@ function removeSeedPlantingWorker(i) {
   if (!wrAllows('seed_planting')) return;
   const m = getMonth(), st = _spCache[m];
   if (!st || st.noTable) return;
-  const w = st.names[i];
+  /* The list on the box, which is one job's own. A name is only in use on
+     that job's figures: the other job keeps its own list and its own
+     figures, so it does not stop this name coming off. */
+  const job = _spNamesJob, list = _spNamesOf(st, job);
+  const w = list[i];
   if (w == null) return;
-  const used = st.rows.filter(r => SP_JOBS.some(j => {
-    const s = st.saved[_spKey(r.key, j.job)];
+  const used = st.rows.filter(r => {
+    const s = st.saved[_spKey(r.key, job)];
     return s && s.workers && Number(s.workers[w]) > 0;
-  })).length;
+  }).length;
   if (used) { alert(t('pay.spInUse', { w, n: used })); return; }
   if (!confirm(t('pay.spRemoveQ', { w, m }))) return;
-  st.names.splice(i, 1);
-  _spSaveNames(m);
+  list.splice(i, 1);
+  _spSaveNames(m, job);
   renderPayroll();
 }
 
@@ -4072,9 +4153,10 @@ function setSeedPlantingQty(job, ri, wi, raw) {
   const st = _spCache[m];
   if (!st || st.noTable || (st.noJob && job !== 'seed')) return;
   const r = st.rows[ri];
-  const { wk } = spWorkerColumns(st.rows, st.saved, st.names);
+  const { wk } = spWorkerColumns(st.rows, st.saved, st.names, st.hyNames);
   const w = wk[wi];
-  if (!r || !w) return;
+  /* A column that is not this job's own takes no figure for this job. */
+  if (!r || !w || !spOwnColumns(st, job).includes(w)) return;
   const k = _spKey(r.key, job);
   if (st.saved[k] && st.saved[k].checked_at) {
     alert(t('pay.spLocked', { b: r.batch }));
@@ -4476,7 +4558,7 @@ function downloadPayrollPDF(opts) {
   function drawSeedPlantingSheet() {
     const st = _spCache[m];
     const rows = st.rows, saved = st.saved;
-    const { wk: cols } = spWorkerColumns(rows, saved, st.names);
+    const { wk: cols } = spWorkerColumns(rows, saved, st.names, st.hyNames);
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
@@ -4826,7 +4908,7 @@ function downloadPayrollPDF(opts) {
     } else if (spView) {
       const st = _spCache[m];
       if (!st || _spLoading[m]) { alert(_spErr[m] || t('pay.loading')); return; }
-      if (!spWorkerColumns(st.rows, st.saved, st.names).wk.length) { alert(t('pay.spNoNames')); return; }
+      if (!spWorkerColumns(st.rows, st.saved, st.names, st.hyNames).wk.length) { alert(t('pay.spNoNames')); return; }
     }
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
@@ -4847,7 +4929,7 @@ function downloadPayrollPDF(opts) {
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
-      startSection(orientFor('seed', spWorkerColumns(st.rows, st.saved, st.names).wk.length));
+      startSection(orientFor('seed', spWorkerColumns(st.rows, st.saved, st.names, st.hyNames).wk.length));
       drawSeedPlantingSheet();
     } else if (ciView) {
       startSection('portrait');
@@ -5574,6 +5656,7 @@ const I18N = {
     'pay.spShort':'short by {n}', 'pay.spOver':'over by {n}',
     'pay.spNone':'No seed planting in {m}.',
     'pay.spNoTable':'Seed Planting cannot save yet: run shared/RUN_ME_seed_planting_workers.sql in Supabase. The rows below are read from the batch report as normal.',
+    'pay.spNoNameJob':'The Mengisi Tanah ke Hyplug names cannot be saved yet: run shared/RUN_ME_seed_planting_hyplug_names.sql in Supabase. Seed Planting names are unaffected.',
     'pay.spNoJobCol':'Mengisi Tanah ke Hyplug cannot save yet: run shared/RUN_ME_hyplug_soil.sql in Supabase. The rows below are read from the batch report as normal, and Seed Planting is unaffected.',
     'pay.qtyHoles':'Qty to fill',
     'pay.jobSeed':'Seed Planting', 'pay.jobHyplug':'Mengisi Tanah ke Hyplug',
@@ -5794,6 +5877,7 @@ const I18N = {
     'pay.spShort':'kurang {n}', 'pay.spOver':'lebih {n}',
     'pay.spNone':'Tiada penanaman benih pada {m}.',
     'pay.spNoTable':'Seed Planting belum boleh disimpan: jalankan shared/RUN_ME_seed_planting_workers.sql di Supabase. Baris di bawah dibaca dari laporan batch seperti biasa.',
+    'pay.spNoNameJob':'Nama untuk Mengisi Tanah ke Hyplug belum boleh disimpan: jalankan shared/RUN_ME_seed_planting_hyplug_names.sql di Supabase. Nama Penanaman Benih tidak terjejas.',
     'pay.spNoJobCol':'Mengisi Tanah ke Hyplug belum boleh disimpan: jalankan shared/RUN_ME_hyplug_soil.sql di Supabase. Baris di bawah dibaca dari laporan batch seperti biasa, dan Penanaman Benih tidak terjejas.',
     'pay.qtyHoles':'Kuantiti diisi',
     'pay.jobSeed':'Penanaman Benih', 'pay.jobHyplug':'Mengisi Tanah ke Hyplug',
@@ -14164,6 +14248,7 @@ function jcCullRemove(g) {
    used, and the office drags to NARROW the list rather than to close it. */
 const JC_ANY_DEFAULT = {
   seed_planting: 'Everybody on the register — drag a group to narrow it',
+  hyplug_soil:   'Everybody on the register — drag a group to narrow it',
 };
 function _jcSectionName(s) { return MAINT_NURSERIES.includes(s) ? nurseryShort(s) : s; }
 function _jcGroupLabel(g) {
