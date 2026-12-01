@@ -2777,12 +2777,14 @@ function cullIncentivePlots(secFilter) { return _cullAll(secFilter).filter(r => 
 function cullIncentiveHeld(secFilter) { return _cullAll(secFilter).filter(r => r.counts && !r.check); }
 
 /* One configured name to one register row — or to nobody, and why. */
-function cullWorker(name) {
+function cullWorker(name, person) {
   /* THE RULE LIVES IN shared_cull_incentive.js AND THIS IS NOT A SECOND
      COPY OF IT. The dropdown on Settings offers whatever this resolves to,
      so a name the office picked and a name the claim cannot find would be
      two answers to one question. */
-  const m = MJMCullIncentive.resolveName(name, workers);
+  const m = MJMCullIncentive.resolvePerson
+    ? MJMCullIncentive.resolvePerson(Object.assign({ name }, person || {}), workers)
+    : MJMCullIncentive.resolveName(name, workers);
   return { w: m.row, clash: m.clash };
 }
 
@@ -2796,7 +2798,7 @@ function cullIncentivePay(rows, secFilter) {
     .filter(p => !secFilter || p.nursery === secFilter)
     .forEach(p => out.push({ ...p, rule: 'own', plots: ok.filter(r => r.section === p.nursery) }));
   return out.map(p => {
-    const m = cullWorker(p.name);
+    const m = cullWorker(p.name, p);
     return { ...p, known: m.w, clash: m.clash || [], amount: p.plots.length * p.rm,
              // The register's section where it knows them; the FC's own
              // nursery otherwise, so the Monthly Payroll files them somewhere.
