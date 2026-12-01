@@ -159,8 +159,8 @@
                 </div>
             </div>
             <div id="cull2-panel" class="hidden mb-4">
-                <!-- 2nd cull status, one cell per nursery. Read from nops_2nd_cull_status;
-                     the FC Portal presses done, and the drone case is opened by the system. -->
+                <!-- 2nd cull status, one Nelos case per nursery (red open, green done),
+                     then the drone case. Read from nops_2nd_cull_status. -->
                 <div id="sc2-strip" class="hidden mb-4 rounded-2xl border border-[#e8dcc8] bg-white px-4 py-3">
                     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <span class="text-[10px] font-black uppercase tracking-widest text-[#8a7a68]">2nd Cull &middot; <span id="sc2-month"></span></span>
@@ -901,36 +901,84 @@
             if (!canReview && (currentListTab === 'tocheck' || currentListTab === 'cull2')) switchListTab('active');
         }
 
-        /* 2nd cull status per nursery (Pusing Polibeg). The FC Portal records
-           "done" for each nursery; when all three are done the system opens
-           the Nelos case, and the status turns Done when that case is solved.
-           The office only reads it here. */
-        const SC2_LABEL = {
-            'pending workdone': 'Pending workdone',
-            'pending drone flight': 'Pending drone flight',
-            'done': 'Done',
-        };
-        function sc2StatusOf(row) {
-            if (row.state === 'done') return 'done';
-            if (row.state === 'pending drone flight') return 'pending drone flight';
-            return 'pending workdone';
+        /* 2nd cull status per nursery (Pusing Polibeg).
+
+           From the 7th, this page (and the FC Portal) opens ONE Nelos case per
+           nursery listing the plots and batches due, assigned to the Field
+           Conductor Worker System files under that nursery. The strip shows each
+           case number: red while open, green once Resolved or Closed. When all
+           of them are green the database opens the drone case (Audit Portal
+           seat 2) by itself, and the strip then shows that one case instead.
+           shared/RUN_ME_2nd_cull_fc_cases.sql is the database half. */
+        function sc2Month(d = new Date()) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+        const sc2Done = (st) => st === 'resolved' || st === 'closed';
+        function sc2CaseLink(id, no, st, label) {
+            // Inline, so the colour does not depend on the Tailwind CDN having answered.
+            const tone = sc2Done(st) ? '#2f7d32' : '#c0392b';
+            const href = '../nelos/nelos_case.html?id=' + encodeURIComponent(id);
+            return `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${label}</span>` +
+                   `<a href="${href}" target="_blank" rel="noopener" class="text-[11px] font-black uppercase tracking-widest underline" style="color:${tone}">${no || ('#' + id)}</a></span>`;
+        }
+        /* Opens the nursery cases for this month, once, from the 7th. A nursery
+           with nothing due gets no case, but is recorded so the month is whole. */
+        let _sc2Opening = false;
+        async function sc2OpenCases() {
+            const now = new Date();
+            if (now.getDate() < 7 || _sc2Opening || typeof _supabase === 'undefined') return;
+            const month = sc2Month(now);
+            _sc2Opening = true;
+            try {
+                const { data: st, error } = await _supabase.rpc('nops_2nd_cull_status', { p_month: month });
+                if (error) throw error;
+                const todo = (st || []).filter(r => !r.opened).map(r => r.nursery);
+                if (!todo.length) return;
+                const due = await c2DueFor(month);
+                const numOf = (b) => parseInt(String(b).replace(/\D/g, ''), 10) || 0;
+                for (const n of todo) {
+                    const byPlot = new Map();
+                    due.filter(d => d.nursery === n).forEach(d => {
+                        if (!byPlot.has(d.plot)) byPlot.set(d.plot, []);
+                        byPlot.get(d.plot).push(d.batch);
+                    });
+                    const plots = [...byPlot.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                    const body = plots.length
+                        ? '2nd cull (Pusing Polibeg) due in ' + c2MonthLabel(month) + ', ' + n + '\n\n'
+                          + plots.map(p => p + ': batch ' + byPlot.get(p).sort((a, b) => numOf(a) - numOf(b)).join(', ')).join('\n')
+                          + '\n\nResolve this case when the 2nd cull of every plot above is done.'
+                        : '';
+                    const { error: oe } = await _supabase.rpc('nops_2nd_cull_open_fc',
+                        { p_month: month, p_nursery: n, p_plots: plots.join(', '), p_body: body });
+                    if (oe) throw oe;
+                }
+            } catch (e) {
+                console.warn('[2nd cull] the nursery cases could not be opened:', e);
+            } finally {
+                _sc2Opening = false;
+            }
         }
         async function loadSecondCullStrip() {
             const strip = document.getElementById('sc2-strip');
             if (!strip || typeof _supabase === 'undefined') return;
             const now = new Date();
-            const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const month = sc2Month(now);
             document.getElementById('sc2-month').innerText = now.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
             const err = document.getElementById('sc2-error');
             try {
                 const { data, error } = await _supabase.rpc('nops_2nd_cull_status', { p_month: month });
                 if (error) throw error;
-                const cells = (data || []).map(row => {
-                    const st = sc2StatusOf(row);
-                    const tone = st === 'done' ? 'text-[#4a7a2e]' : st === 'pending drone flight' ? 'text-[#3a7ab4]' : 'text-[#c07820]';
-                    return `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${row.nursery}</span>` +
-                           `<span class="text-[11px] font-black uppercase tracking-widest ${tone}">${SC2_LABEL[st]}</span></span>`;
-                });
+                const rows = data || [];
+                const drone = rows.find(r => r.drone_case_id);
+                let cells;
+                if (drone) {
+                    cells = [sc2CaseLink(drone.drone_case_id, drone.drone_case_no, drone.drone_status, 'Drone')];
+                } else {
+                    cells = rows.map(r => r.nelos_case_id
+                        ? sc2CaseLink(r.nelos_case_id, r.case_no, r.case_status, r.nursery)
+                        : `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${r.nursery}</span>` +
+                          `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : 'Opens on the 7th'}</span></span>`);
+                }
                 document.getElementById('sc2-cells').innerHTML = cells.join('');
                 err.innerText = '';
                 strip.classList.toggle('hidden', !cells.length);
@@ -940,9 +988,10 @@
                 strip.classList.remove('hidden');
             }
         }
-        window.addEventListener('load', () => {
+        window.addEventListener('load', async () => {
+            await sc2OpenCases();
             loadSecondCullStrip();
-            setInterval(loadSecondCullStrip, 5 * 60 * 1000);
+            setInterval(async () => { await sc2OpenCases(); loadSecondCullStrip(); }, 5 * 60 * 1000);
         });
 
         function switchListTab(tabName) {
@@ -1079,13 +1128,9 @@
             return out;
         }
 
-        async function loadCull2Month(month) {
-            cull2Month = month;
-            const bar = document.getElementById('cull2-month-input');
-            if (bar && bar.value !== month) bar.value = month;
-            cull2Rows = null; cull2Error = ''; cull2Loading = true;
-            renderLedgerTable();
-            try {
+        /* Which batch+plot falls due its 2nd cull in a month, per the rule
+           above. Shared by the list below and by the case opener. */
+        async function c2DueFor(month) {
                 // Every transplant of these plots, dated the way Tab 5 dates it: the remark's Date
                 // first, then transaction_date, then created_at. A row with no transaction_date
                 // (B.264 U12 has none) must still count, or its 2nd cull never appears.
@@ -1113,6 +1158,18 @@
                     if (!nursery) continue;   // not placed on a nursery; FC Portal names these, this list does not
                     due.push({ plot: e.plot, batch: e.batch, nursery });
                 }
+
+                return due;
+        }
+
+        async function loadCull2Month(month) {
+            cull2Month = month;
+            const bar = document.getElementById('cull2-month-input');
+            if (bar && bar.value !== month) bar.value = month;
+            cull2Rows = null; cull2Error = ''; cull2Loading = true;
+            renderLedgerTable();
+            try {
+                const due = await c2DueFor(month);
 
                 // What is already logged for these batches, and what each plot was transplanted with.
                 const dueBatches = [...new Set(due.map(d => d.batch))];
