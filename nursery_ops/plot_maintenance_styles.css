@@ -2074,6 +2074,10 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
   border-bottom:1px solid var(--wr-line);border-left:none;border-right:none;background:#fff;vertical-align:middle;}
 #recview-list .rec-table tbody tr:not(.plot-group-row):hover td{background:var(--wr-hover);}
 #recview-list .rec-table tr.rec-row-checked td{background:#fbfdfc;}
+/* An added row beside a scheduled row of the same Round: red, the office decides. */
+#recview-list .rec-table tr.rec-row-beside td{background:#fdecec;}
+#recview-list .rec-table tr.rec-row-beside td:first-child{box-shadow:inset 3px 0 0 #dc2626;}
+#recview-list .rec-table tr.rec-row-beside:hover td{background:#fbdcdc;}
 /* ── A RECORD NO ROUND CLAIMS, AND WHERE IT MAY BE DROPPED ──
    Written HERE and not beside the markup rules four hundred lines up,
    because `#recview-list .rec-table tbody td` carries an ID and sets white:
