@@ -137,5 +137,20 @@ ok(r6.records.some(r => r.id === 77), 'a Checked added row stays', r6.records.ma
   const c = ctx.MJMMaintField.creditsByRecord(rows, idx, () => null, 'Nov 2026', (n) => /lalu/i.test(n));
   ok(!c.unmatched.length && !Object.keys(c.noTaker).length, 'and the claim neither credits nor warns about the FC', c);
 }
+/* N5-R, the office's own rows: the work of 14 Nov sits on the row the
+   office DATED 14 Nov (labelled Round 1, checked), never on the 26 Nov
+   "Round 2" row, though the phone filed it in week 2. */
+{
+  const n5 = [{ id: 3186, work_type: 'interrow', plot_name: 'N5-R', work_date: '2026-11-14',
+                chemical: 'Monex 120mL + Activator 15mL', reported_by: 'Ahmad', verified_at: 'x' }];
+  const rows = [
+    { id: 365, _month: 'Nov 2026', _src: 'ir|3|0|N5-R', jenis: 'Meracun rumput secara selingan',
+      racun: 'Round 2: Monex 120mL + Activator 15mL', plot: 'N5-R', tarikh: '2026-11-26', checked: 1 },
+    { id: 713, _month: 'Nov 2026', jenis: 'Meracun rumput secara selingan',
+      racun: 'Round 1: Monex 120mL + Activator 15mL', plot: 'N5-R', tarikh: '2026-11-14', checked: 1 }];
+  const idx = ctx.MJMMaintField.index(n5.map(f => Object.assign({}, f)), 'Nov 2026');
+  const lp = ctx.MJMMaintField.labelPairs(rows, idx, new Set(), 'Nov 2026');
+  ok(lp.length === 1 && lp[0].row.id === 713, 'the 14 Nov work goes on the row dated 14 Nov', lp.map(x => x.row.id));
+}
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
