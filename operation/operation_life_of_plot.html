@@ -123,30 +123,26 @@
         #lp-rot.printv .lp-rot-wrap, #lp-rot.printv #lp-rot-note { display:none; }
         .lp-cyc-charts { display:none; }
         #lp-rot.printv .lp-cyc-charts { display:block; }
-        .lp-cyc-chart + .lp-cyc-chart { margin-top:22px; }
-        .lp-cyc-ct { font-size:14px; font-weight:900; color:#1a150d; margin-bottom:2px; }
-        .lp-cyc-cs { font-size:10.5px; font-weight:600; color:#8a7a68; margin-bottom:8px; }
-        .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr 78px; align-items:center; row-gap:5px; column-gap:10px; }
-        /* FINISHING LINES (the office: "cycle 1 是一条线 cycle 2 一条 有点像
-           finishing line"): a line at each full capacity, its name on top. */
+        /* A plain report chart (the office: the race-track look was "太小孩了"):
+           flat bars, a thin solid line at each full cycle, faint quarter ticks. */
+        .lp-cyc-chart + .lp-cyc-chart { margin-top:28px; }
+        .lp-cyc-ct { font-size:14px; font-weight:800; color:#1f2933; margin-bottom:2px; }
+        .lp-cyc-cs { font-size:10.5px; font-weight:500; color:#6b7280; margin-bottom:10px; }
+        .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr 64px; align-items:center; row-gap:6px; column-gap:12px; }
         .lp-cyc-ax { position:relative; height:16px; }
-        .lp-cyc-ax span { position:absolute; bottom:1px; transform:translateX(-50%); font-size:10px; font-weight:900; color:#3d2610; white-space:nowrap; text-transform:uppercase; letter-spacing:.04em; }
-        /* One thin chequered strip per line, running the full height of the
-           chart like a finish line on a track (the office: "线细一点 … 赛跑的感觉"). */
-        .lp-cyc-ov { position:absolute; left:62px; right:88px; top:18px; bottom:0; pointer-events:none; z-index:2; }
-        .lp-cyc-fl { position:absolute; top:0; bottom:0; width:4px; margin-left:-2px;
-            background:repeating-conic-gradient(#1a150d 0 25%, #fff 0 50%) 0 0 / 4px 4px; opacity:.85; }
-        .lp-cyc-p { font-size:12px; font-weight:900; color:#3d2610; }
-        .lp-cyc-tr { position:relative; height:20px; border-radius:3px; background:#f3e9dc; }
-        .lp-cyc-tr::after { content:''; position:absolute; left:0; right:0; top:50%; height:1px;
-            background:repeating-linear-gradient(90deg, rgba(255,255,255,.95) 0 10px, transparent 10px 20px); }
-        .lp-cyc-b { position:absolute; left:0; top:2px; bottom:2px; border-radius:0 8px 8px 0; z-index:1; }
-        .lp-cyc-chart.s .lp-cyc-b { background:#B8730E; }
-        .lp-cyc-chart.t .lp-cyc-b { background:#2E7D4F; }
-        .lp-cyc-v { font-size:12px; font-weight:900; color:#1a150d; white-space:nowrap; }
-        .lp-cyc-v small { font-size:9.5px; font-weight:600; color:#8a7a68; margin-left:3px; }
-        .lp-cyc-v.none { font-size:10px; font-weight:600; color:#8a7a68; }
-        .lp-cyc-v.over { color:#1f6b3a; }
+        .lp-cyc-ax span { position:absolute; bottom:2px; transform:translateX(-50%); font-size:10px; font-weight:700; color:#374151; white-space:nowrap; }
+        .lp-cyc-p { font-size:12px; font-weight:700; color:#1f2933; }
+        .lp-cyc-tr { position:relative; height:16px; }
+        .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:2px; z-index:1; }
+        .lp-cyc-chart.s .lp-cyc-b { background:#A8701E; }
+        .lp-cyc-chart.t .lp-cyc-b { background:#2E6B4A; }
+        .lp-cyc-ov { position:absolute; left:64px; right:76px; top:18px; bottom:0; pointer-events:none; z-index:2; }
+        .lp-cyc-fl { position:absolute; top:-4px; bottom:0; width:0; border-left:1.5px solid #374151; }
+        .lp-cyc-tk { position:absolute; top:0; bottom:0; width:0; border-left:1px solid #e5e7eb; }
+        .lp-cyc-bg { position:absolute; left:64px; right:76px; top:18px; bottom:0; pointer-events:none; z-index:0; }
+        .lp-cyc-v { font-size:12px; font-weight:700; color:#1f2933; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .lp-cyc-v.none { font-size:10px; font-weight:500; color:#9ca3af; }
+        .lp-cyc-v.over { color:#1f2933; }
         @media print {
             @page { size: A4 landscape; margin: 10mm; }
             html, body { background:#fff !important; }
@@ -1122,16 +1118,18 @@
             const N = Math.max(2, Math.ceil(Math.max(0, ...v.map(x => x.c || 0)) + 1e-9));
             const lines = Array.from({ length: N }, (_, i) => (i + 1) / N * 100);
             const fl = `<div class="lp-cyc-ov">${lines.map(p => `<i class="lp-cyc-fl" style="left:${p}%"></i>`).join('')}</div>`;
+            const ticks = Array.from({ length: N * 4 }, (_, i) => (i + 1) / (N * 4) * 100).filter(p => !lines.some(q => Math.abs(q - p) < 1e-6));
+            const bg = `<div class="lp-cyc-bg">${ticks.map(p => `<i class="lp-cyc-tk" style="left:${p}%"></i>`).join('')}</div>`;
             let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
-                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">&#127937; Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
             v.forEach(x => {
                 const tip = `${x.plot} · ${fmt(x.n)} in ${year}${x.cap > 0 ? ' · capacity ' + fmt(x.cap) : ' · no capacity keyed'}`;
                 const w = x.c == null ? 0 : Math.min(100, x.c / N * 100);
                 h += `<div class="lp-cyc-p">${x.plot}</div><div class="lp-cyc-tr" title="${tip}"><div class="lp-cyc-b" style="width:${w}%"></div></div>`
                     + (x.c == null ? '<div class="lp-cyc-v none">No capacity</div>'
-                        : `<div class="lp-cyc-v${x.c > 1 ? ' over' : ''}" title="${tip}">${x.c.toFixed(1)}<small>cycle${x.c.toFixed(1) === '1.0' ? '' : 's'}</small></div>`);
+                        : `<div class="lp-cyc-v${x.c > 1 ? ' over' : ''}" title="${tip}">${x.c.toFixed(2)}</div>`);
             });
-            return h + fl + '</div></div>';
+            return h + bg + fl + '</div></div>';
         }).join('');
     }
     async function renderRotation() {
@@ -1159,7 +1157,7 @@
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
         document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
         { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
-            `<span>One cycle = the plot capacity · the year total divided by it</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
+            `<span>Figures are cycles: the year total divided by the plot capacity</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         lpRotEnsureCss();
         const h = lpRotationGridHtml(rows, { year: ROT_YEAR, todayYM, set: LP_SET });
         document.getElementById('lp-cyc-charts').innerHTML = lpCycleChartsHtml(rows, ROT_YEAR, lab);

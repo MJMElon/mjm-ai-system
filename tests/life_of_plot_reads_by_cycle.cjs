@@ -308,9 +308,9 @@ const DATA = {
   ok(cy.charts[0] && cy.charts[0].title === 'Sales cycle — BNN, 2026' && cy.charts[1].title === 'Transplant cycle — BNN, 2026', '…a Sales cycle and a Transplant cycle', cy.charts.map(c => c.title));
   // B11 2026: transplanted 8,972 + 3,168 + 135 = 12,275 into 12,000 capacity = 1.0 cycle (1.02);
   // sold 1,200 + 600 = 1,800 = 0.15.
-  ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1.0cycle', 'B11 transplant: 12,275 of a 12,000 capacity is 1.0 cycle', cy.charts[1] && cy.charts[1].plots.B11);
-  ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '0.1cycles' || (cy.charts[0].plots.B11 || {}).v === '0.2cycles', 'B11 sales: 1,800 of 12,000 is a fraction of a cycle', cy.charts[0] && cy.charts[0].plots.B11);
-  ok(cy.charts[0] && cy.charts[0].axis.join() === '🏁 Cycle 1,🏁 Cycle 2', 'a finishing line at each full capacity: Cycle 1, Cycle 2', cy.charts[0] && cy.charts[0].axis);
+  ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1.02', 'B11 transplant: 12,275 of a 12,000 capacity is 1.02 cycles', cy.charts[1] && cy.charts[1].plots.B11);
+  ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '0.15', 'B11 sales: 1,800 of 12,000 is a fraction of a cycle', cy.charts[0] && cy.charts[0].plots.B11);
+  ok(cy.charts[0] && cy.charts[0].axis.join() === 'Cycle 1,Cycle 2', 'a finishing line at each full capacity: Cycle 1, Cycle 2', cy.charts[0] && cy.charts[0].axis);
   ok(cy.charts[0] && cy.charts[0].plots.B13 && cy.charts[0].plots.B13.v === 'No capacity', 'a plot with no capacity keyed says so', cy.charts[0] && cy.charts[0].plots.B13);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotprint.png'), fullPage: true });
   if (process.env.SHOT) { await pr.emulateMedia({ media: 'print' }); await pr.pdf({ path: path.join(process.env.SHOT, 'lop_rotprint.pdf'), format: 'A4', landscape: true, printBackground: true }); await pr.emulateMedia({ media: 'screen' }); }
