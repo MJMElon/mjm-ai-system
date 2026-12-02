@@ -5913,7 +5913,7 @@ const I18N = {
     'rec.nonePending':'Nothing is waiting — every row here has been approved',
     'rec.noneApproved':'Nothing approved yet — it is all still in Pending',
     'rec.noneChecked':'No checked row matches','rec.noneUnchecked':'No unchecked row matches',
-    'rec.prfPhoto':'Photo provided','rec.prfNone':'No photo','rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
+    'rec.prfPhoto':'Photo provided','rec.prfNone':'No photo','rec.prfRemoved':'Photo removed','rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
     'rec.partRejected':'Rejected',
     'rec.partRejectedSub':'Records a Field Conductor refused — approve one and it flows back into the approved section',
     'rej.workedBy':'Worked By', 'rej.reportedBy':'Reported By',
@@ -6114,7 +6114,7 @@ const I18N = {
     'rec.nonePending':'Tiada yang menunggu — semua baris di sini sudah diluluskan',
     'rec.noneApproved':'Belum ada yang diluluskan — semuanya masih di Belum Lulus',
     'rec.noneChecked':'Tiada baris disemak','rec.noneUnchecked':'Tiada baris belum disemak',
-    'rec.prfPhoto':'Ada gambar','rec.prfNone':'Tiada gambar','rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
+    'rec.prfPhoto':'Ada gambar','rec.prfNone':'Tiada gambar','rec.prfRemoved':'Gambar dibuang','rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
     'rec.partRejected':'Ditolak',
     'rec.partRejectedSub':'Rekod yang ditolak Field Conductor — luluskan dan ia kembali ke bahagian diluluskan',
     'rej.workedBy':'Dibuat Oleh', 'rej.reportedBy':'Dilapor Oleh',
@@ -7346,12 +7346,12 @@ function _proofRecordIds(r) {
   return [...out];
 }
 /* What the remark cell answers, for the Remark filter: 'photo' (Photo
-   provided), 'nophoto' (No photo), 'none' (no photo check on this row, the
+   provided), 'nophoto' (No photo), 'removed' (Photo removed by the office), 'none' (no photo check on this row, the
    cell shows the remark or a dash) or 'loading' (photos still being read,
    which asks for them so the row is placed once they arrive). */
 function _proofState(r) {
   if (!_proofOn(r)) return 'none';
-  if (r.proofOff) return 'nophoto';
+  if (r.proofOff) return 'removed';
   const ids = _proofRecordIds(r);
   const want = ids.filter((id) => !_proofPhotos.has(id));
   if (want.length) { _proofFetch(want); return 'loading'; }
