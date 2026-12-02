@@ -363,7 +363,7 @@
       <div class="card">
         <div class="card-head">
           <div><h2 class="card-title" id="sa-sales-title">Pusingan Jualan</h2>
-            <div class="card-sub" id="sa-col-sub">Target = 90% of what was transplanted 9 months earlier. Sales quantity are cumulated.</div></div>
+            <div class="card-sub" id="sa-col-sub">Target = 90% of what was transplanted 9 months earlier. Sales quantities are cumulative.</div></div>
           <div class="sa-legend">
             <span><i style="background:#F5E6C8"></i>Collected &lt;40%</span>
             <span><i style="background:#DDA04B"></i>40–79%</span>
@@ -1369,7 +1369,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     {
       const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
       const cs = document.getElementById('sa-col-sub'), ts = document.getElementById('sa-tr-sub');
-      if (cs) cs.textContent = 'Target = ' + P.colPct + '% of what was transplanted ' + P.colMonths + ' months earlier. Sales quantity are cumulated.';
+      if (cs) cs.textContent = 'Target = ' + P.colPct + '% of what was transplanted ' + P.colMonths + ' months earlier. Sales quantities are cumulative.';
       if (ts) ts.textContent = 'Transplanting cycle: transplanting target = what was transplanted ' + P.trMonths + ' months earlier.';
     }
     SA.plots = plots;
