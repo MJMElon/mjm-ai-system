@@ -148,19 +148,19 @@
      大主题走"): the page's own teal and slate are swapped for the cream,
      brown and green of the page it sits in. Opened on its own, nothing moves. */
   var THEME = [
-    ['#f0fdfa', '#fbf7ef'], ['#ccfbf1', '#e8dcc8'], ['#99f6e4', '#d9c8a8'], ['#5eead4', '#b8a27a'],
+    ['#f0fdfa', '#f9f0fa'], ['#ccfbf1', '#e1cce4'], ['#99f6e4', '#cfaed3'], ['#5eead4', '#b8a27a'],
     ['#14b8a6', '#4a7a2e'], ['#0d9488', '#3d6b24'], ['#0f766e', '#4a7a2e'],
     ['rgba(13,148,136', 'rgba(92,61,30'], ['rgba(20,184,166', 'rgba(74,122,46'],
     ['#0f172a', '#3d2610'], ['#1e293b', '#3d2610'], ['#334155', '#5c3d1e'], ['#475569', '#5c3d1e'],
-    ['#64748b', '#8a7a68'], ['#94a3b8', '#a89880'], ['#cbd5e1', '#d9c8a8'],
-    ['#e2e8f0', '#e8dcc8'], ['#f1f5f9', '#f1ead9'], ['#f8fafc', '#fdfaf4'],
+    ['#64748b', '#8a7a68'], ['#94a3b8', '#a89880'], ['#cbd5e1', '#cfaed3'],
+    ['#e2e8f0', '#e1cce4'], ['#f1f5f9', '#ecdcee'], ['#f8fafc', '#fbf5fc'],
   ];
   var THEME_CSS =
-    'body{background:#fdfaf4!important;}.card{background:#fffdf8!important;}' +
-    '.bg-white{background-color:#fffdf8!important;}' +
-    '.bg-teal-50,.bg-slate-50{background-color:#fbf7ef!important;}' +
-    '.bg-teal-100{background-color:#f1ead9!important;}' +
-    '.border-teal-100,.border-teal-200,.border-slate-100,.border-slate-200{border-color:#e8dcc8!important;}' +
+    'body{background:#fbf5fc!important;}.card{background:#fef9fe!important;}' +
+    '.bg-white{background-color:#fef9fe!important;}' +
+    '.bg-teal-50,.bg-slate-50{background-color:#f9f0fa!important;}' +
+    '.bg-teal-100{background-color:#ecdcee!important;}' +
+    '.border-teal-100,.border-teal-200,.border-slate-100,.border-slate-200{border-color:#e1cce4!important;}' +
     '.text-teal-600,.text-teal-700,.text-teal-800{color:#4a7a2e!important;}' +
     '.text-slate-800,.text-slate-900{color:#3d2610!important;}' +
     '.text-slate-500,.text-slate-600,.text-slate-700{color:#5c3d1e!important;}' +
