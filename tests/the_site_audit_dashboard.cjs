@@ -80,7 +80,7 @@ if (R.buildRotation) {
   ok(b1[5].tr === 599 && b1[7].tr === 1754, 'B1 transplanted: June 599, August 1,754', [b1[5].tr, b1[7].tr]);
   ok(b1[10].future && !b1[9].future, 'November is in the future, October is not', [b1[9].future, b1[10].future]);
   // The transplant figures are Life of Plot own record, month by month.
-  const lop = fs.readFileSync(path.join(ROOT, 'operation', 'operation_life_of_plot.html'), 'utf8');
+  const lop = fs.readFileSync(path.join(ROOT, 'shared', 'shared_life_of_plot_build.js'), 'utf8');
   const blk = lop.slice(lop.indexOf('// ── BEGIN build'), lop.indexOf('// ── END build'));
   const L = new Function('NURSERY_LABEL', 'NURSERY_ORDER', blk + '\nreturn { buildPlotHistory, buildTransplantYear };')(
     { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Other' }, ['BNN', 'UNN1', 'UNN2', 'OTHER']);
@@ -172,32 +172,38 @@ const server = http.createServer((req, res) => {
   await page.selectOption('#sa-year', '2026').catch(() => {});
   await page.selectOption('#sa-hmonth', '10').catch(() => {});
   await page.waitForTimeout(200);
+  /* The grid IS Life of Plot own: one grid, each plot a Target and an Actual
+     row, $ for sales and a seedling for transplant, % of the plot capacity. */
   const G = await page.evaluate(() => {
-    const g = document.getElementById('sa-grid-sales'), t = document.getElementById('sa-grid-tr');
-    if (!g || !t) return null;
-    const of = (el) => {
-      const kids = [...el.children];
-      return {
-        plots: kids.filter(k => k.classList.contains('sa-plot')).map(k => k.textContent),
-        cells: kids.filter(k => k.classList.contains('sa-cell')).map(k => ({ cls: k.className, t: k.textContent.replace(/\s+/g, ' ').trim() })),
-        months: kids.filter(k => k.classList.contains('sa-mh')).map(k => k.textContent),
-      };
-    };
-    const c = of(g), x = of(t);
-    return { plots: c.plots, cells: c.cells, tcells: x.cells, tplots: x.plots, months: c.months, tmonths: x.months };
+    const el = document.getElementById('sa-rot-all');
+    if (!el) return null;
+    const g = [...el.children];
+    const row = plot => { const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null;
+      const cells = a => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', cls: ((c.querySelector('.ln.s') || {}).className || ''), l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') }));
+      return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; };
+    return { old: !!document.getElementById('sa-grid-sales') || !!document.getElementById('sa-grid-tr'),
+      months: g.filter(k => k.classList.contains('lp-rot-mh')).map(k => k.textContent),
+      plots: g.filter(k => k.classList.contains('lp-rot-plot')).map(k => k.textContent), b1: row('B1') };
   });
-  ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec' && G.tmonths.join() === G.months.join(), 'twelve month columns in each of the two tables, in English', G && G.months);
-  ok(G && G.plots[0] === 'B1' && G.plots.length === 2 && G.tplots.join() === G.plots.join(), 'B1 named by its plot only, no seedling count, in both tables; two BNN plots', G && G.plots);
-  if (G) {
-    const b1c = G.cells.slice(0, 12), b1t = G.tcells.slice(0, 12);
-    ok(b1c[3].t === '873%' && /c1/.test(b1c[3].cls), 'B1 April collection reads 87 · 3%, the lightest shade', b1c[3]);
-    ok(b1c[6].t === '2,00685%' && /c3/.test(b1c[6].cls), 'B1 July: this round so far 2,006 · 85%, the darkest shade', b1c[6]);
-    ok(!/250|Batch|Earlier/.test(b1c[8].t) && !/old/.test(b1c[8].cls), 'B1 September sold only the round before: that sale is not drawn, plan and cumulative only', b1c[8]);
-    ok(b1c[5].t === 'Target551' && /pc/.test(b1c[5].cls), 'B1 June: a dashed collection plan of 551', b1c[5]);
-    ok(b1t[0].t === 'Target1,734' && /pt/.test(b1t[0].cls), 'B1 January: a dashed transplanting plan of 1,734', b1t[0]);
-    ok(b1t[5].t === '599' && /t1/.test(b1t[5].cls), 'B1 June: transplanted 599, solid green', b1t[5]);
-    ok(b1t[9].t === 'Target1,740', 'B1 October: transplanting plan 1,740', b1t[9]);
+  ok(G && !G.old, 'Jualan and Transplant are ONE grid, as on Life of Plot', G && G.old);
+  ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', 'twelve month columns, in English', G && G.months);
+  ok(G && G.plots[0] === 'B1' && G.plots.length === 2, 'B1 named by its plot only; two BNN plots', G && G.plots);
+  if (G && G.b1) {
+    const T = G.b1.tg, A = G.b1.ac;
+    ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
+    ok(A[3].s === '$3%' && /c1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is $3%, the lightest shade', A[3]);
+    ok(A[6].s === '$85%' && /c3/.test(A[6].cls), 'B1 July: this round so far 2,006, $85%, the darkest shade', A[6]);
+    ok(A[8].s === '', 'B1 September sold only the round before: not drawn', A[8]);
+    ok(T[5].s === '$23%', 'B1 June sales target: 551 is $23%', T[5]);
+    ok(T[0].t === '🌱73%', 'B1 January transplant target: 1,734 is 🌱73%', T[0]);
+    ok(A[5].t === '🌱25%', 'B1 June transplanted 599: 🌱25%', A[5]);
+    ok(T[9].t === '🌱73%', 'B1 October transplant target: 1,740 is 🌱73%', T[9]);
   }
+  /* The same grid as Life of Plot draws: the shared builder and drawing,
+     nothing worked out here again. */
+  { const html = fs.readFileSync(path.join(ROOT, 'reporting', 'nursery_dashboard.html'), 'utf8');
+    ok(/shared_life_of_plot_build\.js/.test(html) && /lpRotationGridHtml\(lr/.test(html) && /lpRotation\(SA\.model/.test(html),
+      'the Site Audit grid is the Life of Plot grid: the same builder and the same drawing'); }
   const Hh = await page.evaluate(() => ({
     bars: document.querySelectorAll('#sa-hchart svg .hit').length,
     suit: !!document.querySelector('#sa-hchart svg line.suit'),
