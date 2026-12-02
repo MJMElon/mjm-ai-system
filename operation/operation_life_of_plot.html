@@ -266,7 +266,7 @@
             <!-- ONE grid, the office: "combine jualan and transplant", each plot two
                  rows, Target then Actual, each cell sales over transplant. -->
             <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-t">Pusingan Jualan &amp; Transplant</div></div>
-                <div class="lp-legend"><span><i style="background:#B8732A"></i>Sales</span><span><i style="background:#2E7D4F"></i>Transplant</span><span><i style="border:2px dashed #9a8a78;background:#fff"></i>Target</span><span><i style="background:#F5E6C8"></i>Sold &lt;40%</span><span><i style="background:#DDA04B"></i>40–79%</span><span><i style="background:#B8730E"></i>&ge;80%</span><span><i style="background:#fde4e1"></i>Late</span><span><i style="background:#dcf1e3"></i>Early</span></div></div>
+                </div>
             <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-all"></div></div>
             <p class="text-[11px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
         </div>
@@ -1448,18 +1448,19 @@
             const pctOf = v => r.cap > 0 ? Math.floor(v / r.cap * 100) : null;
             // "完全只看percentage 把号码全部拿掉": the % alone; the number is in the
             // hover. A plot with no capacity keyed has no % to give, so its number.
-            const fig = (v, pct) => pct != null ? `<b>${pct}%</b>` : `<b>${fmtN(v)}</b>`;
+            // No legend: "$" says sales and "🌱" says transplant (the office).
+            const fig = (v, pct, mark) => `<b>${mark}${pct != null ? pct + '%' : fmtN(v)}</b>`;
             let tg = `<div class="lp-rot-rl lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
                 const tipT = `${r.plot} · ${x.ym} · Sales target ${fmtN(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmtN(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '%)' : ''}${r.cap > 0 ? ' · capacity ' + fmtN(r.cap) : ''}`;
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}"><span class="ln s">${x.colPlan > 0 ? fig(x.colPlan, pctOf(x.colPlan)) : ''}</span><span class="ln t">${x.trPlan > 0 ? fig(x.trPlan, pctOf(x.trPlan)) : ''}</span></div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}"><span class="ln s">${x.colPlan > 0 ? fig(x.colPlan, pctOf(x.colPlan), '$') : ''}</span><span class="ln t">${x.trPlan > 0 ? fig(x.trPlan, pctOf(x.trPlan), '🌱') : ''}</span></div>`;
                 const tipA = `${r.plot} · ${x.ym} · Collected ${fmtN(x.col)} · this round so far ${fmtN(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmtN(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmtN(x.tr)}${r.cap > 0 ? ' (' + pctOf(x.tr) + '% of capacity)' : ''}`;
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
-                const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct)}</span>` : '<span class="ln s"></span>';
-                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, pctOf(x.tr))}</span>` : '<span class="ln t"></span>';
+                const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct, '$')}</span>` : '<span class="ln s"></span>';
+                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, pctOf(x.tr), '🌱')}</span>` : '<span class="ln t"></span>';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';
