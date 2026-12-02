@@ -233,7 +233,12 @@
                 cy.batches.forEach(b => Object.entries((SB[k] || {})[lpBatchKey(b.batch)] || {}).forEach(([m, q]) => {
                     if (q > 0 && m >= s0 && (!first || m < first)) first = m;
                 }));
-                return { start: s0, first };
+                // The years this cycle sold in, for the printed cycle count.
+                const soldY = new Set();
+                cy.batches.forEach(b => Object.entries((SB[k] || {})[lpBatchKey(b.batch)] || {}).forEach(([m, q]) => {
+                    if (q > 0 && m >= s0) soldY.add(m.slice(0, 4));
+                }));
+                return { start: s0, first, soldY };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
             cyc.forEach((cy, i) => {
@@ -249,7 +254,13 @@
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
-            return { plot: p.plot, key: k, cap, months };
+            /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
+               卖了一次就是1 两次就是2"): how many cycles were transplanted in the
+               year, and how many cycles sold in it. */
+            const y = String(year);
+            const cycTr = cyc.filter(cy => cy.start.slice(0, 4) === y).length;
+            const cycSales = cyc.filter(cy => cy.soldY.has(y)).length;
+            return { plot: p.plot, key: k, cap, months, cycTr, cycSales };
         });
     }
     function lpYears(model) {
@@ -354,7 +365,15 @@
         const year = opt.year, todayYM = opt.todayYM, set = opt.set || {};
         const fmt = n => Number(n || 0).toLocaleString('en-MY');
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        let h = '<div></div><div></div>' + MON.map((m, i) => `<div class="lp-rot-mh${year + '-' + String(i + 1).padStart(2, '0') === todayYM ? ' now' : ''}">${m}</div>`).join('');
+        /* The months come off the rows, so several years side by side scroll as
+           one strip (Life of Plot); one year is the twelve it always was. The
+           year is named over each January when there is more than one. */
+        const yms = rows.length ? rows[0].months.map(x => x.ym) : MON.map((m, i) => year + '-' + String(i + 1).padStart(2, '0'));
+        const multi = new Set(yms.map(ym => ym.slice(0, 4))).size > 1;
+        let h = '<div class="lp-rot-stk a"></div><div class="lp-rot-stk b"></div>' + yms.map(ym => {
+            const m = MON[+ym.slice(5, 7) - 1];
+            return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}">${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
+        }).join('');
         /* Each plot is two rows, the office: Target (sales target over transplant
            target) and Actual (sales so far this round over transplanted). */
         rows.forEach(r => {
@@ -366,7 +385,7 @@
             // hover. A plot with no capacity keyed has no % to give, so its number.
             // No legend: "$" says sales and "🌱" says transplant (the office).
             const fig = (v, pct, mark) => `<b>${mark === '$' ? '<i class="lp-cur">$</i>' : mark}${pct != null ? pct + '%' : fmt(v)}</b>`;
-            let tg = `<div class="lp-rot-rl lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl">Actual</div>`;
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
                 const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '%)' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
@@ -390,7 +409,7 @@
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
                 ac += `<div class="lp-rot-cc act${fut}" title="${tipA}">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
-            h += `<div class="lp-rot-plot two"><b>${r.plot}</b></div>` + tg + ac;
+            h += `<div class="lp-rot-plot two lp-rot-stk a"><b>${r.plot}</b></div>` + tg + ac;
         });
         return h;
     }
@@ -421,7 +440,13 @@
 .lp-rot-mh { text-align:center; font-size:11px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.06em; padding:4px 0; }
 .lp-rot-mh.now { color:#a83020; }
 .lp-rot-plot { align-self:center; }
-.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; }`;
+.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; }
+.lp-rot-mh small { display:block; font-size:10px; color:#a83020; letter-spacing:.04em; }
+.lp-rot-grid.scroll { min-width:0; width:max-content; }
+.lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
+.lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
+.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
+.lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
         const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;
