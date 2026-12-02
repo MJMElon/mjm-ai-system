@@ -7309,7 +7309,7 @@ function _auditFailed(r) {
    remark cell says "Photo provided" and opens them, or "No photo".
    It is DRAWN, never written into the record's remark.
    ══════════════════════════════════════════════════════════════ */
-const PHOTO_PROOF_NURSERIES = ['BNN', 'UNN1'];   // every plot of these, -R plots included
+const PHOTO_PROOF_NURSERIES = ['BNN', 'UNN1', 'UNN2'];   // every plot of these, -R plots included
 const _proofPhotos = new Map();     // field record id -> [urls]
 const _proofAsked = new Set();
 function _proofOn(r) {
