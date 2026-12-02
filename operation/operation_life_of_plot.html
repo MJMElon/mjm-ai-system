@@ -118,13 +118,28 @@
         .lp-rotp-t { font-size:18px; font-weight:900; color:#1a150d; margin-top:2px; }
         .lp-rotp-sub { font-size:12px; font-weight:700; color:#5c3d1e; margin-top:2px; }
         #lp-rot.printv .lp-rotp-foot { display:flex; justify-content:space-between; font-size:10px; font-weight:700; color:#8a7a68; margin-top:12px; border-top:1px solid #e1cce4; padding-top:6px; }
-        #lp-rot.printv .lp-rot-wrap { overflow:visible; }
-        #lp-rot.printv .lp-rot-grid { min-width:0; grid-template-columns:44px 42px repeat(12, minmax(0,1fr)); gap:3px; }
-        #lp-rot.printv .lp-rot-cc { min-height:36px; padding:2px; }
-        #lp-rot.printv .lp-rot-cc .ln b { font-size:11px; }
-        #lp-rot.printv .lp-rot-plot b { font-size:12px; }
-        #lp-rot.printv .lp-rot-rl { font-size:8.5px; }
-        #lp-rot.printv .lp-rot-mh { font-size:9.5px; }
+        /* Pusingan Printed Version: not the grid, two charts of cycles per plot
+           (the office: prove a plot goes round more than one cycle a year). */
+        #lp-rot.printv .lp-rot-wrap, #lp-rot.printv #lp-rot-note { display:none; }
+        .lp-cyc-charts { display:none; }
+        #lp-rot.printv .lp-cyc-charts { display:block; }
+        .lp-cyc-chart + .lp-cyc-chart { margin-top:22px; }
+        .lp-cyc-ct { font-size:14px; font-weight:900; color:#1a150d; margin-bottom:2px; }
+        .lp-cyc-cs { font-size:10.5px; font-weight:600; color:#8a7a68; margin-bottom:8px; }
+        .lp-cyc-g { display:grid; grid-template-columns:52px 1fr 78px; align-items:center; row-gap:5px; column-gap:10px; }
+        .lp-cyc-ax { display:flex; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
+        .lp-cyc-ax span { flex:1; text-align:center; border-left:1px dashed #c9b8a6; }
+        .lp-cyc-ax span:first-child { border-left:0; }
+        .lp-cyc-p { font-size:12px; font-weight:900; color:#3d2610; }
+        .lp-cyc-tr { position:relative; height:20px; border-radius:5px; background:#f6efe6;
+            background-image:repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--seg) - 1px), #c9b8a6 calc(var(--seg) - 1px), #c9b8a6 var(--seg)); }
+        .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:5px; }
+        .lp-cyc-chart.s .lp-cyc-b { background:#B8730E; }
+        .lp-cyc-chart.t .lp-cyc-b { background:#2E7D4F; }
+        .lp-cyc-v { font-size:12px; font-weight:900; color:#1a150d; white-space:nowrap; }
+        .lp-cyc-v small { font-size:9.5px; font-weight:600; color:#8a7a68; margin-left:3px; }
+        .lp-cyc-v.none { font-size:10px; font-weight:600; color:#8a7a68; }
+        .lp-cyc-v.over { color:#1f6b3a; }
         @media print {
             @page { size: A4 landscape; margin: 10mm; }
             html, body { background:#fff !important; }
@@ -132,6 +147,7 @@
             #lp-rot.printv > .panel:last-child, #lp-rot.printv > .panel:last-child * { visibility:visible; }
             #lp-rot.printv > .panel:last-child { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
             #lp-rot.printv .lp-rotp-bar { display:none !important; }
+            #lp-rot.printv .lp-cyc-chart + .lp-cyc-chart { break-before:page; page-break-before:always; margin-top:0; }
             .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         }
         .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
@@ -270,11 +286,12 @@
             <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
                 <div class="lp-rotp-co">MJM NURSERY</div>
-                <div class="lp-rotp-t" id="lp-rotp-t">Pusingan Jualan &amp; Transplant</div>
+                <div class="lp-rotp-t" id="lp-rotp-t">Cycles per plot</div>
                 <div class="lp-rotp-sub" id="lp-rotp-sub"></div>
             </div>
             <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-all"></div></div>
             <p class="text-[11px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
+            <div class="lp-cyc-charts" id="lp-cyc-charts"></div>
             <div class="lp-rotp-foot" id="lp-rotp-foot"></div>
         </div>
     </div>
@@ -1082,6 +1099,33 @@
         (caps || []).forEach(r => { if (Number(r.qty) > 0) (ROT.caps[lpNurKey(r.nursery)] = ROT.caps[lpNurKey(r.nursery)] || {})[lpPlotKey(r.plot)] = Number(r.qty); });
         ROT.done = true;
     }
+    /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
+       Each plot is one bar: what it sold (or took in) in the year divided by
+       its capacity, one capacity being one cycle, so a bar past Cycle 1 is a
+       plot that went round more than once that year (the office: "我们要证明给
+       老板看 一年 一个plot是可以超过一个cycle的"). */
+    function lpCycleChartsHtml(rows, year, lab) {
+        const fmt = n => Number(n || 0).toLocaleString('en-MY');
+        const kinds = [
+            { k: 's', title: 'Sales cycle', sub: 'Seedlings sold out of the plot in ' + year + ' ÷ plot capacity', tot: r => r.months.reduce((a, x) => a + (x.col || 0), 0) },
+            { k: 't', title: 'Transplant cycle', sub: 'Seedlings transplanted into the plot in ' + year + ' ÷ plot capacity', tot: r => r.months.reduce((a, x) => a + (x.tr || 0), 0) },
+        ];
+        return kinds.map(K => {
+            const v = rows.map(r => ({ plot: r.plot, cap: r.cap, n: K.tot(r), c: r.cap > 0 ? K.tot(r) / r.cap : null }));
+            const N = Math.max(2, Math.ceil(Math.max(0, ...v.map(x => x.c || 0)) + 1e-9));
+            const seg = (100 / N) + '%';
+            let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${Array.from({ length: N }, (_, i) => `<span>Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
+            v.forEach(x => {
+                const tip = `${x.plot} · ${fmt(x.n)} in ${year}${x.cap > 0 ? ' · capacity ' + fmt(x.cap) : ' · no capacity keyed'}`;
+                const w = x.c == null ? 0 : Math.min(100, x.c / N * 100);
+                h += `<div class="lp-cyc-p">${x.plot}</div><div class="lp-cyc-tr" style="--seg:${seg}" title="${tip}"><div class="lp-cyc-b" style="width:${w}%"></div></div>`
+                    + (x.c == null ? '<div class="lp-cyc-v none">No capacity</div>'
+                        : `<div class="lp-cyc-v${x.c > 1 ? ' over' : ''}" title="${tip}">${x.c.toFixed(1)}<small>cycle${x.c.toFixed(1) === '1.0' ? '' : 's'}</small></div>`);
+            });
+            return h + '</div></div>';
+        }).join('');
+    }
     async function renderRotation() {
         if (!MODEL) return;
         if (!ROT_P || !ROT || !ROT.done) {
@@ -1107,9 +1151,10 @@
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
         document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
         { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
-            `<span>$ Sales · &#127793; Transplant · % of plot capacity</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
+            `<span>One cycle = the plot capacity · the year total divided by it</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         lpRotEnsureCss();
         const h = lpRotationGridHtml(rows, { year: ROT_YEAR, todayYM, set: LP_SET });
+        document.getElementById('lp-cyc-charts').innerHTML = lpCycleChartsHtml(rows, ROT_YEAR, lab);
         document.getElementById('lp-rot-all').innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
     }

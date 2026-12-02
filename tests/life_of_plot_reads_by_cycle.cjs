@@ -296,7 +296,22 @@ const DATA = {
     sub: document.getElementById('lp-rotp-sub').textContent, plots: [...document.querySelectorAll('#lp-rot-all .lp-rot-plot b')].map(b => b.textContent),
     on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view).join() }));
   ok(pv.hash === '#view=rotprint' && pv.printv && pv.btn && pv.on === 'rotprint', 'the side bar opens Pusingan Printed Version, with a Print button', pv);
-  ok(pv.sub === 'BNN · 2026' && pv.plots.includes('B11'), '…the page names the nursery and year and carries the grid', pv);
+  ok(pv.sub === 'BNN · 2026', '…the page names the nursery and year', pv);
+  const cy = await pr.evaluate(() => {
+    const ch = [...document.querySelectorAll('#lp-cyc-charts .lp-cyc-chart')];
+    const read = c => { const g = [...c.querySelectorAll('.lp-cyc-g > *')]; const out = {};
+      g.forEach((e, i) => { if (e.classList.contains('lp-cyc-p')) out[e.textContent] = { v: g[i + 2].textContent, w: parseFloat(g[i + 1].querySelector('.lp-cyc-b').style.width) }; });
+      return { title: c.querySelector('.lp-cyc-ct').textContent, axis: [...c.querySelectorAll('.lp-cyc-ax span')].map(x => x.textContent), plots: out }; };
+    return { n: ch.length, gridShown: getComputedStyle(document.querySelector('#lp-rot .lp-rot-wrap')).display !== 'none', charts: ch.map(read) };
+  });
+  ok(cy.n === 2 && !cy.gridShown, 'the printed version is two charts, not the grid', cy);
+  ok(cy.charts[0] && cy.charts[0].title === 'Sales cycle — BNN, 2026' && cy.charts[1].title === 'Transplant cycle — BNN, 2026', '…a Sales cycle and a Transplant cycle', cy.charts.map(c => c.title));
+  // B11 2026: transplanted 8,972 + 3,168 + 135 = 12,275 into 12,000 capacity = 1.0 cycle (1.02);
+  // sold 1,200 + 600 = 1,800 = 0.15.
+  ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1.0cycle', 'B11 transplant: 12,275 of a 12,000 capacity is 1.0 cycle', cy.charts[1] && cy.charts[1].plots.B11);
+  ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '0.1cycles' || (cy.charts[0].plots.B11 || {}).v === '0.2cycles', 'B11 sales: 1,800 of 12,000 is a fraction of a cycle', cy.charts[0] && cy.charts[0].plots.B11);
+  ok(cy.charts[0] && cy.charts[0].axis.join() === 'Cycle 1,Cycle 2', 'the axis is counted in cycles', cy.charts[0] && cy.charts[0].axis);
+  ok(cy.charts[0] && cy.charts[0].plots.B13 && cy.charts[0].plots.B13.v === 'No capacity', 'a plot with no capacity keyed says so', cy.charts[0] && cy.charts[0].plots.B13);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotprint.png'), fullPage: true });
   if (process.env.SHOT) { await pr.emulateMedia({ media: 'print' }); await pr.pdf({ path: path.join(process.env.SHOT, 'lop_rotprint.pdf'), format: 'A4', landscape: true, printBackground: true }); await pr.emulateMedia({ media: 'screen' }); }
   await pr.click('#lp-side .lp-side-b[data-view="rotation"]').catch(() => {});
