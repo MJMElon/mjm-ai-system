@@ -7309,14 +7309,15 @@ function _auditFailed(r) {
    remark cell says "Photo provided" and opens them, or "No photo".
    It is DRAWN, never written into the record's remark.
    ══════════════════════════════════════════════════════════════ */
-const PHOTO_PROOF_PLOTS = ['U1', 'U2', 'U3'];   // and every BNN plot, -R plots included
+const PHOTO_PROOF_NURSERIES = ['BNN', 'UNN1'];   // every plot of these, -R plots included
 const _proofPhotos = new Map();     // field record id -> [urls]
 const _proofAsked = new Set();
 function _proofOn(r) {
   if (!r) return false;
   const pk = MJMMaintField.plotKey(r.plot);
-  const inBnn = (NURSERY_PLOTS.BNN || []).some((p) => MJMMaintField.plotKey(p) === pk);
-  if (!inBnn && !PHOTO_PROOF_PLOTS.includes(pk)) return false;
+  const on = PHOTO_PROOF_NURSERIES.some((n) =>
+    (NURSERY_PLOTS[n] || []).some((p) => MJMMaintField.plotKey(p) === pk));
+  if (!on) return false;
   const tr = Array.isArray(r._fieldTracks) ? r._fieldTracks : [];
   if (tr.some((x) => Math.round(Number(x.m) || 0) > 0)) return false;
   return !!(_tarikhToISO(r.tarikh) || (r._fieldIds && r._fieldIds.length));
