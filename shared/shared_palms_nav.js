@@ -156,7 +156,7 @@
     ['#e2e8f0', '#e1cce4'], ['#f1f5f9', '#ecdcee'], ['#f8fafc', '#fbf5fc'],
   ];
   var THEME_CSS =
-    'body{background:linear-gradient(180deg,#fffef7 0%,#fff2fe 100%) fixed!important;}.card{background:#fef9fe!important;}' +
+    'body{background:#fffef7!important;}.card{background:#fef9fe!important;}' +
     '.bg-white{background-color:#fef9fe!important;}' +
     '.bg-teal-50,.bg-slate-50{background-color:#f9f0fa!important;}' +
     '.bg-teal-100{background-color:#ecdcee!important;}' +

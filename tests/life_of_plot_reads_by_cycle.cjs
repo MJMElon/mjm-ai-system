@@ -122,7 +122,7 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Pusingan Jualan & Transplant|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
+  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Pusingan Jualan & Transplant|Pusingan Printed Version|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
   const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Pusingan/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
@@ -288,6 +288,20 @@ const DATA = {
   ok(await pr.evaluate(() => !document.querySelector('#lp-rot .lp-legend')), 'no legend line: $ is sales, 🌱 is transplant');
   ok(re.length === 0, 'no page errors', re);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
+  /* Pusingan Printed Version: the same grid on a page as it will print. */
+  await pr.click('#lp-side .lp-side-b[data-view="rotprint"]').catch(() => {});
+  await pr.waitForTimeout(300);
+  const pv = await pr.evaluate(() => ({ hash: location.hash, printv: document.getElementById('lp-rot').classList.contains('printv'),
+    btn: !!document.querySelector('.lp-rotp-print') && getComputedStyle(document.querySelector('.lp-rotp-bar')).display !== 'none',
+    sub: document.getElementById('lp-rotp-sub').textContent, plots: [...document.querySelectorAll('#lp-rot-all .lp-rot-plot b')].map(b => b.textContent),
+    on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view).join() }));
+  ok(pv.hash === '#view=rotprint' && pv.printv && pv.btn && pv.on === 'rotprint', 'the side bar opens Pusingan Printed Version, with a Print button', pv);
+  ok(pv.sub === 'BNN · 2026' && pv.plots.includes('B11'), '…the page names the nursery and year and carries the grid', pv);
+  if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotprint.png'), fullPage: true });
+  if (process.env.SHOT) { await pr.emulateMedia({ media: 'print' }); await pr.pdf({ path: path.join(process.env.SHOT, 'lop_rotprint.pdf'), format: 'A4', landscape: true, printBackground: true }); await pr.emulateMedia({ media: 'screen' }); }
+  await pr.click('#lp-side .lp-side-b[data-view="rotation"]').catch(() => {});
+  await pr.waitForTimeout(200);
+  ok(await pr.evaluate(() => !document.getElementById('lp-rot').classList.contains('printv')), '…and the ordinary view goes back to the screen layout');
   await pr.close();
 
   console.log('6. Plots & cycles draws no map; the cats are drawn on the PALMS map');
