@@ -200,10 +200,12 @@ const server = http.createServer((req, res) => {
   const Hh = await page.evaluate(() => ({
     bars: document.querySelectorAll('#sa-hchart svg .hit').length,
     suit: !!document.querySelector('#sa-hchart svg line.suit'),
-    row: [...document.querySelectorAll('#sa-htable tbody tr')].map(tr => [...tr.cells].map(td => td.textContent)),
+    table: !!document.getElementById('sa-htable'),
+    labels: [...document.querySelectorAll('#sa-hchart svg text')].map(t => t.textContent),
   }));
   ok(Hh.bars === 2 && Hh.suit, 'the height chart draws a bar per plot and the 1.5 m line', Hh);
-  ok(JSON.stringify(Hh.row) === JSON.stringify([['Oct', '0.83', '1.60']]), 'the height table: October, B1 0.83, B2 1.60', Hh.row);
+  ok(!Hh.table, 'no table under the height chart, the chart carries the figures', Hh.table);
+  ok(Hh.labels.includes('0.83') && Hh.labels.includes('1.60'), 'the chart labels B1 0.83 and B2 1.60', Hh.labels);
   ok(await page.textContent('#card-audit-tr') === '5,504', 'the card counts 2026 transplants across the nurseries (599 + 1,754 + 3,151)', await page.textContent('#card-audit-tr'));
   ok(errors.length === 0, 'no page errors', errors);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });

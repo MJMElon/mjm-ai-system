@@ -363,7 +363,7 @@
       <div class="card">
         <div class="card-head">
           <div><h2 class="card-title" id="sa-sales-title">Pusingan Jualan</h2>
-            <div class="card-sub" id="sa-col-sub">Sales cycle: collection plan = 90% of what was transplanted into the plot 9 months earlier. The figure and the % are cumulative since the plot was last filled; the % is against its capacity.</div></div>
+            <div class="card-sub" id="sa-col-sub">Plan = 90% of what was transplanted 9 months earlier. Figures add up from the last filling; % is of plot capacity.</div></div>
           <div class="sa-legend">
             <span><i style="background:#F5E6C8"></i>Collected &lt;40%</span>
             <span><i style="background:#DDA04B"></i>40–79%</span>
@@ -392,7 +392,6 @@
           <div class="legend"><span><i style="background:var(--green)"></i>Average height</span><span><i class="ln red"></i>Suitable height 1.5 m</span></div>
         </div>
         <div class="chart" id="sa-hchart"></div>
-        <div class="tbl-wrap" style="margin-top:16px"><table class="bd" id="sa-htable"></table></div>
       </div>
     </div>
   </section>
@@ -1370,7 +1369,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     {
       const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
       const cs = document.getElementById('sa-col-sub'), ts = document.getElementById('sa-tr-sub');
-      if (cs) cs.textContent = 'Sales cycle: collection plan = ' + P.colPct + '% of what was transplanted into the plot ' + P.colMonths + ' months earlier. The figure and the % are cumulative since the plot was last filled; the % is against its capacity.';
+      if (cs) cs.textContent = 'Plan = ' + P.colPct + '% of what was transplanted ' + P.colMonths + ' months earlier. Figures add up from the last filling; % is of plot capacity.';
       if (ts) ts.textContent = 'Transplanting cycle: transplanting plan = what was transplanted ' + P.trMonths + ' months earlier.';
     }
     SA.plots = plots;
@@ -1471,16 +1470,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
         svg.insertAdjacentHTML('beforeend', `<line class="suit" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${x2}" y="${y - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--neg)">Suitable ${SA_SUITABLE_M} m</text>`);
       }
     }
-    let t = '<thead><tr><th>Month</th>' + rows.map(r => `<th class="num">${esc(r.plot)}</th>`).join('') + '</tr></thead><tbody>';
-    // Only the month picked (the office: the month chosen and no other).
-    MONTHS.forEach((m, i) => {
-      const ym = year + '-' + String(i + 1).padStart(2, '0');
-      if (ym !== hm || !rows.some(r => (H[r.key] || {})[ym] != null)) return;
-      t += `<tr><td class="key">${m}</td>` + rows.map(r => { const v = (H[r.key] || {})[ym];
-        return `<td class="num${v != null && v >= SA_SUITABLE_M ? ' h-ok' : ''}">${v == null ? '—' : v.toFixed(2)}</td>`; }).join('') + '</tr>';
-    });
-    t += '</tbody>';
-    $('sa-htable').innerHTML = t.includes('<td') ? t : '<tbody><tr><td class="empty">No Seedling Height audit in this month.</td></tr></tbody>';
+    /* No table under the chart: the office, "底下那两行不用了 看上面data也一样". */
   }
   function saFillCard() {
     const now = new Date(), y = String(now.getFullYear()), todayYM = y + '-' + String(now.getMonth() + 1).padStart(2, '0');
