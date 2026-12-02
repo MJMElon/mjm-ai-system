@@ -68,6 +68,33 @@ async function drag(page, fromSel, toSel) {
     await page.close();
   }
 
+  console.log('\n-- 1b. A window that was open stays open --');
+  {
+    const page = await browser.newPage();
+    await page.goto(FIX); await wait(900);
+    await page.click('text=B');
+    await page.click('text=Record U7');
+    await wait(700);
+    await page.reload(); await wait(2500);
+    const s = await page.evaluate(() => ({ tab: window.__tab, modal: window.__modal || '' }));
+    check('the reload is back on tab B', s.tab, 'b');
+    check('...with the record that was open, open again', s.modal, 'Record U7');
+    await page.click('#mclose'); await wait(700);
+    await page.reload(); await wait(2000);
+    check('a window closed with the cross is not reopened', await page.evaluate(() => window.__modal || ''), '');
+    await page.click('text=Record N12'); await wait(700);
+    await page.keyboard.press('Escape'); await wait(600);
+    await page.reload(); await wait(2000);
+    check('a window closed with Esc is not reopened', await page.evaluate(() => window.__modal || ''), '');
+    await page.click('#savepop'); await wait(700);
+    await page.reload(); await wait(2000);
+    check('a window opened by Save is never pressed again', await page.evaluate(() => window.__modal || ''), '');
+    await page.click('text=Record N12'); await wait(700);
+    await page.goto('about:blank'); await page.goto(FIX); await wait(2000);
+    check('a fresh open opens no window', await page.evaluate(() => window.__modal || ''), '');
+    await page.close();
+  }
+
   console.log('\n-- 2. A drag that highlights text does not open the row --');
   {
     const page = await browser.newPage();

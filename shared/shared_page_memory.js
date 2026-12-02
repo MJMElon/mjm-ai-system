@@ -109,18 +109,106 @@
        one before it) makes those presses history: they are not where the
        person is any more, so they are forgotten. */
     setTimeout(function () {
-      write(read().filter(function (x) { return x.group === d.group || usable(find(x)); }));
+      write(read().filter(function (x) { return x.popup || x.group === d.group || usable(find(x)); }));
     }, 400);
   }, false);
 
+  /* ── 1b. A window that was OPEN stays open ─────────────────────────────
+     "如果Hover已经click了出来，refresh应该要remain。就是remain我看到的page."
+     A press that opened a window (a modal, a drawer, a record laid over
+     the page) is remembered too, and pressed again after the tabs on a
+     reload. What counts as a window is a fixed layer that was not there
+     before the press and covers a fair part of the screen, found at three
+     points of the viewport, so a toast or a side bar is not one. The
+     window closing (the cross, the backdrop, Esc) forgets it. A press
+     whose button reads as a write (save, delete, verify ...) is never
+     remembered, whatever it opened. */
+  var WRITES = /\b(save|delete|del|remove|submit|verify|approve|reject|confirm|publish|lock|unlock|sign|send|upload|check|uncheck|clear|reset|close|cancel|logout|sign ?out|print|download|export)\b|保存|删除|确认/i;
+  function windowLayer() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var pts = [[w * 0.5, h * 0.5], [w * 0.7, h * 0.45], [w * 0.5, h * 0.3]];
+    for (var p = 0; p < pts.length; p++) {
+      var top = document.elementFromPoint(pts[p][0], pts[p][1]);
+      for (var el = top; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        var cs = getComputedStyle(el);
+        if (cs.position !== 'fixed') continue;
+        var r = el.getBoundingClientRect();
+        if (r.width * r.height >= w * h * 0.06) return el;
+      }
+    }
+    return null;
+  }
+  function pathOf(el) {
+    var parts = [];
+    for (var n = el; n && n !== document.body && !n.id; n = n.parentElement) {
+      var i = 1, s = n;
+      while ((s = s.previousElementSibling)) if (s.tagName === n.tagName) i++;
+      parts.unshift(n.tagName + ':' + i);
+    }
+    var a = el;
+    while (a && a !== document.body && !a.id) a = a.parentElement;
+    return { anchor: a && a.id ? a.id : '', path: parts.join('>') };
+  }
+  function textOf(el) { return String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80); }
+  function popupTarget(target) {
+    if (!target || !target.closest || isTyping(target)) return null;
+    var el = target.closest('[onclick]') || target;
+    var btn = target.closest('button, a, [role="button"], [onclick]') || el;
+    if (WRITES.test(textOf(btn) + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('onclick') || ''))) return null;
+    if (btn.tagName === 'A' && /^(?!#|javascript:)\S/.test(btn.getAttribute('href') || '')) return null;
+    if (el.getAttribute('onclick')) return { by: 'onclick', val: el.getAttribute('onclick'), popup: 1 };
+    if (el.id) return { by: 'id', val: el.id, popup: 1 };
+    var p = pathOf(el);
+    return { by: 'path', val: p.path, anchor: p.anchor, text: textOf(el), popup: 1 };
+  }
+  function forgetPopups() {
+    var list = read(), kept = list.filter(function (x) { return !x.popup; });
+    if (kept.length !== list.length) write(kept);
+  }
+  var before = null;
+  window.addEventListener('mousedown', function (e) { if (e.isTrusted) before = windowLayer(); }, true);
+  window.addEventListener('click', function (e) {
+    if (replaying || !e.isTrusted) return;
+    var pre = before; before = null;
+    if (tabOf(e.target)) return;
+    var cand = popupTarget(e.target);
+    setTimeout(function () {
+      var post = windowLayer();
+      if (!post) { forgetPopups(); return; }
+      if (post === pre || !cand) return;
+      var list = read().filter(function (x) { return !x.popup || (pre && x.layer); });
+      cand.at = Date.now(); cand.group = 'popup:' + cand.at; cand.layer = 1;
+      list.push(cand);
+      write(list.slice(-10));
+    }, 450);
+  }, false);
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'Escape') setTimeout(function () { if (!windowLayer()) forgetPopups(); }, 300);
+  }, true);
+
   function find(x) {
     var all, i;
+    if (x.by === 'path') {
+      var root = x.anchor ? document.getElementById(x.anchor) : document.body, el = root;
+      if (!root) return null;
+      var steps = x.val ? x.val.split('>') : [];
+      for (i = 0; el && i < steps.length; i++) {
+        var tag = steps[i].split(':')[0], k = +steps[i].split(':')[1], c = el.firstElementChild, hit = null;
+        for (; c; c = c.nextElementSibling) if (c.tagName === tag && --k === 0) { hit = c; break; }
+        el = hit;
+      }
+      if (el && textOf(el) === x.text) return el;
+      var tagLast = steps.length ? steps[steps.length - 1].split(':')[0] : '*';
+      all = root.querySelectorAll(tagLast);
+      for (i = 0; i < all.length; i++) if (textOf(all[i]) === x.text && usable(all[i])) return all[i];
+      return null;
+    }
     if (x.by === 'id') return document.getElementById(x.val);
     if (x.by === 'onclick') all = document.querySelectorAll('[onclick]');
     else all = document.querySelectorAll('[' + x.by + ']');
     for (i = 0; i < all.length; i++) {
       var v = x.by === 'onclick' ? all[i].getAttribute('onclick') : all[i].getAttribute(x.by);
-      if (v === x.val && describe(all[i])) return all[i];
+      if (v === x.val && (x.popup ? usable(all[i]) : describe(all[i]))) return all[i];
     }
     return null;
   }

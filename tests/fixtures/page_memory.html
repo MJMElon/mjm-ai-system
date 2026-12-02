@@ -12,10 +12,17 @@
 </div>
 <button id="save" onclick="window.__saved = (window.__saved||0)+1">Save</button>
 <table><tr id="row" onclick="window.__opened = (window.__opened||0)+1"><td id="cell">ROZALIA BINTI SAHARI DO-AHCGK002</td></tr></table>
+<div id="list"></div>
+<button id="savepop" onclick="openModal('saved')">Save</button>
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.3)"><div style="background:#fff;margin:80px auto;width:300px;padding:20px"><span id="mtext"></span> <button id="mclose" onclick="closeModal()">×</button></div></div>
 <input id="box" value="some text in a box">
 <script>
 window.__sub = 'none';
 function switchTab(n){ document.querySelectorAll('.p').forEach(p=>p.classList.toggle('on', p.id==='p'+n)); window.__tab=n; }
 function switchSub(s){ window.__sub = s; }
+function openModal(t){ document.getElementById('mtext').textContent=t; document.getElementById('modal').style.display='block'; window.__modal=t; }
+function closeModal(){ document.getElementById('modal').style.display='none'; window.__modal=''; }
+document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });
+setTimeout(()=>{ const l=document.getElementById('list'); l.innerHTML='<div class="rec">Record N12</div><div class="rec">Record U7</div>'; l.addEventListener('click', e => { const r=e.target.closest('.rec'); if (r) openModal(r.textContent); }); }, 600);
 setTimeout(()=>{ document.getElementById('late-btn').style.display=''; }, 800);
 </script></body></html>

@@ -12940,6 +12940,14 @@ of EVERY office page (63 of them) and does both, depending on nothing:
   selection. A plain click opens as before; inputs, textareas, selects and
   editable text are never touched; HTML5 drag and drop fires no click and is
   unaffected.
+- **A WINDOW THAT WAS OPEN STAYS OPEN** (*"如果Hover已经click了出来，refresh应该要remain"*).
+  A trusted press after which a FIXED layer covering at least 6% of the
+  screen appears at the centre (or 70% across, or 30% down) is remembered
+  as a popup entry (by onclick, id, or a child path from the nearest id plus
+  its text, so a row drawn by a listener is found again) and pressed again
+  AFTER the tabs on a reload. A press with no window afterwards, or Esc,
+  forgets it. A press whose button reads as a write (`WRITES`: save,
+  delete, verify, check, close, print ...) is never remembered.
 - **"Highlight" was read as selecting text, NOT as hover.** Hover pop-outs
   (the census on Tab 3, the batch list on Life of Plot) are things the
   office asked for, so they are untouched.
