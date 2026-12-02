@@ -126,7 +126,9 @@
         .lp-rot-cc .ln.c2 { background:#DDA04B; color:#3F2A08; }
         .lp-rot-cc .ln.c3 { background:#B8730E; color:#fff; }
         .lp-rot-cc .ln.t1 { background:#2E7D4F; color:#fff; }
-        .lp-rot-cc .ln small { font-size:9.5px; font-weight:600; margin-left:3px; }
+        .lp-rot-cc .ln b { font-size:13px; font-weight:800; }
+        .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
+        .lp-rot-cc { min-height:48px; }
         .lp-rot-top { margin-top:10px; }
         .lp-rot-mh { text-align:center; font-size:11px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.06em; padding:4px 0; }
         .lp-rot-mh.now { color:#a83020; }
@@ -1411,17 +1413,22 @@
         /* Each plot is two rows, the office: Target (sales target over transplant
            target) and Actual (sales so far this round over transplanted). */
         rows.forEach(r => {
+            /* "我们prefer看percentage": every figure is a % of the plot capacity,
+               large, with the number small beside it. Sales actual is this round
+               so far; transplant is the month own. No capacity keyed: the number. */
+            const pctOf = v => r.cap > 0 ? Math.floor(v / r.cap * 100) : null;
+            const fig = (v, pct) => pct != null ? `<b>${pct}%</b><small>${fmtN(v)}</small>` : `<b>${fmtN(v)}</b>`;
             let tg = `<div class="lp-rot-rl lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
-                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmtN(x.colPlan)} · Transplant target ${fmtN(x.trPlan)}`;
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}"><span class="ln s">${x.colPlan > 0 ? fmtN(x.colPlan) : ''}</span><span class="ln t">${x.trPlan > 0 ? fmtN(x.trPlan) : ''}</span></div>`;
-                const tipA = `${r.plot} · ${x.ym} · Collected ${fmtN(x.col)} · this round so far ${fmtN(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmtN(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmtN(x.tr)}`;
+                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmtN(x.colPlan)} · Transplant target ${fmtN(x.trPlan)}${r.cap > 0 ? ' · capacity ' + fmtN(r.cap) : ''}`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}"><span class="ln s">${x.colPlan > 0 ? fig(x.colPlan, pctOf(x.colPlan)) : ''}</span><span class="ln t">${x.trPlan > 0 ? fig(x.trPlan, pctOf(x.trPlan)) : ''}</span></div>`;
+                const tipA = `${r.plot} · ${x.ym} · Collected ${fmtN(x.col)} · this round so far ${fmtN(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmtN(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmtN(x.tr)}${r.cap > 0 ? ' (' + pctOf(x.tr) + '% of capacity)' : ''}`;
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
-                const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fmtN(x.colCum)}${x.colPct != null ? `<small>${x.colPct}%</small>` : ''}</span>` : '<span class="ln s"></span>';
-                const tl = x.tr > 0 ? `<span class="ln t t1">${fmtN(x.tr)}</span>` : '<span class="ln t"></span>';
+                const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct)}</span>` : '<span class="ln s"></span>';
+                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, pctOf(x.tr))}</span>` : '<span class="ln t"></span>';
                 ac += `<div class="lp-rot-cc act${fut}" title="${tipA}">${sl}${tl}</div>`;
             });
             h += `<div class="lp-rot-plot two"><b>${r.plot}</b></div>` + tg + ac;
