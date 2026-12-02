@@ -7363,15 +7363,16 @@ function _proofCell(r) {
   if (!_proofOn(r)) return r.remark || '—';
   const ids = _proofRecordIds(r);
   /* PHOTOS THE OFFICE REMOVED: the titles matched but the pictures were
-     not this work. The row then reads No photo, says who removed them,
+     not this work. The row then reads Photo removed, says who removed them,
      and offers them back. The phone records are untouched. */
   if (r.proofOff) {
     const who = r.proofOff.by ? _maintWho(r.proofOff.by) : '';
     const tip = 'Photos removed' + (who ? ' by ' + who : '') + (r.proofOff.at ? ' on ' + String(r.proofOff.at).slice(0, 10) : '');
     const typedAns = /^(photoprovided|nophoto)$/.test(String(r.remark || '').toLowerCase().replace(/[^a-z]/g, ''));
-    return (typedAns ? '' : own) + `<div title="${esc(tip)}"><span style="font:inherit;color:#b42318;font-weight:700;">No photo</span></div>`
-      + (r.proofOff.note ? `<div style="font-size:12px;">${esc(r.proofOff.note)}</div>` : '')
-      + `<div style="font-size:11px;color:var(--text-muted);">Photos removed · <button type="button" class="proof-btn" onclick="restoreProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;color:var(--green-text);text-decoration:underline;cursor:pointer;">Undo</button></div>`;
+    /* "不要写 No photo, 写 Photo removed, 旁边加上一个undo的icon". */
+    const undo = `<button type="button" class="proof-btn" onclick="restoreProofPhotos(${r.id})" title="Undo: put the photos back" aria-label="Undo" style="background:none;border:0;padding:0 0 0 4px;font:inherit;color:var(--green-text);cursor:pointer;vertical-align:middle;line-height:1;"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+    return (typedAns ? '' : own) + `<div title="${esc(tip)}" style="white-space:nowrap;"><span style="font:inherit;color:#b42318;font-weight:700;">Photo removed</span>${undo}</div>`
+      + (r.proofOff.note ? `<div style="font-size:12px;">${esc(r.proofOff.note)}</div>` : '');
   }
   const want = ids.filter((id) => !_proofPhotos.has(id));
   if (want.length) { _proofFetch(want); return own + '<span style="color:var(--text-faint);">…</span>'; }

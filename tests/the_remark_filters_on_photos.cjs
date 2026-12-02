@@ -171,8 +171,10 @@ async function boot(browser) {
     document.querySelector('#proof-rm-box button[data-ok]').click(); });
   await page.waitForTimeout(150);
   check('…the viewer closes', await ev(() => !document.querySelector('button[data-rm]') && !document.getElementById('proof-rm-box')), true);
-  check('…and B1 now reads No photo, with the remark and Undo',
-    (await plots())[0].replace(/\s+/g, ' '), 'No photoPhotos are of B2Photos removed · Undo');
+  check('…and B1 now reads Photo removed, with the remark under it',
+    (await plots())[0].replace(/\s+/g, ' '), 'Photo removedPhotos are of B2');
+  check('…an undo icon beside it, and no Undo line underneath',
+    await ev(() => { const c = document.querySelector('.rc-remark'); return [!!c.querySelector('button[aria-label="Undo"] svg'), /Photos removed ·/.test(c.textContent)]; }), [true, false]);
   check('…the remark is kept on the row', await ev(() => records.find((r) => r.id === 1).proofOff.note), 'Photos are of B2');
   check('…the row keeps who removed them', await ev(() => !!records.find((r) => r.id === 1).proofOff), true);
   check('…the photos themselves are untouched', await ev(() => _proofPhotos.get('11').length), 1);
