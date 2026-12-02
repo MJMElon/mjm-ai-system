@@ -12323,6 +12323,12 @@ function setRecExclBal(on) { _rfExclBal = !!on; refreshLinkedQty(); }
 function _drawExclBal(plot, batch, tarikh, jenis) {
   const box = document.getElementById('rf-bal');
   if (!box) return;
+  /* TAKEN OFF at the office's request -- the choice is no longer offered.
+     A row that already carries exclBal keeps it exactly as it was (saveRec
+     writes back what the row had), so nothing existing moves. */
+  box.style.display = 'none'; box.innerHTML = '';
+  return;
+  // eslint-disable-next-line no-unreachable
   const probe = plot && PlotMovement.ready() && _replantRuleOn(getMonth())
     ? linkedPlotQty(plot, batch, tarikh, PlotMovement.qtyOpts({ jenis })) : null;
   const bal = probe ? probe.culledBal || 0 : 0;
@@ -12677,7 +12683,8 @@ function saveRec(){
     exclBal: _rfExclBal ? 1 : 0,
   };
   // A month before the rule (October and earlier) gets no new field on its rows.
-  if (!_replantRuleOn(getMonth()) && !_rfExclBal) delete obj.exclBal;
+  /* The choice is no longer offered: only a row that already had it keeps it. */
+  if (!_rfExclBal) delete obj.exclBal;
   if(!obj.plot){ alert('Please enter a plot number.'); return; }
   /* A new row nobody has numbered is the next round on this plot and job —
      an extra pass after the scheduled ones. Only on a NEW row, and only when
