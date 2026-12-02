@@ -7309,7 +7309,7 @@ function _auditFailed(r) {
    remark cell says "Photo provided" and opens them, or "No photo".
    It is DRAWN, never written into the record's remark.
    ══════════════════════════════════════════════════════════════ */
-const PHOTO_PROOF_PLOTS = ['U3'];
+const PHOTO_PROOF_PLOTS = ['U1', 'U2', 'U3'];
 const _proofPhotos = new Map();     // field record id -> [urls]
 const _proofAsked = new Set();
 function _proofOn(r) {
@@ -7339,6 +7339,21 @@ function _proofCell(r) {
   const want = ids.filter((id) => !_proofPhotos.has(id));
   if (want.length) { _proofFetch(want); return own + '<span style="color:var(--text-faint);">…</span>'; }
   const n = ids.reduce((s, id) => s + (_proofPhotos.get(id) || []).length, 0);
+  /* A remark the office already TYPED as "Photo provided" or "No photo":
+     the same answer is replaced by this one; a different answer is shown in
+     red with what the phone records say, so it can be put right. */
+  const typed = String(r.remark || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (typed === 'photoprovided' || typed === 'nophoto') {
+    const found = n ? 'photoprovided' : 'nophoto';
+    if (typed !== found) {
+      return `<div style="color:#b42318;font-weight:700;">${esc(r.remark)}</div>`
+        + `<div style="color:#b42318;font-size:11px;">Not the same: the phone records have ${n ? n + ' photo' + (n > 1 ? 's' : '') : 'no photo'}</div>`
+        + (n ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:#b42318;font-size:11px;text-decoration:underline;cursor:pointer;">See the photos</button>` : '');
+    }
+    return n
+      ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+      : '<span style="color:var(--text-muted);">No photo</span>';
+  }
   return own + (n
     ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
     : '<span style="color:var(--text-muted);">No photo</span>');
