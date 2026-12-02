@@ -243,20 +243,16 @@ async function boot(opts) {
    Save, not a poke at the array behind it. Returns nothing; the row is in
    `records`, which is a lexical binding and deliberately out of reach. */
 async function addScheduleRow(page, row) {
+  /* A SCHEDULED row, as autoSyncRecords makes it: empty, carrying a slot.
+     Pushed straight in, because adding through the form is a row the office
+     keyed by hand, which stays on Approved and fills an empty scheduled row
+     rather than standing beside it. */
   await page.evaluate((r) => {
-    openRecModal();
-    const set = (id, v) => {
-      const el = document.getElementById(id);
-      el.value = v;
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('rf-tarikh', '');
-    set('rf-jenis', r.jenis);
-    set('rf-racun', r.racun);
-    set('rf-plot', r.plot);
-    set('rf-batch', '');
-    set('rf-qty', '');
-    saveRec();
+    const id = Date.now() + Math.floor(Math.random() * 100000);
+    records.push({ id, tarikh: '-', jenis: r.jenis, racun: r.racun, plot: r.plot,
+      batch: '', qty: null, carlos: 0, gaia: 0, remark: '', _month: getMonth(),
+      _src: 'sched|' + id });
+    renderRecords();
   }, row);
 }
 

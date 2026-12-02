@@ -137,7 +137,7 @@ async function boot(browser) {
     const m = getMonth();
     const row = (o) => Object.assign({ tarikh: '04-11-2026', jenis: 'Penyemburan racun kulat dan serangga',
       racun: 'Round 1: Antracol 50gm + Bond 15mL', batch: '252, 253', qty: 2341, carlos: 0, gaia: 0,
-      remark: '', _month: m }, o);
+      remark: '', _month: m , _src: 'sched|' + (o && o.id) }, o);
     records = [
       row({ id: 501, plot: 'B1', gaia: 1, checked: true, checked_by: 'elon.mjm@gmail.com' }),
       row({ id: 502, plot: 'B1', gaia: 1, racun: 'Round 2: Antracol 50gm + Bond 15mL', tarikh: '12-11-2026' }),

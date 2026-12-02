@@ -10493,9 +10493,16 @@ function _recIconBtn(icon, cls, onclick, label, tip) {
    exactly what Pending is for, and reading every hand-keyed row as approved
    would leave Pending holding nothing but unmatched phone submissions.
    ─────────────────────────────────────────────────────────────────────── */
+/* A row the OFFICE added by hand is approved too, checked or not: the
+   office asked for an unchecked hand row to stay on Approved. Hand means
+   no schedule slot and not drawn for a phone record, or marked _byHand
+   (added by hand onto a scheduled slot). A date typed onto a scheduled
+   row is not a row added by hand, so it does not count. */
+const _recByHand = (r) => !!r._byHand
+  || (!r._src && !r._fromFieldRow);
 const _recApproved = (r) =>
   (Array.isArray(r._fieldIds) && r._fieldIds.length > 0) || !!r.gaia
-  || !!r.checked;
+  || !!r.checked || _recByHand(r);
 
 /* The Checked filter on the Actions heading: a funnel icon and a small menu,
    "加这样的icon就可以了 不要drop down". The value lives in #rf-filter-check. */
@@ -12331,6 +12338,7 @@ function mergeHandRowsIntoSchedule() {
     const ss = sched.get(k);
     if (hs.length !== 1 || !ss || ss.length !== 1) return;
     hs[0]._src = ss[0]._src;
+    hs[0]._byHand = 1;
     drop.add(ss[0]);
   });
   if (drop.size) {
@@ -12864,10 +12872,11 @@ function saveRec(){
     if (hits.length === 1) {
       const row = hits[0];
       Object.assign(row, obj);
+      row._byHand = 1;
       if (obj.tarikh && obj.tarikh !== '-') row._tarikhByHand = 1;
       if (String(obj.batch || '').trim()) row._batchByHand = 1;
       if (obj.qty === 0 || obj.qty) row._qtyByHand = 1;
-    } else records.push(fresh);
+    } else records.push(Object.assign(fresh, { _byHand: 1 }));
   }
   closeRecModal(); renderRecords(); persistRecords();
 }

@@ -152,6 +152,9 @@ async function boot(browser) {
                   { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.renderRecords === 'function',
                              { timeout: 20000 });
+  /* A row keyed by hand sits on the Approved tab and a scheduled one on
+     Pending; this file asks whether a row is DRAWN, so it reads both. */
+  await page.evaluate(() => { try { _recSection = 'all'; } catch (e) {} });
   await page.click('.pn-tab[onclick*="\'record\'"]');
   await page.waitForFunction(() => window.PlotMovement && PlotMovement.ready(),
                              { timeout: 20000 });

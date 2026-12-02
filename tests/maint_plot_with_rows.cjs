@@ -141,6 +141,9 @@ async function boot(browser, seed) {
   await page.waitForFunction(() => typeof window.autoSyncRecords === 'function'
                                 && typeof window._mergeCapacityPlots === 'function',
                              { timeout: 20000 });
+  /* A row keyed by hand sits on the Approved tab and a scheduled one on
+     Pending; this file asks whether a row is DRAWN, so it reads both. */
+  await page.evaluate(() => { try { _recSection = 'all'; } catch (e) {} });
   await page.click('.pn-tab[onclick*="\'record\'"]');
   await page.waitForSelector('#recview-list', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(250);
