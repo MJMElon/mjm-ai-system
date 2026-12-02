@@ -155,7 +155,7 @@ async function boot(browser) {
   console.log('\nThe menu offers exactly the office four');
   check('All, Photo provided, No photo, -', await ev(() =>
     [...document.querySelectorAll('#rec-proof-menu button')].map((b) => b.textContent.trim())),
-    ['All', 'Photo provided', 'No photo', '-']);
+    ['All', 'Photo provided', 'No photo', 'Photo removed', '-']);
 
   console.log('\nRemove photos: the titles matched, the pictures did not');
   await ev(() => { window.persistRecords = () => {}; window.confirm = () => true; });
@@ -181,7 +181,9 @@ async function boot(browser) {
   await pick('photo');
   check('Photo provided no longer finds it', await plots(), []);
   await pick('nophoto');
-  check('No photo does', (await plots()).length, 2);
+  check('No photo does not either, it is its own answer', await plots(), ['No photo']);
+  await pick('removed');
+  check('Photo removed finds it', (await plots()).map((x) => x.slice(0, 13)), ['Photo removed']);
   await pick('');
   await ev(() => document.querySelector('.rc-remark .proof-btn').click());
   await page.waitForTimeout(150);
