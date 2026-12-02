@@ -206,11 +206,25 @@
     }
   }
 
+  /* IS THIS PERSON ONE OF THE CASE PICS? A case can name up to three
+     (assignee_ids, RUN_ME_nelos_three_pics.sql); assignee_id is always the
+     first of them, so a row read without the list still answers for the
+     first person. */
+  function isPic(c, uid) {
+    if (!c || !uid) return false;
+    const u = String(uid);
+    if (c.assignee_id && String(c.assignee_id) === u) return true;
+    return Array.isArray(c.assignee_ids) && c.assignee_ids.some((x) => String(x) === u);
+  }
+  function hasPic(c) {
+    return !!(c && (c.assignee_id || (Array.isArray(c.assignee_ids) && c.assignee_ids.length)));
+  }
+
   /* True when this case is inside the given scope. */
   function inScope(c, sc) {
     if (!sc || sc.unrestricted) return true;
     // Assigned to me — mine wherever it sits, past every filter below.
-    if (sc.userId && c.assignee_id && c.assignee_id === sc.userId) return true;
+    if (sc.userId && isPic(c, sc.userId)) return true;
 
     const queue = QUEUE_OF(c);
     // A system ticked on Module Assess Control: the whole of that queue, without the
@@ -289,6 +303,7 @@
         plot_name:     opts.plot || null,
         batch_name:    opts.batch || null,
         assignee_id:   opts.assigneeId || null,
+        ...(Array.isArray(opts.assigneeIds) && opts.assigneeIds.length ? { assignee_ids: opts.assigneeIds.slice(0, 3) } : {}),
         assignee_name: opts.assigneeName || null,
         due_date:      opts.dueDate || null,
         raised_by:     me.name,
@@ -391,7 +406,7 @@
       let q = supa.from('nelos_cases')
         .select('id,case_no,title,category,priority,status,source_module,assigned_module,' +
                 'assigned_seat_no,source_ref,nursery_name,plot_name,batch_name,' +
-                'assignee_id,assignee_name,due_date,created_at')
+                'assignee_id,assignee_name,assignee_ids,due_date,created_at')
         .in('status', PENDING);
 
       // `module` is the QUEUE a case is waiting in — what a module's own
@@ -405,7 +420,7 @@
       if (opts.mine) {
         const me = currentUser();
         if (!me.id) return { data: [], error: null };
-        q = q.eq('assignee_id', me.id);
+        q = q.or('assignee_id.eq.' + me.id + ',assignee_ids.cs.{' + me.id + '}');
       }
 
       const { data, error } = await q
@@ -559,7 +574,7 @@
     const isOver = (c) => !!c.due_date && c.due_date < today;
     const me = currentUser();
     const uid = me && me.id;
-    const mine = (c) => !!uid && c.assignee_id === uid;
+    const mine = (c) => isPic(c, uid);
 
     const over = rows.filter(isOver);
     const rest = rows.filter((c) => !isOver(c));
@@ -745,6 +760,8 @@
     esc
   };
 
+  api.isPic = isPic;
+  api.hasPic = hasPic;
   global.MJMNelos = api;
 
 })(window);

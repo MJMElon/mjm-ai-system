@@ -15,7 +15,7 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js?v=20261120a"></script>
+<script src="../shared/shared_nelos.js?v=20261202a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -759,8 +759,10 @@
         <div class="m-row">
           <div><label class="lbl" for="c-dest">System</label>
             <select id="c-dest" class="inp"></select></div>
-          <div><label class="lbl" for="c-pic">Person in charge</label>
-            <select id="c-pic" class="inp"></select></div>
+          <div><label class="lbl" for="c-pic">Person in charge (up to 3)</label>
+            <select id="c-pic" class="inp"></select>
+            <select id="c-pic2" class="inp" style="margin-top:6px"></select>
+            <select id="c-pic3" class="inp" style="margin-top:6px"></select></div>
         </div>
       </div>
 
@@ -2123,6 +2125,14 @@ function fillPics() {
   $('c-pic').innerHTML = '<option value="">— choose a PIC —</option>' +
     staff.map(h => `<option value="${esc(h.user_id)}">#${h.seat_no || '—'} ${
       esc(h.full_name || h.email)}</option>`).join('');
+  /* The 2nd and 3rd PIC: optional, from the same system. */
+  ['c-pic2', 'c-pic3'].forEach((id, i) => {
+    const k = $(id).value;
+    $(id).innerHTML = `<option value="">${i ? '+ 3rd PIC (optional)' : '+ 2nd PIC (optional)'}</option>` +
+      staff.map(h => `<option value="${esc(h.user_id)}">#${h.seat_no || '—'} ${
+        esc(h.full_name || h.email)}</option>`).join('');
+    if (staff.some(h => h.user_id === k)) $(id).value = k;
+  });
   if (staff.some(h => h.user_id === keep)) { $('c-pic').value = keep; return; }
 
   /* THE PIC THE OFFICE SET FOR THIS TITLE, where nobody has chosen one.
@@ -2136,6 +2146,15 @@ function fillPics() {
   const seat = seatForTitle(problemName());
   const hit = seat == null ? null : staff.find(h => Number(h.seat_no) === seat);
   if (hit) $('c-pic').value = hit.user_id;
+}
+
+/* Every PIC chosen, the first one first: the person picked (or the #1 the
+   drawer falls to) then the optional 2nd and 3rd, no repeats. */
+function pickedPicIds() {
+  const first = pickedPic();
+  const out = first ? [first.user_id] : [];
+  ['c-pic2', 'c-pic3'].forEach(id => { const v = $(id).value; if (v && !out.includes(v)) out.push(v); });
+  return out;
 }
 
 /* Who the case will actually go to: the person picked, or the #1 of the
@@ -2163,6 +2182,7 @@ function clearDrawer() {
   locSay('');
   $('c-problem').value = '';
   $('c-pic').value = '';
+  $('c-pic2').value = ''; $('c-pic3').value = '';
   $('c-photo').value = '';
   $('c-doc').value = '';
   newSource = 'nelos';
@@ -2452,12 +2472,14 @@ async function openEdit(c) {
   // Where it already sits, not where the rule would send it.
   destTouched = true;
   fillDest(c.assigned_module || c.source_module || '');
-  $('c-pic').value = '';
+  $('c-pic').value = ''; $('c-pic2').value = ''; $('c-pic3').value = '';
   fillPics();
-  if (c.assignee_id && [...$('c-pic').options].some(o => o.value === c.assignee_id)) {
-    $('c-pic').value = c.assignee_id;
-    fillPics();
-  }
+  const picsWas = Array.isArray(c.assignee_ids) && c.assignee_ids.length
+    ? c.assignee_ids.map(String) : (c.assignee_id ? [String(c.assignee_id)] : []);
+  ['c-pic', 'c-pic2', 'c-pic3'].forEach((id, i) => {
+    if (picsWas[i] && [...$(id).options].some(o => o.value === picsWas[i])) $(id).value = picsWas[i];
+  });
+  fillPics();
 
   setPhoto(c.photo_url);
   setTimeout(() => $('c-problem').focus(), 60);
@@ -2570,6 +2592,7 @@ $('c-save').addEventListener('click', async () => {
       assigned_seat_no: pic ? (pic.seat_no || null) : null,
       assignee_id:   pic ? pic.user_id : null,
       assignee_name: pic ? (pic.full_name || pic.email) : null,
+      assignee_ids:  pickedPicIds().length ? pickedPicIds() : null,
       due_date:      quiet.dueDate,
       updated_by:    me.name,
       updated_at:    new Date().toISOString()
@@ -2626,6 +2649,7 @@ $('c-save').addEventListener('click', async () => {
     assignedSeatNo:  pic ? pic.seat_no : null,
     assigneeId:      pic ? pic.user_id : null,
     assigneeName:    pic ? (pic.full_name || pic.email) : null,
+    assigneeIds:     pickedPicIds(),
     dueDate:     quiet.dueDate
   });
 
