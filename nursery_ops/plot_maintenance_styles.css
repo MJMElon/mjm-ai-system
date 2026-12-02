@@ -2318,10 +2318,9 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 #sp-hy-table tbody tr.sp-job-row.sp-job-hyplug:hover > td.sp-job{background:#dbeafe !important;}
 
 /* The batch ticks in the record dialog: one tick per batch standing in the plot. */
-.rf-batch-ticks{display:flex;flex-wrap:wrap;gap:6px 12px;padding:6px 0;}
-.rf-batch-tick{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;}
-.rf-batch-tick input{width:16px;height:16px;margin:0;}
+.rf-batch-ticks{display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 0;}
+/* .frow label gives every label a block display, 10px uppercase type and a
+   bottom margin. A tick has to beat that or the box sits above its number. */
+.frow label.rf-batch-tick{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text-head);cursor:pointer;line-height:1;}
+.frow .rf-batch-tick input[type="checkbox"]{width:16px;height:16px;min-width:16px;padding:0;margin:0;border:0;background:none;box-shadow:none;accent-color:var(--text-head);flex:0 0 16px;}
 .rf-batch-none{font-size:12px;color:var(--text-faint);}
-/* .frow input sets every input to a 38px field; a tick must stay a small box
-   beside its number. */
-.frow .rf-batch-tick input[type="checkbox"]{width:16px;height:16px;min-width:16px;padding:0;margin:0;border:0;background:none;box-shadow:none;}
