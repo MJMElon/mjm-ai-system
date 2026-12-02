@@ -5875,7 +5875,7 @@ const I18N = {
     'mod.gaia':'Gaia Workdone', 'mod.remark':'Remark',
     'mod.ph.racun':'e.g. R1: Daconil 50gm + Bond 15mL',
     'mod.ph.plot':'e.g. B1',
-    'mod.ph.batch':'Blank = all batches in the plot',
+    'mod.ph.batch':'Blank = all batches in the plot', 'mod.noBatchStanding':'No batch standing in this plot',
     'mod.ph.qty':'Leave blank to link from the batch report',
     'mod.ph.remark':'Optional remarks…',
     'mod.gaiaPending':'— Pending', 'mod.gaiaDone':'Done',
@@ -6076,7 +6076,7 @@ const I18N = {
     'mod.gaia':'Kerja Siap Gaia', 'mod.remark':'Catatan',
     'mod.ph.racun':'cth. R1: Daconil 50gm + Bond 15mL',
     'mod.ph.plot':'cth. B1',
-    'mod.ph.batch':'Kosong = semua batch dalam plot',
+    'mod.ph.batch':'Kosong = semua batch dalam plot', 'mod.noBatchStanding':'Tiada batch dalam plot ini',
     'mod.ph.qty':'Biar kosong untuk ambil dari laporan batch',
     'mod.ph.remark':'Catatan tambahan…',
     'mod.gaiaPending':'— Belum Siap', 'mod.gaiaDone':'Siap',
@@ -12131,6 +12131,67 @@ function mergeHandRowsIntoSchedule() {
   return drop.size;
 }
 function togRec(id,f){ const r=records.find(x=>x.id===id); if(_recLocked(r)) return _denyLocked(); r[f]=r[f]?0:1; renderRecords(); persistRecords(); }
+/* THE BATCH IS TICKED, NEVER TYPED. The batches standing in the plot are
+   listed with a tick each. All ticked is the blank batch cell (every batch in
+   the plot); unticking one leaves it out. Nothing is typed. The hidden
+   #rf-batch keeps the value the save and the linked quantity already read. */
+let _rfBatchPick = null;   // { plot, ticked: Set of batch keys }
+function _rfPlotBatches(plot) {
+  const pk = plot ? PlotMovement.plotKey(plot) : '';
+  if (!pk || !PlotMovement.ready()) return [];
+  const net = {}, label = {};
+  (PlotMovement.events() || []).forEach((e) => {
+    if (e.plotKey !== pk) return;
+    label[e.batchKey] = label[e.batchKey] || e.batch || e.batchKey;
+    net[e.batchKey] = (net[e.batchKey] || 0) + PlotMovement.signed(e.type, e.qty);
+  });
+  return Object.keys(net).filter((k) => net[k] > 0).sort()
+    .map((k) => ({ key: k, label: label[k] }));
+}
+/* Draws the ticks for the plot in the box. A new plot, or a record being
+   opened, starts from the record's own batch text: blank means all ticked. */
+function _rfBatchSync(reset, savedText) {
+  const box = document.getElementById('rf-batch-ticks');
+  if (!box) return;
+  const plot = (document.getElementById('rf-plot')?.value || '').trim();
+  if (reset || !_rfBatchPick || _rfBatchPick.plot !== plot) {
+    const names = _rfPlotBatches(plot);
+    const saved = PlotMovement.batchList(savedText || '');
+    _rfBatchPick = { plot, ticked: new Set(saved.length ? saved : names.map((n) => n.key)) };
+  }
+  const pick = _rfBatchPick;
+  const names = _rfPlotBatches(plot);
+  const keys = names.map((n) => n.key);
+  /* A batch the record holds that the plot no longer lists stays ticked and
+     visible, so an old record never silently loses one. */
+  const extra = [...pick.ticked].filter((k) => !keys.includes(k))
+    .map((k) => ({ key: k, label: k }));
+  const all = names.concat(extra);
+  box.innerHTML = all.length
+    ? all.map((n) => `<label class="rf-batch-tick"><input type="checkbox" value="${esc(n.key)}"${pick.ticked.has(n.key) ? ' checked' : ''} onchange="_rfBatchToggle(this)"> ${esc(n.label)}</label>`).join('')
+    : `<span class="rf-batch-none">${esc(t('mod.noBatchStanding'))}</span>`;
+  _rfBatchWrite();
+}
+function _rfBatchToggle(el) {
+  if (!_rfBatchPick) return;
+  if (el.checked) _rfBatchPick.ticked.add(el.value); else _rfBatchPick.ticked.delete(el.value);
+  _rfBatchWrite();
+  refreshLinkedQty();
+}
+function _rfBatchWrite() {
+  const hid = document.getElementById('rf-batch');
+  const pick = _rfBatchPick;
+  if (!hid || !pick) return;
+  const names = _rfPlotBatches(pick.plot);
+  const keys = names.map((n) => n.key);
+  const extra = [...pick.ticked].filter((k) => !keys.includes(k));
+  const everyListed = keys.every((k) => pick.ticked.has(k)) && extra.length === 0;
+  if (everyListed) { hid.value = ''; return; }                 // blank = all batches
+  if (!pick.ticked.size) { hid.value = 'none'; return; }       // nothing ticked: nothing counts
+  hid.value = names.filter((n) => pick.ticked.has(n.key)).map((n) => n.label)
+    .concat(extra).join(', ');
+}
+
 function openRecModal(pre) {
   editRecId=pre?pre.id:null;
   document.getElementById('rec-modal-title').textContent=t(editRecId?'mod.editRec':'mod.addRec');
@@ -12138,7 +12199,7 @@ function openRecModal(pre) {
   document.getElementById('rf-jenis').value=pre?.jenis||'Penyemburan racun kulat dan serangga';
   document.getElementById('rf-racun').value=pre?.racun||'';
   document.getElementById('rf-plot').value=pre?.plot||'';
-  document.getElementById('rf-batch').value=pre?.batch||'';
+  _rfBatchSync(true, pre?.batch || '');
   document.getElementById('rf-qty').value=(pre && (pre.qty===0||pre.qty)) ? pre.qty : '';
   document.getElementById('rf-gaia').value=pre?.gaia||0;
   document.getElementById('rf-remark').value=pre?.remark||'';
@@ -12193,6 +12254,7 @@ function _drawExclBal(plot, batch, tarikh, jenis) {
 /* Live preview of the linked quantity while the record is being keyed, so the
    number is visible before saving rather than only after. */
 function refreshLinkedQty() {
+  try { _rfBatchSync(false); } catch (e) { console.warn('[maint] batch ticks not drawn:', e); }
   try {
     _drawExclBal((document.getElementById('rf-plot')?.value || '').trim(),
       document.getElementById('rf-batch')?.value || '',
