@@ -2,7 +2,7 @@
 // real B4 and B11 records. Run: node tests/life_of_plot_builds_the_sheet.cjs
 const fs = require('fs');
 const path = require('path');
-const src = fs.readFileSync(path.join(__dirname, '..', 'operation', 'operation_life_of_plot.html'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'shared', 'shared_life_of_plot_build.js'), 'utf8');
 const block = src.slice(src.indexOf('// ── BEGIN build'), src.indexOf('// ── END build'));
 const NURSERY_LABEL = { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Not in Seedling Stock' };
 const NURSERY_ORDER = ['BNN', 'UNN1', 'UNN2', 'OTHER'];

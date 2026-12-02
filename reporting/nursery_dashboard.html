@@ -148,31 +148,7 @@
   /* Site Audit: the rotation grid. A plot is two rows (Collection, Transplanting)
      across twelve months; a cell is an actual figure (solid) or a plan (dashed). */
   .sa-filters { display:grid; grid-template-columns:repeat(3, minmax(0,180px)) 1fr; gap:12px 16px; align-items:end; }
-  .sa-legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink-2); align-items:center; }
-  .sa-legend i { display:inline-block; width:22px; height:14px; border-radius:4px; vertical-align:-3px; margin-right:6px; }
   .sa-grid-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  .sa-grid { display:grid; grid-template-columns:88px 96px repeat(12, minmax(60px,1fr)); gap:6px; min-width:980px; font-variant-numeric:tabular-nums; }
-  .sa-mh { text-align:center; font-size:13px; font-weight:600; color:var(--ink-2); padding:4px 0; }
-  .sa-mh.now { color:#B65252; font-weight:700; }
-  .sa-plot { grid-row:span 2; align-self:center; }
-  .sa-plot b { display:block; font-size:15px; color:var(--ink); }
-  .sa-plot span { font-size:12px; color:var(--ink-2); }
-  .sa-kind { align-self:center; font-size:12px; font-weight:600; color:var(--ink-2); }
-  .sa-cell { height:50px; border:1px solid var(--line); border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
-             font-size:13px; font-weight:600; line-height:1.15; cursor:default; }
-  .sa-cell small { font-size:11px; font-weight:500; }
-  .sa-cell.fut { background:#EEF0EA; border-color:#EEF0EA; }
-  .sa-cell.c1 { background:#F5E6C8; border-color:#F5E6C8; color:#5B3F12; }
-  .sa-cell.c2 { background:#DDA04B; border-color:#DDA04B; color:#3F2A08; }
-  .sa-cell.c3 { background:#B8730E; border-color:#B8730E; color:#fff; }
-  .sa-cell.t1 { background:#2E7D4F; border-color:#2E7D4F; color:#fff; }
-  .sa-cell.old { background:#fff; border:1px solid #DDA04B; color:var(--ink-2); font-weight:600; }
-  .sa-cell.pc { border:2px dashed #B8732A; color:var(--ink-2); font-weight:500; }
-  .sa-cell.pt { border:2px dashed #2E7D4F; color:var(--ink-2); font-weight:500; }
-  .sa-gap { grid-column:1 / -1; height:6px; }
-  /* One table per cycle: the plot, then twelve months. No kind column. */
-  .sa-grid-one { grid-template-columns:110px repeat(12, minmax(60px,1fr)); }
-  .sa-grid-one .sa-plot { grid-row:auto; }
   table.bd td.h-ok { color:var(--green); font-weight:600; }
 
   /* ── Responsive: tablet, then phone ── */
@@ -275,6 +251,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=1"></script>
 </head>
 <body>
 
@@ -360,29 +337,14 @@
     <div id="sa-msg" class="card"><div class="empty">Loading the site audit…</div></div>
     <div id="sa-body" class="stack hidden">
       <div class="kpis" id="sa-kpis"></div>
+      <!-- Pusingan Jualan & Transplant IS Life of Plot own grid, the same code
+           (shared/shared_life_of_plot_build.js): the office, "site audit那的
+           dashboard就=life of plot 不用重新计算 copy paste而已". -->
       <div class="card">
         <div class="card-head">
-          <div><h2 class="card-title" id="sa-sales-title">Pusingan Jualan</h2>
-            <div class="card-sub" id="sa-col-sub">Target = 90% of what was transplanted 9 months earlier. Sales quantities are cumulative.</div></div>
-          <div class="sa-legend">
-            <span><i style="background:#F5E6C8"></i>Collected &lt;40%</span>
-            <span><i style="background:#DDA04B"></i>40–79%</span>
-            <span><i style="background:#B8730E"></i>≥80%</span>
-            <span><i style="border:2px dashed #B8732A"></i>Collection target</span>
-          </div>
+          <div><h2 class="card-title" id="sa-rot-title">Pusingan Jualan &amp; Transplant</h2></div>
         </div>
-        <div class="sa-grid-wrap"><div class="sa-grid sa-grid-one" id="sa-grid-sales"></div></div>
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <div><h2 class="card-title" id="sa-rot-title">Pusingan Transplant</h2>
-            <div class="card-sub" id="sa-tr-sub">Transplanting cycle: transplanting target = what was transplanted 10 months earlier.</div></div>
-          <div class="sa-legend">
-            <span><i style="background:#2E7D4F"></i>Transplanted</span>
-            <span><i style="border:2px dashed #2E7D4F"></i>Transplanting target</span>
-          </div>
-        </div>
-        <div class="sa-grid-wrap"><div class="sa-grid sa-grid-one" id="sa-grid-tr"></div></div>
+        <div class="sa-grid-wrap"><div class="lp-rot-grid" id="sa-rot-all"></div></div>
         <div class="note" id="sa-rot-note" style="margin-top:10px"></div>
       </div>
       <div class="card">
@@ -574,6 +536,9 @@ function labelOf(key, by) {
                       the month, in metres against 1.5 m.
    Pure, so the test drives the real thing. */
 const SA_SUITABLE_M = 1.5;
+/* The Life of Plot builder (shared/shared_life_of_plot_build.js) reads these. */
+const NURSERY_LABEL = { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Not in Seedling Stock' };
+const NURSERY_ORDER = ['BNN', 'UNN1', 'UNN2', 'OTHER'];
 const SA_RANGES = { BNN: ['B', 14], UNN1: ['U', 18], UNN2: ['N', 20] };
 const saNurKey = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const saKey = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(\d)/g, '$1$2');
@@ -1353,7 +1318,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const [plots, logs, dos, caps, heights] = await Promise.all([
       soft(saAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name').order('plot_name')), 'plot list'),
       saAll(() => _supabase.from('shared_inventory_logs').select('id, plot_name, batch_name, transaction_type, quantity_change, transaction_date, created_at, remark')
-        .in('transaction_type', ['Transplanted', 'Stock_Calibration']).order('id', { ascending: true })),
+        .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card']).order('id', { ascending: true })),
       soft(saAll(() => _supabase.from('shared_do_records').select('id, delivery_date, status, remark, plot_1, qty_1, plot_2, qty_2, plot_3, qty_3, plot_4, qty_4, plot_5, qty_5, batch_1, batch_2, batch_3, batch_4, batch_5')
         .order('id', { ascending: true })), 'delivery orders'),
       soft(saAll(() => _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty').order('plot')), 'plot capacity'),
@@ -1364,15 +1329,24 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     try {
       const cfg = await _supabase.from('nops_maint_config').select('txt_value').eq('key', 'life_of_plot_settings').maybeSingle();
       const v = cfg && cfg.data && cfg.data.txt_value ? JSON.parse(cfg.data.txt_value) : null;
-      if (v) SA.plan = { colMonths: v.colMonths, colPct: v.colPct, trMonths: v.trMonths };
+      if (v) SA.plan = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, v);
     } catch (e) { /* the built-in plans stand */ }
-    {
-      const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
-      const cs = document.getElementById('sa-col-sub'), ts = document.getElementById('sa-tr-sub');
-      if (cs) cs.textContent = 'Target = ' + P.colPct + '% of what was transplanted ' + P.colMonths + ' months earlier. Sales quantities are cumulative.';
-      if (ts) ts.textContent = 'Transplanting cycle: transplanting target = what was transplanted ' + P.trMonths + ' months earlier.';
-    }
     SA.plots = plots;
+    /* Life of Plot own model, cycles set by hand included, so the grid below
+       is that page own answer. */
+    SA.model = null;
+    try {
+      SA.model = buildPlotHistory(plots, logs);
+      let cyc = {};
+      try {
+        const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', 'life_of_plot_cycles').maybeSingle();
+        cyc = r && r.data && r.data.txt_value ? JSON.parse(r.data.txt_value) || {} : {};
+      } catch (e) { /* automatic cycles stand */ }
+      SA.model.groups.forEach(g => g.plots.forEach(p => {
+        const ov = cyc[lpPlotKey(p.plot)];
+        p.cycles = lpCycles(p.batches, Array.isArray(ov) && ov.length ? ov : null);
+      }));
+    } catch (e) { SA.missing.push('Life of Plot: ' + (e.message || e)); }
     SA.transplants = saTransplants(logs);
     SA.sales = [];
     dos.forEach(d => {
@@ -1403,8 +1377,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const plots = saPlotsOf(SA.plots, nursery), caps = saCapsOf(nursery);
     const rows = buildRotation({ plots, capacity: caps, transplants: SA.transplants, sales: SA.sales, year, todayYM, plan: SA.plan });
     const nurLabel = $('sa-nursery').selectedOptions[0].textContent;
-    $('sa-sales-title').textContent = `Pusingan Jualan — ${nurLabel}, ${year}`;
-    $('sa-rot-title').textContent = `Pusingan Transplant — ${nurLabel}, ${year}`;
+    $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${year}`;
     const capT = rows.reduce((a, r) => a + r.cap, 0), colT = rows.reduce((a, r) => a + r.colTotal, 0), trT = rows.reduce((a, r) => a + r.trTotal, 0);
     const kpi = (l, v, n) => `<div class="kpi"><div class="kpi-l">${l}</div><div class="kpi-v">${v}</div><div class="kpi-n">${n}</div></div>`;
     $('sa-kpis').innerHTML = kpi('Plots', nf(rows.length), esc(nurLabel))
@@ -1412,39 +1385,15 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       + kpi('Collected in ' + year, nf(colT), 'seedlings out on delivery orders')
       + kpi('Transplanted in ' + year, nf(trT), 'seedlings into the plots');
 
-    const curYM = todayYM;
-    const head = '<div></div>' + MONTHS.map((m, i) => {
-      const ym = year + '-' + String(i + 1).padStart(2, '0');
-      return `<div class="sa-mh${ym === curYM ? ' now' : ''}">${m}</div>`;
-    }).join('');
-    const plotCell = r => `<div class="sa-plot"><b>${esc(r.plot)}</b></div>`;
-    let hs = head, ht = head;
-    rows.forEach((r, ri) => {
-      if (ri) { hs += '<div class="sa-gap"></div>'; ht += '<div class="sa-gap"></div>'; }
-      hs += plotCell(r);
-      r.months.forEach(x => {
-        const tipT = `${r.plot} · ${x.ym} · Collected ${nf(x.col)} · this round so far ${nf(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + nf(x.colOlder) + ' of an earlier round, not counted' : ''} · Plan ${nf(x.colPlan)}`;
-        if (x.colMine > 0) {
-          const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
-          hs += `<div class="sa-cell ${cls}" title="${esc(tipT)}">${nf(x.colCum)}${x.colPct != null ? `<small>${x.colPct}%</small>` : ''}</div>`;
-        } else if (x.colPlan > 0) {
-          // A month that sold only batches of the round before is not drawn:
-          // the grid shows the plan and this round, cumulative, and nothing else
-          // (the office: "只需要show plan和cumulative的").
-          hs += `<div class="sa-cell pc${x.future ? ' fut' : ''}" title="${esc(tipT)}"><small>Target</small>${nf(x.colPlan)}</div>`;
-        } else hs += `<div class="sa-cell${x.future ? ' fut' : ''}"></div>`;
-      });
-      ht += plotCell(r);
-      r.months.forEach(x => {
-        const tipT = `${r.plot} · ${x.ym} · Transplanted ${nf(x.tr)} · Target ${nf(x.trPlan)}`;
-        if (x.tr > 0) ht += `<div class="sa-cell t1" title="${esc(tipT)}">${nf(x.tr)}</div>`;
-        else if (x.trPlan > 0) ht += `<div class="sa-cell pt${x.future ? ' fut' : ''}" title="${esc(tipT)}"><small>Target</small>${nf(x.trPlan)}</div>`;
-        else ht += `<div class="sa-cell${x.future ? ' fut' : ''}"></div>`;
-      });
-    });
-    const empty = '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
-    $('sa-grid-sales').innerHTML = rows.length ? hs : empty;
-    $('sa-grid-tr').innerHTML = rows.length ? ht : empty;
+    /* The grid is Life of Plot own: lpRotation over its model, drawn by
+       lpRotationGridHtml. Nothing here works a figure out again. */
+    {
+      const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
+      const lr = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, P) : [];
+      lpRotEnsureCss();
+      $('sa-rot-all').innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P })
+        : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
+    }
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
 
     // Seedling height: the month picked, one bar per plot, and the same month in a table.
