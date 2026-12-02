@@ -7145,6 +7145,32 @@ middle dots ("Baki 3,000 (12%) · Pilihan pokok inang 400 · Baki akhir
 its own line. Location is never split. Colours unchanged.
 `tests/nelos_case_detail_cards.cjs`. Nothing to run in the database.
 
+## NELOS Setting is Case Handlers and Case Control, and who may do what is on Module Assess Control
+
+The office: Case Automate belongs in the same section as Case Routing, User
+Setting is called **Setting**, and the per-person access inside it moves out
+to Module Assess Control, listed tick by tick like Operation.
+
+- **`nelos_user_setting.html` is two tabs**: Case Handlers, and **Case
+  Control** with Case Routing above and Case Automate below
+  (`#cc-routing`, `#cc-automate`, one `renderRouteList(host, kind)`, an open
+  row kept per kind so both blocks can be open). The old `#routing` hash
+  still opens Case Control.
+- **Each section has its own tick** on the NELOS card of Module Assess
+  Control: `handlers`, `routing`, `automate`, each `fallbackTo:'manage'`
+  and `adminOnly`, so a row saved before the split answers exactly as the
+  old Manage tick did. `maySection` hides a tab and `needSection` refuses
+  the write, because a hidden tab is a paint.
+- **A person's case rights and systems are edited on Module Assess Control**
+  through `cfg.extra` in `shared/shared_module_access.js` (`NL_EXTRA` in
+  `nelos/nelos_user_access.html`): a block drawn in the person's drawer,
+  loaded with the page and saved after the access row (`saveExtra`). A save
+  of the access that lands while the extra block fails says so rather than
+  reading as done. Any other module page can use the same hook.
+
+Nothing to run in the database. `tests/nelos_has_module_assess_control.cjs`
+and `tests/a_case_category_can_be_retired.cjs`.
+
 ## Closing many Solved cases is ONE write, and only of what is still Solved
 
 *"我要可以一次过close 多多case"*. On the Nelos **Solved** tab, for a login

@@ -18,12 +18,116 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_module_access.js?v=5"></script>
+<script src="../shared/shared_module_access.js?v=6"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
 <body>
 <script>
+/* ── Case Log: the per-person half, kept in nelos_handlers ───────────
+   Which systems somebody may use Nelos in, whether they see every
+   system's cases, and what they may do to a case. It lived on a tab of
+   Setting; the office asked for every Nelos access on this one screen,
+   laid out the way Operation's is. Read through nelos_people() and
+   written to nelos_handlers exactly as that tab wrote it: never
+   primary_module or seat_no, which belong to Case Handlers. */
+const NL = { people: [], modules: [], hasRights: false, hasAccess: false, hasSeesAll: false };
+const NL_RIGHTS = [
+  { key:'may_create', name:'Add New Case',  desc:'Raise a new case from the Case Log or a module dock' },
+  { key:'may_edit',   name:'Edit Case',     desc:'Change a case that has been raised' },
+  { key:'may_solve',  name:'Solve Case',    desc:'Say how a case was solved, with photos' },
+  { key:'may_close',  name:'Close Case',    desc:'Accept a solved case and close it' },
+  { key:'may_delete', name:'Delete Case',   desc:'Remove a case for good' }
+];
+const nlEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+  c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const nlPerson = (u) => NL.people.find(x => x.id === u.id) || null;
+
+const NL_EXTRA = {
+  async load(supa) {
+    const [pRes, mRes] = await Promise.all([
+      supa.rpc('nelos_people').then(r => r, e => ({ error: e })),
+      supa.from('nelos_modules').select('*').eq('active', true).order('sort_order')
+        .then(r => r, e => ({ error: e }))
+    ]);
+    NL.people  = (pRes && !pRes.error && pRes.data) || [];
+    NL.modules = (mRes && !mRes.error && mRes.data) || [];
+    NL.hasRights  = NL.people.some(x => x.may_solve !== undefined);
+    NL.hasAccess  = NL.people.some(x => x.access_modules !== undefined);
+    NL.hasSeesAll = NL.people.some(x => x.sees_all_cases !== undefined);
+    NL.failed = !!(pRes && pRes.error);
+  },
+  html(u) {
+    if (NL.failed) return `<div class="page-card"><div class="page-card-head"><div>
+        <div class="font-black text-slate-800 text-sm">Case Log</div>
+        <div class="text-[11px] text-rose-600">Could not read the Nelos people list, so case rights cannot be shown here.</div></div></div></div>`;
+    const p = nlPerson(u) || { id: u.id, access_modules: [], sees_all_cases: false,
+      may_solve: true, may_edit: false, may_delete: false, may_create: true, may_close: false };
+    const admin = (u.permissions.modules || {}).nelos === 'admin';
+    const on = new Set(Array.isArray(p.access_modules) ? p.access_modules : []);
+    const row = (attr, checked, label, desc, dis, title) => `
+      <label class="act-row"${title ? ` title="${nlEsc(title)}"` : ''}>
+        <input type="checkbox" class="act-chk" ${attr} ${checked ? 'checked' : ''} ${dis ? 'disabled' : ''}>
+        <span><span class="block font-bold text-slate-800 text-[13px] leading-tight">${nlEsc(label)}</span>
+        ${desc ? `<span class="block text-[11px] text-slate-500">${nlEsc(desc)}</span>` : ''}</span>
+      </label>`;
+    const note = admin ? `<p class="text-[11px] font-bold text-violet-700 mt-2">A Nelos admin uses every system and may do everything, whatever is ticked here.</p>` : '';
+    const caseCard = `
+      <div class="page-card">
+        <div class="page-card-head"><div>
+          <div class="font-black text-slate-800 text-sm">Case Log — what they may do to a case</div>
+          <div class="text-[11px] text-slate-500">Kept per person in Nelos, saved with the ticks above</div>
+        </div></div>
+        <div class="page-card-acts">
+          ${note}
+          ${NL.hasSeesAll ? row('data-nl-seesall', p.sees_all_cases, 'Can see all system cases', 'Every system\'s cases, whatever role they hold') : ''}
+          ${NL.hasRights ? NL_RIGHTS.filter(r => p[r.key] !== undefined || !nlPerson(u))
+              .map(r => row(`data-nl-right="${r.key}"`, p[r.key], r.name, r.desc)).join('') : ''}
+        </div>
+      </div>`;
+    const sysCard = !NL.hasAccess ? '' : `
+      <div class="page-card">
+        <div class="page-card-head"><div>
+          <div class="font-black text-slate-800 text-sm">Case Log — systems they use Nelos in</div>
+          <div class="text-[11px] text-slate-500">The system they handle is always ticked; it is set on Setting → Case Handlers</div>
+        </div></div>
+        <div class="page-card-acts">
+          ${row('data-nl-sysall', false, 'All systems', '')}
+          ${NL.modules.map(m => {
+            const home = p.primary_module === m.key;
+            return row(`data-nl-sys="${nlEsc(m.key)}"`, on.has(m.key) || home, m.label, '', home,
+                       home ? 'The queue they handle — set on Setting → Case Handlers' : '');
+          }).join('')}
+        </div>
+      </div>`;
+    return caseCard + sysCard;
+  },
+  wire(el) {
+    const all = el.querySelector('input[data-nl-sysall]');
+    const boxes = [...el.querySelectorAll('input[data-nl-sys]')].filter(b => !b.disabled);
+    const sync = () => { if (all) all.checked = boxes.length > 0 && boxes.every(b => b.checked); };
+    if (all) all.addEventListener('change', () => boxes.forEach(b => { b.checked = all.checked; }));
+    boxes.forEach(b => b.addEventListener('change', sync));
+    sync();
+  },
+  async save(supa, u, el) {
+    if (NL.failed || !el) return null;
+    const me = (window.MJMAccess && MJMAccess.user && MJMAccess.user()) || {};
+    const row = { user_id: u.id, email: u.email, full_name: u.full_name,
+                  updated_at: new Date().toISOString(), updated_by: me.full_name || me.email || '' };
+    if (NL.hasAccess) row.access_modules = [...el.querySelectorAll('input[data-nl-sys]')]
+      .filter(b => b.checked && !b.disabled).map(b => b.dataset.nlSys);
+    const sa = el.querySelector('input[data-nl-seesall]');
+    if (NL.hasSeesAll && sa) row.sees_all_cases = sa.checked;
+    el.querySelectorAll('input[data-nl-right]').forEach(b => { row[b.dataset.nlRight] = b.checked; });
+    const { error } = await supa.from('nelos_handlers').upsert([row], { onConflict: 'user_id' });
+    if (error) return 'the case rights did not: ' + error.message;
+    const p = nlPerson(u);
+    if (p) Object.assign(p, row); else NL.people.push(Object.assign({ id: u.id }, row));
+    return null;
+  }
+};
+
 MJMModuleAccess.init({
   module: 'nelos',
   title:  'Nursery Case Log',
@@ -31,17 +135,23 @@ MJMModuleAccess.init({
   icon:   '🗂️',
   accent: 'violet',
   back:   { href: 'nelos_dashboard.html', label: 'Back' },
-  note:   `This page is about the User Setting door under the Case Log
-           (Case Routing there carries the automatic cases too) — not about who may solve, edit, delete, close or raise a
-           CASE. Those five rights are per seat, on User Setting &rarr; Case Handlers,
-           and stay there; this screen does not touch them.`,
+  note:   `Every Nelos access for a person, on one screen: the Setting page and
+           its three parts, then what they may do to a case and which systems
+           they use Nelos in.`,
   pages: [
-    { key:'settings', label:'User Setting', desc:'Case Handlers (who may solve, edit, delete, close and raise a case), seat assignment and Case Routing, automatic cases included',
+    { key:'settings', label:'Setting', desc:'Case Handlers, and Case Control (Case Routing and Case Automate)',
       actions:[
-        { key:'manage', label:'Open User Setting', desc:'Set up case handlers and their rights, which systems a seat covers, and which solver a case category routes to',
-          adminOnly:true, highlight:true, chip:'User Setting' }
+        { key:'manage',   label:'Open Setting', desc:'Open the Setting page at all',
+          adminOnly:true, highlight:true, chip:'Setting' },
+        { key:'handlers', label:'Case Handlers', desc:'Who handles each system, seat by seat',
+          adminOnly:true, fallbackTo:'manage' },
+        { key:'routing',  label:'Case Routing', desc:'The case categories people raise by hand: who raises them and who solves them',
+          adminOnly:true, fallbackTo:'manage' },
+        { key:'automate', label:'Case Automate', desc:'The categories the system opens by itself: which system they land with and the PIC',
+          adminOnly:true, fallbackTo:'manage' }
       ]}
-  ]
+  ],
+  extra: NL_EXTRA
 });
 </script>
 </body>

@@ -81,7 +81,16 @@ function mockSupabase(page, { meId, rowsSeed }) {
 
     window.supabase = {
       createClient: () => ({
-        from: (table) => table === 'shared_profiles' ? profilesFrom() : chain({ data: [], error: null }),
+        from: (table) => {
+          if (table === 'shared_profiles') return profilesFrom();
+          if (table === 'nelos_modules') return chain({ data: [{ key: 'scan', label: 'FC Portal' }, { key: 'audit', label: 'Audit Portal' }], error: null });
+          if (table === 'nelos_handlers') {
+            const c = chain({ data: null, error: null });
+            c.upsert = (rowsIn) => { (window.__HANDLERS = window.__HANDLERS || []).push(...rowsIn); return chain({ error: null }); };
+            return c;
+          }
+          return chain({ data: [], error: null });
+        },
         rpc: (fn, args) => {
           window.__RPC_CALLS.push({ fn, args });
           if (fn === 'mjm_set_module_access') {
@@ -95,6 +104,12 @@ function mockSupabase(page, { meId, rowsSeed }) {
               row.permissions[args.p_module + '_actions'] = args.p_actions;
             }
             return Promise.resolve({ error: null });
+          }
+          if (fn === 'nelos_people') {
+            return Promise.resolve({ error: null, data: rows.filter(r => (r.permissions.modules || {}).nelos).map(r => ({
+              id: r.id, full_name: r.full_name, email: r.email, primary_module: r.id === 'u-normal' ? 'scan' : null,
+              access_modules: [], sees_all_cases: false, may_solve: true, may_edit: false,
+              may_delete: false, may_create: true, may_close: false })) });
           }
           if (fn === 'nelos_my_rights') {
             return Promise.resolve({ error: { message: 'no such function' } });
@@ -137,8 +152,7 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     check('page is not stuck on Forbidden', await page.locator('#main').evaluate(el => el.classList.contains('hidden')), false);
     checkTrue('page title says Module Assess Control', (await page.title()).includes('Module Assess Control'));
     check('Automate Cases is no longer a page of its own (merged into Case Routing)', await page.locator('#d-act-automation-manage').count(), 0);
-    checkTrue('User Setting page is listed', await page.locator('body').evaluate(b => b.textContent.includes('User Setting')));
-    checkTrue('the note says Case Handlers rights stay on User Setting', await page.locator('body').evaluate(b => b.textContent.includes('Case Handlers')));
+    checkTrue('the Setting page is listed', await page.locator('body').evaluate(b => b.textContent.includes('Setting')));
 
     // Tick User Setting open for Plain Normal.
     await page.locator('.user-row:has-text("Plain Normal") [data-action="edit"]').click();
@@ -148,8 +162,27 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
       el.checked = true;
       el.dispatchEvent(new Event('change', { bubbles: true }));
     });
+    /* Every Nelos access is listed, the way Operation lists its own: the
+       Setting page and its three parts, then the case rights and the
+       systems that used to be a tab of Setting. */
+    check('Setting carries its three parts as ticks',
+      await page.evaluate(() => ['manage', 'handlers', 'routing', 'automate']
+        .map(k => !!document.getElementById('d-act-settings-' + k))), [true, true, true, true]);
+    check('the case rights are in the same drawer',
+      await page.evaluate(() => [...document.querySelectorAll('#d-extra [data-nl-right]')].map(b => b.dataset.nlRight)),
+      ['may_create', 'may_edit', 'may_solve', 'may_close', 'may_delete']);
+    check('and the systems, with the one they handle ticked and shut',
+      await page.evaluate(() => [...document.querySelectorAll('#d-extra [data-nl-sys]')].map(b => b.dataset.nlSys + ':' + b.checked + ':' + b.disabled)),
+      ['scan:true:true', 'audit:false:false']);
+    await page.evaluate(() => {
+      const c = document.querySelector('#d-extra [data-nl-right="may_close"]'); c.checked = true;
+      const a = document.querySelector('#d-extra [data-nl-sys="audit"]'); a.checked = true;
+    });
     await page.evaluate(() => document.getElementById('d-save').click());
     await page.waitForTimeout(300);
+    const h = await page.evaluate(() => (window.__HANDLERS || []).find(r => r.user_id === 'u-normal'));
+    check('the case rights are saved to nelos_handlers with the access',
+      h && [h.may_close, h.access_modules, 'primary_module' in h, 'seat_no' in h], [true, ['audit'], false, false]);
 
     const rpcCalls = await page.evaluate(() => window.__RPC_CALLS.map(c => c.fn));
     check('save went through mjm_set_module_access', rpcCalls.includes('mjm_set_module_access'), true);
@@ -182,7 +215,7 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     await page.goto('http://localhost:8779/nelos/nelos_dashboard.html', { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(900);
     check('there is no Automation door any more', await page.locator('#automation-btn').count(), 0);
-    checkTrue('admin sees User Setting door',        await page.locator('#user-setting-btn').isVisible());
+    checkTrue('admin sees the Setting door',        await page.locator('#user-setting-btn').isVisible());
     checkTrue('admin sees Module Assess Control door', await page.locator('#user-access-btn').isVisible());
     await page.close();
   }
@@ -220,8 +253,8 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto('http://localhost:8779/nelos/nelos_automation.html', { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(900);
-    checkTrue('forwards to User Setting #routing', page.url().includes('nelos_user_setting.html#routing'));
-    check('and the Case Routing tab is the one open', await page.evaluate(() => {
+    checkTrue('forwards to Setting #routing', page.url().includes('nelos_user_setting.html#routing'));
+    check('and the Case Control tab is the one open', await page.evaluate(() => {
       const t = document.querySelector('.tab.on'); return t && t.dataset.tab; }), 'routing');
     await page.close();
   }

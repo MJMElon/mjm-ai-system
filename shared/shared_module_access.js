@@ -110,6 +110,13 @@
        this for the portal an auditor lands on. Stored on the same
        permissions object, under the key each field names. */
     const FIELDS     = cfg.userFields || [];
+    /* A module's own per-user block beside its page cards, kept in a
+       table of its own rather than on the profile (Nelos keeps who may
+       solve, close and so on in nelos_handlers). Optional and drawn only
+       where a module hands one over:
+         { load(supa), html(user), wire(el, user), save(supa, user, el) }
+       save answers an error message or nothing. */
+    const EXTRA      = cfg.extra || null;
 
     document.title = PAGE_LABEL + ' — ' + cfg.title;
     document.head.insertAdjacentHTML('beforeend', styleTag(A));
@@ -420,6 +427,11 @@
         `<span class="chip chip-${lvl === 'admin' ? 'admin' : 'normal'}">Module level · ${LEVEL_LABEL[lvl] || lvl}</span>
          <span class="chip chip-info">set on main portal</span>`;
       $('d-fields').innerHTML = FIELDS.map(f => userFieldHtml(f, editingPerms[f.key], !canFullSave)).join('');
+      if (EXTRA) {
+        const ex = $('d-extra');
+        try { ex.innerHTML = EXTRA.html(p) || ''; if (EXTRA.wire) EXTRA.wire(ex, p); }
+        catch (e) { console.warn('[module-access] extra', e); ex.innerHTML = ''; }
+      }
       $('d-pages').innerHTML = PAGES.map(d => pageCardHtml(d, effectiveActions(editingPerms, d))).join('')
                              + SCOPES.map(s => scopeCardHtml(s, editingPerms)).join('');
       SCOPES.forEach(s => syncScopeCard(s.key));
@@ -449,6 +461,17 @@
         });
         syncPageCard(d.key);
       });
+    }
+
+    /* The module's own block is saved after the profile, and a refusal
+       keeps the drawer open saying which half did not go in. */
+    async function saveExtra(p) {
+      if (!EXTRA || !EXTRA.save) return true;
+      let msg = null;
+      try { msg = await EXTRA.save(supa, p, $('d-extra')); }
+      catch (e) { msg = (e && e.message) || String(e); }
+      if (msg) { showToast('Access saved, but ' + msg, 'err'); render(); return false; }
+      return true;
     }
 
     async function saveDrawer() {
@@ -486,6 +509,7 @@
         btn.disabled = false; btn.textContent = 'Save Changes';
         if (error) { console.error(error); showToast('Save failed: ' + error.message, 'err'); return; }
         p.permissions = { ...p.permissions, [PG_KEY]: pagesPatch, [ACT_KEY]: actsPatch };
+        if (!(await saveExtra(p))) return;
         showToast('Saved. Changes apply on the user’s next refresh.');
         render();
         closeDrawer();
@@ -539,6 +563,7 @@
       if (error) { console.error(error); showToast('Save failed: ' + error.message, 'err'); return; }
 
       p.permissions = next;
+      if (!(await saveExtra(p))) return;
       showToast('Saved. Changes apply on the user’s next refresh.');
       render();
       closeDrawer();
@@ -611,6 +636,10 @@
           if (tab) tab.remove();
           if (panel) panel.remove();
         });
+      }
+
+      if (EXTRA && EXTRA.load) {
+        try { await EXTRA.load(supa); } catch (e) { console.warn('[module-access] extra load', e); }
       }
 
       // A scope's choices may come from the database (the nursery list), so
@@ -821,6 +850,7 @@
         switching it off locks every function on that page.
       </p>
       <div id="d-pages" class="space-y-3"></div>
+      <div id="d-extra" class="space-y-3 mt-3"></div>
       <div id="d-fields" class="mt-5 space-y-3"></div>
 
       <div class="mt-5 pt-4 border-t border-dashed border-slate-200">

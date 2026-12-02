@@ -201,13 +201,17 @@ async function open(browser) {
             .catch(() => {});
   await page.waitForTimeout(900);
   // Case Routing, then open the FC Portal block.
-  await page.click('.tab:has-text("Case Routing")').catch(() => {});
+  await page.click('.tab:has-text("Case Control")').catch(() => {});
   await page.waitForTimeout(200);
-  await page.click('[data-open="scan"]');
+  await page.click('[data-open="manual|scan"]');
+  await page.click('[data-open="auto|scan"]').catch(() => {});
   await page.waitForTimeout(250);
   return page;
 }
 
+/* Case Routing (raised by hand) is drawn above Case Automate. */
+const CC_ORDER = (names) => names.filter((n) => !/^From Culling/.test(n))
+  .concat(names.filter((n) => /^From Culling/.test(n)));
 const writes = (page) => page.evaluate(() => window.__writes);
 
 (async () => {
@@ -218,11 +222,18 @@ console.log('\n── 1. Every row carries a cross ──');
   const page = await open(browser);
   check('one per case category, in the office’s order',
         await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
-        CATEGORIES.map((c) => c.name));
+        CC_ORDER(CATEGORIES.map((c) => c.name)));
   /* The header gained a cell with them, or the five columns under it line
      up against four above. */
-  check('the header has a column for it',
-        await page.locator('.rt-sub span').count(), 5);
+  check('the header has a column for it, in each half of Case Control',
+        await page.locator('#routing .rt-sub span').count(), 5);
+  check('Case Routing holds what is raised by hand, Case Automate what the system opens',
+        await page.evaluate(() => ['routing', 'automate'].map((h) =>
+          [...document.querySelectorAll('#' + h + ' .rt-x')].map((e) => e.dataset.cat))),
+        [['Request Transplanting Signboard', 'Repair Maintenance Work'],
+         ['From Culling Calculator - Request Drone Flight', 'From Culling Calculator - Request Final Check For Pokok Inang']]);
+  check('Case Routing is above Case Automate', await page.evaluate(() =>
+        !!(document.getElementById('cc-routing').compareDocumentPosition(document.getElementById('cc-automate')) & 4)), true);
   await page.close();
 }
 
@@ -232,7 +243,7 @@ console.log('\n── 2. A category the system opens by itself cannot go from he
   const state = await page.locator('.rt-row .rt-x').evaluateAll(
     (els) => els.map((e) => e.disabled));
   check('the two automatic ones are refused, the two hand-raised ones are not',
-        state, [true, true, false, false]);
+        state, [false, false, true, true]);
   checkTrue('and the refused one says why, in the condition’s own words',
             (await page.locator('.rt-x[data-cat*="Drone Flight"]').getAttribute('title'))
               .indexOf('asks HQ for a drone flight') >= 0);
@@ -295,7 +306,7 @@ console.log('\n── 6. It leaves the list, and the same title brings it back �
 
   check('the row is off the list after the reload',
         await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
-        CATEGORIES.filter((c) => c.name !== 'Request Transplanting Signboard').map((c) => c.name));
+        CC_ORDER(CATEGORIES.filter((c) => c.name !== 'Request Transplanting Signboard').map((c) => c.name)));
 
   /* Type the same title into the Add box. The unique index is on
      (module_key, lower(name)) and takes no notice of `active`, so an INSERT
@@ -315,7 +326,7 @@ console.log('\n── 6. It leaves the list, and the same title brings it back �
      they happened to type the second time. */
   check('and it is back on the list, spelled as it was',
         await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
-        CATEGORIES.map((c) => c.name));
+        CC_ORDER(CATEGORIES.map((c) => c.name)));
   await page.close();
 }
 
@@ -332,12 +343,12 @@ console.log('\n── 7. Automate Cases is merged in: an automatic title is mark
     chips: r.querySelectorAll('.fchip').length,
   })));
   check('the two automatic titles wear AUTO, the two hand-raised ones do not',
-        rows.map((r) => r.auto), [true, true, false, false]);
+        rows.map((r) => r.auto), [false, false, true, true]);
   checkTrue('the condition is under the name, in its own words',
-            rows[0].when.indexOf('asks HQ for a drone flight') >= 0);
+            rows[2].when.indexOf('asks HQ for a drone flight') >= 0);
   check('an automatic title is MOVED, not offered to raising systems',
         rows.map((r) => r.move + '/' + (r.chips > 0)),
-        ['true/false', 'true/false', 'false/true', 'false/true']);
+        ['false/true', 'false/true', 'true/false', 'true/false']);
 
   await page.evaluate(() => { window.__writes = []; });
   /* The select is skinned by shared_cf_select.js and hidden, so the value
@@ -355,7 +366,7 @@ console.log('\n── 7. Automate Cases is merged in: an automatic title is mark
   check('on the row it names', w[0] && w[0].where,
         { module_key: 'scan', name: 'From Culling Calculator - Request Drone Flight' });
   check('and it now sits under Admin Portal, which is open',
-        await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
+        await page.locator('#automate .rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
         ['From Culling Calculator - Request Drone Flight']);
 
   /* Cancelling the confirm moves nothing and puts the box back. */
