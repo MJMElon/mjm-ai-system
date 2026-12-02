@@ -127,13 +127,17 @@
         .lp-cyc-ct { font-size:14px; font-weight:900; color:#1a150d; margin-bottom:2px; }
         .lp-cyc-cs { font-size:10.5px; font-weight:600; color:#8a7a68; margin-bottom:8px; }
         .lp-cyc-g { display:grid; grid-template-columns:52px 1fr 78px; align-items:center; row-gap:5px; column-gap:10px; }
-        .lp-cyc-ax { display:flex; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
-        .lp-cyc-ax span { flex:1; text-align:center; border-left:1px dashed #c9b8a6; }
-        .lp-cyc-ax span:first-child { border-left:0; }
+        /* FINISHING LINES (the office: "cycle 1 是一条线 cycle 2 一条 有点像
+           finishing line"): a line at each full capacity, its name on top. */
+        .lp-cyc-ax { position:relative; height:16px; }
+        .lp-cyc-ax span { position:absolute; bottom:0; transform:translateX(-100%); padding-right:3px; font-size:10px; font-weight:900; color:#3d2610; white-space:nowrap; text-transform:uppercase; letter-spacing:.04em; }
+        .lp-cyc-fl { position:absolute; top:-3px; bottom:-3px; width:0; border-left:2px solid #1a150d; }
+        .lp-cyc-fl::after { content:''; position:absolute; top:-1px; left:0; width:7px; height:6px;
+            background:repeating-conic-gradient(#1a150d 0 25%, #fff 0 50%) 0 0 / 3.5px 3px; }
         .lp-cyc-p { font-size:12px; font-weight:900; color:#3d2610; }
-        .lp-cyc-tr { position:relative; height:20px; border-radius:5px; background:#f6efe6;
-            background-image:repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--seg) - 1px), #c9b8a6 calc(var(--seg) - 1px), #c9b8a6 var(--seg)); }
-        .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:5px; }
+        .lp-cyc-tr { position:relative; height:20px; border-radius:5px; background:#f6efe6; }
+        .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:5px; z-index:0; }
+        .lp-cyc-tr .lp-cyc-fl { z-index:1; }
         .lp-cyc-chart.s .lp-cyc-b { background:#B8730E; }
         .lp-cyc-chart.t .lp-cyc-b { background:#2E7D4F; }
         .lp-cyc-v { font-size:12px; font-weight:900; color:#1a150d; white-space:nowrap; }
@@ -1113,13 +1117,14 @@
         return kinds.map(K => {
             const v = rows.map(r => ({ plot: r.plot, cap: r.cap, n: K.tot(r), c: r.cap > 0 ? K.tot(r) / r.cap : null }));
             const N = Math.max(2, Math.ceil(Math.max(0, ...v.map(x => x.c || 0)) + 1e-9));
-            const seg = (100 / N) + '%';
+            const lines = Array.from({ length: N }, (_, i) => (i + 1) / N * 100);
+            const fl = lines.map(p => `<i class="lp-cyc-fl" style="left:${p}%"></i>`).join('');
             let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
-                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${Array.from({ length: N }, (_, i) => `<span>Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">&#127937; Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
             v.forEach(x => {
                 const tip = `${x.plot} · ${fmt(x.n)} in ${year}${x.cap > 0 ? ' · capacity ' + fmt(x.cap) : ' · no capacity keyed'}`;
                 const w = x.c == null ? 0 : Math.min(100, x.c / N * 100);
-                h += `<div class="lp-cyc-p">${x.plot}</div><div class="lp-cyc-tr" style="--seg:${seg}" title="${tip}"><div class="lp-cyc-b" style="width:${w}%"></div></div>`
+                h += `<div class="lp-cyc-p">${x.plot}</div><div class="lp-cyc-tr" title="${tip}"><div class="lp-cyc-b" style="width:${w}%"></div>${fl}</div>`
                     + (x.c == null ? '<div class="lp-cyc-v none">No capacity</div>'
                         : `<div class="lp-cyc-v${x.c > 1 ? ' over' : ''}" title="${tip}">${x.c.toFixed(1)}<small>cycle${x.c.toFixed(1) === '1.0' ? '' : 's'}</small></div>`);
             });
