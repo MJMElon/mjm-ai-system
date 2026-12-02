@@ -10204,8 +10204,12 @@ function _recDayOrder(a, b) {
     return (!d || d === '-') ? '9999-99-99' : d;
   };
   const da = day(a), db = day(b);
-  if (da !== db) return da < db ? -1 : 1;
   const ra = _recRound(a.racun), rb = _recRound(b.racun);
+  /* A row with no day yet has no date to sort by, so the round decides:
+     Round 1 with no day comes before Round 2 on the 21st. */
+  const undated = da === '9999-99-99' || db === '9999-99-99';
+  if (undated && ra !== rb) return ra - rb;
+  if (da !== db) return da < db ? -1 : 1;
   if (ra !== rb) return ra - rb;
   const ca = String(a.racun || ''), cb = String(b.racun || '');
   if (ca !== cb) return ca < cb ? -1 : 1;
