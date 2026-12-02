@@ -566,6 +566,9 @@
       raw: Math.round(raw),
       batches: keys.map(k => per[k].label).sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })),
       allBatches: wanted.length === 0,
+      // Each batch and what it contributes, for a screen that lists them.
+      perBatch: keys.map(k => ({ batch: per[k].label, qty: Math.round(per[k].closing) }))
+        .sort((a, b) => String(a.batch).localeCompare(String(b.batch), 'en', { numeric: true })),
       asOf: asOf == null ? null : tarikh,
       /* How much 2nd culling this figure is carrying, and whether it was left
          standing — so a screen can say WHY an interrow row reads higher than

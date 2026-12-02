@@ -12402,7 +12402,13 @@ function refreshLinkedQty() {
         .replace('{d}', esc(_maintWhen(link.cull2LaterOn) || link.cull2LaterOn))}</span>` : '';
   const balOff = link.exclBal
     ? `<br><span style="color:var(--text-muted);">${t('bal.off').replace('{x}', numMY(link.culledBal))}</span>` : '';
-  box.innerHTML = `🔗 ${head}${undo}<br>${scope}, ${when} · ${t('link.basis')}${plus}${inside}${balOff}${later}${warn}`;
+  /* The office: *"太多废话"* -- the figure and each batch with its own
+     figure, nothing else. The sentences above are still worked out and are
+     simply not drawn. */
+  void scope; void when; void plus; void inside; void balOff; void later; void warn;
+  const lines = (link.perBatch || [])
+    .map(b => `<br>batch ${esc(String(b.batch))} - ${numMY(b.qty)}`).join('');
+  box.innerHTML = `🔗 ${head}${undo}${lines}`;
 }
 
 /* Put the row back on the live linked figure. The box is what decides, so
