@@ -134,7 +134,7 @@ const DATA = {
   await page.waitForTimeout(200);
   const rec = await page.evaluate(() => {
     const t = document.getElementById('lp-rec-table');
-    const rowOf = n => { const tr = [...t.querySelectorAll('tbody tr')].find(r => r.firstElementChild && r.firstElementChild.textContent.trim() === n); return tr ? [...tr.children].slice(1).map(td => td.textContent.trim()) : null; };
+    const rowOf = n => { const tr = [...t.querySelectorAll('tbody tr')].find(r => r.firstElementChild && (r.dataset.plot === n || r.firstElementChild.textContent.trim() === n)); return tr ? [...tr.children].slice(1).map(td => td.textContent.trim()) : null; };
     return { shown: !document.getElementById('lp-record').classList.contains('hidden') && document.getElementById('lp-plots-view').classList.contains('hidden'),
       head: [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()),
       b11: rowOf('B11'), b13: rowOf('B13'), totBNN: rowOf('Total BNN'), sum26: rowOf('Total transplanted 2026'), sum25: rowOf('Total transplanted 2025'),
@@ -166,8 +166,11 @@ const DATA = {
   await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
 
   await page.click('#lp-year-row button[data-year="2025"]');
-  const b11_25 = await page.evaluate(() => { const tr = [...document.querySelectorAll('#lp-rec-table tbody tr')].find(r => r.firstElementChild.textContent.trim() === 'B11'); return [...tr.children].slice(1).map(td => td.textContent.trim()); });
+  const b11_25 = await page.evaluate(() => { const tr = document.querySelector('#lp-rec-table tbody tr.plotrow[data-plot="B11"]'); return [...tr.children].slice(1).map(td => td.textContent.trim()); });
   ok(b11_25[4] === '12,121', 'picking 2025 shows May 2025: 12,121', b11_25);
+  const maxB11 = await page.evaluate(() => { const s = document.querySelector('#lp-rec-table tr.plotrow[data-plot="B11"] td.batch .lp-maxcap'); return s ? s.textContent : null; });
+  const cyclesB11 = await page.evaluate(() => { const p = MODEL.groups.flatMap(g => g.plots).find(x => x.plot === 'B11'); return p ? p.cycles.map(c => c.tAdj) : null; });
+  ok(maxB11 === 'Max ' + Math.max(...(cyclesB11 || [0])).toLocaleString('en-MY'), 'under B11 its max capacity: the most it took in one cycle', [maxB11, cyclesB11]);
 
   const before = await page.evaluate(() => { document.querySelector('#lp-rec-table tr.plotrow[data-plot="B11"] td:nth-child(5)').click(); return location.hash; });
   ok(!/plot=/.test(before), 'clicking a figure in the row does not open the plot', before);

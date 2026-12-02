@@ -109,6 +109,7 @@
         .lp-cyc-cap b { font-size:16px; color:#3d2610; font-weight:900; }
         /* Pusingan Jualan / Transplant: a plot per row, a month per column. */
         .lp-rot-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px 20px; margin-bottom:14px; }
+        .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
         .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
         .lp-rot-wrap { overflow-x:auto; }
@@ -193,8 +194,9 @@
         table.lp-rec tr.plotrow:nth-child(even) td { background:#f8eff8; }
         table.lp-rec tr.plotrow:hover td { background:#eaf3e0; }
         table.lp-rec tbody tr.plotrow { cursor:default; }
-        table.lp-rec tr.plotrow td.batch { cursor:pointer; color:#2f6b1f; text-decoration:underline; text-decoration-color:rgba(47,107,31,.35); text-underline-offset:3px; }
-        table.lp-rec tr.plotrow td.batch:hover { text-decoration-color:#2f6b1f; }
+        table.lp-rec tr.plotrow td.batch { cursor:pointer; color:#2f6b1f; }
+        table.lp-rec tr.plotrow td.batch .lp-pn { text-decoration:underline; text-decoration-color:rgba(47,107,31,.35); text-underline-offset:3px; }
+        table.lp-rec tr.plotrow td.batch:hover .lp-pn { text-decoration-color:#2f6b1f; }
         table.lp-rec td.has-tip { cursor:help; }
         table.lp-x td.var-tip { cursor:help; text-decoration:underline dotted #b07a3a; text-underline-offset:3px; }
         #lp-tip { white-space:pre-wrap !important; max-width:360px; }
@@ -1462,10 +1464,18 @@
         h += sumRow('Cumulative ' + R.year, R.thisCum, null);
         h += sumRow('Total transplanted ' + R.prev, R.prevY, R.prevTotal);
         h += sumRow('Cumulative ' + R.prev, R.prevCum, null);
+        /* Under each plot name its MAX CAPACITY: the most it has ever taken
+           in one cycle, the census of that cycle (the office: "在各个plot下面
+           计算每个plot的max capacity", "历来最多的一个 cycle"). */
+        const maxCap = {};
+        (MODEL.groups || []).forEach(gr => (gr.plots || []).forEach(mp => {
+            const m = Math.max(0, ...(mp.cycles || []).map(c => c.tAdj || 0));
+            if (m > 0) maxCap[mp.plot] = m;
+        }));
         R.groups.forEach(g => {
             h += `<tr class="grp"><td colspan="14">${g.label}</td></tr>`;
             g.plots.forEach(p => {
-                h += `<tr class="plotrow" data-plot="${p.plot.replace(/"/g, '&quot;')}"><td class="l batch">${p.plot}</td>${p.months.map((v, i) => v ? `<td class="has-tip" data-tip="${p.who[i].map(w => 'Batch ' + w.batch + ': ' + nf(w.qty)).join('\n')}">${nf(v)}</td>` : '<td class="dash"></td>').join('')}<td class="yt">${p.total ? nf(p.total) : ''}</td></tr>`;
+                h += `<tr class="plotrow" data-plot="${p.plot.replace(/"/g, '&quot;')}"><td class="l batch"><span class="lp-pn">${p.plot}</span>${maxCap[p.plot] ? `<span class="lp-maxcap" title="Most taken in one cycle">Max ${nf(maxCap[p.plot])}</span>` : ''}</td>${p.months.map((v, i) => v ? `<td class="has-tip" data-tip="${p.who[i].map(w => 'Batch ' + w.batch + ': ' + nf(w.qty)).join('\n')}">${nf(v)}</td>` : '<td class="dash"></td>').join('')}<td class="yt">${p.total ? nf(p.total) : ''}</td></tr>`;
             });
             h += `<tr class="tot"><td class="l">Total ${g.label}</td>${g.months.map(v => `<td>${nf(v) || '0'}</td>`).join('')}<td>${nf(g.total) || '0'}</td></tr>`;
         });
