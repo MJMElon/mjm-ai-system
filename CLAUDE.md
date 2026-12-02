@@ -6932,6 +6932,19 @@ name (`saveRule`), so a case never lands on two people.
 Section 7 of `tests/a_case_category_can_be_retired.cjs`. Nothing to run in
 the database.
 
+### The case list was refined, and NOT recoloured
+
+The office asked for the NELOS dashboard refined while keeping its palette
+(white, blush borders, the magenta New Case, charcoal type). It is ONE
+override layer at the end of the page style (`REFINEMENT LAYER`): Inter
+for reading and JetBrains Mono for case numbers, dates, counts and the
+pager; weights 400 to 700 instead of 900; New Case moved into the list
+head beside the search; a crisper front status tab; uniform 56px
+thumbnails; 30px actions; the cards under the list on one grid. **The
+pager is always drawn** (records shown of total, Prev / numbers / Next,
+Page x of y, Rows 10 / 20 / 50 kept per machine in `nelos_per_page`).
+Nothing about what a row or a button does moved.
+
 ## A case category is retired, never deleted — and adding it back revives it
 
 The office asked for a cross on each row of Case Routing: *"i want to delete
