@@ -267,7 +267,7 @@ const DATA = {
   await pr.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   const rot = await pr.evaluate(() => {
-    const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '' })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; };
+    const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; };
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
@@ -275,12 +275,16 @@ const DATA = {
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   ok(R.lab.join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
-  ok(R.ac[6] && R.ac[6].t === '74%8,972' && R.ac[8].t === '26%3,168' && R.ac[9].t === '1%135', 'Actual transplant B11 2026, % of the 12,000 capacity large: Jul 74% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
+  ok(R.ac[6] && R.ac[6].t === '74%' && R.ac[8].t === '26%' && R.ac[9].t === '1%', 'Actual transplant B11 2026, % of the 12,000 capacity large: Jul 74% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
-  ok(R.tg[2] && R.tg[2].t === '101%12,121', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121)', R.tg[2]);
-  ok(R.ac[4] && R.ac[4].s === '15%1,800', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', R.ac[4]);
-  ok(R.ac[3] && R.ac[3].s === '10%1,200' && R.tg[1].s === '90%10,909', 'Sales B11: April actual 1,200 (10% of 12,000; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
+  ok(R.tg[2] && R.tg[2].t === '101%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121)', R.tg[2]);
+  ok(R.ac[4] && R.ac[4].s === '15%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', R.ac[4]);
+  ok(R.ac[3] && R.ac[3].s === '10%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (10% of 12,000; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
+  ok(R.ac[3] && R.ac[3].l === '2 mo late', 'FAST OR SLOW: the May 2025 cycle first sold in April 2026, the 11th month against 9, 2 months late', R.ac.map(c => c.l));
+  ok(R.ac[6] && R.ac[6].l === '4 mo late', '…and the next cycle went in July 2026, 14 months after the last against 10, 4 months late', R.ac[6]);
+  ok(R.ac.filter(c => c.l).length === 2, '…and only on the month it happened', R.ac.map(c => c.l));
+  ok(R.ac.every(c => !/,/.test(c.s + c.t)), 'only percentages, no numbers', R.ac);
   ok(re.length === 0, 'no page errors', re);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
   await pr.close();
@@ -434,8 +438,8 @@ const DATA = {
   await p9.reload();
   await p9.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
-  const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '' })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; });
-  ok(rot9 && rot9.tg[3].t === '101%12,121', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
+  const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; });
+  ok(rot9 && rot9.tg[3].t === '101%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
   await p9.reload();
   await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
