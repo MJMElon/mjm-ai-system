@@ -7351,6 +7351,7 @@ function _proofRecordIds(r) {
    which asks for them so the row is placed once they arrive). */
 function _proofState(r) {
   if (!_proofOn(r)) return 'none';
+  if (r.proofOff) return 'nophoto';
   const ids = _proofRecordIds(r);
   const want = ids.filter((id) => !_proofPhotos.has(id));
   if (want.length) { _proofFetch(want); return 'loading'; }
@@ -7361,6 +7362,16 @@ function _proofCell(r) {
   const own = r.remark ? `<div>${r.remark}</div>` : '';
   if (!_proofOn(r)) return r.remark || '—';
   const ids = _proofRecordIds(r);
+  /* PHOTOS THE OFFICE REMOVED: the titles matched but the pictures were
+     not this work. The row then reads No photo, says who removed them,
+     and offers them back. The phone records are untouched. */
+  if (r.proofOff) {
+    const who = r.proofOff.by ? _maintWho(r.proofOff.by) : '';
+    const tip = 'Photos removed' + (who ? ' by ' + who : '') + (r.proofOff.at ? ' on ' + String(r.proofOff.at).slice(0, 10) : '');
+    const typedAns = /^(photoprovided|nophoto)$/.test(String(r.remark || '').toLowerCase().replace(/[^a-z]/g, ''));
+    return (typedAns ? '' : own) + `<div title="${esc(tip)}"><span style="font:inherit;color:#b42318;font-weight:700;">No photo</span></div>`
+      + `<div style="font-size:11px;color:var(--text-muted);">Photos removed · <button type="button" class="proof-btn" onclick="restoreProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;color:var(--green-text);text-decoration:underline;cursor:pointer;">Undo</button></div>`;
+  }
   const want = ids.filter((id) => !_proofPhotos.has(id));
   if (want.length) { _proofFetch(want); return own + '<span style="color:var(--text-faint);">…</span>'; }
   const n = ids.reduce((s, id) => s + (_proofPhotos.get(id) || []).length, 0);
@@ -7415,7 +7426,8 @@ function openProofPhotos(id) {
   box.innerHTML = `<img style="max-width:92vw;max-height:84vh;object-fit:contain;border-radius:10px;">`
     + (urls.length > 1 ? `<button data-d="-1" style="${btn}left:14px;">‹</button><button data-d="1" style="${btn}right:14px;">›</button>` : '')
     + `<button data-x="1" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:22px;cursor:pointer;">×</button>`
-    + `<span style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;"></span>`;
+    + `<span style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;"></span>`
+    + `<button data-rm="1" title="The pictures are not this work: the row reads No photo" style="position:absolute;top:14px;left:14px;height:40px;padding:0 16px;border-radius:20px;border:0;background:#b42318;color:#fff;font:inherit;font-weight:700;cursor:pointer;">Remove photos</button>`;
   const img = box.querySelector('img'), cnt = box.querySelector('span');
   const show = () => { img.src = urls[i]; cnt.textContent = urls.length > 1 ? `${i + 1} / ${urls.length}` : ''; };
   const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
@@ -7427,11 +7439,29 @@ function openProofPhotos(id) {
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b && b.dataset.d) return go(Number(b.dataset.d));
+    if (b && b.dataset.rm) { if (removeProofPhotos(id)) close(); return; }
     if ((b && b.dataset.x) || e.target === box) close();
   });
   document.addEventListener('keydown', key, true);
   show();
   document.body.appendChild(box);
+}
+/* "remove photo provided": the titles matched, the pictures did not. The
+   row keeps the decision (proofOff) and reads No photo; the photos stay on
+   the phone records, and Undo puts them back. */
+function removeProofPhotos(id) {
+  const r = (records || []).find((x) => x.id === id);
+  if (!r) return false;
+  if (!confirm(`Remove the photos from ${r.plot} ${_tarikhDisplay(r.tarikh)}? The row will read No photo. The phone records are not changed, and Undo brings them back.`)) return false;
+  r.proofOff = { by: _wrSigner(), at: new Date().toISOString() };
+  renderRecords(); persistRecords();
+  return true;
+}
+function restoreProofPhotos(id) {
+  const r = (records || []).find((x) => x.id === id);
+  if (!r || !r.proofOff) return;
+  delete r.proofOff;
+  renderRecords(); persistRecords();
 }
 
 function _trackCell(r) {
@@ -18312,6 +18342,7 @@ const FN_NEED = {
   recPinRecord: 'merge_record', recDrop: 'merge_record', openRecMerge: 'merge_record',
   recMergeApply: 'merge_record', recUnpinRecord: 'merge_record',
   toggleChecked: 'check_record', approveSubmission: 'approve',
+  removeProofPhotos: 'check_record', restoreProofPhotos: 'check_record',
   saveAllSchedules: 'publish_schedule',
   togglePayrollTick: 'worker_record', toggleDoWorkerTick: 'worker_record',
   lockDoWorkers: 'lock_do', tpEditStart: 'tp_crew', tpEditSave: 'tp_crew',

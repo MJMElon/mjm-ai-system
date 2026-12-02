@@ -157,6 +157,27 @@ async function boot(browser) {
     [...document.querySelectorAll('#rec-proof-menu button')].map((b) => b.textContent.trim())),
     ['All', 'Photo provided', 'No photo', '-']);
 
+  console.log('\nRemove photos: the titles matched, the pictures did not');
+  await ev(() => { window.persistRecords = () => {}; window.confirm = () => true; });
+  await ev(() => openProofPhotos(1));
+  check('the photo viewer offers Remove photos', await ev(() => !!document.querySelector('button[data-rm]')), true);
+  await ev(() => document.querySelector('button[data-rm]').click());
+  await page.waitForTimeout(150);
+  check('…the viewer closes', await ev(() => !document.querySelector('button[data-rm]')), true);
+  check('…and B1 now reads No photo, saying the photos were removed',
+    (await plots())[0].replace(/\s+/g, ' '), 'No photoPhotos removed · Undo');
+  check('…the row keeps who removed them', await ev(() => !!records.find((r) => r.id === 1).proofOff), true);
+  check('…the photos themselves are untouched', await ev(() => _proofPhotos.get('11').length), 1);
+  await pick('photo');
+  check('Photo provided no longer finds it', await plots(), []);
+  await pick('nophoto');
+  check('No photo does', (await plots()).length, 2);
+  await pick('');
+  await ev(() => document.querySelector('.rc-remark .proof-btn').click());
+  await page.waitForTimeout(150);
+  check('Undo puts the photos back', (await plots())[0], 'Photo provided');
+  check('…and clears the mark', await ev(() => !!records.find((r) => r.id === 1).proofOff), false);
+
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
