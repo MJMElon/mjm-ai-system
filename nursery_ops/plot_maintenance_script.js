@@ -5831,7 +5831,7 @@ const I18N = {
     /* The two parts of the list — approved work, and what was sent back. */
     'rec.partApproved':'Approved',
     'rec.partApprovedSub':'The month’s scheduled jobs, with the submissions a Field Conductor has signed off filled in',
-    'rec.partPending':'Pending',
+    'rec.partPending':'Pending', 'rec.partAll':'All',
     'rec.partPendingSub':'Every ticked schedule row that nobody has approved yet, and the work a worker recorded that is still waiting for a Field Conductor',
     'rec.waiting':'Waiting for approval',
     'rec.waitingN':'{n} records',
@@ -6041,7 +6041,7 @@ const I18N = {
     /* Dua bahagian senarai — kerja yang diluluskan, dan yang dihantar balik. */
     'rec.partApproved':'Diluluskan',
     'rec.partApprovedSub':'Kerja berjadual bulan ini, bersama rekod yang telah disahkan oleh Field Conductor',
-    'rec.partPending':'Belum Lulus',
+    'rec.partPending':'Belum Lulus', 'rec.partAll':'Semua',
     'rec.partPendingSub':'Semua baris jadual yang ditanda dan belum diluluskan, serta kerja yang direkod pekerja yang masih menunggu Field Conductor',
     'rec.waiting':'Menunggu kelulusan',
     'rec.waitingN':'{n} rekod',
@@ -9940,7 +9940,7 @@ function _dateCell(r) {
    and the worker names either way. */
 function _dateWithChip(r, list) {
   const cell = _dateCell(r);
-  if (_recSection !== 'pending') return cell;
+  if (_recSection !== 'pending' && _recSection !== 'all') return cell;
   const bare = cell === '-';
   const chip = _waitingChip(list, { label: !bare });
   return (chip && bare) ? chip : cell + chip;
@@ -10366,8 +10366,9 @@ function renderRecords() {
      submission is never checked, so Checked leaves them off as well. */
   const cSel = document.getElementById('rf-filter-check');
   const cF = cSel && _recSection === 'approved' ? cSel.value : '';   // "这个选项只需要在approved tab出现"
-  const sectioned = (_recSection === 'rejected' ? filtered
-    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved')))
+  /* ALL is Pending and Approved together, the same rows the two tabs split. */
+  const sectioned = (_recSection === 'rejected' || _recSection === 'all') ? filtered
+    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved'))
     .filter((r) => !cF || (cF === 'checked') === !!r.checked);
 
   /* THE PLOT LINE COUNTS THE MONTH, NEVER THE TAB.
@@ -10515,7 +10516,7 @@ function renderRecords() {
      answered this guard with waitingLoose.length and then drew a table with
      nothing in it and no sentence — an empty screen saying nothing, which
      is the one thing the three messages below exist to stop. */
-  const drawLoose = _recSection === 'pending' && waitingLoose.length > 0 && cF !== 'checked';
+  const drawLoose = (_recSection === 'pending' || _recSection === 'all') && waitingLoose.length > 0 && cF !== 'checked';
   if (!sectioned.length && !drawLoose) {
     /* WHICH tab is empty, because the three mean different things and the
        one sentence read as all of them. "Nothing matches" over Approved on
