@@ -146,8 +146,18 @@
       lastError = null;
     } catch (e) {
       lastError = (e && (e.message || String(e))) || 'unknown error';
-      console.warn('[audit-settings] using defaults:', lastError);
-      data = defaults();
+      /* A read that FAILED is not the office saying "use the defaults".
+         Keep what this phone last read successfully, and only fall back to
+         the defaults where it has never read anything. It used to write
+         the defaults over that copy as well, so one bad signal put an
+         audit the office had switched off (Papan Tanda in PN, no round)
+         back on the auditor list until the next good read. */
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem('mjm_audit_settings') || 'null'); } catch (_) {}
+      console.warn('[audit-settings] read failed, using', cached ? 'the last copy read' : 'defaults', ':', lastError);
+      data = cached ? normalise(cached) : defaults();
+      loaded = true;
+      return data;
     }
     loaded = true;
     try { localStorage.setItem('mjm_audit_settings', JSON.stringify(data)); } catch (_) {}
@@ -285,7 +295,32 @@
     return { round: w.round, rounds: w.rounds, dueISO: w.dueISO, late: d > w.dueISO };
   }
 
+  /* Is this audit asked for at all in this nursery's scope? An empty round
+     list on System Setting is how the office says no. */
+  const asked = (nursery, mod) =>
+    windows(String(nursery || '').toUpperCase() === 'PN' ? 'PN' : 'MN', mod).length > 0;
+
+  /* The module pages offer a nursery tab whatever the schedule says, so an
+     audit the office switched off in one scope could still be opened and
+     recorded there from its own page (the To Do board already left it
+     out). This hides the tab of every nursery whose scope has no round for
+     `mod`, and hands back the nurseries still asked, so the page can move
+     off one that went. Tabs are found by `selector` and their data-n. */
+  function hideUnaskedTabs(mod, selector) {
+    const keep = [];
+    document.querySelectorAll(selector).forEach((b) => {
+      const n = b.dataset && b.dataset.n;
+      if (!n) return;
+      if (asked(n, mod)) { keep.push(n); return; }
+      b.style.display = 'none';
+      b.classList.remove('active');
+      b.setAttribute('data-not-asked', '1');
+    });
+    return keep;
+  }
+
   global.MJMAuditSettings = {
+    asked, hideUnaskedTabs,
     load, save, current, defaults, normalise,
     error: () => lastError,
     windows, currentWindow, roundOf, maintDays, ages, ageAllowed, ageMonths,

@@ -12878,3 +12878,29 @@ eats it, and a blocked tab falls back to a download rather than to nothing.
 `tests/a_signed_do_downloads_signed.cjs` section 5. Headless Chromium has no
 PDF viewer, so there the tab turns the PDF into a download of ITS OWN, which
 the test reads as the tab having got the PDF. Nothing to run in the database.
+
+## An audit with no round in a nursery is not offered there, on any page
+
+*"why i remove round for papan tanda audit in PN, but the auditor still can
+view and do the audit?"* System Setting saves an EMPTY round list and
+`audit_settings.js` has always read that as *not asked for here*, but only
+the To Do board obeyed it. The three module pages offered every nursery in
+the login scope whatever the schedule said, and the Papan Tanda page did not
+even load the settings. So PN Papan Tanda could still be opened and recorded
+from its own page.
+
+- **`MJMAuditSettings.asked(nursery, mod)` is the one test** and
+  `hideUnaskedTabs(mod, selector)` hides the tab of every nursery whose scope
+  has no round. Papan, Plot Condition and Seedling Height all call it once
+  the settings land, move off a hidden tab, and ask `asked` again where a
+  new audit is opened (and Papan where it is saved), because a hidden tab is
+  a paint and not a gate. Editing an old audit is not refused.
+- **A settings read that FAILS keeps the copy this phone last read** and
+  never writes the defaults over it. It used to, so one bad signal put an
+  audit the office had switched off back on the auditor list, defaults
+  being Papan PN 1 to 31.
+
+`audit_settings.js?v=5` on every page, the three scripts bumped, `VER` to
+`mjm-26120201`. It reaches audit.mjmnursery.com on the next hourly mirror.
+`tests/a_removed_round_is_not_offered.cjs` (11 of 16 fail on the previous
+code). Nothing to run in the database.

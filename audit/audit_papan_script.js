@@ -1078,7 +1078,40 @@ async function saveBatch(){
 }
 
 /* --- AUDIT FORM --- */
+/* Papan Tanda asked for in this nursery? No settings module answers yes,
+   which is what the page did before the rule. */
+function _papanAsked(nursery){
+  try {
+    return !(window.MJMAuditSettings && MJMAuditSettings.asked) || MJMAuditSettings.asked(nursery, 'papan');
+  } catch (e) { return true; }
+}
+function _papanNotAskedMsg(nursery){
+  return 'No Papan Tanda round is set for ' + (nursery === 'PN' ? 'Pre Nursery' : 'Main Nursery')
+       + ' on System Setting, so it is not audited there.';
+}
+function _papanApplyAsked(){
+  const keep = MJMAuditSettings.hideUnaskedTabs('papan', '.nursery-tab-item, .nursery-filter-btn');
+  for (let i = SCOPE_NURSERIES.length - 1; i >= 0; i--)
+    if (!_papanAsked(SCOPE_NURSERIES[i])) SCOPE_NURSERIES.splice(i, 1);
+  const shown = SCOPE_NURSERIES.filter(n => keep.indexOf(n) !== -1 || !document.querySelector('[data-n="'+n+'"]'));
+  document.querySelectorAll('.nursery-bottom-tabs, .bottom-tabs').forEach(row => {
+    if (shown.length) row.style.gridTemplateColumns = 'repeat(' + shown.length + ',1fr)';
+    if (shown.length <= 1) row.style.display = 'none';
+  });
+  if (!SCOPE_NURSERIES.length) {
+    const box = document.getElementById('audit-list-wrap') || document.getElementById('audit-list');
+    if (box) box.innerHTML = '<div class="papan-not-asked" style="margin:24px 16px;padding:14px 16px;border-radius:12px;'
+      + 'background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-weight:700;font-size:13px">'
+      + _papanNotAskedMsg(activeNursery) + '</div>';
+    return;
+  }
+  if (SCOPE_NURSERIES.indexOf(activeNursery) === -1) selectNursery(SCOPE_NURSERIES[0]);
+}
+
 function openAuditForm(batchUid, isEdit, existingAuditUid){
+  { const _b = batches.find(x => x.uid === batchUid);
+    const _n = _b ? _b.nursery : activeNursery;
+    if (!isEdit && !_papanAsked(_n)) { showToast(_papanNotAskedMsg(_n)); return; } }
   /* Asked BEFORE the work, and isEdit says which tick it needs — see
      canAuditAction in audit_supabase.js. */
   if(isEdit&&existingAuditUid){ if(!requireAuditAction('edit',()=>showToast(t('err_no_edit'))))return; }
@@ -1238,6 +1271,7 @@ async function saveAudit(){
   if(!formState.condition){showToast(t('err_keadaan'));return;}
   if(!formState.photo){showToast(t('err_photo_required'));return;}
   const b=batches.find(x=>x.uid===auditFormBatchUid);if(!b)return;
+  if(!editMode && !_papanAsked(b.nursery)){showToast(_papanNotAskedMsg(b.nursery));return;}
   setLoading(true);
   try{
     // audit_papan_audits.batch_ref is an integer FK into audit_batches.
@@ -1427,6 +1461,15 @@ function init(){
      PLOT_TO_NURSERY_P in place and the roster is placed off both. Never
      rejects: with no line the four ranges are what is used. */
   MJMAuditPlots.load().then(loadAll);
+  /* A nursery whose scope has NO Papan Tanda round on System Setting is not
+     offered here at all -- the To Do board already leaves it out, and this
+     page used to offer it anyway. Asked again in openAuditForm and
+     saveAudit, because a hidden tab is a paint and not a gate. */
+  try {
+    if (window.MJMAuditSettings && MJMAuditSettings.load) {
+      MJMAuditSettings.load().then(_papanApplyAsked).catch(() => {});
+    }
+  } catch (e) {}
   // Deep-link support — same contract as the other audit pages: the hub
   // sends ?nursery=X to pick the nursery filter, plus &from=home to
   // re-label the top-bar back arrow as Choose-Another-Nursery. Runs

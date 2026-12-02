@@ -512,7 +512,18 @@ function openPlot(plot){
 }
 window.openPlot=openPlot;
 
+/* Is this audit asked for in this nursery? No settings module answers yes. */
+function _notAsked(nursery){
+  try {
+    return !!(window.MJMAuditSettings && MJMAuditSettings.asked) && !MJMAuditSettings.asked(nursery, 'height');
+  } catch (e) { return false; }
+}
+function _notAskedMsg(nursery){
+  return 'No Seedling Height round is set for ' + (nursery === 'PN' ? 'Pre Nursery' : 'Main Nursery')
+       + ' on System Setting, so it is not audited there.';
+}
 function openPlotDetail(plot){
+  if (_notAsked(activeTab)) { showToast(_notAskedMsg(activeTab)); return; }
   /* MN batch-list drill-down. PN routes to the per-plot form via
      openPlot(); this function is only called for MN now. Kept
      tolerant to a direct call for PN by delegating there. */
@@ -688,6 +699,7 @@ _resetPlotForm();
 function _mfGet(_batch){ return plotFormState; }
 
 function openMultiBatchForm(plot){
+  if (_notAsked(activeTab)) { showToast(_notAskedMsg(activeTab)); return; }
   /* This module's second door: a whole plot at once. Recording, so it
      asks the record tick; an EDIT reaches the form through openEdit. */
   if(!requireAuditAction('record',()=>showToast(t('err_no_record'))))return;
@@ -1912,6 +1924,22 @@ function init(){
     ? _nq
     : (_SCOPE[0] || 'PN');
   selectTab(_startNursery);
+  /* A nursery whose scope has NO round for this audit on System Setting
+     is not offered here (the To Do board already leaves it out). Asked
+     again where a plot is opened, because a hidden tab is a paint. */
+  try {
+    if (window.MJMAuditSettings && MJMAuditSettings.hideUnaskedTabs) {
+      MJMAuditSettings.load().then(() => {
+        const keep = MJMAuditSettings.hideUnaskedTabs('height', '.bottom-tabs .tab-item')
+          .filter(n => _SCOPE.indexOf(n) !== -1);
+        if (_bar) {
+          if (keep.length > 1) _bar.style.gridTemplateColumns = 'repeat(' + keep.length + ',1fr)';
+          else _bar.style.display = 'none';
+        }
+        if (keep.length && keep.indexOf(activeTab) === -1) selectTab(keep[0]);
+      }).catch(() => {});
+    }
+  } catch (e) {}
   if (_q.get('from') === 'home') {
     const back = document.querySelector('.top-bar-back');
     if (back) {
