@@ -15,7 +15,7 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js?v=20261120a"></script>
+<script src="../shared/shared_nelos.js?v=20261202a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -166,11 +166,13 @@
     <span class="lbl">Assigned to</span>
     <div class="flex flex-wrap items-center gap-2">
       <select id="c-assignee" class="inp flex-1 min-w-[170px]"></select>
+      <select id="c-assignee2" class="inp flex-1 min-w-[170px]"></select>
+      <select id="c-assignee3" class="inp flex-1 min-w-[170px]"></select>
       <input id="c-due-edit" type="date" class="inp w-auto">
       <button id="save-owner" class="act act-start">Save</button>
     </div>
     <p class="text-[10.5px] text-slate-400 mt-2">
-      Only people who hold Nelos are listed — a case cannot be given to somebody who could never open it.
+      Up to three people in charge. Only people who hold Nelos are listed — a case cannot be given to somebody who could never open it.
     </p>
   </div>
 
@@ -333,7 +335,9 @@ function renderCase() {
     a.classList.remove('hidden');
   }
 
-  $('c-assignee').value = c.assignee_id || '';
+  const picsWas = Array.isArray(c.assignee_ids) && c.assignee_ids.length
+    ? c.assignee_ids.map(String) : (c.assignee_id ? [String(c.assignee_id)] : []);
+  ['c-assignee', 'c-assignee2', 'c-assignee3'].forEach((id, i) => { $(id).value = picsWas[i] || ''; });
   $('c-due-edit').value = c.due_date || '';
 
   /* A case can be solved with a photo and no words, so the card shows on
@@ -588,17 +592,23 @@ $('confirm-resolve').addEventListener('click', async () => {
 });
 
 $('save-owner').addEventListener('click', async () => {
-  const sel = $('c-assignee');
-  const id = sel.value || null;
-  const name = id ? sel.options[sel.selectedIndex].text : null;
+  /* Up to three PICs, first box first, no blanks, no repeats. */
+  const ids = [], names = [];
+  ['c-assignee', 'c-assignee2', 'c-assignee3'].forEach(k => {
+    const sel = $(k), v = sel.value;
+    if (v && !ids.includes(v)) { ids.push(v); names.push(sel.options[sel.selectedIndex].text); }
+  });
   const due = $('c-due-edit').value || null;
+  const was = Array.isArray(theCase.assignee_ids) && theCase.assignee_ids.length
+    ? theCase.assignee_ids.map(String) : (theCase.assignee_id ? [String(theCase.assignee_id)] : []);
 
   const bits = [];
-  if (id !== (theCase.assignee_id || null)) bits.push(`assigned to ${name || 'nobody'}`);
+  if (ids.join(',') !== was.join(',')) bits.push(`assigned to ${names.join(', ') || 'nobody'}`);
   if (due !== (theCase.due_date || null))   bits.push(`due date set to ${due || 'none'}`);
   if (!bits.length) { toast('Nothing changed.'); return; }
 
-  const ok = await patch({ assignee_id: id, assignee_name: name, due_date: due },
+  const ok = await patch({ assignee_id: ids[0] || null, assignee_name: names.join(', ') || null,
+                           assignee_ids: ids.length ? ids : null, due_date: due },
     `${bits.join(', ')} — by ${me.name}`);
   if (ok) toast('Saved.');
 });
@@ -625,8 +635,10 @@ async function loadThread() {
 
 async function loadAssignees() {
   const { data } = await _supabase.rpc('nelos_assignable_users').then(r => r, () => ({ data: [] }));
-  $('c-assignee').innerHTML = '<option value="">— unassigned —</option>' +
-    (data || []).map(u => `<option value="${esc(u.id)}">${esc(u.full_name || u.email)}</option>`).join('');
+  const opts = (data || []).map(u => `<option value="${esc(u.id)}">${esc(u.full_name || u.email)}</option>`).join('');
+  $('c-assignee').innerHTML = '<option value="">— unassigned —</option>' + opts;
+  $('c-assignee2').innerHTML = '<option value="">+ 2nd PIC (optional)</option>' + opts;
+  $('c-assignee3').innerHTML = '<option value="">+ 3rd PIC (optional)</option>' + opts;
 }
 
 (async () => {

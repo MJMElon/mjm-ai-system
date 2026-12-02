@@ -272,7 +272,7 @@
                     'nursery_name,plot_name,batch_name,assignee_id,assignee_name,due_date,' +
                     'created_at,resolution,resolved_by,resolved_at';
   var ROUTED_COLS = BASE_COLS + ',assigned_module,assigned_seat_no';
-  var FULL_COLS   = ROUTED_COLS + ',photo_url,raised_by';
+  var FULL_COLS   = ROUTED_COLS + ',photo_url,raised_by,assignee_ids';
   /* The document a case can carry arrives with
      RUN_ME_nelos_case_document.sql — the newest tier, and the first one
      asked for. */
@@ -487,9 +487,16 @@
      permission, not a workload: it makes every case visible on the
      Nelos page, and none of them personally owed. Without that last
      rule an admin's to-do list is the whole company's. */
+  /* One of up to three PICs (assignee_ids); assignee_id is the first. */
+  function isPic(c, uid) {
+    if (!c || !uid) return false;
+    if (c.assignee_id && String(c.assignee_id) === String(uid)) return true;
+    return Array.isArray(c.assignee_ids) && c.assignee_ids.some(function (x) { return String(x) === String(uid); });
+  }
+
   function isMine(c, sc) {
     var uid = sc && sc.userId;
-    if (c.assignee_id) return !!uid && String(c.assignee_id) === String(uid);
+    if (c.assignee_id) return isPic(c, uid);
     if (!sc || sc.unrestricted) return false;
     if (!sc.home || queueOf(c) !== sc.home) return false;
     if (c.assigned_seat_no != null && c.assigned_seat_no !== sc.seatNo) return false;
@@ -1126,9 +1133,15 @@
                 '<option value="">— choose —</option></select>' +
             '</div>' +
             '<div>' +
-              '<label class="nd-lbl" for="nd-f-pic">PIC</label>' +
+              '<label class="nd-lbl" for="nd-f-pic">PIC (up to 3)</label>' +
               '<select class="nd-in" id="nd-f-pic" disabled>' +
                 '<option value="">Anyone</option></select>' +
+              /* Up to three people in charge (assignee_ids). The first box
+                 is the one the routing rule fills; the other two are extra. */
+              '<select class="nd-in nd-pic-x" id="nd-f-pic2" disabled style="margin-top:6px">' +
+                '<option value="">+ 2nd PIC (optional)</option></select>' +
+              '<select class="nd-in nd-pic-x" id="nd-f-pic3" disabled style="margin-top:6px">' +
+                '<option value="">+ 3rd PIC (optional)</option></select>' +
             '</div>' +
           '</div>' +
           '<div class="nd-fld nd-2">' +
@@ -1522,7 +1535,7 @@
      on "Open Nelos →", and that is where they belong. */
   function paint() {
     var uid = me().id;
-    var mine = function (c) { return !!uid && c.assignee_id === uid; };
+    var mine = function (c) { return isPic(c, uid); };
 
     var over  = rows.filter(isOverdue);
     var rest  = rows.filter(function (c) { return !isOverdue(c); });
@@ -2661,7 +2674,12 @@
         typed.disabled = false;
         typed.value = editing.title || '';
       }
-      formEl.querySelector('#nd-f-pic').value = editing.assignee_id || '';
+      var picsWas = Array.isArray(editing.assignee_ids) && editing.assignee_ids.length
+        ? editing.assignee_ids : (editing.assignee_id ? [editing.assignee_id] : []);
+      ['#nd-f-pic', '#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel, i) {
+        var x = formEl.querySelector(sel);
+        if (x) x.value = picsWas[i] ? String(picsWas[i]) : '';
+      });
       formEl.querySelector('#nd-f-nursery').value = editing.nursery_name || '';
       onNursery();
       formEl.querySelector('#nd-f-plot').value = editing.plot_name || '';
@@ -2724,6 +2742,24 @@
     pic.innerHTML = opt('', key && !pics.length ? 'Nobody pinned yet'
                                                 : 'Anyone') +
       pics.map(function (p) { return opt(p.id, p.name); }).join('');
+    ['#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel, i) {
+      var x = formEl.querySelector(sel);
+      if (!x) return;
+      x.disabled = !key || !pics.length;
+      x.innerHTML = opt('', i ? '+ 3rd PIC (optional)' : '+ 2nd PIC (optional)') +
+        pics.map(function (p) { return opt(p.id, p.name); }).join('');
+    });
+  }
+
+  /* THE PICS CHOSEN, first box first, no blanks and no repeats. */
+  function chosenPics() {
+    var out = [];
+    ['#nd-f-pic', '#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel) {
+      var x = formEl.querySelector(sel);
+      var v = x && x.value;
+      if (v && out.indexOf(v) < 0) out.push(v);
+    });
+    return out;
   }
 
   /* CHOOSING THE WORK SAYS WHERE IT GOES, because that is what the office
@@ -3110,8 +3146,9 @@ async function uploadPhoto(token) {
     }
 
     var picSel = formEl.querySelector('#nd-f-pic');
-    var picId  = picSel.value || null;
-    var picName = picId ? picSel.options[picSel.selectedIndex].text : null;
+    var picIds = chosenPics();
+    var picId  = picIds[0] || null;
+    var picName = picId ? (Array.prototype.filter.call(picSel.options, function (o) { return o.value === picId; })[0] || {}).text || null : null;
 
     var u = me();
     var row = {
@@ -3134,6 +3171,9 @@ async function uploadPhoto(token) {
       assignee_id:     picId,
       assignee_name:   picName,
       due_date:        dueFromWork(),
+      /* up to three PICs, RUN_ME_nelos_three_pics.sql; the database keeps
+         assignee_id the first of them and the name the whole list */
+      assignee_ids:    picIds.length ? picIds : null,
       raised_by:       u.name,
       raised_by_id:    u.id
     };
