@@ -18,8 +18,8 @@
         /* Batch Record's look, so the two read as one system. */
         body { background-color: #fff8fb; background-image: linear-gradient(180deg, #fffef7 0%, #fff2fe 100%); background-attachment: fixed; min-height: 100vh; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
         .bg-pattern { position: fixed; inset: 0; background-image: radial-gradient(#e1cce4 1px, transparent 1px); background-size: 24px 24px; z-index: -2; opacity: 0.5; }
-        .panel { background-color: rgba(251, 245, 252, 0.95); border: 1px solid #ffffff; box-shadow: 0 25px 50px -12px rgba(61, 38, 16, 0.08); border-radius: 2rem; }
-        .lp-back { font-size: 10px; font-weight: 700; color: #8a7a68; text-transform: uppercase; letter-spacing: .1em; background: #fef6ff; padding: 10px 18px; border-radius: 12px; text-decoration: none; box-shadow: 0 1px 2px rgba(61,38,16,.06); }
+        .panel { background-color: rgba(251, 245, 252, 0.95); border: 1.5px solid #5c3d1e; box-shadow: none; border-radius: 2rem; }
+        .lp-back { font-size: 10px; font-weight: 700; color: #8a7a68; text-transform: uppercase; letter-spacing: .1em; background: #fef6ff; padding: 10px 18px; border-radius: 12px; text-decoration: none; border: 1.5px solid #5c3d1e; }
         .lp-back:hover { background: #e1cce4; color: #3d2610; }
         table.lp { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 13px; width: 100%; }
         table.lp th, table.lp td { padding: 16px; border-bottom: 1px solid #fef6ff; text-align: right; white-space: nowrap; vertical-align: middle; }
@@ -42,7 +42,7 @@
         /* Map view: the Inventory Map pattern, one shape per plot. */
         .lp-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:11px; font-weight:700; color:#8a7a68; }
         .lp-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
-        .lp-tabs { display:flex; gap:8px; flex-wrap:wrap; background:#ecdcee; border:1px solid #e1cce4; border-radius:16px; padding:6px; }
+        .lp-tabs { display:flex; gap:8px; flex-wrap:wrap; background:#ecdcee; border:1.5px solid #5c3d1e; border-radius:16px; padding:6px; }
         .lp-tab { padding:8px 16px; font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.08em; border-radius:12px; color:#8a7a68; background:#fbf5fc; border:1.5px solid transparent; cursor:pointer; }
         .lp-tab:hover { color:#3d2610; }
         .lp-head-tabs { min-width:90px; justify-content:flex-end; }
@@ -101,7 +101,7 @@
             .lp-side-h { display:none; }
         }
         /* Cycles: one card per cycle, newest first, each with its own total. */
-        .lp-cyc { margin-bottom:20px; }
+        .lp-cyc { margin-bottom:20px; overflow:hidden; }
         .lp-cyc-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 18px; padding:16px 18px 6px; }
         .lp-cyc-n { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-cyc-tag { font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:999px; background:#ecdcee; color:#8a7a68; }
