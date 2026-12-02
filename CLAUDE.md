@@ -7133,6 +7133,18 @@ failed on a change that altered nothing it was about**, which is the
 pin-the-spelling trap this file already names. It slices the page's own
 block out and asks whether the key is inside it.
 
+### A case opened to READ is three cards, each signed bottom right
+
+The view dialog (the magnifier on a row) is **Case details**, **How it was
+solved** and **Closed**, one card each, shown as far as the case has got.
+Every card ends with its signature on the right in one shape, `byLineHtml`:
+*Created by / Solved by / Closed by* **name** · date. A value written with
+middle dots ("Baki 3,000 (12%) · Pilihan pokok inang 400 · Baki akhir
+2,600") is drawn one figure to a line, label left and figure right
+(`valueHtml`); a part that is not a label and a figure (a name, a date) is
+its own line. Location is never split. Colours unchanged.
+`tests/nelos_case_detail_cards.cjs`. Nothing to run in the database.
+
 ## Closing many Solved cases is ONE write, and only of what is still Solved
 
 *"我要可以一次过close 多多case"*. On the Nelos **Solved** tab, for a login
