@@ -16,7 +16,7 @@
     <script src="../shared/shared_palms.js?v=8"></script>
     <style>
         /* Batch Record's look, so the two read as one system. */
-        body { background-color: #fff8fb; background-image: linear-gradient(180deg, #fffef7 0%, #fff2fe 100%); background-attachment: fixed; min-height: 100vh; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
+        body { background-color: #fffef7; min-height: 100vh; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; }
         .panel { background-color: rgba(251, 245, 252, 0.95); border: 1.5px solid #5c3d1e; box-shadow: none; border-radius: 2rem; }
         .lp-back { font-size: 10px; font-weight: 700; color: #8a7a68; text-transform: uppercase; letter-spacing: .1em; background: #fef6ff; padding: 10px 18px; border-radius: 12px; text-decoration: none; border: 1.5px solid #5c3d1e; }
         .lp-back:hover { background: #e1cce4; color: #3d2610; }
@@ -109,6 +109,31 @@
         .lp-cyc-cap b { font-size:16px; color:#3d2610; font-weight:900; }
         /* Pusingan Jualan / Transplant: a plot per row, a month per column. */
         .lp-rot-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px 20px; margin-bottom:14px; }
+        .lp-rotp-bar, .lp-rotp-head, .lp-rotp-foot { display:none; }
+        #lp-rot.printv .lp-rot-head { display:none; }
+        #lp-rot.printv .lp-rotp-bar { display:flex; justify-content:flex-end; margin-bottom:12px; }
+        .lp-rotp-print { font:inherit; font-weight:800; font-size:13px; padding:8px 18px; border-radius:10px; border:0; background:#4a7a2e; color:#fff; cursor:pointer; }
+        #lp-rot.printv .lp-rotp-head { display:block; text-align:center; margin-bottom:14px; }
+        .lp-rotp-co { font-size:11px; font-weight:800; letter-spacing:.14em; color:#8a7a68; }
+        .lp-rotp-t { font-size:18px; font-weight:900; color:#1a150d; margin-top:2px; }
+        .lp-rotp-sub { font-size:12px; font-weight:700; color:#5c3d1e; margin-top:2px; }
+        #lp-rot.printv .lp-rotp-foot { display:flex; justify-content:space-between; font-size:10px; font-weight:700; color:#8a7a68; margin-top:12px; border-top:1px solid #e1cce4; padding-top:6px; }
+        #lp-rot.printv .lp-rot-wrap { overflow:visible; }
+        #lp-rot.printv .lp-rot-grid { min-width:0; grid-template-columns:44px 42px repeat(12, minmax(0,1fr)); gap:3px; }
+        #lp-rot.printv .lp-rot-cc { min-height:36px; padding:2px; }
+        #lp-rot.printv .lp-rot-cc .ln b { font-size:11px; }
+        #lp-rot.printv .lp-rot-plot b { font-size:12px; }
+        #lp-rot.printv .lp-rot-rl { font-size:8.5px; }
+        #lp-rot.printv .lp-rot-mh { font-size:9.5px; }
+        @media print {
+            @page { size: A4 landscape; margin: 10mm; }
+            html, body { background:#fff !important; }
+            body * { visibility:hidden; }
+            #lp-rot.printv > .panel:last-child, #lp-rot.printv > .panel:last-child * { visibility:visible; }
+            #lp-rot.printv > .panel:last-child { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
+            #lp-rot.printv .lp-rotp-bar { display:none !important; }
+            .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        }
         .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
         .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
@@ -237,6 +262,7 @@
         <button type="button" class="lp-side-b on" data-view="plots"><span class="lp-side-i">&#9638;</span>Plots &amp; cycles</button>
         <button type="button" class="lp-side-b" data-view="record"><span class="lp-side-i">&#9776;</span>Transplant record by&nbsp;year</button>
         <button type="button" class="lp-side-b" data-view="rotation"><span class="lp-side-i">&#8635;</span>Pusingan Jualan &amp;&nbsp;Transplant</button>
+        <button type="button" class="lp-side-b" data-view="rotprint"><span class="lp-side-i">&#9113;</span>Pusingan Printed Version</button>
         <button type="button" class="lp-side-b" data-view="palms-board"><span class="lp-side-i">&#9673;</span>PALMS</button>
         <!-- Settings is the whole module's, so it sits apart at the foot. -->
         <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages"><span class="lp-side-i">&#9881;</span>Settings</button>
@@ -269,8 +295,16 @@
                  rows, Target then Actual, each cell sales over transplant. -->
             <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-t">Pusingan Jualan &amp; Transplant</div></div>
                 </div>
+            <!-- Pusingan Printed Version: the page as it will come off the printer. -->
+            <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
+            <div class="lp-rotp-head">
+                <div class="lp-rotp-co">MJM NURSERY</div>
+                <div class="lp-rotp-t" id="lp-rotp-t">Pusingan Jualan &amp; Transplant</div>
+                <div class="lp-rotp-sub" id="lp-rotp-sub"></div>
+            </div>
             <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-all"></div></div>
             <p class="text-[11px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
+            <div class="lp-rotp-foot" id="lp-rotp-foot"></div>
         </div>
     </div>
 
@@ -790,7 +824,7 @@
     function renderHeadTabs() {
         const el = document.getElementById('lp-head-nur');
         const keys = NURSERY_ORDER.filter(k => MAPS[k] && k !== 'OTHER');
-        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation');
+        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation' || VIEW === 'rotprint');
         el.innerHTML = show ? keys.map(k =>
             `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
     }
@@ -1361,10 +1395,11 @@
         'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
     function setView(v, quiet) {
-        VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
+        VIEW = (v === 'record' || v === 'rotation' || v === 'rotprint') ? v : (PALMS_PAGES[v] ? v : 'plots');
         document.querySelectorAll('#lp-side .lp-side-b').forEach(b => b.classList.toggle('on', b.dataset.view === VIEW));
         document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
-        document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
+        document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation' && VIEW !== 'rotprint');
+        document.getElementById('lp-rot').classList.toggle('printv', VIEW === 'rotprint');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
@@ -1383,10 +1418,10 @@
             document.getElementById('lp-sub').textContent = pg.title;
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             syncPalmsNursery();
-        } else if (VIEW === 'rotation') {
+        } else if (VIEW === 'rotation' || VIEW === 'rotprint') {
             document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = 'Pusingan Jualan & Transplant';
-            if (!quiet) history.replaceState(null, '', '#view=rotation');
+            document.getElementById('lp-sub').textContent = VIEW === 'rotprint' ? 'Pusingan Printed Version' : 'Pusingan Jualan & Transplant';
+            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             renderRotation();
         } else if (VIEW === 'record') {
             document.getElementById('lp-title').textContent = 'Life of Plot';
@@ -1421,7 +1456,7 @@
         if (!ROT_P || !ROT || !ROT.done) {
             document.getElementById('lp-rot-all').innerHTML = '<div class="lp-rot-mh" style="grid-column:1/-1">Loading…</div>';
             await ensureRot();
-            if (VIEW !== 'rotation') return;
+            if (VIEW !== 'rotation' && VIEW !== 'rotprint') return;
         }
         const keys = NURSERY_ORDER.filter(k => k !== 'OTHER' && MODEL.groups.some(g => g.key === k && g.plots.length));
         if (!keys.includes(NUR)) NUR = keys[0] || '';
@@ -1439,6 +1474,9 @@
         const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, ROT.caps[NUR] || {}, todayYM, LP_SET);
         const lab = NURSERY_LABEL[NUR] || NUR;
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
+        document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
+        { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
+            `<span>$ Sales · &#127793; Transplant · % of plot capacity</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         let h = '<div></div><div></div>' + MON.map((m, i) => `<div class="lp-rot-mh${ROT_YEAR + '-' + String(i + 1).padStart(2, '0') === todayYM ? ' now' : ''}">${m}</div>`).join('');
         /* Each plot is two rows, the office: Target (sales target over transplant
@@ -1567,7 +1605,7 @@
             REC_YEAR = (location.hash.match(/year=(\d{4})/) || [])[1] || '';
             const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
             if (deep) showPlot(deep);
-            else if (viewIn === 'record' || viewIn === 'rotation' || PALMS_PAGES[viewIn]) setView(viewIn);
+            else if (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn]) setView(viewIn);
             else showList();
         } catch (e) {
             document.getElementById('lp-status').textContent = 'Could not read the plot records: ' + (e && e.message ? e.message : e);
@@ -1593,7 +1631,7 @@
     document.getElementById('lp-head-nur').addEventListener('click', e => {
         const b = e.target.closest('button[data-map]');
         if (!b) return;
-        if (VIEW === 'rotation') {
+        if (VIEW === 'rotation' || VIEW === 'rotprint') {
             NUR = MAP_NUR = b.dataset.map;
             renderHeadTabs(); renderRotation();
         } else if (VIEW === 'palms-board') {
@@ -1612,7 +1650,7 @@
         const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
         const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
         if (MODEL && deep) showPlot(deep);
-        else if (MODEL && (viewIn === 'record' || viewIn === 'rotation' || PALMS_PAGES[viewIn])) setView(viewIn);
+        else if (MODEL && (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn])) setView(viewIn);
         else if (MODEL) showList();
     });
 
