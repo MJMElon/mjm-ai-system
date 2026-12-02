@@ -1181,7 +1181,7 @@
        直接跳去2027 我不要2026的12尾巴还出现"). The twelve month columns are
        sized to fill exactly what is on screen past the plot columns, and the
        wheel jumps a whole year, so the strip always shows January to December
-       of one year and never part of another. */
+       of whole months, never a column cut in half. */
     let ROT_NM = 0, ROT_COLW = 88;
     const ROT_FIXED = 64 + 5 + 56 + 5, ROT_GAP = 5;
     function lpRotSize() {
@@ -1208,8 +1208,8 @@
     function lpRotYearOnScreen() {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
         if (!wrap || document.getElementById('lp-rot').classList.contains('printv')) return;
-        const k = Math.round(wrap.scrollLeft / lpRotYearW());
-        const mh = document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')[k * 12];
+        const k = Math.round(wrap.scrollLeft / (ROT_COLW + ROT_GAP));
+        const mh = document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')[k + 6];
         const y = mh ? mh.dataset.ym.slice(0, 4) : '';
         if (!y || y === ROT_YEAR) return;
         ROT_YEAR = y;
@@ -1218,32 +1218,34 @@
     }
     {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
-        /* The mouse wheel jumps a year: down is the next, up the one before.
-           A trackpad sends many small steps, so they add up to one jump and
-           the next waits a moment. Past the first or last year the wheel goes
-           back to scrolling the page. */
-        let acc = 0, wait = 0, settle = 0;
+        /* The mouse wheel moves the strip ONE WHOLE MONTH at a time, down to
+           the later month, up to the earlier one, so it can be scrolled slowly
+           and a column is never cut in half at the edge (the office: "我要可以
+           慢慢scroll 但是一旦2027的12月出现 我就不要看到2026 12月的尾巴"). A
+           trackpad sends many small steps; they add up to a month. Past either
+           end the wheel goes back to scrolling the page. */
+        let acc = 0, settle = 0;
+        const colW = () => ROT_COLW + ROT_GAP;
         wrap.addEventListener('wheel', e => {
             if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-            const yw = lpRotYearW(), nY = Math.round(ROT_NM / 12);
-            if (nY < 2) return;
-            const k = Math.round(wrap.scrollLeft / yw);
-            if ((e.deltaY > 0 && k >= nY - 1) || (e.deltaY < 0 && k <= 0)) return;
+            const cw = colW(), last = Math.max(0, ROT_NM - 12);
+            if (!last) return;
+            const k = Math.round(wrap.scrollLeft / cw);
+            if ((e.deltaY > 0 && k >= last) || (e.deltaY < 0 && k <= 0)) { acc = 0; return; }
             e.preventDefault();
-            if (Date.now() < wait) return;
             acc += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
-            if (Math.abs(acc) < 40) return;
-            const to = Math.max(0, Math.min(nY - 1, k + (acc > 0 ? 1 : -1)));
-            acc = 0; wait = Date.now() + 350;
-            wrap.scrollLeft = to * yw;
+            const step = Math.trunc(acc / 40);
+            if (!step) return;
+            acc -= step * 40;
+            wrap.scrollLeft = Math.max(0, Math.min(last, k + Math.sign(step))) * cw;
         }, { passive: false });
-        // A drag of the scroll bar comes to rest on the nearest whole year.
+        // A drag of the scroll bar comes to rest on a whole month.
         wrap.addEventListener('scroll', () => {
             lpRotYearOnScreen();
             clearTimeout(settle);
             settle = setTimeout(() => {
-                const yw = lpRotYearW(), k = Math.round(wrap.scrollLeft / yw);
-                if (Math.abs(wrap.scrollLeft - k * yw) > 1) wrap.scrollLeft = k * yw;
+                const cw = colW(), k = Math.round(wrap.scrollLeft / cw);
+                if (Math.abs(wrap.scrollLeft - k * cw) > 1) wrap.scrollLeft = k * cw;
             }, 180);
         });
         window.addEventListener('resize', () => {
