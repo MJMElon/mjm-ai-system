@@ -7365,12 +7365,12 @@ function _proofCell(r) {
         + (n ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:#b42318;font-size:11px;text-decoration:underline;cursor:pointer;">See the photos</button>` : '');
     }
     return n
-      ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
-      : '<span style="color:var(--text-muted);">No photo</span>';
+      ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+      : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>';
   }
   return own + (n
-    ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
-    : '<span style="color:var(--text-muted);">No photo</span>');
+    ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+    : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>');
 }
 async function _proofFetch(ids) {
   const fresh = ids.filter((id) => !_proofAsked.has(id));
