@@ -168,8 +168,18 @@
            back access they had deliberately closed. Neither is what they
            answered: they answered the OLD tick, so that is what is read until
            somebody saves this row again. */
+        /* A fallback can itself be a split-out tick, so it is FOLLOWED:
+           merge_record answered by approve, approve by view. One hop would
+           read a row saved before both existed as a no to both. */
+        const byKey = {};
+        (d.actions || []).forEach(a => { byKey[a.key] = a; });
+        const resolve = (k) => {
+          let n = 0;
+          while (!(k in saved) && byKey[k] && byKey[k].fallbackTo && n++ < 8) k = byKey[k].fallbackTo;
+          return k;
+        };
         (d.actions || []).forEach(a => {
-          const key = (a.fallbackTo && !(a.key in saved)) ? a.fallbackTo : a.key;
+          const key = resolve(a.key);
           out[a.key] = out.view && !!saved[key];
         });
         return out;
@@ -261,18 +271,55 @@
        collapsible at all — the toggle only earns its place on a list
        long enough to need it. */
     const COLLAPSE_AFTER = 3;
+    /* A page whose actions carry a `section` is drawn in SECTIONS, and in
+       each the ticks that EDIT apart from the ones that APPROVE (sign, lock,
+       verify, publish), so the two can be given to different people and
+       anybody reading the card can see which is which. Nothing is folded
+       there: a heading over a hidden list is a section that looks empty. */
+    const KIND_LABEL = { open: '', edit: 'Edit', approve: 'Approve, lock & verify' };
     function pageCardHtml(d, eff) {
       const list = d.actions || [];
-      const folded = list.map((a, i) => i >= COLLAPSE_AFTER);
-      const acts = list.map((a, i) => `
-          <label class="act-row${folded[i] ? ' act-more' : ''}" for="d-act-${d.key}-${a.key}">
+      const grouped = list.some(a => a.section);
+      const folded = list.map((a, i) => !grouped && i >= COLLAPSE_AFTER);
+      let acts;
+      if (!grouped) {
+        acts = list.map((a, i) => actRowHtml(d, eff, a, folded[i])).join('');
+      } else {
+        /* One block per section, so a section whose OPEN tick is off can
+           grey the rest of itself in CSS alone. The runtime refuses every
+           tick of a closed section, and a tick drawn on under a closed
+           section is the screen saying something the page will not do. */
+        const secs = [];
+        list.forEach(a => {
+          let b = secs[secs.length - 1];
+          if (!b || b.name !== a.section) { b = { name: a.section, rows: [] }; secs.push(b); }
+          b.rows.push(a);
+        });
+        acts = secs.map(b => {
+          let lastKind = null;
+          const rows = b.rows.map(a => {
+            const head = (a.kind && a.kind !== lastKind && KIND_LABEL[a.kind])
+              ? `<div class="act-kind act-kind-${esc(a.kind)}">${esc(KIND_LABEL[a.kind])}</div>` : '';
+            lastKind = a.kind;
+            return head + actRowHtml(d, eff, a, false);
+          }).join('');
+          return `<div class="act-block" data-sec="${esc(b.name || '')}"><div class="act-sec">${esc(b.name || '')}</div>${rows}</div>`;
+        }).join('');
+      }
+      return cardShellHtml(d, eff, acts, folded);
+    }
+    function actRowHtml(d, eff, a, isFolded) {
+      return `
+          <label class="act-row${isFolded ? ' act-more' : ''}${a.kind ? ' act-' + a.kind : ''}" for="d-act-${d.key}-${a.key}">
             <input type="checkbox" class="act-chk" id="d-act-${d.key}-${a.key}"
                    data-page="${d.key}" data-action="${a.key}" ${eff[a.key] ? 'checked' : ''}>
             <span>
               <span class="block font-bold text-slate-800 text-[13px] leading-tight">${esc(a.label)}</span>
               <span class="block text-[11px] text-slate-500">${esc(a.desc)}</span>
             </span>
-          </label>`).join('');
+          </label>`;
+    }
+    function cardShellHtml(d, eff, acts, folded) {
       const hiddenCount = folded.filter(Boolean).length;
       const toggle = hiddenCount
         ? `<button type="button" class="acts-toggle" data-toggle-acts="${d.key}">Show ${hiddenCount} more…</button>`
@@ -635,6 +682,13 @@
   .act-row { display:flex; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px dashed #f1f5f9; cursor:pointer; }
   .act-row:last-child { border-bottom:none; }
   .act-row.act-more { display:none; }
+  .act-block { border:1px solid #e2e8f0; border-radius:12px; padding:4px 12px 6px; margin:10px 0; }
+  .act-sec { font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:#0f172a; padding:8px 0 4px; }
+  .act-kind { font-size:9px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; color:#64748b; padding:8px 0 2px; }
+  .act-kind-approve { color:#b45309; }
+  .act-row.act-approve .act-chk { accent-color:#d97706; }
+  .act-block .act-row:last-child { border-bottom:none; }
+  .act-block:has(.act-open .act-chk:not(:checked)) > :not(.act-sec):not(.act-open) { opacity:.4; }
   .page-card-acts.acts-expanded .act-row.act-more { display:flex; }
   .acts-toggle { display:block; width:100%; text-align:center; padding:7px 0; margin:-2px 0 2px;
     font-size:10px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;

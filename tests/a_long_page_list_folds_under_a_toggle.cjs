@@ -143,7 +143,12 @@ async function clickToggle(page, key) {
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
-  console.log('\nshared_module_access.js: Nursery Maintenance (7 actions) folds, a short page does not');
+  /* Nursery Maintenance is no longer one long list to fold: it is drawn in
+     FOUR SECTIONS (tests/maintenance_access_has_four_sections.cjs), and a
+     sectioned card folds nothing -- a heading over a hidden list reads as a
+     section with nothing in it. The fold itself is still held below, by the
+     Customer Order Documentation card. */
+  console.log('\nshared_module_access.js: Nursery Maintenance is SECTIONED, so nothing folds; a short page has no toggle');
   {
     const page = await browser.newPage({ viewport: { width: 1200, height: 1200 } });
     page.on('pageerror', e => console.log('  [page error] ' + e.message));
@@ -155,18 +160,11 @@ async function clickToggle(page, key) {
     await page.locator('.user-row:has-text("Target One") [data-action="edit"]').click();
     await page.waitForTimeout(150);
 
-    checkTrue('the maintenance card offers a toggle', await page.locator('[data-toggle-acts="maintenance"]').count());
-    check('exactly four rows (7 - 3) are folded', await page.locator('#d-acts-maintenance .act-row.act-more').count(), 4);
-    checkTrue('the approve row, 4th in the list, is one of the folded ones',
-      await page.locator('#d-act-maintenance-approve').evaluate(el => el.closest('.act-row').classList.contains('act-more')));
-    checkTrue('the toggle names how many it is hiding', (await page.locator('[data-toggle-acts="maintenance"]').textContent()).includes('4'));
-
+    check('the maintenance card offers no toggle', await page.locator('[data-toggle-acts="maintenance"]').count(), 0);
+    check('and folds no row', await page.locator('#d-acts-maintenance .act-row.act-more').count(), 0);
+    check('it is drawn in four sections', await page.locator('#d-acts-maintenance .act-block').count(), 4);
     checkTrue('a short page (seeds, one action) offers no toggle', await page.locator('[data-toggle-acts="seeds"]').count() === 0);
-
-    await clickToggle(page, 'maintenance');
-    checkTrue('expanding reveals the folded rows', await page.locator('#d-acts-maintenance').evaluate(el => el.classList.contains('acts-expanded')));
-    check('and removes the toggle', await page.locator('[data-toggle-acts="maintenance"]').count(), 0);
-    checkTrue('the approve checkbox is now visible and tickable', await page.locator('#d-act-maintenance-approve').isVisible());
+    checkTrue('the approve checkbox is visible and tickable', await page.locator('#d-act-maintenance-approve').isVisible());
 
     await page.evaluate(() => {
       const el = document.getElementById('d-act-maintenance-approve');
@@ -176,12 +174,12 @@ async function clickToggle(page, key) {
     await page.evaluate(() => document.getElementById('d-save').click());
     await page.waitForTimeout(300);
     const saved = await page.evaluate(() => window.__ROWS.find(r => r.id === 'u-target').permissions);
-    checkTrue('a tick made after expanding is saved', saved.nursery_ops_actions && saved.nursery_ops_actions.maintenance && saved.nursery_ops_actions.maintenance.approve);
+    checkTrue('a tick made is saved', saved.nursery_ops_actions && saved.nursery_ops_actions.maintenance && saved.nursery_ops_actions.maintenance.approve);
 
     await page.close();
   }
 
-  console.log('\nshared_module_access.js: a row already ticked beyond the fold still saves what it was ticked to');
+  console.log('\nshared_module_access.js: a row already ticked saves what it was ticked to');
   {
     const page = await browser.newPage({ viewport: { width: 1200, height: 1200 } });
     page.on('pageerror', e => console.log('  [page error] ' + e.message));
@@ -197,9 +195,7 @@ async function clickToggle(page, key) {
     await page.locator('.user-row:has-text("Target Two") [data-action="edit"]').click();
     await page.waitForTimeout(150);
 
-    checkTrue('approve, already ticked, is STILL folded by position',
-      await page.locator('#d-act-maintenance-approve').evaluate(el => el.closest('.act-row').classList.contains('act-more')));
-    check('but it IS checked underneath the fold',
+    check('approve, already ticked, is checked',
       await page.locator('#d-act-maintenance-approve').evaluate(el => el.checked), true);
 
     // Save without ever expanding the card -- the hidden, already-true
@@ -207,7 +203,7 @@ async function clickToggle(page, key) {
     await page.evaluate(() => document.getElementById('d-save').click());
     await page.waitForTimeout(300);
     const saved = await page.evaluate(() => window.__ROWS.find(r => r.id === 'u-target2').permissions);
-    checkTrue('a folded tick survives a save nobody expanded the card for',
+    checkTrue('a tick survives a save nobody touched it in',
       saved.nursery_ops_actions.maintenance.approve);
 
     await page.close();

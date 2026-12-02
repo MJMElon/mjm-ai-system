@@ -6958,6 +6958,50 @@ no DELETE is ever sent. **`nelos_user_setting.html` now carries the three
 no-cache metas**, for the reason every settings page that is being changed
 needs them.
 
+### Nursery Maintenance access is FOUR SECTIONS, and Edit is apart from Approve
+
+The office: *"divide into ... Work Record, Work Schedule, Worker Activity &
+Setting ... separate the approval and edit part"*, then *"split publish, one
+check per section, delete just go with edit"*. On User Access the
+maintenance card is four blocks, each with an **Open** tick, then **Edit**,
+then **Approve, lock & verify** (`section` and `kind` on every action in
+`nursery_ops_user_access.html`; `pageCardHtml` in
+`shared/shared_module_access.js` draws the blocks for any page whose actions
+carry a `section`, and greys a block whose Open is off).
+
+- **Work Record**: open_record; edit add_record, edit_submission, merge_record;
+  approve check_record, approve.
+- **Work Schedule**: open_schedule; edit tick_schedule (save a DRAFT);
+  approve publish_schedule (send to the phones). Without Publish, Save & Sync
+  reads **Save draft** and `syncCurrentWork` never calls `saveSchedule`.
+- **Worker Activity**: open_activity; edit worker_record, tp_crew,
+  seed_planting, cull_edit, custom_rows; approve check_activity, lock_do,
+  verify, unverify.
+- **Setting** (admin-only): setting; edit set_plots, set_chemicals,
+  set_job_scope, set_add_job, set_tp_date, set_crew; approve set_cull_rule.
+- **Delete is part of edit**: there is no delete tick.
+
+**`MAINT_ACT_RULE` in `plot_maintenance_script.js` is the page copy of that
+list** (`sec`, `fb`, `admin`), and `mayDo(key)` reads it: page closed refuses
+all, a closed section refuses its ticks, an absent key follows its
+`fallbackTo` CHAIN, and no saved row is the module level (admin for an
+`adminOnly` one). `effectiveActions` follows the same chain, so a row saved
+before the split answers exactly as the old seven keys did.
+`tests/maintenance_access_has_four_sections.cjs` compares the two lists key
+for key and the two readers over saved rows. Change one, change the other.
+
+**THE GATE IS AT THE WRITE, AND THE PAINT COMES OFF THE SAME TABLE.**
+`FN_NEED` maps every writer function to its tick; `guardEveryWriter` wraps
+each so a press, a key or a console call is refused with the tick named
+(`needDo`), and `applyNopsAdminUI` greys every `[onclick^="fn("]` the person
+may not use. A closed section's tab is hidden and `switchTab` refuses it
+(`TAB_NEED`). A new writer belongs in `FN_NEED`.
+
+**Three of the old ticks were read by NOTHING before this** -- Add & edit,
+Tick the schedule and Worker Record were saved, shown as set, and obeyed by
+no screen. They are obeyed now, so a person the office had unticked on one
+of them is stopped for the first time. Nothing to run in the database.
+
 ### The fourth time: Open Setting was written, shown as set, and read by nothing
 
 A normal-level user was granted **Open Setting (piece rates, plots,

@@ -674,15 +674,7 @@ let isNopsAdmin = false;
    Unreadable permissions fall back to `isNopsAdmin`, which is false when
    the access load failed — the same safe default the tab has always had.
    Failing OPEN here would hand the piece rates to everybody. */
-function maySetting() {
-  try {
-    const p = (typeof MJMAccess !== 'undefined' && MJMAccess.permissions
-               && MJMAccess.permissions()) || null;
-    const acts = p && p.nursery_ops_actions && p.nursery_ops_actions.maintenance;
-    if (acts) return !!acts.view && !!acts.setting;
-  } catch (_) { /* fall through to the module level */ }
-  return isNopsAdmin;
-}
+function maySetting() { return mayDo('setting'); }
 /* Plots added by the user via a schedule's "Add Row" (or Setting).
    Persisted in nops_maint_custom_plots and merged into NURSERY_PLOTS on load,
    so every existing renderer picks them up with no other changes. */
@@ -1542,23 +1534,101 @@ function wrAllows(job) {
    until somebody saves the row again. It is declared on the action in
    nursery_ops_user_access.html as well, and the test holds the two
    together. */
-function mayMaintAct(key, fallbackKey) {
+/* ── WHO MAY DO WHAT on this page ─────────────────────────────────────────
+   The Module Assess Control screen (nursery_ops_user_access.html) lays the
+   page out in FOUR SECTIONS, each with an Open tick, then its EDIT ticks,
+   then its APPROVE ticks. This table is that list, read the same way the
+   screen reads it (effectiveActions in shared_module_access.js), and
+   tests/maintenance_access_has_four_sections.cjs holds the two together.
+
+   - `fb`  the tick read while a saved row has no answer for this one: the
+           tick that governed the button before it was split out. FOLLOWED,
+           so a fallback that is itself split out still reaches an answer.
+   - `admin` with no saved row at all, only a module admin has it (the
+           Setting ticks), which is `adminOnly` on the screen.
+   - `sec` the section's own Open tick. A closed section closes every tick
+           in it, which the screen draws by greying them.
+
+   No saved row at all is nobody having been asked, so the module level
+   decides, exactly as before any of these ticks existed. */
+const MAINT_ACT_RULE = {
+  open_record:      { fb: 'view' },
+  add_record:       { sec: 'open_record' },
+  edit_submission:  { sec: 'open_record',   fb: 'add_record' },
+  merge_record:     { sec: 'open_record',   fb: 'approve' },
+  check_record:     { sec: 'open_record',   fb: 'view' },
+  approve:          { sec: 'open_record',   fb: 'view' },
+  open_schedule:    { fb: 'view' },
+  tick_schedule:    { sec: 'open_schedule' },
+  publish_schedule: { sec: 'open_schedule', fb: 'tick_schedule' },
+  open_activity:    { fb: 'view' },
+  worker_record:    { sec: 'open_activity' },
+  tp_crew:          { sec: 'open_activity', fb: 'worker_record' },
+  seed_planting:    { sec: 'open_activity', fb: 'worker_record' },
+  cull_edit:        { sec: 'open_activity', fb: 'worker_record' },
+  custom_rows:      { sec: 'open_activity', fb: 'worker_record' },
+  check_activity:   { sec: 'open_activity', fb: 'view' },
+  lock_do:          { sec: 'open_activity', fb: 'worker_record' },
+  verify:           { sec: 'open_activity', fb: 'worker_record' },
+  unverify:         { sec: 'open_activity', fb: 'worker_record' },
+  setting:          { admin: true },
+  set_plots:        { sec: 'setting', admin: true, fb: 'setting' },
+  set_chemicals:    { sec: 'setting', admin: true, fb: 'setting' },
+  set_job_scope:    { sec: 'setting', admin: true, fb: 'setting' },
+  set_add_job:      { sec: 'setting', admin: true, fb: 'setting' },
+  set_tp_date:      { sec: 'setting', admin: true, fb: 'setting' },
+  set_crew:         { sec: 'setting', admin: true, fb: 'setting' },
+  set_cull_rule:    { sec: 'setting', admin: true, fb: 'setting' }
+};
+/* What a refusal names, so it points at the tick to ask for. */
+const MAINT_ACT_LABEL = {
+  open_record: 'Open Work Record', add_record: 'Add, edit & delete work records',
+  edit_submission: 'Edit & delete sent-back submissions', merge_record: 'Drag & merge a record onto its round',
+  check_record: 'Check & uncheck a record', approve: 'Approve a sent-back submission',
+  open_schedule: 'Open Work Schedule', tick_schedule: 'Tick & save the schedule (draft)',
+  publish_schedule: 'Publish the schedule', open_activity: 'Open Worker Activity',
+  worker_record: 'Tick workers on a sheet', tp_crew: 'Edit a transplanting crew',
+  seed_planting: 'Seed Planting & Hyplug', cull_edit: 'Culling Monitoring: add & remove plots',
+  custom_rows: 'Rows of an added job', check_activity: 'Check & uncheck a row',
+  lock_do: 'Lock a DO’s loading gang', verify: 'Verify & lock a sheet', unverify: 'Unlock a verified sheet',
+  setting: 'Open Setting', set_plots: 'Plot capacity', set_chemicals: 'Chemical & fertiliser lists',
+  set_job_scope: 'Where each job is done', set_add_job: 'Add & remove a job',
+  set_tp_date: 'Transplanting date', set_crew: 'Worker list for each job',
+  set_cull_rule: 'Culling Monitoring rule'
+};
+function _maintActs() {
   try {
     const p = (typeof MJMAccess !== 'undefined' && MJMAccess.permissions
                && MJMAccess.permissions()) || null;
     const acts = p && p.nursery_ops_actions && p.nursery_ops_actions.maintenance;
-    if (acts) {
-      const k = (fallbackKey && !(key in acts)) ? fallbackKey : key;
-      return !!acts.view && !!acts[k];
-    }
-  } catch (_) { /* fall through to the module level */ }
-  /* NO saved row is nobody having been asked, so the module level decides —
-     what governed this before the tick existed. Neither action is
-     `adminOnly`, so `effectiveActions` gives it to anybody the module is
-     open to at all, and this says the same thing rather than a second
-     version of it. */
-  return _nopsLevel() !== 'none';
+    return (acts && typeof acts === 'object' && !Array.isArray(acts)) ? acts : null;
+  } catch (_) { return null; }
 }
+function mayDo(key) {
+  const rule = MAINT_ACT_RULE[key];
+  if (!rule) return false;
+  const acts = _maintActs();
+  if (acts) {
+    if (!acts.view) return false;
+    if (rule.sec && !mayDo(rule.sec)) return false;
+    let k = key, n = 0;
+    while (!(k in acts) && MAINT_ACT_RULE[k] && MAINT_ACT_RULE[k].fb && n++ < 8) k = MAINT_ACT_RULE[k].fb;
+    return k === 'view' ? true : !!acts[k];
+  }
+  return rule.admin ? isNopsAdmin : (isNopsAdmin || _nopsLevel() !== 'none');
+}
+/* The gate. Asked at the WRITE, because a button drawn before somebody's
+   access changed is still sitting on the screen and a hidden button is a
+   paint, not a gate. It says which tick would open it. */
+function needDo(key) {
+  if (mayDo(key)) return true;
+  alert(`This is not open to you.\n\nAsk an admin to tick "${MAINT_ACT_LABEL[key] || key}" `
+      + 'for you on Module Assess Control.');
+  return false;
+}
+/* Kept for the callers that already ask it; the rule table carries the
+   fallbacks they used to pass. */
+function mayMaintAct(key) { return mayDo(key); }
 function _nopsLevel() {
   try {
     const p = (typeof MJMAccess !== 'undefined' && MJMAccess.permissions
@@ -2668,15 +2738,7 @@ function cullIncentiveRows(n, ym) {
 /* Add and Remove change who is paid, so they carry the tick that changes
    pay: an admin of this module, or Adjust Pay on the payroll Transplanting
    sheet (where they lived until this moved). Asked again at the write. */
-function _cullMayHand() {
-  if (isNopsAdmin) return true;
-  try {
-    const p = (MJMAccess.permissions && MJMAccess.permissions()) || {};
-    const set = p.npayroll_actions && p.npayroll_actions.transpl;
-    if (set) return !!set.adjust;
-    return MJMAccess.isAdminOf && MJMAccess.isAdminOf('npayroll');
-  } catch (_) { return false; }
-}
+function _cullMayHand() { return mayDo('cull_edit'); }
 
 function renderCullIncentivePayroll() {
   const tbl = document.getElementById('payroll-table');
@@ -8504,28 +8566,51 @@ function autoSyncRecords() {
    WHO MAY is maySetting(), not the module level: the office can tick
    "Open Setting" for somebody who is not an admin of this module, and
    that tick was being written and read by nothing. */
+/* Which tick opens which tab. The Setting tab has always had a button of its
+   own id; the other three are found by the panel they open. */
+const TAB_NEED = { record: 'open_record', schedule: 'open_schedule', payroll: 'open_activity', setting: 'setting' };
 function applyNopsAdminUI() {
-  const may = maySetting();
-  const btn = document.getElementById('tab-btn-setting');
-  if (btn) btn.style.display = may ? '' : 'none';
-  if (!may) {
-    // If a non-admin is sitting on Setting (restored tab, cached page), move
-    // them back to Work Record rather than leaving the panel on screen.
-    const panel = document.getElementById('tab-setting');
-    if (panel && panel.classList.contains('active')) {
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('#sm-nav .pn-tab').forEach(b => b.classList.remove('is-on'));
-      /* The landing tab, named rather than "the first .tab-btn" — the tabs
-         have been reordered twice now and that selector silently pointed at
-         a different one than the panel below it. Work Record is where the
-         page opens, which is what this has always said it was doing. */
-      const land = document.getElementById('tab-record');
-      if (land) land.classList.add('active');
-      const landBtn = navTabFor('record');
-      if (landBtn) landBtn.classList.add('is-on');
-      renderRecords();
-    }
+  canEditSchedule = mayDo('tick_schedule');
+  /* Every rule as a class on BODY, so a button carrying data-need="key"
+     is hidden in CSS alone wherever it is drawn. That is the paint; the
+     gate is needDo() at the write. */
+  Object.keys(MAINT_ACT_RULE).forEach(k => document.body.classList.toggle('cant-' + k, !mayDo(k)));
+  /* THE PAINT, off the same table as the gate. A control calling a function
+     this login may not use is greyed where it is drawn, wherever that is and
+     whenever it is drawn, by what it CALLS. It is greyed and not hidden,
+     because several of these buttons are also where a row says it is
+     checked or locked, and pressing one still answers with the tick to ask
+     for rather than doing nothing. */
+  let css = '';
+  if (typeof FN_NEED !== 'undefined') {
+    Object.keys(FN_NEED).forEach(fn => {
+      if (_fnAllowed(fn)) return;
+      css += `[onclick^="${fn}("],[onclick^="${fn} ("]{opacity:.45;cursor:not-allowed;filter:grayscale(1)}`
+           + `[onchange^="${fn}("],[oninput^="${fn}("]{pointer-events:none;opacity:.6;background:#f8fafc}`;
+    });
   }
+  let st = document.getElementById('maint-access-paint');
+  if (!st) { st = document.createElement('style'); st.id = 'maint-access-paint'; document.head.appendChild(st); }
+  st.textContent = css;
+  /* Save & Sync says what it will do: with no Publish tick it saves a draft. */
+  document.querySelectorAll('[data-we-save-label]').forEach(el => {
+    el.textContent = mayDo('publish_schedule') ? 'Save & Sync' : 'Save draft';
+  });
+  Object.keys(TAB_NEED).forEach(tab => {
+    const btn = tab === 'setting' ? document.getElementById('tab-btn-setting') : navTabFor(tab);
+    if (btn) btn.style.display = mayDo(TAB_NEED[tab]) ? '' : 'none';
+  });
+  /* Sitting on a tab that is no longer open (a restored tab, a cached
+     page): move to the first one that is, rather than leaving the panel up. */
+  const active = document.querySelector('.tab-panel.active');
+  const on = active ? active.id.replace(/^tab-/, '') : null;
+  if (on && TAB_NEED[on] && !mayDo(TAB_NEED[on])) {
+    const land = Object.keys(TAB_NEED).find(t => mayDo(TAB_NEED[t]));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('#sm-nav .pn-tab').forEach(b => b.classList.remove('is-on'));
+    if (land) switchTab(land, land === 'setting' ? document.getElementById('tab-btn-setting') : navTabFor(land));
+  }
+  try { renderSchedSummary(); } catch (_) {}
 }
 
 /* The side bar button that opens a panel. Named by the panel it opens, so
@@ -8660,10 +8745,9 @@ function switchTab(name, btn) {
   // admins and whoever the office has ticked "Open Setting" for. The tab
   // button is hidden for everyone else, but guard the switch too so a stale
   // button, a restored tab or a console call can't get in either.
-  if (name === 'setting' && !maySetting()) {
-    alert('Setting is not open to you.\n\nAsk an admin to tick "Open Setting" on '
-          + 'Module Assess Control, or to change the plot capacity, chemical or fertiliser '
-          + 'for you.');
+  if (TAB_NEED[name] && !mayDo(TAB_NEED[name])) {
+    alert('This part of the page is not open to you.\n\nAsk an admin to tick "'
+          + MAINT_ACT_LABEL[TAB_NEED[name]] + '" for you on Module Assess Control.');
     return;
   }
   document.querySelectorAll('#sm-nav .pn-tab').forEach(b=>b.classList.remove('is-on'));
@@ -14182,7 +14266,7 @@ function renderTfSetting() {
     : `<b class="tf-day-v" id="${id}-v">${v}</b>`;
   box.innerHTML =
     `<div class="tf-line">from ${num('tf-from-day', d.f)} th <span class="tf-to">to</span> ${num('tf-to-day', d.t)} th</div>`
-    + (own ? `<div class="tf-own">${esc(_tfMonthName(ym))} only: ${esc(_tfPd(own.from))} to ${esc(_tfPd(own.to))}${tfEditing || !maySetting() ? ''
+    + (own ? `<div class="tf-own">${esc(_tfMonthName(ym))} only: ${esc(_tfPd(own.from))} to ${esc(_tfPd(own.to))}${tfEditing || !mayDo('set_tp_date') ? ''
         : ` <button type="button" class="tf-x" title="${esc(_tfMonthName(ym))} goes back to every month" onclick="tfDropMonth('${esc(ym)}')">×</button>`}</div>` : '')
     + (tfEditing
       ? `<div class="lst-foot">
@@ -14190,10 +14274,10 @@ function renderTfSetting() {
            <button class="btn btn-primary" id="tf-save-btn" onclick="tfAsk()">Save</button>
          </div>`
       : '');
-  if (corner) corner.innerHTML = tfEditing || !maySetting() || !ym ? ''
+  if (corner) corner.innerHTML = tfEditing || !mayDo('set_tp_date') || !ym ? ''
     : `<button class="btn btn-sm cm-set-open" onclick="tfEdit()">&#9998; Edit</button>`;
 }
-function tfEdit() { if (!maySetting()) return; tfEditing = true; renderTfSetting(); }
+function tfEdit() { if (!mayDo('set_tp_date')) return; tfEditing = true; renderTfSetting(); }
 function tfCancel() { tfEditing = false; renderTfSetting(); }
 
 /* EVERY SAVE ASKS: every month (the two days become the rule), or only the
@@ -14323,7 +14407,7 @@ function renderJobScopeSetting() {
          </div>`
       : '');
   if (corner) {
-    corner.innerHTML = editing || !maySetting() ? ''
+    corner.innerHTML = editing || !(mayDo('set_job_scope') || mayDo('set_add_job')) ? ''
       : `<button class="btn btn-sm cm-set-open" onclick="jsEdit()">&#9998; Edit</button>`;
   }
 }
@@ -14903,7 +14987,7 @@ function renderJobCrewSetting() {
          </div>`
       : '');
   if (corner) {
-    corner.innerHTML = editing || !maySetting() ? ''
+    corner.innerHTML = editing || !mayDo('set_crew') ? ''
       : `<button class="btn btn-sm cm-set-open" onclick="jcEdit()">&#9998; Edit</button>`;
   }
   /* The rule, the register and the stored groups arrive in no fixed order,
@@ -14934,6 +15018,9 @@ function jcEdit() {
 function _jcOpenCullDraft() {
   const CI = window.MJMCullIncentive;
   if (cmDraft || !CI || !CI.ruleSource || CI.ruleSource() !== 'office') return false;
+  /* The names on that row ARE the culling rule, so Worker List for Each Job
+     opens them only for somebody who may change the rule. */
+  if (!mayDo('set_cull_rule')) return false;
   _cmOpenDraft(true);
   renderCullMonitoringSetting();
   return true;
@@ -15048,7 +15135,7 @@ let _cullFollowed = false;
 async function _cullFollowGroups() {
   const CI = window.MJMCullIncentive;
   if (_cullFollowed || cmDraft || jobCrewDraft || !cullGroups.length) return;
-  if (!CI || !CI.ruleSource || CI.ruleSource() !== 'office' || !maySetting()) return;
+  if (!CI || !CI.ruleSource || CI.ruleSource() !== 'office' || !mayDo('set_cull_rule')) return;
   if (!Array.isArray(_registerRows) || !_registerRows.length || !window.MJMJobCrew) return;
   _cullFollowed = true;
   _cmOpenDraft(true);
@@ -15224,7 +15311,7 @@ let _cmRuleAsked = '';
 function _cmCornerHtml() {
   const CI = window.MJMCullIncentive;
   const src = CI && CI.ruleSource ? CI.ruleSource() : 'built-in';
-  if (cmDraft || src !== 'office') return '';
+  if (cmDraft || src !== 'office' || !mayDo('set_cull_rule')) return '';
   return `<button class="btn btn-sm cm-set-open" onclick="cmEdit()">&#9998; Edit</button>`;
 }
 
@@ -16999,7 +17086,12 @@ function syncCurrentWork() {
   if (!_we) return;
   const n = _we.n, m = getMonth();
   persistState(n, m);
-  try { saveSchedule(n, true); } catch (e) { console.warn('[maint] publish failed:', e); }
+  /* PUBLISH IS ITS OWN TICK. Somebody who may tick the schedule and not
+     publish it saves a DRAFT: nops_maint_state carries it, the phones go
+     on reading nops_maint_published, and whoever holds Publish sends it. */
+  if (mayDo('publish_schedule')) {
+    try { saveSchedule(n, true); } catch (e) { console.warn('[maint] publish failed:', e); }
+  }
   renderSchedSummary();
 }
 
@@ -18023,3 +18115,69 @@ async function toggleCustomJobCheck(jobKey, rowKey) {
   renderPayroll();
   if (!(await _cjPersist(row))) { row.checked_at = was.at; row.checked_by = was.by; row.qty = was.qty; renderPayroll(); }
 }
+
+
+/* ════════════════════════════════════════════════════════════════════
+   EVERY BUTTON ASKS ITS OWN TICK, AT THE WRITE.
+
+   The function an onclick calls, and the tick (MAINT_ACT_RULE) it needs.
+   ONE table for the gate and the paint: the gate below wraps each of
+   these so a call from a stale button, a keyboard or a console is refused
+   with the tick named, and _recIconBtn / data-need hide the buttons. A
+   list of ticks means ANY of them opens it. Functions the schedule editor
+   writes through are gated by canEditSchedule (tick_schedule) instead,
+   and publishing by publish_schedule inside syncCurrentWork.
+
+   QUIET ones are drag gestures: refusing those with an alert fires on
+   the first pixel of a drag, so they simply do nothing. */
+const FN_NEED = {
+  openRecModal: 'add_record', editRec: 'add_record', saveRec: 'add_record', deleteRec: 'add_record',
+  useLinkedQty: 'add_record', syncRecordsFromSchedule: 'add_record', togRec: 'add_record',
+  editSubmission: 'edit_submission', saveRejSubmission: 'edit_submission',
+  deleteSubmission: 'edit_submission', deleteSelectedSubmissions: 'edit_submission',
+  recPinRecord: 'merge_record', recDrop: 'merge_record', openRecMerge: 'merge_record',
+  recMergeApply: 'merge_record', recUnpinRecord: 'merge_record',
+  toggleChecked: 'check_record', approveSubmission: 'approve',
+  saveAllSchedules: 'publish_schedule',
+  togglePayrollTick: 'worker_record', toggleDoWorkerTick: 'worker_record',
+  lockDoWorkers: 'lock_do', tpEditStart: 'tp_crew', tpEditSave: 'tp_crew',
+  toggleTransplantChecked: 'check_activity', toggleSeedPlantingCheck: 'check_activity',
+  toggleCullChecked: 'check_activity', toggleCustomJobCheck: 'check_activity',
+  setSeedPlantingJobOff: 'seed_planting', setSeedPlantingQty: 'seed_planting',
+  addSeedPlantingBatch: 'seed_planting', removeSeedPlantingBatch: 'seed_planting',
+  addSeedPlantingWorker: 'seed_planting', removeSeedPlantingWorker: 'seed_planting',
+  cullRemovePlot: 'cull_edit', openCullAdd: 'cull_edit', saveCullAdd: 'cull_edit', cullDeleteOverride: 'cull_edit',
+  setCustomJobWorker: 'custom_rows', setCustomJobField: 'custom_rows',
+  addCustomJobRow: 'custom_rows', removeCustomJobRow: 'custom_rows',
+  verifyWorkRec: 'verify', unverifyWorkRec: 'unverify',
+  startCapEdit: 'set_plots', saveCapEdit: 'set_plots',
+  startChemEdit: 'set_chemicals', saveChemEdit: 'set_chemicals', addChemRow: 'set_chemicals',
+  startFertEdit: 'set_chemicals', saveFertEdit: 'set_chemicals', addFertRow: 'set_chemicals',
+  jsEdit: ['set_job_scope', 'set_add_job'], jsSave: ['set_job_scope', 'set_add_job'],
+  jsDragStart: 'set_job_scope', jsDrop: 'set_job_scope',
+  jsOpenAddJob: 'set_add_job', jsAddJob: 'set_add_job', jsRemoveJob: 'set_add_job',
+  tfEdit: 'set_tp_date', tfAsk: 'set_tp_date', tfSave: 'set_tp_date', tfDropMonth: 'set_tp_date',
+  jcEdit: 'set_crew', jcSave: 'set_crew', jcDrop: 'set_crew', jcRemove: 'set_crew',
+  jcCullDrop: 'set_cull_rule', jcCullRemove: 'set_cull_rule', cmEdit: 'set_cull_rule', cmSave: 'set_cull_rule'
+};
+const FN_NEED_QUIET = new Set(['jsDragStart', 'jsDrop', 'jcDrop', 'jcCullDrop', 'recDrop']);
+function _fnAllowed(name) {
+  const need = FN_NEED[name];
+  return need == null || [].concat(need).some(k => mayDo(k));
+}
+(function guardEveryWriter() {
+  Object.keys(FN_NEED).forEach(name => {
+    const fn = window[name];
+    if (typeof fn !== 'function' || fn.__guarded) return;
+    const g = function () {
+      if (!_fnAllowed(name)) {
+        if (!FN_NEED_QUIET.has(name)) needDo([].concat(FN_NEED[name])[0]);
+        else if (arguments[0] && arguments[0].preventDefault) arguments[0].preventDefault();
+        return;
+      }
+      return fn.apply(this, arguments);
+    };
+    g.__guarded = true;
+    window[name] = g;
+  });
+})();

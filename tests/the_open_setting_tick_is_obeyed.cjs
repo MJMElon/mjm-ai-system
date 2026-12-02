@@ -52,6 +52,17 @@ const SHARED = read('shared', 'shared_module_access.js');
    named failure and every case below then answers the way that version
    answered: the module level, and nothing else. */
 let _noMaySetting = false;
+/* maySetting is mayDo('setting') now, so the rule table it reads comes
+   with it: MAINT_ACT_RULE through _nopsLevel, the same block the page runs. */
+function accessBlock(at) {
+  const end = SCRIPT.indexOf('\n}', at);
+  const own = SCRIPT.slice(at, end + 2);
+  const a = SCRIPT.indexOf('const MAINT_ACT_RULE');
+  const b = SCRIPT.indexOf('function _nopsLevel()');
+  if (a < 0 || b < 0) return own;
+  const bEnd = SCRIPT.indexOf('\n}', b);
+  return SCRIPT.slice(a, bEnd + 2) + '\n' + own.split('\n')[0];
+}
 function liftMaySetting(perms, admin) {
   const at = SCRIPT.indexOf('function maySetting()');
   if (at < 0) {
@@ -62,13 +73,12 @@ function liftMaySetting(perms, admin) {
     }
     return admin;                       // what the Setting tab used to ask
   }
-  const end = SCRIPT.indexOf('\n}', at);
   const ctx = {
     isNopsAdmin: admin,
     MJMAccess: { permissions: () => perms },
   };
   vm.createContext(ctx);
-  vm.runInContext(SCRIPT.slice(at, end + 2) + '; _r = maySetting();', ctx);
+  vm.runInContext(accessBlock(at) + '; _r = maySetting();', ctx);
   return ctx._r;
 }
 
@@ -163,9 +173,8 @@ console.log('\n-- 3. Unreadable permissions do not open the piece rates --');
      for this one, which is the money side of the module. The old tab had
      the same safe default and it is deliberately kept. */
   const at = SCRIPT.indexOf('function maySetting()');
-  const end = SCRIPT.indexOf('\n}', at);
   const body = at < 0 ? 'function maySetting() { return isNopsAdmin; }'
-                      : SCRIPT.slice(at, end + 2);
+                      : accessBlock(at);
   const run = (admin, access) => {
     const ctx = { isNopsAdmin: admin, MJMAccess: access };
     vm.createContext(ctx);
@@ -187,15 +196,18 @@ console.log('\n-- 4. Nothing else moved --');
   const body = strip(SCRIPT);
   is('a locked DO still asks the module level',
      /_doLocked\(d\)\s*\{[^}]*isNopsAdmin/.test(body), true);
-  is('and so does handing out culling incentive',
-     /_cullMayHand\(\)\s*\{\s*if \(isNopsAdmin\)/.test(body), true);
+  /* Culling Monitoring add and remove are their OWN tick now
+     (cull_edit, Worker Activity), not the module level and not Setting. */
+  is('culling add and remove ask their own tick, not Setting',
+     /_cullMayHand\(\)\s*\{\s*return mayDo\('cull_edit'\)/.test(body), true);
 
   /* The four doors into Setting all ask the one function. A guard left on
      the module level is a tab somebody can open and a save that refuses. */
   const gates = (body.match(/maySetting\(\)/g) || []).length;
   is('all four Setting gates ask it', gates >= 4, true);
   is('the tab button is one of them', /tab-btn-setting[\s\S]{0,120}may/.test(body), true);
-  is('switching to it is another', /name === 'setting' && !maySetting\(\)/.test(body), true);
+  is('switching to it is another',
+     /setting:\s*'setting'/.test(body) && /TAB_NEED\[name\] && !mayDo\(TAB_NEED\[name\]\)/.test(body), true);
   is('saving the piece rates is the third',
      /savePieceRates[\s\S]{0,200}maySetting\(\)/.test(body), true);
   is('and unlocking them the fourth',
@@ -224,7 +236,9 @@ console.log('\n-- 5. The tick the screen offers is the key the page reads --');
   is('and declares it admin-only, which is what "no saved row" falls back to',
      /key:'setting'[\s\S]{0,300}adminOnly:true/.test(SCREEN), true);
   is('the page reads that exact key',
-     /nursery_ops_actions && [\s\S]{0,60}\.maintenance[\s\S]{0,120}acts\.setting/.test(SCRIPT), true);
+     /function maySetting\(\)\s*\{\s*return mayDo\('setting'\)/.test(SCRIPT)
+     && /nursery_ops_actions && [\s\S]{0,60}\.maintenance/.test(SCRIPT)
+     && /\bsetting:\s*\{\s*admin:\s*true\s*\}/.test(SCRIPT), true);
 }
 
 console.log('\n' + (failed ? 'FAILURES: ' + failed : 'all good'));

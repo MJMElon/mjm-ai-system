@@ -325,7 +325,8 @@ console.log('\n── 8. Three readers of one answer, and they must agree ──
      asserted instead -- a copy that loses it draws the other answer. */
   const shared = read('shared/shared_module_access.js');
   checkTrue('and the module\u2019s own screen carries the same fallback',
-            /a\.fallbackTo && !\(a\.key in saved\)/.test(shared));
+            /a\.fallbackTo && !\(a\.key in saved\)/.test(shared)
+            || /!\(k in saved\) && byKey\[k\] && byKey\[k\]\.fallbackTo/.test(shared));
   checkTrue('as does the Team page',
             /a\.fallbackTo && !\(a\.key in saved\)/.test(page));
   /* Both screens have to OFFER the tick, or one of them cannot set what the

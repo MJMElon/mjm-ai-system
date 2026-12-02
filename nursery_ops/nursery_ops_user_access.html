@@ -18,7 +18,7 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_module_access.js?v=4"></script>
+<script src="../shared/shared_module_access.js?v=5"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -43,57 +43,88 @@ MJMModuleAccess.init({
       actions:[
         { key:'manage', label:'Edit plot life records', desc:'Change the stages and dates recorded against a plot' }
       ]},
+    /* FOUR SECTIONS, and inside each the EDIT ticks apart from the APPROVE
+       ticks, so a person can be trusted to key work without being trusted
+       to sign it, or the other way round. The office laid it out:
+       Work Record, Work Schedule, Worker Activity, Setting.
+
+       Every key here is read by MAINT_ACT_RULE in plot_maintenance_script.js
+       and a test holds the two lists together, because a tick saved and not
+       obeyed is the fault this system keeps finding (the first three ticks
+       below were read by NOTHING until this split).
+
+       `fallbackTo` is the answer a person already had: a row saved before a
+       key existed carries no opinion on it, and reading an absent key as OFF
+       would take a button away nobody took. The new key reads the tick that
+       governed that button before, until the row is saved again. Delete is
+       part of edit, the office's own choice. */
     { key:'maintenance', label:'Nursery Maintenance Schedule & Work Record', desc:'Work records, spraying schedule, dosage and the worker record',
       actions:[
-        { key:'add_record',   label:'Add & edit work records', desc:'Key in a maintenance job, or change one already keyed' },
-        { key:'tick_schedule',label:'Tick and save the schedule', desc:'Set which plots are treated in each week of the month' },
-        { key:'worker_record',label:'Tick the Worker Record', desc:'Mark which worker did which job, feeding the salary claim' },
-        /* THE STANDARD APPROVE TICK. A phone record the Field Conductor
-           rejected can be overridden by the office and accepted anyway —
-           approveSubmission() in plot_maintenance_script.js — and that had
-           NO gate at all: anybody who could open this page could already
-           press it. `fallbackTo:'view'` is what keeps that true for
-           everybody already configured here: a row saved before this key
-           existed has no opinion on 'approve', and reading an absent key
-           as OFF would take the button away from people who have always
-           had it. Once somebody explicitly saves this tick either way,
-           their own answer is what is read — mayMaintAct('approve','view')
-           in plot_maintenance_script.js is the same fallback, by name. */
-        { key:'approve',      label:'Approve a submitted work record',
+        /* ── WORK RECORD ── */
+        { key:'open_record',   section:'Work Record', kind:'open', label:'Open Work Record',
+          desc:'See the maintenance, night watchman and watering records and the performance chart', fallbackTo:'view' },
+        { key:'add_record',    section:'Work Record', kind:'edit', label:'Add, edit & delete work records',
+          desc:'Key a job, change its date, batch or quantity, use the linked amount, delete a row, sync from the schedule' },
+        { key:'edit_submission', section:'Work Record', kind:'edit', label:'Edit & delete sent-back submissions',
+          desc:'Correct or delete a Worker Portal submission the Field Conductor sent back', fallbackTo:'add_record' },
+        { key:'merge_record',  section:'Work Record', kind:'edit', label:'Drag & merge a record onto its round',
+          desc:'File a record that matches no scheduled round onto the round it belongs to', fallbackTo:'approve' },
+        { key:'check_record',  section:'Work Record', kind:'approve', label:'Check & uncheck a record',
+          desc:'Agree a row; its quantity stops moving and it goes to the salary claim', fallbackTo:'view' },
+        { key:'approve',       section:'Work Record', kind:'approve', label:'Approve a sent-back submission',
           desc:'Accept a Worker Portal submission the Field Conductor sent back, overriding the rejection',
           fallbackTo:'view' },
-        /* VERIFY AND UNLOCK ARE TWO TICKS, the same split the payroll
-           module's own strip has: being trusted to say a sheet is right is
-           not the same as being trusted to unsay it.
-
-           `fallbackTo` is what keeps the day this shipped from taking the
-           button away. A row the office saved before these keys existed
-           carries neither, and effectiveActions reads an absent key as OFF
-           — so every configured person would have lost a button they never
-           had taken from them. What they ANSWERED is the Worker Record
-           tick: until this existed, whoever could tick the sheet could
-           change anything on it. That is what is read until the row is
-           saved again. plot_maintenance_script.js declares the same
-           fallback in mayMaintAct(), and a test holds the two together. */
-        { key:'verify',       label:'Verify & lock a Worker Record sheet',
+        /* ── WORK SCHEDULE ── */
+        { key:'open_schedule', section:'Work Schedule', kind:'open', label:'Open Work Schedule',
+          desc:'See the month at a glance and every plot ticked', fallbackTo:'view' },
+        { key:'tick_schedule', section:'Work Schedule', kind:'edit', label:'Tick & save the schedule (draft)',
+          desc:'Tick plots, add weeks, rounds and chemicals. Saved as a draft the phones do not see yet' },
+        { key:'publish_schedule', section:'Work Schedule', kind:'approve', label:'Publish the schedule',
+          desc:'Send the schedule to the Worker Portal and the FC Portal', fallbackTo:'tick_schedule' },
+        /* ── WORKER ACTIVITY ── */
+        { key:'open_activity', section:'Worker Activity', kind:'open', label:'Open Worker Activity',
+          desc:'See every job sheet and download it', fallbackTo:'view' },
+        { key:'worker_record', section:'Worker Activity', kind:'edit', label:'Tick workers on a sheet',
+          desc:'Mark which worker did which job, Loading Seedlings included' },
+        { key:'tp_crew',       section:'Worker Activity', kind:'edit', label:'Edit a transplanting crew',
+          desc:'Correct the Field Conductor’s ticks and figures on Transplanting', fallbackTo:'worker_record' },
+        { key:'seed_planting', section:'Worker Activity', kind:'edit', label:'Seed Planting & Hyplug',
+          desc:'Add and remove workers and batches, key each worker’s figure', fallbackTo:'worker_record' },
+        { key:'cull_edit',     section:'Worker Activity', kind:'edit', label:'Culling Monitoring: add & remove plots',
+          desc:'Add a record by hand, take a plot off, put one back', fallbackTo:'worker_record' },
+        { key:'custom_rows',   section:'Worker Activity', kind:'edit', label:'Rows of an added job',
+          desc:'Key the rows of a job added on Setting', fallbackTo:'worker_record' },
+        { key:'check_activity', section:'Worker Activity', kind:'approve', label:'Check & uncheck a row',
+          desc:'Transplanting, Seed Planting, Culling Monitoring and added jobs. A checked row goes to the salary claim',
+          fallbackTo:'view' },
+        { key:'lock_do',       section:'Worker Activity', kind:'approve', label:'Lock a DO’s loading gang',
+          desc:'The lock on Loading Seedlings, after which the gang cannot be changed', fallbackTo:'worker_record' },
+        { key:'verify',        section:'Worker Activity', kind:'approve', label:'Verify & lock a sheet',
           desc:'Sign off one job for one nursery and month, so its ticks and figures stop being editable',
           fallbackTo:'worker_record' },
-        { key:'unverify',     label:'Unlock a verified Worker Record sheet',
+        { key:'unverify',      section:'Worker Activity', kind:'approve', label:'Unlock a verified sheet',
           desc:'Take one sheet’s signature back so it can be corrected',
           fallbackTo:'worker_record' },
-        /* THE LABEL IS WHAT THE TAB ACTUALLY HOLDS, and it took a wrong one
-           to learn that. It read "Open Setting (piece rates, plots,
-           workers)", which was true when it was written and has not been for
-           a while: the PIECE RATES moved to Payroll → Settings → Piece Rate,
-           on their own permission, and the WORKERS come off the payroll
-           register through the Worker System board. The Setting tab is plot
-           capacity, the chemical list and the fertiliser list, and nothing
-           else. The office ticked this expecting rates, opened the tab and
-           said so — a label naming two screens it does not open sends
-           somebody looking for a fault that is not there. */
-        { key:'setting',      label:'Open Setting (plot capacity, chemicals, fertilisers)',
-          desc:'Change what a plot holds and the chemical and fertiliser lists. Piece rates are in Payroll → Settings',
-          adminOnly:true, highlight:true, chip:'Maintenance Setting' }
+        /* ── SETTING ── The Setting tab is plot capacity, the chemical and
+           fertiliser lists, the culling rule and the job set-up. Piece
+           rates are in Payroll → Settings, on their own permission. */
+        { key:'setting',       section:'Setting', kind:'open', label:'Open Setting',
+          desc:'See the Setting tab. Piece rates are in Payroll → Settings',
+          adminOnly:true, highlight:true, chip:'Maintenance Setting' },
+        { key:'set_plots',     section:'Setting', kind:'edit', label:'Plot capacity',
+          desc:'Change what each plot holds', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_chemicals', section:'Setting', kind:'edit', label:'Chemical & fertiliser lists',
+          desc:'Add, change and remove chemicals and fertilisers, dosage included', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_job_scope', section:'Setting', kind:'edit', label:'Where each job is done',
+          desc:'Drag a job between Pre Nursery, Main Nursery and Both', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_add_job',   section:'Setting', kind:'edit', label:'Add & remove a job',
+          desc:'The Add job window', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_tp_date',   section:'Setting', kind:'edit', label:'Transplanting date',
+          desc:'Which days of the month the transplanting flows to the FC Portal', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_crew',      section:'Setting', kind:'edit', label:'Worker list for each job',
+          desc:'Drag Team Board groups onto a job', adminOnly:true, fallbackTo:'setting' },
+        { key:'set_cull_rule', section:'Setting', kind:'approve', label:'Culling Monitoring rule',
+          desc:'The prices, the target days and who is paid', adminOnly:true, fallbackTo:'setting' }
       ]},
     { key:'motion', label:'Motion Study Settings', desc:'Standard timings used to plan the work',
       actions:[

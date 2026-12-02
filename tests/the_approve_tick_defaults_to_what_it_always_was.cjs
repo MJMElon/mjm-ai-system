@@ -56,14 +56,16 @@ const SHARED = read('shared', 'shared_module_access.js');
 
 /* ── The page's own runtime gate, lifted out of the shipped file ─────── */
 function liftMayApprove(perms) {
-  const at = SCRIPT.indexOf('function mayMaintAct(key, fallbackKey)');
-  if (at < 0) throw new Error('mayMaintAct is not in plot_maintenance_script.js');
+  /* The gate is the rule table now (MAINT_ACT_RULE, mayDo), and
+     mayMaintAct reads through it, so the lift is the whole block. */
+  const at = SCRIPT.indexOf('const MAINT_ACT_RULE');
+  if (at < 0) throw new Error('MAINT_ACT_RULE is not in plot_maintenance_script.js');
   const levelAt = SCRIPT.indexOf('function _nopsLevel()', at);
   const levelEnd = SCRIPT.indexOf('\n}', levelAt);
   const end = levelEnd;
-  const ctx = { MJMAccess: { permissions: () => perms } };
+  const ctx = { MJMAccess: { permissions: () => perms }, isNopsAdmin: false };
   vm.createContext(ctx);
-  vm.runInContext(SCRIPT.slice(at, end + 2) + '; _r = mayMaintAct("approve", "view");', ctx);
+  vm.runInContext(SCRIPT.slice(at, end + 2) + '; _r = mayMaintAct("approve");', ctx);
   return ctx._r;
 }
 
