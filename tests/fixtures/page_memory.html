@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>page memory fixture</title>
+<script src="../../shared/shared_page_memory.js"></script>
+<style>.p{display:none}.p.on{display:block}</style></head><body>
+<nav>
+  <button onclick="switchTab('a', this)">A</button>
+  <button onclick="switchTab('b', this)">B</button>
+  <button data-view="late" id="late-btn" style="display:none" onclick="window.__shownLate = true">Late</button>
+</nav>
+<div id="pa" class="p on">Panel A</div>
+<div id="pb" class="p">Panel B
+  <button onclick="switchSub('x')">X</button><button onclick="switchSub('y')">Y</button>
+</div>
+<button id="save" onclick="window.__saved = (window.__saved||0)+1">Save</button>
+<table><tr id="row" onclick="window.__opened = (window.__opened||0)+1"><td id="cell">ROZALIA BINTI SAHARI DO-AHCGK002</td></tr></table>
+<input id="box" value="some text in a box">
+<script>
+window.__sub = 'none';
+function switchTab(n){ document.querySelectorAll('.p').forEach(p=>p.classList.toggle('on', p.id==='p'+n)); window.__tab=n; }
+function switchSub(s){ window.__sub = s; }
+setTimeout(()=>{ document.getElementById('late-btn').style.display=''; }, 800);
+</script></body></html>

@@ -12913,3 +12913,39 @@ from its own page.
 `mjm-26120201`. It is live on ai.mjmnursery.com/audit/ once pushed.
 `tests/a_removed_round_is_not_offered.cjs` (11 of 16 fail on the previous
 code). Nothing to run in the database.
+
+## A refresh stays on the tab, and a highlight is not a click
+
+The office: *"for all pages, if refresh it should stay on that page. If
+highlight do not pop out anything ... if highlight just remain highlight, if
+click in only click in."* `shared/shared_page_memory.js` is loaded in the head
+of EVERY office page (63 of them) and does both, depending on nothing:
+
+- **A RELOAD presses the tab buttons again**, in the order last pressed. It
+  remembers presses per browser tab in sessionStorage
+  (`mjm_page_memory:<path>`), replays ONLY when the navigation is a reload,
+  and clears the memory on a fresh open, so a link still lands where it
+  always did. It replays a PRESS (`el.click()`), never a function call, so
+  each page's own handler switches exactly as for a person.
+- **Only tab-like buttons are remembered**: an onclick starting with a tab
+  switcher (`switchTab`, `switchSub`, `switchPayrollView`, `selectTab`,
+  `setView`, `openSettings`, ...) or a BUTTON / A / LI carrying `data-tab`,
+  `data-view`, `data-sub` or `role="tab"`. A Save, a dialog or a link to
+  another page is never pressed again. One entry per group (a later press of
+  the same kind replaces the earlier), and a press that hides other
+  remembered tabs forgets them, so a sub-tab of the old main tab cannot pull
+  the page back. A tab drawn late is waited for, about nine seconds.
+- **A drag that leaves text selected stops the click** under it, in the
+  capture phase, before any page handler: moved 5px or more AND a non-empty
+  selection. A plain click opens as before; inputs, textareas, selects and
+  editable text are never touched; HTML5 drag and drop fires no click and is
+  unaffected.
+- **"Highlight" was read as selecting text, NOT as hover.** Hover pop-outs
+  (the census on Tab 3, the batch list on Life of Plot) are things the
+  office asked for, so they are untouched.
+
+A new office page needs the script tag in its head; section 4 of
+`tests/a_refresh_stays_where_you_were.cjs` fails a page without it. That test
+drives the shared file on `tests/fixtures/page_memory.html` and the real
+Nursery Maintenance page through a reload. `audit_sw.js` VER moved with it.
+Nothing to run in the database.
