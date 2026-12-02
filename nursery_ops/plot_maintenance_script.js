@@ -5913,7 +5913,7 @@ const I18N = {
     'rec.nonePending':'Nothing is waiting — every row here has been approved',
     'rec.noneApproved':'Nothing approved yet — it is all still in Pending',
     'rec.noneChecked':'No checked row matches','rec.noneUnchecked':'No unchecked row matches',
-    'rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
+    'rec.prfPhoto':'Photo provided','rec.prfNone':'No photo','rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
     'rec.partRejected':'Rejected',
     'rec.partRejectedSub':'Records a Field Conductor refused — approve one and it flows back into the approved section',
     'rej.workedBy':'Worked By', 'rej.reportedBy':'Reported By',
@@ -6114,7 +6114,7 @@ const I18N = {
     'rec.nonePending':'Tiada yang menunggu — semua baris di sini sudah diluluskan',
     'rec.noneApproved':'Belum ada yang diluluskan — semuanya masih di Belum Lulus',
     'rec.noneChecked':'Tiada baris disemak','rec.noneUnchecked':'Tiada baris belum disemak',
-    'rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
+    'rec.prfPhoto':'Ada gambar','rec.prfNone':'Tiada gambar','rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
     'rec.partRejected':'Ditolak',
     'rec.partRejectedSub':'Rekod yang ditolak Field Conductor — luluskan dan ia kembali ke bahagian diluluskan',
     'rej.workedBy':'Dibuat Oleh', 'rej.reportedBy':'Dilapor Oleh',
@@ -7344,6 +7344,18 @@ function _proofRecordIds(r) {
     hit.forEach((f) => out.add(String(f.id)));
   }
   return [...out];
+}
+/* What the remark cell answers, for the Remark filter: 'photo' (Photo
+   provided), 'nophoto' (No photo), 'none' (no photo check on this row, the
+   cell shows the remark or a dash) or 'loading' (photos still being read,
+   which asks for them so the row is placed once they arrive). */
+function _proofState(r) {
+  if (!_proofOn(r)) return 'none';
+  const ids = _proofRecordIds(r);
+  const want = ids.filter((id) => !_proofPhotos.has(id));
+  if (want.length) { _proofFetch(want); return 'loading'; }
+  const n = ids.reduce((s, id) => s + (_proofPhotos.get(id) || []).length, 0);
+  return n ? 'photo' : 'nophoto';
 }
 function _proofCell(r) {
   const own = r.remark ? `<div>${r.remark}</div>` : '';
@@ -10522,6 +10534,26 @@ function setRecChk(v) {
   document.getElementById('rec-chk-btn').classList.toggle('on', !!v);
   renderRecords();
 }
+/* The Remark filter, the same funnel and menu as Actions:
+   Photo provided / No photo / - (no photo check). Value in #rf-filter-proof. */
+function toggleRecProofMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById('rec-proof-menu');
+  if (!m) return;
+  const v = document.getElementById('rf-filter-proof').value;
+  m.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+  m.hidden = !m.hidden;
+}
+function setRecProof(v) {
+  document.getElementById('rf-filter-proof').value = v;
+  document.getElementById('rec-proof-menu').hidden = true;
+  document.getElementById('rec-proof-btn').classList.toggle('on', !!v);
+  renderRecords();
+}
+document.addEventListener('click', (e) => {
+  const m = document.getElementById('rec-proof-menu');
+  if (m && !m.hidden && !e.target.closest('#rec-proof-menu')) m.hidden = true;
+});
 document.addEventListener('click', (e) => {
   const m = document.getElementById('rec-chk-menu');
   if (m && !m.hidden && !e.target.closest('#rec-chk-menu')) m.hidden = true;
@@ -10582,11 +10614,15 @@ function renderRecords() {
      tab counts and the plot line still answer for the whole month. A loose
      submission is never checked, so Checked leaves them off as well. */
   const cSel = document.getElementById('rf-filter-check');
-  const cF = cSel && _recSection === 'approved' ? cSel.value : '';   // "这个选项只需要在approved tab出现"
+  const cF = cSel && _recSection === 'approved' ? cSel.value : '';
+  /* The Remark filter, approved tab only too: the Remark column is not on Pending. */
+  const rSel = document.getElementById('rf-filter-proof');
+  const rF = rSel && _recSection === 'approved' ? rSel.value : '';   // "这个选项只需要在approved tab出现"
   /* ALL is Pending and Approved together, the same rows the two tabs split. */
   const sectioned = (_recSection === 'rejected' || _recSection === 'all') ? filtered
     : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved'))
-    .filter((r) => !cF || (cF === 'checked') === !!r.checked);
+    .filter((r) => !cF || (cF === 'checked') === !!r.checked)
+    .filter((r) => !rF || _proofState(r) === rF);
 
   /* THE PLOT LINE COUNTS THE MONTH, NEVER THE TAB.
      "Task : 2/3" is how far through a plot the work is, which is a fact
