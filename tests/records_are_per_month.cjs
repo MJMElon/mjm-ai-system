@@ -139,13 +139,24 @@ const goMonth = (page, ym) => page.evaluate((v) => {
 }, ym);
 
 /* The work rows drawn right now: "date / chemical / quantity". */
-const drawn = (page) => page.evaluate(() =>
-  [...document.querySelectorAll('#rec-body tr')]
-    .filter((tr) => tr.children.length > 3)
-    .map((tr) => {
-      const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-      return txt(tr.children[0]) + ' / ' + txt(tr.children[2]) + ' / ' + txt(tr.children[5]);
-    }));
+/* Both halves of the list: Pending and Approved draw into the same body,
+   and a row keyed by hand sits on Approved. */
+const drawn = (page) => page.evaluate(() => {
+  const out = [];
+  for (const w of ['pending', 'approved']) {
+    const b = document.getElementById('recsec-btn-' + w);
+    if (b) b.click();
+    [...document.querySelectorAll('#rec-body tr')]
+      .filter((tr) => tr.children.length > 3)
+      .forEach((tr) => {
+        const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+        out.push(txt(tr.children[0]) + ' / ' + txt(tr.children[2]) + ' / ' + txt(tr.children[5]));
+      });
+    if (!b) break;
+  }
+  const p = document.getElementById('recsec-btn-pending'); if (p) p.click();
+  return out;
+});
 
 /* Everything saved, whichever month it belongs to. */
 const saved = (page) => page.evaluate(() =>

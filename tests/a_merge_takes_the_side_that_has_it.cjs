@@ -167,7 +167,7 @@ const seedFn = () => {
   const row = (o) => Object.assign({
     tarikh: '-', jenis: 'Penyemburan racun kulat dan serangga',
     racun: 'Round 1: Antracol 50gm + Bond 15mL', batch: '', qty: null,
-    carlos: 0, gaia: 0, remark: '', plot: 'B1', _month: m }, o);
+    carlos: 0, gaia: 0, remark: '', plot: 'B1', _month: m , _src: 'sched|' + (o && o.id) }, o);
   records = [
     row({ id: 701, racun: 'Round 2: Daconil 50gm', remark: 'Pagi' }),
     row({ id: 702, racun: 'Round 4: Antracol 50gm + Bond 15mL' }),

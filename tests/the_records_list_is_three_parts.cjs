@@ -142,7 +142,7 @@ async function boot(browser) {
     const row = (o) => Object.assign({
       tarikh: '-', jenis: 'Penyemburan racun kulat dan serangga',
       racun: 'Round 1: Antracol 50gm + Bond 15mL', batch: '', qty: null,
-      carlos: 0, gaia: 0, remark: '', _month: m }, o);
+      carlos: 0, gaia: 0, remark: '', _month: m , _src: 'sched|' + (o && o.id) }, o);
     records = [
       row({ id: 601, plot: 'B1', tarikh: '04-11-2026', qty: 2341, _fieldIds: [9001] }),
       row({ id: 602, plot: 'B1', racun: 'Round 2: Antracol 50gm + Bond 15mL' }),
@@ -572,7 +572,10 @@ async function boot(browser) {
   const pend = await chemOn('pending');
   check('the CHECKED row is in Approved', (appr || []).some((s) => /Antracol/.test(s)), true);
   check('…and not in Pending', (pend || []).some((s) => /Antracol/.test(s)), false);
-  check('the unchecked twin is still in Pending', (pend || []).filter((s) => /Cyper/.test(s)).length, 1);
+  /* A row the office added BY HAND stays on Approved, checked or not:
+     "如果 是我手动加的 uncheck了 要留在approved那边". */
+  check('the unchecked hand-added twin stays in Approved', (appr || []).filter((s) => /Cyper/.test(s)).length, 1);
+  check('…and is not in Pending', (pend || []).some((s) => /Cyper/.test(s)), false);
   await ev(() => { records = records.filter((r) => r.id !== 701 && r.id !== 702); renderRecords(); });
   } catch (e) { fail++; console.log('  FAIL 9. checked is approved -- ' + String(e.message).split('\n')[0]); }
 
