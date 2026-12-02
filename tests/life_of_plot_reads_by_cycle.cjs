@@ -284,9 +284,15 @@ const DATA = {
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   ok(R.yms && R.yms[0] === '2025-01' && R.yms[R.yms.length - 1] === '2027-12', 'every year is one strip, 2025 through next year, to scroll sideways', R.yms && [R.yms[0], R.yms[R.yms.length - 1]]);
   const wh = await pr.evaluate(async () => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); w.scrollLeft = 0; const a = w.scrollLeft;
-    w.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true })); const b = w.scrollLeft;
-    w.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true, cancelable: true })); return [a, b, w.scrollLeft]; });
-  ok(wh[1] > wh[0] && wh[2] < wh[1], 'the wheel moves the strip: down goes right (later), up goes left (earlier)', wh);
+    w.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); const b = w.scrollLeft;
+    const firstJan = document.querySelector('#lp-rot-all .lp-rot-mh[data-ym="2026-01"]').getBoundingClientRect().left;
+    const edge = document.querySelector('#lp-rot-all .lp-rot-stk.b').getBoundingClientRect().right;
+    const dec = document.querySelector('#lp-rot-all .lp-rot-mh[data-ym="2026-12"]').getBoundingClientRect().right, wr = w.getBoundingClientRect().right;
+    await new Promise(r => setTimeout(r, 400));
+    w.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    return [a, b, w.scrollLeft, Math.round(firstJan - edge), Math.round(wr - dec)]; });
+  ok(wh[1] > wh[0] && wh[2] === wh[0], 'the wheel jumps a whole year: down to the next, up back', wh);
+  ok(wh[3] >= 0 && wh[3] <= 6 && wh[4] >= -1 && wh[4] <= 20, 'a year fills the strip: its January right past the plot columns, its December at the right edge, nothing of another year', wh);
   await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');

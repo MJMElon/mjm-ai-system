@@ -1171,28 +1171,46 @@
         const grid = document.getElementById('lp-rot-all');
         const nM = all.length ? all[0].months.length : 12;
         grid.classList.toggle('scroll', !!all.length);
-        grid.style.gridTemplateColumns = all.length ? `64px 56px repeat(${nM}, 88px)` : '';
+        ROT_NM = nM;
+        lpRotSize();
         grid.innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
         lpRotScrollTo(ROT_YEAR + '-01');
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
     }
-    // Bring a month to the left edge of the strip, just past the plot columns.
+    /* ONE YEAR AT A TIME (the office: "我不要一半一半的 我scroll到2027的时候就
+       直接跳去2027 我不要2026的12尾巴还出现"). The twelve month columns are
+       sized to fill exactly what is on screen past the plot columns, and the
+       wheel jumps a whole year, so the strip always shows January to December
+       of one year and never part of another. */
+    let ROT_NM = 0, ROT_COLW = 88;
+    const ROT_FIXED = 64 + 5 + 56 + 5, ROT_GAP = 5;
+    function lpRotSize() {
+        const wrap = document.querySelector('#lp-rot .lp-rot-wrap'), grid = document.getElementById('lp-rot-all');
+        if (!wrap || !grid || !ROT_NM) { if (grid) grid.style.gridTemplateColumns = ''; return; }
+        const w = wrap.clientWidth;
+        if (w > 0) ROT_COLW = Math.max(66, Math.floor((w - ROT_FIXED - 11 * ROT_GAP) / 12));
+        grid.style.gridTemplateColumns = `64px 56px repeat(${ROT_NM}, ${ROT_COLW}px)`;
+    }
+    const lpRotYearW = () => 12 * (ROT_COLW + ROT_GAP);
+    function lpRotYearIndex(y) {
+        const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym);
+        const i = yms.indexOf(y + '-01');
+        return i < 0 ? -1 : i / 12;
+    }
+    // Bring a year January to the left edge, just past the plot columns.
     function lpRotScrollTo(ym) {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
-        const mh = document.querySelector(`#lp-rot-all .lp-rot-mh[data-ym="${ym}"]`);
-        if (!wrap || !mh) return;
-        const fixed = document.querySelector('#lp-rot-all .lp-rot-stk.b');
-        const edge = fixed ? fixed.getBoundingClientRect().right : wrap.getBoundingClientRect().left;
-        wrap.scrollLeft = Math.max(0, wrap.scrollLeft + mh.getBoundingClientRect().left - edge - 6);
+        const k = lpRotYearIndex(String(ym).slice(0, 4));
+        if (!wrap || k < 0) return;
+        wrap.scrollLeft = k * lpRotYearW();
     }
-    // The year in the middle of the strip names the title and lights its chip.
+    // The year on screen names the title and lights its chip.
     function lpRotYearOnScreen() {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
         if (!wrap || document.getElementById('lp-rot').classList.contains('printv')) return;
-        const fixed = document.querySelector('#lp-rot-all .lp-rot-stk.b'), wr = wrap.getBoundingClientRect();
-        const left = fixed ? fixed.getBoundingClientRect().right : wr.left, mid = left + (wr.right - left) / 2;
-        let y = '';
-        document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]').forEach(mh => { if (mh.getBoundingClientRect().left <= mid) y = mh.dataset.ym.slice(0, 4); });
+        const k = Math.round(wrap.scrollLeft / lpRotYearW());
+        const mh = document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')[k * 12];
+        const y = mh ? mh.dataset.ym.slice(0, 4) : '';
         if (!y || y === ROT_YEAR) return;
         ROT_YEAR = y;
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${NURSERY_LABEL[NUR] || NUR}, ${y}`;
@@ -1200,17 +1218,37 @@
     }
     {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
-        /* The mouse wheel moves the strip sideways: down is later, up is earlier.
-           At either end the wheel goes back to scrolling the page. */
+        /* The mouse wheel jumps a year: down is the next, up the one before.
+           A trackpad sends many small steps, so they add up to one jump and
+           the next waits a moment. Past the first or last year the wheel goes
+           back to scrolling the page. */
+        let acc = 0, wait = 0, settle = 0;
         wrap.addEventListener('wheel', e => {
             if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-            const max = wrap.scrollWidth - wrap.clientWidth;
-            if (max <= 0) return;
-            if ((e.deltaY > 0 && wrap.scrollLeft >= max - 1) || (e.deltaY < 0 && wrap.scrollLeft <= 0)) return;
+            const yw = lpRotYearW(), nY = Math.round(ROT_NM / 12);
+            if (nY < 2) return;
+            const k = Math.round(wrap.scrollLeft / yw);
+            if ((e.deltaY > 0 && k >= nY - 1) || (e.deltaY < 0 && k <= 0)) return;
             e.preventDefault();
-            wrap.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+            if (Date.now() < wait) return;
+            acc += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+            if (Math.abs(acc) < 40) return;
+            const to = Math.max(0, Math.min(nY - 1, k + (acc > 0 ? 1 : -1)));
+            acc = 0; wait = Date.now() + 350;
+            wrap.scrollLeft = to * yw;
         }, { passive: false });
-        wrap.addEventListener('scroll', () => lpRotYearOnScreen());
+        // A drag of the scroll bar comes to rest on the nearest whole year.
+        wrap.addEventListener('scroll', () => {
+            lpRotYearOnScreen();
+            clearTimeout(settle);
+            settle = setTimeout(() => {
+                const yw = lpRotYearW(), k = Math.round(wrap.scrollLeft / yw);
+                if (Math.abs(wrap.scrollLeft - k * yw) > 1) wrap.scrollLeft = k * yw;
+            }, 180);
+        });
+        window.addEventListener('resize', () => {
+            const y = ROT_YEAR; lpRotSize(); if (y) lpRotScrollTo(y + '-01');
+        });
     }
     document.getElementById('lp-rot').addEventListener('click', e => {
         const n = e.target.closest('button[data-rnur]'), y = e.target.closest('button[data-ryear]');
