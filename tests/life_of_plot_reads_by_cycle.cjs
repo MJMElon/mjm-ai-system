@@ -272,9 +272,9 @@ const DATA = {
   ok(rot.tr && rot.tr[6] === '8,972' && rot.tr[8] === '3,168' && rot.tr[9] === '135', 'Pusingan Transplant B11 2026: Jul 8,972, Sep 3,168, Oct 135 — the transplant record', rot.tr);
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
-  ok(rot.tr && rot.tr[2] === 'Plan12,121', 'Pusingan Transplant March plan: what went in 10 months earlier (May 2025, 12,121)', rot.tr && rot.tr[2]);
+  ok(rot.tr && rot.tr[2] === 'Target12,121', 'Pusingan Transplant March plan: what went in 10 months earlier (May 2025, 12,121)', rot.tr && rot.tr[2]);
   ok(rot.sales && rot.sales[4] === '1,80015%', 'May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', rot.sales && rot.sales[4]);
-  ok(rot.sales && rot.sales[3] === '1,20010%' && rot.sales[1] === 'Plan10,909', 'Pusingan Jualan B11: April 1,200 collected (10% of 12,000; the cancelled DO left out), February plan 90% of 12,121', rot.sales);
+  ok(rot.sales && rot.sales[3] === '1,20010%' && rot.sales[1] === 'Target10,909', 'Pusingan Jualan B11: April 1,200 collected (10% of 12,000; the cancelled DO left out), February plan 90% of 12,121', rot.sales);
   ok(re.length === 0, 'no page errors', re);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
   await pr.close();
@@ -429,7 +429,7 @@ const DATA = {
   await p9.waitForSelector('#lp-rot-tr .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   const rot9 = await p9.evaluate(() => { const g = [...document.getElementById('lp-rot-tr').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === 'B11'); return i < 0 ? null : g.slice(i + 1, i + 13).map(c => c.textContent.trim()); });
-  ok(rot9 && rot9[3] === 'Plan12,121', 'Transplanting plan 11 months earlier: April 2026 plans the May 2025 12,121', rot9 && rot9[3]);
+  ok(rot9 && rot9[3] === 'Target12,121', 'Transplanting plan 11 months earlier: April 2026 plans the May 2025 12,121', rot9 && rot9[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
   await p9.reload();
   await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
@@ -449,8 +449,8 @@ const DATA = {
   ok(!ed9.est && ed9.col && ed9.saves === 2, 'Edit opens that section only; the others stay locked', ed9);
   await p9.fill('#ls-est3', '12');
   const words9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  ok(words9.some(w => w.startsWith('Collection plan based on planting age') && w.endsWith('months after planting'))
-     && words9.some(w => w.startsWith('Transplanting plan based on planting age') && w.endsWith('months after planting')),
+  ok(words9.some(w => w.startsWith('Collection target based on planting age') && w.endsWith('months after planting'))
+     && words9.some(w => w.startsWith('Transplanting target based on planting age') && w.endsWith('months after planting')),
      'the plans read "based on planting age … months after planting"', words9);
   const soon9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set [data-ls-sec="map"] .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   ok(soon9.length === 1 && /^Ready soon from ?months after transplant$/.test(soon9[0]), 'the Map section is one row: Collect soon from N months after transplant', soon9);
