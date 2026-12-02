@@ -136,15 +136,15 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
 
     check('page is not stuck on Forbidden', await page.locator('#main').evaluate(el => el.classList.contains('hidden')), false);
     checkTrue('page title says Module Assess Control', (await page.title()).includes('Module Assess Control'));
-    checkTrue('Automate Cases page is listed', await page.locator('body').evaluate(b => b.textContent.includes('Automate Cases')));
+    check('Automate Cases is no longer a page of its own (merged into Case Routing)', await page.locator('#d-act-automation-manage').count(), 0);
     checkTrue('User Setting page is listed', await page.locator('body').evaluate(b => b.textContent.includes('User Setting')));
     checkTrue('the note says Case Handlers rights stay on User Setting', await page.locator('body').evaluate(b => b.textContent.includes('Case Handlers')));
 
-    // Tick Automate Cases open for Plain Normal, leave User Setting shut.
+    // Tick User Setting open for Plain Normal.
     await page.locator('.user-row:has-text("Plain Normal") [data-action="edit"]').click();
     await page.waitForTimeout(150);
     await page.evaluate(() => {
-      const el = document.querySelector('#d-act-automation-manage');
+      const el = document.querySelector('#d-act-settings-manage');
       el.checked = true;
       el.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -154,8 +154,7 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     const rpcCalls = await page.evaluate(() => window.__RPC_CALLS.map(c => c.fn));
     check('save went through mjm_set_module_access', rpcCalls.includes('mjm_set_module_access'), true);
     const saved = await page.evaluate(() => window.__ROWS.find(r => r.id === 'u-normal').permissions);
-    checkTrue('nelos_actions.automation.manage was written for Plain Normal', !!(saved.nelos_actions && saved.nelos_actions.automation && saved.nelos_actions.automation.manage));
-    check('nelos_actions.settings was left shut for Plain Normal', !!(saved.nelos_actions && saved.nelos_actions.settings && saved.nelos_actions.settings.manage), false);
+    checkTrue('nelos_actions.settings.manage was written for Plain Normal', !!(saved.nelos_actions && saved.nelos_actions.settings && saved.nelos_actions.settings.manage));
 
     await page.close();
   }
@@ -182,7 +181,7 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto('http://localhost:8779/nelos/nelos_dashboard.html', { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(900);
-    checkTrue('admin sees Automation door',          await page.locator('#automation-btn').isVisible());
+    check('there is no Automation door any more', await page.locator('#automation-btn').count(), 0);
     checkTrue('admin sees User Setting door',        await page.locator('#user-setting-btn').isVisible());
     checkTrue('admin sees Module Assess Control door', await page.locator('#user-access-btn').isVisible());
     await page.close();
@@ -195,7 +194,6 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto('http://localhost:8779/nelos/nelos_dashboard.html', { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(900);
-    check('plain normal user gets no Automation door',   await page.locator('#automation-btn').isVisible(), false);
     check('plain normal user gets no User Setting door', await page.locator('#user-setting-btn').isVisible(), false);
     check('plain normal user gets no Module Assess Control door', await page.locator('#user-access-btn').isVisible(), false);
     await page.close();
@@ -208,33 +206,23 @@ const TICKED_AUTOMATION = { id: 'u-ticked', email: 'ticked@example.com', full_na
     await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto('http://localhost:8779/nelos/nelos_dashboard.html', { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(900);
-    checkTrue('ticked normal user gets the Automation door', await page.locator('#automation-btn').isVisible());
     check('ticked normal user still gets no User Setting door',        await page.locator('#user-setting-btn').isVisible(), false);
     check('ticked normal user still gets no Module Assess Control door', await page.locator('#user-access-btn').isVisible(), false);
     await page.close();
   }
 
-  console.log('\nnelos_automation.html: the tick actually opens the door, not just shows it');
+  console.log('\nnelos_automation.html: the old address lands on Case Routing');
   {
     const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } });
     page.on('pageerror', e => console.log('  [page error] ' + e.message));
-    mockSupabase(page, { meId: 'u-ticked', rowsSeed: [ADMIN, NORMAL, TICKED_AUTOMATION] });
+    mockSupabase(page, { meId: 'u-admin', rowsSeed: [ADMIN, NORMAL] });
     await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ status: 200, body: '' }));
     await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.goto('http://localhost:8779/nelos/nelos_automation.html', { waitUntil: 'load' }).catch(() => {});
-    await page.waitForTimeout(700);
-    check('ticked normal user is NOT bounced off Automate Cases', page.url().includes('nelos_automation.html'), true);
-    await page.close();
-  }
-  {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } });
-    page.on('pageerror', e => console.log('  [page error] ' + e.message));
-    mockSupabase(page, { meId: 'u-normal', rowsSeed: [ADMIN, NORMAL, TICKED_AUTOMATION] });
-    await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ status: 200, body: '' }));
-    await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-    await page.goto('http://localhost:8779/nelos/nelos_automation.html', { waitUntil: 'load' }).catch(() => {});
-    await page.waitForTimeout(700);
-    check('an untouched normal user IS bounced off Automate Cases, still', page.url().includes('nelos_dashboard.html'), true);
+    await page.waitForTimeout(900);
+    checkTrue('forwards to User Setting #routing', page.url().includes('nelos_user_setting.html#routing'));
+    check('and the Case Routing tab is the one open', await page.evaluate(() => {
+      const t = document.querySelector('.tab.on'); return t && t.dataset.tab; }), 'routing');
     await page.close();
   }
 

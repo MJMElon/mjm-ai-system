@@ -31,17 +31,12 @@ MJMModuleAccess.init({
   icon:   '🗂️',
   accent: 'violet',
   back:   { href: 'nelos_dashboard.html', label: 'Back' },
-  note:   `This page is about the two doors under the Case Log, Automate Cases and
-           User Setting — not about who may solve, edit, delete, close or raise a
+  note:   `This page is about the User Setting door under the Case Log
+           (Case Routing there carries the automatic cases too) — not about who may solve, edit, delete, close or raise a
            CASE. Those five rights are per seat, on User Setting &rarr; Case Handlers,
            and stay there; this screen does not touch them.`,
   pages: [
-    { key:'automation', label:'Automate Cases', desc:'Rules that raise a case by itself on a schedule or a condition, and moving an automatic title between solvers',
-      actions:[
-        { key:'manage', label:'Open Automate Cases', desc:'See and change which conditions raise a case automatically',
-          adminOnly:true, highlight:true, chip:'Automate Cases' }
-      ]},
-    { key:'settings', label:'User Setting', desc:'Case Handlers (who may solve, edit, delete, close and raise a case), seat assignment and Case Routing',
+    { key:'settings', label:'User Setting', desc:'Case Handlers (who may solve, edit, delete, close and raise a case), seat assignment and Case Routing, automatic cases included',
       actions:[
         { key:'manage', label:'Open User Setting', desc:'Set up case handlers and their rights, which systems a seat covers, and which solver a case category routes to',
           adminOnly:true, highlight:true, chip:'User Setting' }

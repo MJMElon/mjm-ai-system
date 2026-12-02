@@ -51,13 +51,13 @@ const checkTrue = (name, got) => check(name, !!got, true);
    Culling Calculator ones the system opens by itself. */
 const CATEGORIES = [
   { id: 1, module_key: 'scan', name: 'From Culling Calculator - Request Drone Flight',
-    sort_order: 10, active: true,
+    sort_order: 10, active: true, raise_modules: [],
     auto_condition: 'a culling report asks HQ for a drone flight' },
   { id: 2, module_key: 'scan', name: 'From Culling Calculator - Request Final Check For Pokok Inang',
-    sort_order: 20, active: true,
+    sort_order: 20, active: true, raise_modules: [],
     auto_condition: 'a culling report asks for a final check' },
-  { id: 3, module_key: 'scan', name: 'Request Transplanting Signboard', sort_order: 30, active: true },
-  { id: 4, module_key: 'scan', name: 'Repair Maintenance Work', sort_order: 40, active: true },
+  { id: 3, module_key: 'scan', name: 'Request Transplanting Signboard', sort_order: 30, active: true, raise_modules: ['*'] },
+  { id: 4, module_key: 'scan', name: 'Repair Maintenance Work', sort_order: 40, active: true, raise_modules: ['*'] },
 ];
 
 function mock(page) {
@@ -316,6 +316,57 @@ console.log('\n── 6. It leaves the list, and the same title brings it back �
   check('and it is back on the list, spelled as it was',
         await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
         CATEGORIES.map((c) => c.name));
+  await page.close();
+}
+
+console.log('\n── 7. Automate Cases is merged in: an automatic title is marked, and moved here ──');
+{
+  /* The office: merge the two pages. An automatic title carries an AUTO
+     tag and its condition on Case Routing, and its From cell is where it
+     is MOVED, which is what Automate Cases did. */
+  const page = await open(browser);
+  const rows = await page.locator('.rt-row').evaluateAll((els) => els.map((r) => ({
+    auto: !!r.querySelector('.auto-tag'),
+    when: (r.querySelector('.auto-when') || {}).textContent || '',
+    move: !!r.querySelector('.r-move'),
+    chips: r.querySelectorAll('.fchip').length,
+  })));
+  check('the two automatic titles wear AUTO, the two hand-raised ones do not',
+        rows.map((r) => r.auto), [true, true, false, false]);
+  checkTrue('the condition is under the name, in its own words',
+            rows[0].when.indexOf('asks HQ for a drone flight') >= 0);
+  check('an automatic title is MOVED, not offered to raising systems',
+        rows.map((r) => r.move + '/' + (r.chips > 0)),
+        ['true/false', 'true/false', 'false/true', 'false/true']);
+
+  await page.evaluate(() => { window.__writes = []; });
+  /* The select is skinned by shared_cf_select.js and hidden, so the value
+     is set and change dispatched the way the skin's own button does it. */
+  const pick = (pg, sel, v) => pg.evaluate(([sel, v]) => {
+    const el = document.querySelector(sel); el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [sel, v]);
+  await pick(page, '.r-move[data-cat*="Drone Flight"]', 'mobile');
+  await page.waitForTimeout(500);
+  const w = await writes(page);
+  check('ONE write on the title: the new system, and the PIC cleared',
+        w.map((x) => x.table + ':' + x.op + ':' + JSON.stringify(x.patch)),
+        ['nelos_categories:update:{"module_key":"mobile","pic_seat_no":null}']);
+  check('on the row it names', w[0] && w[0].where,
+        { module_key: 'scan', name: 'From Culling Calculator - Request Drone Flight' });
+  check('and it now sits under Admin Portal, which is open',
+        await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
+        ['From Culling Calculator - Request Drone Flight']);
+
+  /* Cancelling the confirm moves nothing and puts the box back. */
+  const p2 = await open(browser);
+  await p2.evaluate(() => { window.__answer = false; window.__writes = []; });
+  await pick(p2, '.r-move[data-cat*="Final Check"]', 'audit');
+  await p2.waitForTimeout(300);
+  check('a cancelled move writes nothing', await writes(p2), []);
+  check('and the box reads the system it is still in',
+        await p2.evaluate(() => document.querySelector('.r-move[data-cat*="Final Check"]').value), 'scan');
+  await p2.close();
   await page.close();
 }
 

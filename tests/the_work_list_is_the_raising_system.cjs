@@ -241,13 +241,13 @@ console.log('\n── 6. The screen that sets it, and the screens that read it �
             /categories\.filter\(c => mayOffer\(c, systemKey\)\)/.test(dash) &&
             /if \(!solver\) return mayRaiseFrom\(c, systemKey\)/.test(dash));
 
-  /* Automate Cases writes the same two fields, so the two screens stay two
-     views of one row rather than two rows that can disagree. */
-  const AUTO = path.join(ROOT, 'nelos', 'nelos_automation.html');
+  /* Automate Cases was merged into Case Routing: moving an automatic
+     title is written on the title itself, from that tab. */
+  const AUTO = path.join(ROOT, 'nelos', 'nelos_user_setting.html');
   const auto = fs.existsSync(AUTO) ? fs.readFileSync(AUTO, 'utf8') : '';
-  checkTrue('Automate Cases re-points the title itself',
-            /from\('nelos_categories'\)\s*\n?\s*\.update\(patch\)/.test(auto));
-  check('and no longer writes a route row', /from\('nelos_routes'\)/.test(auto), false);
+  checkTrue('an automatic title is moved on the title itself',
+            /async function moveAuto[\s\S]{0,1200}from\('nelos_categories'\)\s*\n?\s*\.update\(patch\)/.test(auto));
+  check('and no route row is written', /from\('nelos_routes'\)\s*\.(insert|upsert|update)/.test(auto), false);
 }
 
 console.log('\n' + (fail ? 'FAILURES: ' + fail + ' (passed ' + pass + ')'

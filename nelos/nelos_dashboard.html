@@ -577,11 +577,9 @@
       <span class="door-name">User Setting</span>
       <span class="door-note">Handlers, access and routing</span>
     </a>
-    <a class="door hidden" id="automation-btn" href="nelos_automation.html">
-      <span class="door-ico">&#x21BB;</span>
-      <span class="door-name">Automation Cases</span>
-      <span class="door-note">Work that repeats, raised on schedule</span>
-    </a>
+    <!-- Automate Cases was merged into User Setting > Case Routing: an
+         automatic title is a row there marked AUTO, with the system it
+         lands with chosen on the row. No door of its own any more. -->
     <!-- Which of the two doors above a person may open. Shown to the same
          people who may open the module's Module Assess Control itself —
          a Nelos admin, or anybody holding Manage Users — not to whoever
@@ -589,7 +587,7 @@
     <a class="door hidden" id="user-access-btn" href="nelos_user_access.html">
       <span class="door-ico">&#x1F512;</span>
       <span class="door-name">Module Assess Control</span>
-      <span class="door-note">Who may open User Setting and Automate Cases</span>
+      <span class="door-note">Who may open User Setting</span>
     </a>
   </div>
 
@@ -2865,18 +2863,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && openFBtn) 
    shared_module_access.js is the display side, these are the runtime
    ones. A saved row wins outright; with none, the module level decides,
    which is exactly the gate each door had before the tick existed: a
-   Nelos admin, or anybody holding Manage Users. nelos_automation.html
-   and nelos_user_setting.html carry their own copies, read at the door
-   they actually guard. */
-function mayOpenAutomation() {
-  if (MJMAccess.canManageUsers()) return true;
-  try {
-    const p = MJMAccess.permissions();
-    const acts = p && p.nelos_actions && p.nelos_actions.automation;
-    if (acts) return !!acts.view && !!acts.manage;
-  } catch (_) { /* fall through to the module level */ }
-  return MJMAccess.isAdminOf('nelos');
-}
+   Nelos admin, or anybody holding Manage Users. nelos_user_setting.html
+   carries its own copy, read at the door it actually guards. */
 function maySettings() {
   if (MJMAccess.canManageUsers()) return true;
   try {
@@ -2900,11 +2888,9 @@ function maySettings() {
     me = { id: u.id, name: u.full_name || u.email || '' };
     MJMNelos.init(_supabase, { root: '../' });
 
-    // User Setting decides who sees which module's cases, and Automate
-    // Cases raises work for other people — each door now obeys its own
-    // Module Assess Control tick rather than one gate for both.
+    // User Setting decides who sees which module's cases and where every
+    // case, automatic ones included, lands. It obeys its own tick.
     if (maySettings())       $('user-setting-btn').classList.remove('hidden');
-    if (mayOpenAutomation()) $('automation-btn').classList.remove('hidden');
     // Module Assess Control itself opens only to the people who could
     // already open it — a Nelos admin, or anybody holding Manage Users —
     // never to somebody merely ticked for one of the two doors above.

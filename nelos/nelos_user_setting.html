@@ -290,6 +290,9 @@
   .sys-name { font-size:14px; font-weight:900; color:#511f41; }
   .sys-count { margin-left:auto; font-size:10px; font-weight:900; letter-spacing:.07em;
                text-transform:uppercase; color:#e4a0ce; }
+  .auto-tag { font-size:9px; font-weight:900; letter-spacing:.08em; padding:2px 7px; border-radius:999px;
+              background:#ede9fe; color:#6d28d9; margin-left:6px; vertical-align:middle; }
+  .auto-when { display:block; font-weight:700; color:#64748b; margin-top:3px; }
   .hq-tag { font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
             padding:2px 8px; border-radius:999px; background:#dcfce7; color:#15803d; }
 
@@ -1242,7 +1245,16 @@ function picSeatOf(mod, cat) {
   const pend = draftOf(mod, cat);
   if (pend) return pend.pic_seat_no;
   const c = catRow(mod, cat);
-  return c && c.pic_seat_no != null ? c.pic_seat_no : null;
+  if (c && c.pic_seat_no != null) return c.pic_seat_no;
+  /* AUTOMATE CASES NAMED A PERSON, not a seat (pic_user_id), and it was
+     merged into this tab. A title it pointed at somebody still reaches that
+     person, so the row shows the seat they hold here rather than reading
+     as Anyone. Saving the row writes the seat and clears the name. */
+  if (c && c.pic_user_id) {
+    const h = peopleIn(mod).find(p => p.user_id === c.pic_user_id && p.seat_no);
+    if (h) return h.seat_no;
+  }
+  return null;
 }
 
 function routeCells(mod, cat) {
@@ -1258,6 +1270,22 @@ function routeCells(mod, cat) {
     `<button type="button" class="fchip${on ? ' on' : ''}${extra || ''}"
              data-fsys="${esc(key)}" data-rule="${esc(mod)}" data-cat="${esc(cat)}" ${shut}
              >${esc(name)}</button>`;
+
+  /* AN AUTOMATIC TITLE IS RAISED BY THE SYSTEM, NOT FROM A SYSTEM, so its
+     From cell is where it is MOVED instead: the dropdown Automate Cases had
+     before that page was merged into this tab. Nobody raises it by hand, so
+     chips for who may raise it would be a question with no answer. */
+  if (autoOf(mod, cat)) {
+    return `
+    <div class="cell">
+      <span class="cell-note">Opened by the system itself. It lands with:</span>
+      <select class="inp r-move" data-rule="${esc(mod)}" data-cat="${esc(cat)}" ${shut}>
+        ${modules.map(x => `<option value="${esc(x.key)}"${x.key === mod ? ' selected' : ''}>${
+          esc(x.label)}</option>`).join('')}
+      </select>
+    </div>
+    ${picCell(mod, cat, staff, seat, shut)}`;
+  }
 
   const note = any
     ? '<span class="cell-note">Anybody who may add a case can raise this.</span>'
@@ -1276,6 +1304,11 @@ function routeCells(mod, cat) {
       </div>
       ${note}
     </div>
+    ${picCell(mod, cat, staff, seat, shut)}`;
+}
+
+function picCell(mod, cat, staff, seat, shut) {
+  return `
     <div class="cell">
       <select class="inp r-pic" data-rule="${esc(mod)}" data-cat="${esc(cat)}"
               ${staff.length ? shut : 'disabled'}>
@@ -1347,7 +1380,8 @@ function renderRouting() {
             return `
             <div class="rt-row${draftOf(m.key, cat) ? ' is-pend' : ''}">
               <span class="rt-n">${i + 1}.</span>
-              <span class="rt-cat">${esc(cat)}
+              <span class="rt-cat">${esc(cat)}${auto ? ' <span class="auto-tag">AUTO</span>' : ''}
+                ${auto ? `<span class="cell-note auto-when">${esc(auto)}</span>` : ''}
                 ${draftOf(m.key, cat) ? '<span class="cell-note pend">unsaved</span>' : ''}</span>
               ${routeCells(m.key, cat)}
               <button class="rt-x" data-del="${esc(m.key)}" data-cat="${esc(cat)}"
@@ -1431,6 +1465,9 @@ function renderRouting() {
             el.value ? Number(el.value) : null);
     }));
 
+  $('routing').querySelectorAll('.r-move').forEach(el =>
+    el.addEventListener('change', () => moveAuto(el.dataset.rule, el.dataset.cat, el.value, el)));
+
   $('routing').querySelectorAll('.rt-save').forEach(b =>
     b.addEventListener('click', () => saveBlock(b.dataset.mod)));
   $('routing').querySelectorAll('.rt-cancel').forEach(b =>
@@ -1445,6 +1482,42 @@ function renderRouting() {
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); addCategory(el.dataset.mod); }
     }));
+}
+
+/* ── Moving an automatic title to another system ─────────────────────
+   What Automate Cases did, kept when that page was merged into this tab.
+   Written at once, not staged: the row leaves this block, and a staged
+   move would have nowhere to be drawn. The PIC is cleared in the same
+   write, because a seat in one system is a different person, or nobody, in
+   the next. */
+async function moveAuto(mod, cat, to, sel) {
+  if (!to || to === mod) return;
+  try {
+    if (!maySettings()) {
+      toast('Only a Nelos admin, or somebody ticked for User Setting, can move a case category.', false);
+      sel.value = mod; return;
+    }
+  } catch (e) { /* no access layer: the page gate already decided */ }
+  if (!confirm('Send “' + cat + '” to ' + labelOf(to) + ' from now on?\n\n' +
+               'The PIC is cleared; choose one in ' + labelOf(to) + ' afterwards.')) {
+    sel.value = mod; return;
+  }
+  const c = catRow(mod, cat) || {};
+  const patch = { module_key: to, pic_seat_no: null };
+  if ('pic_user_id' in c)   patch.pic_user_id = null;
+  if ('pic_user_name' in c) patch.pic_user_name = null;
+  const { error } = await _supabase.from('nelos_categories')
+    .update(patch).eq('module_key', mod).eq('name', cat);
+  if (error) {
+    toast(error.code === '23505'
+      ? labelOf(to) + ' already has a case called “' + cat + '”.'
+      : 'Could not move — ' + error.message, false);
+    sel.value = mod; return;
+  }
+  delete draft[draftKey(mod, cat)];
+  openRoute = to;
+  toast('“' + cat + '” now lands with ' + labelOf(to) + '.');
+  await load();
 }
 
 /* ── Retiring a case category ──────────────────────────────────────
@@ -1608,6 +1681,12 @@ async function saveRule(mod, cat, val) {
     pic_seat_no: val.pic_seat_no == null || val.pic_seat_no === ''
       ? null : Number(val.pic_seat_no)
   };
+  /* A seat and a named person both reach a case, so writing one clears
+     the other, or the case would land on two people. Only named where the
+     table has the column. */
+  const c = catRow(mod, cat) || {};
+  if ('pic_user_id' in c)   row.pic_user_id = null;
+  if ('pic_user_name' in c) row.pic_user_name = null;
   const { error } = await _supabase.from('nelos_categories')
     .update(row).eq('module_key', mod).eq('name', cat);
   if (error) { toast('Could not save — ' + error.message, false); return false; }
@@ -1621,6 +1700,11 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   ['people', 'access', 'routing'].forEach(name =>
     $('tab-' + name).classList.toggle('hidden', t.dataset.tab !== name));
 }));
+/* #routing opens Case Routing: the old Automate Cases address lands here. */
+if (location.hash === '#routing') {
+  const t = document.querySelector('.tab[data-tab="routing"]');
+  if (t) t.click();
+}
 
 /* ── Loading ───────────────────────────────────────────────────── */
 

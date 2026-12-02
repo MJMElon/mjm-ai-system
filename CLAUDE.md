@@ -6908,6 +6908,30 @@ first. Same trap, third time.
 `nelos_automation.html` gained the three no-cache metas: every line of its
 code is inline, so the page IS the deploy, and it is the page being changed.
 
+### Automate Cases is MERGED into Case Routing
+
+The office, told the two pages were two views of one row: *"合成一页吧"*.
+So an automatic title is an ordinary row of Case Routing marked **AUTO**,
+its `auto_condition` under its name, and its From System cell is a dropdown
+of the system it LANDS WITH (`moveAuto`, written at once, clearing the
+PIC, a 23505 said in words). Its PIC is the seat select like any row; a
+title Automate Cases pointed at a PERSON (`pic_user_id`) shows the seat
+that person holds, and saving the row writes the seat and clears the
+name (`saveRule`), so a case never lands on two people.
+
+- **The Automation door is gone** from the NELOS dashboard, and so is the
+  `automation` tick on Module Assess Control. A saved `nelos_actions.
+  automation` is left in the database and read by nothing.
+- **`nelos_automation.html` only forwards** to `nelos_user_setting.html
+  #routing`, which opens the Case Routing tab. Its parked *Work that comes
+  round* schedule screen is in git history; `nelos_run_automations()`
+  still raises any schedule with or without a screen.
+- **Adding a new automatic condition** was never built (the + only said
+  so) and is not offered; it is a line of module code plus a title.
+
+Section 7 of `tests/a_case_category_can_be_retired.cjs`. Nothing to run in
+the database.
+
 ## A case category is retired, never deleted — and adding it back revives it
 
 The office asked for a cross on each row of Case Routing: *"i want to delete
