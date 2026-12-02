@@ -925,9 +925,27 @@
         /* Opens the nursery cases for this month, once, from the 7th. A nursery
            with nothing due gets no case, but is recorded so the month is whole. */
         let _sc2Opening = false;
+        /* The day the cases open is Seedling Stock System Settings, 2nd Cull
+           Setting (nops_maint_config key second_cull_case_day). Nothing saved,
+           or a read that fails, is the 7th. */
+        let SC2_DAY = 7, _sc2DayRead = null;
+        function sc2ReadDay() {
+            if (!_sc2DayRead) _sc2DayRead = (async () => {
+                try {
+                    const { data, error } = await _supabase.from('nops_maint_config').select('num_value').eq('key', 'second_cull_case_day').maybeSingle();
+                    const d = Number(data && data.num_value);
+                    if (!error && d >= 1 && d <= 28) SC2_DAY = d;
+                } catch (e) {}
+                return SC2_DAY;
+            })();
+            return _sc2DayRead;
+        }
+        const sc2DayWord = d => d + (d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th');
         async function sc2OpenCases() {
             const now = new Date();
-            if (now.getDate() < 7 || _sc2Opening || typeof _supabase === 'undefined') return;
+            if (typeof _supabase === 'undefined') return;
+            await sc2ReadDay();
+            if (now.getDate() < SC2_DAY || _sc2Opening) return;
             const month = sc2Month(now);
             _sc2Opening = true;
             try {
@@ -978,7 +996,7 @@
                     cells = rows.map(r => r.nelos_case_id
                         ? sc2CaseLink(r.nelos_case_id, r.case_no, r.case_status, r.nursery)
                         : `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${r.nursery}</span>` +
-                          `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : 'Opens on the 7th'}</span></span>`);
+                          `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : 'Opens on the ' + sc2DayWord(SC2_DAY)}</span></span>`);
                 }
                 document.getElementById('sc2-cells').innerHTML = cells.join('');
                 err.innerText = '';
@@ -1106,7 +1124,7 @@
            month only takes over on the 7th; until then the previous month stays on screen. */
         function c2DefaultMonth(d = new Date()) {
             const base = new Date(d.getFullYear(), d.getMonth(), 1);
-            if (d.getDate() < 7) base.setMonth(base.getMonth() - 1);
+            if (d.getDate() < (typeof SC2_DAY === 'number' ? SC2_DAY : 7)) base.setMonth(base.getMonth() - 1);
             return c2CurrentMonth(base);
         }
         function c2MonthLabel(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }); }
