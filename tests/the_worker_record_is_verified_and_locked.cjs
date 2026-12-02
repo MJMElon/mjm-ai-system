@@ -232,11 +232,11 @@ const classOf = (s) => (s && typeof s === 'object') ? s.cls : String(s);
     const s = await strip(page);
     check('P & D opens with the strip open and a Verify & lock button',
       [s.cls, s.buttons], ['verify-bar verify-open', ['✔ Verify & lock']]);
-    check('and it names the job, the nursery and the month',
-      /* The strip shows the month as a LABEL, which is what everything
-         else on this page shows; the KEY is what is stored. */
-      [/P & D/.test(s.text), /Ulu Niah Nursery 2/.test(s.text), s.text.includes(MLABEL)],
-      [true, true, true]);
+    /* The office took the wording off the OPEN strip ("不用show open"):
+       it is the Verify button and nothing else. The VERIFIED strip still
+       names the job, the nursery and the month (section 2). */
+    check('and it carries no wording, only the button',
+      [/Open\s*—/.test(s.text), s.text.replace(/\s+/g, ' ').trim()], [false, '✔ Verify & lock']);
 
     const everywhere = [];
     for (const job of ['pd', 'manuring', 'weeding', 'interrow', 'loading_seedlings',

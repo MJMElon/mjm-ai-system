@@ -293,14 +293,11 @@ const ok = (cond, what) => {
   ok(!SRC.includes('pay.lockedTitle'),
      'and so is the label that said Checked -- locked');
 
-  /* THE LOADING SEEDLINGS SHEET HAS ITS OWN LOCK AND IT IS NOT THIS ONE.
-     That one is a 🔒 somebody deliberately presses on a DO's gang, stored as
-     worked_by_locked_at, and the office did not ask for it to move. Taking
-     the Checked lock off must not take that one with it. */
-  ok(SRC.includes('_denyDoLocked') && SRC.includes('function _doLocked'),
-     'the DO gang lock on Loading Seedlings is untouched');
-  ok(SRC.includes('lockDoWorkers('),
-     '...and the button that sets it is still there');
+  /* THE PER-DO LOCK ON LOADING SEEDLINGS WENT, at the office's ask:
+     *"不必一条一条lock ... 其他tick untick可以改，unless我verify & lock掉"*.
+     The sheet's own Verify & lock is the only thing that shuts a tick. */
+  ok(!SRC.includes('function _doLocked') && !SRC.includes('lockDoWorkers('),
+     'there is no lock per DO any more');
 }
 
 console.log(fails ? `\n${fails} failed` : '\nall good');

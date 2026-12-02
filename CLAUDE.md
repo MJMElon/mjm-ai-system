@@ -2782,11 +2782,17 @@ handler that explains itself. A greyed cell over a gate that allows the press
 is the worst kind of wrong, because it looks configured — and once the press
 is allowed, an explanation is a sentence about a rule that no longer exists.
 
-**The Loading Seedlings sheet's own lock is a different thing and did not
-move.** That one is a 🔒 somebody deliberately presses on a DO's gang, stored
-as `worked_by_locked_at` / `worked_by_locked_by` (`_doLocked`,
-`_denyDoLocked`), and taking the Checked lock off must not take it with it —
-the test says so by name.
+**The Loading Seedlings sheet had a 🔒 per DO, and the office took it off**
+— *"不必一条一条lock. 反正DO是link的，其他tick untick可以改，unless我verify &
+lock掉"*. No lock button, no 🔒 beside a DO number, no `lock_do` tick on
+Module Assess Control: the sheet's own **Verify & lock** is the only thing
+that shuts a tick there. A `worked_by_locked_at` already stored on a DO is
+left in the database and read by nothing.
+`tests/loading_seedlings_has_no_lock_per_do.cjs`.
+
+**And the OPEN strip carries no wording** (*"不用show open"*): on every
+Worker Activity sheet it is only the Verify & lock button, with no box round
+it. The VERIFIED strip still names the job, the nursery, the month and who.
 
 `tests/checked_locks_the_qty_not_the_crew.cjs` drives the real
 `togglePayrollTick` and the real `syncTicks`; **9 of its 15 checks fail on
@@ -6978,8 +6984,8 @@ carry a `section`, and greys a block whose Open is off).
   approve publish_schedule (send to the phones). Without Publish, Save & Sync
   reads **Save draft** and `syncCurrentWork` never calls `saveSchedule`.
 - **Worker Activity**: open_activity; edit worker_record, tp_crew,
-  seed_planting, cull_edit, custom_rows; approve check_activity, lock_do,
-  verify, unverify.
+  seed_planting, cull_edit, custom_rows; approve check_activity,
+  verify, unverify. (`lock_do` went with the per-DO lock.)
 - **Setting** (admin-only): setting; edit set_plots, set_chemicals,
   set_job_scope, set_add_job, set_tp_date, set_crew; approve set_cull_rule.
 - **Delete is part of edit**: there is no delete tick.

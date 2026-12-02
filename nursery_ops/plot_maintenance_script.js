@@ -1568,7 +1568,6 @@ const MAINT_ACT_RULE = {
   cull_edit:        { sec: 'open_activity', fb: 'worker_record' },
   custom_rows:      { sec: 'open_activity', fb: 'worker_record' },
   check_activity:   { sec: 'open_activity', fb: 'view' },
-  lock_do:          { sec: 'open_activity', fb: 'worker_record' },
   verify:           { sec: 'open_activity', fb: 'worker_record' },
   unverify:         { sec: 'open_activity', fb: 'worker_record' },
   setting:          { admin: true },
@@ -1590,7 +1589,7 @@ const MAINT_ACT_LABEL = {
   worker_record: 'Tick workers on a sheet', tp_crew: 'Edit a transplanting crew',
   seed_planting: 'Seed Planting & Hyplug', cull_edit: 'Culling Monitoring: add & remove plots',
   custom_rows: 'Rows of an added job', check_activity: 'Check & uncheck a row',
-  lock_do: 'Lock a DO’s loading gang', verify: 'Verify & lock a sheet', unverify: 'Unlock a verified sheet',
+  verify: 'Verify & lock a sheet', unverify: 'Unlock a verified sheet',
   setting: 'Open Setting', set_plots: 'Plot capacity', set_chemicals: 'Chemical & fertiliser lists',
   set_job_scope: 'Where each job is done', set_add_job: 'Add & remove a job',
   set_tp_date: 'Transplanting date', set_crew: 'Worker list for each job',
@@ -1679,8 +1678,7 @@ function renderWorkRecVerify() {
     return;
   }
   el.className = 'verify-bar verify-open';
-  el.innerHTML = `<span>Open — ${what}</span>`
-    + `<span class="vb-spacer"></span>`
+  el.innerHTML = `<span class="vb-spacer"></span>`
     + (mayMaintAct('verify', 'worker_record')
         ? `<button class="btn btn-primary btn-sm" onclick="verifyWorkRec()">✔ Verify &amp; lock</button>`
         : `<span>Verifying needs the Verify tick on Nursery Maintenance in Module Assess Control.</span>`);
@@ -1776,8 +1774,8 @@ let _payrollSaveErr = {};
    who-was-ticked. A Delivery Order has no round, no schedule and no
    Checked figure to freeze a SEPARATE tick table against — total_qty IS
    the measured fact, not a live-ledger formula — so the single source of
-   truth for both the tick AND the lock is the DO row itself
-   (shared_do_records.worked_by_by_nursery / worked_by_locked_at/by),
+   truth for the tick is the DO row itself
+   (shared_do_records.worked_by_by_nursery),
    written directly by both this screen and the DO Signing phone app.
    Reusing payrollRowsFor/renderPayroll's `records`-shaped rows here would
    mean inventing fake plot/jenis/checked fields for something that is
@@ -1822,7 +1820,7 @@ async function loadDoRecordsForPayroll(n, m) {
 
   const { data, error } = await _supabase
     .from('shared_do_records')
-    .select('id, do_number, al_number, delivery_date, total_qty, remark, status, plot_1, plot_2, plot_3, plot_4, plot_5, qty_1, qty_2, qty_3, qty_4, qty_5, worked_by_by_nursery, worked_by_locked_at, worked_by_locked_by')
+    .select('id, do_number, al_number, delivery_date, total_qty, remark, status, plot_1, plot_2, plot_3, plot_4, plot_5, qty_1, qty_2, qty_3, qty_4, qty_5, worked_by_by_nursery')
     .gte('delivery_date', start)
     .lte('delivery_date', end)
     .not('status', 'in', DO_NOT_CANCELLED)
@@ -1942,11 +1940,11 @@ function loadingSeedlingsRows(n, m) {
     .sort((a, b) => String(a.d.delivery_date || '').localeCompare(String(b.d.delivery_date || '')));
 }
 
-function _doLocked(d) { return !!(d && d.worked_by_locked_at) && !isNopsAdmin; }
-
-function _denyDoLocked() {
-  alert('This DO is locked, so its workers are locked too.\n\nAsk an admin to change it.');
-}
+/* NO LOCK PER DO. There was a 🔒 per DO that froze its gang; the office
+   took it off: *"不必一条一条lock. 反正DO是link的，其他tick untick可以改，
+   unless我verify & lock掉"*. The only thing that shuts a tick here is the
+   sheet's own Verify & lock (wrAllows). A worked_by_locked_at already
+   stored on a DO is left in the database and read by nothing. */
 
 function toggleDoWorkerTick(doId, nKey, worker) {
   if (!wrAllows('loading_seedlings')) return;
@@ -1955,7 +1953,6 @@ function toggleDoWorkerTick(doId, nKey, worker) {
   const rows = _doRecordsCache[key] || [];
   const d = rows.find(x => x.id === doId);
   if (!d) return;
-  if (_doLocked(d)) { _denyDoLocked(); return; }
   const by = { ...(d.worked_by_by_nursery || {}) };
   const cur = by[nKey] || [];
   by[nKey] = cur.includes(worker) ? cur.filter(x => x !== worker) : [...cur, worker];
@@ -1976,32 +1973,6 @@ function persistDoWorkerTick(d) {
         if (error) console.warn('[maint] DO worker tick save failed:', error.message);
       });
   }, 400);
-}
-
-function lockDoWorkers(doId) {
-  if (!wrAllows('loading_seedlings')) return;
-  const n = getNursery(), m = getMonth();
-  const rows = _doRecordsCache[_doPayrollKey(n, m)] || [];
-  const d = rows.find(x => x.id === doId);
-  if (!d || _doLocked(d)) return;
-  const who = window.currentUserEmail || 'office';
-  if (!confirm('Lock the workers ticked for ' + (d.do_number || 'this DO') + '?\n\n'
-    + 'Nobody can change them after this except an admin.')) return;
-  const nowIso = new Date().toISOString();
-  d.worked_by_locked_at = nowIso;
-  d.worked_by_locked_by = who;
-  renderPayroll();
-  _supabase.from('shared_do_records')
-    .update({ worked_by_by_nursery: d.worked_by_by_nursery || {}, worked_by_locked_at: nowIso, worked_by_locked_by: who })
-    .eq('id', doId)
-    .then(({ error }) => {
-      if (error) {
-        console.warn('[maint] DO lock failed:', error.message);
-        d.worked_by_locked_at = null;
-        d.worked_by_locked_by = null;
-        renderPayroll();
-      }
-    });
 }
 
 /* ══ TRANSPLANTING — the FC Portal's own record, shown in the office ══
@@ -2602,7 +2573,7 @@ async function tpEditSave() {
    nothing else, so a conductor keying the same record at the same moment
    cannot have his crew overwritten by whatever this page last read.
 
-   Optimistic with a rollback, the same shape lockDoWorkers uses: the tick
+   Optimistic with a rollback: the tick
    appears at once because that is what somebody pressing it expects, and a
    refused write puts it back and says so rather than leaving a tick on
    screen that is not in the database. */
@@ -3276,20 +3247,14 @@ function renderLoadingSeedlingsPayroll() {
       const share = ticked.length ? qty / ticked.length : 0;
       ticked.forEach(w => { totals[w] += share; });
       capTotal += qty;
-      const locked = _doLocked(d);
-      const lockTitle = d.worked_by_locked_at
-        ? t('pay.doLocked', { who: d.worked_by_locked_by || 'someone', when: new Date(d.worked_by_locked_at).toLocaleString('en-MY') })
-        : '';
-      h += `<tr${locked ? ' class="pay-row-locked"' : ''}>
+      h += `<tr>
         <td style="font-weight:600;white-space:nowrap;">${d.delivery_date ? new Date(d.delivery_date).toLocaleDateString('en-MY') : '—'}</td>
         <td class="plot-td">${esc(d.remark || '—')}</td>
-        <td>${esc(d.do_number || '—')}${d.worked_by_locked_at ? ' 🔒' : ''}</td>
+        <td>${esc(d.do_number || '—')}</td>
         <td class="do-nursery" style="white-space:nowrap;">${esc(_doPlotNurseries(d).join(' / ') || '—')}</td>
         <td>${qty.toLocaleString()}</td>
-        ${wk.map(w => `<td class="check-td${cells.includes(w) ? ' ticked' : ''}${locked ? ' locked' : ''}" onclick="${locked ? '_denyDoLocked()' : `toggleDoWorkerTick(${d.id},'${n}','${String(w).replace(/'/g, "\\'")}')`}" title="${locked ? lockTitle + ' — ' + w : w}"></td>`).join('')}
-        <td style="font-weight:700;">${capFmt(share)}
-          ${!d.worked_by_locked_at && cells.length ? `<button class="btn btn-sm" style="margin-left:6px;font-size:10px;padding:2px 8px;" onclick="lockDoWorkers(${d.id})" title="Lock these workers — only an admin can change them after">🔒</button>` : ''}
-        </td>
+        ${wk.map(w => `<td class="check-td${cells.includes(w) ? ' ticked' : ''}" onclick="toggleDoWorkerTick(${d.id},'${n}','${String(w).replace(/'/g, "\\'")}')" title="${esc(w)}"></td>`).join('')}
+        <td style="font-weight:700;">${capFmt(share)}</td>
       </tr>`;
     });
   }
@@ -5818,7 +5783,6 @@ const I18N = {
     'pay.tpNotDoneFoot':'{n} job(s) are recorded as NOT DONE — a blanket spray is not always needed, so a plot can genuinely never have one. They are in no total here and on no salary claim. That is the conductor’s answer, not a missing crew.',
     'pay.noDOs':'No Delivery Order has been issued for this nursery this month yet.',
     'pay.loadingHint':'Ticks come from the driver’s phone when the DO is signed, or from here if nobody has ticked it yet. Once saved, a row locks — only an admin can change it after that.',
-    'pay.doLocked':'Locked — saved by {who} on {when}. Only an admin can change this.',
     'pay.loading':'Loading…',
     'pay.noWorkers':'No general worker is on the Worker System register for this nursery yet. Add them on the 555 Worker Portal\u2019s Manage page and they will appear here.',
     'pay.linkedNote':'Worker names come from the Worker System on the 555 Worker Portal\u2019s Manage page and follow any change made there.',
@@ -6039,7 +6003,6 @@ const I18N = {
     'pay.tpNotDoneFoot':'{n} kerja direkod sebagai TIDAK DIBUAT — semburan rata tidak selalu diperlukan, jadi ada plot yang memang tidak pernah perlu. Ia tiada dalam mana-mana jumlah di sini dan tiada dalam tuntutan gaji. Itu jawapan conductor, bukan pekerja yang tertinggal.',
     'pay.noDOs':'Belum ada Delivery Order dikeluarkan untuk nurseri ini bulan ini.',
     'pay.loadingHint':'Tanda datang daripada telefon pemandu semasa DO ditandatangan, atau dari sini jika belum ditanda lagi. Setelah disimpan, baris dikunci — hanya admin boleh menukarnya selepas itu.',
-    'pay.doLocked':'Dikunci — disimpan oleh {who} pada {when}. Hanya admin boleh menukarnya.',
     'pay.loading':'Memuatkan…',
     'pay.noWorkers':'Belum ada pekerja am untuk nurseri ini dalam daftar Worker System. Tambah di halaman Manage Portal 555 FC dan nama akan muncul di sini.',
     'pay.linkedNote':'Nama pekerja diambil daripada Worker System di halaman Manage Portal 555 FC dan mengikut sebarang pindaan di sana.',
@@ -18377,7 +18340,7 @@ const FN_NEED = {
   removeProofPhotos: 'check_record', restoreProofPhotos: 'check_record',
   saveAllSchedules: 'publish_schedule',
   togglePayrollTick: 'worker_record', toggleDoWorkerTick: 'worker_record',
-  lockDoWorkers: 'lock_do', tpEditStart: 'tp_crew', tpEditSave: 'tp_crew',
+  tpEditStart: 'tp_crew', tpEditSave: 'tp_crew',
   toggleTransplantChecked: 'check_activity', toggleSeedPlantingCheck: 'check_activity',
   toggleCullChecked: 'check_activity', toggleCustomJobCheck: 'check_activity',
   setSeedPlantingJobOff: 'seed_planting', setSeedPlantingQty: 'seed_planting',

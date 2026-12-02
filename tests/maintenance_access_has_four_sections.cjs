@@ -109,7 +109,7 @@ check('ONE Check per section: Work Record', kindOf('check_record'), 'approve');
 check('ONE Check per section: Worker Activity', kindOf('check_activity'), 'approve');
 check('no other check tick', ACTS.filter(a => /check/.test(a.key)).map(a => a.key).sort(), ['check_activity', 'check_record']);
 check('delete goes with edit: no delete tick of its own', ACTS.filter(a => /delete/.test(a.key)).length, 0);
-check('verify, unlock and lock are approve', ['verify', 'unverify', 'lock_do'].map(kindOf), ['approve', 'approve', 'approve']);
+check('verify and unlock are approve', ['verify', 'unverify'].map(kindOf), ['approve', 'approve']);
 
 if (!RULE) check('section 3 needs the rule table (absent on the previous code)', false, true);
 else {
@@ -360,7 +360,7 @@ async function bootPage(browser, perms, admin) {
     const M = { view: true, open_record: true, add_record: true, edit_submission: true, merge_record: false,
       check_record: false, approve: false, open_schedule: true, tick_schedule: true, publish_schedule: false,
       open_activity: false, worker_record: true, tp_crew: true, seed_planting: true, cull_edit: true,
-      custom_rows: true, check_activity: true, lock_do: true, verify: true, unverify: true, setting: false };
+      custom_rows: true, check_activity: true, verify: true, unverify: true, setting: false };
     const { page, errs, alerts } = await bootPage(browser,
       { modules: { nursery_ops: 'normal' }, nursery_ops_actions: { maintenance: M } }, false);
     const tabShown = (n) => page.evaluate((n) => {

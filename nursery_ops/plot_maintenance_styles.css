@@ -840,15 +840,6 @@ tr.sp-sub-row td.th-left{text-align:left;text-transform:uppercase;}
    grey-green so an empty locked cell cannot be mistaken for one waiting to be
    filled. Pressing it still says why, which is why the cursor is default
    rather than not-allowed: not-allowed reads as a dead page. */
-.sched-table tbody tr.pay-row-locked > td{background:#f2fbf4;}
-.sched-table tbody tr.pay-row-locked:hover > td{background:#e7f6ec;}
-td.check-td.locked{cursor:default;}
-td.check-td.locked:hover{background:transparent;}
-tr.pay-row-locked td.check-td.locked:hover{background:#e7f6ec;}
-td.check-td.locked::before{border-color:#cfe0d5;background:#f7faf8;}
-td.check-td.locked:hover::before{border-color:#cfe0d5;}
-td.check-td.locked.ticked::before{border-color:#7fae92;background:#7fae92;}
-td.check-td.locked.ticked:hover::before{border-color:#7fae92;}
 
 /* Quantity derived from the batch report's movement data rather than keyed by
    hand — marked so a linked number is never mistaken for an entered one. */
@@ -1984,7 +1975,8 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
             padding:10px 14px;border-radius:12px;margin-bottom:12px;
             font-size:12px;font-weight:700;line-height:1.4;}
 .verify-bar:empty{display:none;}
-.verify-open{background:#f8fafc;border:1.5px solid var(--border);color:var(--text-faint);}
+/* Open needs no words: the bar is only the Verify button, on the right. */
+.verify-open{background:transparent;border:0;padding:0;color:var(--text-faint);}
 .verify-done{background:#ecfdf5;border:1.5px solid #6ee7b7;color:#065f46;}
 .verify-bar .vb-who{font-weight:800;}
 .verify-bar .vb-spacer{flex:1;}

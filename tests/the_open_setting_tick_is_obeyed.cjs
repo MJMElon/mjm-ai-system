@@ -194,8 +194,6 @@ console.log('\n-- 4. Nothing else moved --');
      culling-incentive crew to anybody ticked for piece rates. */
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const body = strip(SCRIPT);
-  is('a locked DO still asks the module level',
-     /_doLocked\(d\)\s*\{[^}]*isNopsAdmin/.test(body), true);
   /* Culling Monitoring add and remove are their OWN tick now
      (cull_edit, Worker Activity), not the module level and not Setting. */
   is('culling add and remove ask their own tick, not Setting',
