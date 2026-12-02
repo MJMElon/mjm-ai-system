@@ -7370,6 +7370,7 @@ function _proofCell(r) {
     const tip = 'Photos removed' + (who ? ' by ' + who : '') + (r.proofOff.at ? ' on ' + String(r.proofOff.at).slice(0, 10) : '');
     const typedAns = /^(photoprovided|nophoto)$/.test(String(r.remark || '').toLowerCase().replace(/[^a-z]/g, ''));
     return (typedAns ? '' : own) + `<div title="${esc(tip)}"><span style="font:inherit;color:#b42318;font-weight:700;">No photo</span></div>`
+      + (r.proofOff.note ? `<div style="font-size:12px;">${esc(r.proofOff.note)}</div>` : '')
       + `<div style="font-size:11px;color:var(--text-muted);">Photos removed · <button type="button" class="proof-btn" onclick="restoreProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;color:var(--green-text);text-decoration:underline;cursor:pointer;">Undo</button></div>`;
   }
   const want = ids.filter((id) => !_proofPhotos.has(id));
@@ -7421,6 +7422,7 @@ function openProofPhotos(id) {
   if (!urls.length) return;
   let i = 0;
   const box = document.createElement('div');
+  box.id = 'proof-viewer';
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;';
   const btn = 'position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:26px;font-weight:900;cursor:pointer;';
   box.innerHTML = `<img style="max-width:92vw;max-height:84vh;object-fit:contain;border-radius:10px;">`
@@ -7433,6 +7435,8 @@ function openProofPhotos(id) {
   const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
   const go = (d) => { i = (i + d + urls.length) % urls.length; show(); };
   const key = (e) => {
+    if (!box.isConnected) { document.removeEventListener('keydown', key, true); return; }
+    if (document.getElementById('proof-rm-box')) { if (e.key === 'Escape') { e.stopPropagation(); document.getElementById('proof-rm-box').remove(); } return; }
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
     else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
   };
@@ -7450,12 +7454,39 @@ function openProofPhotos(id) {
    row keeps the decision (proofOff) and reads No photo; the photos stay on
    the phone records, and Undo puts them back. */
 function removeProofPhotos(id) {
+  /* The office: "removed了要写remark". A small window asks why, and the
+     reason is required: a row that reads No photo over photos a worker
+     did take has to say what was wrong with them. */
   const r = (records || []).find((x) => x.id === id);
   if (!r) return false;
-  if (!confirm(`Remove the photos from ${r.plot} ${_tarikhDisplay(r.tarikh)}? The row will read No photo. The phone records are not changed, and Undo brings them back.`)) return false;
-  r.proofOff = { by: _wrSigner(), at: new Date().toISOString() };
-  renderRecords(); persistRecords();
-  return true;
+  const box = document.createElement('div');
+  box.id = 'proof-rm-box';
+  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;';
+  box.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px;width:min(420px,92vw);font:inherit;">
+      <div style="font-weight:800;margin-bottom:6px;">Remove photos: ${esc(r.plot)} · ${esc(_tarikhDisplay(r.tarikh))}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">The row will read No photo. The phone records are not changed, and Undo brings the photos back.</div>
+      <textarea id="proof-rm-note" rows="3" placeholder="Remark: why these photos are not this work" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;"></textarea>
+      <div id="proof-rm-err" style="color:#b42318;font-size:12px;min-height:16px;margin-top:4px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" data-c="1" style="font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Cancel</button>
+        <button type="button" data-ok="1" style="font:inherit;font-weight:700;padding:7px 14px;border-radius:8px;border:0;background:#b42318;color:#fff;cursor:pointer;">Remove photos</button>
+      </div></div>`;
+  const close = () => box.remove();
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (e.target === box || (b && b.dataset.c)) return close();
+    if (b && b.dataset.ok) {
+      const note = box.querySelector('#proof-rm-note').value.trim();
+      if (!note) { box.querySelector('#proof-rm-err').textContent = 'Write a remark first.'; return; }
+      r.proofOff = { by: _wrSigner(), at: new Date().toISOString(), note };
+      close();
+      const viewer = document.getElementById('proof-viewer'); if (viewer) viewer.remove();
+      renderRecords(); persistRecords();
+    }
+  });
+  document.body.appendChild(box);
+  box.querySelector('#proof-rm-note').focus();
+  return false;
 }
 function restoreProofPhotos(id) {
   const r = (records || []).find((x) => x.id === id);

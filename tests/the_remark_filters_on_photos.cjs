@@ -162,10 +162,18 @@ async function boot(browser) {
   await ev(() => openProofPhotos(1));
   check('the photo viewer offers Remove photos', await ev(() => !!document.querySelector('button[data-rm]')), true);
   await ev(() => document.querySelector('button[data-rm]').click());
+  await page.waitForTimeout(100);
+  check('it asks for a remark', await ev(() => !!document.getElementById('proof-rm-note')), true);
+  await ev(() => document.querySelector('#proof-rm-box button[data-ok]').click());
+  check('…and refuses to remove without one', await ev(() => !!records.find((r) => r.id === 1).proofOff), false);
+  check('…saying so', await ev(() => document.getElementById('proof-rm-err').textContent), 'Write a remark first.');
+  await ev(() => { document.getElementById('proof-rm-note').value = 'Photos are of B2';
+    document.querySelector('#proof-rm-box button[data-ok]').click(); });
   await page.waitForTimeout(150);
-  check('…the viewer closes', await ev(() => !document.querySelector('button[data-rm]')), true);
-  check('…and B1 now reads No photo, saying the photos were removed',
-    (await plots())[0].replace(/\s+/g, ' '), 'No photoPhotos removed · Undo');
+  check('…the viewer closes', await ev(() => !document.querySelector('button[data-rm]') && !document.getElementById('proof-rm-box')), true);
+  check('…and B1 now reads No photo, with the remark and Undo',
+    (await plots())[0].replace(/\s+/g, ' '), 'No photoPhotos are of B2Photos removed · Undo');
+  check('…the remark is kept on the row', await ev(() => records.find((r) => r.id === 1).proofOff.note), 'Photos are of B2');
   check('…the row keeps who removed them', await ev(() => !!records.find((r) => r.id === 1).proofOff), true);
   check('…the photos themselves are untouched', await ev(() => _proofPhotos.get('11').length), 1);
   await pick('photo');
