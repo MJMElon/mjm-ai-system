@@ -602,6 +602,62 @@
     .th { display:flex; flex-wrap:wrap; gap:8px; padding:11px 16px; }
     .tr { grid-template-columns:1fr; gap:10px; padding:15px 16px; }
   }
+
+  /* ══ CASE DETAIL CARDS ═══════════════════════════════════════════
+     The view dialog is three cards, one per stage, each ending with its
+     signature in the bottom-right corner. Same palette; nothing new. */
+  .s-case-by { text-align:right; font-weight:500; color:#94a3b8; font-size:11px;
+               margin-top:12px; padding-top:9px; border-top:1px dashed #f3d9ea; }
+  .s-case-by b { font-weight:600; color:#64748b; }
+  .v-date, .s-part-v, .s-case-g .s-case-v { font-variant-numeric:tabular-nums; }
+  .s-case-g { gap:0 14px; font-size:12.5px; line-height:1.5; }
+  .s-case-g > .s-case-k, .s-case-g > .s-case-v { padding:7px 0; border-top:1px solid #f8e8f2; }
+  .s-case-g > .s-case-k:nth-child(1), .s-case-g > .s-case-v:nth-child(2) { border-top:none; }
+  .s-case-k { font-size:10.5px; font-weight:600; letter-spacing:.06em; padding-top:9px !important; }
+  .s-case-v { font-weight:500; color:#1e293b; }
+  .s-parts { display:flex; flex-direction:column; gap:3px; }
+  .s-part { display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+            padding:3px 8px; border-radius:7px; background:#fdf6fa; }
+  .s-part-k { color:#64748b; font-weight:500; }
+  .s-part-v { font-weight:600; color:#1e293b; text-align:right; white-space:nowrap; }
+  .s-part-only { text-align:left; white-space:normal; font-weight:500; }
+
+  #view-scrim .sheet { max-width:620px; border-radius:20px; display:flex; flex-direction:column; }
+  #view-scrim .m-head { padding:16px 20px; border-radius:20px 20px 0 0; align-items:center;
+                        position:sticky; top:0; z-index:2; }
+  #view-scrim .m-title { font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700;
+                         font-size:15px; letter-spacing:.06em; }
+  #view-scrim .m-sub { display:inline-block; margin-top:6px; padding:2px 10px; border-radius:999px;
+                       background:rgba(255,255,255,.18); font-family:Inter,system-ui,sans-serif;
+                       font-size:11px; font-weight:600; letter-spacing:.02em; }
+  #view-scrim .m-body { gap:14px; background:#fffafd; }
+  #view-scrim .m-foot { padding:14px 20px 16px; position:sticky; bottom:0; background:#fff; }
+  #view-scrim .m-cancel { padding:10px 26px; }
+  .v-card { border:1px solid #f3d9ea; border-radius:14px; background:#fff;
+            padding:14px 16px 12px; box-shadow:0 1px 2px rgba(145,54,115,.05); }
+  .v-card.hidden { display:none; }
+  .v-card-h { font-size:10.5px; font-weight:700; color:#bc4996; text-transform:uppercase;
+              letter-spacing:.12em; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .v-card-h::before { content:''; width:7px; height:7px; border-radius:999px; background:currentColor; }
+  .v-card-sol { background:#fffcfe; }
+  .v-card-cls .v-card-h { color:#475569; }
+  .v-card-cls { border-color:#e2e8f0; background:#fcfcfd; }
+  .v-card .s-case { border:none; background:transparent; padding:0; border-radius:0; }
+  .v-card .s-case-t { font-size:15px; font-weight:700; line-height:1.4; }
+  .v-text { font-size:13px; line-height:1.6; color:#1e293b; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .v-card .s-shots { margin-top:12px; }
+  .v-card .s-shots figure { flex:0 0 132px; max-width:132px; min-width:0; }
+  .v-card .s-shots img { aspect-ratio:4/3; object-fit:cover; border-radius:10px; border:1px solid #f3d9ea; }
+  .v-card .s-case-shot { max-height:220px; object-fit:cover; border-radius:10px; }
+  .v-by:empty { display:none; }
+  @media (max-width:520px) {
+    #view-scrim .scrim, #view-scrim { padding:8px; }
+    .v-card { padding:12px 13px 10px; }
+    .s-case-g { grid-template-columns:1fr; }
+    .s-case-g > .s-case-k { padding:8px 0 0 !important; }
+    .s-case-g > .s-case-v { border-top:none; padding:2px 0 7px; }
+    .v-card .s-shots figure { flex:1 1 calc(50% - 4px); max-width:none; }
+  }
 </style>
     <script src="../shared/shared_cf_select.js"></script>
 <script src="../shared/shared_page_memory.js?v=2"></script>
@@ -828,23 +884,30 @@
     <div class="m-body">
       <!-- The case photo is inside the block now, printed by
            caseBlockHtml, so every dialog that restates a case shows it. -->
-      <div id="v-case" class="s-case"></div>
+      <!-- THREE CARDS, ONE PER STAGE: what was asked, how it was solved,
+           and who closed it. Each ends with its own signature, bottom
+           right, in the same words (Created by / Solved by / Closed by). -->
+      <section class="v-card v-card-req">
+        <div class="v-card-h">Case details</div>
+        <div id="v-case" class="s-case"></div>
+      </section>
 
       <!-- Only on a case that has been solved. -->
-      <div class="m-sec hidden" id="v-solved">
-        <div class="m-sec-h">How it was solved</div>
-        <div id="v-res" class="s-case-v"></div>
+      <section class="m-sec v-card v-card-sol hidden" id="v-solved">
+        <div class="v-card-h">How it was solved</div>
+        <div id="v-res" class="v-text"></div>
         <div id="v-res-photos" class="s-shots hidden"></div>
-      </div>
+        <div id="v-solved-by" class="s-case-by v-by"></div>
+      </section>
 
       <!-- Only on a case somebody has closed. The solver's word and the
            closer's are two different sentences by two different people,
-           so they are two sections rather than one paragraph. -->
-      <div class="m-sec hidden" id="v-closed">
-        <div class="m-sec-h">Closed</div>
-        <div id="v-close-remark" class="s-case-v"></div>
-        <div id="v-closed-by" class="s-case-by"></div>
-      </div>
+           so they are two cards rather than one paragraph. -->
+      <section class="m-sec v-card v-card-cls hidden" id="v-closed">
+        <div class="v-card-h">Closed</div>
+        <div id="v-close-remark" class="v-text"></div>
+        <div id="v-closed-by" class="s-case-by v-by"></div>
+      </section>
     </div>
 
     <div class="m-foot">
@@ -1696,15 +1759,37 @@ function caseBlockHtml(c) {
       bits.map(([k, v]) => `<div class="s-case-k">${esc(k)}</div><div class="s-case-v">${
         /* THE COORDINATE ITSELF OPENS GAIA GPS, here and in the list row:
            locLinkHtml is the one place that draws it. */
-        locLinkHtml(c, k, v)}</div>`).join('') +
+        valueHtml(c, k, v)}</div>`).join('') +
     `</div>` +
     /* Who raised it, and when, at the foot of the block. It is the
        provenance of the case rather than a fact about the work, so it
        reads last — the way a signature does. */
-    `<div class="s-case-by">Created by <b>${
-       c.raised_by ? esc(withTier(c.raised_by, c.raised_by_id)) : 'unknown'}</b>${
-       c.created_at ? ' · ' + esc(new Date(c.created_at).toLocaleDateString(
-         'en-MY', { day:'numeric', month:'short', year:'numeric' })) : ''}</div>`;
+    `<div class="s-case-by">${byLineHtml('Created by',
+       c.raised_by ? withTier(c.raised_by, c.raised_by_id) : 'unknown',
+       c.created_at ? new Date(c.created_at).toLocaleDateString(
+         'en-MY', { day:'numeric', month:'short', year:'numeric' }) : '')}</div>`;
+}
+
+/* "Created by / Solved by / Closed by", one shape for all three: the
+   prefix muted, the person bold, the date in tabular figures. */
+function byLineHtml(prefix, who, when) {
+  return `${esc(prefix)} <b>${esc(who || 'unknown')}</b>` +
+    (when ? ` · <span class="v-date">${esc(when)}</span>` : '');
+}
+
+/* A value written as "Baki 3,000 (12%) · Pilihan pokok inang 400 · Baki
+   akhir 2,600 (10%)" is three figures, so it is drawn as three lines, each
+   a label and its figure, rather than one string somebody has to read
+   along to check. A value with no middle dot is left as it was. */
+function valueHtml(c, k, v) {
+  const s = String(v == null ? '' : v);
+  if (/^location$/i.test(k) || !/\s·\s/.test(s)) return locLinkHtml(c, k, v);
+  return '<div class="s-parts">' + s.split(/\s+·\s+/).map(part => {
+    const m = part.match(/^([^\d\s].*?[^\d\s])\s+([−-]?\d[\d.,]*(?:\s*\(.*\))?)$/);
+    return m
+      ? `<div class="s-part"><span class="s-part-k">${esc(m[1])}</span><span class="s-part-v">${esc(m[2])}</span></div>`
+      : `<div class="s-part"><span class="s-part-v s-part-only">${esc(part)}</span></div>`;
+  }).join('') + '</div>';
 }
 
 /* Reading a case. Everything the row shows, plus the picture and — where
@@ -1795,9 +1880,9 @@ function openView(c) {
   if (done) {
     const by = [c.resolved_by, c.resolved_at && fmtDate(String(c.resolved_at).slice(0, 10))]
       .filter(Boolean).join(' · ');
-    $('v-res').innerHTML =
-      esc(c.resolution || 'Solved, with nothing written about it.') +
-      (by ? `<div class="s-case-by" style="margin-top:5px">${esc(by)}</div>` : '');
+    $('v-res').textContent = c.resolution || 'Solved, with nothing written about it.';
+    $('v-solved-by').innerHTML = byLineHtml('Solved by', c.resolved_by,
+      c.resolved_at && fmtDate(String(c.resolved_at).slice(0, 10)));
     const shots = shotsOf(c);
     const rp = $('v-res-photos');
     rp.classList.toggle('hidden', !shots.length);
@@ -1817,10 +1902,8 @@ function openView(c) {
   if (shut) {
     $('v-close-remark').textContent =
       c.close_remark || 'Closed with nothing written about it.';
-    const by = [c.closed_by, c.closed_at && fmtDate(String(c.closed_at).slice(0, 10))]
-      .filter(Boolean).join(' · ');
-    $('v-closed-by').textContent = by ? 'Closed by ' + by : '';
-    $('v-closed-by').classList.toggle('hidden', !by);
+    $('v-closed-by').innerHTML = byLineHtml('Closed by', c.closed_by,
+      c.closed_at && fmtDate(String(c.closed_at).slice(0, 10)));
   }
 
   $('view-scrim').classList.remove('hidden');
