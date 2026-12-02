@@ -447,6 +447,9 @@ duplicate in it, which is exactly the kind of thing that gets lived with.
   additive and soft, so a browser holding yesterday's copy behaves exactly
   as it does today; it needs **one hard reload per machine** to pick the
   plots up.
+- **audit.mjmnursery.com IS NO LONGER IN USE** (the office, Dec 2026): the
+  audit module is used at ai.mjmnursery.com/audit/, live once pushed. What
+  follows is history.
 - **THE AUDIT MIRROR IS HOW THIS REACHES audit.mjmnursery.com**, and it
   runs hourly: `MJMNurseryAudit` copies `audit/` and `shared/*.js` from
   here, so nothing of this is live there until it has. **Check its last
@@ -12901,6 +12904,6 @@ from its own page.
   being Papan PN 1 to 31.
 
 `audit_settings.js?v=5` on every page, the three scripts bumped, `VER` to
-`mjm-26120201`. It reaches audit.mjmnursery.com on the next hourly mirror.
+`mjm-26120201`. It is live on ai.mjmnursery.com/audit/ once pushed.
 `tests/a_removed_round_is_not_offered.cjs` (11 of 16 fail on the previous
 code). Nothing to run in the database.
