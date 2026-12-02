@@ -128,7 +128,7 @@
         .lp-cyc-chart + .lp-cyc-chart { margin-top:28px; }
         .lp-cyc-ct { font-size:14px; font-weight:800; color:#1f2933; margin-bottom:2px; }
         .lp-cyc-cs { font-size:10.5px; font-weight:500; color:#6b7280; margin-bottom:10px; }
-        .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr 64px; align-items:center; row-gap:6px; column-gap:12px; }
+        .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr; padding-right:28px; align-items:center; row-gap:6px; column-gap:12px; }
         .lp-cyc-ax { position:relative; height:16px; }
         .lp-cyc-ax span { position:absolute; bottom:2px; transform:translateX(-50%); font-size:10px; font-weight:700; color:#374151; white-space:nowrap; }
         .lp-cyc-p { font-size:12px; font-weight:700; color:#1f2933; }
@@ -136,13 +136,10 @@
         .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:2px; z-index:1; }
         .lp-cyc-chart.s .lp-cyc-b { background:#A8701E; }
         .lp-cyc-chart.t .lp-cyc-b { background:#2E6B4A; }
-        .lp-cyc-ov { position:absolute; left:64px; right:76px; top:18px; bottom:0; pointer-events:none; z-index:2; }
+        .lp-cyc-ov { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:2; }
         .lp-cyc-fl { position:absolute; top:-4px; bottom:0; width:0; border-left:1.5px dashed #374151; }
         .lp-cyc-tk { position:absolute; top:0; bottom:0; width:0; border-left:1px solid #e5e7eb; }
-        .lp-cyc-bg { position:absolute; left:64px; right:76px; top:18px; bottom:0; pointer-events:none; z-index:0; }
-        .lp-cyc-v { font-size:12px; font-weight:700; color:#1f2933; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-        .lp-cyc-v.none { font-size:10px; font-weight:500; color:#9ca3af; }
-        .lp-cyc-v.over { color:#1f2933; }
+        .lp-cyc-bg { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:0; }
         @media print {
             @page { size: A4 landscape; margin: 10mm; }
             html, body { background:#fff !important; }
@@ -156,7 +153,7 @@
         .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
         .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
-        .lp-rot-wrap { overflow-x:auto; }
+        .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); }
         .lp-rot-c { height:46px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#3d2610; }
         .lp-rot-c small { font-size:10px; font-weight:600; }
         .lp-rot-c.fut { background:#eee4ef; border-color:#eee4ef; }
@@ -330,7 +327,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=1"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=3"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -687,12 +684,13 @@
         const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         return 'Est. ' + M[m % 12] + ' ' + (y + Math.floor(m / 12));
     }
+    // Completed cycles are hidden every time the page is opened or refreshed.
+    // The tick is kept in memory only, so moving between side bar entries
+    // keeps whatever was chosen, and a reload starts hidden again.
+    let _lpHideDone = true;
     function lpHideDone(v) {
-        try {
-            if (v === undefined) return localStorage.getItem('lp_hide_done') === '1';
-            localStorage.setItem('lp_hide_done', v ? '1' : '0');
-        } catch (e) {}
-        return !!v;
+        if (v !== undefined) _lpHideDone = !!v;
+        return _lpHideDone;
     }
     /* The 3rd culling of a batch is shown only once that batch has started
        selling out of the plot (see cycleHtml). */
@@ -1108,26 +1106,26 @@
        plot that went round more than once that year (the office: "我们要证明给
        老板看 一年 一个plot是可以超过一个cycle的"). */
     function lpCycleChartsHtml(rows, year, lab) {
-        const fmt = n => Number(n || 0).toLocaleString('en-MY');
+        /* A bar is a COUNT of cycles, never a fraction (the office: "永远只有cycle
+           1 cycle 2 种了一次就是1 卖了一次就是1 两次就是2"): how many cycles
+           were transplanted in the year, and how many cycles sold in it. No
+           figure column, the bar says it. */
         const kinds = [
-            { k: 's', title: 'Sales cycle', sub: 'Seedlings sold out of the plot in ' + year + ' ÷ plot capacity', tot: r => r.months.reduce((a, x) => a + (x.col || 0), 0) },
-            { k: 't', title: 'Transplant cycle', sub: 'Seedlings transplanted into the plot in ' + year + ' ÷ plot capacity', tot: r => r.months.reduce((a, x) => a + (x.tr || 0), 0) },
+            { k: 's', title: 'Sales cycle', sub: 'Cycles that sold out of the plot in ' + year, n: r => r.cycSales || 0, word: 'sold in' },
+            { k: 't', title: 'Transplant cycle', sub: 'Cycles transplanted into the plot in ' + year, n: r => r.cycTr || 0, word: 'transplanted in' },
         ];
+        const N = 2;
+        const lines = [50, 100];
         return kinds.map(K => {
-            const v = rows.map(r => ({ plot: r.plot, cap: r.cap, n: K.tot(r), c: r.cap > 0 ? K.tot(r) / r.cap : null }));
-            const N = Math.max(2, Math.ceil(Math.max(0, ...v.map(x => x.c || 0)) + 1e-9));
-            const lines = Array.from({ length: N }, (_, i) => (i + 1) / N * 100);
             const fl = `<div class="lp-cyc-ov">${lines.map(p => `<i class="lp-cyc-fl" style="left:${p}%"></i>`).join('')}</div>`;
-            const ticks = Array.from({ length: N * 4 }, (_, i) => (i + 1) / (N * 4) * 100).filter(p => !lines.some(q => Math.abs(q - p) < 1e-6));
+            const ticks = [25, 75];
             const bg = `<div class="lp-cyc-bg">${ticks.map(p => `<i class="lp-cyc-tk" style="left:${p}%"></i>`).join('')}</div>`;
             let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
-                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div><div></div>`;
-            v.forEach(x => {
-                const tip = `${x.plot} · ${fmt(x.n)} in ${year}${x.cap > 0 ? ' · capacity ' + fmt(x.cap) : ' · no capacity keyed'}`;
-                const w = x.c == null ? 0 : Math.min(100, x.c / N * 100);
-                h += `<div class="lp-cyc-p">${x.plot}</div><div class="lp-cyc-tr" title="${tip}"><div class="lp-cyc-b" style="width:${w}%"></div></div>`
-                    + (x.c == null ? '<div class="lp-cyc-v none">No capacity</div>'
-                        : `<div class="lp-cyc-v${x.c > 1 ? ' over' : ''}" title="${tip}">${x.c.toFixed(2)}</div>`);
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div>`;
+            rows.forEach(r => {
+                const n = K.n(r);
+                const tip = `${r.plot} · ${n} cycle${n === 1 ? '' : 's'} ${K.word} ${year}`;
+                h += `<div class="lp-cyc-p">${r.plot}</div><div class="lp-cyc-tr" title="${tip}" data-n="${n}"><div class="lp-cyc-b" style="width:${Math.min(n, N) / N * 100}%"></div></div>`;
             });
             return h + bg + fl + '</div></div>';
         }).join('');
@@ -1157,12 +1155,62 @@
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
         document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
         { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
-            `<span>Figures are cycles: the year total divided by the plot capacity</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
+            `<span>Each bar counts cycles: transplanted once is 1, sold in two cycles is 2</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         lpRotEnsureCss();
-        const h = lpRotationGridHtml(rows, { year: ROT_YEAR, todayYM, set: LP_SET });
+        /* ONE STRIP OF EVERY YEAR, scrolled sideways (the office: "鼠标scroll
+           down就是往右 可以看到2027 scroll up就是往左 可以看到之前的"). Each year
+           is worked out on its own and laid end to end; the year chips scroll
+           to that year January. */
+        const all = rows.map(r => Object.assign({}, r, { months: [] }));
+        years.forEach(y => {
+            const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, ROT.caps[NUR] || {}, todayYM, LP_SET);
+            ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
+        });
+        const h = lpRotationGridHtml(all, { year: ROT_YEAR, todayYM, set: LP_SET });
         document.getElementById('lp-cyc-charts').innerHTML = lpCycleChartsHtml(rows, ROT_YEAR, lab);
-        document.getElementById('lp-rot-all').innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
+        const grid = document.getElementById('lp-rot-all');
+        const nM = all.length ? all[0].months.length : 12;
+        grid.classList.toggle('scroll', !!all.length);
+        grid.style.gridTemplateColumns = all.length ? `64px 56px repeat(${nM}, 88px)` : '';
+        grid.innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
+        lpRotScrollTo(ROT_YEAR + '-01');
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
+    }
+    // Bring a month to the left edge of the strip, just past the plot columns.
+    function lpRotScrollTo(ym) {
+        const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
+        const mh = document.querySelector(`#lp-rot-all .lp-rot-mh[data-ym="${ym}"]`);
+        if (!wrap || !mh) return;
+        const fixed = document.querySelector('#lp-rot-all .lp-rot-stk.b');
+        const edge = fixed ? fixed.getBoundingClientRect().right : wrap.getBoundingClientRect().left;
+        wrap.scrollLeft = Math.max(0, wrap.scrollLeft + mh.getBoundingClientRect().left - edge - 6);
+    }
+    // The year in the middle of the strip names the title and lights its chip.
+    function lpRotYearOnScreen() {
+        const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
+        if (!wrap || document.getElementById('lp-rot').classList.contains('printv')) return;
+        const fixed = document.querySelector('#lp-rot-all .lp-rot-stk.b'), wr = wrap.getBoundingClientRect();
+        const left = fixed ? fixed.getBoundingClientRect().right : wr.left, mid = left + (wr.right - left) / 2;
+        let y = '';
+        document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]').forEach(mh => { if (mh.getBoundingClientRect().left <= mid) y = mh.dataset.ym.slice(0, 4); });
+        if (!y || y === ROT_YEAR) return;
+        ROT_YEAR = y;
+        document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${NURSERY_LABEL[NUR] || NUR}, ${y}`;
+        document.querySelectorAll('#lp-rot-year button[data-ryear]').forEach(b => b.classList.toggle('on', b.dataset.ryear === y));
+    }
+    {
+        const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
+        /* The mouse wheel moves the strip sideways: down is later, up is earlier.
+           At either end the wheel goes back to scrolling the page. */
+        wrap.addEventListener('wheel', e => {
+            if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+            const max = wrap.scrollWidth - wrap.clientWidth;
+            if (max <= 0) return;
+            if ((e.deltaY > 0 && wrap.scrollLeft >= max - 1) || (e.deltaY < 0 && wrap.scrollLeft <= 0)) return;
+            e.preventDefault();
+            wrap.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+        }, { passive: false });
+        wrap.addEventListener('scroll', () => lpRotYearOnScreen());
     }
     document.getElementById('lp-rot').addEventListener('click', e => {
         const n = e.target.closest('button[data-rnur]'), y = e.target.closest('button[data-ryear]');

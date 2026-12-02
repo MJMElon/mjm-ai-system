@@ -8,6 +8,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
+const showDone = async (pg) => { await pg.evaluate(() => { const i = document.getElementById('lp-hide-done'); if (i && i.checked) { i.checked = false; i.dispatchEvent(new Event('change')); } }); await pg.waitForTimeout(150); };
 const server = http.createServer((req, res) => {
   const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -82,6 +83,13 @@ const DATA = {
   await page.waitForSelector('#lp-timeline-box .lp-cyc', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(600);
 
+  console.log('0. completed cycles are hidden every time the page is opened');
+  const hd00 = await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); return (i ? i.checked : null) + '|' + [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join(); });
+  ok(hd00 === 'true|2', 'opened: the Hide completed cycles tick is on and only the on going cycle shows', hd00);
+  ok(!/localStorage[^\n]*lp_hide_done/.test(fs.readFileSync(path.join(ROOT, 'operation/operation_life_of_plot.html'), 'utf8')), 'the tick is not kept between page loads');
+  await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = false; i.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(200);
+
   console.log('1. a plot opens as its cycles, newest first');
   const cyc = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => ({
     n: c.dataset.cycle, head: c.querySelector('.lp-cyc-h').textContent.replace(/\s+/g, ' ').trim(),
@@ -112,10 +120,10 @@ const DATA = {
   ok(cyc[0] && cyc[0].foot.startsWith('Total · plot||12,275||12,174|101|0.82%|') && cyc[0].foot.endsWith('0.82%|'), 'cycle 2 total: transplanted 12,275, alive 12,174, dead 101, 0.82%', cyc[0] && cyc[0].foot);
   if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'lop_cycles.png'), fullPage: true });
   const hd0 = await page.evaluate(() => { const l = document.querySelector('.lp-hide-done'); return l ? l.textContent.trim() + '|' + document.getElementById('lp-hide-done').checked : null; });
-  ok(hd0 === 'Hide completed cycles (1)|false', 'a Hide complete cycles tick, off, counting the complete cycles', hd0);
+  ok(hd0 === 'Hide completed cycles (1)|false', 'a Hide complete cycles tick, counting the complete cycles (unticked above)', hd0);
   await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = true; i.dispatchEvent(new Event('change')); });
   const hd1 = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join() + '|' + document.getElementById('lp-hide-done').checked + '|' + localStorage.getItem('lp_hide_done'));
-  ok(hd1 === '2|true|1', 'ticked: only the on going cycle is shown, and the choice is kept on this device', hd1);
+  ok(hd1 === '2|true|null', 'ticked: only the on going cycle is shown, nothing stored on the device', hd1);
   await page.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = false; i.dispatchEvent(new Event('change')); });
   const hd2 = await page.evaluate(() => [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join());
   ok(hd2 === '2,1', 'unticked: both cycles again', hd2);
@@ -267,13 +275,21 @@ const DATA = {
   await pr.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   const rot = await pr.evaluate(() => {
-    const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; };
+    const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent], yms }; };
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
   ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Pusingan Jualan & Transplant/.test(rot.sub), 'the side bar opens Pusingan Jualan & Transplant; the heading stays Life of Plot', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
+  ok(R.yms && R.yms[0] === '2025-01' && R.yms[R.yms.length - 1] === '2027-12', 'every year is one strip, 2025 through next year, to scroll sideways', R.yms && [R.yms[0], R.yms[R.yms.length - 1]]);
+  const wh = await pr.evaluate(async () => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); w.scrollLeft = 0; const a = w.scrollLeft;
+    w.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true })); const b = w.scrollLeft;
+    w.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true, cancelable: true })); return [a, b, w.scrollLeft]; });
+  ok(wh[1] > wh[0] && wh[2] < wh[1], 'the wheel moves the strip: down goes right (later), up goes left (earlier)', wh);
+  await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  await pr.waitForTimeout(150);
+  ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
   ok(R.lab.join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
   ok(R.ac[6] && R.ac[6].t === '🌱74%' && R.ac[8].t === '🌱26%' && R.ac[9].t === '🌱1%', 'Actual transplant B11 2026, % of the 12,000 capacity large: Jul 74% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
@@ -300,7 +316,7 @@ const DATA = {
   const cy = await pr.evaluate(() => {
     const ch = [...document.querySelectorAll('#lp-cyc-charts .lp-cyc-chart')];
     const read = c => { const g = [...c.querySelectorAll('.lp-cyc-g > *')]; const out = {};
-      g.forEach((e, i) => { if (e.classList.contains('lp-cyc-p')) out[e.textContent] = { v: g[i + 2].textContent, w: parseFloat(g[i + 1].querySelector('.lp-cyc-b').style.width) }; });
+      g.forEach((e, i) => { if (e.classList.contains('lp-cyc-p')) out[e.textContent] = { v: g[i + 1].dataset.n, w: parseFloat(g[i + 1].querySelector('.lp-cyc-b').style.width) }; });
       return { title: c.querySelector('.lp-cyc-ct').textContent, axis: [...c.querySelectorAll('.lp-cyc-ax span')].map(x => x.textContent), plots: out }; };
     return { n: ch.length, gridShown: getComputedStyle(document.querySelector('#lp-rot .lp-rot-wrap')).display !== 'none', charts: ch.map(read) };
   });
@@ -308,10 +324,11 @@ const DATA = {
   ok(cy.charts[0] && cy.charts[0].title === 'Sales cycle — BNN, 2026' && cy.charts[1].title === 'Transplant cycle — BNN, 2026', '…a Sales cycle and a Transplant cycle', cy.charts.map(c => c.title));
   // B11 2026: transplanted 8,972 + 3,168 + 135 = 12,275 into 12,000 capacity = 1.0 cycle (1.02);
   // sold 1,200 + 600 = 1,800 = 0.15.
-  ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1.02', 'B11 transplant: 12,275 of a 12,000 capacity is 1.02 cycles', cy.charts[1] && cy.charts[1].plots.B11);
-  ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '0.15', 'B11 sales: 1,800 of 12,000 is a fraction of a cycle', cy.charts[0] && cy.charts[0].plots.B11);
+  ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1' && cy.charts[1].plots.B11.w === 50, 'B11 transplant: one cycle went in during 2026, so 1, the bar to Cycle 1', cy.charts[1] && cy.charts[1].plots.B11);
+  ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '1', 'B11 sales: one cycle sold in 2026 (the May 2025 one), so 1, never a fraction', cy.charts[0] && cy.charts[0].plots.B11);
+  ok(await pr.evaluate(() => !document.querySelector('#lp-cyc-charts .lp-cyc-v')), 'no figure column after the bars');
   ok(cy.charts[0] && cy.charts[0].axis.join() === 'Cycle 1,Cycle 2', 'a finishing line at each full capacity: Cycle 1, Cycle 2', cy.charts[0] && cy.charts[0].axis);
-  ok(cy.charts[0] && cy.charts[0].plots.B13 && cy.charts[0].plots.B13.v === 'No capacity', 'a plot with no capacity keyed says so', cy.charts[0] && cy.charts[0].plots.B13);
+  ok(cy.charts[0] && cy.charts[0].plots.B13 && cy.charts[0].plots.B13.v === '0' && cy.charts[0].plots.B13.w === 0, 'a plot with no cycle sold reads 0, no bar', cy.charts[0] && cy.charts[0].plots.B13);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotprint.png'), fullPage: true });
   if (process.env.SHOT) { await pr.emulateMedia({ media: 'print' }); await pr.pdf({ path: path.join(process.env.SHOT, 'lop_rotprint.pdf'), format: 'A4', landscape: true, printBackground: true }); await pr.emulateMedia({ media: 'screen' }); }
   await pr.click('#lp-side .lp-side-b[data-view="rotation"]').catch(() => {});
@@ -444,6 +461,7 @@ const DATA = {
   await p8c.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
   await p8c.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
   await p8c.waitForTimeout(600);
+  await showDone(p8c);
   const tag8c = await p8c.evaluate(() => [...document.querySelectorAll('.lp-cyc')].filter(c => [...c.querySelectorAll('td.batch')].some(td => td.textContent.trim() === '229')).map(c => c.querySelector('.lp-cyc-tag').textContent.trim()).join());
   ok(tag8c === 'Completed', 'a 3rd culling of 0 needs no drone, so the cycle is Completed (the office: "如果是0 也是算complete")', tag8c);
   await p8c.close();
@@ -468,7 +486,7 @@ const DATA = {
   await p9.reload();
   await p9.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
-  const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const cells = (a) => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; });
+  const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; });
   ok(rot9 && rot9.tg[3].t === '🌱101%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
   await p9.reload();
@@ -563,6 +581,7 @@ const DATA = {
   await p11.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
   await p11.waitForSelector('.lp-cyc', { timeout: 8000 }).catch(() => {});
   await p11.waitForTimeout(500);
+  await showDone(p11);
   const v11 = await p11.evaluate(() => [...document.querySelectorAll('#lp-timeline-box td.var-tip')].map(td => td.textContent + '|' + td.dataset.tip));
   ok(v11.length === 2 && v11[0] === '+22|Batch 228\n22 dead found after the drone flew', 'the 228 variance (+22) carries the batch report reason on hover', v11);
   ok(v11[1] === '+22|Batch 228: 22 dead found after the drone flew', 'the plot total variance lists the reason too', v11[1]);
