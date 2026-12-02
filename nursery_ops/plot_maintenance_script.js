@@ -7319,18 +7319,27 @@ function _proofOn(r) {
   return !!(_tarikhToISO(r.tarikh) || (r._fieldIds && r._fieldIds.length));
 }
 function _proofRecordIds(r) {
-  if (r._fieldIds && r._fieldIds.length) return r._fieldIds.map(String);
+  /* The records the row is linked to AND every verified record of the same
+     plot, day and job: a row can be linked to a teammate record with no
+     photos while the one carrying them sits beside it (U2, 07 Nov). On
+     P & D two chemicals share a morning, so the hits are narrowed to the
+     same chemical, matched loosely on its first three letters because the
+     phone spelling wanders (Anteracol for Antracol). */
+  const out = new Set((r._fieldIds || []).map(String));
   const day = _tarikhToISO(r.tarikh);
-  if (!day) return [];
-  const pk = MJMMaintField.plotKey;
-  let hit = (fieldRecords || []).filter((f) =>
-    String(f.work_date || '').slice(0, 10) === day &&
-    pk(f.plot_name) === pk(r.plot) && _rejJenis(f) === r.jenis);
-  if (hit.length > 1 && MJMMaintField.chemKey(r.racun)) {
-    const same = hit.filter((f) => MJMMaintField.chemKey(f.chemical) === MJMMaintField.chemKey(r.racun));
-    if (same.length) hit = same;
+  if (day) {
+    const pk = MJMMaintField.plotKey;
+    let hit = (fieldRecords || []).filter((f) =>
+      String(f.work_date || '').slice(0, 10) === day &&
+      pk(f.plot_name) === pk(r.plot) && _rejJenis(f) === r.jenis);
+    const c3 = (x) => MJMMaintField.chemKey(x).slice(0, 3);
+    if (hit.length > 1 && c3(r.racun)) {
+      const same = hit.filter((f) => c3(f.chemical) === c3(r.racun));
+      if (same.length) hit = same;
+    }
+    hit.forEach((f) => out.add(String(f.id)));
   }
-  return hit.map((f) => String(f.id));
+  return [...out];
 }
 function _proofCell(r) {
   const own = r.remark ? `<div>${r.remark}</div>` : '';
@@ -7346,7 +7355,8 @@ function _proofCell(r) {
   if (typed === 'photoprovided' || typed === 'nophoto') {
     const found = n ? 'photoprovided' : 'nophoto';
     if (typed !== found) {
-      return `<div style="color:#b42318;font-weight:700;">${esc(r.remark)}</div>`
+      const tip = ids.length ? 'Phone records checked: ' + ids.map((id) => { const f = (fieldRecords || []).find((x) => String(x.id) === id); return '#' + id + (f ? ' ' + (f.work_date || '') + ' ' + (f.chemical || '') : ''); }).join(', ') : 'No phone record found for this plot, day and job';
+      return `<div style="color:#b42318;font-weight:700;" title="${esc(tip)}">${esc(r.remark)}</div>`
         + `<div style="color:#b42318;font-size:11px;">Not the same: the phone records have ${n ? n + ' photo' + (n > 1 ? 's' : '') : 'no photo'}</div>`
         + (n ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:#b42318;font-size:11px;text-decoration:underline;cursor:pointer;">See the photos</button>` : '');
     }
