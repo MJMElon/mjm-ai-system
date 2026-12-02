@@ -7300,6 +7300,99 @@ function _auditFailed(r) {
    with three tracks and choosing one of them to show would be this page
    deciding which man's morning counts.
 ══════════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════
+   PHOTO PROOF IN THE REMARK, an experiment on U3 first
+
+   The office: a row with NO Gaia track at all (no walk, or every walk
+   0 m -- a row where some workers walked and some did not still has a
+   track) is answered by the photos the worker took on the phone. The
+   remark cell says "Photo provided" and opens them, or "No photo".
+   It is DRAWN, never written into the record's remark.
+   ══════════════════════════════════════════════════════════════ */
+const PHOTO_PROOF_PLOTS = ['U3'];
+const _proofPhotos = new Map();     // field record id -> [urls]
+const _proofAsked = new Set();
+function _proofOn(r) {
+  if (!r || !PHOTO_PROOF_PLOTS.includes(MJMMaintField.plotKey(r.plot))) return false;
+  const tr = Array.isArray(r._fieldTracks) ? r._fieldTracks : [];
+  if (tr.some((x) => Math.round(Number(x.m) || 0) > 0)) return false;
+  return !!(_tarikhToISO(r.tarikh) || (r._fieldIds && r._fieldIds.length));
+}
+function _proofRecordIds(r) {
+  if (r._fieldIds && r._fieldIds.length) return r._fieldIds.map(String);
+  const day = _tarikhToISO(r.tarikh);
+  if (!day) return [];
+  const pk = MJMMaintField.plotKey;
+  let hit = (fieldRecords || []).filter((f) =>
+    String(f.work_date || '').slice(0, 10) === day &&
+    pk(f.plot_name) === pk(r.plot) && _rejJenis(f) === r.jenis);
+  if (hit.length > 1 && MJMMaintField.chemKey(r.racun)) {
+    const same = hit.filter((f) => MJMMaintField.chemKey(f.chemical) === MJMMaintField.chemKey(r.racun));
+    if (same.length) hit = same;
+  }
+  return hit.map((f) => String(f.id));
+}
+function _proofCell(r) {
+  const own = r.remark ? `<div>${r.remark}</div>` : '';
+  if (!_proofOn(r)) return r.remark || '—';
+  const ids = _proofRecordIds(r);
+  const want = ids.filter((id) => !_proofPhotos.has(id));
+  if (want.length) { _proofFetch(want); return own + '<span style="color:var(--text-faint);">…</span>'; }
+  const n = ids.reduce((s, id) => s + (_proofPhotos.get(id) || []).length, 0);
+  return own + (n
+    ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+    : '<span style="color:var(--text-muted);">No photo</span>');
+}
+async function _proofFetch(ids) {
+  const fresh = ids.filter((id) => !_proofAsked.has(id));
+  if (!fresh.length || !_supabase) return;
+  fresh.forEach((id) => _proofAsked.add(id));
+  try {
+    const { data, error } = await _supabase.from('nops_maint_field_records')
+      .select('id, photo_urls').in('id', fresh);
+    if (error) throw error;
+    fresh.forEach((id) => _proofPhotos.set(id, []));
+    (data || []).forEach((f) => _proofPhotos.set(String(f.id),
+      String(f.photo_urls || '').split(',').map((u) => u.trim()).filter(Boolean)));
+  } catch (e) {
+    console.warn('[maint] photos for the remark could not be read:', e);
+    fresh.forEach((id) => { _proofAsked.delete(id); });
+    return;
+  }
+  try { renderRecords(); } catch (_) {}
+}
+function openProofPhotos(id) {
+  const r = (records || []).find((x) => x.id === id);
+  if (!r) return;
+  const urls = [];
+  _proofRecordIds(r).forEach((fid) => (_proofPhotos.get(fid) || []).forEach((u) => { if (!urls.includes(u)) urls.push(u); }));
+  if (!urls.length) return;
+  let i = 0;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;';
+  const btn = 'position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:26px;font-weight:900;cursor:pointer;';
+  box.innerHTML = `<img style="max-width:92vw;max-height:84vh;object-fit:contain;border-radius:10px;">`
+    + (urls.length > 1 ? `<button data-d="-1" style="${btn}left:14px;">‹</button><button data-d="1" style="${btn}right:14px;">›</button>` : '')
+    + `<button data-x="1" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:22px;cursor:pointer;">×</button>`
+    + `<span style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;"></span>`;
+  const img = box.querySelector('img'), cnt = box.querySelector('span');
+  const show = () => { img.src = urls[i]; cnt.textContent = urls.length > 1 ? `${i + 1} / ${urls.length}` : ''; };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
+  const go = (d) => { i = (i + d + urls.length) % urls.length; show(); };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.d) return go(Number(b.dataset.d));
+    if ((b && b.dataset.x) || e.target === box) close();
+  });
+  document.addEventListener('keydown', key, true);
+  show();
+  document.body.appendChild(box);
+}
+
 function _trackCell(r) {
   const tr = Array.isArray(r._fieldTracks) ? r._fieldTracks : [];
   if (!tr.length) return '<span style="color:var(--text-faint);">—</span>';
@@ -10779,7 +10872,7 @@ function renderRecords() {
         <td class="rc-batch">${_batchCell(r)}</td>
         <td class="rc-qty">${_qtyCell(r)}</td>
         <td class="rc-track rc-ph">${_trackCell(r)}</td>
-        <td class="rc-remark rc-ph">${r.remark||'—'}</td>
+        <td class="rc-remark rc-ph">${_proofCell(r)}</td>
         <td class="rc-c rc-ph">${_auditCell(r)}</td>
         <td class="rc-c rc-ph">${_nelosCell(r)}</td>
         <td class="rc-act">
