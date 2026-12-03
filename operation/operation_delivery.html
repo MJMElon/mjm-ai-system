@@ -185,6 +185,7 @@
                 
                 <div id="mng-do-collection-summary" class="mb-4"></div>
                 <div id="mng-do-seals" class="mb-4"></div>
+                <div id="mng-do-exchange" class="mb-4"></div>
 
                 <div id="mng-do-collection-edit" class="hidden mb-4 p-4 border border-slate-200 rounded-xl bg-slate-50">
                     <label class="text-[10px] font-bold text-slate-400 uppercase mb-2 block">Edit Plot/Breed/Batch Details (Max 5 items)</label>
@@ -1075,6 +1076,67 @@
            WHOLE list, and the seal columns arrive with a SQL file somebody
            has to run. Asked here, a missing column costs this box and
            nothing else. */
+        // An Exchange DO links back to the DO it replaces. A Sales Web order
+        // issue case names the original DO and, once approved, the EX AL;
+        // every DO on that AL is an Exchange DO. do_exchange_links() answers
+        // both ways (shared/RUN_ME_do_exchange_link.sql). Without it, or
+        // with nothing to say, the box stays empty.
+        function _exEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function _exDoLink(no) {
+            return '<button type="button" onclick="openDOByNumber(this.dataset.no)" data-no="' + _exEsc(no) + '" class="font-black text-amber-700 underline decoration-dotted hover:text-amber-900">' + _exEsc(no) + '</button>';
+        }
+        function _exCaseLine(c) {
+            const bits = [];
+            if (c.case_ref) bits.push('Website case <b>' + _exEsc(c.case_ref) + '</b>');
+            if (c.nelos_case_no) bits.push('NELOS <b>' + _exEsc(c.nelos_case_no) + '</b>');
+            if (c.ex_al) bits.push('EX AL <b>' + _exEsc(c.ex_al) + '</b>');
+            return bits.join(' · ');
+        }
+        async function loadDOExchange(doRec) {
+            const box = document.getElementById('mng-do-exchange');
+            if (!box) return;
+            box.innerHTML = '';
+            const want = doRec.do_number;
+            try {
+                const { data, error } = await _supabase.rpc('do_exchange_links', { p_do: want });
+                if (error || !data) return;
+                if (document.getElementById('mng-do-num').value !== want) return;
+                let html = '';
+                (data.exchanges || []).forEach(c => {
+                    const dos = (c.ex_dos || []);
+                    const live = dos.filter(d => !d.cancelled);
+                    const sent = live.reduce((t, d) => t + (Number(d.total_qty) || 0), 0);
+                    let rows = dos.map(d => '<li class="flex justify-between gap-2 text-xs font-bold text-slate-700' + (d.cancelled ? ' line-through opacity-50' : '') + '"><span>' + _exDoLink(d.do_number) + (d.delivery_date ? ' <span class="text-[10px] text-slate-400 font-semibold">' + _exEsc(String(d.delivery_date).slice(0, 10)) + '</span>' : '') + '</span><span>' + mjmFmtQty(d.total_qty || 0) + '</span></li>').join('');
+                    if (!rows) rows = '<li class="text-xs text-slate-400 italic">' + (c.ex_al ? 'No Exchange DO yet' : 'Case not approved yet') + '</li>';
+                    html += '<div class="p-3 rounded-lg border border-amber-200 bg-amber-50 mb-2">'
+                        + '<div class="text-[10px] text-slate-600 mb-2">' + _exCaseLine(c) + (c.issue_qty ? ' · approved <b>' + mjmFmtQty(c.issue_qty) + '</b>' : '') + '</div>'
+                        + '<ul class="space-y-1">' + rows + '</ul>'
+                        + (live.length ? '<div class="flex justify-between text-[10px] font-black uppercase tracking-widest text-amber-800 border-t border-amber-200 mt-2 pt-2"><span>Exchanged</span><span>' + mjmFmtQty(sent) + '</span></div>' : '')
+                        + '</div>';
+                });
+                if (html) html = '<h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 mt-4 border-t pt-4">Exchange</h4>' + html;
+                const f = data.exchange_for;
+                if (f && f.original_do) {
+                    html += '<h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 mt-4 border-t pt-4">Exchange For</h4>'
+                        + '<div class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs font-bold text-slate-700">Original DO ' + _exDoLink(f.original_do)
+                        + '<div class="text-[10px] text-slate-600 font-normal mt-1">' + _exCaseLine(f) + '</div></div>';
+                }
+                box.innerHTML = html;
+            } catch (_) { /* no function yet: the box stays empty */ }
+        }
+        async function openDOByNumber(no) {
+            const key = String(no || '').replace(/\s/g, '').toUpperCase();
+            let rec = globalDOs.find(d => String(d.do_number || '').replace(/\s/g, '').toUpperCase() === key);
+            if (!rec) {
+                try {
+                    const { data } = await _supabase.from('shared_do_records').select('*').eq('do_number', no).maybeSingle();
+                    if (data) { globalDOs.push(data); rec = data; }
+                } catch (_) {}
+            }
+            if (!rec) { alert('DO ' + no + ' was not found.'); return; }
+            openManageDOModal(rec.id);
+        }
+
         async function loadDOSeals(doRec) {
             const box = document.getElementById('mng-do-seals');
             if (!box) return;
@@ -1262,6 +1324,7 @@
             summaryHtml += '</div>'; if(!hasNurseryData) summaryHtml = '<div class="text-xs text-slate-400 italic mt-2">No plot data found.</div>';
             document.getElementById('mng-do-collection-summary').innerHTML = summaryHtml;
             loadDOSeals(doRec);
+            loadDOExchange(doRec);
 
             // image_url/signature_url/manual_signed_* are kept off the main
             // DO list query on purpose, same reason loadDOSeals is its own
