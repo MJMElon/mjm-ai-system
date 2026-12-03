@@ -398,8 +398,11 @@
                 const ym = year + '-' + String(m).padStart(2, '0');
                 // The hover lists the round by batch (the office), each batch 3rd culled or not.
                 const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [], batches: [] }, cum = rd.cum;
-                const culled = {}; (p.batches || []).forEach(b => { if (b.c3Has) culled[lpBatchKey(b.batch)] = true; });
-                const colBatches = (rd.batches || []).map(x => Object.assign({}, x, { culled: !!culled[x.batch] }));
+                // From Plots & cycles (the office: "你要去plot and cycle那边拿资料"): each
+                // batch transplanted after calibration and its 3rd culling there.
+                const pb = {}; (p.batches || []).forEach(b => { pb[lpBatchKey(b.batch)] = b; });
+                const colBatches = (rd.batches || []).map(x => { const m = pb[x.batch] || {};
+                    return Object.assign({}, x, { culled: !!m.c3Has, c3: Number(m.c3Qty) || 0, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
@@ -553,13 +556,15 @@
                 const tipA = [`${r.plot} · ${x.ym}`]
                     .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
                     .concat(bl.length ? [(() => {
-                        /* Culled: what was left is the culling, and the round reads as two
-                           shares of what went in (the office: "Balance: 4,409 (culled 36%),
-                           7,712 (sold 64%)"). Still selling: the balance and sales on going. */
+                        /* Culled: the culling and the sales, each a share of what went in.
+                           Still selling: the balance and sales on going. */
                         const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
                         if (!bl.every(b => b.culled)) return `Balance: ${fmt(bal)} (sales on going)`;
-                        const sp = tot > 0 ? Math.min(100, Math.round(sd / tot * 100)) : 0;
-                        return `Balance: ${fmt(bal)} (culled ${100 - sp}%), ${fmt(sd)} (sold ${sp}%)`;
+                        /* The culled figure and rate are the Plots & cycles card own: its
+                           3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
+                        const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
+                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';
+                        return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)`;
                     })()] : [])
                     .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
                     .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
