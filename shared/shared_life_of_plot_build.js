@@ -402,7 +402,10 @@
                 // batch transplanted after calibration and its 3rd culling there.
                 const pb = {}; (p.batches || []).forEach(b => { pb[lpBatchKey(b.batch)] = b; });
                 const colBatches = (rd.batches || []).map(x => { const m = pb[x.batch] || {};
-                    return Object.assign({}, x, { culled: !!m.c3Has, c3: Number(m.c3Qty) || 0, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
+                    /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
+                       culled?"): only once the card 3rd culling date has come. */
+                    const cd = String(m.c3Date || m.c3Sort || '');
+                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
