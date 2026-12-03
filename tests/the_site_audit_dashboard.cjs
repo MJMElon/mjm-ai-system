@@ -221,6 +221,11 @@ const server = http.createServer((req, res) => {
   { const html = fs.readFileSync(path.join(ROOT, 'reporting', 'nursery_dashboard.html'), 'utf8');
     ok(/shared_life_of_plot_build\.js/.test(html) && /lpRotationGridHtml\(lr/.test(html) && /lpRotation\(SA\.model/.test(html),
       'the Site Audit grid is the Life of Plot grid: the same builder and the same drawing'); }
+  /* Seedling Height is the month AFTER the one picked (the office: "选 11 月时
+     Pusingan 显示到 11 月 Seedling Height 显示 12 月"): pick September, read October. */
+  await page.click('.sa-step[data-for="sa-hmonth"] [data-step="-1"]');
+  await page.waitForTimeout(150);
+  ok(/Sep 2026$/.test(await page.textContent('#sa-rot-title')) && /Oct 2026$/.test(await page.textContent('#sa-h-title')), 'Month Sep: Pusingan reads Sep, Seedling Height reads the month after, Oct', [await page.textContent('#sa-rot-title'), await page.textContent('#sa-h-title')]);
   const Hh = await page.evaluate(() => ({
     bars: document.querySelectorAll('#sa-hchart svg .hit').length,
     suit: !!document.querySelector('#sa-hchart svg line.suit'),
