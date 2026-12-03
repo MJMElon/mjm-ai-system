@@ -175,8 +175,18 @@ const server = http.createServer((req, res) => {
   if (item) { await item.click(); await page.waitForTimeout(300); }
   ok(await page.evaluate(() => location.hash) === '#audit' && await page.textContent('#page-title') === 'Site Audit'
      && await page.textContent('#page-crumb') === 'Audit & Compliance', 'Site Audit opens under Audit & Compliance');
-  await page.selectOption('#sa-year', '2026').catch(() => {});
-  await page.selectOption('#sa-hmonth', '10').catch(() => {});
+  /* The filters, the office: no tiles, the nurseries as buttons, Year and
+     Height month as up-down steppers. */
+  const F0 = await page.evaluate(() => ({ kpis: !!document.getElementById('sa-kpis'), nur: [...document.querySelectorAll('#sa-nur [data-nur]')].map(b => b.textContent), steps: document.querySelectorAll('.sa-step').length, year: (document.querySelector('.sa-step[data-for="sa-year"] b') || {}).textContent }));
+  ok(F0 && !F0.kpis, 'no tiles above the grid (the office: "那四个tile不需要")', F0);
+  ok(F0 && F0.nur.join() === 'BNN,UNN 1,UNN 2', 'BNN, UNN 1 and UNN 2 are all out as buttons', F0 && F0.nur);
+  ok(F0 && F0.steps === 2 && /^\d{4}$/.test(F0.year), 'Year and Height month are steppers showing their value', F0);
+  // Step the year to 2026 and the month to Oct with the arrows.
+  for (let k = 0; k < 6 && await page.evaluate(() => document.getElementById('sa-year').value) !== '2026'; k++)
+    await page.click(await page.evaluate(() => document.getElementById('sa-year').value) > '2026' ? '.sa-step[data-for="sa-year"] [data-step="-1"]' : '.sa-step[data-for="sa-year"] [data-step="1"]');
+  for (let k = 0; k < 12 && await page.evaluate(() => document.getElementById('sa-hmonth').value) !== '10'; k++)
+    await page.click(await page.evaluate(() => document.getElementById('sa-hmonth').value) > '10' ? '.sa-step[data-for="sa-hmonth"] [data-step="-1"]' : '.sa-step[data-for="sa-hmonth"] [data-step="1"]');
+  ok(await page.evaluate(() => document.querySelector('.sa-step[data-for="sa-hmonth"] b').textContent) === 'Oct', 'the month stepper reads the month it moved to');
   await page.waitForTimeout(200);
   /* The grid IS Life of Plot own: one grid, each plot a Target and an Actual
      row, $ for sales and a seedling for transplant, % of the plot capacity. */
@@ -197,6 +207,7 @@ const server = http.createServer((req, res) => {
   if (G && G.b1) {
     const T = G.b1.tg, A = G.b1.ac;
     ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
+    ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
     ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is 3%, in the one sales colour', A[3]);
     ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006, 85%, the same sales colour', A[6]);
     ok(A[8].s === '23%', 'B1 September reads batch 213 round, read by batch: 23%', A[8]);

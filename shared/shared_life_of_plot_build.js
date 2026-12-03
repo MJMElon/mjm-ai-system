@@ -589,6 +589,10 @@
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
+                /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
+                   Target row runs on (the office: "如果我选11月就actual部分就show到
+                   11月 但是target可以到12月"). */
+                const cut = opt.actualTo && x.ym > opt.actualTo;
                 /* The Target hover, the office: the same shape as the Actual one, one
                    line a batch with its quantity under each target. */
                 const sPct = r.cap > 0 && x.colPlan > 0 ? (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) : null;
@@ -643,6 +647,7 @@
                 // Each tag sits right under the figure it is about.
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
+                if (cut) { ac += `<div class="lp-rot-cc act fut${z}"></div>`; return; }
                 ac += `<div class="lp-rot-cc act${fut}${z}"${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}"><b>${r.plot}</b></div>` + tg + ac;
