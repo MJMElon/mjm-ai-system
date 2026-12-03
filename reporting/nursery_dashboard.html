@@ -251,7 +251,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=20"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=21"></script>
 </head>
 <body>
 
@@ -1336,7 +1336,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const [plots, logs, dos, caps, heights] = await Promise.all([
       soft(saAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name').order('plot_name')), 'plot list'),
       saAll(() => _supabase.from('shared_inventory_logs').select('id, plot_name, batch_name, transaction_type, quantity_change, transaction_date, created_at, remark')
-        .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card']).order('id', { ascending: true })),
+        .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card', 'Cull3_Transfer']).order('id', { ascending: true })),
       soft(saAll(() => _supabase.from('shared_do_records').select('id, delivery_date, status, remark, plot_1, qty_1, plot_2, qty_2, plot_3, qty_3, plot_4, qty_4, plot_5, qty_5, batch_1, batch_2, batch_3, batch_4, batch_5')
         .order('id', { ascending: true })), 'delivery orders'),
       soft(saAll(() => _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty').order('plot')), 'plot capacity'),

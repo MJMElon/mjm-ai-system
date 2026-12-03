@@ -353,7 +353,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=20"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=21"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1396,7 +1396,7 @@
                 lpFetchAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name, map_top').order('plot_name')),
                 lpFetchAll(() => _supabase.from('shared_inventory_logs')
                     .select('id, plot_name, transaction_type, transaction_date, quantity_change, batch_name, remark, created_at')
-                    .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card'])
+                    .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card', 'Cull3_Transfer'])
                     .order('id', { ascending: true })),
                 _supabase.from('operation_nurseries').select('name, map_image_url').then(r => (r.data || []), () => []),
                 lpLoadSettings(),

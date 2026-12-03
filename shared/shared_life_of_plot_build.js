@@ -405,7 +405,8 @@
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
-                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
+                    const xf = Object.keys(m.xferByMonth || {}).filter(k => k <= ym).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0);
+                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
@@ -453,12 +454,23 @@
         };
         const batchOf = (plot, r) => {
             const b = String(r.batch_name || '—');
-            if (!plot.batches.has(b)) plot.batches.set(b, { batch: b, tRows: [], adjRows: [], c2Rows: [], c3Rows: [] });
+            if (!plot.batches.has(b)) plot.batches.set(b, { batch: b, tRows: [], adjRows: [], c2Rows: [], c3Rows: [], xfer: {} });
             return plot.batches.get(b);
         };
+        /* A 3rd-culling TRANSFER is filed under the plot it went TO (a -R plot);
+           the plot it came FROM is in the remark ("From: [B1|main]"). Kept apart
+           and laid on the source batch after, so a transfer never makes a batch
+           of its own. */
+        const xfers = [];
         (rows || []).forEach(r => {
-            if (lpIsReplant(r.plot_name)) return;
             const t = r.transaction_type;
+            if (t === 'Cull3_Transfer') {
+                const fm = String(r.remark || '').match(/From:\s*\[([^|\]]+)/);
+                if (fm && !lpIsReplant(fm[1])) xfers.push({ plot: lpPlotKey(fm[1]), batch: String(r.batch_name || '—'), qty: Number(r.quantity_change) || 0,
+                    ym: String(r.transaction_date || (String(r.remark || '').match(/Date:\s*(\d{4}-\d{2})/) || [])[1] || r.created_at || '').slice(0, 7) });
+                return;
+            }
+            if (lpIsReplant(r.plot_name)) return;
             if (t === 'Transplanted') batchOf(plotOf(r), r).tRows.push(r);
             else if (lpIsApprovedTransplantCal(r)) batchOf(plotOf(r), r).adjRows.push(r);
             else if (t === '2nd_Culling') batchOf(plotOf(r), r).c2Rows.push(r);
@@ -477,6 +489,8 @@
                 pl.cards[day] = { at, drone: q ? Number(q[1]) : null };
             }
         });
+        // Each transfer onto the batch it came out of, if that plot holds it.
+        xfers.forEach(x => { const pl = byPlot.get(x.plot), b = pl && pl.batches.get(x.batch); if (b && x.ym) b.xfer[x.ym] = (b.xfer[x.ym] || 0) + x.qty; });
         // A plot in Seedling Stock with nothing recorded still gets a row, so an empty plot shows as empty.
         nurOfPlot.forEach((v, k) => { if (!byPlot.has(k) && v.nursery !== 'OTHER') byPlot.set(k, { name: v.name, nursery: v.nursery, batches: new Map(), cards: {} }); });
 
@@ -512,7 +526,7 @@
                         tDate, tByMonth, tDays: Object.values(tDays).sort((x, y) => x.day.localeCompare(y.day)),
                         tQty, adj, tAdj: tQty + adj,
                         c2Date: c2.day, c2Qty: c2.qty, c2Alive: c2.alive, c2Has: c2.rows > 0,
-                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note,
+                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note, xferByMonth: b.xfer || {},
                     };
                 }).sort((x, y) => (lpBatchDay(x) || '9999').localeCompare(lpBatchDay(y) || '9999') || lpNatural(x.batch, y.batch));
                 return {
@@ -578,7 +592,9 @@
                            3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                         const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
                         const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';
-                        return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)`;
+                        // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
+                        const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
+                        return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
                     })()] : [])
                     .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
                     .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
