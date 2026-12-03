@@ -251,7 +251,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=14"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=15"></script>
 </head>
 <body>
 
@@ -615,16 +615,34 @@ function saPlotsOf(sharedPlots, nursery) {
    operation/operation_life_of_plot.html. */
 const saBatchKey = v => String(v == null ? '' : v).trim().toUpperCase().replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
 function saRound(fills, sales, ym) {
-  const from = saShift(ym, -13);   // the same month last year counts
-  let cum = 0, older = 0, mine = 0; const olderB = [];
-  Object.keys(sales || {}).forEach(b => {
-    const inRound = Object.keys((fills || {})[b] || {}).some(m => m > from && m <= ym);
-    Object.keys(sales[b]).forEach(m => {
-      if (m > ym) return;
-      if (inRound) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
+    /* BY BATCH, not by a 12-month window (the office: "要用batch来看"). The
+       batches a plot holds are grouped into rounds: a batch starts a new round
+       when it went in after the round before had begun selling, or six months or
+       more after that round first took seedlings. A month reads the round that sold the most
+       in it, cumulative over ALL its sales so far however long it took (B11:
+       228 + 229, May 2025, still 64% by Aug 2026). Another round sold the same
+       month is counted apart (older). */
+    const first = o => Object.keys(o || {}).filter(m => (o[m] || 0) > 0).sort()[0] || null;
+    const fb = Object.keys(fills || {}).filter(b => first(fills[b])).sort((a, b) => first(fills[a]).localeCompare(first(fills[b])) || a.localeCompare(b));
+    const gid = {}; let g = -1, gSale = null, gFirst = null;
+    fb.forEach(b => {
+        const f = first(fills[b]), s = first((sales || {})[b]);
+        if (g < 0 || (gSale && f > gSale) || f >= saShift(gFirst, 6)) { g++; gSale = null; gFirst = f; }
+        gid[b] = g;
+        if (s && (!gSale || s < gSale)) gSale = s;
     });
-  });
-  return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
+    const now = {};
+    Object.keys(sales || {}).forEach(b => { if (gid[b] != null && (sales[b][ym] || 0) > 0) now[gid[b]] = (now[gid[b]] || 0) + sales[b][ym]; });
+    const main = Object.keys(now).map(Number).sort((a, b) => now[b] - now[a] || b - a)[0];
+    let cum = 0, older = 0, mine = 0; const olderB = [];
+    Object.keys(sales || {}).forEach(b => {
+        const mineB = main != null && gid[b] === main;
+        Object.keys(sales[b]).forEach(m => {
+            if (m > ym) return;
+            if (mineB) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
+        });
+    });
+    return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
 }
 /* plots: names; capacity: {key: qty}; transplants / sales: [{plot, day, qty}]. */
 function buildRotation({ plots, capacity, transplants, sales, year, todayYM, plan }) {

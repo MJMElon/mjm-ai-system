@@ -153,5 +153,21 @@ if (F.rot) {
   ok(m('2026-06') && m('2026-06').lag === -1, 'Jun 25% reads 1 month early', m('2026-06'));
   ok(m('2026-08') && m('2026-08').lag === -2, 'Aug 75% reads 2 months early', m('2026-08'));
 } else ok(false, 'lpRotation is shipped');
+// "要用batch来看": B11's 228 + 229 (May 2025) are still the round being sold in
+// Jul and Aug 2026, fourteen months on, and their sales add up.
+if (F.rot) {
+  const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+  const c1 = [B('228', '2025-05-22', { '2025-05': 3074 }), B('229', '2025-05-22', { '2025-05': 9047 })];
+  const c2 = [B('263', '2026-07-22', { '2026-07': 1646 })];
+  const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B11', batches: c1.concat(c2), cycles: [{ batches: c1 }, { batches: c2 }] }] }] };
+  const sales = [['2026-05-10', '229', 256], ['2026-07-10', '228', 451], ['2026-07-11', '229', 552], ['2026-08-10', '228', 2242], ['2026-08-11', '229', 4211], ['2026-08-12', '224', 16]]
+    .map(([day, batch, qty]) => ({ plot: 'B11', day, batch, qty }));
+  const rows = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
+  const mo = ym => rows[0].months.find(x => x.ym === ym) || {};
+  ok(mo('2026-05').colCum === 256, 'May reads 256 sold', mo('2026-05').colCum);
+  ok(mo('2026-07').colCum === 1259, 'Jul reads 1,259: the same batches, fourteen months on', mo('2026-07').colCum);
+  ok(mo('2026-08').colCum === 7712 && mo('2026-08').colPct === 63, 'Aug reads 7,712 (63%)', [mo('2026-08').colCum, mo('2026-08').colPct]);
+  ok(mo('2026-08').colOlder === 16, 'a batch the plot never held is counted apart', mo('2026-08').colOlder);
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

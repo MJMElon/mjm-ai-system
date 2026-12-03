@@ -180,23 +180,41 @@
         const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by;
         return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0');
     }
-    /* The collection % is CUMULATIVE over the CURRENT ROUND only: the batches
-       transplanted into the plot from the same month a year before (the
-       plans count). A sale of an older batch is the round before, counted apart
-       (`older`). SHARED RULE: saRound on the Nursery Dashboard. */
+    /* The collection % is CUMULATIVE over the round being sold, read BY BATCH
+       (see lpRound). A sale of another round is counted apart (`older`).
+       SHARED RULE: saRound on the Nursery Dashboard. */
     const lpBatchKey = v => String(v == null ? '' : v).trim().toUpperCase().replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
     function lpRound(fills, sales, ym) {
-        const from = lpShiftYM(ym, -13);   // the same month last year counts
+        /* BY BATCH, not by a 12-month window (the office: "要用batch来看"). The
+           batches a plot holds are grouped into rounds: a batch starts a new round
+           when it went in after the round before had begun selling, or six months or
+           more after that round first took seedlings. A month reads the round that sold the most
+           in it, cumulative over ALL its sales so far however long it took (B11:
+           228 + 229, May 2025, still 64% by Aug 2026). Another round sold the same
+           month is counted apart (older). */
+        const first = o => Object.keys(o || {}).filter(m => (o[m] || 0) > 0).sort()[0] || null;
+        const fb = Object.keys(fills || {}).filter(b => first(fills[b])).sort((a, b) => first(fills[a]).localeCompare(first(fills[b])) || a.localeCompare(b));
+        const gid = {}; let g = -1, gSale = null, gFirst = null;
+        fb.forEach(b => {
+            const f = first(fills[b]), s = first((sales || {})[b]);
+            if (g < 0 || (gSale && f > gSale) || f >= lpShiftYM(gFirst, 6)) { g++; gSale = null; gFirst = f; }
+            gid[b] = g;
+            if (s && (!gSale || s < gSale)) gSale = s;
+        });
+        const now = {};
+        Object.keys(sales || {}).forEach(b => { if (gid[b] != null && (sales[b][ym] || 0) > 0) now[gid[b]] = (now[gid[b]] || 0) + sales[b][ym]; });
+        const main = Object.keys(now).map(Number).sort((a, b) => now[b] - now[a] || b - a)[0];
         let cum = 0, older = 0, mine = 0; const olderB = [];
         Object.keys(sales || {}).forEach(b => {
-            const inRound = Object.keys((fills || {})[b] || {}).some(m => m > from && m <= ym);
+            const mineB = main != null && gid[b] === main;
             Object.keys(sales[b]).forEach(m => {
                 if (m > ym) return;
-                if (inRound) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
+                if (mineB) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
             });
         });
         return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
     }
+
     /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
        100%, or a part of a plot split in areas; a 5% is a replanting that needs
        no target). Settings: hide a target under trHideUnder % of capacity, read

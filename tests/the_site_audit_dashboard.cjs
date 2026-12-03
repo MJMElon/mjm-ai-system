@@ -73,8 +73,10 @@ if (R.buildRotation) {
   ok(b1[4].col === 439 && b1[4].colPct === 22, 'B1 May: two DO lines add to 439; the % is CUMULATIVE since the plot was last filled (87 + 439 = 526, 22%)', [b1[4].col, b1[4].colPct]);
   ok(b1[6].col === 1780 && b1[6].colCum === 2006 && b1[6].colPct === 85 && b1[6].colOlder === 300,
      'B1 July: this round (234, 237, 252) has sold 87 + 439 + 1,480 = 2,006 (85%); the 300 of batch 213 is the round before and not counted; both cancelled DOs left out', [b1[6].col, b1[6].colCum, b1[6].colPct, b1[6].colOlder]);
-  ok(b1[8].col === 250 && b1[8].colMine === 0 && b1[8].colOlder === 250 && (b1[8].colOlderB || []).join() === '213',
-     'B1 September: only batch 213 (the round before) sold, so the cell names it', [b1[8].col, b1[8].colMine, b1[8].colOlder, b1[8].colOlderB]);
+  // "要用batch来看": September sold only batch 213, so the cell reads 213's own
+  // round, cumulative however long it took: 300 + 250 = 550, 23%.
+  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 23 && b1[8].colOlder === 0,
+     'B1 September: only batch 213 sold, so the cell reads its own round: 550, 23%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
   ok(b1[5].colPlan === 551, 'B1 June collection plan = 90% of September 2025 transplant 612 = 551', b1[5].colPlan);
   ok(b1[8].colPlan === 1566, 'B1 September collection plan = 90% of December 2025 transplant 1,740', b1[8].colPlan);
   ok(b1[0].trPlan === 1734, 'B1 January transplanting plan = the March 2025 transplant, 10 months earlier', b1[0].trPlan);
@@ -197,7 +199,7 @@ const server = http.createServer((req, res) => {
     ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
     ok(A[3].s === '$3%' && /c1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is $3%, the lightest shade', A[3]);
     ok(A[6].s === '$85%' && /c3/.test(A[6].cls), 'B1 July: this round so far 2,006, $85%, the darkest shade', A[6]);
-    ok(A[8].s === '', 'B1 September sold only the round before: not drawn', A[8]);
+    ok(A[8].s === '$23%', 'B1 September reads batch 213 round, read by batch: $23%', A[8]);
     ok(T[5].s === '$23%', 'B1 June sales target: 551 is $23%', T[5]);
     ok(T[0].t === '🌱73%', 'B1 January transplant target: 1,734 is 🌱73%', T[0]);
     ok(A[5].t === '🌱25%', 'B1 June transplanted 599: 🌱25%', A[5]);
