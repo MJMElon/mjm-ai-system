@@ -432,6 +432,7 @@
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
@@ -618,7 +619,8 @@
                     })()] : [])
                     .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
                     .join('&#10;');
-                const tipAT = x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`].join('&#10;') : '';
+                // "transplanted: / batch xxx: xxxx": one line a batch that went in.
+                const tipAT = x.tr > 0 ? [`Transplanted${x.trHide ? ' (small month, not shown)' : ''}:`].concat((x.trB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';

@@ -240,7 +240,7 @@ if (F.rot) {
   const c = cellOf(g, '2026-04');
   const sT = (c.match(/class="ln s[^"]*" title="([^"]*)"/) || [])[1] || '', tT = (c.match(/class="ln t[^"]*" title="([^"]*)"/) || [])[1] || '';
   ok(/Batch 226/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
-  ok(/Transplanted 6,018/.test(tT) && !/Batch 226/.test(tT), 'the transplant line hover is the transplant only', tT);
+  ok(tT === 'Transplanted:&#10;Batch 231: 6,018', 'the transplant line hover is "Transplanted:" then one line a batch', tT);
   ok(!/B5 · 2026-04/.test(c), 'no plot and month line', c);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
