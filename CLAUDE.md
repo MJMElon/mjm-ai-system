@@ -13140,8 +13140,8 @@ when a month reads 100%; `trFullWithin` is no longer read; it is PRESET at 5,
 (`trStep`) is PRESET OFF (0) and no longer on Settings, Site Audit included. On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
 the target rounded to whole steps by largest remainder, every month at least one
 step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
-5 reads 35 + 30 + 35). With Show small months On the small months are IN the 100,
-target and actual; Off they are out and the rest add to 100.
+5 reads 35 + 30 + 35). Small months are ALWAYS in the 100; Show small months Off only takes them off
+the screen, and the others keep their own share (98% + a hidden 2% reads 98%).
 
 **A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
 100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多

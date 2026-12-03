@@ -353,7 +353,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=12"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=13"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -923,7 +923,7 @@
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + row('ls-trm', 'Transplant target', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
             + row('ls-trhide', 'Small month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is a small month.')
-            + row('ls-trshow', 'Show small months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: shown, and in the 100%. Off: not shown, and the rest of the cycle adds up to 100%.');
+            + row('ls-trshow', 'Show small months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: shown. Off: not shown, and the other months keep their own % (98% stays 98% with a hidden 2%).');
         if (sec === 'maxcap') {
             /* Down the page, two columns: Plot and Maximum capacity (the office:
                "我要直的 auto不需要出现"). The box holds the automatic figure (the most
