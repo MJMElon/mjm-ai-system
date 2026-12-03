@@ -13077,8 +13077,9 @@ sasaran永远是100%，或者25% 75% 50% 30% ... 少过多少%不需要show出�
 算100%"*). Settings → Pusingan Jualan & Transplant carries three more fields,
 in the same `life_of_plot_settings` row: **do not show under** (`trHideUnder`,
 a 5% replanting needs no target), **count as 100% within** (`trFullWithin`, 95%
-is 100%) and **plot split into areas** (`trSplits`, e.g. 25, 30, 50, 75: the
-rest rounds to the nearest one or 100). `lpTrTargetPct` in the shared builder
+is 100%) and **round to every ＿ %** (`trStep`, 5 gives 25, 30, 35 ...; it
+was a typed list of plot splits for a day and the office asked for a step
+instead, *"我不想手动key 每5%跳一个挡位"*). `lpTrTargetPct` in the shared builder
 is the rule and rides on each month as `trTarget`; only the % SHOWN moves,
 `trPlan` (the seedlings) and the hover's real % do not. All three empty or 0
 is the plain % as before. The Site Audit draws through the same builder and

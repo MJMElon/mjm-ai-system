@@ -198,24 +198,18 @@
         return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
     }
     /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
-       100%, or a part of a plot split in two, 25 / 30 / 50 / 75; a 5% is a
-       replanting that needs no target). Settings: hide a target under
-       trHideUnder % of capacity, read one within trFullWithin % of 100 as 100,
-       and round the rest to the nearest of trSplits. 0 / empty is the raw %.
-       Only the % SHOWN moves; trPlan, the seedlings, is untouched. */
+       100%, or a part of a plot split in areas; a 5% is a replanting that needs
+       no target). Settings: hide a target under trHideUnder % of capacity, read
+       one within trFullWithin % of 100 as 100, and round the rest to the nearest
+       trStep % ("每5%跳一个挡位"). 0 is off and gives the raw %. Only the %
+       SHOWN moves; trPlan, the seedlings, is untouched. */
     function lpTrTargetPct(amount, cap, P) {
         if (!(amount > 0)) return { show: false, pct: null };
         if (!(cap > 0)) return { show: true, pct: null };
-        const raw = amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0;
-        const splits = (Array.isArray(P.trSplits) ? P.trSplits : []).map(Number).filter(n => n > 0 && n <= 100);
+        const raw = amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0, step = Number(P.trStep) || 0;
         if (hide > 0 && raw < hide) return { show: false, pct: Math.floor(raw), raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
-        if (splits.length) {
-            const all = splits.concat(100);
-            let best = all[0];
-            all.forEach(v => { if (Math.abs(v - raw) < Math.abs(best - raw) || (Math.abs(v - raw) === Math.abs(best - raw) && v > best)) best = v; });
-            return { show: true, pct: best, raw };
-        }
+        if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
