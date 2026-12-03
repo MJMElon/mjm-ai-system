@@ -7213,11 +7213,11 @@ async function openTrack(id) {
                                   : Math.round(row.gps_distance_m) + ' m')
     : '';
   /* The time walked. Saved by the phone when the walk stopped, with paused
-     minutes left out. A walk saved before that has no figure, so its time is
-     Start to the last fix, which INCLUDES any pause, and says so. */
+     minutes left out. A walk with no figure shows Start to the last fix, which
+     INCLUDES any pause, and says so. */
   let when = '';
   if (row.gps_active_s != null) {
-    when = trackDur(row.gps_active_s) + (row.gps_active_estimated ? ' (estimated)' : ' walked');
+    when = trackDur(row.gps_active_s) + ' walked';
   } else if (row.gps_started_at && row.gps_ended_at) {
     const span = (Date.parse(row.gps_ended_at) - Date.parse(row.gps_started_at)) / 1000;
     if (span > 0) when = trackDur(span) + ' from start to last fix (includes pauses)';
