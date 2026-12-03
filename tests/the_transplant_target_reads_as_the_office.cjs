@@ -176,10 +176,22 @@ if (F.rot) {
     ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', (h.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
-  model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074 }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047 }); });
+  model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {} }) : '';
   ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', (h2.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
+  // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
+  {
+    const B = (batch, tDate, m, c3Qty, c3Date) => ({ batch, tDate, tByMonth: m, c3Has: true, c3Qty, c3Date, tAdj: Object.values(m)[0] });
+    const bs = [B('234', '2025-09-19', { '2025-09': 137 }, 8, '2026-06-01'), B('237', '2025-09-19', { '2025-09': 1182 }, 90, '2026-08-02'), B('241', '2025-12-08', { '2025-12': 1033 }, 73, '2026-08-02')];
+    const m1 = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: bs, cycles: [{ batches: bs }] }] }] };
+    const sa = [['2026-07-05', '237', 653], ['2026-07-06', '241', 827], ['2026-08-05', '237', 300]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty }));
+    const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
+    const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"')) || [''])[0];
+    ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
+    ok(/Balance: 171 \(culled 7\.27%\)/.test(tip('2026-08')), 'August: the card own 171, 7.27%', tip('2026-08'));
+  }
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
