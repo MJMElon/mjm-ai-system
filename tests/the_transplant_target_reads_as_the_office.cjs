@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
-  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml };')({}, []);
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null };')({}, []);
 } catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
@@ -37,6 +37,19 @@ if (F.grid) {
   ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
   ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
   ok(/95% of capacity, read as 100%/.test(h), 'the hover keeps the real 95%', null);
+}
+// Maximum capacity (Pusingan only): the most one cycle took, unless keyed; else Work Maintenance.
+{
+  const mc = F.mc || (() => ({}));
+  ok(!!F.mc, 'lpMaxCaps is shipped', !!F.mc);
+  const model = { groups: [{ key: 'BNN', plots: [
+    { plot: 'B1', cycles: [{ tAdj: 9000 }, { tAdj: 11200 }, { tAdj: 10400 }] },
+    { plot: 'B2', cycles: [{ tAdj: 7000 }] },
+    { plot: 'B3', cycles: [] } ] }] };
+  const caps = mc(model, 'BNN', { B2: 8000 }, { B1: 6000, B2: 6500, B3: 5000 });
+  ok(caps.B1 === 11200, 'automatic: the most one cycle took (11,200), not Work Maintenance 6,000', caps.B1);
+  ok(caps.B2 === 8000, 'a figure keyed on Settings wins (8,000)', caps.B2);
+  ok(caps.B3 === 5000, 'a plot with no cycle keeps the Work Maintenance capacity', caps.B3);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

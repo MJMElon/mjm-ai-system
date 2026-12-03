@@ -90,6 +90,16 @@
         .lp-set-edit, .lp-set-cancel { border:1px solid #e1cce4; background:#fff; color:#5c3d1e; }
         .lp-set-edit:hover, .lp-set-cancel:hover { background:#ecdcee; }
         .lp-set-row input:disabled { background:#f9f0fa; color:#5c3d1e; }
+        .lp-mc-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; margin-top:6px; }
+        .lp-mc-n { font-size:12px; font-weight:800; color:#5c3d1e; margin-bottom:6px; }
+        table.lp-mc { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+        table.lp-mc th { text-align:left; font-size:10.5px; font-weight:800; color:#8a7a68; padding:4px 6px; border-bottom:1px solid #eadcec; }
+        table.lp-mc td { padding:3px 6px; border-bottom:1px solid #f4ebf5; }
+        table.lp-mc td.p { font-weight:800; color:#3d2610; }
+        table.lp-mc td.a { color:#8a7a68; text-align:right; padding-right:14px; }
+        table.lp-mc input { width:96px; padding:4px 6px; border:1px solid #e1cce4; border-radius:6px; font-weight:700; text-align:right; background:#fff; }
+        table.lp-mc input:disabled { background:#f9f0fa; color:#5c3d1e; }
+        .lp-mc-by { font-size:10px; font-weight:800; color:#a83020; }
         .lp-set-save:disabled { opacity:.5; cursor:default; }
         .lp-set-msg { font-size:12px; font-weight:700; color:#8a7a68; }
         #lp-palms-frame, #lp-palms-frame-st { display:block; width:100%; height:calc(100vh - 190px); min-height:620px; border:0; border-radius:2rem; background:#fff; }
@@ -327,7 +337,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=5"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=6"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -375,7 +385,7 @@
        or unreadable is the built-in values, which are what the page has
        always done. */
     const LP_SET_KEY = 'life_of_plot_settings';
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, maxCap: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -386,6 +396,8 @@
             // The transplant target as the office reads it: hide under, 100 within, the plot splits.
             trHideUnder: int(o.trHideUnder, D.trHideUnder, 0, 99), trFullWithin: int(o.trFullWithin, D.trFullWithin, 0, 50),
             trStep: int(o.trStep, D.trStep, 0, 50),
+            // Maximum capacity keyed by hand, by plot key; absent is the automatic one.
+            maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
             stages: Object.assign({}, o.stages || {}),
         };
         LP_EST_C2 = LP_SET.est2; LP_EST_C3 = LP_SET.est3; LP_SOON_MONTHS = LP_SET.soonMonth - 1;
@@ -885,6 +897,22 @@
             + `<div class="lp-set-row"><label for="ls-trhide">Transplanting target: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% of capacity (0 shows every one)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
+        if (sec === 'maxcap') {
+            /* One row per plot: the automatic figure (the most it took in one
+               cycle) and a box to key over it. An empty box is the automatic one. */
+            const gs = MODEL ? MODEL.groups.filter(g => g.key !== 'OTHER' && g.plots.length) : [];
+            const fmtN = n => Number(n || 0).toLocaleString('en-MY');
+            body = head('Pusingan maximum capacity')
+                + (gs.length ? `<div class="lp-mc-grid">` + gs.map(g => `<div class="lp-mc-g"><div class="lp-mc-n">${esc(NURSERY_LABEL[g.key] || g.key)}</div>`
+                    + `<table class="lp-mc"><thead><tr><th>Plot</th><th>Auto</th><th>Maximum capacity</th></tr></thead><tbody>`
+                    + g.plots.map(p => {
+                        const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), man = (S.maxCap || {})[k];
+                        const best = (p.cycles || []).reduce((a, c, i) => (Number(c.tAdj) || 0) > a.v ? { v: Number(c.tAdj) || 0, i } : a, { v: 0, i: -1 });
+                        return `<tr><td class="p">${esc(p.plot)}</td><td class="a" title="${best.i >= 0 ? 'Cycle ' + (best.i + 1) + ' of ' + (p.cycles || []).length : 'No cycle transplanted yet'}">${auto ? fmtN(auto) : '–'}</td>`
+                            + `<td><input type="number" min="1" step="1" data-mc="${esc(k)}" value="${man ? man : ''}" placeholder="${auto ? fmtN(auto) : 'auto'}"${dis}>${man && !on ? ' <span class="lp-mc-by">keyed</span>' : ''}</td></tr>`;
+                    }).join('') + `</tbody></table></div>`).join('') + `</div>`
+                  : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
+        }
         return `<div class="panel lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
     }
     function lpSetDrawSection(sec, note) {
@@ -903,7 +931,7 @@
     async function renderSettings() {
         const box = document.getElementById('lp-set');
         LP_SET_EDITING.clear();
-        box.innerHTML = ['cycles', 'map', 'plans'].map(lpSetSectionHtml).join('');
+        box.innerHTML = ['cycles', 'map', 'plans', 'maxcap'].map(lpSetSectionHtml).join('');
         lpSetBind(box);
     }
     /* Save ONE section: its own fields off the screen, every other field as it
@@ -926,6 +954,18 @@
         }
         if (sec === 'map') {
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];
+        }
+        if (sec === 'maxcap') {
+            const mc = Object.assign({}, v.maxCap || {});
+            let bad = false;
+            document.querySelectorAll('#lp-set [data-mc]').forEach(inp => {
+                const k = inp.dataset.mc, t = String(inp.value || '').trim();
+                if (!t) { delete mc[k]; return; }
+                const n = Number(t);
+                if (!Number.isInteger(n) || n < 1) bad = true; else mc[k] = n;
+            });
+            if (bad) { say('Whole numbers above 0 only; empty is the automatic figure.'); return; }
+            v.maxCap = mc;
         }
         if (checks.some(([k, lo, hi]) => !ok(v[k], lo, hi))) { say('Whole numbers only, in range.'); return; }
         if (btn) btn.disabled = true;
@@ -1161,7 +1201,7 @@
         years.sort();
         if (!ROT_YEAR || !years.includes(ROT_YEAR)) ROT_YEAR = nowY;
         document.getElementById('lp-rot-year').innerHTML = years.slice().reverse().map(y => chip('ryear', y, y, y === ROT_YEAR)).join('');
-        const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, ROT.caps[NUR] || {}, todayYM, LP_SET);
+        const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}), todayYM, LP_SET);
         const lab = NURSERY_LABEL[NUR] || NUR;
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
         document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
@@ -1174,7 +1214,7 @@
            to that year January. */
         const all = rows.map(r => Object.assign({}, r, { months: [] }));
         years.forEach(y => {
-            const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, ROT.caps[NUR] || {}, todayYM, LP_SET);
+            const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}), todayYM, LP_SET);
             ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
         });
         const h = lpRotationGridHtml(all, { year: ROT_YEAR, todayYM, set: LP_SET });

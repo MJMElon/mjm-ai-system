@@ -13085,6 +13085,19 @@ is the rule and rides on each month as `trTarget`; only the % SHOWN moves,
 is the plain % as before. The Site Audit draws through the same builder and
 reads the same row. `tests/the_transplant_target_reads_as_the_office.cjs`.
 
+**The Pusingan % is over the plot HISTORICAL maximum, never the live
+capacity** (*"只影响 Pusingan，不要动work maintenance … 我现在要做的是历史最大容量"*).
+Settings → **Pusingan maximum capacity** lists every plot: **Auto** is the
+largest cycle transplant after calibration (`lpMaxCapAuto`, the best `tAdj`
+of `p.cycles`), and a figure keyed beside it overrides it, stored in the same
+`life_of_plot_settings` row as `maxCap: {plotKey: n}`; an empty box is Auto.
+`lpMaxCaps(model, nursery, overrides, fallback)` in the shared builder is the
+one rule, read by Life of Plot and by the Site Audit (`saCapsOf`): keyed,
+else Auto, else the Work Maintenance capacity (`nops_maint_plot_qty`) for a
+plot with no cycle yet. Work Maintenance, the payroll and the claim still
+read their own live capacity and are untouched. Nothing to run in the
+database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
+
 **PALMS and the cycles were merged into one Plot Map for a day and taken back
 out** (the office: "太乱了 我要之前的版本"). One map with a PALMS / cycle
 colour switch, labels carrying both, PALMS columns on the list and a stage

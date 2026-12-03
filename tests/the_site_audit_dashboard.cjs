@@ -30,6 +30,8 @@ const DB = {
     { plot_name: 'B4-R', nursery_name: 'BNN' }, { plot_name: 'U1', nursery_name: 'UNN 1' },
   ],
   nops_maint_plot_qty: [ { nursery: 'BNN', plot: 'B1', qty: 2352 }, { nursery: 'BNN', plot: 'B2', qty: 3152 } ],
+  // the Pusingan maximum capacity keyed at the same figures, so the % below divide by them
+  nops_maint_config: [{ key: 'life_of_plot_settings', txt_value: JSON.stringify({ maxCap: { B1: 2352, B2: 3152 } }) }],
   shared_inventory_logs: [
     T('B1', '2025-03-11', 1734, false, '213'), T('B1', '2025-09-20', 612, false, '234'), T('B1', '2025-12-02', 1740, true, '237'),
     T('B1', '2026-06-15', 599, false, '252'), T('B1', '2026-08-03', 1754, false, '256'), T('B2', '2026-03-01', 3151, false, '242'),
@@ -149,7 +151,7 @@ const server = http.createServer((req, res) => {
         is() { return self; }, not() { return self; }, in() { return self; },
         eq(c, v) { if (table !== 'shared_profiles') st.eq = [c, v]; return self; },
         range(a, b) { st.from = a; st.to = b; return self; },
-        maybeSingle() { return Promise.resolve(rows()); }, single() { return Promise.resolve(rows()); },
+        maybeSingle() { const x = rows(); return Promise.resolve(Array.isArray(x.data) ? { data: x.data[0] || null, error: null } : x); }, single() { return self.maybeSingle(); },
         then(a, b) { return Promise.resolve(rows()).then(a, b); },
       };
       return self;
