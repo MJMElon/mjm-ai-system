@@ -723,13 +723,24 @@
         const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         return 'Est. ' + M[m % 12] + ' ' + (y + Math.floor(m / 12));
     }
-    // Completed cycles are hidden every time the page is opened or refreshed.
-    // The tick is kept in memory only, so moving between side bar entries
-    // keeps whatever was chosen, and a reload starts hidden again.
-    let _lpHideDone = true;
-    function lpHideDone(v) {
-        if (v !== undefined) _lpHideDone = !!v;
-        return _lpHideDone;
+    /* Completed cycles are hidden every time the page is opened, and the tick
+       is PER PLOT. It was ONE flag for the whole page, and the office found
+       what that means: "当我unhide B14的时候 我发现其他plot也被unhide了 我不要".
+       Opening a completed cycle on B14 is a question about B14, and a single
+       flag could not say anything else -- so the next plot opened read as
+       unticked over cycles nobody had asked to see.
+
+       It is a SET of the plots somebody has opened, and a plot that is not in
+       it is hidden: that is both the default and what a reload goes back to,
+       so there is one rule and not two. Kept in memory only, so moving
+       between side bar entries keeps what was chosen and a reload starts
+       hidden again -- the same key LP_CYC uses, letters and digits, so B4 and
+       B4-R are two plots and two answers. */
+    const _lpShowDone = new Set();
+    function lpHideDone(plot, v) {
+        const k = lpPlotKey(plot || '');
+        if (v !== undefined) { if (v) _lpShowDone.delete(k); else _lpShowDone.add(k); }
+        return !_lpShowDone.has(k);
     }
     /* The 3rd culling of a batch is shown only once that batch has started
        selling out of the plot (see cycleHtml). */
@@ -864,14 +875,15 @@
         if (CYC_EDIT && CYC_EDIT.plot === p.plot) { lpDrawCycleEditor(p); return; }
         CYC_EDIT = null;
         const can = lpMayEditSettings();
-        // Hide complete cycles: a per-device choice, kept in localStorage.
-        const hide = lpHideDone();
+        // Hide completed cycles: asked of THIS plot, and hidden until
+        // somebody opens them on it.
+        const hide = lpHideDone(p.plot);
         const nDone = p.cycles.filter(c => lpCycleDone(c, p)).length;
         document.getElementById('lp-cyc-bar').innerHTML =
             (nDone ? `<label class="lp-hide-done"><input type="checkbox" id="lp-hide-done"${hide ? ' checked' : ''}>Hide completed cycles (${nDone})</label>` : '')
             + (can && p.batches.length ? `<button type="button" class="lp-set-edit" id="lp-cyc-edit">Edit cycles</button>` : '');
         const hd = document.getElementById('lp-hide-done');
-        if (hd) hd.addEventListener('change', () => { lpHideDone(hd.checked); showPlot(p.plot); });
+        if (hd) hd.addEventListener('change', () => { lpHideDone(p.plot, hd.checked); showPlot(p.plot); });
         const ce = document.getElementById('lp-cyc-edit');
         if (ce) ce.addEventListener('click', () => lpOpenCycleEditor(p));
         const shown = hide ? p.cycles.filter(c => !lpCycleDone(c, p)) : p.cycles;

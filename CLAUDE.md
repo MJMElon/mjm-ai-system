@@ -13017,8 +13017,20 @@ the same way: 228 + 229 = 12,121, then 263 to 271 = 12,275. The map colours
 and the list read the CURRENT cycle. **A cycle is Complete when EVERY batch in it has its 3rd culling**,
 wherever it sits, (shown as **Completed**), else **On going**: two cycles can run at once, and a batch
 not yet 3rd culled moved by hand into an older cycle reopens it (B1: 261 into
-cycle 1). **Completed is what the card SHOWS** (`lpCycleDone`): a batch whose 3rd culling still reads Est. (a Tab 6 row saved before any sale, 255 on N1) keeps its cycle On going. **Hide completed cycles** above the cards is a per-device tick
-(localStorage `lp_hide_done`).
+cycle 1). **Completed is what the card SHOWS** (`lpCycleDone`): a batch whose 3rd culling still reads Est. (a Tab 6 row saved before any sale, 255 on N1) keeps its cycle On going. **Hide completed cycles** above the cards starts
+TICKED on every plot and is asked **PER PLOT**. It was one flag for the whole
+page, and the office found what that means: *"当我unhide B14的时候 我发现其他
+plot也被unhide了 我不要"* — opening a completed cycle on B14 is a question
+about B14, so the next plot opened read as unticked over cycles nobody had
+asked to see. `_lpShowDone` is a Set of the plots somebody has opened, keyed
+with `lpPlotKey` like the hand-set cycles, and a plot that is NOT in it is
+hidden: that one rule is both the default and what a reload goes back to.
+Kept in memory only, so moving between side bar entries keeps what was chosen
+and a reload starts hidden again. **The fixture needs a SECOND plot with a
+completed cycle** — a plot with none draws no tick at all, so every check
+would pass just as green on a page that leaks; section 12 of
+`tests/life_of_plot_reads_by_cycle.cjs` gives B13 one, and exactly one of its
+checks fails on the previous page, in the office's own words.
 
 The side bar's **Transplant record by year** (`buildTransplantYear`) is the
 office's *Transplant Record 2026* sheet: a row for every plot Seedling Stock

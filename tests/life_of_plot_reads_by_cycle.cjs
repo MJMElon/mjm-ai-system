@@ -608,6 +608,64 @@ const DATA = {
   ok(e11.length === 0, 'no page errors', e11);
   await p11.close();
 
+  /* The office unticked it on one plot and found every other plot unticked
+     with it: "当我unhide B14的时候 我发现其他plot也被unhide了 我不要". One flag
+     for the whole page could not say anything else.
+     THE FIXTURE NEEDS A SECOND PLOT WITH A COMPLETED CYCLE, which is why B13
+     is given one here: a plot with none draws no tick at all, so every check
+     below would pass just as green on a page that leaks. */
+  console.log('12. Hide completed cycles is PER PLOT, and starts hidden on every one of them');
+  const e12 = [];
+  const p12 = await openPage(Object.assign({}, DATA, {
+    shared_inventory_logs: DATA.shared_inventory_logs.concat([
+      T('B13', '230', '2025-05-22', 5000),
+      C('2nd_Culling', 'B13', '230', '2025-09-14', 50),
+      C('3rd_Culling', 'B13', '230', '2026-06-12', 1000),
+      T('B13', '266', '2026-07-22', 4000),
+    ]),
+    shared_do_records: DATA.shared_do_records.concat([
+      { id: 92, delivery_date: '2026-02-10', status: 'Completed', remark: '', plot_1: 'B13', qty_1: 500, batch_1: '230' },
+    ]),
+  }), e12);
+  await p12.goto(B + '/operation/operation_life_of_plot.html#plot=B11');
+  await p12.waitForSelector('#lp-timeline-box .lp-cyc', { timeout: 8000 }).catch(() => {});
+  await p12.waitForTimeout(700);
+  const state12 = () => p12.evaluate(() => {
+    const i = document.getElementById('lp-hide-done');
+    return { plot: String(document.getElementById('lp-sub').textContent).split(' ·')[0].trim(),
+      tick: i ? i.checked : 'no tick drawn',
+      cycles: [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join() };
+  });
+  /* The plot chips are the way between plots, which is the gesture the office
+     made; a chip that is not there must fail the check under it by NAME and
+     not take the harness down. */
+  const open12 = async (plot) => {
+    const hit = await p12.evaluate((p) => {
+      const b = [...document.querySelectorAll('#lp-plot-row button')].find(x => x.textContent.trim() === p);
+      if (b) b.click();
+      return !!b;
+    }, plot);
+    await p12.waitForTimeout(450);
+    return hit;
+  };
+  const a12 = await state12();
+  ok(a12.plot === 'B11' && a12.tick === true && a12.cycles === '2', 'B11 opens with its completed cycle hidden', a12);
+  const hit13 = await open12('B13');
+  const b12 = await state12();
+  ok(hit13 && b12.plot === 'B13' && b12.tick === true && b12.cycles === '2', 'and so does B13, which has a completed cycle of its own', { hit13, b12 });
+  await p12.evaluate(() => { const i = document.getElementById('lp-hide-done'); i.checked = false; i.dispatchEvent(new Event('change')); });
+  await p12.waitForTimeout(400);
+  const c12 = await state12();
+  ok(c12.plot === 'B13' && c12.tick === false && c12.cycles === '2,1', 'unticked on B13: its completed cycle shows', c12);
+  await open12('B11');
+  const d12 = await state12();
+  ok(d12.plot === 'B11' && d12.tick === true && d12.cycles === '2', 'B11 is STILL hidden -- unticking one plot unticks no other', d12);
+  await open12('B13');
+  const f12 = await state12();
+  ok(f12.plot === 'B13' && f12.tick === false && f12.cycles === '2,1', 'and B13 keeps what was chosen on it', f12);
+  ok(e12.length === 0, 'no page errors', e12);
+  await p12.close();
+
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
