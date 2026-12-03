@@ -327,7 +327,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=4"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=5"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -375,13 +375,8 @@
        or unreadable is the built-in values, which are what the page has
        always done. */
     const LP_SET_KEY = 'life_of_plot_settings';
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trSplits: [], stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
-    // "25, 30, 50, 75" -> [25, 30, 50, 75]: whole % between 1 and 99, sorted, no repeats.
-    function lpParseSplits(v) {
-        const a = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[^0-9]+/);
-        return [...new Set(a.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 99))].sort((x, y) => x - y);
-    }
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
         const D = LP_SET_DEFAULT, o = v || {};
@@ -390,7 +385,7 @@
             colMonths: int(o.colMonths, D.colMonths, 1, 36), colPct: int(o.colPct, D.colPct, 1, 100), trMonths: int(o.trMonths, D.trMonths, 1, 36),
             // The transplant target as the office reads it: hide under, 100 within, the plot splits.
             trHideUnder: int(o.trHideUnder, D.trHideUnder, 0, 99), trFullWithin: int(o.trFullWithin, D.trFullWithin, 0, 50),
-            trSplits: lpParseSplits(o.trSplits),
+            trStep: int(o.trStep, D.trStep, 0, 50),
             stages: Object.assign({}, o.stages || {}),
         };
         LP_EST_C2 = LP_SET.est2; LP_EST_C3 = LP_SET.est3; LP_SOON_MONTHS = LP_SET.soonMonth - 1;
@@ -889,7 +884,7 @@
             + `<div class="lp-set-row"><label for="ls-trm">Transplanting target based on planting age</label>${num('ls-trm', S.trMonths, 1, 36)}<span>months after planting</span></div>`
             + `<div class="lp-set-row"><label for="ls-trhide">Transplanting target: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% of capacity (0 shows every one)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trsplit">Transplanting target: plot split into areas</label><input type="text" id="ls-trsplit" value="${esc(S.trSplits.join(', '))}" placeholder="25, 30, 50, 75"${dis}><span>% (rounded to the nearest one or 100; empty is the plain %)</span></div>`;
+            + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
         return `<div class="panel lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
     }
     function lpSetDrawSection(sec, note) {
@@ -926,10 +921,8 @@
         if (sec === 'plans') {
             v.colPct = val('ls-colpct'); v.colMonths = val('ls-colm'); v.trMonths = val('ls-trm');
             v.trHideUnder = val('ls-trhide'); v.trFullWithin = val('ls-trfull');
-            const raw = (document.getElementById('ls-trsplit') || {}).value || '';
-            v.trSplits = lpParseSplits(raw);
-            if (raw.replace(/[0-9,\s%]/g, '') || String(raw).split(/[^0-9]+/).filter(Boolean).length !== v.trSplits.length) { say('Plot split: whole % between 1 and 99, separated by commas.'); return; }
-            checks = [['colPct', 1, 100], ['colMonths', 1, 36], ['trMonths', 1, 36], ['trHideUnder', 0, 99], ['trFullWithin', 0, 50]];
+            v.trStep = val('ls-trstep');
+            checks = [['colPct', 1, 100], ['colMonths', 1, 36], ['trMonths', 1, 36], ['trHideUnder', 0, 99], ['trFullWithin', 0, 50], ['trStep', 0, 50]];
         }
         if (sec === 'map') {
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];

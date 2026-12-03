@@ -14,15 +14,16 @@ try {
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
 
-const S = { trHideUnder: 10, trFullWithin: 10, trSplits: [25, 30, 50, 75] };
+const S = { trHideUnder: 10, trFullWithin: 10, trStep: 5 };
 const cap = 1000;
 ok(t(950, cap, S).pct === 100 && t(950, cap, S).show, '95% within 10 of 100 reads as 100%', t(950, cap, S));
 ok(t(50, cap, S).show === false, '5% (a replanting) is under the floor and not shown', t(50, cap, S));
-ok(t(480, cap, S).pct === 50, '48% rounds to the 50% split', t(480, cap, S));
-ok(t(280, cap, S).pct === 30, '28% rounds to the 30% split', t(280, cap, S));
-ok(t(740, cap, S).pct === 75, '74% rounds to the 75% split', t(740, cap, S));
+ok(t(480, cap, S).pct === 50, '48% rounds to 50% (every 5%)', t(480, cap, S));
+ok(t(320, cap, S).pct === 30 && t(330, cap, S).pct === 35, '32% reads 30% and 33% reads 35%', [t(320, cap, S), t(330, cap, S)]);
+ok(t(280, cap, S).pct === 30, '28% rounds to 30%', t(280, cap, S));
+ok(t(740, cap, S).pct === 75, '74% rounds to 75%', t(740, cap, S));
 ok(t(1020, cap, S).pct === 100, '102% reads as 100%', t(1020, cap, S));
-const off = { trHideUnder: 0, trFullWithin: 0, trSplits: [] };
+const off = { trHideUnder: 0, trFullWithin: 0, trStep: 0 };
 ok(t(950, cap, off).pct === 95 && t(50, cap, off).pct === 5 && t(50, cap, off).show, 'nothing set: the plain % as before', [t(950, cap, off), t(50, cap, off)]);
 ok(t(950, 0, S).show && t(950, 0, S).pct === null, 'no capacity keyed: shown as the number, no %', t(950, 0, S));
 ok(t(0, cap, S).show === false, 'no target: nothing', t(0, cap, S));
