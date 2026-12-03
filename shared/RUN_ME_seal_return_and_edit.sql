@@ -104,10 +104,13 @@ BEGIN
   SELECT COALESCE(array_agg(n ORDER BY n), ARRAY[]::BIGINT[]) INTO v_given FROM public.seal_ranges_numbers(p_ranges);
   IF cardinality(v_given) = 0 AND p_kind = 'return' THEN RAISE EXCEPTION 'Key the seals being returned.'; END IF;
 
-  -- what has gone out already: scanned on this consent, or settled on a DO
+  -- what has gone out already: scanned for this order, or settled on a DO.
+  -- A scan is matched by the ORDER and the seal number, never by the
+  -- consent id, because a phone often files a scan under another consent of
+  -- the same order.
   SELECT COALESCE(array_agg(DISTINCT n), ARRAY[]::BIGINT[]) INTO v_used FROM (
-    SELECT s.seal_no AS n FROM public.fcportal_scan_records s
-     WHERE s.consent_id = c.id AND s.seal_no IS NOT NULL
+    SELECT s.seal_no::BIGINT AS n FROM public.fcportal_scan_records s
+     WHERE s.al_number = c.al_number AND s.seal_no IS NOT NULL AND s.seal_no::BIGINT = ANY (v_have)
     UNION
     SELECT gs.n FROM public.seal_settled_scans z, generate_series(z.start_no, z.end_no) gs(n)
      WHERE z.al_number = c.al_number AND gs.n = ANY (v_have)) u;
