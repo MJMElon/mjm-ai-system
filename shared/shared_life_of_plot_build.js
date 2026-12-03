@@ -552,7 +552,15 @@
                 const bl = x.colBatches || [];
                 const tipA = [`${r.plot} · ${x.ym}`]
                     .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
-                    .concat(bl.length ? [`Balance: ${fmt(Math.max(0, bl.reduce((a, b) => a + b.total - b.sold, 0)))} (${bl.every(b => b.culled) ? 'culled' : 'sales on going'})`] : [])
+                    .concat(bl.length ? [(() => {
+                        /* Culled: what was left is the culling, and the round reads as two
+                           shares of what went in (the office: "Balance: 4,409 (culled 36%),
+                           7,712 (sold 64%)"). Still selling: the balance and sales on going. */
+                        const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
+                        if (!bl.every(b => b.culled)) return `Balance: ${fmt(bal)} (sales on going)`;
+                        const sp = tot > 0 ? Math.min(100, Math.round(sd / tot * 100)) : 0;
+                        return `Balance: ${fmt(bal)} (culled ${100 - sp}%), ${fmt(sd)} (sold ${sp}%)`;
+                    })()] : [])
                     .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
                     .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
                     .join('&#10;');
