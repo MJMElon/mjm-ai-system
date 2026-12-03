@@ -373,7 +373,7 @@ async function pickWorkAndSave(page) {
     /* "make it can direct click location from the outside": the LIST ROW
        draws its Location value through the same helper as the sheet. */
     check('the hub list row: the Location value is the Gaia link too',
-          /class="d-val">\$\{locLinkHtml\(c, lab, val\)\}/.test(dashPg) &&
+          /class="d-val">\$\{(?:locLinkHtml|valueHtml)\(c, lab, val(?:, true)?\)\}/.test(dashPg) &&
           /function locLinkHtml[\s\S]{0,500}s-loc-gaia[\s\S]{0,300}MJMNelos\.gaiaHref/.test(dashPg), true);
     for (const [k, f] of [['fc', '../Barcode_Counter/src/components/NelosWindow.jsx'], ['mobile', '../Mobile/src/components/NelosCase.jsx']]) {
       const fp = path.join(ROOT, f);

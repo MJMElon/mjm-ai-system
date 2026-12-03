@@ -16,14 +16,14 @@
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_nelos.js?v=20261202a"></script>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  * { font-family:'Outfit', system-ui, sans-serif; }
+  * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   body { background:#fcf5fa; margin:0; }
   .hidden { display:none !important; }
 
   .tool-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:999px;
-              background:white; border:1.5px solid #f2cfe7; color:#913673; font-weight:900; font-size:11px;
+              background:white; border:1.5px solid #f2cfe7; color:#913673; font-weight:700; font-size:11px;
               letter-spacing:.08em; text-transform:uppercase; text-decoration:none; transition:all .15s;
               box-shadow:0 3px 10px rgba(188,73,150,.10); cursor:pointer; }
   .tool-btn:hover { background:#f8e2f1; transform:translateY(-1px); }
@@ -33,7 +33,7 @@
   .tool-btn-access:hover { background:#ffe4e6; }
   /* A plain plus at the button's own weight, rather than the emoji one,
      which drew at whatever size the font felt like. */
-  .plus { font-size:17px; font-weight:900; line-height:0; margin-top:-1px; }
+  .plus { font-size:17px; font-weight:700; line-height:0; margin-top:-1px; }
 
   /* User Setting, beside New Case. A cog is enough — the words were most of
      the button. */
@@ -52,7 +52,7 @@
               box-shadow:0 5px 20px rgba(188,73,150,.07); }
   .list-head { display:flex; align-items:center; gap:11px; padding:15px 18px;
                border-bottom:1.5px solid #f8e2f1; background:#fcf5fa; }
-  .list-title { font-size:15px; font-weight:900; color:#511f41; letter-spacing:.01em; }
+  .list-title { font-size:15px; font-weight:700; color:#511f41; letter-spacing:.01em; }
   /* Five columns, the same grid for the header strip and every row. */
   /* Five columns now. Status went with the tabs — a row in the Solved tab
      saying "Solved" was answering a question the tab had already answered —
@@ -62,7 +62,7 @@
      pixels below the four that do not. */
   .th { padding:10px 18px; background:#fefbfd; border-bottom:1.5px solid #f8e2f1;
         align-items:center; }
-  .th span { font-size:9.5px; font-weight:900; letter-spacing:.11em; text-transform:uppercase; color:#913673; }
+  .th span { font-size:9.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:#913673; }
   .tr { padding:14px 18px; border-bottom:1px dashed #f8e2f1; align-items:start; }
   .tr:last-child { border-bottom:none; }
   .tr:hover { background:#fefbfd; }
@@ -74,7 +74,7 @@
   /* One line — "12 Aug 2026", the year set like the day and the month.
      It used to be smaller and grey, which read as a footnote on a date
      that is three words long. */
-  .when-d { font-size:13px; font-weight:900; color:#1e293b; line-height:1.15;
+  .when-d { font-size:13px; font-weight:700; color:#1e293b; line-height:1.15;
             white-space:nowrap; }
 
   /* ── Content is black ──
@@ -88,18 +88,18 @@
      its own weight so the queue still leads. Two rows for two words was the
      158px column talking. */
   .pic-top { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px; line-height:1.25; }
-  .pic-dot { color:#aab3c0; font-weight:800; }
-  .sys-line { font-size:13px; font-weight:900; color:#0f172a; line-height:1.25; }
+  .pic-dot { color:#aab3c0; font-weight:700; }
+  .sys-line { font-size:13px; font-weight:700; color:#0f172a; line-height:1.25; }
   .pic-line { font-size:11.5px; font-weight:700; color:#0f172a; }
   .pic-none { font-style:italic; color:#0f172a; }
   /* Who it is with now is the working information; who raised it is
      background. Same size, lighter ink, so the eye reads the queue and the
      PIC first and finds this only when it goes looking. */
   .by-line { font-size:10.5px; font-weight:600; color:#a3adbb; margin-top:2px; }
-  .by-line b { font-weight:800; color:#8792a3; }
+  .by-line b { font-weight:700; color:#8792a3; }
   /* Only for the stacked phone layout — on a wide screen the column
      heading already says what this is. */
-  .cell-cap { display:none; font-size:9px; font-weight:900; letter-spacing:.11em;
+  .cell-cap { display:none; font-size:9px; font-weight:700; letter-spacing:.11em;
               text-transform:uppercase; color:#f2cfe7; }
 
   .td-case { display:flex; gap:11px; min-width:0; }
@@ -110,7 +110,7 @@
   .thumb-doc { width:58px; height:58px; border-radius:9px; border:1.5px solid #f8e2f1; background:#fdf4fb;
                display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
                font-size:20px; cursor:pointer; overflow:hidden; }
-  .thumb-doc span { font-size:8.5px; font-weight:800; color:#86198f; max-width:52px; white-space:nowrap;
+  .thumb-doc span { font-size:8.5px; font-weight:700; color:#86198f; max-width:52px; white-space:nowrap;
                     overflow:hidden; text-overflow:ellipsis; }
   .fv-scrim { position:fixed; inset:0; z-index:9999; background:rgba(15,12,20,.82); display:none;
               flex-direction:column; align-items:center; justify-content:center; padding:16px; gap:12px; }
@@ -122,16 +122,16 @@
   .fv-body iframe { width:100%; height:calc(100vh - 110px); border:0; border-radius:10px; background:#fff; }
   .fv-none { background:#fff; border-radius:12px; padding:22px; font-size:13px; font-weight:700; color:#334155; }
   .fv-bar { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-  .fv-bar button, .fv-bar a { border:none; border-radius:11px; padding:10px 18px; font-size:11px; font-weight:900;
+  .fv-bar button, .fv-bar a { border:none; border-radius:11px; padding:10px 18px; font-size:11px; font-weight:700;
                letter-spacing:.1em; text-transform:uppercase; cursor:pointer; text-decoration:none; }
   .fv-dl { background:#a21caf; color:#fff; }
   .fv-open { background:#fff; color:#86198f; }
   .fv-x { background:rgba(255,255,255,.18); color:#fff; }
   .thumb { width:58px; height:58px; border-radius:9px; object-fit:cover; flex-shrink:0;
            border:1.5px solid #f8e2f1; background:#f8fafc; }
-  .case-no { font-size:12px; font-weight:900; letter-spacing:.04em; color:#0f172a;
+  .case-no { font-size:12px; font-weight:700; letter-spacing:.04em; color:#0f172a;
              font-variant-numeric:tabular-nums; }
-  .case-title { font-size:14px; font-weight:800; color:#0f172a; line-height:1.35; }
+  .case-title { font-size:14px; font-weight:700; color:#0f172a; line-height:1.35; }
 
   /* The detail lines, one per row: a label on the left and its value on the
      right, so figures line up down the column instead of running together
@@ -143,7 +143,7 @@
            padding:2px 0; border-bottom:1px dotted #fbeff7; }
   .d-row:last-child { border-bottom:none; }
   .d-row.d-free { grid-template-columns:1fr; }
-  .d-lab { font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+  .d-lab { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
            color:#8a93a3; overflow-wrap:anywhere; }
   /* One grey for everything under the title, whichever module wrote it.
      The figures a raising module fills in were arriving black while the
@@ -159,12 +159,12 @@
   /* Prose in the same grey as its heading: it is context, and at full black
      it pulled the eye away from the figures above it. */
   .d-row.d-remark .d-val { font-weight:600; line-height:1.45; }
-  .d-more { font-size:10.5px; font-weight:800; font-style:italic; color:#f2cfe7; }
-  .due-line { font-size:10.5px; font-weight:800; color:#94a3b8; margin-top:6px; }
+  .d-more { font-size:10.5px; font-weight:700; font-style:italic; color:#f2cfe7; }
+  .due-line { font-size:10.5px; font-weight:700; color:#94a3b8; margin-top:6px; }
   @media (max-width:520px) { .d-row { grid-template-columns:1fr; gap:0; } }
 
   .src { background:#fcf5fa; color:#913673; }
-  .overdue { font-size:10.5px; font-weight:900; color:#b91c1c; margin-top:6px; }
+  .overdue { font-size:10.5px; font-weight:700; color:#b91c1c; margin-top:6px; }
 
   /* ── Row actions ────────────────────────────────────────────── */
   /* Which of these appear is decided by the person's rights, read once from
@@ -201,15 +201,15 @@
   .pager:empty { display:none; }
   .pg { min-width:32px; height:32px; padding:0 9px; border-radius:9px; cursor:pointer;
         border:1.5px solid #e5e7eb; background:#fff; color:#374151;
-        font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; }
+        font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
   .pg:hover:not(:disabled) { background:#f3f4f6; border-color:#9ca3af; }
   .pg.on { background:#bc4996; border-color:#bc4996; color:#fff; }
   .pg:disabled { opacity:.35; cursor:not-allowed; }
-  .pg-gap { color:#9ca3af; font-weight:900; padding:0 2px; }
+  .pg-gap { color:#9ca3af; font-weight:700; padding:0 2px; }
   .pg-of { margin-left:auto; display:flex; align-items:center; gap:7px;
            font-size:11px; font-weight:700; color:#6b7280; }
   .pg-jump { width:56px; height:32px; border-radius:9px; border:1.5px solid #e5e7eb;
-             background:#fff; color:#111827; font-size:12px; font-weight:800;
+             background:#fff; color:#111827; font-size:12px; font-weight:700;
              text-align:center; outline:none; }
   .pg-jump:focus { border-color:#e4a0ce; box-shadow:0 0 0 3px rgba(167,139,250,.18); }
 
@@ -221,13 +221,13 @@
           text-decoration:none; box-shadow:0 4px 16px rgba(188,73,150,.06); }
   .door:hover { background:#fcf5fa; border-color:#f2cfe7; }
   .door-ico { font-size:24px; line-height:1; color:#bc4996; }
-  .door-name { font-size:14px; font-weight:900; letter-spacing:.02em; }
+  .door-name { font-size:14px; font-weight:700; letter-spacing:.02em; }
   .door-note { font-size:11px; font-weight:600; color:#94a3b8; }
 
   /* ── Page tabs, under the list ──────────────────────────────── */
   .tabs { display:flex; gap:7px; flex-wrap:wrap; margin-top:16px; }
   .tab { padding:9px 17px; border-radius:999px; border:1.5px solid #f2cfe7; background:#fff; color:#913673;
-         font-size:10.5px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+         font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
          text-decoration:none; cursor:pointer; }
   .tab:hover { background:#fcf5fa; }
   .tab.on { background:#bc4996; color:#fff; border-color:#bc4996; }
@@ -246,14 +246,14 @@
   .stab { flex:1 1 0; min-width:0; justify-content:center;
           position:relative; margin-bottom:-1.5px; padding:9px 16px 10px; cursor:pointer;
           border:1.5px solid #f6dfef; border-radius:11px 11px 0 0; background:#fbeff7;
-          font-family:inherit; font-size:11px; font-weight:900; letter-spacing:.06em;
+          font-family:inherit; font-size:11px; font-weight:700; letter-spacing:.06em;
           text-transform:uppercase; color:#88637c; display:inline-flex; align-items:center; gap:7px; }
   .stab:hover { background:#f8e2f1; color:#913673; }
   /* Same fill as the heading strip below, so the two share one surface. */
   .stab.on { background:#fefbfd; border-color:#f8e2f1; border-bottom-color:#fefbfd;
              color:#511f41; }
   .stab-short { display:none; }
-  .stab-n { font-size:9.5px; font-weight:900; letter-spacing:.03em; padding:2px 7px;
+  .stab-n { font-size:9.5px; font-weight:700; letter-spacing:.03em; padding:2px 7px;
             border-radius:999px; background:#f6dfef; color:#8d537a; }
   .stab.on .stab-n { background:#f8e2f1; color:#913673; }
 
@@ -262,9 +262,9 @@
      ignore the column ticks. */
   .narrowed { display:flex; align-items:center; gap:10px; padding:9px 18px;
               background:#fefbfd; border-bottom:1.5px solid #fcf3f9;
-              font-size:11px; font-weight:800; color:#8d537a; }
+              font-size:11px; font-weight:700; color:#8d537a; }
   .narrowed button { margin-left:auto; border:1.5px solid #f2cfe7; background:#fff; cursor:pointer;
-                     font-family:inherit; font-size:9.5px; font-weight:900; letter-spacing:.07em;
+                     font-family:inherit; font-size:9.5px; font-weight:700; letter-spacing:.07em;
                      text-transform:uppercase; color:#bc4996; padding:5px 11px; border-radius:999px; }
   .narrowed button:hover { background:#fcf5fa; }
 
@@ -273,10 +273,10 @@
      column of their own, so the grid every other tab draws does not move. */
   .bulk { display:flex; align-items:center; gap:12px; padding:9px 18px;
           background:#f2fbf6; border-bottom:1.5px solid #d1fae5;
-          font-size:11px; font-weight:800; color:#065f46; }
+          font-size:11px; font-weight:700; color:#065f46; }
   .bulk label { display:flex; align-items:center; gap:7px; cursor:pointer; }
   .bulk button { margin-left:auto; border:0; background:#065f46; color:#fff; cursor:pointer;
-                 font-family:inherit; font-size:9.5px; font-weight:900; letter-spacing:.07em;
+                 font-family:inherit; font-size:9.5px; font-weight:700; letter-spacing:.07em;
                  text-transform:uppercase; padding:7px 13px; border-radius:999px; }
   .bulk button:hover:not(:disabled) { background:#047857; }
   .bulk button:disabled { opacity:.4; cursor:default; }
@@ -287,7 +287,7 @@
              padding:6px 10px; margin-bottom:12px; }
   .bc-row { display:flex; gap:10px; padding:5px 0; font-size:12px; border-bottom:1px solid #f3faf6; }
   .bc-row:last-child { border-bottom:0; }
-  .bc-no { font-weight:900; color:#065f46; min-width:74px; }
+  .bc-no { font-weight:700; color:#065f46; min-width:74px; }
 
   /* ── Search, in the list's own head ──────────────────────────
      The one filter that cannot live in a column, because it looks across
@@ -315,17 +315,17 @@
   .th-fb svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2;
                stroke-linecap:round; stroke-linejoin:round; }
   .th-fb.on { color:#bc4996; background:#f8e2f1; }
-  .th-fn { font-size:9px; font-weight:900; letter-spacing:0; line-height:1; padding-right:2px; }
+  .th-fn { font-size:9px; font-weight:700; letter-spacing:0; line-height:1; padding-right:2px; }
 
   .fmenu { position:absolute; z-index:70; min-width:214px; max-width:290px; max-height:66vh;
            overflow-y:auto; background:#fff; border:1.5px solid #f8e2f1; border-radius:14px;
            box-shadow:0 14px 40px rgba(76,29,149,.18); padding:8px; }
   .fm-sec + .fm-sec { margin-top:7px; border-top:1px solid #fcf3f9; padding-top:7px; }
   .fm-h { display:flex; align-items:center; gap:8px; padding:4px 8px 3px; }
-  .fm-t { font-size:9.5px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:#e4a0ce; }
+  .fm-t { font-size:9.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#e4a0ce; }
   .fm-a { margin-left:auto; display:flex; gap:2px; }
   .fm-a button { border:none; background:none; cursor:pointer; font-family:inherit; font-size:9.5px;
-                 font-weight:900; letter-spacing:.04em; text-transform:uppercase; color:#bc4996;
+                 font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#bc4996;
                  padding:3px 6px; border-radius:7px; }
   .fm-a button:hover { background:#fcf5fa; }
   .fm-o { display:flex; align-items:center; gap:9px; width:100%; border:none; background:none;
@@ -334,7 +334,7 @@
   .fm-o input { width:15px; height:15px; accent-color:#bc4996; flex-shrink:0; pointer-events:none; }
   .fm-o-l { font-size:12px; font-weight:700; color:#1e293b; min-width:0;
             overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .fm-o-n { margin-left:auto; font-size:10px; font-weight:800; color:#a3adbb;
+  .fm-o-n { margin-left:auto; font-size:10px; font-weight:700; color:#a3adbb;
             font-variant-numeric:tabular-nums; }
   .fm-none { padding:11px 10px; font-size:11px; font-weight:700; color:#a3adbb; text-align:center; }
 
@@ -371,21 +371,21 @@
             padding:12px 13px; }
   /* No case number in here — the sheet's own heading is "Solve NLS-0042",
      and printing it again two lines below was the same string twice. */
-  .s-case-t { font-size:14.5px; font-weight:800; color:#0f172a; line-height:1.35; }
+  .s-case-t { font-size:14.5px; font-weight:700; color:#0f172a; line-height:1.35; }
   .s-case-who { font-size:11.5px; font-weight:700; color:#475569; margin-top:3px; }
   /* Room to breathe above "Created by" — it used to sit almost flush
      against the last detail row (1px), reading as one more row of the
      grid rather than the signature at the foot of it. */
   .s-case-doc { display:flex; align-items:center; gap:7px; margin:9px 0 2px; padding:9px 11px;
                 border:1.5px solid #f8e2f1; border-radius:11px; background:#fefafd;
-                font-size:12px; font-weight:800; color:#511f41; text-decoration:none;
+                font-size:12px; font-weight:700; color:#511f41; text-decoration:none;
                 overflow-wrap:anywhere; }
   .s-case-doc:hover { border-color:#f2cfe7; background:#fcf5fa; }
   .s-case-by { font-size:10.5px; font-weight:600; color:#a3adbb; margin-top:10px; }
-  .s-case-by b { font-weight:800; color:#8792a3; }
+  .s-case-by b { font-weight:700; color:#8792a3; }
   .s-case-g { margin-top:9px; display:grid; grid-template-columns:auto 1fr; gap:4px 12px;
               font-size:11.5px; }
-  .s-case-k { color:#8a93a3; font-weight:900; text-transform:uppercase; letter-spacing:.05em; }
+  .s-case-k { color:#8a93a3; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
   .s-case-v { color:#0f172a; font-weight:700; overflow-wrap:anywhere; }
   .s-loc-gaia { color:#2563eb; text-decoration:underline; text-underline-offset:2px; }
   /* A file input renders as the browser's own grey "Choose file" control,
@@ -394,7 +394,7 @@
   .s-shot { display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
             padding:13px 12px; border-radius:11px; cursor:pointer; box-sizing:border-box;
             border:1.5px dashed #f2cfe7; background:#fefafd; color:#6e2959;
-            font-size:12.5px; font-weight:800; }
+            font-size:12.5px; font-weight:700; }
   .s-shot:hover { background:#fcf5fa; border-color:#e4a0ce; }
   .s-shot svg { width:22px; height:22px; flex-shrink:0; fill:none; stroke:currentColor;
                 stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
@@ -405,11 +405,11 @@
   .s-shots img { width:100%; border-radius:11px; display:block; border:1.5px solid #f8e2f1; }
   .s-shots button { position:absolute; top:5px; right:5px; width:24px; height:24px; border-radius:999px;
                     border:none; background:rgba(15,23,42,.72); color:#fff; font-size:13px;
-                    font-weight:900; cursor:pointer; line-height:1; }
+                    font-weight:700; cursor:pointer; line-height:1; }
   /* Each half of the section says what it is. Lighter than the section
      heading above them, so "Solve Case Details" still reads as the roof
      and these two as what is under it. */
-  .s-lab { font-size:10.5px; font-weight:800; color:#64748b; letter-spacing:.04em;
+  .s-lab { font-size:10.5px; font-weight:700; color:#64748b; letter-spacing:.04em;
            margin-bottom:7px; }
   .s-lab-2 { margin-top:13px; }
   .s-prev { width:100%; max-height:210px; object-fit:cover; border-radius:11px; margin-top:9px;
@@ -438,12 +438,12 @@
   .m-head { background:linear-gradient(135deg,#913673,#bc4996); padding:22px 24px;
             border-radius:24px 24px 0 0; display:flex; align-items:flex-start;
             justify-content:space-between; gap:16px; }
-  .m-title { font-size:15px; font-weight:900; color:#fff;
+  .m-title { font-size:15px; font-weight:700; color:#fff;
              text-transform:uppercase; letter-spacing:.13em; line-height:1.35; }
   .m-sub { display:block; margin-top:5px; font-size:11px; font-weight:600;
            letter-spacing:.02em; text-transform:none; color:#fff; }
   .m-x { width:36px; height:36px; border-radius:12px; background:rgba(255,255,255,.12); color:#fff;
-         border:none; cursor:pointer; font-size:19px; font-weight:900; line-height:1; flex-shrink:0;
+         border:none; cursor:pointer; font-size:19px; font-weight:700; line-height:1; flex-shrink:0;
          display:flex; align-items:center; justify-content:center; }
   .m-x:hover { background:rgba(255,255,255,.24); }
 
@@ -453,51 +453,62 @@
      gap. It carries a class so a step can be hidden by the field inside it
      (.closest('.m-sec')) without every step needing its own id. */
   .m-sec { min-width:0; }
-  .m-sec-h { font-size:11px; font-weight:900; color:#bc4996; text-transform:uppercase;
+  .m-sec-h { font-size:11px; font-weight:700; color:#bc4996; text-transform:uppercase;
              letter-spacing:.13em; margin-bottom:9px; }
   .m-row  { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .m-row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
   @media (max-width:520px) { .m-row, .m-row3 { grid-template-columns:1fr; } }
   .m-note { font-size:10.5px; font-weight:600; color:#94a3b8; margin-top:7px; line-height:1.5; }
-  .m-note.warn { color:#b45309; font-weight:800; }
+  .m-note.warn { color:#b45309; font-weight:700; }
 
   .m-foot { padding:18px 20px 22px; display:flex; gap:12px; justify-content:flex-end;
             flex-wrap:wrap; border-top:1px solid #f1f5f9; }
   @media (min-width:640px) { .m-foot { padding:20px 24px 24px; } }
   .m-cancel { padding:12px 26px; border-radius:999px; border:1px solid #e2e8f0; background:#f8fafc;
-              color:#64748b; font-size:10px; font-weight:900; letter-spacing:.13em;
+              color:#64748b; font-size:10px; font-weight:700; letter-spacing:.13em;
               text-transform:uppercase; cursor:pointer; }
   .m-cancel:hover { color:#1e293b; background:#f1f5f9; }
   .m-go { padding:12px 32px; border-radius:14px; border:none; background:#bc4996; color:#fff;
-          font-size:11px; font-weight:900; letter-spacing:.13em; text-transform:uppercase;
+          font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
           cursor:pointer; }
   .m-go:hover:not(:disabled) { background:#913673; }
   .m-go:disabled { opacity:.4; cursor:not-allowed; }
   .m-go-x { background:#065f46; } .m-go-x:hover:not(:disabled) { background:#047857; }
-  .lbl { font-size:9px; font-weight:900; letter-spacing:.13em; text-transform:uppercase; color:#94a3b8;
+  .lbl { font-size:9px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:#94a3b8;
          display:block; margin-bottom:5px; }
   .inp { width:100%; font-size:14px; font-weight:600; color:#1e293b; background:#fff;
          border:2px solid #e2e8f0; border-radius:14px; padding:10px 14px; outline:none;
-         box-sizing:border-box; transition:all .2s; font-family:'Outfit', sans-serif; }
+         box-sizing:border-box; transition:all .2s; font-family:inherit; }
   .inp:focus { border-color:#bc4996; box-shadow:0 0 0 3px rgba(188,73,150,.10); }
   .inp::placeholder { color:#94a3b8; }
   textarea.inp { min-height:88px; resize:vertical; }
 
   #toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80;
-           padding:11px 20px; border-radius:11px; font-size:12px; font-weight:800; color:#fff;
+           padding:11px 20px; border-radius:11px; font-size:12px; font-weight:700; color:#fff;
            box-shadow:0 8px 26px rgba(0,0,0,.25); }
 
   /* ══ REFINEMENT LAYER ═══════════════════════════════════════════════
      The office asked for this page refined WITHOUT a new colour: white
      surfaces, blush borders, the magenta New Case, charcoal type. What
-     moves is the type (Inter for reading, a tabular mono for codes and
-     figures), the weights (400 to 700 rather than 900 everywhere), the
+     moves is the type (Inter, ONE family, with tabular figures for codes
+     and dates), the weights (400 to 700 rather than 900 everywhere), the
      spacing and the pager. Last in the sheet so it is the last word. */
   :root { --nl-ink:#1f2430; --nl-ink2:#4b5263; --nl-mute:#8a8f9c; --nl-line:#f2cfe7;
           --nl-line2:#f8e2f1; --nl-tint:#fcf5fa; --nl-tint2:#fefbfd; --nl-pink:#bc4996;
           --nl-pink2:#913673; --nl-plum:#511f41;
-          --nl-mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+          --nl-mono:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+  /* ONE FAMILY, Inter, for the whole module: codes, dates and counts take
+     tabular figures so they still line up, never a second typeface. */
+  #mjm-ribbon, #mjm-ribbon * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important; }
+  #mjm-ribbon .mjm-rb-title { font-weight:700 !important; }
+  #mjm-ribbon .mjm-rb-sub { font-weight:500 !important; }
+  body { line-height:1.5; }
+  .stab-n, .when-d, .case-no, .pg-info b, .pg-pos b, .pg-btn, .pg-jump, .pg-size, .v-date,
+  .s-part-v, .d-val { font-variant-numeric:tabular-nums; }
+  .case-no { letter-spacing:.01em; }
+  .d-val .s-parts { max-width:380px; }
   body { color:var(--nl-ink); -webkit-font-smoothing:antialiased; }
   #main { max-width:1320px; margin-left:auto; margin-right:auto; box-sizing:border-box;
           padding:22px 24px 40px; }
@@ -625,10 +636,10 @@
   #view-scrim .sheet { max-width:620px; border-radius:20px; display:flex; flex-direction:column; }
   #view-scrim .m-head { padding:16px 20px; border-radius:20px 20px 0 0; align-items:center;
                         position:sticky; top:0; z-index:2; }
-  #view-scrim .m-title { font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700;
-                         font-size:15px; letter-spacing:.06em; }
+  #view-scrim .m-title { font-family:inherit; font-weight:700;
+                         font-size:16px; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
   #view-scrim .m-sub { display:inline-block; margin-top:6px; padding:2px 10px; border-radius:999px;
-                       background:rgba(255,255,255,.18); font-family:Inter,system-ui,sans-serif;
+                       background:rgba(255,255,255,.18); font-family:inherit;
                        font-size:11px; font-weight:600; letter-spacing:.02em; }
   #view-scrim .m-body { gap:14px; background:#fffafd; }
   #view-scrim .m-foot { padding:14px 20px 16px; position:sticky; bottom:0; background:#fff; }
@@ -974,7 +985,7 @@
           <input id="c-loc" class="inp" maxlength="60" autocomplete="off"
                  placeholder="Latitude, longitude" style="flex:1;min-width:0;">
           <button type="button" id="c-loc-detect"
-                  style="flex:0 0 auto;padding:0 14px;border:1.5px solid #e2e8f0;border-radius:11px;background:#f8fafc;font-size:11px;font-weight:900;color:#913673;cursor:pointer;white-space:nowrap;">
+                  style="flex:0 0 auto;padding:0 14px;border:1.5px solid #e2e8f0;border-radius:11px;background:#f8fafc;font-size:11px;font-weight:700;color:#913673;cursor:pointer;white-space:nowrap;">
             📍 Detect</button>
         </div>
         <div id="c-loc-msg" style="font-size:10.5px;font-weight:700;color:#64748b;margin-top:6px;line-height:1.45;"></div>
@@ -997,7 +1008,7 @@
           <img id="c-photo-thumb" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:12px;border:1.5px solid #f8e2f1;">
           <span id="c-photo-name" style="font-size:11.5px;font-weight:700;color:#475569;overflow-wrap:anywhere;flex:1;"></span>
           <button type="button" id="c-photo-drop"
-                  style="font-size:10px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:#b91c1c;background:none;border:none;cursor:pointer;flex-shrink:0;">
+                  style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#b91c1c;background:none;border:none;cursor:pointer;flex-shrink:0;">
             Remove</button>
         </div>
       </div>
@@ -1022,7 +1033,7 @@
           <a id="c-doc-name" href="#" target="_blank" rel="noopener"
              style="font-size:11.5px;font-weight:700;color:#511f41;overflow-wrap:anywhere;flex:1;text-decoration:underline;"></a>
           <button type="button" id="c-doc-drop"
-                  style="font-size:10px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:#b91c1c;background:none;border:none;cursor:pointer;flex-shrink:0;">
+                  style="font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#b91c1c;background:none;border:none;cursor:pointer;flex-shrink:0;">
             Remove</button>
         </div>
       </div>
@@ -1291,7 +1302,7 @@ function rowHtml(c) {
                category here was printing the title twice. -->
           <div class="d-rows">
             ${shown.map(([lab, val]) => lab
-              ? `<div class="d-row${lab === 'Remark' ? ' d-remark' : ''}"><span class="d-lab">${esc(lab)}</span><span class="d-val">${locLinkHtml(c, lab, val)}</span></div>`
+              ? `<div class="d-row${lab === 'Remark' ? ' d-remark' : ''}"><span class="d-lab">${esc(lab)}</span><span class="d-val">${valueHtml(c, lab, val, true)}</span></div>`
               : `<div class="d-row d-free"><span class="d-val">${esc(val)}</span></div>`).join('')}
             ${rows.length > DETAIL_CAP
               ? `<div class="d-row d-free"><span class="d-more">+${rows.length - DETAIL_CAP} more — open the case to read it all</span></div>`
@@ -1781,11 +1792,15 @@ function byLineHtml(prefix, who, when) {
    akhir 2,600 (10%)" is three figures, so it is drawn as three lines, each
    a label and its figure, rather than one string somebody has to read
    along to check. A value with no middle dot is left as it was. */
-function valueHtml(c, k, v) {
+function valueHtml(c, k, v, figuresOnly) {
   const s = String(v == null ? '' : v);
   if (/^location$/i.test(k) || !/\s·\s/.test(s)) return locLinkHtml(c, k, v);
+  const FIG = /^([^\d\s].*?[^\d\s])\s+([−-]?\d[\d.,]*(?:\s*\(.*\))?)$/;
+  /* In the table row a line that holds no label-and-figure ("Akbar · 28 Nov
+     2026") stays one line: splitting a name from its date checks nothing. */
+  if (figuresOnly && !s.split(/\s+·\s+/).some(p => FIG.test(p))) return locLinkHtml(c, k, v);
   return '<div class="s-parts">' + s.split(/\s+·\s+/).map(part => {
-    const m = part.match(/^([^\d\s].*?[^\d\s])\s+([−-]?\d[\d.,]*(?:\s*\(.*\))?)$/);
+    const m = part.match(FIG);
     return m
       ? `<div class="s-part"><span class="s-part-k">${esc(m[1])}</span><span class="s-part-v">${esc(m[2])}</span></div>`
       : `<div class="s-part"><span class="s-part-v s-part-only">${esc(part)}</span></div>`;

@@ -19,21 +19,21 @@
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_nelos.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  * { font-family:'Outfit', system-ui, sans-serif; }
+  * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   body { background:#fcf5fa; margin:0; }
   .hidden { display:none !important; }
   /* The way out sits above the title, as a button rather than a link — it
      is pressed as often as anything else on the page. */
   .backlink { display:inline-flex; align-items:center; gap:7px; margin-bottom:14px;
               padding:9px 16px; border-radius:999px; border:1.5px solid #f2cfe7; background:#fff;
-              color:#913673; font-size:10.5px; font-weight:900; letter-spacing:.08em;
+              color:#913673; font-size:10.5px; font-weight:700; letter-spacing:.08em;
               text-transform:uppercase; text-decoration:none;
               box-shadow:0 3px 10px rgba(188,73,150,.10); }
   .backlink:hover { background:#f8e2f1; }
 
-  .page-title { font-size:18px; font-weight:900; color:#1e293b; text-align:center; margin:0 0 14px; }
+  .page-title { font-size:18px; font-weight:700; color:#1e293b; text-align:center; margin:0 0 14px; }
 
   /* Tabs, not buttons: one strip, the live one underlined. Three pills in a
      row read as three things to press; a tab strip reads as one thing with
@@ -41,10 +41,10 @@
   .tabs { display:flex; gap:26px; margin-bottom:18px; flex-wrap:wrap;
           border-bottom:1.5px solid #f8e2f1; justify-content:center; }
   .tab { padding:0 2px 10px; border:none; background:none; cursor:pointer;
-         color:#94a3b8; font-size:12.5px; font-weight:800; letter-spacing:.01em;
+         color:#94a3b8; font-size:12.5px; font-weight:700; letter-spacing:.01em;
          border-bottom:2.5px solid transparent; margin-bottom:-1.5px; }
   .tab:hover { color:#913673; }
-  .tab.on { color:#511f41; font-weight:900; border-bottom-color:#bc4996; }
+  .tab.on { color:#511f41; font-weight:700; border-bottom-color:#bc4996; }
 
   .card { background:#fff; border:1.5px solid #f8e2f1; border-radius:16px; margin-bottom:12px;
           box-shadow:0 4px 16px rgba(188,73,150,.06); overflow:hidden; }
@@ -53,14 +53,14 @@
   .person { display:flex; align-items:center; gap:11px; padding:13px 16px; cursor:pointer; }
   .person:hover { background:#fcf5fa; }
   .av { width:36px; height:36px; border-radius:10px; background:#f8e2f1; color:#913673; flex-shrink:0;
-        display:flex; align-items:center; justify-content:center; font-weight:900; font-size:12.5px; }
+        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; }
   .av-admin { background:#bc4996; color:#fff; }
-  .p-name { font-size:13.5px; font-weight:800; color:#1e293b; }
+  .p-name { font-size:13.5px; font-weight:700; color:#1e293b; }
   .p-mail { font-size:11px; font-weight:600; color:#94a3b8; }
-  .p-pin  { font-size:10.5px; font-weight:900; letter-spacing:.05em; margin-top:3px; }
+  .p-pin  { font-size:10.5px; font-weight:700; letter-spacing:.05em; margin-top:3px; }
   .pin-set   { color:#913673; }
   .pin-unset { color:#b45309; }
-  .lvl { font-size:8.5px; font-weight:900; letter-spacing:.09em; text-transform:uppercase;
+  .lvl { font-size:8.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
          padding:2px 7px; border-radius:5px; background:#f1f5f9; color:#64748b; margin-left:6px; }
   .lvl-admin { background:#f8e2f1; color:#913673; }
   .chev { margin-left:auto; color:#f2cfe7; font-size:17px; flex-shrink:0; }
@@ -77,7 +77,7 @@
      it is where somebody is brought into Nelos, not a leftovers pile. */
   .pend-block { border-color:#fde68a; background:#fffbeb; }
   .pend-head { padding:14px 18px 8px; }
-  .pend-name { font-size:14px; font-weight:900; color:#92400e; }
+  .pend-name { font-size:14px; font-weight:700; color:#92400e; }
   .find { padding:0 18px 16px; }
   .find .inp { border-color:#fde68a; background:#fff; }
   .find .inp:focus { border-color:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.18); }
@@ -85,22 +85,22 @@
          max-height:250px; overflow-y:auto; }
   .res-row { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px dashed #fef3c7; }
   .res-row:last-child { border-bottom:none; }
-  .res-name { font-size:12.5px; font-weight:800; color:#1e293b; }
+  .res-name { font-size:12.5px; font-weight:700; color:#1e293b; }
   .res-mail { font-size:10.5px; font-weight:600; color:#94a3b8; }
   .res-add { margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; gap:6px;
              padding:7px 14px; border-radius:999px; border:none; cursor:pointer;
-             background:#bc4996; color:#fff; font-size:9.5px; font-weight:900;
+             background:#bc4996; color:#fff; font-size:9.5px; font-weight:700;
              letter-spacing:.08em; text-transform:uppercase; }
   .res-add:hover { background:#913673; }
   .res-add:disabled { opacity:.5; cursor:wait; }
-  .res-has { margin-left:auto; flex-shrink:0; font-size:9.5px; font-weight:900; letter-spacing:.06em;
+  .res-has { margin-left:auto; flex-shrink:0; font-size:9.5px; font-weight:700; letter-spacing:.06em;
              text-transform:uppercase; color:#cbd5e1; }
   .res-msg { padding:12px; font-size:12px; font-weight:700; color:#94a3b8; }
 
   /* The handler's number, standing in for the avatar once they have one. */
   .seat-no { width:36px; height:36px; border-radius:10px; background:#bc4996; color:#fff;
              flex-shrink:0; display:flex; align-items:center; justify-content:center;
-             font-weight:900; font-size:15px; }
+             font-weight:700; font-size:15px; }
 
   .panel { padding:2px 16px 14px 63px; border-top:1px dashed #f8e2f1; background:#fefbfd; }
   .panel .lbl { margin:14px 0 4px; }
@@ -111,7 +111,7 @@
   .editing { border:1.5px solid #e4a0ce; border-radius:14px; overflow:hidden; margin:6px 0;
              box-shadow:0 6px 20px -8px rgba(188,73,150,.35); }
   .person-editing { background:#fcf5fa; }
-  .editing-tag { font-size:9px; font-weight:900; letter-spacing:.1em; text-transform:uppercase;
+  .editing-tag { font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
                  color:#913673; background:#f8e2f1; padding:3px 9px; border-radius:999px;
                  flex-shrink:0; }
   .editing .panel { border-top:1px solid #f2cfe7; background:#fff; }
@@ -133,19 +133,19 @@
              font-size:12.5px; font-weight:700; color:#334155; }
   .acc-row:hover { background:#fcf5fa; color:#1e293b; }
   .acc-row input { width:15px; height:15px; accent-color:#bc4996; flex-shrink:0; margin:0; }
-  .acc-row:has(input:checked) { color:#1e293b; font-weight:800; }
+  .acc-row:has(input:checked) { color:#1e293b; font-weight:700; }
   /* The home queue is Case Handlers' to set, so it is shown, ticked, and
      not editable here. */
   .acc-row-home { cursor:default; color:#94a3b8; }
   .acc-row-home:hover { background:none; color:#94a3b8; }
   /* "All" is a control over the rows under it rather than one of them. */
-  .acc-row-all { font-weight:900; color:#913673; }
+  .acc-row-all { font-weight:700; color:#913673; }
   .acc-row-all:has(input:checked) { color:#913673; }
 
   /* The end of the form, at its end: Cancel then Save, hard right. */
   .panel-acts { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 
-  .lbl { font-size:9.5px; font-weight:900; letter-spacing:.11em; text-transform:uppercase; color:#94a3b8;
+  .lbl { font-size:9.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:#94a3b8;
          display:block; margin:12px 0 6px; }
   .inp { width:100%; font-size:13px; font-weight:600; color:#1e293b; background:#f8fafc;
          border:1.5px solid #e2e8f0; border-radius:10px; padding:9px 12px; outline:none; box-sizing:border-box; }
@@ -161,12 +161,12 @@
   .seat-row input { width:16px; height:16px; accent-color:#bc4996; flex-shrink:0; }
   .seat-badge { width:24px; height:24px; border-radius:7px; background:#f8e2f1; color:#913673;
                 display:flex; align-items:center; justify-content:center;
-                font-size:12px; font-weight:900; flex-shrink:0; }
+                font-size:12px; font-weight:700; flex-shrink:0; }
   .seat-row.on .seat-badge { background:#bc4996; color:#fff; }
   .seat-who { font-size:12.5px; font-weight:700; color:#475569; }
   /* A plain plus at the button's own weight — the full-width one drew thin
      and pale, and these are the buttons people are looking for. */
-  .plus { font-size:15px; font-weight:900; line-height:0; }
+  .plus { font-size:15px; font-weight:700; line-height:0; }
   /* Plain text under the names rather than a solid button. It is the least
      used control on the card and was the loudest thing on it. */
   /* Pinned to the floor of the card by the margin, not left to float up
@@ -174,7 +174,7 @@
   .seat-add { display:flex; align-items:center; justify-content:center; gap:6px;
               margin:auto 9px 0; padding:8px 10px; border-radius:9px; cursor:pointer;
               border:1.5px dashed #f2cfe7; background:none; box-sizing:border-box;
-              font-family:inherit; color:#cf6eaf; font-size:11.5px; font-weight:800;
+              font-family:inherit; color:#cf6eaf; font-size:11.5px; font-weight:700;
               transition:all .15s; }
   .seat-add:hover { color:#913673; border-color:#e4a0ce; background:#fefafd; }
   .seat-hint { font-size:12px; font-weight:700; color:#cbd5e1; padding:4px 0; }
@@ -194,13 +194,13 @@
               display:flex; flex-direction:column; }
   .sys-head { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;
               padding:12px 13px 9px; border-bottom:1px solid #fcf3f9; }
-  .sys-head .sys-name { font-size:13px; font-weight:900; color:#511f41; }
+  .sys-head .sys-name { font-size:13px; font-weight:700; color:#511f41; }
   /* Where the head count used to sit. "2 people" was the list underneath
      said again as a number; the one thing this corner is worth is the way
      into changing it. */
   .sys-edit { margin-left:auto; flex-shrink:0; min-width:26px; height:24px; padding:0 8px;
               border-radius:7px; border:1.5px solid transparent; background:none;
-              font-family:inherit; font-size:12.5px; font-weight:900; color:#e4a0ce;
+              font-family:inherit; font-size:12.5px; font-weight:700; color:#e4a0ce;
               cursor:pointer; transition:all .15s; }
   .sys-card:hover .sys-edit { color:#bc4996; border-color:#f8e2f1; }
   .sys-edit:hover { background:#f8e2f1; color:#6e2959; border-color:#f2cfe7; }
@@ -226,9 +226,9 @@
   .slot { display:flex; align-items:center; gap:7px; padding:5px 6px; border-radius:9px;
           border:1.5px solid transparent; }
   .slot:hover { background:#fefafd; }
-  .slot-no { flex-shrink:0; width:20px; font-size:12px; font-weight:900; color:#bc4996;
+  .slot-no { flex-shrink:0; width:20px; font-size:12px; font-weight:700; color:#bc4996;
              font-variant-numeric:tabular-nums; }
-  .slot-name { flex:1; min-width:0; font-size:12.5px; font-weight:800; color:#1e293b;
+  .slot-name { flex:1; min-width:0; font-size:12.5px; font-weight:700; color:#1e293b;
                overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .slot-empty .slot-name { font-weight:700; color:#cbd5e1; }
   .slot-empty .slot-no { color:#f2cfe7; }
@@ -242,7 +242,7 @@
      holding only "— empty —" does not say why. */
   .slot-none { margin:2px 11px 8px; font-size:10.5px; font-weight:700; color:#b45309;
                line-height:1.5; }
-  .slot-none strong { font-weight:900; }
+  .slot-none strong { font-weight:700; }
 
   .grip { flex-shrink:0; width:13px; height:16px; opacity:0; cursor:grab;
           transition:opacity .15s; color:#f2cfe7; }
@@ -269,23 +269,23 @@
   .right-row:hover { border-color:#f2cfe7; }
   .right-row input { width:16px; height:16px; accent-color:#bc4996; flex-shrink:0; margin-top:2px; }
   .right-ico { font-size:14px; flex-shrink:0; }
-  .right-name { display:block; font-size:12.5px; font-weight:800; color:#1e293b; }
+  .right-name { display:block; font-size:12.5px; font-weight:700; color:#1e293b; }
   .right-note { display:block; font-size:10.5px; font-weight:600; color:#94a3b8; margin-top:1px; line-height:1.45; }
 
 
   .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 17px; border-radius:10px;
          border:none; cursor:pointer; font-size:10px;
-         font-weight:900; letter-spacing:.09em; text-transform:uppercase; }
+         font-weight:700; letter-spacing:.09em; text-transform:uppercase; }
   .btn-save { background:#bc4996; color:#fff; } .btn-save:hover { background:#913673; }
   .btn-ghost { background:#f8e2f1; color:#913673; }
 
   /* ── Case Control: Routing above, Automate below ─────────────── */
   #cc-automate { margin-top:26px; }
-  .cc-h { font-size:12px; font-weight:900; color:#913673; text-transform:uppercase;
+  .cc-h { font-size:12px; font-weight:700; color:#913673; text-transform:uppercase;
           letter-spacing:.12em; margin:0 0 3px; }
   .cc-sub { font-size:12px; font-weight:600; color:#64748b; margin:0 0 10px; }
   .sys-count { margin-left:auto; min-width:22px; padding:1px 8px; border-radius:999px;
-               background:#f8e2f1; color:#913673; font-size:11px; font-weight:800; text-align:center; }
+               background:#f8e2f1; color:#913673; font-size:11px; font-weight:700; text-align:center; }
   .tab.hidden { display:none; }
 
   /* ── Routing ────────────────────────────────────────────────── */
@@ -296,13 +296,13 @@
   .sys-row:hover { background:#fcf5fa; }
   .sys-chev { color:#e4a0ce; font-size:13px; width:12px; flex-shrink:0; }
   .sys-ico { font-size:17px; }
-  .sys-name { font-size:14px; font-weight:900; color:#511f41; }
-  .sys-count { margin-left:auto; font-size:10px; font-weight:900; letter-spacing:.07em;
+  .sys-name { font-size:14px; font-weight:700; color:#511f41; }
+  .sys-count { margin-left:auto; font-size:10px; font-weight:700; letter-spacing:.07em;
                text-transform:uppercase; color:#e4a0ce; }
-  .auto-tag { font-size:9px; font-weight:900; letter-spacing:.08em; padding:2px 7px; border-radius:999px;
+  .auto-tag { font-size:9px; font-weight:700; letter-spacing:.08em; padding:2px 7px; border-radius:999px;
               background:#ede9fe; color:#6d28d9; margin-left:6px; vertical-align:middle; }
   .auto-when { display:block; font-weight:700; color:#64748b; margin-top:3px; }
-  .hq-tag { font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+  .hq-tag { font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
             padding:2px 8px; border-radius:999px; background:#dcfce7; color:#15803d; }
 
   /* The table inside an open block. Five columns: number, case category,
@@ -316,11 +316,11 @@
   .rt { padding:0 18px 16px; background:#fefbfd; }
   .rt-sub, .rt-row { display:grid; grid-template-columns:38px 1fr 1.6fr .95fr 34px; gap:12px;
                      align-items:center; }
-  .rt-lead { padding:14px 0 9px; font-size:11.5px; font-weight:800; color:#64748b;
+  .rt-lead { padding:14px 0 9px; font-size:11.5px; font-weight:700; color:#64748b;
              line-height:1.5; border-bottom:2.5px solid #bc4996; }
-  .rt-lead strong { color:#511f41; font-weight:900; }
+  .rt-lead strong { color:#511f41; font-weight:700; }
   .rt-sub { padding:8px 0; border-bottom:1.5px solid #f8e2f1; }
-  .rt-sub span { font-size:10px; font-weight:900; letter-spacing:.1em; text-transform:uppercase;
+  .rt-sub span { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
                  color:#94a3b8; }
   .rt-row { padding:9px 0; border-bottom:1px dashed #f8e2f1; align-items:start; }
   .rt-row:last-child { border-bottom:none; }
@@ -331,9 +331,9 @@
      the PIC: it means this row is waiting for Save. */
   .rt-row.is-pend { background:#fffbeb; }
   .rt-row.is-default .rt-cat { font-style:italic; color:#64748b; }
-  .rt-n { font-size:12px; font-weight:900; color:#e4a0ce; padding-top:8px;
+  .rt-n { font-size:12px; font-weight:700; color:#e4a0ce; padding-top:8px;
           font-variant-numeric:tabular-nums; }
-  .rt-cat { font-size:13px; font-weight:800; color:#1e293b; padding-top:7px; }
+  .rt-cat { font-size:13px; font-weight:700; color:#1e293b; padding-top:7px; }
   .cell { display:flex; flex-direction:column; gap:4px; }
   .cell .inp { padding:7px 10px; font-size:12.5px; }
   .cell-note { font-size:10px; font-weight:700; color:#94a3b8; }
@@ -343,7 +343,7 @@
      several is a control nobody can read at a glance. Any system sits
      first because it is the widest answer and the one a new title gets. */
   .fsys { display:flex; flex-wrap:wrap; gap:5px; }
-  .fchip { font-size:10.5px; font-weight:900; letter-spacing:.03em; padding:5px 9px;
+  .fchip { font-size:10.5px; font-weight:700; letter-spacing:.03em; padding:5px 9px;
            border-radius:999px; border:1.5px solid #e9d5e4; background:#fff;
            color:#94a3b8; cursor:pointer; line-height:1.15; }
   .fchip:hover:not(:disabled) { border-color:#e4a0ce; color:#bc4996; }
@@ -357,26 +357,26 @@
      mistake. */
   .rt-x { justify-self:end; margin-top:4px; width:26px; height:26px; border-radius:8px;
           border:1.5px solid #fecaca; background:#fff1f2; color:#e11d48;
-          font-size:12px; font-weight:900; line-height:1; cursor:pointer; }
+          font-size:12px; font-weight:700; line-height:1; cursor:pointer; }
   .rt-x:hover { background:#ffe4e6; border-color:#fda4af; }
   .rt-x:disabled { opacity:.35; cursor:not-allowed; background:#f8fafc;
                    border-color:#e2e8f0; color:#94a3b8; }
   .rt-foot { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 0 2px; }
   .rt-fallback { font-size:11px; font-weight:700; color:#94a3b8; flex:1; min-width:180px; }
   .rt-empty { padding:18px 0 6px; font-size:12.5px; font-weight:700; color:#94a3b8; }
-  .rt-empty a { color:#bc4996; font-weight:900; }
+  .rt-empty a { color:#bc4996; font-weight:700; }
   /* Case titles used to live on their own page. They belong to the system
      that SOLVES them, so they are added here, in that system's own block —
      and then the From System chips say who may raise each one. */
   .rt-add { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
             padding:13px 0 2px; border-top:1.5px dashed #f8e2f1; margin-top:4px; }
   .rt-add .inp { flex:1; min-width:170px; padding:7px 10px; font-size:12.5px; }
-  .pend-tag { font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+  .pend-tag { font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
               padding:2px 8px; border-radius:999px; background:#fef3c7; color:#a16207; }
-  .cell-note.pend { color:#a16207; font-weight:900; display:inline-block; margin-left:8px; }
+  .cell-note.pend { color:#a16207; font-weight:700; display:inline-block; margin-left:8px; }
   .btn:disabled { opacity:.4; cursor:not-allowed; }
   .r-clear { align-self:flex-start; background:none; border:none; cursor:pointer; padding:0;
-             font-size:10px; font-weight:900; letter-spacing:.07em; text-transform:uppercase;
+             font-size:10px; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
              color:#b91c1c; }
   .r-clear:hover { text-decoration:underline; }
   @media (max-width:760px) {
@@ -386,11 +386,11 @@
   }
 
   .note { background:#fcf5fa; border:1px solid #f2cfe7; border-radius:12px; padding:13px 15px; margin-bottom:18px; }
-  .note-h { font-size:10px; font-weight:900; letter-spacing:.11em; text-transform:uppercase; color:#e4a0ce; margin-bottom:4px; }
+  .note-h { font-size:10px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:#e4a0ce; margin-bottom:4px; }
   .note-p { font-size:12px; font-weight:600; color:#511f41; line-height:1.6; }
 
   #toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80;
-           padding:11px 20px; border-radius:11px; font-size:12px; font-weight:800; color:#fff;
+           padding:11px 20px; border-radius:11px; font-size:12px; font-weight:700; color:#fff;
            box-shadow:0 8px 26px rgba(0,0,0,.25); max-width:88vw; text-align:center; }
 </style>
     <script src="../shared/shared_cf_select.js"></script>
@@ -999,7 +999,7 @@ function renderRouteList(host, kind) {
      worse than one that cannot be edited. */
   const behind = hasRaiseCol ? '' : `
     <div class="note" style="background:#fff7ed;border-color:#fdba74">
-      <div style="font-size:12.5px;font-weight:900;color:#9a3412">
+      <div style="font-size:12.5px;font-weight:700;color:#9a3412">
         Run <strong>shared/RUN_ME_nelos_routing_is_the_category.sql</strong> in Supabase.</div>
       <div style="font-size:11.5px;font-weight:700;color:#9a3412;margin-top:5px;line-height:1.5">
         Until it is run, each block below is still the system that RAISES these
