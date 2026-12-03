@@ -583,7 +583,10 @@
             /* Every second plot a shade darker, as the reports do, but only a touch
                (the office: "B1 浅 B2深 但是色差一点点就好"). */
             const z = ri % 2 ? ' dk' : '', R = 2 + 2 * ri;
-            if (z) bands += `<div class="lp-rot-band" style="grid-area:${R}/1/span 2/-1" aria-hidden="true"></div>`;
+            // Spanned by COUNT, never to -1: Life of Plot lays several years in one
+            // strip, past the twelve explicit columns, and -1 stops at the twelfth
+            // (the office: "浅紫色怎么一半一半的").
+            if (z) bands += `<div class="lp-rot-band" style="grid-area:${R}/1/span 2/span ${2 + yms.length}" aria-hidden="true"></div>`;
             /* "我们prefer看percentage": every figure is a % of the plot capacity,
                large, with the number small beside it. Sales actual is this round
                so far; transplant is the month own. No capacity keyed: the number. */
@@ -705,10 +708,10 @@
 .lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
 .lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
-.lp-rot-band { z-index:0; background:#fefbfe; border-radius:12px; margin:5px -4px -5px -4px; pointer-events:none; }
+.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f3e8f5); border-radius:12px; margin:5px -4px -5px -4px; pointer-events:none; }
 .lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
-.lp-rot-grid.scroll .lp-rot-stk.dk { background:#fefbfe; }
-.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 #fefbfe, 5px 0 0 #fefbfe; }
+.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f3e8f5); }
+.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f3e8f5), 5px 0 0 var(--lp-rot-band, #f3e8f5); }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     /* What each colour means, top right of the grid (the office: "在表格右上角
        加标注 什么颜色代表什么"), drawn the same on both pages. */

@@ -181,7 +181,9 @@
         .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
         .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
-        .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); }
+        .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); --lp-rot-band:#fff; }
+        /* On this purple panel the band is WHITE, so the plots go purple, white,
+           purple (the office: "life of plot这里的颜色就用浅紫色和白色交错"). */
         .lp-rot-c { height:46px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#3d2610; }
         .lp-rot-c small { font-size:10px; font-weight:600; }
         .lp-rot-c.fut { background:#eee4ef; border-color:#eee4ef; }
@@ -355,7 +357,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=31"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=32"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
