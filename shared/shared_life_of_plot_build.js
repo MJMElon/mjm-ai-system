@@ -405,7 +405,9 @@
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
-                    const xf = Object.keys(m.xferByMonth || {}).filter(k => k <= ym).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0);
+                    // A transfer counts in the month the batch was CULLED, whatever day it
+                    // was keyed (the office: "transfer的batch就放在culled的那个月").
+                    const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,

@@ -190,7 +190,7 @@ if (F.rot) {
     const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
     const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"', 'g')) || []).find(x => /Balance/.test(x)) || '';
     ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
-    bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-07': 133 };
+    bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-10': 133 };  // keyed after the culling: still counts in August, the culled month
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
     const tip2 = (g2.match(/title="B1 · 2026-08&#10;[^"]*"/g) || []).find(x => /Balance/.test(x)) || '';
