@@ -614,6 +614,44 @@
     .tr { grid-template-columns:1fr; gap:10px; padding:15px 16px; }
   }
 
+  /* ══ CASE LIST AS CARDS ═══════════════════════════════════════════
+     The office found the rows crowded and hard to tell apart, so each case
+     is a card of its own: rounded, a hair of border, a small gap between
+     cards and a soft tint on every second one. The columns are the same
+     five, on the same grid as the heading, which is padded by exactly the
+     list's padding plus the card's so the two line up. Actions sit right. */
+  #list { display:flex; flex-direction:column; gap:8px; padding:10px 12px 12px; background:#fff; }
+  #list:empty { padding:0; }
+  .th { padding:10px 29px; border-bottom:1px solid var(--nl-line2); }
+  .tr { padding:13px 16px; border:1px solid #f4e6ef; border-radius:12px; background:#fff;
+        box-shadow:0 1px 2px rgba(81,31,65,.04); align-items:center;
+        transition:background .12s, border-color .12s, box-shadow .12s; }
+  .tr:last-child { border-bottom:1px solid #f4e6ef; }
+  #list > .tr:nth-child(even) { background:#faf7f9; }
+  #list > .tr:hover { background:#fff8fc; border-color:var(--nl-line);
+                      box-shadow:0 3px 10px rgba(188,73,150,.08); }
+  #list > .tr.is-overdue { background:#fffafa; border-color:#f8dada; box-shadow:inset 3px 0 0 #ef4444; }
+  #list > .tr.is-picked { background:#f4fcf7; border-color:#bbf7d0; }
+  .tr > .td-stack, .tr > .td-case { align-self:start; }
+  .tr > .td-act { align-self:center; justify-content:flex-end; }
+  .case-title { font-weight:700; font-size:14px; color:var(--nl-ink); letter-spacing:-.005em; }
+  .d-rows { margin-top:6px; }
+  .d-row { padding:2px 0; border-bottom:none; }
+  .d-lab { font-size:10px; color:#a3a8b3; }
+  .d-val { font-size:12.5px; color:var(--nl-ink2); }
+  .d-row.d-remark .d-val, .d-row.d-free .d-val { font-size:12px; color:#6b7180; }
+  .d-more { font-size:11px; color:var(--nl-mute); }
+  .by-line { font-size:11px; color:#a3a8b3; }
+  .when-d, .case-no { font-size:12.5px; }
+  .door > .door-ico { color:var(--nl-pink); }
+  .thumb-doc { color:var(--nl-pink); }
+  @media (max-width:820px) {
+    #list { padding:8px; gap:8px; }
+    .th { padding:11px 16px; }
+    .tr { padding:13px 14px; }
+    .tr > .td-act { justify-content:flex-start; }
+  }
+
   /* ══ CASE DETAIL CARDS ═══════════════════════════════════════════
      The view dialog is three cards, one per stage, each ending with its
      signature in the bottom-right corner. Same palette; nothing new. */
@@ -678,6 +716,7 @@
 <!-- Standardised MJM Nursery AI ribbon — see shared/shared_ribbon.js -->
 <div id="mjm-ribbon" data-brand="MJM Nursery AI System" data-center="NELOS" data-sub="Nursery Case Log" data-logo="off"></div>
 <script src="../shared/shared_ribbon.js"></script>
+<script src="nelos_icons.js?v=1"></script>
 
 
 <div id="loading" class="max-w-[1426px] mx-auto px-6 py-16 text-center text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">Checking access…</div>
@@ -756,7 +795,7 @@
        list is what the page is for, and these are what you do afterwards. -->
   <div class="doors" id="doors">
     <a class="door hidden" id="user-setting-btn" href="nelos_user_setting.html">
-      <span class="door-ico">&#x2699;</span>
+      <span class="door-ico" data-nli="gear" data-nli-size="22"></span>
       <span class="door-txt"><span class="door-name">Setting</span>
       <span class="door-note">Case Handlers and Case Control</span></span>
     </a>
@@ -768,7 +807,7 @@
          a Nelos admin, or anybody holding Manage Users — not to whoever
          merely holds one of the two ticks it sets. -->
     <a class="door hidden" id="user-access-btn" href="nelos_user_access.html">
-      <span class="door-ico">&#x1F512;</span>
+      <span class="door-ico" data-nli="lock" data-nli-size="22"></span>
       <span class="door-txt"><span class="door-name">Module Assess Control</span>
       <span class="door-note">Every Nelos access, person by person</span></span>
     </a>
@@ -986,7 +1025,7 @@
                  placeholder="Latitude, longitude" style="flex:1;min-width:0;">
           <button type="button" id="c-loc-detect"
                   style="flex:0 0 auto;padding:0 14px;border:1.5px solid #e2e8f0;border-radius:11px;background:#f8fafc;font-size:11px;font-weight:700;color:#913673;cursor:pointer;white-space:nowrap;">
-            📍 Detect</button>
+            <span data-nli="pin" data-nli-size="14"></span> Detect</button>
         </div>
         <div id="c-loc-msg" style="font-size:10.5px;font-weight:700;color:#64748b;margin-top:6px;line-height:1.45;"></div>
       </div>
@@ -1029,7 +1068,7 @@
         <input id="c-doc" class="s-shot-file" type="file"
                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,image/*">
         <div id="c-doc-now" class="hidden" style="margin-top:12px;display:flex;align-items:center;gap:11px;">
-          <span aria-hidden="true" style="width:40px;height:40px;border-radius:10px;border:1.5px solid #f8e2f1;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;">📄</span>
+          <span aria-hidden="true" style="width:40px;height:40px;border-radius:10px;border:1.5px solid #f8e2f1;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;color:#bc4996;" data-nli="doc" data-nli-size="22"></span>
           <a id="c-doc-name" href="#" target="_blank" rel="noopener"
              style="font-size:11.5px;font-weight:700;color:#511f41;overflow-wrap:anywhere;flex:1;text-decoration:underline;"></a>
           <button type="button" id="c-doc-drop"
@@ -1294,7 +1333,7 @@ function rowHtml(c) {
              <img class="thumb" src="${esc(c.photo_url)}" alt="" loading="lazy"></button>` : ''}
         ${c.doc_url ? `<button type="button" class="thumb-btn thumb-doc" data-file="${esc(c.doc_url)}"
              data-file-name="${esc(c.doc_name || ((c.case_no || 'case') + ' document'))}"
-             title="${esc(c.doc_name || 'Document')} — view or download">📄<span>${esc(c.doc_name || 'Document')}</span></button>` : ''}
+             title="${esc(c.doc_name || 'Document')} — view or download">${NelosIcons.svg('doc', 22)}<span>${esc(c.doc_name || 'Document')}</span></button>` : ''}
         <div class="min-w-0 flex-1">
           <div class="case-title">${esc(c.title)}</div>
           <!-- No category line: the problem chosen when the case is raised
@@ -1317,14 +1356,13 @@ function rowHtml(c) {
       <div class="td-act">
         <button class="act act-view" title="View" aria-label="View"
            data-act="view" data-id="${esc(c.id)}">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"/><line x1="16.2" y1="16.2" x2="21" y2="21"/></svg>
+          ${NelosIcons.svg('view', 16)}
         </button>
         ${rights.may_edit  ? `<button class="act act-edit" title="Edit" aria-label="Edit"
-           data-act="edit" data-id="${esc(c.id)}">&#x270E;</button>` : ''}
+           data-act="edit" data-id="${esc(c.id)}">${NelosIcons.svg('edit', 16)}</button>` : ''}
         ${pending && rights.may_solve
           ? `<button class="act act-solve" title="Solve" aria-label="Solve"
-           data-act="solve" data-id="${esc(c.id)}">&#x2713;</button>`
+           data-act="solve" data-id="${esc(c.id)}">${NelosIcons.svg('solve', 16)}</button>`
           : ''}
         <!-- A solved case has nothing left to solve, so the tick becomes a
              double tick — done, and accepted — for whoever may close it.
@@ -1334,12 +1372,11 @@ function rowHtml(c) {
         ${c.status === 'resolved' && rights.may_close
           ? `<button class="act act-close" title="Close case" aria-label="Close case"
            data-act="solve" data-id="${esc(c.id)}">
-             <svg viewBox="0 0 24 24" aria-hidden="true">
-               <path d="M1.8 12.6l4.2 4.2 7.4-8"/><path d="M9.6 16.8l1.4 1.4 8.8-9.6"/></svg>
+             ${NelosIcons.svg('close', 16)}
            </button>`
           : ''}
         ${rights.may_delete ? `<button class="act act-del" title="Delete" aria-label="Delete"
-           data-act="del" data-id="${esc(c.id)}">&#x2715;</button>` : ''}
+           data-act="del" data-id="${esc(c.id)}">${NelosIcons.svg('del', 16)}</button>` : ''}
       </div>
 
     </div>`;
@@ -1760,7 +1797,7 @@ function caseBlockHtml(c) {
      most, and it used to be visible on none of these dialogs. */
   const doc = c.doc_url
     ? `<a class="s-case-doc" href="${esc(c.doc_url)}" target="_blank" rel="noopener"
-         data-file="${esc(c.doc_url)}" data-file-name="${esc(c.doc_name || 'Document')}">📄 ${
+         data-file="${esc(c.doc_url)}" data-file-name="${esc(c.doc_name || 'Document')}">${NelosIcons.svg('doc', 15)} ${
          esc(c.doc_name || 'Open the document')}</a>`
     : '';
 
@@ -1854,7 +1891,7 @@ function openFileViewer(url, name) {
   const body = _fvEl.querySelector('.fv-body');
   body.innerHTML = _fvIsImg(url) ? `<img src="${esc(url)}" alt="${esc(name || 'Attachment')}">`
     : _fvIsPdf(url) ? `<iframe src="${esc(url)}" title="${esc(name || 'Document')}"></iframe>`
-    : `<div class="fv-none">📄 ${esc(name || 'Document')}<br><span style="font-weight:600;color:#64748b">
+    : `<div class="fv-none">${NelosIcons.svg('doc', 30)}<br>${esc(name || 'Document')}<br><span style="font-weight:600;color:#64748b">
          This file cannot be shown here — download it, or open it in a new tab.</span></div>`;
   _fvEl.classList.add('on');
 }
@@ -2485,7 +2522,7 @@ function locSay(text, bad) {
 function detectLoc() {
   if (!navigator.geolocation) return locSay('This device cannot give a location. Key it in instead.', true);
   const btn = $('c-loc-detect');
-  const done = () => { btn.disabled = false; btn.textContent = '📍 Detect'; };
+  const done = () => { btn.disabled = false; btn.innerHTML = NelosIcons.svg('pin', 14) + ' Detect'; };
   btn.disabled = true; btn.textContent = 'Detecting…';
   locSay('');
   navigator.geolocation.getCurrentPosition(pos => {
