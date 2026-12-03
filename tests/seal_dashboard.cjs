@@ -18,7 +18,7 @@
  *     delivery on the right. Both carry a History in place of a show-received
  *     tick
  *   - site keys the start and end AGAIN, compared with what HQ sent
- *   - NELOS lists every seal case, whoever has it, asked of seal_nelos_cases
+ *   - NELOS is off this page for now: no tab and no case links
  *   - Settings is an admin only, as a small gear at the end of the tabs
  *   - the SQL files carry ONE seal_raise_case and ONE seal_segments, word for word
  *
@@ -46,11 +46,13 @@ window.__UPDATES = [];
 window.supabase = { createClient: function () {
   function builder(table) {
     var b = { _eq: {}, _neq: {}, _isnull: {} };
-    ['or','not','gt','gte','lt','lte','ilike','order','limit','select','in','range']
+    ['or','not','gt','gte','lt','lte','ilike','order','limit','select','range']
       .forEach(function (m) { b[m] = function () { return b; }; });
     b.eq = function (c, v) { b._eq[c] = v; return b; };
     b.neq = function (c, v) { b._neq[c] = v; return b; };
     b.is = function (c, v) { b._isnull[c] = v; return b; };
+    b._in = {};
+    b.in = function (c, vs) { b._in[c] = (vs || []).map(String); return b; };
     b.single = b.maybeSingle = function () { b._one = true; return b; };
     b._settle = function () {
       var rows = table === 'shared_profiles' ? [window.__FAKE_PROFILE] : ((window.__ROWS || {})[table] || []);
@@ -58,6 +60,7 @@ window.supabase = { createClient: function () {
         for (var k in b._eq) if (String(r[k]) !== String(b._eq[k])) return false;
         for (var n in b._neq) if (String(r[n]) === String(b._neq[n])) return false;
         for (var z in b._isnull) if (b._isnull[z] === null && r[z] != null) return false;
+        for (var q in b._in) if (b._in[q].indexOf(String(r[q])) < 0) return false;
         return true;
       });
       return { data: b._one ? (rows[0] || null) : rows, error: null };
@@ -167,7 +170,16 @@ async function open(browser, port, level, tab) {
                       shared_do_records: [{ do_number: 'DO-1234-01', al_number: 'AL-1234', delivery_date: '2026-10-12' },
                                           { do_number: 'DO-1234-02', al_number: 'AL-1234', delivery_date: '2026-10-14' }],
                       mobile_consent_records: [{ id: 41, al_number: 'AL-1240', customer_name: 'Kebun Maju', consent_qty: 2000, created_at: '2026-10-05T02:00:00Z',
-                        seal_ranges: [{ start: '010001', end: '012000' }], signature_data: 'data:image/png;base64,iVBORw0KGgo=', photo_url: null }] };
+                        seal_ranges: [{ start: '010001', end: '012000' }], signature_data: 'data:image/png;base64,iVBORw0KGgo=', photo_url: null },
+                        { id: 42, al_number: 'AL-1240', customer_name: 'Kebun Maju', consent_qty: 10, created_at: '2026-10-06T02:00:00Z',
+                        seal_ranges: [{ start: '012001', end: '012010' }] }],
+                      // Scans of AL-1240: a phone files them under either consent of the order.
+                      fcportal_scan_records: [
+                        { id: 1, consent_id: 42, al_number: 'AL-1240', barcode: '010501', seal_no: 10501 },
+                        { id: 2, consent_id: 41, al_number: 'AL-1240', barcode: '010502', seal_no: 10502 },
+                        { id: 3, consent_id: 41, al_number: 'AL-1240', barcode: '012005', seal_no: 12005 },
+                        { id: 4, consent_id: 41, al_number: 'AL-1240', barcode: '013000', seal_no: 13000 },
+                        { id: 5, consent_id: 9, al_number: 'AL-9999', barcode: '010503', seal_no: 10503 }] };
     window.alert = () => {};
     window.confirm = () => true;
   }, { level, segs: SEGMENTS, probs: PROBLEMS, dels: DELIVERIES, rpc: RPCDATA, ords: ORDERS, hqr: HQ_RECEIPTS });
@@ -194,7 +206,14 @@ async function open(browser, port, level, tab) {
     is(await page.$$eval('#main a', (as) => as.filter((a) => /back to main portal|user access/i.test(a.textContent)).length), 0,
       'no Back to Main Portal and no User Access button, only the ribbon [<- Portal]');
     is(await page.$$eval('#tabs .tab:not(.hidden)', (b) => b.map((x) => x.textContent.trim().replace(/\s+/g, ' '))),
-      ['Seal at MJM Nursery', 'Seal at HQ', 'Report', 'NELOS 1'], 'four tabs: Seal at MJM Nursery, Seal at HQ, Report, NELOS with its open count');
+      ['Nursery', 'HQ', 'Report'], 'three tabs with short labels, and no NELOS tab');
+    is(await page.$$eval('#tabs .tab:not(.hidden)', (b) => b.map((x) => { const s = x.querySelector('svg'); return s ? [s.getBoundingClientRect().width, getComputedStyle(s).strokeWidth] : null; })),
+      [[16, '2px'], [16, '2px'], [16, '2px']],
+      'every tab carries one icon, the same size and stroke');
+    const tabBox = await page.$$eval('#tabs .tabs-main .tab', (b) => b.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+    is(new Set(tabBox.map((x) => x.join('x'))).size, 1, 'the three tabs are the same width and height');
+    is(await page.$eval('#tabs .tab.on', (b) => getComputedStyle(b).borderBottomColor), 'rgb(16, 185, 129)', 'the open tab is marked by a green line under it');
+    is(await page.$$eval('[data-pane="nelos"], #nelos-table, #missed-card, #nelos-todo', (e) => e.length), 0, 'the NELOS cases are off this page');
     is(await page.$eval('#tabs .tab.on', (b) => b.dataset.tab), 'nursery', 'and the page opens on Seal at MJM Nursery');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_nursery.png', fullPage: true });
 
@@ -205,10 +224,10 @@ async function open(browser, port, level, tab) {
     is(await page.$$eval('[data-nv] .text-2xl ~ div', (d) => d.length), 0, 'each block is its title and its qty, nothing under them');
     is(await page.$$eval('#list-note, #rp-note', (d) => d.length), 0, 'and no line beside the search bar');
     const rowsOf = () => page.$$eval('#list-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim())));
-    is(await page.$$eval('#list-table thead th', (t) => t.map((h) => h.textContent.trim())), ['Seal range ▼', 'Qty', 'Customer', 'Consent date', ''],
-      'Seal with Customer reads like Seal used: range, qty, customer, consent date, and a button');
-    is(await rowsOf(), [['010001 – 012000', '2,000', 'Kebun Maju ⚠ 1AL-1240', '05 Oct 2026', 'View consent Key DO'],
-      ['009601 – 010000', '400', 'Ah Seng FarmAL-1234', '03 Oct 2026', 'Key DO']],
+    is(await page.$$eval('#list-table thead th', (t) => t.map((h) => h.textContent.trim())), ['Seal range ▼', 'Qty', 'Scanned', 'Customer', 'Consent date', ''],
+      'Seal with Customer: range, qty, how much is scanned, customer, consent date, and a button');
+    is(await rowsOf(), [['010001 – 012000', '2,000', '100 of 2,000', 'Kebun MajuAL-1240', '05 Oct 2026', 'View consent Key DO'],
+      ['009601 – 010000', '400', 'Not scanned', 'Ah Seng FarmAL-1234', '03 Oct 2026', 'Key DO']],
       'one flat list NEWEST FIRST across customers, and a run part-scanned still reads as one start and end');
     is((await page.$eval('#list-table', (e) => e.textContent)).includes('009001'), false, 'a used seal is not listed as with the customer');
     await page.click('#nv-sort');
@@ -220,7 +239,29 @@ async function open(browser, port, level, tab) {
     const cm = await page.$eval('#modal-body', (e) => e.textContent.replace(/\s+/g, ' '));
     is(cm.includes('Kebun Maju') && cm.includes('010001 – 012000') && cm.includes('Signature'), true, 'with the seals given and the signature');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_consent.png', fullPage: true });
+    is(await page.$$eval('#modal-body [data-sc-edit], #modal-body [data-sc-return]', (b) => b.length), 2, 'a consent offers Edit seal numbers and Return seals');
+    is(await page.$eval('#modal-body details.sl-log', (d) => [d.open, d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim()]),
+      [true, 'Seal log — 2 of 2,000 issued scanned'], 'the seal log is a section that opens and closes, and counts the seals of this order scanned whatever consent the phone filed them under');
+    is(await page.$$eval('#modal-body .sl-box.sl-hit', (b) => b.map((x) => x.textContent).filter((t) => t !== '000000')), ['010501', '010502'],
+      'a scanned seal is green, by its number');
+    is(await page.$$eval('#modal-body .sl-box.sl-extra', (b) => b.map((x) => x.textContent)), ['013000'],
+      'a seal another consent of the order was given is not counted here, and one given to none is named');
+    await page.click('#modal-body details.sl-log summary');
+    is(await page.$eval('#modal-body details.sl-log', (d) => d.open), false, 'pressing its heading folds it away');
+    await page.click('#modal-body [data-sc-return]');
+    is(await page.$eval('#modal-title', (e) => e.textContent), 'Return seals', 'Return seals opens its form');
+    await page.fill('#sc-box [data-k="start"]', '011901');
+    await page.fill('#sc-box [data-k="end"]', '012000');
+    await page.fill('#sc-reason', 'collected less');
+    page.once('dialog', (d) => d.accept());
+    await page.click('#sc-save');
+    await page.waitForFunction(() => window.__RPC.some((c) => c.fn === 'seal_consent_change'), null, { timeout: 3000 }).catch(() => {});
+    const ret = await page.evaluate(() => window.__RPC.filter((c) => c.fn === 'seal_consent_change').map((c) => c.args));
+    is(ret.length && [ret[0].p_kind, ret[0].p_ranges, ret[0].p_reason], ['return', [{ start: '011901', end: '012000' }], 'collected less'],
+      'a return is one call to seal_consent_change with the ranges handed back');
     await page.evaluate(() => closeModal());
+    is(await page.$$eval('#list-table tbody tr', (t) => t.map((r) => r.className)), ['row-some', 'row-none'],
+      'each run with a customer is coloured by how much of it is scanned');
 
     is(await page.evaluate(() => [range('1101', '1200'), range('1101'), range('009297', '009300'), sealCode(1101, 4), range('AB12')]),
       ['001101 – 001200', '001101', '009297 – 009300', '001101', 'AB12'],
@@ -382,6 +423,11 @@ async function open(browser, port, level, tab) {
     await page.click('[data-tab="report"]');
     await page.waitForSelector('#rp-table table', { timeout: 3000 });
     const rp = await page.$$eval('#rp-table tbody tr', (t) => t.map((r) => [r.children[0].textContent.trim(), r.children[2].textContent.trim()]));
+    is(await page.$$eval('#rp-table thead th', (t) => t.map((h) => h.textContent.replace(/[▲▼⏷]/g, '').trim())),
+      ['Seal range', 'Qty', 'Status', 'Order No.', 'Customer', 'DO number', 'DO date', 'Detail'], 'the report has the order number and the customer in columns of their own');
+    is(await page.$eval('#rp-table table', (t) => t.classList.contains('grid')), true, 'and is drawn as a grid');
+    is(await page.$eval('#rp-table tbody tr', (r) => [r.children[3].textContent.trim(), r.children[4].textContent.trim()]), ['AL-1234', 'Ah Seng Farm'],
+      'the order number and the customer each in their own cell');
     is(rp[0], ['009001 – 009600', 'Used · on a DO'], 'the report starts at the first seal');
     is(rp[rp.length - 1][0].endsWith('042500'), true, 'and runs to the latest ordered');
     const seen = new Set(rp.map((r) => r[1]));
@@ -436,39 +482,6 @@ async function open(browser, port, level, tab) {
     await page.fill('#rp-to', '');
     if (process.env.SEAL_SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_report.png', fullPage: true }); }
 
-    // ── NELOS ──
-    await page.click('[data-tab="nelos"]');
-    await page.waitForSelector('#nelos-table table', { timeout: 3000 });
-    const nrows = await page.$$eval('#nelos-table tbody tr', (t) => t.map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
-    is(nrows.length === 1 && nrows[0].includes('Seals 010001 - 010050 given twice') && nrows[0].includes('Admin 2'), true,
-      'the NELOS tab lists the open seal cases, whoever has them');
-    is(await page.$eval('#nelos-table a[href*="nelos_case.html"]', (a) => a.getAttribute('href')), '../nelos/nelos_case.html?id=88', 'each opens its case');
-    is(await page.evaluate(() => window.__RPC.some((c) => c.fn === 'seal_nelos_cases')), true, 'asked of seal_nelos_cases, not of what this login can see in NELOS');
-    await page.check('#n-show-closed');
-    is(await page.$$eval('#nelos-table tbody tr', (t) => t.length), 2, 'show closed adds the closed ones');
-
-    // ── seals nobody scanned: Key DO ──
-    is(await page.$$eval('#missed-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()))),
-      [['009550 – 009560', '11', 'Ah Seng FarmAL-1234', 'DO-1234-01', 'DO-1234-02', 'Key DO']],
-      'the NELOS tab lists the seals never scanned, with the DO before and after');
-    await page.click('#missed-table [data-missed]');
-    await page.waitForSelector('#kd-do-pick [data-do]', { timeout: 3000 });
-    is(await page.$eval('#modal-title', (e) => e.textContent), 'Key DO for seals not scanned', 'Key DO opens its window');
-    is(await page.$$eval('#kd-do-pick [data-do]', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())),
-      ['DO-1234-02 · after 14 Oct 2026', 'DO-1234-01 · before 12 Oct 2026'], 'it offers the DOs of this customer, the two either side marked');
-    is(await page.$eval('#kd-do', (e) => e.value), '', 'two different DOs either side: nothing is chosen for the office');
-    await page.click('#kd-save');
-    is((await page.$eval('#kd-msg', (e) => e.textContent)).includes('Pick or key the DO'), true, 'delivered with no DO is refused on the page');
-    await page.click('#kd-do-pick [data-do="DO-1234-01"]');
-    is(await page.$eval('#kd-do', (e) => e.value), 'DO-1234-01', 'pressing a DO keys it');
-    await page.fill('#kd-remark', 'found on the truck');
-    if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_keydo.png', fullPage: true });
-    await page.click('#kd-save');
-    await page.waitForFunction(() => window.__RPC.some((c) => c.fn === 'seal_settle_scan'), null, { timeout: 2000 }).catch(() => {});
-    const settle = await page.evaluate(() => (window.__RPC.find((c) => c.fn === 'seal_settle_scan') || {}).args);
-    is(settle, { p_al: 'AL-1234', p_start: '009550', p_end: '009560', p_outcome: 'delivered', p_do: 'DO-1234-01', p_remark: 'found on the truck', p_problem: 61 },
-      'Settle asks the database, naming the customer, the range, the DO and the problem');
-    is(await page.isVisible('#modal'), false, 'and the window closes');
     await page.close();
 
     // ── Key DO on any range with a customer, and the database answer shown ──
@@ -498,7 +511,8 @@ async function open(browser, port, level, tab) {
     page = await open(browser, port, 'admin');
     await page.waitForSelector('#list-table table', { timeout: 5000 });
     is(await page.isVisible('#tab-settings-btn'), true, 'an admin is offered Settings');
-    is(await page.$eval('#tab-settings-btn', (b) => [b.textContent.trim(), b.getAttribute('title')]), ['⚙', 'Settings'], 'as a small gear');
+    is(await page.$eval('#tab-settings-btn', (b) => [!!b.querySelector('svg'), b.getAttribute('title'), Math.round(b.getBoundingClientRect().height)]), [true, 'Settings', 44],
+      'as a gear icon the height of the tabs');
     await page.close();
   } finally {
     await browser.close();

@@ -9,20 +9,21 @@ let pass = 0, fail = 0;
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
-  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml };')({}, []);
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null, rot: typeof lpRotation === "function" ? lpRotation : null, hist: typeof buildPlotHistory === "function" ? buildPlotHistory : null };')({}, []);
 } catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
 
-const S = { trHideUnder: 10, trFullWithin: 10, trSplits: [25, 30, 50, 75] };
+const S = { trHideUnder: 10, trCycleWithin: 10, trStep: 5 };
 const cap = 1000;
 ok(t(950, cap, S).pct === 100 && t(950, cap, S).show, '95% within 10 of 100 reads as 100%', t(950, cap, S));
 ok(t(50, cap, S).show === false, '5% (a replanting) is under the floor and not shown', t(50, cap, S));
-ok(t(480, cap, S).pct === 50, '48% rounds to the 50% split', t(480, cap, S));
-ok(t(280, cap, S).pct === 30, '28% rounds to the 30% split', t(280, cap, S));
-ok(t(740, cap, S).pct === 75, '74% rounds to the 75% split', t(740, cap, S));
+ok(t(480, cap, S).pct === 50, '48% rounds to 50% (every 5%)', t(480, cap, S));
+ok(t(320, cap, S).pct === 30 && t(330, cap, S).pct === 35, '32% reads 30% and 33% reads 35%', [t(320, cap, S), t(330, cap, S)]);
+ok(t(280, cap, S).pct === 30, '28% rounds to 30%', t(280, cap, S));
+ok(t(740, cap, S).pct === 75, '74% rounds to 75%', t(740, cap, S));
 ok(t(1020, cap, S).pct === 100, '102% reads as 100%', t(1020, cap, S));
-const off = { trHideUnder: 0, trFullWithin: 0, trSplits: [] };
+const off = { trHideUnder: 0, trCycleWithin: 0, trStep: 0 };
 ok(t(950, cap, off).pct === 95 && t(50, cap, off).pct === 5 && t(50, cap, off).show, 'nothing set: the plain % as before', [t(950, cap, off), t(50, cap, off)]);
 ok(t(950, 0, S).show && t(950, 0, S).pct === null, 'no capacity keyed: shown as the number, no %', t(950, 0, S));
 ok(t(0, cap, S).show === false, 'no target: nothing', t(0, cap, S));
@@ -35,7 +36,198 @@ if (F.grid) {
   const h = F.grid([row], { year: 2026, todayYM: '2026-12', set: {} });
   ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
   ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
-  ok(/95% of capacity, read as 100%/.test(h), 'the hover keeps the real 95%', null);
+  ok(/Transplant target 100%:/.test(h), 'the hover names the target as read, 100%', null);
+}
+// Maximum capacity (Pusingan only): the most one cycle took, unless keyed; else Work Maintenance.
+{
+  const mc = F.mc || (() => ({}));
+  ok(!!F.mc, 'lpMaxCaps is shipped', !!F.mc);
+  const model = { groups: [{ key: 'BNN', plots: [
+    { plot: 'B1', cycles: [{ tAdj: 9000 }, { tAdj: 11200 }, { tAdj: 10400 }] },
+    { plot: 'B2', cycles: [{ tAdj: 7000 }] },
+    { plot: 'B3', cycles: [] } ] }] };
+  const caps = mc(model, 'BNN', { B2: 8000 }, { B1: 6000, B2: 6500, B3: 5000 });
+  ok(caps.B1 === 11200, 'automatic: the most one cycle took (11,200), not Work Maintenance 6,000', caps.B1);
+  ok(caps.B2 === 8000, 'a figure keyed on Settings wins (8,000)', caps.B2);
+  ok(caps.B3 === 5000, 'a plot with no cycle keeps the Work Maintenance capacity', caps.B3);
+}
+// "如果未来（after my last update) max capacity 有超过就继续auto replace": a cycle
+// that took seedlings after the day the figure was keyed and came to more replaces
+// it; a bigger cycle from before that day does not.
+{
+  const mc = F.mc || (() => ({}));
+  const cyc = (tAdj, ...days) => ({ tAdj, batches: days.map(d => ({ tDate: d })) });
+  const model = { groups: [{ key: 'BNN', plots: [
+    { plot: 'B1', cycles: [cyc(13000, '2026-03-01'), cyc(9000, '2026-08-01')] },
+    { plot: 'B2', cycles: [cyc(9000, '2026-03-01'), cyc(12500, '2026-11-20', '2026-12-10')] },
+    { plot: 'B3', cycles: [cyc(9000, '2026-03-01'), cyc(11000, '2026-11-20')] },
+    { plot: 'B4', cycles: [cyc(14000, '2026-12-20')] } ] }] };
+  const keyed = { B1: 12000, B2: 12000, B3: 12000, B4: 12000 };
+  const at = { B1: '2026-10-01', B2: '2026-10-01', B3: '2026-10-01' };
+  const caps = mc(model, 'BNN', keyed, {}, at);
+  ok(caps.B1 === 12000, 'a bigger cycle from BEFORE the keyed day does not replace it (13,000 stays 12,000)', caps.B1);
+  ok(caps.B2 === 12500, 'a cycle AFTER the keyed day that comes to more replaces it (12,500)', caps.B2);
+  ok(caps.B3 === 12000, 'a cycle after it that comes to less does not (11,000 stays 12,000)', caps.B3);
+  ok(caps.B4 === 12000, 'a figure keyed with no day is overtaken by nothing', caps.B4);
+}
+// "同一个cycle里的transplant加起来要等于100": a cycle within trCycleWithin % of the
+// maximum capacity is shares of its own total, rounded to add to 100; further off
+// it is two areas in one plot and stays a share of the capacity.
+{
+  const cy = F.cy || (() => ({ pct: {}, own: {} }));
+  ok(!!F.cy, 'lpCycleTrPct is shipped', !!F.cy);
+  const b = (m) => ({ tByMonth: m });
+  const p = { cycles: [
+    { batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] },                 // 2,333 vs 2,352: 0.8% off
+    { batches: [b({ '2027-01': 1176 })] } ] };                                   // half the plot: 50% off
+  const r = cy(p, 2352, { trCycleWithin: 5 });
+  ok(r.pct['2026-01'] + r.pct['2026-06'] === 100 && r.own['2026-01'], 'a cycle near the capacity adds up to exactly 100', r.pct);
+  ok(r.pct['2026-01'] === 74 && r.pct['2026-06'] === 26, 'each month is its share of the cycle own total (1,734 of 2,333 is 74%)', r.pct);
+  ok(r.pct['2027-01'] === 50 && !r.own['2027-01'], 'a cycle far off the capacity is two areas: a share of the capacity (50%)', r.pct['2027-01']);
+  const r0 = cy(p, 2352, { trCycleWithin: 0 });
+  ok(r0.pct['2026-01'] === 73 && !r0.own['2026-01'], 'within 0 means off: shares of the capacity again', r0.pct);
+  // "这个1%等同于没有": B11, 8,972 + 3,168 + 135 = 12,275 against 12,000.
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] + h.pct['2026-10'] === 100, 'a 1% month under the floor is not shown, but it is still in the 100', h);
+  ok(h.pct['2026-07'] === 73 && h.pct['2026-09'] === 26, 'B11 reads 73% and 26%: the others keep their own share', h.pct);
+  ok(t(80, 12000, { trHideUnder: 8 }, 1.1).show === false && t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1).show === true,
+    'the Settings switch decides whether a month under the floor is shown', [t(80, 12000, { trHideUnder: 8 }, 1.1), t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1)]);
+  ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
+}
+// "jualan 的 target 一个cycle 加起来也是要90%": the sales target split the same way.
+{
+  const cy = F.cy || (() => ({ col: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, colPct: 90 }), c = h.col || {};
+  ok(c['2026-07'] + c['2026-09'] + c['2026-10'] === 90, 'B11 sales targets add up to exactly 90 over its cycle', c);
+  ok(c['2026-07'] === 66 && c['2026-09'] === 23, 'B11 reads 66% and 23% (the small month keeps its 1)', c);
+  const p = { cycles: [{ batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] }] };
+  const r = cy(p, 2352, { trCycleWithin: 5 }), rc = r.col || {};
+  ok(rc['2026-01'] + rc['2026-06'] === 90, 'with no colPct set the cycle adds up to the default 90', rc);
+  const r2 = cy(p, 2352, { trCycleWithin: 5, colPct: 85 }), rc2 = r2.col || {};
+  ok(rc2['2026-01'] + rc2['2026-06'] === 85, 'it follows the Settings collection %', rc2);
+}
+// "进档后保证100% … 反正不管怎样就是要等于100": rounding to a step, and showing
+// the small months, both keep a cycle at exactly 100.
+{
+  const cy = F.cy || (() => ({ tgt: {}, pct: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const sum = o => Object.values(o || {}).reduce((a, x) => a + x, 0);
+  const three = { cycles: [{ batches: [b({ '2026-01': 3300 }), b({ '2026-02': 3300 }), b({ '2026-03': 3400 })] }] };
+  const r = cy(three, 10000, { trCycleWithin: 5, trStep: 5 });
+  ok(sum(r.tgt) === 100, '33 + 33 + 34 rounded to every 5% still adds up to 100', r.tgt);
+  ok(Object.values(r.tgt || {}).filter(x => x % 5 === 0).length >= 2, 'the months read in steps of 5', r.tgt);
+  const r0 = cy(three, 10000, { trCycleWithin: 5 });
+  ok(sum(r0.tgt) === 100, 'with no step the target is the split, adding to 100', r0.tgt);
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const on = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trShowSmall: true });
+  ok(sum(on.tgt) === 100 && on.tgt['2026-10'] >= 1 && !on.hid['2026-10'], 'Show small months On: the small month is in the 100', on.tgt);
+  ok(on.pct['2026-07'] + on.pct['2026-09'] + on.pct['2026-10'] === 100, 'and the actual adds up to 100 with it', on.pct);
+  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(sum(off.tgt) === 100 && off.hid['2026-10'] && off.tgt['2026-07'] === 73, 'Off: the small month is not shown, but the others keep their own share', off);
+  ok(t(1000, 10000, { trStep: 5 }, 33, 35).pct === 35, 'a target handed in by the cycle is the one shown', t(1000, 10000, { trStep: 5 }, 33, 35));
+}
+// "这个月算到98% 你就round up 到 100% 但如果下个月是2% 你就把上个月恢复98%".
+{
+  const cy = F.cy || (() => ({ tgt: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const one = cy({ cycles: [{ batches: [b({ '2026-01': 9800 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  ok(one['2026-01'] === 100, '98% alone reads 100%', one);
+  const two = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  ok(two['2026-01'] === 98 && two['2026-02'] === 2, 'a 2% month after it puts it back to 98% + 2%', two);
+  const hid = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(hid.tgt['2026-01'] === 98 && hid.hid['2026-02'], 'Show small months off: the 2% is not shown and the first still reads 98%', hid);
+}
+// Every transplant month is early or late against the same-order transplant of the
+// cycle before: Jun 25% against Sep's 26% (1 mo early), Aug 75% against Dec's 74%
+// (2 months early, the office: "2months earlier").
+if (F.rot) {
+  const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+  const c1 = [B('201', '2025-09-05', { '2025-09': 2600 }), B('202', '2025-12-05', { '2025-12': 7400 })];
+  const c2 = [B('301', '2026-06-05', { '2026-06': 2500 }), B('302', '2026-08-05', { '2026-08': 7500 })];
+  const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: c1.concat(c2), cycles: [{ batches: c1 }, { batches: c2 }] }] }] };
+  const rows = F.rot(model, 'BNN', 2026, [], { B1: 10000 }, '2026-12', { trCycleWithin: 5, trMonths: 10 });
+  const m = ym => (rows[0].months.find(x => x.ym === ym) || {}).trLag;
+  ok(m('2026-06') && m('2026-06').lag === -1, 'Jun 25% reads 1 month early', m('2026-06'));
+  ok(m('2026-08') && m('2026-08').lag === -2, 'Aug 75% reads 2 months early', m('2026-08'));
+} else ok(false, 'lpRotation is shipped');
+// "要用batch来看": B11's 228 + 229 (May 2025) are still the round being sold in
+// Jul and Aug 2026, fourteen months on, and their sales add up.
+if (F.rot) {
+  const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+  const c1 = [B('228', '2025-05-22', { '2025-05': 3074 }), B('229', '2025-05-22', { '2025-05': 9047 })];
+  const c2 = [B('263', '2026-07-22', { '2026-07': 1646 })];
+  const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B11', batches: c1.concat(c2), cycles: [{ batches: c1 }, { batches: c2 }] }] }] };
+  const sales = [['2026-05-10', '229', 256], ['2026-07-10', '228', 451], ['2026-07-11', '229', 552], ['2026-08-10', '228', 2242], ['2026-08-11', '229', 4211], ['2026-08-12', '224', 16]]
+    .map(([day, batch, qty]) => ({ plot: 'B11', day, batch, qty }));
+  const rows = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
+  const mo = ym => rows[0].months.find(x => x.ym === ym) || {};
+  ok(mo('2026-05').colCum === 256, 'May reads 256 sold', mo('2026-05').colCum);
+  ok(mo('2026-07').colCum === 1259, 'Jul reads 1,259: the same batches, fourteen months on', mo('2026-07').colCum);
+  ok(mo('2026-08').colCum === 7712 && mo('2026-08').colPct === 63, 'Aug reads 7,712 (63%)', [mo('2026-08').colCum, mo('2026-08').colPct]);
+  ok(mo('2026-08').colOlder === 16, 'a batch the plot never held is counted apart', mo('2026-08').colOlder);
+  // The hover, the office: "batch xx: sold / to sell", then the balance.
+  const bb = mo('2026-08').colBatches || [];
+  ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
+  if (F.grid) {
+    const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {} });
+    ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', (h.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  }
+  // Once every batch of the round is 3rd culled the balance is the culling.
+  model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
+  const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
+  const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {} }) : '';
+  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', (h2.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
+  // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
+  {
+    const B = (batch, tDate, m, c3Qty, c3Date) => ({ batch, tDate, tByMonth: m, c3Has: true, c3Qty, c3Date, tAdj: Object.values(m)[0] });
+    const bs = [B('234', '2025-09-19', { '2025-09': 137 }, 8, '2026-06-01'), B('237', '2025-09-19', { '2025-09': 1182 }, 90, '2026-08-02'), B('241', '2025-12-08', { '2025-12': 1033 }, 73, '2026-08-02')];
+    const m1 = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: bs, cycles: [{ batches: bs }] }] }] };
+    const sa = [['2026-07-05', '237', 653], ['2026-07-06', '241', 827], ['2026-08-05', '237', 300]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty }));
+    const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
+    const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"', 'g')) || []).find(x => /Balance/.test(x)) || '';
+    ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
+    bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-10': 133 };  // keyed after the culling: still counts in August, the culled month
+    const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
+    const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
+    const tip2 = (g2.match(/title="B1 · 2026-08&#10;[^"]*"/g) || []).find(x => /Balance/.test(x)) || '';
+    ok(/Balance: 171 \(culled 7\.27%\), 1,919 \(sold 81\.59%\), 262 \(transferred 11\.14%\)/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
+  }
+  // The transfer is filed under the -R plot it went to and read off the remark onto B1.
+  if (F.hist) {
+    const T = (batch, q, day) => ({ plot_name: 'B1', batch_name: batch, transaction_type: 'Transplanted', quantity_change: q, transaction_date: day, remark: 'Date: ' + day });
+    const rows = [T('241', 1033, '2025-12-08'), { plot_name: 'B1-R', batch_name: '241', transaction_type: 'Cull3_Transfer', quantity_change: 133, transaction_date: '2026-07-26', remark: '3rd Culling transfer. From: [B1|main] To: [B1-R] Qty: 133. Date: 2026-07-26.' }];
+    const H = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn buildPlotHistory;')({ BNN: 'BNN' }, ['BNN']);
+    const h = H([{ plot_name: 'B1', nursery_name: 'BNN' }], rows);
+    const b = ((h.groups.find(g => g.key === 'BNN') || {}).plots || []).find(p => p.plot === 'B1');
+    const bt = b && b.batches.find(x => x.batch === '241');
+    ok(bt && bt.xferByMonth && bt.xferByMonth['2026-07'] === 133, 'the 133 to B1-R lands on B1 batch 241, July 2026', bt && bt.xferByMonth);
+    ok(b && b.batches.length === 1, 'a transfer makes no batch of its own', b && b.batches.map(x => x.batch));
+  }
+}
+
+  // Target hover: one line a batch with its quantity.
+  {
+    const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+    const bs = [B('225', '2025-04-10', { '2025-04': 2970 })];
+    const m2 = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
+    const g = F.grid(F.rot(m2, 'BNN', 2026, [], { B2: 3164 }, '2026-12', { colMonths: 9, colPct: 90 }), { year: 2026, todayYM: '2026-12', set: {} });
+    const t1 = (g.match(/title="B2 · 2026-01&#10;[^"]*"/) || [''])[0];
+    ok(/Sales target \d+%:&#10;Batch 225: 2,673/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673"', t1);
+  }
+// "可以": a sale keyed after its batch was 3rd culled counts in the culled month
+// (B2 225: CAL-BNN DOs of Aug 2026, culled 11 Feb 2026).
+if (F.rot) {
+  const bs = [{ batch: '225', tDate: '2025-04-06', tByMonth: { '2025-04': 2970 }, tAdj: 2970, c3Has: true, c3Qty: 340, c3Date: '2026-02-11' }];
+  const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
+  const sa = [['2026-08-12', 2328], ['2026-08-13', 250]].map(([day, qty]) => ({ plot: 'B2', day, batch: '225', qty }));
+  const r = F.rot(m, 'BNN', 2026, sa, { B2: 3164 }, '2026-12', {});
+  const mo = ym => r[0].months.find(x => x.ym === ym) || {};
+  ok(mo('2026-02').col === 2578 && mo('2026-02').colCum === 2578, 'the 2,578 keyed in August counts in February, the culled month', [mo('2026-02').col, mo('2026-02').colCum]);
+  ok(!mo('2026-08').col, 'August carries none of it', mo('2026-08').col);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

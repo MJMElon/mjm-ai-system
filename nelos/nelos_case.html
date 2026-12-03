@@ -23,11 +23,7 @@
   .hidden { display:none !important; }
   /* The same button, worded the same way, as on User Setting. */
   .backbar { max-width:980px; margin:0 auto; padding:16px 20px 0; }
-  .backbar a { display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:999px;
-               border:1.5px solid #f2cfe7; background:#fff; color:#913673; font-size:10.5px;
-               font-weight:700; letter-spacing:.08em; text-transform:uppercase; text-decoration:none;
-               box-shadow:0 3px 10px rgba(188,73,150,.10); }
-  .backbar a:hover { background:#f8e2f1; }
+  /* The way back is a round icon; its words are on the title and label. */
 
   .card { background:#fff; border:1.5px solid #f8e2f1; border-radius:16px; padding:18px 20px;
           box-shadow:0 4px 16px rgba(188,73,150,.06); margin-bottom:14px; }
@@ -65,6 +61,7 @@
   .inp:focus { border-color:#e4a0ce; background:#fff; box-shadow:0 0 0 3px rgba(167,139,250,.18); }
   textarea.inp { min-height:76px; resize:vertical; }
 
+  .act { display:inline-flex; align-items:center; gap:7px; }
   .act { padding:10px 17px; border-radius:11px; border:none; cursor:pointer; font-size:10.5px;
          font-weight:700; letter-spacing:.09em; text-transform:uppercase; transition:all .13s; }
   .act:hover { transform:translateY(-1px); }
@@ -95,9 +92,10 @@
 
 <div id="mjm-ribbon" data-brand="MJM Nursery AI System" data-center="NELOS" data-sub="Nursery Case Log" data-logo="off"></div>
 <script src="../shared/shared_ribbon.js"></script>
+<script src="nelos_icons.js?v=2"></script>
 
 <div class="backbar">
-  <a href="nelos_dashboard.html">&lsaquo; Back to Nelos Main Page</a>
+  <a class="nl-back-btn" href="nelos_dashboard.html" title="Back to Nelos Main Page" aria-label="Back to Nelos Main Page"><span data-nli="back" data-nli-size="18"></span></a>
 </div>
 
 
@@ -133,7 +131,7 @@
        style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid #f8e2f1;
               border-radius:12px;background:#fefafd;font-size:12.5px;font-weight:700;color:#511f41;
               text-decoration:none;overflow-wrap:anywhere;">
-      <span aria-hidden="true">📄</span><span id="c-doc-label">Open the document</span>
+      <span aria-hidden="true" data-nli="doc" data-nli-size="16"></span><span id="c-doc-label">Open the document</span>
     </a>
 
     <!-- Where it is, as a coordinate, if the person raising it said. It
@@ -144,7 +142,7 @@
        onclick="try{navigator.clipboard.writeText(this.getAttribute('data-copy'))}catch(e){}"
        style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#2563eb;
               text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;">
-      <span aria-hidden="true">📍</span><span id="c-loc-label"></span>
+      <span aria-hidden="true" data-nli="pin" data-nli-size="16"></span><span id="c-loc-label"></span>
     </a>
     
 
@@ -331,7 +329,7 @@ function renderCase() {
   if (c.source_ref) {
     const a = $('c-back-link');
     a.href = c.source_ref;
-    a.textContent = '↗ Open in ' + (MJMNelos.SOURCE_LABEL[c.source_module] || 'the source module');
+    a.innerHTML = NelosIcons.svg('open', 13) + ' Open in ' + esc(MJMNelos.SOURCE_LABEL[c.source_module] || 'the source module');
     a.classList.remove('hidden');
   }
 
@@ -393,12 +391,12 @@ function renderActions() {
     return;
   }
 
-  if (s === 'open') btns.push(['start', 'act-start', '▶ Start Work']);
+  if (s === 'open') btns.push(['start', 'act-start', NelosIcons.svg('play', 15) + ' Start Work']);
   // Resolving straight from Open is allowed — plenty of cases are dealt with
   // the moment they are read, and forcing a Start click first is theatre.
-  if (s === 'open' || s === 'in_progress') btns.push(['resolve', 'act-resolve', '✓ Mark Resolved']);
-  if (s === 'resolved' && mayClose) btns.push(['close', 'act-close', '🔒 Close Case']);
-  if (s === 'resolved' || s === 'closed') btns.push(['reopen', 'act-reopen', '↩ Reopen']);
+  if (s === 'open' || s === 'in_progress') btns.push(['resolve', 'act-resolve', NelosIcons.svg('solve', 15) + ' Mark Resolved']);
+  if (s === 'resolved' && mayClose) btns.push(['close', 'act-close', NelosIcons.svg('lock', 15) + ' Close Case']);
+  if (s === 'resolved' || s === 'closed') btns.push(['reopen', 'act-reopen', NelosIcons.svg('reopen', 15) + ' Reopen']);
 
   box.innerHTML = btns.map(([act, cls, label]) =>
     `<button class="act ${cls}" data-act="${act}">${label}</button>`).join('')
@@ -430,7 +428,7 @@ function renderThread(rows) {
         const sys = r.kind !== 'comment';
         return `
           <div class="thread-item">
-            <div class="av ${sys ? 'av-sys' : ''}">${sys ? '⚙' : esc(initials(r.author_name))}</div>
+            <div class="av ${sys ? 'av-sys' : ''}">${sys ? NelosIcons.svg('gear', 16) : esc(initials(r.author_name))}</div>
             <div class="min-w-0 flex-1">
               <span class="thread-who">${esc(r.author_name || 'Unknown')}</span>
               <span class="thread-when"> · ${esc(fmtStamp(r.created_at))}</span>

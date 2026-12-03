@@ -180,43 +180,156 @@
         const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by;
         return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0');
     }
-    /* The collection % is CUMULATIVE over the CURRENT ROUND only: the batches
-       transplanted into the plot from the same month a year before (the
-       plans count). A sale of an older batch is the round before, counted apart
-       (`older`). SHARED RULE: saRound on the Nursery Dashboard. */
+    /* The collection % is CUMULATIVE over the round being sold, read BY BATCH
+       (see lpRound). A sale of another round is counted apart (`older`).
+       SHARED RULE: saRound on the Nursery Dashboard. */
     const lpBatchKey = v => String(v == null ? '' : v).trim().toUpperCase().replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
     function lpRound(fills, sales, ym) {
-        const from = lpShiftYM(ym, -13);   // the same month last year counts
+        /* BY BATCH, not by a 12-month window (the office: "要用batch来看"). The
+           batches a plot holds are grouped into rounds: a batch starts a new round
+           when it went in after the round before had begun selling, or six months or
+           more after that round first took seedlings. A month reads the round that sold the most
+           in it, cumulative over ALL its sales so far however long it took (B11:
+           228 + 229, May 2025, still 64% by Aug 2026). Another round sold the same
+           month is counted apart (older). */
+        const first = o => Object.keys(o || {}).filter(m => (o[m] || 0) > 0).sort()[0] || null;
+        const fb = Object.keys(fills || {}).filter(b => first(fills[b])).sort((a, b) => first(fills[a]).localeCompare(first(fills[b])) || a.localeCompare(b));
+        const gid = {}; let g = -1, gSale = null, gFirst = null;
+        fb.forEach(b => {
+            const f = first(fills[b]), s = first((sales || {})[b]);
+            if (g < 0 || (gSale && f > gSale) || f >= lpShiftYM(gFirst, 6)) { g++; gSale = null; gFirst = f; }
+            gid[b] = g;
+            if (s && (!gSale || s < gSale)) gSale = s;
+        });
+        const now = {};
+        Object.keys(sales || {}).forEach(b => { if (gid[b] != null && (sales[b][ym] || 0) > 0) now[gid[b]] = (now[gid[b]] || 0) + sales[b][ym]; });
+        const main = Object.keys(now).map(Number).sort((a, b) => now[b] - now[a] || b - a)[0];
         let cum = 0, older = 0, mine = 0; const olderB = [];
         Object.keys(sales || {}).forEach(b => {
-            const inRound = Object.keys((fills || {})[b] || {}).some(m => m > from && m <= ym);
+            const mineB = main != null && gid[b] === main;
             Object.keys(sales[b]).forEach(m => {
                 if (m > ym) return;
-                if (inRound) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
+                if (mineB) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
             });
         });
-        return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
+        // Each batch of that round: sold so far and what went into the plot.
+        const tot = o => Object.keys(o || {}).reduce((a, m) => a + (Number(o[m]) || 0), 0);
+        const sold = b => Object.keys((sales || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(sales[b][m]) || 0), 0);
+        const batches = main == null ? [] : fb.filter(b => gid[b] === main).map(b => ({ batch: b, sold: sold(b), total: tot(fills[b]) }));
+        return { cum, older, mine, batches, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
     }
+
     /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
-       100%, or a part of a plot split in two, 25 / 30 / 50 / 75; a 5% is a
-       replanting that needs no target). Settings: hide a target under
-       trHideUnder % of capacity, read one within trFullWithin % of 100 as 100,
-       and round the rest to the nearest of trSplits. 0 / empty is the raw %.
-       Only the % SHOWN moves; trPlan, the seedlings, is untouched. */
-    function lpTrTargetPct(amount, cap, P) {
+       100%, or a part of a plot split in areas; a 5% is a replanting that needs
+       no target). Settings: hide a target under trHideUnder % of capacity, read
+       one within trCycleWithin % of 100 as 100, and round the rest to the nearest
+       trStep % ("每5%跳一个挡位"). 0 is off and gives the raw %. Only the %
+       SHOWN moves; trPlan, the seedlings, is untouched. */
+    function lpTrTargetPct(amount, cap, P, rawPct, fixed) {
         if (!(amount > 0)) return { show: false, pct: null };
         if (!(cap > 0)) return { show: true, pct: null };
-        const raw = amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0;
-        const splits = (Array.isArray(P.trSplits) ? P.trSplits : []).map(Number).filter(n => n > 0 && n <= 100);
-        if (hide > 0 && raw < hide) return { show: false, pct: Math.floor(raw), raw };
+        // rawPct: the % the cycle rule already gave this month (lpCycleTrPct).
+        // fixed: the target a cycle on its own total already settled, full and
+        // rounded so the cycle adds to exactly 100 (lpCycleTrPct tgt).
+        /* ONE "full" figure (the office agreed): trCycleWithin decides both whether
+           a cycle is on its own total and when a month reads as 100%. */
+        const raw = rawPct != null ? rawPct : amount / cap * 100, hide = Number(P.trHideUnder) || 0, step = Number(P.trStep) || 0;
+        const full = P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
+        if (hide > 0 && raw < hide && !P.trShowSmall) return { show: false, pct: Math.max(1, Math.round(raw)), raw, small: true };
+        if (fixed != null) return { show: true, pct: fixed, raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
-        if (splits.length) {
-            const all = splits.concat(100);
-            let best = all[0];
-            all.forEach(v => { if (Math.abs(v - raw) < Math.abs(best - raw) || (Math.abs(v - raw) === Math.abs(best - raw) && v > best)) best = v; });
-            return { show: true, pct: best, raw };
-        }
+        if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
+    }
+    /* THE MAXIMUM CAPACITY OF A PLOT, for Pusingan only (the office: "work
+       maintenance是live capacity，我现在要做的是历史最大容量"). Automatic: the
+       most this plot took in one cycle (a cycle transplant after approved
+       calibration). A figure keyed on Settings (overrides, by plot key) wins.
+       A plot with neither keeps the Work Maintenance capacity it had (fallback),
+       so nothing that had a % loses it. Work Maintenance itself is untouched. */
+    function lpMaxCapAuto(p) {
+        return Math.max(0, ...((p && p.cycles) || []).map(c => Number(c.tAdj) || 0));
+    }
+    /* A KEYED FIGURE IS OVERTAKEN BY A BIGGER CYCLE AFTER IT (the office: "如果
+       未来（after my last update) max capacity 有超过就继续auto replace"). A cycle
+       that took seedlings AFTER the day the figure was keyed (at, YYYY-MM-DD)
+       and came to more than it replaces it; a bigger cycle from BEFORE that day
+       does not, because keying lower than it was the office answering it. A
+       figure with no day (keyed before this rule) is overtaken by nothing. */
+    function lpMaxCapOf(p, man, at) {
+        const auto = lpMaxCapAuto(p);
+        if (!(man > 0)) return auto;
+        if (!at) return man;
+        const after = Math.max(0, ...((p && p.cycles) || [])
+            .filter(c => (lpLatest((c.batches || []).map(b => b.tDate)) || '') > at)
+            .map(c => Number(c.tAdj) || 0));
+        return after > man ? after : man;
+    }
+    function lpMaxCaps(model, nursery, overrides, fallback, at) {
+        const out = Object.assign({}, fallback || {}), ov = overrides || {}, ats = at || {};
+        const g = model && model.groups ? model.groups.find(x => x.key === nursery) : null;
+        (g ? g.plots : []).forEach(p => {
+            const k = lpPlotKey(p.plot), v = lpMaxCapOf(p, Number(ov[k]) || 0, ats[k]);
+            if (v > 0) out[k] = v;
+        });
+        return out;
+    }
+    /* A CYCLE'S TRANSPLANT ADDS UP TO 100 (the office: "同一个cycle里的transplant加
+       起来要等于100", "transplant永远都是用自己的总数（前提是和max capacity差不到
+       5%）,和总数差太多就可以代表有两个区域in 1 plot"). Each month of a cycle is a
+       share of THAT CYCLE'S OWN TOTAL, rounded so the months add to exactly 100,
+       while the total is within trCycleWithin % of the plot maximum capacity.
+       Further off, the plot is two areas and the month stays a share of the
+       capacity. Answers {ym: pct} and {ym: true} for the months on their own total. */
+    function lpCycleTrPct(p, cap, P) {
+        /* A month under trHideUnder % of its cycle is nothing ("这个1%等同于没有"):
+           it is not shown, and the months left share the 100 between them. */
+        /* col: the SALES target of each month, the same split asked of colPct
+           (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
+           sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
+        const pct = {}, own = {}, hid = {}, col = {}, tgt = {};
+        if (!(cap > 0)) return { pct, own, hid, col, tgt };
+        const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
+        const split = (keys, w, sum) => {
+            const tot = keys.reduce((a, k) => a + w[k], 0);
+            const exact = keys.map(k => w[k] / tot * sum), base = exact.map(Math.floor);
+            let left = sum - base.reduce((a, x) => a + x, 0);
+            exact.map((x, i) => ({ i, r: x - base[i] })).sort((a, b) => b.r - a.r || a.i - b.i).forEach(o => { if (left > 0) { base[o.i]++; left--; } });
+            const out = {}; keys.forEach((k, i) => { out[k] = base[i]; }); return out;
+        };
+        const within = P && P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
+        const hide = Number(P && P.trHideUnder) || 0;
+        (p.cycles || []).forEach(cy => {
+            const amt = {};
+            (cy.batches || []).forEach(b => Object.keys(b.tByMonth || {}).forEach(ym => { amt[ym] = (amt[ym] || 0) + (Number(b.tByMonth[ym]) || 0); }));
+            const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
+            const total = yms.reduce((a, ym) => a + amt[ym], 0);
+            if (!(total > 0)) return;
+            const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
+            /* Show small months On: they are in the 100 too ("不管怎样就是要等于100"). */
+            /* EVERY month is in the 100, small or not; a small month only goes off
+               the SCREEN when Show small months is off, and the others keep their own
+               share (the office: "Show small months 关着时 还是show 98"). */
+            const keep = yms;
+            if (!(P && P.trShowSmall)) yms.forEach(ym => { if (hide > 0 && amt[ym] / den * 100 < hide) hid[ym] = true; });
+            if (isOwn) {
+                const tr = split(keep, amt, 100), cs = split(keep, amt, colP);
+                keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + tr[ym]; col[ym] = (col[ym] || 0) + cs[ym]; own[ym] = true; });
+                /* THE TARGET, rounded to trStep and STILL adding to exactly 100 (the
+                   office: "进档后保证100% … 反正不管怎样就是要等于100"): the step is
+                   handed out in whole steps by largest remainder, every month keeps
+                   at least one, and what 100 is not a whole number of steps of is
+                   added to the largest. Without a step it is the split above. */
+                const step = Number(P && P.trStep) || 0;
+                if (step > 0 && keep.length * step <= 100) {
+                    const units = Math.floor(100 / step), u = split(keep, amt, units);
+                    keep.forEach(ym => { if (!u[ym]) { const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]); u[big]--; u[ym] = 1; } });
+                    const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]);
+                    keep.forEach(ym => { tgt[ym] = u[ym] * step + (ym === big ? 100 - units * step : 0); });
+                } else keep.forEach(ym => { tgt[ym] = tr[ym]; });
+            } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
+        });
+        return { pct, own, hid, col, tgt };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -232,6 +345,19 @@
         });
         return (g ? g.plots : []).map(p => {
             const k = lpPlotKey(p.plot), cap = Number((caps || {})[k]) || 0;
+            /* A SALE DATED AFTER ITS BATCH WAS 3RD CULLED was sold before it: a batch
+               cannot sell once it is culled, so it is a sale keyed late (the CAL-BNN
+               catch-up DOs of Aug 2026). It counts in the CULLED month (the office:
+               "可以", B2 225: 2,578 keyed in Aug, culled 11 Feb 2026). */
+            (p.batches || []).forEach(b => {
+                const cd = String(b.c3Date || b.c3Sort || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
+                if (!b.c3Has || cd.length !== 7 || !sb) return;
+                Object.keys(sb).filter(m => m > cd).forEach(m => {
+                    const q = sb[m]; delete sb[m]; sb[cd] = (sb[cd] || 0) + q;
+                    S[k][m] = (S[k][m] || 0) - q; if (!S[k][m]) delete S[k][m];
+                    S[k][cd] = (S[k][cd] || 0) + q;
+                });
+            });
             const tm = {};
             const fills = {};
             p.batches.forEach(b => Object.keys(b.tByMonth).forEach(ym => {
@@ -240,6 +366,7 @@
                 f[ym] = (f[ym] || 0) + b.tByMonth[ym];
             }));
             const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
+            const cyPct = lpCycleTrPct(p, cap, P);
             /* FAST OR SLOW, by the calendar (the office: "sales要慢9个月但是10个
                月才卖 就是慢了 transplant慢10个月 但是9个月种就是快了"). Per cycle,
                from the month it was first transplanted: its first sale is due
@@ -259,21 +386,55 @@
                 cy.batches.forEach(b => Object.entries((SB[k] || {})[lpBatchKey(b.batch)] || {}).forEach(([m, q]) => {
                     if (q > 0 && m >= s0) soldY.add(m.slice(0, 4));
                 }));
-                return { start: s0, first, soldY };
+                // Every month this cycle was transplanted in, in order, leaving out a
+                // small month that is not shown, for pairing with the cycle before.
+                const am = {};
+                cy.batches.forEach(b => Object.entries(b.tByMonth || {}).forEach(([m, q]) => { am[m] = (am[m] || 0) + (Number(q) || 0); }));
+                const trMonths = Object.keys(am).filter(m => am[m] > 0 && !(cyPct.hid[m] && !P.trShowSmall)).sort();
+                return { start: s0, first, soldY, trMonths };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
             cyc.forEach((cy, i) => {
                 if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
-                if (i > 0) trLag[cy.start] = { lag: mDiff(cyc[i - 1].start, cy.start) - P.trMonths, from: cyc[i - 1].start };
+                /* EVERY transplant month is early or late, not only the first (the
+                   office: Aug 75% should read "2 months earlier"). The cycle n-th
+                   transplant is set against the cycle before it n-th one; a month with
+                   no partner in the cycle before carries no tag. */
+                if (i > 0) {
+                    const prev = cyc[i - 1].trMonths.length ? cyc[i - 1].trMonths : [cyc[i - 1].start];
+                    const mine = cy.trMonths.length ? cy.trMonths : [cy.start];
+                    mine.forEach((m, j) => { if (prev[j]) trLag[m] = { lag: mDiff(prev[j], m) - P.trMonths, from: prev[j] }; });
+                }
             });
             const months = [];
             for (let m = 1; m <= 12; m++) {
                 const ym = year + '-' + String(m).padStart(2, '0');
-                const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [] }, cum = rd.cum;
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
+                // The hover lists the round by batch (the office), each batch 3rd culled or not.
+                const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [], batches: [] }, cum = rd.cum;
+                // From Plots & cycles (the office: "你要去plot and cycle那边拿资料"): each
+                // batch transplanted after calibration and its 3rd culling there.
+                const pb = {}; (p.batches || []).forEach(b => { pb[lpBatchKey(b.batch)] = b; });
+                const colBatches = (rd.batches || []).map(x => { const m = pb[x.batch] || {};
+                    /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
+                       culled?"): only once the card 3rd culling date has come. */
+                    const cd = String(m.c3Date || m.c3Sort || '');
+                    // A transfer counts in the month the batch was CULLED, whatever day it
+                    // was keyed (the office: "transfer的batch就放在culled的那个月").
+                    const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
+                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
-                    colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
-                    trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P),
+                    colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
+                    // The batches each target is made of, for the hover (the office:
+                    // "target也是一样写法 batch xxx: xxxx").
+                    colPlanB: (sm => Object.keys(fills).filter(b => (fills[b][sm] || 0) > 0).map(b => ({ batch: b, qty: Math.round(fills[b][sm] * P.colPct / 100) })))(lpShiftYM(ym, -P.colMonths)),
+                    trPlanB: (pm => Object.keys(fills).filter(b => (fills[b][pm] || 0) > 0).map(b => ({ batch: b, qty: fills[b][pm] })))(lpShiftYM(ym, -P.trMonths)),
+                    // The sales target %, the cycle split of colPct (lpCycleTrPct col).
+                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
+                    tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
+                    trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
+                    trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -308,12 +469,23 @@
         };
         const batchOf = (plot, r) => {
             const b = String(r.batch_name || '—');
-            if (!plot.batches.has(b)) plot.batches.set(b, { batch: b, tRows: [], adjRows: [], c2Rows: [], c3Rows: [] });
+            if (!plot.batches.has(b)) plot.batches.set(b, { batch: b, tRows: [], adjRows: [], c2Rows: [], c3Rows: [], xfer: {} });
             return plot.batches.get(b);
         };
+        /* A 3rd-culling TRANSFER is filed under the plot it went TO (a -R plot);
+           the plot it came FROM is in the remark ("From: [B1|main]"). Kept apart
+           and laid on the source batch after, so a transfer never makes a batch
+           of its own. */
+        const xfers = [];
         (rows || []).forEach(r => {
-            if (lpIsReplant(r.plot_name)) return;
             const t = r.transaction_type;
+            if (t === 'Cull3_Transfer') {
+                const fm = String(r.remark || '').match(/From:\s*\[([^|\]]+)/);
+                if (fm && !lpIsReplant(fm[1])) xfers.push({ plot: lpPlotKey(fm[1]), batch: String(r.batch_name || '—'), qty: Number(r.quantity_change) || 0,
+                    ym: String(r.transaction_date || (String(r.remark || '').match(/Date:\s*(\d{4}-\d{2})/) || [])[1] || r.created_at || '').slice(0, 7) });
+                return;
+            }
+            if (lpIsReplant(r.plot_name)) return;
             if (t === 'Transplanted') batchOf(plotOf(r), r).tRows.push(r);
             else if (lpIsApprovedTransplantCal(r)) batchOf(plotOf(r), r).adjRows.push(r);
             else if (t === '2nd_Culling') batchOf(plotOf(r), r).c2Rows.push(r);
@@ -332,6 +504,8 @@
                 pl.cards[day] = { at, drone: q ? Number(q[1]) : null };
             }
         });
+        // Each transfer onto the batch it came out of, if that plot holds it.
+        xfers.forEach(x => { const pl = byPlot.get(x.plot), b = pl && pl.batches.get(x.batch); if (b && x.ym) b.xfer[x.ym] = (b.xfer[x.ym] || 0) + x.qty; });
         // A plot in Seedling Stock with nothing recorded still gets a row, so an empty plot shows as empty.
         nurOfPlot.forEach((v, k) => { if (!byPlot.has(k) && v.nursery !== 'OTHER') byPlot.set(k, { name: v.name, nursery: v.nursery, batches: new Map(), cards: {} }); });
 
@@ -367,7 +541,7 @@
                         tDate, tByMonth, tDays: Object.values(tDays).sort((x, y) => x.day.localeCompare(y.day)),
                         tQty, adj, tAdj: tQty + adj,
                         c2Date: c2.day, c2Qty: c2.qty, c2Alive: c2.alive, c2Has: c2.rows > 0,
-                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note,
+                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note, xferByMonth: b.xfer || {},
                     };
                 }).sort((x, y) => (lpBatchDay(x) || '9999').localeCompare(lpBatchDay(y) || '9999') || lpNatural(x.batch, y.batch));
                 return {
@@ -410,14 +584,41 @@
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
-                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 ? `<span class="ln s">${fig(x.colPlan, pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
-                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${r.cap > 0 ? ' (' + pctOf(x.tr) + '% of capacity)' : ''}`;
+                /* The Target hover, the office: the same shape as the Actual one, one
+                   line a batch with its quantity under each target. */
+                const sPct = r.cap > 0 && x.colPlan > 0 ? (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) : null;
+                const tPct = r.cap > 0 && x.trPlan > 0 ? (x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan)) : null;
+                const tipT = [`${r.plot} · ${x.ym}`]
+                    .concat(x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
+                    .concat(x.trPlan > 0 ? [`Transplant target${tPct != null ? ' ' + tPct + '%' : ''}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.trPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
+                    .join('&#10;');
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 && (!x.colTarget || x.colTarget.show) ? `<span class="ln s">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                /* The Actual hover, the office: one line a batch, sold so far over what
+                   went in, then the balance, culled or still selling. */
+                const bl = x.colBatches || [];
+                const tipA = [`${r.plot} · ${x.ym}`]
+                    .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
+                    .concat(bl.length ? [(() => {
+                        /* Culled: the culling and the sales, each a share of what went in.
+                           Still selling: the balance and sales on going. */
+                        const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
+                        if (!bl.every(b => b.culled)) return `Balance: ${fmt(bal)} (sales on going)`;
+                        /* The culled figure and rate are the Plots & cycles card own: its
+                           3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
+                        const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
+                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';
+                        // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
+                        const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
+                        return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
+                    })()] : [])
+                    .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
+                    .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
+                    .join('&#10;');
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
                 const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
-                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, pctOf(x.tr), '🌱')}</span>` : '';
+                const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';

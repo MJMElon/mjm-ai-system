@@ -30,6 +30,8 @@ const DB = {
     { plot_name: 'B4-R', nursery_name: 'BNN' }, { plot_name: 'U1', nursery_name: 'UNN 1' },
   ],
   nops_maint_plot_qty: [ { nursery: 'BNN', plot: 'B1', qty: 2352 }, { nursery: 'BNN', plot: 'B2', qty: 3152 } ],
+  // the Plot maximum capacity keyed at the same figures, so the % below divide by them
+  nops_maint_config: [{ key: 'life_of_plot_settings', txt_value: JSON.stringify({ maxCap: { B1: 2352, B2: 3152 } }) }],
   shared_inventory_logs: [
     T('B1', '2025-03-11', 1734, false, '213'), T('B1', '2025-09-20', 612, false, '234'), T('B1', '2025-12-02', 1740, true, '237'),
     T('B1', '2026-06-15', 599, false, '252'), T('B1', '2026-08-03', 1754, false, '256'), T('B2', '2026-03-01', 3151, false, '242'),
@@ -71,8 +73,10 @@ if (R.buildRotation) {
   ok(b1[4].col === 439 && b1[4].colPct === 22, 'B1 May: two DO lines add to 439; the % is CUMULATIVE since the plot was last filled (87 + 439 = 526, 22%)', [b1[4].col, b1[4].colPct]);
   ok(b1[6].col === 1780 && b1[6].colCum === 2006 && b1[6].colPct === 85 && b1[6].colOlder === 300,
      'B1 July: this round (234, 237, 252) has sold 87 + 439 + 1,480 = 2,006 (85%); the 300 of batch 213 is the round before and not counted; both cancelled DOs left out', [b1[6].col, b1[6].colCum, b1[6].colPct, b1[6].colOlder]);
-  ok(b1[8].col === 250 && b1[8].colMine === 0 && b1[8].colOlder === 250 && (b1[8].colOlderB || []).join() === '213',
-     'B1 September: only batch 213 (the round before) sold, so the cell names it', [b1[8].col, b1[8].colMine, b1[8].colOlder, b1[8].colOlderB]);
+  // "要用batch来看": September sold only batch 213, so the cell reads 213's own
+  // round, cumulative however long it took: 300 + 250 = 550, 23%.
+  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 23 && b1[8].colOlder === 0,
+     'B1 September: only batch 213 sold, so the cell reads its own round: 550, 23%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
   ok(b1[5].colPlan === 551, 'B1 June collection plan = 90% of September 2025 transplant 612 = 551', b1[5].colPlan);
   ok(b1[8].colPlan === 1566, 'B1 September collection plan = 90% of December 2025 transplant 1,740', b1[8].colPlan);
   ok(b1[0].trPlan === 1734, 'B1 January transplanting plan = the March 2025 transplant, 10 months earlier', b1[0].trPlan);
@@ -107,7 +111,7 @@ if (R.buildRotation) {
   /* Life of Plot also says fast or slow (salesLag, trLag) and how the transplant
      target reads (trTarget), which the Site Audit copy does not work out: its grid
      is drawn by lpRotation itself. */
-  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
+  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPlanB, trPlanB, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
   const b2 = R.buildRotation({ plots: ['B2'], capacity: {}, transplants: SAT, sales: [], year: '2026' })[0].months;
   ok(b2[3].tr === 480 && b2[4].tr === 0, 'B2: 500 on the Tab 3 day (28 Apr, not 30 May) less the approved -20; the unapproved -99 counts for nothing', [b2[3].tr, b2[4].tr]);
   const H = R.buildHeights(DB.audit_height_records, 'BNN', '2026');
@@ -149,7 +153,7 @@ const server = http.createServer((req, res) => {
         is() { return self; }, not() { return self; }, in() { return self; },
         eq(c, v) { if (table !== 'shared_profiles') st.eq = [c, v]; return self; },
         range(a, b) { st.from = a; st.to = b; return self; },
-        maybeSingle() { return Promise.resolve(rows()); }, single() { return Promise.resolve(rows()); },
+        maybeSingle() { const x = rows(); return Promise.resolve(Array.isArray(x.data) ? { data: x.data[0] || null, error: null } : x); }, single() { return self.maybeSingle(); },
         then(a, b) { return Promise.resolve(rows()).then(a, b); },
       };
       return self;
@@ -195,7 +199,7 @@ const server = http.createServer((req, res) => {
     ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
     ok(A[3].s === '$3%' && /c1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is $3%, the lightest shade', A[3]);
     ok(A[6].s === '$85%' && /c3/.test(A[6].cls), 'B1 July: this round so far 2,006, $85%, the darkest shade', A[6]);
-    ok(A[8].s === '', 'B1 September sold only the round before: not drawn', A[8]);
+    ok(A[8].s === '$23%', 'B1 September reads batch 213 round, read by batch: $23%', A[8]);
     ok(T[5].s === '$23%', 'B1 June sales target: 551 is $23%', T[5]);
     ok(T[0].t === '🌱73%', 'B1 January transplant target: 1,734 is 🌱73%', T[0]);
     ok(A[5].t === '🌱25%', 'B1 June transplanted 599: 🌱25%', A[5]);

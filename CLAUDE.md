@@ -7456,6 +7456,31 @@ failed on a change that altered nothing it was about**, which is the
 pin-the-spelling trap this file already names. It slices the page's own
 block out and asks whether the key is inside it.
 
+### The case list is a list of CARDS, and every NELOS icon is ONE drawn set
+
+The office found the Nursery Cases rows crowded. Each case is now its own
+card in `#list` (rounded, a hairline border, an 8px gap, every second card
+a soft tint, overdue a red edge on the left), on the same five-column grid
+as the heading, which is padded by the list padding plus the card padding
+so the columns line up. The title is bold, labels and remarks smaller and
+lighter, actions right-aligned. Only the `CASE LIST AS CARDS` CSS block in
+`nelos_dashboard.html` moved; the markup and every handler are the same.
+
+**`nelos/nelos_icons.js` is the icon set** (`NelosIcons.svg(name, size)`,
+or `<span data-nli="gear">`): duotone line drawings in currentColor, so a
+green Solve and a red Delete keep their colours. Every emoji and glyph on
+the four NELOS pages goes through it; a module's own icon stored in data
+(`m.icon`) is left as keyed. **The way back is a round icon** on every NELOS
+page; its words stay on the title and aria-label. **The ribbon's Portal
+pill keeps its words** (*Back to Portal*): it was a round icon for a day and
+the office asked for the wording back. **The systems on Case Control wear
+the set too** (`NelosIcons.moduleSvg(key)`: sprout, leaf, phone, folder,
+clipboard, tag); the emoji in `nelos_modules.icon` stays in the database
+and is no longer drawn.
+`shared_module_access.js` takes `back.icon` / `back.cls` and `deniedIcon`
+for that, opt-in, so the other modules' screens are unchanged (`?v=9`).
+Nothing to run in the database.
+
 ### A case opened to READ is three cards, each signed bottom right
 
 The view dialog (the magnifier on a row) is **Case details**, **How it was
@@ -13215,12 +13240,103 @@ sasaran永远是100%，或者25% 75% 50% 30% ... 少过多少%不需要show出�
 算100%"*). Settings → Pusingan Jualan & Transplant carries three more fields,
 in the same `life_of_plot_settings` row: **do not show under** (`trHideUnder`,
 a 5% replanting needs no target), **count as 100% within** (`trFullWithin`, 95%
-is 100%) and **plot split into areas** (`trSplits`, e.g. 25, 30, 50, 75: the
-rest rounds to the nearest one or 100). `lpTrTargetPct` in the shared builder
+is 100%) and **round to every ＿ %** (`trStep`, 5 gives 25, 30, 35 ...; it
+was a typed list of plot splits for a day and the office asked for a step
+instead, *"我不想手动key 每5%跳一个挡位"*). `lpTrTargetPct` in the shared builder
 is the rule and rides on each month as `trTarget`; only the % SHOWN moves,
 `trPlan` (the seedlings) and the hover's real % do not. All three empty or 0
 is the plain % as before. The Site Audit draws through the same builder and
 reads the same row. `tests/the_transplant_target_reads_as_the_office.cjs`.
+
+**The Pusingan % is over the plot HISTORICAL maximum, never the live
+capacity** (*"只影响 Pusingan，不要动work maintenance … 我现在要做的是历史最大容量"*).
+Settings → **Plot maximum capacity** lists every plot down the page in two
+columns, Plot and Maximum capacity (*"我要直的 auto不需要出现"*). The box holds
+the automatic figure, the largest cycle transplant after calibration
+(`lpMaxCapAuto`, the best `tAdj` of `p.cycles`), until somebody keys another,
+stored in the same `life_of_plot_settings` row as `maxCap: {plotKey: n}`. A box
+saved empty or at the automatic figure stores nothing and follows it.
+`lpMaxCaps(model, nursery, overrides, fallback)` in the shared builder is the
+one rule, read by Life of Plot and by the Site Audit (`saCapsOf`): keyed,
+else Auto, else the Work Maintenance capacity (`nops_maint_plot_qty`) for a
+plot with no cycle yet. Work Maintenance, the payroll and the claim still
+read their own live capacity and are untouched.
+**A keyed figure is replaced by a bigger cycle AFTER it** (*"如果未来（after my
+last update) max capacity 有超过就继续auto replace"*): `maxCapAt` stores the day
+each figure was keyed, and `lpMaxCapOf` uses any cycle that took seedlings after
+that day and came to more. A bigger cycle from before the day does not replace
+it (keying lower was the office answer to it); a figure saved with no day is
+overtaken by nothing. Nothing to run in the
+database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
+
+**ONE "full" figure, and a cycle is ALWAYS 100** (the office: *"进档后保证100%
+… 反正不管怎样就是要等于100"*). Settings → Pusingan Transplant is five rows:
+Transplant target, ~~Full if within~~ (`trCycleWithin`, which now also decides
+when a month reads 100%; `trFullWithin` is no longer read; it is PRESET at 5,
+`LP_FULL_WITHIN`, and no longer on Settings; the Site Audit forces the same 5), **Small month under**
+(`trHideUnder`) and **Show small months** (`trShowSmall`); Round target to every
+(`trStep`) is PRESET OFF (0) and no longer on Settings, Site Audit included. On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
+the target rounded to whole steps by largest remainder, every month at least one
+step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
+5 reads 35 + 30 + 35). Small months are ALWAYS in the 100; Show small months Off only takes them off
+the screen, and the others keep their own share (98% + a hidden 2% reads 98%).
+
+**A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
+100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多
+就可以代表有两个区域in 1 plot"*). `lpCycleTrPct` in the shared builder: while a
+cycle total is within **trCycleWithin** % (Settings → Pusingan Transplant, default
+5) of the Plot maximum capacity, each month is its share of the CYCLE OWN TOTAL,
+rounded by largest remainder so the months add to exactly 100; further off the
+plot is two areas and the month stays a share of the capacity. The Actual
+transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
+both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
+A month under **trHideUnder** (Transplant: do not show under, now for the
+Actual row as well as the Target) is not shown, and the months left in its
+cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads 74% +
+26%. Its seedlings are still in the sales target months later. **Show the
+months under it** (`trShowSmall`, a switch beside it, Off by default) puts such
+a month back on screen with its own small % while the rest still add to 100.
+**The SALES target adds up to the collection % the same way** (*"jualan 的
+target 一个cycle 加起来也是要90%"*): `lpCycleTrPct` hands back `col`, the cycle
+split of `colPct` by the same weights, so B11 reads 67% + 23% = 90, and the
+month `colMonths` later shows it (`colTarget`). Off the capacity it is the
+month share of the capacity times colPct; a month under the floor is hidden on
+the sales target too, unless the Show switch is on. The seedling figure
+(`colPlan`) and the sales ACTUAL are untouched.
+
+**The collection Actual is read BY BATCH, not a 12-month window** (the office:
+*"要用batch来看"*). B11's 228 + 229 went in May 2025 and were still selling in
+Jul and Aug 2026; the old window (batches transplanted in the last 12 months)
+dropped them, so B11 read 2% for ever. `lpRound` / `saRound` (word for word, the
+Site Audit compares them) group the plot batches into rounds: a batch starts a
+new round when it went in after the round before began selling, or six months or
+more after that round first took seedlings. A month reads the round that sold
+the most in it, cumulative over all its sales so far; another round sold the same
+month is `older`. B11 now reads 256 (May), 1,259 (Jul), 7,712 / 63% (Aug).
+
+**The Actual hover is by batch, off Plots & cycles.** One line a batch of the round
+(sold so far / went in), then the balance: `sales on going` until EVERY batch has
+reached its own 3rd culling date on the card, then `Balance: 171 (culled 7.27%),
+1,919 (sold 81.59%), 262 (transferred 11.14%)`, the culling and rate being the
+card own and the three adding to 100. Transfers are `Cull3_Transfer` rows, filed
+under the -R plot they went TO and laid on the source batch off `From: [B1|` in
+the remark (`xferByMonth`); a transfer, and a sale dated after the batch was 3rd
+culled (the CAL-BNN catch-up DOs of Aug 2026), both count in the CULLED month.
+The Target hover is one line a batch with its quantity under each target.
+
+**Every transplant month is early or late, not only the first of a cycle** (the
+office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
+its transplant months in order (`trMonths`, a small month not shown left out), and
+the n-th is set against the n-th of the cycle before: Jun 25% against Sep 26% is 1
+month early, Aug 75% against Dec 74% is 2. A month with no partner carries no tag.
+The sales lag still tags only the first sale of a cycle.
+
+**Settings is three sections plus the plot list** (the office: *"把pusingan jualan
+和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
+colPct, colMonths), **Pusingan Transplant** (`transplant`: trMonths and the three
+target fields) and Plot maximum capacity, each with its own Edit and Save. The
+**Map** section (Collect soon from N months) came off Settings (*"可以remove了"*):
+`soonMonth` is still read from the saved row, default 8, and nothing sets it.
 
 **PALMS and the cycles were merged into one Plot Map for a day and taken back
 out** (the office: "太乱了 我要之前的版本"). One map with a PALMS / cycle
