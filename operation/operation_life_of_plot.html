@@ -401,6 +401,10 @@
        or unreadable is the built-in values, which are what the page has
        always done. */
     const LP_SET_KEY = 'life_of_plot_settings';
+    /* Full if within is PRESET, not a setting (the office: "这个我想要preset 然后remove这个"):
+       a cycle within 5% of the plot maximum capacity is one full cycle, and a month
+       that close to 100% reads 100%. The Site Audit uses the same 5. */
+    const LP_FULL_WITHIN = 5;
     const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
@@ -411,7 +415,7 @@
             colMonths: int(o.colMonths, D.colMonths, 1, 36), colPct: int(o.colPct, D.colPct, 1, 100), trMonths: int(o.trMonths, D.trMonths, 1, 36),
             // The transplant target as the office reads it: hide under, 100 within, the plot splits.
             trHideUnder: int(o.trHideUnder, D.trHideUnder, 0, 99), trFullWithin: int(o.trFullWithin, D.trFullWithin, 0, 50),
-            trStep: int(o.trStep, D.trStep, 0, 50), trCycleWithin: int(o.trCycleWithin, D.trCycleWithin, 0, 50), trShowSmall: o.trShowSmall === true,
+            trStep: int(o.trStep, D.trStep, 0, 50), trCycleWithin: LP_FULL_WITHIN, trShowSmall: o.trShowSmall === true,
             // Maximum capacity keyed by hand, by plot key; absent is the automatic one.
             maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
             // The day each was keyed: a bigger cycle after it replaces it (lpMaxCapOf).
@@ -916,7 +920,6 @@
             + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + row('ls-trm', 'Transplant target', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
-            + row('ls-trcyc', 'Full if within', num('ls-trcyc', S.trCycleWithin, 0, 50), '%', 'A cycle within this % of the plot maximum capacity is one full cycle and adds up to 100%; further off is two areas in one plot. A month this close to 100% reads 100%.')
             + row('ls-trhide', 'Small month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is a small month.')
             + row('ls-trshow', 'Show small months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: shown, and in the 100%. Off: not shown, and the rest of the cycle adds up to 100%.')
             + row('ls-trstep', 'Round target to every', num('ls-trstep', S.trStep, 0, 50), '% (0 = off)', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%), and a cycle still adds up to 100%. 0 is off.');
@@ -975,8 +978,8 @@
         }
         if (sec === 'transplant') {
             v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trShowSmall = !!(document.getElementById('ls-trshow') || {}).checked;
-            v.trStep = val('ls-trstep'); v.trCycleWithin = val('ls-trcyc');
-            checks = [['trMonths', 1, 36], ['trCycleWithin', 0, 50], ['trHideUnder', 0, 99], ['trStep', 0, 50]];
+            v.trStep = val('ls-trstep');
+            checks = [['trMonths', 1, 36], ['trHideUnder', 0, 99], ['trStep', 0, 50]];
         }
         if (sec === 'map') {
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];

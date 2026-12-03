@@ -13133,8 +13133,9 @@ database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
 
 **ONE "full" figure, and a cycle is ALWAYS 100** (the office: *"进档后保证100%
 … 反正不管怎样就是要等于100"*). Settings → Pusingan Transplant is five rows:
-Transplant target, **Full if within** (`trCycleWithin`, which now also decides
-when a month reads 100%; `trFullWithin` is no longer read), **Small month under**
+Transplant target, ~~Full if within~~ (`trCycleWithin`, which now also decides
+when a month reads 100%; `trFullWithin` is no longer read; it is PRESET at 5,
+`LP_FULL_WITHIN`, and no longer on Settings; the Site Audit forces the same 5), **Small month under**
 (`trHideUnder`), **Show small months** (`trShowSmall`) and **Round target to
 every** (`trStep`). On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
 the target rounded to whole steps by largest remainder, every month at least one

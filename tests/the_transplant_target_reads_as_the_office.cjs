@@ -129,5 +129,14 @@ if (F.grid) {
   ok(sum(off.tgt) === 100 && off.tgt['2026-10'] == null, 'Off: the small month is out, the rest rounded still add to 100', off.tgt);
   ok(t(1000, 10000, { trStep: 5 }, 33, 35).pct === 35, 'a target handed in by the cycle is the one shown', t(1000, 10000, { trStep: 5 }, 33, 35));
 }
+// "这个月算到98% 你就round up 到 100% 但如果下个月是2% 你就把上个月恢复98%".
+{
+  const cy = F.cy || (() => ({ tgt: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const one = cy({ cycles: [{ batches: [b({ '2026-01': 9800 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  ok(one['2026-01'] === 100, '98% alone reads 100%', one);
+  const two = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  ok(two['2026-01'] === 98 && two['2026-02'] === 2, 'a 2% month after it puts it back to 98% + 2%', two);
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
