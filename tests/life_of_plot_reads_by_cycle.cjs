@@ -270,7 +270,7 @@ const DATA = {
       { id: 1, delivery_date: '2026-04-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 1200, batch_1: '229' },
       { id: 3, delivery_date: '2026-05-10', status: 'Completed', remark: '', plot_1: 'B11', qty_1: 600, batch_1: '228 (B11)' },
       { id: 2, delivery_date: '2026-04-12', status: 'Cancelled', remark: '', plot_1: 'B11', qty_1: 9999 } ],
-    // the Pusingan maximum capacity is keyed at 12,000, so the % below divide by it
+    // the Plot maximum capacity is keyed at 12,000, so the % below divide by it
     nops_maint_config: [{ key: 'life_of_plot_settings', txt_value: JSON.stringify({ maxCap: { B11: 12000 } }) }],
     nops_maint_plot_qty: [{ nursery: 'BNN', plot: 'B11', qty: 12000 }] }), re);
   await pr.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
@@ -504,21 +504,22 @@ const DATA = {
     est2: (document.getElementById('ls-est2') || {}).value, soon: (document.getElementById('ls-soon') || {}).value,
     selects: document.querySelectorAll('#lp-set select').length,
     save: document.querySelectorAll('[data-ls-save]').length, edit: document.querySelectorAll('[data-ls-edit]').length, locked: !!(document.getElementById('ls-est2') || {}).disabled }));
-  ok(s9.shown && s9.est2 === '5' && s9.soon === '8' && s9.save === 0 && s9.edit === 4 && s9.locked, 'Settings shows what is saved, LOCKED, with an Edit per section for an admin', s9);
+  ok(s9.shown && s9.est2 === '5' && s9.soon === undefined && s9.save === 0 && s9.edit === 4 && s9.locked, 'Settings shows what is saved, LOCKED, with an Edit per section for an admin, and no Map section', s9);
   const sw9 = await p9.evaluate(() => ({ swatch: document.querySelectorAll('#lp-set .lp-set-sw input[type=color]').length, loose: document.querySelectorAll('#lp-set input[type=color]').length }));
   ok(sw9.swatch === 0 && sw9.loose === 0, 'no stage colours or names to set: the PALMS map paints the colours', sw9);
   ok(s9.selects === 0, 'no PALMS stage dropdowns on Settings', s9.selects);
   await p9.click('[data-ls-edit="cycles"]');
-  await p9.click('[data-ls-edit="plans"]');
-  const ed9 = await p9.evaluate(() => ({ est: document.getElementById('ls-est2').disabled, col: document.getElementById('ls-soon').disabled, saves: document.querySelectorAll('[data-ls-save]').length }));
-  ok(!ed9.est && ed9.col && ed9.saves === 2, 'Edit opens that section only; the others stay locked', ed9);
+  await p9.click('[data-ls-edit="sales"]');
+  await p9.click('[data-ls-edit="transplant"]');
+  const ed9 = await p9.evaluate(() => ({ est: document.getElementById('ls-est2').disabled, col: !!(document.querySelector('[data-mc]') || {}).disabled, saves: document.querySelectorAll('[data-ls-save]').length }));
+  ok(!ed9.est && ed9.col && ed9.saves === 3, 'Edit opens that section only; the others stay locked', ed9);
   await p9.fill('#ls-est3', '12');
   const words9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   ok(words9.some(w => w.startsWith('Collection target based on planting age') && w.endsWith('months after planting'))
      && words9.some(w => w.startsWith('Transplanting target based on planting age') && w.endsWith('months after planting')),
      'the plans read "based on planting age … months after planting"', words9);
-  const soon9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set [data-ls-sec="map"] .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  ok(soon9.length === 1 && /^Ready soon from ?months after transplant$/.test(soon9[0]), 'the Map section is one row: Collect soon from N months after transplant', soon9);
+  // The Map section (Collect soon from N months) came off Settings: "可以remove了".
+  ok(!(await p9.$('[data-ls-sec="map"]')) && !(await p9.$('#ls-soon')), 'there is no Map section on Settings');
   ok(words9.filter(w => /after transplant$/.test(w)).every(w => /months after transplant$/.test(w)), 'every "after transplant" row says months', words9);
   await p9.fill('#ls-trm', '7');   // edited and NOT saved: another section
   await p9.click('[data-ls-save="cycles"]');
@@ -529,7 +530,7 @@ const DATA = {
   const saved = w9.length ? JSON.parse(w9[w9.length - 1].txt_value) : null;
   ok(w9.length === 1 && w9[0].key === 'life_of_plot_settings' && saved && saved.est3 === 12 && saved.trMonths === 11 && saved.stages.soon.label === 'Ready soon', 'a section Save writes ONE row carrying its own change; another section unsaved edit is not written', saved);
   await p9.fill('#ls-colpct', '150');
-  await p9.click('[data-ls-save="plans"]');
+  await p9.click('[data-ls-save="sales"]');
   await p9.waitForTimeout(200);
   const w9b = await p9.evaluate(() => (window.__writes || []).length);
   ok(w9b === 1, 'a figure out of range is refused, nothing written', w9b);

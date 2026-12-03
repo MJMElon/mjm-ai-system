@@ -30,7 +30,7 @@ const DB = {
     { plot_name: 'B4-R', nursery_name: 'BNN' }, { plot_name: 'U1', nursery_name: 'UNN 1' },
   ],
   nops_maint_plot_qty: [ { nursery: 'BNN', plot: 'B1', qty: 2352 }, { nursery: 'BNN', plot: 'B2', qty: 3152 } ],
-  // the Pusingan maximum capacity keyed at the same figures, so the % below divide by them
+  // the Plot maximum capacity keyed at the same figures, so the % below divide by them
   nops_maint_config: [{ key: 'life_of_plot_settings', txt_value: JSON.stringify({ maxCap: { B1: 2352, B2: 3152 } }) }],
   shared_inventory_logs: [
     T('B1', '2025-03-11', 1734, false, '213'), T('B1', '2025-09-20', 612, false, '234'), T('B1', '2025-12-02', 1740, true, '237'),
