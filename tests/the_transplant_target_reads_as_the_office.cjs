@@ -6,6 +6,9 @@ const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'shared/shared_life_of_plot_build.js'), 'utf8');
 const block = src.slice(src.indexOf('// ── BEGIN build'), src.indexOf('// ── END build'));
 let pass = 0, fail = 0;
+// The hover of a month: the cell for that month (act or tgt) of a one-plot grid.
+const cellOf = (g, ym, kind) => (g.split('<div class="lp-rot-cc ' + (kind || 'act')).slice(1)[+ym.slice(5, 7) - 1] || '').split('</div>')[0];
+
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
@@ -36,7 +39,7 @@ if (F.grid) {
   const h = F.grid([row], { year: 2026, todayYM: '2026-12', set: {} });
   ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
   ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
-  ok(/Transplant target 100%:/.test(h), 'the hover names the target as read, 100%', null);
+  ok(/title="Transplant target: 950"/.test(h), 'the transplant target hover is the total alone: "Transplant target: 950"', h.match(/title="Transplant target[^"]*"/g));
 }
 // Maximum capacity (Pusingan only): the most one cycle took, unless keyed; else Work Maintenance.
 {
@@ -173,13 +176,13 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {} });
-    ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', (h.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+    ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {} }) : '';
-  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', (h2.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', cellOf(h2, '2026-08'));
   // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
   // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
   {
@@ -188,12 +191,12 @@ if (F.rot) {
     const m1 = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: bs, cycles: [{ batches: bs }] }] }] };
     const sa = [['2026-07-05', '237', 653], ['2026-07-06', '241', 827], ['2026-08-05', '237', 300]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty }));
     const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
-    const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"', 'g')) || []).find(x => /Balance/.test(x)) || '';
+    const tip = ym => cellOf(g, ym);
     ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
     bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-10': 133 };  // keyed after the culling: still counts in August, the culled month
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
-    const tip2 = (g2.match(/title="B1 · 2026-08&#10;[^"]*"/g) || []).find(x => /Balance/.test(x)) || '';
+    const tip2 = cellOf(g2, '2026-08');
     ok(/Balance: 171 \(culled 7\.27%\), 1,919 \(sold 81\.59%\), 262 \(transferred 11\.14%\)/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
   }
   // The transfer is filed under the -R plot it went to and read off the remark onto B1.
@@ -215,8 +218,8 @@ if (F.rot) {
     const bs = [B('225', '2025-04-10', { '2025-04': 2970 })];
     const m2 = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
     const g = F.grid(F.rot(m2, 'BNN', 2026, [], { B2: 3164 }, '2026-12', { colMonths: 9, colPct: 90 }), { year: 2026, todayYM: '2026-12', set: {} });
-    const t1 = (g.match(/title="B2 · 2026-01&#10;[^"]*"/) || [''])[0];
-    ok(/Sales target \d+%:&#10;Batch 225: 2,673/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673"', t1);
+    const t1 = cellOf(g, '2026-01', 'tgt');
+    ok(/title="Sales target \d+%:&#10;Batch 225: 2,673"/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673", no plot and month line', t1);
   }
 // "可以": a sale keyed after its batch was 3rd culled counts in the culled month
 // (B2 225: CAL-BNN DOs of Aug 2026, culled 11 Feb 2026).
@@ -228,6 +231,17 @@ if (F.rot) {
   const mo = ym => r[0].months.find(x => x.ym === ym) || {};
   ok(mo('2026-02').col === 2578 && mo('2026-02').colCum === 2578, 'the 2,578 keyed in August counts in February, the culled month', [mo('2026-02').col, mo('2026-02').colCum]);
   ok(!mo('2026-08').col, 'August carries none of it', mo('2026-08').col);
+}
+// "transplant另外": the sales line and the transplant line each carry their own hover.
+if (F.rot) {
+  const bs = [{ batch: '226', tDate: '2025-06-10', tByMonth: { '2025-06': 560 } }, { batch: '231', tDate: '2026-04-10', tByMonth: { '2026-04': 6018 } }];
+  const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B5', batches: bs, cycles: [{ batches: [bs[0]] }, { batches: [bs[1]] }] }] }] };
+  const g = F.grid(F.rot(m, 'BNN', 2026, [{ plot: 'B5', day: '2026-04-02', batch: '226', qty: 411 }], { B5: 6788 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
+  const c = cellOf(g, '2026-04');
+  const sT = (c.match(/class="ln s[^"]*" title="([^"]*)"/) || [])[1] || '', tT = (c.match(/class="ln t[^"]*" title="([^"]*)"/) || [])[1] || '';
+  ok(/Batch 226/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
+  ok(/Transplanted 6,018/.test(tT) && !/Batch 226/.test(tT), 'the transplant line hover is the transplant only', tT);
+  ok(!/B5 · 2026-04/.test(c), 'no plot and month line', c);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
