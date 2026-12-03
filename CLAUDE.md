@@ -13085,6 +13085,8 @@ removed 然后在表格右上角 加标注 什么颜色代表什么"*, *"sales�
 Transplant target green text (both in a dashed cell), Sales actual amber fill
 (`.ln.s1`, no light-to-dark shades), Transplanted green fill. `lpRotLegendHtml`
 draws that key top right of the grid on Life of Plot and the Site Audit alike.
+Each figure is a right-aligned box as wide as "100%" (`.ln b`), so the % signs of
+the two lines in one cell sit one above the other (*"我要%and%是对齐的"*).
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the

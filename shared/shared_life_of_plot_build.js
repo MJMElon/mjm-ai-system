@@ -665,7 +665,9 @@
 .lp-rot-legend .sw.tt { border:1px dashed #c9b8a6; color:#2E7D4F; background:#fff; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend .sw.at { background:#2E7D4F; color:#fff; }
-.lp-rot-cc .ln b { font-size:13px; font-weight:800; }
+/* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
+   figure is a right-aligned box as wide as "100%", figures tabular. */
+.lp-rot-cc .ln b { font-size:13px; font-weight:800; display:inline-block; min-width:4.2ch; text-align:right; font-variant-numeric:tabular-nums; }
 .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
 .lp-rot-cc { min-height:48px; }
 .lp-rot-top { margin-top:10px; }
