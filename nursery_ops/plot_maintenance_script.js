@@ -7178,6 +7178,13 @@ function loadLeaflet() {
 
 let _trkMap = null;
 
+/* "8m 40s" as the phone shows it. Seconds in, text out; the same shape the
+   FC Portal's formatDuration gives, so the two screens say the same thing. */
+function trackDur(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  return m ? m + 'm ' + (s % 60) + 's' : s + 's';
+}
 function closeTrack() {
   const box = document.getElementById('trk-modal');
   if (box) box.classList.remove('open');
@@ -7199,9 +7206,17 @@ async function openTrack(id) {
 
   let row = null;
   try {
-    const res = await _supabase.from('nops_maint_field_records')
-      .select('gps_track, gps_distance_m, gps_points, gps_started_at, gps_ended_at')
+    // gps_active_s is the time walked, paused minutes left out. A database that
+    // has not had RUN_ME_gps_active_time.sql run refuses the select over the
+    // column, so that one case is asked again without it.
+    let res = await _supabase.from('nops_maint_field_records')
+      .select('gps_track, gps_distance_m, gps_points, gps_started_at, gps_ended_at, gps_active_s, gps_active_estimated')
       .eq('id', id).single();
+    if (res.error && /gps_active/.test(res.error.message || '')) {
+      res = await _supabase.from('nops_maint_field_records')
+        .select('gps_track, gps_distance_m, gps_points, gps_started_at, gps_ended_at')
+        .eq('id', id).single();
+    }
     if (res.error) throw res.error;
     row = res.data;
   } catch (e) {
@@ -7222,7 +7237,17 @@ async function openTrack(id) {
     ? (row.gps_distance_m >= 1000 ? (row.gps_distance_m / 1000).toFixed(2) + ' km'
                                   : Math.round(row.gps_distance_m) + ' m')
     : '';
-  if (note) note.textContent = [far, row.gps_points ? row.gps_points + ' fixes' : '']
+  /* The time walked. Saved by the phone when the walk stopped, with paused
+     minutes left out. A walk with no figure shows Start to the last fix, which
+     INCLUDES any pause, and says so. */
+  let when = '';
+  if (row.gps_active_s != null) {
+    when = trackDur(row.gps_active_s) + ' walked';
+  } else if (row.gps_started_at && row.gps_ended_at) {
+    const span = (Date.parse(row.gps_ended_at) - Date.parse(row.gps_started_at)) / 1000;
+    if (span > 0) when = trackDur(span) + ' from start to last fix (includes pauses)';
+  }
+  if (note) note.textContent = [far, when, row.gps_points ? row.gps_points + ' fixes' : '']
     .filter(Boolean).join(' · ');
 
   /* Stored as [lng, lat] — the order the phone writes and every other reader
