@@ -13106,7 +13106,11 @@ cycle total is within **trCycleWithin** % (Settings → Pusingan Transplant, def
 rounded by largest remainder so the months add to exactly 100; further off the
 plot is two areas and the month stays a share of the capacity. The Actual
 transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
-both read it. Sales % is untouched.
+both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
+A month under **trHideUnder** (Transplant: do not show under, now for the
+Actual row as well as the Target) is not shown, and the months left in its
+cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads 74% +
+26%. Its seedlings are still in the sales target months later.
 
 **Settings is three sections plus the plot list** (the office: *"把pusingan jualan
 和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
