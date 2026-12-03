@@ -511,16 +511,21 @@ const DATA = {
   await p9.click('[data-ls-edit="cycles"]');
   await p9.click('[data-ls-edit="sales"]');
   await p9.click('[data-ls-edit="transplant"]');
+  if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="sales"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings_s.png') }); }
+  if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="cycles"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings_c.png') }); }
+  if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="transplant"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings.png') }); }
   const ed9 = await p9.evaluate(() => ({ est: document.getElementById('ls-est2').disabled, col: !!(document.querySelector('[data-mc]') || {}).disabled, saves: document.querySelectorAll('[data-ls-save]').length }));
   ok(!ed9.est && ed9.col && ed9.saves === 3, 'Edit opens that section only; the others stay locked', ed9);
   await p9.fill('#ls-est3', '12');
   const words9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  ok(words9.some(w => w.startsWith('Collection target based on planting age') && w.endsWith('months after planting'))
-     && words9.some(w => w.startsWith('Transplanting target based on planting age') && w.endsWith('months after planting')),
-     'the plans read "based on planting age … months after planting"', words9);
+  // One short line each, the sentence in the hover: "这世界上没有那么多字的setting".
+  ok(words9.length && words9.every(w => w.length <= 36) && words9.some(w => w === 'At agemonths after planting'),
+     'every setting row is a short label, a box and a unit', words9);
+  ok(await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].every(r => (r.title || '').length > 10)),
+     'every setting row carries its explanation as a hover');
   // The Map section (Collect soon from N months) came off Settings: "可以remove了".
   ok(!(await p9.$('[data-ls-sec="map"]')) && !(await p9.$('#ls-soon')), 'there is no Map section on Settings');
-  ok(words9.filter(w => /after transplant$/.test(w)).every(w => /months after transplant$/.test(w)), 'every "after transplant" row says months', words9);
+  
   await p9.fill('#ls-trm', '7');   // edited and NOT saved: another section
   await p9.click('[data-ls-save="cycles"]');
   await p9.waitForTimeout(300);
