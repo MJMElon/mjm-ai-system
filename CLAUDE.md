@@ -13136,8 +13136,8 @@ database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
 Transplant target, ~~Full if within~~ (`trCycleWithin`, which now also decides
 when a month reads 100%; `trFullWithin` is no longer read; it is PRESET at 5,
 `LP_FULL_WITHIN`, and no longer on Settings; the Site Audit forces the same 5), **Small month under**
-(`trHideUnder`), **Show small months** (`trShowSmall`) and **Round target to
-every** (`trStep`). On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
+(`trHideUnder`) and **Show small months** (`trShowSmall`); Round target to every
+(`trStep`) is PRESET OFF (0) and no longer on Settings, Site Audit included. On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
 the target rounded to whole steps by largest remainder, every month at least one
 step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
 5 reads 35 + 30 + 35). With Show small months On the small months are IN the 100,
