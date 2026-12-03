@@ -31,7 +31,7 @@ function lift(startToken) {
 let code;
 try {
   code = ['function sealNo(', 'function sealWidth(', 'const SEAL_MIN_WIDTH', 'function sealCode(', 'function sealShow(',
-          'function normRanges(', 'const SEAL_LOG_MAX_BOXES', 'function sealLogHtml('].map(lift).join('\n');
+          'function normRanges(', 'const SEAL_LOG_MAX_BOXES', 'function issuedHas(', 'function sealLogHtml('].map(lift).join('\n');
 } catch (e) { console.log('FAIL  ' + e.message); process.exit(1); }
 const ctx = vm.createContext({
   esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
@@ -74,14 +74,28 @@ console.log('\n── 2. Not scanned yet, numbers matched as numbers, and the od
      'a seal scanned here and never issued here is listed, not dropped');
 }
 
+console.log('\n── 2b. A scan filed under another consent of the SAME ORDER still counts ──');
+{
+  const c = { id: 41, seal_ranges: [{ start: '010001', end: '010003' }] };
+  const sib = [{ id: 42, seal_ranges: [{ start: '010004', end: '010005' }] }];
+  const html = log(c, [
+    { consent_id: 42, barcode: '010002' },   // issued here, filed under the sibling: green
+    { consent_id: 41, barcode: '010004' },   // issued on the sibling: not this consent
+    { consent_id: 41, barcode: '010099' },   // issued on neither: named
+  ], sib);
+  is(boxesOf(html).map((b) => [b[0], b[1], b[3]]),
+     [['010001', false, false], ['010002', true, false], ['010003', false, false], ['010099', false, true]],
+     'green by seal number whatever consent the phone filed it under; a sibling seal is left to the sibling');
+}
+
 console.log('\n── 3. A scan log that could not be read says so ──');
 is(/could not be read/.test(log({ id: 3, seal_ranges: [{ start: '1', end: '2' }] }, null)), true,
    'null scans says the log could not be read, rather than drawing every seal as not scanned');
 
 console.log('\n── 4. The page wiring ──');
-is(/from\('fcportal_scan_records'\)\.select\('\*'\)\.in\('consent_id', ids\)/.test(SRC), true,
-   'View consent reads the scan log with select(*), so a missing column cannot refuse the read');
-is(/\+ sealLogHtml\(c, scansOf\(c\.id\)\)/.test(SRC), true, 'and draws the log under the seals given');
+is(/from\('fcportal_scan_records'\)\.select\('\*'\)\.in\('al_number', als\)/.test(SRC), true,
+   'View consent reads the scan log of the whole ORDER with select(*), so a missing column cannot refuse the read');
+is(/\+ sealLogHtml\(c, scansOf\(c\), siblingsOf\(c\)\)/.test(SRC), true, 'and draws the log under the seals given');
 
 console.log('\n── 5. Gone from the Admin Portal ──');
 const MOB = path.join(__dirname, '..', '..', 'Mobile', 'src', 'pages', 'Consent.jsx');
