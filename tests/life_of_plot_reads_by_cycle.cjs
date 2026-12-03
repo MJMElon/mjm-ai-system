@@ -504,6 +504,7 @@ const DATA = {
   await p9.reload();
   await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
   const mcT = await p9.evaluate(() => [...document.querySelectorAll('#lp-set table.lp-mc')].map(t => ({ sum: [...t.querySelectorAll('[data-mc]')].reduce((a, i) => a + (Number(i.value) || 0), 0), shown: (t.querySelector('[data-mc-total]') || {}).textContent || '' })));
+  ok(await p9.evaluate(() => !document.getElementById('ls-trhide') && !document.getElementById('ls-trshow')), 'Settings carries no Small month under and no Show small months: small months are always shown (the office: "这个我以后会永远show 所以remove她")');
   ok(mcT.length && mcT.every(x => x.shown === x.sum.toLocaleString('en-MY')), 'each nursery maximum capacity column carries its Total (the office: "要有total")', mcT);
   if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="maxcap"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_mc.png') }); }
   if (process.env.SHOT) { const el = await p9.$('#lp-set'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings_all.png') }); }
