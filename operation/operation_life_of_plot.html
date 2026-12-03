@@ -338,7 +338,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=7"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=8"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -897,7 +897,7 @@
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + `<div class="lp-set-row"><label for="ls-trm">Transplanting target based on planting age</label>${num('ls-trm', S.trMonths, 1, 36)}<span>months after planting</span></div>`
             + `<div class="lp-set-row"><label for="ls-trcyc">A cycle adds up to 100% when it is within</label>${num('ls-trcyc', S.trCycleWithin, 0, 50)}<span>% of the plot maximum capacity (further off is two areas in one plot)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trhide">Transplanting target: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% of capacity (0 shows every one)</span></div>`
+            + `<div class="lp-set-row"><label for="ls-trhide">Transplant: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% (target and actual; 0 shows every one)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
         if (sec === 'maxcap') {

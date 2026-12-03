@@ -239,23 +239,31 @@
        Further off, the plot is two areas and the month stays a share of the
        capacity. Answers {ym: pct} and {ym: true} for the months on their own total. */
     function lpCycleTrPct(p, cap, P) {
-        const pct = {}, own = {};
-        if (!(cap > 0)) return { pct, own };
+        /* A month under trHideUnder % of its cycle is nothing ("这个1%等同于没有"):
+           it is not shown, and the months left share the 100 between them. */
+        const pct = {}, own = {}, hid = {};
+        if (!(cap > 0)) return { pct, own, hid };
         const within = P && P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
+        const hide = Number(P && P.trHideUnder) || 0;
         (p.cycles || []).forEach(cy => {
             const amt = {};
             (cy.batches || []).forEach(b => Object.keys(b.tByMonth || {}).forEach(ym => { amt[ym] = (amt[ym] || 0) + (Number(b.tByMonth[ym]) || 0); }));
             const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
             const total = yms.reduce((a, ym) => a + amt[ym], 0);
             if (!(total > 0)) return;
-            if (Math.abs(cap - total) / cap * 100 <= within) {
-                const exact = yms.map(ym => amt[ym] / total * 100), base = exact.map(Math.floor);
+            const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
+            let keep = yms.filter(ym => !(hide > 0 && amt[ym] / den * 100 < hide));
+            if (!keep.length) keep = yms;
+            yms.filter(ym => !keep.includes(ym)).forEach(ym => { hid[ym] = true; pct[ym] = (pct[ym] || 0) + amt[ym] / den * 100; });
+            if (isOwn) {
+                const kt = keep.reduce((a, ym) => a + amt[ym], 0);
+                const exact = keep.map(ym => amt[ym] / kt * 100), base = exact.map(Math.floor);
                 let left = 100 - base.reduce((a, x) => a + x, 0);
                 exact.map((x, i) => ({ i, r: x - base[i] })).sort((a, b) => b.r - a.r || a.i - b.i).forEach(o => { if (left > 0) { base[o.i]++; left--; } });
-                yms.forEach((ym, i) => { pct[ym] = (pct[ym] || 0) + base[i]; own[ym] = true; });
-            } else yms.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); });
+                keep.forEach((ym, i) => { pct[ym] = (pct[ym] || 0) + base[i]; own[ym] = true; });
+            } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); });
         });
-        return { pct, own };
+        return { pct, own, hid };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -314,7 +322,7 @@
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
                     trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? cyPct.pct[ym] : Math.floor(t(ym) / cap * 100)) : null,
-                    trOwn: !!cyPct.own[ym],
+                    trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym],
                     trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P, cyPct.pct[lpShiftYM(ym, -P.trMonths)]),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
@@ -454,12 +462,12 @@
                 const fut = x.future ? ' fut' : '';
                 const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 ? `<span class="ln s">${fig(x.colPlan, pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
-                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}`;
+                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`;
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
                 const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
-                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
+                const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';

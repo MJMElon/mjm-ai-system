@@ -67,6 +67,11 @@ if (F.grid) {
   ok(r.pct['2027-01'] === 50 && !r.own['2027-01'], 'a cycle far off the capacity is two areas: a share of the capacity (50%)', r.pct['2027-01']);
   const r0 = cy(p, 2352, { trCycleWithin: 0 });
   ok(r0.pct['2026-01'] === 73 && !r0.own['2026-01'], 'within 0 means off: shares of the capacity again', r0.pct);
+  // "这个1%等同于没有": B11, 8,972 + 3,168 + 135 = 12,275 against 12,000.
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] === 100, 'a 1% month under the floor is not shown and the rest add to 100', h);
+  ok(h.pct['2026-07'] === 74 && h.pct['2026-09'] === 26, 'B11 reads 74% and 26%', h.pct);
   ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
