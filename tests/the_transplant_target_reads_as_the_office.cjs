@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
-  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null, rot: typeof lpRotation === "function" ? lpRotation : null };')({}, []);
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null, rot: typeof lpRotation === "function" ? lpRotation : null, hist: typeof buildPlotHistory === "function" ? buildPlotHistory : null };')({}, []);
 } catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
@@ -190,7 +190,22 @@ if (F.rot) {
     const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
     const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"', 'g')) || []).find(x => /Balance/.test(x)) || '';
     ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
-    ok(/Balance: 171 \(culled 7\.27%\)/.test(tip('2026-08')), 'August: the card own 171, 7.27%', tip('2026-08'));
+    bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-07': 133 };
+    const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
+    const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
+    const tip2 = (g2.match(/title="B1 · 2026-08&#10;[^"]*"/g) || []).find(x => /Balance/.test(x)) || '';
+    ok(/Balance: 171 \(culled 7\.27%\), 1,919 \(sold 81\.59%\), 262 \(transferred 11\.14%\)/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
+  }
+  // The transfer is filed under the -R plot it went to and read off the remark onto B1.
+  if (F.hist) {
+    const T = (batch, q, day) => ({ plot_name: 'B1', batch_name: batch, transaction_type: 'Transplanted', quantity_change: q, transaction_date: day, remark: 'Date: ' + day });
+    const rows = [T('241', 1033, '2025-12-08'), { plot_name: 'B1-R', batch_name: '241', transaction_type: 'Cull3_Transfer', quantity_change: 133, transaction_date: '2026-07-26', remark: '3rd Culling transfer. From: [B1|main] To: [B1-R] Qty: 133. Date: 2026-07-26.' }];
+    const H = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn buildPlotHistory;')({ BNN: 'BNN' }, ['BNN']);
+    const h = H([{ plot_name: 'B1', nursery_name: 'BNN' }], rows);
+    const b = ((h.groups.find(g => g.key === 'BNN') || {}).plots || []).find(p => p.plot === 'B1');
+    const bt = b && b.batches.find(x => x.batch === '241');
+    ok(bt && bt.xferByMonth && bt.xferByMonth['2026-07'] === 133, 'the 133 to B1-R lands on B1 batch 241, July 2026', bt && bt.xferByMonth);
+    ok(b && b.batches.length === 1, 'a transfer makes no batch of its own', b && b.batches.map(x => x.batch));
   }
 }
 
