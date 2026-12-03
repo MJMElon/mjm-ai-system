@@ -13086,7 +13086,9 @@ Transplant target green text (both in a dashed cell), Actual sales amber fill
 (`.ln.s1`, no light-to-dark shades), Actual transplanted green fill. `lpRotLegendHtml`
 draws that key top right of the grid on Life of Plot and the Site Audit alike.
 Each figure is a right-aligned box as wide as "100%" (`.ln b`), so the % signs of
-the two lines in one cell sit one above the other (*"我要%and%是对齐的"*).
+the two lines in one cell sit one above the other (*"我要%and%是对齐的"*); that
+box is put on only where a cell holds TWO figures (`.two`), and a lone figure is
+centred (*"如果格子里只有单独的号码 就放中间"*). The Target dash is 2px.
 Every second plot sits on a lighter purple BAND (`.lp-rot-band`, #fefbfe) behind
 its two rows, the cells staying white (*"背景就原本紫色 下一行 更浅一点的紫色"*; tinting
 the cells themselves was tried and taken back). For the band every grid item is
