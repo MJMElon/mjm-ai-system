@@ -205,10 +205,10 @@ async function open(browser, port, level, tab) {
     is(await page.$$eval('[data-nv] .text-2xl ~ div', (d) => d.length), 0, 'each block is its title and its qty, nothing under them');
     is(await page.$$eval('#list-note, #rp-note', (d) => d.length), 0, 'and no line beside the search bar');
     const rowsOf = () => page.$$eval('#list-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim())));
-    is(await page.$$eval('#list-table thead th', (t) => t.map((h) => h.textContent.trim())), ['Seal range ▼', 'Qty', 'Customer', 'Consent date', ''],
-      'Seal with Customer reads like Seal used: range, qty, customer, consent date, and a button');
-    is(await rowsOf(), [['010001 – 012000', '2,000', 'Kebun Maju ⚠ 1AL-1240', '05 Oct 2026', 'View consent Key DO'],
-      ['009601 – 010000', '400', 'Ah Seng FarmAL-1234', '03 Oct 2026', 'Key DO']],
+    is(await page.$$eval('#list-table thead th', (t) => t.map((h) => h.textContent.trim())), ['Seal range ▼', 'Qty', 'Scanned', 'Customer', 'Consent date', ''],
+      'Seal with Customer: range, qty, how much is scanned, customer, consent date, and a button');
+    is(await rowsOf(), [['010001 – 012000', '2,000', '100 of 2,000', 'Kebun Maju ⚠ 1AL-1240', '05 Oct 2026', 'View consent Key DO'],
+      ['009601 – 010000', '400', 'Not scanned', 'Ah Seng FarmAL-1234', '03 Oct 2026', 'Key DO']],
       'one flat list NEWEST FIRST across customers, and a run part-scanned still reads as one start and end');
     is((await page.$eval('#list-table', (e) => e.textContent)).includes('009001'), false, 'a used seal is not listed as with the customer');
     await page.click('#nv-sort');
@@ -220,7 +220,21 @@ async function open(browser, port, level, tab) {
     const cm = await page.$eval('#modal-body', (e) => e.textContent.replace(/\s+/g, ' '));
     is(cm.includes('Kebun Maju') && cm.includes('010001 – 012000') && cm.includes('Signature'), true, 'with the seals given and the signature');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_consent.png', fullPage: true });
+    is(await page.$$eval('#modal-body [data-sc-edit], #modal-body [data-sc-return]', (b) => b.length), 2, 'a consent offers Edit seal numbers and Return seals');
+    await page.click('#modal-body [data-sc-return]');
+    is(await page.$eval('#modal-title', (e) => e.textContent), 'Return seals', 'Return seals opens its form');
+    await page.fill('#sc-box [data-k="start"]', '011901');
+    await page.fill('#sc-box [data-k="end"]', '012000');
+    await page.fill('#sc-reason', 'collected less');
+    page.once('dialog', (d) => d.accept());
+    await page.click('#sc-save');
+    await page.waitForFunction(() => window.__RPC.some((c) => c.fn === 'seal_consent_change'), null, { timeout: 3000 }).catch(() => {});
+    const ret = await page.evaluate(() => window.__RPC.filter((c) => c.fn === 'seal_consent_change').map((c) => c.args));
+    is(ret.length && [ret[0].p_kind, ret[0].p_ranges, ret[0].p_reason], ['return', [{ start: '011901', end: '012000' }], 'collected less'],
+      'a return is one call to seal_consent_change with the ranges handed back');
     await page.evaluate(() => closeModal());
+    is(await page.$$eval('#list-table tbody tr', (t) => t.map((r) => r.className)), ['row-some', 'row-none'],
+      'each run with a customer is coloured by how much of it is scanned');
 
     is(await page.evaluate(() => [range('1101', '1200'), range('1101'), range('009297', '009300'), sealCode(1101, 4), range('AB12')]),
       ['001101 – 001200', '001101', '009297 – 009300', '001101', 'AB12'],
@@ -382,6 +396,11 @@ async function open(browser, port, level, tab) {
     await page.click('[data-tab="report"]');
     await page.waitForSelector('#rp-table table', { timeout: 3000 });
     const rp = await page.$$eval('#rp-table tbody tr', (t) => t.map((r) => [r.children[0].textContent.trim(), r.children[2].textContent.trim()]));
+    is(await page.$$eval('#rp-table thead th', (t) => t.map((h) => h.textContent.replace(/[▲▼⏷]/g, '').trim())),
+      ['Seal range', 'Qty', 'Status', 'Order No.', 'Customer', 'DO number', 'DO date', 'Detail'], 'the report has the order number and the customer in columns of their own');
+    is(await page.$eval('#rp-table table', (t) => t.classList.contains('grid')), true, 'and is drawn as a grid');
+    is(await page.$eval('#rp-table tbody tr', (r) => [r.children[3].textContent.trim(), r.children[4].textContent.trim()]), ['AL-1234', 'Ah Seng Farm'],
+      'the order number and the customer each in their own cell');
     is(rp[0], ['009001 – 009600', 'Used · on a DO'], 'the report starts at the first seal');
     is(rp[rp.length - 1][0].endsWith('042500'), true, 'and runs to the latest ordered');
     const seen = new Set(rp.map((r) => r[1]));
