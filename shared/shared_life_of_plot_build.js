@@ -351,12 +351,25 @@
                 cy.batches.forEach(b => Object.entries((SB[k] || {})[lpBatchKey(b.batch)] || {}).forEach(([m, q]) => {
                     if (q > 0 && m >= s0) soldY.add(m.slice(0, 4));
                 }));
-                return { start: s0, first, soldY };
+                // Every month this cycle was transplanted in, in order, leaving out a
+                // small month that is not shown, for pairing with the cycle before.
+                const am = {};
+                cy.batches.forEach(b => Object.entries(b.tByMonth || {}).forEach(([m, q]) => { am[m] = (am[m] || 0) + (Number(q) || 0); }));
+                const trMonths = Object.keys(am).filter(m => am[m] > 0 && !(cyPct.hid[m] && !P.trShowSmall)).sort();
+                return { start: s0, first, soldY, trMonths };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
             cyc.forEach((cy, i) => {
                 if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
-                if (i > 0) trLag[cy.start] = { lag: mDiff(cyc[i - 1].start, cy.start) - P.trMonths, from: cyc[i - 1].start };
+                /* EVERY transplant month is early or late, not only the first (the
+                   office: Aug 75% should read "2 months earlier"). The cycle n-th
+                   transplant is set against the cycle before it n-th one; a month with
+                   no partner in the cycle before carries no tag. */
+                if (i > 0) {
+                    const prev = cyc[i - 1].trMonths.length ? cyc[i - 1].trMonths : [cyc[i - 1].start];
+                    const mine = cy.trMonths.length ? cy.trMonths : [cy.start];
+                    mine.forEach((m, j) => { if (prev[j]) trLag[m] = { lag: mDiff(prev[j], m) - P.trMonths, from: prev[j] }; });
+                }
             });
             const months = [];
             for (let m = 1; m <= 12; m++) {

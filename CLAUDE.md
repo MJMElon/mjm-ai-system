@@ -13166,6 +13166,13 @@ month share of the capacity times colPct; a month under the floor is hidden on
 the sales target too, unless the Show switch is on. The seedling figure
 (`colPlan`) and the sales ACTUAL are untouched.
 
+**Every transplant month is early or late, not only the first of a cycle** (the
+office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
+its transplant months in order (`trMonths`, a small month not shown left out), and
+the n-th is set against the n-th of the cycle before: Jun 25% against Sep 26% is 1
+month early, Aug 75% against Dec 74% is 2. A month with no partner carries no tag.
+The sales lag still tags only the first sale of a cycle.
+
 **Settings is three sections plus the plot list** (the office: *"把pusingan jualan
 和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
 colPct, colMonths), **Pusingan Transplant** (`transplant`: trMonths and the three
