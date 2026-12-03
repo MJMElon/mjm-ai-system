@@ -13118,7 +13118,13 @@ saved empty or at the automatic figure stores nothing and follows it.
 one rule, read by Life of Plot and by the Site Audit (`saCapsOf`): keyed,
 else Auto, else the Work Maintenance capacity (`nops_maint_plot_qty`) for a
 plot with no cycle yet. Work Maintenance, the payroll and the claim still
-read their own live capacity and are untouched. Nothing to run in the
+read their own live capacity and are untouched.
+**A keyed figure is replaced by a bigger cycle AFTER it** (*"如果未来（after my
+last update) max capacity 有超过就继续auto replace"*): `maxCapAt` stores the day
+each figure was keyed, and `lpMaxCapOf` uses any cycle that took seedlings after
+that day and came to more. A bigger cycle from before the day does not replace
+it (keying lower was the office answer to it); a figure saved with no day is
+overtaken by nothing. Nothing to run in the
 database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
 
 **A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于

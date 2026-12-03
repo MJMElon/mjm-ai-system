@@ -51,6 +51,25 @@ if (F.grid) {
   ok(caps.B2 === 8000, 'a figure keyed on Settings wins (8,000)', caps.B2);
   ok(caps.B3 === 5000, 'a plot with no cycle keeps the Work Maintenance capacity', caps.B3);
 }
+// "如果未来（after my last update) max capacity 有超过就继续auto replace": a cycle
+// that took seedlings after the day the figure was keyed and came to more replaces
+// it; a bigger cycle from before that day does not.
+{
+  const mc = F.mc || (() => ({}));
+  const cyc = (tAdj, ...days) => ({ tAdj, batches: days.map(d => ({ tDate: d })) });
+  const model = { groups: [{ key: 'BNN', plots: [
+    { plot: 'B1', cycles: [cyc(13000, '2026-03-01'), cyc(9000, '2026-08-01')] },
+    { plot: 'B2', cycles: [cyc(9000, '2026-03-01'), cyc(12500, '2026-11-20', '2026-12-10')] },
+    { plot: 'B3', cycles: [cyc(9000, '2026-03-01'), cyc(11000, '2026-11-20')] },
+    { plot: 'B4', cycles: [cyc(14000, '2026-12-20')] } ] }] };
+  const keyed = { B1: 12000, B2: 12000, B3: 12000, B4: 12000 };
+  const at = { B1: '2026-10-01', B2: '2026-10-01', B3: '2026-10-01' };
+  const caps = mc(model, 'BNN', keyed, {}, at);
+  ok(caps.B1 === 12000, 'a bigger cycle from BEFORE the keyed day does not replace it (13,000 stays 12,000)', caps.B1);
+  ok(caps.B2 === 12500, 'a cycle AFTER the keyed day that comes to more replaces it (12,500)', caps.B2);
+  ok(caps.B3 === 12000, 'a cycle after it that comes to less does not (11,000 stays 12,000)', caps.B3);
+  ok(caps.B4 === 12000, 'a figure keyed with no day is overtaken by nothing', caps.B4);
+}
 // "同一个cycle里的transplant加起来要等于100": a cycle within trCycleWithin % of the
 // maximum capacity is shares of its own total, rounded to add to 100; further off
 // it is two areas in one plot and stays a share of the capacity.

@@ -338,7 +338,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=9"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=10"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -386,7 +386,7 @@
        or unreadable is the built-in values, which are what the page has
        always done. */
     const LP_SET_KEY = 'life_of_plot_settings';
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -399,6 +399,8 @@
             trStep: int(o.trStep, D.trStep, 0, 50), trCycleWithin: int(o.trCycleWithin, D.trCycleWithin, 0, 50), trShowSmall: o.trShowSmall === true,
             // Maximum capacity keyed by hand, by plot key; absent is the automatic one.
             maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
+            // The day each was keyed: a bigger cycle after it replaces it (lpMaxCapOf).
+            maxCapAt: Object.fromEntries(Object.entries(o.maxCapAt || {}).filter(([k, d]) => k && /^\d{4}-\d{2}-\d{2}$/.test(String(d)))),
             stages: Object.assign({}, o.stages || {}),
         };
         LP_EST_C2 = LP_SET.est2; LP_EST_C3 = LP_SET.est3; LP_SOON_MONTHS = LP_SET.soonMonth - 1;
@@ -912,7 +914,7 @@
                 + (gs.length ? `<div class="lp-mc-grid">` + gs.map(g => `<div class="lp-mc-g"><div class="lp-mc-n">${esc(NURSERY_LABEL[g.key] || g.key)}</div>`
                     + `<table class="lp-mc"><thead><tr><th>Plot</th><th class="r">Maximum capacity</th></tr></thead><tbody>`
                     + g.plots.map(p => {
-                        const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), man = (S.maxCap || {})[k], v = man || auto || '';
+                        const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), v = lpMaxCapOf(p, Number((S.maxCap || {})[k]) || 0, (S.maxCapAt || {})[k]) || '';
                         return `<tr><td class="p">${esc(p.plot)}</td><td class="r"><input type="number" min="1" step="1" data-mc="${esc(k)}" data-auto="${auto || ''}" value="${v}"${dis}></td></tr>`;
                     }).join('') + `</tbody></table></div>`).join('') + `</div>`
                   : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
@@ -963,18 +965,19 @@
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];
         }
         if (sec === 'maxcap') {
-            const mc = Object.assign({}, v.maxCap || {});
+            const mc = Object.assign({}, v.maxCap || {}), at = Object.assign({}, v.maxCapAt || {});
+            const now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
             let bad = false;
             document.querySelectorAll('#lp-set [data-mc]').forEach(inp => {
                 const k = inp.dataset.mc, t = String(inp.value || '').trim();
-                if (!t) { delete mc[k]; return; }
+                if (!t) { delete mc[k]; delete at[k]; return; }
                 const n = Number(t);
                 if (!Number.isInteger(n) || n < 1) bad = true;
-                else if (String(n) === String(inp.dataset.auto || '')) delete mc[k];   // the automatic figure: follow it
-                else mc[k] = n;
+                else if (String(n) === String(inp.dataset.auto || '')) { delete mc[k]; delete at[k]; }   // the automatic figure: follow it
+                else if (String(n) !== String(inp.defaultValue)) { mc[k] = n; at[k] = today; }    // keyed now: dated now
             });
             if (bad) { say('Whole numbers above 0 only; empty is the automatic figure.'); return; }
-            v.maxCap = mc;
+            v.maxCap = mc; v.maxCapAt = at;
         }
         if (checks.some(([k, lo, hi]) => !ok(v[k], lo, hi))) { say('Whole numbers only, in range.'); return; }
         if (btn) btn.disabled = true;
@@ -1210,7 +1213,7 @@
         years.sort();
         if (!ROT_YEAR || !years.includes(ROT_YEAR)) ROT_YEAR = nowY;
         document.getElementById('lp-rot-year').innerHTML = years.slice().reverse().map(y => chip('ryear', y, y, y === ROT_YEAR)).join('');
-        const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}), todayYM, LP_SET);
+        const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}, LP_SET.maxCapAt), todayYM, LP_SET);
         const lab = NURSERY_LABEL[NUR] || NUR;
         document.getElementById('lp-rot-t').textContent = `Pusingan Jualan & Transplant — ${lab}, ${ROT_YEAR}`;
         document.getElementById('lp-rotp-sub').textContent = `${lab} · ${ROT_YEAR}`;
@@ -1223,7 +1226,7 @@
            to that year January. */
         const all = rows.map(r => Object.assign({}, r, { months: [] }));
         years.forEach(y => {
-            const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}), todayYM, LP_SET);
+            const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}, LP_SET.maxCapAt), todayYM, LP_SET);
             ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
         });
         const h = lpRotationGridHtml(all, { year: ROT_YEAR, todayYM, set: LP_SET });
