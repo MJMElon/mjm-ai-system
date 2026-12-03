@@ -702,16 +702,18 @@
 .lp-rot-mh { text-align:center; font-size:11px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.06em; padding:4px 0; }
 .lp-rot-mh.now { color:#a83020; }
 .lp-rot-plot { align-self:center; }
-.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; }
+.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; padding-left:10px; }
 .lp-rot-mh small { display:block; font-size:10px; color:#a83020; letter-spacing:.04em; }
 .lp-rot-grid.scroll { min-width:0; width:max-content; }
 .lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
 .lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
-.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f3e8f5); border-radius:12px; margin:5px -4px -5px -4px; pointer-events:none; }
+/* The band starts at the grid edge and the plot name sits inside it (the office:
+   "一半一半" was the name hanging on the band edge). */
+.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f8f2f9); border-radius:12px; margin:5px -4px -5px 0; pointer-events:none; }
 .lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
-.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f3e8f5); }
-.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f3e8f5), 5px 0 0 var(--lp-rot-band, #f3e8f5); }
+.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f8f2f9); }
+.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f8f2f9), 5px 0 0 var(--lp-rot-band, #f8f2f9); }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     /* What each colour means, top right of the grid (the office: "在表格右上角
        加标注 什么颜色代表什么"), drawn the same on both pages. */
