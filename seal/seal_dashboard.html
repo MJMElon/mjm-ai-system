@@ -130,6 +130,22 @@
   .sl-box.sl-typed { color:#dc2626; }
   .sl-key { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; font-size:11px; font-weight:700; color:#94a3b8; }
   .sl-key .sl-box { font-size:10px; padding:2px 6px; }
+  /* The Report as a grid: a line round every cell, the heading shaded. */
+  table.t.grid { border:1.5px solid #e2e8f0; }
+  table.t.grid th, table.t.grid td { border:1px solid #e2e8f0; padding:8px 10px; vertical-align:middle; }
+  table.t.grid th { background:#f8fafc; color:#64748b; }
+  table.t.grid tbody tr:nth-child(even) td { background:#fcfdfd; }
+  table.t.grid tbody tr:hover td { background:#f0fdfa; }
+  /* Seal with Customer: each run coloured by how much of it is scanned. */
+  .scan-pill { display:inline-block; padding:3px 9px; border-radius:99px; font-size:10px; font-weight:900; white-space:nowrap; }
+  .scan-none { background:#fef3c7; color:#92400e; }
+  .scan-some { background:#dbeafe; color:#1e40af; }
+  .scan-all  { background:#dcfce7; color:#166534; }
+  .scan-bar { height:5px; border-radius:99px; background:#fde68a; margin-top:5px; overflow:hidden; min-width:90px; }
+  .scan-bar > i { display:block; height:100%; background:#22c55e; }
+  tr.row-none td:first-child { box-shadow:inset 4px 0 0 #f59e0b; }
+  tr.row-some td:first-child { box-shadow:inset 4px 0 0 #3b82f6; }
+  tr.row-all  td:first-child { box-shadow:inset 4px 0 0 #22c55e; }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -1180,6 +1196,7 @@ async function loadDoDates(list) {
 // anyStatus joins pending and scanned too: on Seal with Customer both are a
 // consent signed and not yet collected, and one customer's run of numbers
 // broken only by which were scanned already reads as one range.
+const scannedOf = (r) => r.scanned != null ? Number(r.scanned) : (r.seg_status === 'scanned' ? Number(r.qty) : 0);
 function mergeRuns(list, anyStatus) {
   const out = [];
   list.slice().sort((a, b) => Number(a.start_no) - Number(b.start_no)).forEach((r) => {
@@ -1188,10 +1205,12 @@ function mergeRuns(list, anyStatus) {
         && (last.do_number || '') === (r.do_number || '') && Number(last.end_no) + 1 === Number(r.start_no)) {
       last.end_no = r.end_no; last.end_code = r.end_code;
       last.qty = Number(last.qty) + Number(r.qty);
+      last.scanned = (last.scanned || 0) + scannedOf(r);
       last.open_problems = Math.max(Number(last.open_problems) || 0, Number(r.open_problems) || 0);
       (r.consent_ids || [r.consent_id]).forEach((c) => { if (c && !last.consent_ids.includes(String(c))) last.consent_ids.push(String(c)); });
       if (r.consent_at && (!last.consent_at || r.consent_at > last.consent_at)) last.consent_at = r.consent_at;
-    } else out.push({ ...r, consent_ids: (r.consent_ids || [r.consent_id]).filter(Boolean).map(String) });
+    } else out.push({ ...r, scanned: scannedOf(r),
+                      consent_ids: (r.consent_ids || [r.consent_id]).filter(Boolean).map(String) });
   });
   return out;
 }
@@ -1236,6 +1255,16 @@ const custCell = (r) => '<td><div class="text-slate-800">' + esc(r.customer_name
   + (Number(r.open_problems) > 0 ? ' <a href="#" class="badge bg-red-100 text-red-700" onclick="switchTab(\'nelos\');return false;">⚠ ' + r.open_problems + '</a>' : '')
   + '</div><div class="mono text-[10px] text-slate-400">' + esc(r.al_number || '') + '</div></td>';
 
+// How much of a run with a customer the FC Portal has scanned: none (amber),
+// some (blue), all (green). A scan reaches the database the moment it is
+// taken when the phone has a line, so this moves while the lorry is loaded.
+const scanState = (r) => !r.scanned ? 'none' : r.scanned >= Number(r.qty) ? 'all' : 'some';
+function scanCell(r) {
+  const st = scanState(r), pct = Number(r.qty) ? Math.round(100 * r.scanned / Number(r.qty)) : 0;
+  const label = st === 'none' ? 'Not scanned' : st === 'all' ? 'All scanned' : fmt(r.scanned) + ' of ' + fmt(r.qty);
+  return '<td><span class="scan-pill scan-' + st + '">' + label + '</span><div class="scan-bar"><i style="width:' + pct + '%"></i></div></td>';
+}
+
 // The list of whichever block is pressed.
 function renderList() {
   const view = NURSERY_VIEW[nurseryView];
@@ -1265,8 +1294,8 @@ function renderList() {
       + '</tbody></table>';
     return;
   }
-  box.innerHTML = head('<th>Customer</th><th>Consent date</th><th></th>')
-    + list.map((r) => '<tr>' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + custCell(r)
+  box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>Consent date</th><th></th>')
+    + list.map((r) => '<tr class="row-' + scanState(r) + '">' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + scanCell(r) + custCell(r)
       + '<td>' + fmtDate(r.consent_at) + '</td>'
       + '<td class="text-right whitespace-nowrap">' + (r.consent_ids.length
         ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button> ' : '')
@@ -1338,10 +1367,13 @@ async function openConsent(ids) {
   openModal('Signed consent', '<div class="text-sm font-bold text-slate-400">Loading…</div>');
   // select('*') on the scan log too, so a database without keyed_by_hand
   // answers rather than refusing the read over a column it has not got.
-  const [cres, sres] = await Promise.all([
+  const [cres, sres, hres] = await Promise.all([
     _supabase.from('mobile_consent_records').select('*').in('id', ids),
     _supabase.from('fcportal_scan_records').select('*').in('consent_id', ids).then((r) => r, (e) => ({ error: e })),
+    _supabase.from('seal_consent_changes').select('*').in('consent_id', ids).order('created_at', { ascending: false }).then((r) => r, (e) => ({ error: e })),
   ]);
+  consentIdsOpen = ids;
+  const changesOf = (id) => (hres && !hres.error) ? (hres.data || []).filter((h) => String(h.consent_id) === String(id)) : [];
   const { data, error } = cres;
   const scansOf = (id) => (sres && !sres.error) ? (sres.data || []).filter((s) => String(s.consent_id) === String(id)) : null;
   const body = document.getElementById('modal-body');
@@ -1361,8 +1393,93 @@ async function openConsent(ids) {
     + '</div>'
     + (Array.isArray(c.seal_ranges) && c.seal_ranges.length ? '<div class="mb-4"><div class="lbl">Seals given</div><div class="font-black mono text-slate-800">' + rangesHtml(c.seal_ranges, ', ') + '</div></div>' : '')
     + sealLogHtml(c, scansOf(c.id))
+    + (maySettleSeal() && Array.isArray(c.seal_ranges) && c.seal_ranges.length
+      ? '<div class="flex flex-wrap gap-2 mb-4"><button class="btn btn-soft btn-sm" data-sc-edit="' + esc(c.id) + '">✎ Edit seal numbers</button>'
+        + '<button class="btn btn-soft btn-sm" data-sc-return="' + esc(c.id) + '">↩ Return seals</button></div>' : '')
+    + changesHtml(changesOf(c.id))
     + '<div class="flex flex-wrap gap-4">' + img(c.signature_data, 'Signature') + img(c.photo_url, 'Photo') + img(c.seal_photo_url, 'Seal photo') + '</div>'
     + '</div>').join('<hr class="my-4 border-slate-100">');
+  consentsOpen = list;
+  body.querySelectorAll('[data-sc-edit]').forEach((b) => b.addEventListener('click', () => openSealChange(b.dataset.scEdit, 'edit')));
+  body.querySelectorAll('[data-sc-return]').forEach((b) => b.addEventListener('click', () => openSealChange(b.dataset.scReturn, 'return')));
+}
+
+// Every return and correction on a consent, newest first.
+function changesHtml(list) {
+  if (!list.length) return '';
+  return '<div class="mb-4"><div class="lbl">Seal changes</div><table class="t grid"><thead><tr><th>When</th><th>What</th><th>Seals</th><th class="text-right">Seedlings</th><th>By</th><th>Reason</th></tr></thead><tbody>'
+    + list.map((h) => '<tr><td>' + fmtDate(h.created_at) + '</td>'
+      + '<td>' + (h.kind === 'return' ? '<span class="badge s-pending">Returned ' + fmt(h.qty) + '</span>' : '<span class="badge s-scanned">Corrected</span>') + '</td>'
+      + '<td class="mono">' + (h.kind === 'return' ? rangesHtml(h.ranges, ', ') : rangesHtml(h.before_ranges, ', ') + ' → ' + rangesHtml(h.after_ranges, ', ')) + '</td>'
+      + '<td class="text-right mono">' + (h.qty_before === h.qty_after ? fmt(h.qty_after) : fmt(h.qty_before) + ' → ' + fmt(h.qty_after)) + '</td>'
+      + '<td>' + esc(h.by_name || '—') + '</td><td>' + esc(h.reason || '') + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+
+/* RETURN and EDIT, both through seal_consent_change(), which does every
+   check: a seal scanned or on a DO cannot be returned or moved, a seal on
+   another consent cannot be taken, a correction must still equal the consent
+   qty, and a return takes the consent qty down by what came back. Returned
+   seals are free again in the MJM Nursery cabinet. */
+let consentIdsOpen = [];
+let consentsOpen = [];
+let sealChangeBox = null;
+function openSealChange(id, kind) {
+  const c = consentsOpen.find((x) => String(x.id) === String(id));
+  if (!c) return;
+  const back = () => openConsent(consentIdsOpen);
+  openModal(kind === 'return' ? 'Return seals' : 'Edit seal numbers',
+    '<div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">'
+    + '<div><div class="lbl">Customer</div><div class="font-black text-slate-800">' + esc(c.customer_name || '—') + '</div></div>'
+    + '<div><div class="lbl">AL</div><div class="font-black mono text-slate-800">' + esc(c.al_number || '—') + '</div></div>'
+    + '<div><div class="lbl">Consent qty</div><div class="font-black mono text-slate-800">' + fmt(c.consent_qty) + '</div></div></div>'
+    + '<div class="mb-3"><div class="lbl">Seals issued now</div><div class="font-black mono text-slate-800">' + rangesHtml(c.seal_ranges, ', ') + '</div></div>'
+    + '<div class="text-[12px] font-bold text-slate-500 mb-3">' + (kind === 'return'
+      ? 'Key the seals the customer handed back. They come off this consent, the consent qty drops by the same number, and they go back to the MJM Nursery cabinet to be issued again.'
+      : 'Key the correct seal numbers for this whole consent. The total must equal the consent qty. A seal already scanned or on a DO must stay.') + '</div>'
+    + '<div id="sc-box"></div>'
+    + '<div id="sc-sum" class="text-[12px] font-black mt-2"></div>'
+    + '<div class="mt-3"><label class="lbl">Reason</label><textarea id="sc-reason" class="inp" rows="2" style="resize:vertical" placeholder="' + (kind === 'return' ? 'e.g. customer collected less' : 'e.g. last seal keyed wrong') + '"></textarea></div>'
+    + '<div id="sc-msg" class="text-[12px] font-bold mt-3"></div>'
+    + '<div class="flex justify-end gap-2 mt-4"><button class="btn btn-soft" id="sc-cancel">Cancel</button><button class="btn btn-main" id="sc-save">' + (kind === 'return' ? 'Return' : 'Save') + '</button></div>', back);
+  const sum = () => {
+    const el = document.getElementById('sc-sum');
+    if (!el) return;
+    const n = rangesQty(sealChangeBox.ranges());
+    if (kind === 'return') el.innerHTML = n ? 'Consent qty after the return: <span class="mono">' + fmt(Math.max(0, (c.consent_qty || 0) - n)) + '</span>' : '';
+    else el.innerHTML = n === (c.consent_qty || 0) ? '<span class="text-emerald-700">Matches the consent qty.</span>'
+      : '<span class="text-red-600">Seals ' + fmt(n) + ' must equal the consent qty ' + fmt(c.consent_qty) + '.</span>';
+  };
+  sealChangeBox = RangeBox(document.getElementById('sc-box'), { onChange: sum });
+  if (kind === 'edit') sealChangeBox.set(normRanges(c.seal_ranges).map((r) => ({ start: sealCode(r.s, 6), end: sealCode(r.e, 6) })));
+  document.getElementById('sc-box').addEventListener('input', sum);
+  sum();
+  document.getElementById('sc-cancel').addEventListener('click', back);
+  document.getElementById('sc-save').addEventListener('click', (e) => saveSealChange(e, c, kind));
+}
+async function saveSealChange(e, c, kind) {
+  const msg = document.getElementById('sc-msg');
+  if (!maySettleSeal()) { msg.innerHTML = '<span class="text-red-600">Not allowed — ask an admin to grant it on Module Assess Control.</span>'; return; }
+  if (sealChangeBox.incomplete()) { msg.innerHTML = '<span class="text-red-600">Finish or remove the half-keyed row.</span>'; return; }
+  if (sealChangeBox.notSix()) { msg.innerHTML = '<span class="text-red-600">' + SEAL_SIX_MSG + '</span>'; return; }
+  const ranges = sealChangeBox.ranges();
+  const n = rangesQty(ranges);
+  if (!n) { msg.innerHTML = '<span class="text-red-600">Key at least one seal.</span>'; return; }
+  if (kind === 'edit' && n !== (c.consent_qty || 0)) { msg.innerHTML = '<span class="text-red-600">Seals ' + fmt(n) + ' must equal the consent qty ' + fmt(c.consent_qty) + '.</span>'; return; }
+  const reason = document.getElementById('sc-reason').value.trim();
+  if (!confirm(kind === 'return'
+    ? 'Return ' + fmt(n) + ' seals from ' + (c.customer_name || c.al_number) + '? The consent qty becomes ' + fmt(Math.max(0, (c.consent_qty || 0) - n)) + '.'
+    : 'Save the corrected seal numbers for ' + (c.customer_name || c.al_number) + '?')) return;
+  e.target.disabled = true;
+  try {
+    const { error } = await _supabase.rpc('seal_consent_change', { p_id: c.id, p_kind: kind, p_ranges: ranges, p_reason: reason || null });
+    if (error) { msg.innerHTML = '<span class="text-red-600">' + esc(missingSetup(error) ? 'Run shared/RUN_ME_seal_return_and_edit.sql first.' : error.message) + '</span>'; return; }
+    toast(kind === 'return' ? fmt(n) + ' seals returned.' : 'Seal numbers corrected.');
+    allRows = [];
+    loadList();
+    if (loaded.report) loadReport();
+    openConsent(consentIdsOpen);
+  } finally { e.target.disabled = false; }
 }
 
 // ══════════════════════ REPORT ═══════════════════════════════════════════
@@ -1403,7 +1520,7 @@ async function loadReport() {
   const layers = [];
   ['collected', 'scanned', 'pending', 'in_stock'].forEach((k) => segs.filter((r) => r.seg_status === k).forEach((r) => layers.push({
     status: k, start: r.start_code, end: r.end_code,
-    who: r.customer_name ? r.customer_name + (r.al_number ? ' · ' + r.al_number : '') : '',
+    who: r.customer_name || '', al: r.al_number || '',
     doNo: r.do_number || '', doDate: r.do_number ? doDates[r.do_number] : null,
     at: k === 'in_stock' ? 'Received ' + fmtDate(r.consent_at) : '',
   })));
@@ -1428,9 +1545,9 @@ async function loadReport() {
   const full = [];
   out.forEach((r) => {
     const last = full[full.length - 1];
-    if (last && r.s > last.e + 1) full.push({ status: 'none', s: last.e + 1, e: r.s - 1, w: Math.max(last.w, r.w), who: '', doNo: '', doDate: null, at: '' });
+    if (last && r.s > last.e + 1) full.push({ status: 'none', s: last.e + 1, e: r.s - 1, w: Math.max(last.w, r.w), who: '', al: '', doNo: '', doDate: null, at: '' });
     const prev = full[full.length - 1];
-    if (prev && prev.status === r.status && prev.who === r.who && prev.doNo === r.doNo && prev.at === r.at && prev.e + 1 === r.s) prev.e = r.e;
+    if (prev && prev.status === r.status && prev.who === r.who && (prev.al || '') === (r.al || '') && prev.doNo === r.doNo && prev.at === r.at && prev.e + 1 === r.s) prev.e = r.e;
     else full.push({ ...r });
   });
   full.forEach((r) => { r.start = sealCode(r.s, r.w); r.end = sealCode(r.e, r.w); r.qty = r.e - r.s + 1; });
@@ -1467,16 +1584,17 @@ function renderReport() {
   const isNum = q && /^[0-9 ]+$/.test(q);
   const ql = q.toLowerCase();
   const list = cut.filter((r) => (!reportFilter.size || reportFilter.has(r.status))
-    && (!q || (isNum ? n >= r.s && n <= r.e : (r.who + ' ' + r.doNo).toLowerCase().includes(ql))));
+    && (!q || (isNum ? n >= r.s && n <= r.e : (r.who + ' ' + (r.al || '') + ' ' + r.doNo).toLowerCase().includes(ql))));
   if (reportSort === 'desc') list.reverse();
   const box = document.getElementById('rp-table');
   if (!list.length) { box.innerHTML = '<div class="py-6 text-center text-slate-400">' + (reportRows.length ? 'Nothing matches.' : 'No seals in the system yet.') + '</div>'; return; }
-  box.innerHTML = '<table class="t"><thead><tr><th><button type="button" id="rp-sort" onclick="toggleReportSort()" class="uppercase tracking-[.12em] font-black" style="color:inherit" title="Sort by seal number">Seal range '
+  box.innerHTML = '<table class="t grid"><thead><tr><th><button type="button" id="rp-sort" onclick="toggleReportSort()" class="uppercase tracking-[.12em] font-black" style="color:inherit" title="Sort by seal number">Seal range '
     + (reportSort === 'asc' ? '▲' : '▼') + '</button></th><th class="text-right">Qty</th><th><button type="button" id="rp-status-btn" class="rp-filter-btn' + (reportFilter.size ? ' on' : '') + '" onclick="toggleStatusFilter(event)" title="Filter by status">Status'
-    + (reportFilter.size ? ' · ' + reportFilter.size : '') + ' <span aria-hidden="true">⏷</span></button></th><th>Customer</th><th>DO number</th><th>DO date</th><th>Detail</th></tr></thead><tbody>'
+    + (reportFilter.size ? ' · ' + reportFilter.size : '') + ' <span aria-hidden="true">⏷</span></button></th><th>Order No.</th><th>Customer</th><th>DO number</th><th>DO date</th><th>Detail</th></tr></thead><tbody>'
     + list.map((r) => '<tr><td class="mono font-black ' + (r.status === 'none' ? 'text-slate-400' : 'text-slate-800') + '">' + range(r.start, r.end) + '</td>'
       + '<td class="text-right mono">' + fmt(r.qty) + '</td>'
       + '<td><span class="badge ' + REPORT_STATUS[r.status].cls + '">' + REPORT_STATUS[r.status].label + '</span></td>'
+      + '<td class="mono">' + esc(r.al || '—') + '</td>'
       + '<td>' + esc(r.who || '—') + '</td>'
       + '<td class="mono">' + esc(r.doNo || '—') + '</td>'
       + '<td>' + (r.doNo ? fmtDate(r.doDate) : '—') + '</td>'
