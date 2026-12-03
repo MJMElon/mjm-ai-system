@@ -261,7 +261,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=34"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=35"></script>
 </head>
 <body>
 
@@ -368,7 +368,7 @@
       <div class="card">
         <div class="card-head">
           <div><h2 class="card-title" id="sa-h-title">Seedling Height</h2>
-            <div class="card-sub">Average of each plot's readings on its last Seedling Height audit of the month.</div></div>
+            <div class="card-sub">Average of each plot's readings on its last Seedling Height audit of the following month.</div></div>
           <div class="legend"><span><i style="background:var(--green)"></i>Average height</span><span><i class="ln red"></i>Suitable height 1.5 m</span></div>
         </div>
         <div class="chart" id="sa-hchart"></div>
@@ -1432,8 +1432,22 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const lr = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, P) : [];
       lpRotEnsureCss();
       { const lg = $('sa-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
-      $('sa-rot-all').innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
+      /* EVERY YEAR in one strip, scrolled left and right as on Life of Plot
+         (the office: "site audit 那边也要可以scroll左边右边"); it opens on the
+         year picked, January at the left edge. */
+      const years = [...$('sa-year').options].map(o => o.value).sort();
+      const all = lr.map(r => Object.assign({}, r, { months: [] }));
+      years.forEach(y => {
+        const ry = y === year ? lr : lpRotation(SA.model, nursery, y, SA.sales, caps, todayYM, P);
+        ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
+      });
+      const grid = $('sa-rot-all');
+      SA.nM = all.length ? all[0].months.length : 0;
+      grid.classList.toggle('scroll', !!lr.length);
+      saRotSize();
+      grid.innerHTML = lr.length ? lpRotationGridHtml(all, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
         : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
+      saRotScrollTo(year);
     }
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
 
@@ -1444,7 +1458,9 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
        12 月"). December reads the next January. */
     const hm = saShift(year + '-' + $('sa-hmonth').value, 1), H = buildHeights(SA.heights, nursery, hm.slice(0, 4));
     const hg = rows.map(r => ({ key: r.plot, v: (H[r.key] || {})[hm] }));
-    $('sa-h-title').textContent = `Seedling Height — ${nurLabel}, ${MONTHS[+hm.slice(5) - 1]} ${hm.slice(0, 4)}`;
+    // The title names the month PICKED, the figures are the month after (the office:
+    // "我选了11月这里就要11月 但是seedling height拿12月的资料").
+    $('sa-h-title').textContent = `Seedling Height — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
     if (!hg.some(g => g.v != null)) $('sa-hchart').innerHTML = '<div class="empty">No Seedling Height audit in this month.</div>';
     else drawChart($('sa-hchart'), hg, {
       by: 'batch', aria: 'Average seedling height by plot', xTitle: 'Plot', yTitle: 'Height (m)',
@@ -1465,6 +1481,49 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       }
     }
     /* No table under the chart: the office, "底下那两行不用了 看上面data也一样". */
+  }
+  /* The strip: twelve month columns fill the width past the plot columns, the
+     wheel moves one whole month, a drag of the bar comes to rest on a month.
+     The same rules as Life of Plot own strip. */
+  const SA_ROT_FIXED = 64 + 5 + 56 + 5, SA_ROT_GAP = 5;
+  SA.colW = 88;
+  function saRotSize() {
+    const wrap = document.querySelector('#dash-audit .sa-grid-wrap'), grid = $('sa-rot-all');
+    if (!wrap || !grid || !SA.nM) { if (grid) grid.style.gridTemplateColumns = ''; return; }
+    const w = wrap.clientWidth;
+    if (w > 0) SA.colW = Math.max(66, Math.floor((w - SA_ROT_FIXED - 11 * SA_ROT_GAP) / 12));
+    grid.style.gridTemplateColumns = `64px 56px repeat(${SA.nM}, ${SA.colW}px)`;
+  }
+  function saRotScrollTo(y) {
+    const wrap = document.querySelector('#dash-audit .sa-grid-wrap');
+    const yms = [...document.querySelectorAll('#sa-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym), i = yms.indexOf(y + '-01');
+    if (wrap && i >= 0) wrap.scrollLeft = i * (SA.colW + SA_ROT_GAP);
+  }
+  {
+    const wrap = document.querySelector('#dash-audit .sa-grid-wrap');
+    if (wrap) {
+      let acc = 0, settle = 0;
+      const cw = () => SA.colW + SA_ROT_GAP;
+      wrap.addEventListener('wheel', e => {
+        if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        const c = cw(), last = Math.max(0, (SA.nM || 0) - 12);
+        if (!last) return;
+        const k = Math.round(wrap.scrollLeft / c);
+        if ((e.deltaY > 0 && k >= last) || (e.deltaY < 0 && k <= 0)) { acc = 0; return; }
+        e.preventDefault();
+        acc += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+        const step = Math.trunc(acc / 40);
+        if (!step) return;
+        acc -= step * 40;
+        wrap.scrollLeft = Math.max(0, Math.min(last, k + Math.sign(step))) * c;
+      }, { passive: false });
+      wrap.addEventListener('scroll', () => {
+        clearTimeout(settle);
+        settle = setTimeout(() => { const c = cw(), k = Math.round(wrap.scrollLeft / c); if (Math.abs(wrap.scrollLeft - k * c) > 1) wrap.scrollLeft = k * c; }, 180);
+      });
+      window.addEventListener('resize', () => { if (!SA.loaded) return; lpRotSizeKeep(); });
+      function lpRotSizeKeep() { const y = $('sa-year').value; saRotSize(); saRotScrollTo(y); }
+    }
   }
   function saFillCard() {
     const now = new Date(), y = String(now.getFullYear()), todayYM = y + '-' + String(now.getMonth() + 1).padStart(2, '0');
