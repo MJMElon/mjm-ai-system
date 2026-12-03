@@ -261,7 +261,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=31"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=32"></script>
 </head>
 <body>
 
@@ -1417,7 +1417,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const plots = saPlotsOf(SA.plots, nursery), caps = saCapsOf(nursery);
     const rows = buildRotation({ plots, capacity: caps, transplants: SA.transplants, sales: SA.sales, year, todayYM, plan: SA.plan });
     const nurLabel = $('sa-nursery').selectedOptions[0].textContent;
-    $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${year}`;
+    // The month in the title, as on Seedling Height (the office: "这边要像heigh of seedling一样有月份").
+    $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
     // No tiles above the grid (the office: "site audit这里那四个tile不需要").
 
     /* The grid is Life of Plot own: lpRotation over its model, drawn by

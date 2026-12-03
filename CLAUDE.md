@@ -13088,8 +13088,11 @@ draws that key top right of the grid on Life of Plot and the Site Audit alike.
 Each figure is a right-aligned box as wide as "100%" (`.ln b`), so the % signs of
 the two lines in one cell sit one above the other (*"我要%and%是对齐的"*); that
 box is put on only where a cell holds TWO figures (`.two`), and a lone figure is
-centred (*"如果格子里只有单独的号码 就放中间"*). The Target dash is 2px.
-Every second plot sits on a lighter purple BAND (`.lp-rot-band`, #fefbfe) behind
+centred (*"如果格子里只有单独的号码 就放中间"*). The Target dash is 2px. The band is
+spanned by COUNT, never to -1: Life of Plot strip runs past the twelve explicit
+columns. The Site Audit title names the month.
+Every second plot sits on a BAND (`.lp-rot-band`, `--lp-rot-band`: white on Life
+of Plot purple panel, #f3e8f5 on the white Site Audit card) behind
 its two rows, the cells staying white (*"背景就原本紫色 下一行 更浅一点的紫色"*; tinting
 the cells themselves was tried and taken back). For the band every grid item is
 placed by `grid-area`, and the bands are appended LAST so the cells keep their

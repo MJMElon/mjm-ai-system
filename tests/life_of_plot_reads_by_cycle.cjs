@@ -312,6 +312,8 @@ const DATA = {
   ok(await pr.evaluate(() => { const l = document.querySelector('#lp-rot-legend .lp-rot-legend'); return !!l && ['Sales target','Transplant target','Actual sales','Actual transplanted'].every(w => l.textContent.includes(w)); }), 'a colour legend sits top right of the grid');
   ok(await pr.evaluate(() => new Set([...document.querySelectorAll('#lp-rot-all .ln.s')].filter(e => e.closest('.act')).map(e => getComputedStyle(e).backgroundColor)).size <= 1), 'every sales actual is one fixed colour');
   ok(re.length === 0, 'no page errors', re);
+  const band = await pr.evaluate(() => { const g = document.getElementById('lp-rot-all'), b = g.querySelector('.lp-rot-band'); if (!b) return null; const mh = [...g.querySelectorAll('.lp-rot-mh')].pop(); return { bandR: Math.round(b.getBoundingClientRect().right), lastR: Math.round(mh.getBoundingClientRect().right) }; });
+  ok(band && band.bandR >= band.lastR, 'the lighter band of every second plot runs to the last month of the strip, not half way (the office: "浅紫色怎么一半一半的")', band);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
   /* Pusingan Printed Version: the same grid on a page as it will print. */
   await pr.click('#lp-side .lp-side-b[data-view="rotprint"]').catch(() => {});
