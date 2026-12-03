@@ -275,28 +275,61 @@ about one of these rows — *N5-R PxD do together with N5* — so the photo sits
 on the parent. Asking for a -R plot therefore asks for its parent too, and
 the plot column of each file says which of the two it is.
 
-**AND THE REAL CAUSE OF AN ORPHAN FILE IS A CORRECTED DATE.** A photo is
-named after the day the FORM carried when it was uploaded
-(`maint_photos/<date>/<plot>_<job>_<ts>_<i>.jpg`), and the office can edit a
-sent-back record's `work_date` afterwards — the edit modal rewrites it, and
-`week_no` with it. Nothing renames the file. So the record moves and the
-picture stays where it was: the file reads as *no record* and the record
-reads as *no photo*, which are the same picture seen from two sides with
-nothing anywhere saying so. 59 of the office own 20 plots were in exactly
-that state, 16 of them on one N12 round.
+#### AND A 14-DAY PAIRING WAS WRITTEN, RUN, AND REVERSED BY WHAT IT MOVED
 
-`shared/CHECK_which_photo_belongs_to_which_record.sql` is what pairs them:
-for every photo no record names, the nearest record of the SAME PLOT and the
-SAME JOB within 14 days whose walk carries no photo, with how many days
-apart they are. **Nought days apart is the strongest answer there is** — same
-plot, same job, same day, the link simply went. Its section 4 is a picture
-nothing can take (the walk already has one, or the record was deleted) and
-its section 6 is a recent walk with nothing near it, which is a photo that
-never reached storage. Tested on the scratch Postgres against a corrected
-date, a same-day loss, a walk that already has its photo, a walk with
-nothing, the -R parent rule, a file 90 days adrift that must NOT pair, a
-plot outside the list, a folder name that is not a date, a database where
-everything is right, and twice.
+`shared/CHECK_which_photo_belongs_to_which_record.sql` was written to pair
+the loose files with the photoless walks, on the theory that an orphan file
+is a record whose DATE was corrected after the photo went up: the file keeps
+the day it was uploaded under, the record moves, and the same picture reads
+as *no record* on one side and *no photo* on the other. It paired a file with
+the nearest photoless walk of the same plot and job within 14 days.
+
+**IT OFFERED 58 PAIRINGS AND 46 OF THEM WERE WRONG**, which is the third
+time in this file that *what does this actually move* has overturned a rule
+that read perfectly well on paper — the stock adjustment gate and the
+unflown 3rd culling are the other two, and the shape is identical every
+time. Only the 12 at NOUGHT days apart were right, and those 12 were exactly
+what the previous check had already named. **The pairing found nothing new
+and nearly filed 46 wrong pictures.**
+
+**THE 46 ARE RETRY DUPLICATES OF ANOTHER DAY.** 19 Sep N20 pd carries its
+pictures on a record AND four loose copies of the same press, so the check
+offered those four to the 18 Sep N20 pd record, which is a different
+morning. Sixteen pairings had that shape, every one of them a day whose own
+walk was already photographed. **A picture of the wrong morning against a
+crew work is worse than an empty cell**, and the hover would have said the
+photo was provided.
+
+**SO THE QUESTION IS ASKED OF THE PHOTO OWN DAY FIRST**, which is the whole
+of the corrected rule and gives three answers that are three different
+things:
+
+| | |
+|---|---|
+| **PUT IT BACK** | the walk of that very day, plot and job exists and carries no photo. The link went and the picture is here. Safe, and this is the only one that is. |
+| **NO RECORD** | there is NO walk of that day, plot and job at all. Somebody walked the plot and photographed it and **no row ever landed**, so that work is on no sheet and on no claim either. |
+| **retry duplicate** | that day already has its pictures. The save was sent twice. Nothing is lost and there is nothing to do. |
+
+A nearby photoless walk is still offered, but **only for a NO RECORD photo
+and never for a duplicate**, and it is labelled MAYBE rather than printed as
+an answer.
+
+**AND NO RECORD IS THE ONE THAT IS ABOUT PAY, not about photos.** 07 Nov N12
+P & D holds SIXTEEN files whose timestamps span 208 seconds in runs of three
+— the save being sent again and again, each attempt uploading the pictures
+afresh — and **no field record of that day, plot and job exists at all**. So
+the theory above is wrong for exactly the plots it was written for: those
+records did not move, they never landed. The pictures are the only evidence
+left that the work was done, and the same shape as *a plot the salary claim
+does not know pays nobody*: nothing in the system mentions it.
+
+Tested on the scratch Postgres against the pairing it got wrong (a day with
+its own photos plus four duplicates, beside a different photoless day of the
+same plot and job — the duplicates must NOT be offered), a same-day loss, a
+press with no record at all, a no-record photo with a photoless walk three
+days off, the -R parent rule, a plot outside the list, a folder name that is
+not a date, a database where everything is right (which draws the four
+*nothing to report* lines), and twice.
 
 **It names `storage.objects` directly and is not guarded for its absence**,
 unlike the optional tables elsewhere in these files: the run above proves
