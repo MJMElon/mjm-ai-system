@@ -212,7 +212,11 @@
                 if (mineB) { cum += sales[b][m]; if (m === ym) mine += sales[b][m]; } else if (m === ym) { older += sales[b][m]; if (sales[b][m] && !olderB.includes(b)) olderB.push(b); }
             });
         });
-        return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
+        // Each batch of that round: sold so far and what went into the plot.
+        const tot = o => Object.keys(o || {}).reduce((a, m) => a + (Number(o[m]) || 0), 0);
+        const sold = b => Object.keys((sales || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(sales[b][m]) || 0), 0);
+        const batches = main == null ? [] : fb.filter(b => gid[b] === main).map(b => ({ batch: b, sold: sold(b), total: tot(fills[b]) }));
+        return { cum, older, mine, batches, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
     }
 
     /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
@@ -392,8 +396,11 @@
             const months = [];
             for (let m = 1; m <= 12; m++) {
                 const ym = year + '-' + String(m).padStart(2, '0');
-                const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [] }, cum = rd.cum;
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
+                // The hover lists the round by batch (the office), each batch 3rd culled or not.
+                const col = c(ym), rd = col > 0 ? lpRound(fills, SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [], batches: [] }, cum = rd.cum;
+                const culled = {}; (p.batches || []).forEach(b => { if (b.c3Has) culled[lpBatchKey(b.batch)] = true; });
+                const colBatches = (rd.batches || []).map(x => Object.assign({}, x, { culled: !!culled[x.batch] }));
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
@@ -540,7 +547,15 @@
                 const fut = x.future ? ' fut' : '';
                 const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) + '%' + (x.colTarget && !x.colTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 && (!x.colTarget || x.colTarget.show) ? `<span class="ln s">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
-                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`;
+                /* The Actual hover, the office: one line a batch, sold so far over what
+                   went in, then the balance, culled or still selling. */
+                const bl = x.colBatches || [];
+                const tipA = [`${r.plot} · ${x.ym}`]
+                    .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
+                    .concat(bl.length ? [`Balance: ${fmt(Math.max(0, bl.reduce((a, b) => a + b.total - b.sold, 0)))} (${bl.every(b => b.culled) ? 'culled' : 'sales on going'})`] : [])
+                    .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
+                    .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
+                    .join('&#10;');
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
