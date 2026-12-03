@@ -2316,3 +2316,10 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .frow label.rf-batch-tick{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text-head);cursor:pointer;line-height:1;}
 .frow .rf-batch-tick input[type="checkbox"]{width:16px;height:16px;min-width:16px;padding:0;margin:0;border:0;background:none;box-shadow:none;accent-color:var(--text-head);flex:0 0 16px;}
 .rf-batch-none{font-size:12px;color:var(--text-faint);}
+
+/* ON A PHONE WORK RECORDS IS THE MAINTENANCE RECORD ONLY. The other three
+   entries are hidden here and switchRecordView() refuses them at the same
+   width (REC_PHONE_MQ), so a hidden one cannot be left open. */
+@media (max-width:768px) {
+  #pn-subtab-chart, #pn-subtab-watchman, #pn-subtab-watering { display:none !important; }
+}
