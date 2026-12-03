@@ -707,13 +707,16 @@
 .lp-rot-grid.scroll { min-width:0; width:max-content; }
 .lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
-.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
+/* The sticky labels SPREAD their colour 8px all round, so no gap or margin
+   between them lets a scrolled cell show through (the office: "scroll的时候有脏点"). */
+.lp-rot-grid.scroll .lp-rot-stk.a, .lp-rot-grid.scroll .lp-rot-stk.b { box-shadow:0 0 0 8px var(--lp-rot-bg, #fff); }
+.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; }
 /* The band starts at the grid edge and the plot name sits inside it (the office:
    "一半一半" was the name hanging on the band edge). */
 .lp-rot-band { z-index:0; background:var(--lp-rot-band, #f8f2f9); border-radius:12px; margin:5px -4px -5px 0; pointer-events:none; }
 .lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
 .lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f8f2f9); }
-.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f8f2f9), 5px 0 0 var(--lp-rot-band, #f8f2f9); }
+.lp-rot-grid.scroll .lp-rot-stk.a.dk, .lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:0 0 0 8px var(--lp-rot-band, #f8f2f9); }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     /* What each colour means, top right of the grid (the office: "在表格右上角
        加标注 什么颜色代表什么"), drawn the same on both pages. */
