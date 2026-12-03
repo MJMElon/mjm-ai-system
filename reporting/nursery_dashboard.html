@@ -1397,9 +1397,13 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     years.add(ty); years.add(String(+ty + 1));   // next year: its plans are already known
     const ys = [...years].sort().reverse();
     $('sa-year').innerHTML = ys.map(y => `<option value="${y}">${y}</option>`).join('');
-    $('sa-year').value = ty;
+    /* It opens on LAST month: the report made in December is November, and the
+       height then reads December, this month. */
+    const lm = saShift(ty + '-' + String(now.getMonth() + 1).padStart(2, '0'), -1);
+    if (![...$('sa-year').options].some(o => o.value === lm.slice(0, 4))) $('sa-year').insertAdjacentHTML('beforeend', `<option value="${lm.slice(0, 4)}">${lm.slice(0, 4)}</option>`);
+    $('sa-year').value = lm.slice(0, 4);
     $('sa-hmonth').innerHTML = MONTHS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
-    $('sa-hmonth').value = String(now.getMonth() + 1).padStart(2, '0');
+    $('sa-hmonth').value = lm.slice(5);
     saStepSync();
     SA.loaded = true;
   }
@@ -1434,9 +1438,13 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
 
     // Seedling height: the month picked, one bar per plot, and the same month in a table.
-    const H = buildHeights(SA.heights, nursery, year), hm = year + '-' + $('sa-hmonth').value;
+    /* Seedling Height is the month AFTER the one picked: the report made in
+       December is November for Pusingan, while the height is measured in
+       December (the office: "选 11 月时 Pusingan 显示到 11 月 Seedling Height 显示
+       12 月"). December reads the next January. */
+    const hm = saShift(year + '-' + $('sa-hmonth').value, 1), H = buildHeights(SA.heights, nursery, hm.slice(0, 4));
     const hg = rows.map(r => ({ key: r.plot, v: (H[r.key] || {})[hm] }));
-    $('sa-h-title').textContent = `Seedling Height — ${nurLabel}, ${MONTHS[+hm.slice(5) - 1]} ${year}`;
+    $('sa-h-title').textContent = `Seedling Height — ${nurLabel}, ${MONTHS[+hm.slice(5) - 1]} ${hm.slice(0, 4)}`;
     if (!hg.some(g => g.v != null)) $('sa-hchart').innerHTML = '<div class="empty">No Seedling Height audit in this month.</div>';
     else drawChart($('sa-hchart'), hg, {
       by: 'batch', aria: 'Average seedling height by plot', xTitle: 'Plot', yTitle: 'Height (m)',

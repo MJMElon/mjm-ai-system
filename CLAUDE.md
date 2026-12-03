@@ -13254,6 +13254,10 @@ Plot maximum capacity carries a **Total** under each nursery, live while keying
 steppers (`.sa-step`, over hidden selects), and the Month cuts the Pusingan
 **Actual** row there while the Target runs on to December (`opt.actualTo` on
 `lpRotationGridHtml`; Life of Plot passes none and is unchanged).
+**Seedling Height reads the month AFTER the one picked**, and the page opens on
+LAST month: the report made in December is November for Pusingan, while the
+height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedling Height
+显示 12 月"*). December reads the next January.
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the
