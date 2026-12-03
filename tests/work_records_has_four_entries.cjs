@@ -307,6 +307,14 @@ async function boot(browser) {
     const b = document.getElementById('pn-subtab-manuring');
     return !!(b && b.offsetParent);
   }), true);
+  check('the main tabs stay on ONE row', await page.evaluate(() => {
+    const tops = [...document.querySelectorAll('#sm-nav .pn-group > .pn-tab')].filter((x) => x.offsetParent)
+      .map((x) => Math.round(x.getBoundingClientRect().top));
+    return tops.length > 1 && tops.every((y) => y === tops[0]);
+  }), true);
+  check('and no tab label is cut off', await page.evaluate(() =>
+    [...document.querySelectorAll('#sm-nav .pn-group > .pn-tab span')].filter((x) => x.offsetParent)
+      .every((x) => x.scrollWidth <= x.clientWidth + 1)), true);
   check('the page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= 391), true);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'phone.png') });
   await page.evaluate(() => { const t = [...document.querySelectorAll('.pn-tab')].find((x) => /Work Records/.test(x.textContent)); t && t.click(); });

@@ -2318,7 +2318,13 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
    and Worker Activity could not change job at all. The tabs wrap above it;
    the sub-list is the last line, the whole width, and scrolls sideways. */
 @media(max-width:767px){
-  #sm-nav .pn-group{flex-wrap:wrap;overflow-x:visible;}
+  /* The four tabs stay ONE row (the office: 维持一排). On a phone they share
+     the width with no icon, so all four fit beside each other; the sub-list
+     wraps onto the line under them. */
+  #sm-nav .pn-group{flex-wrap:wrap;overflow-x:visible;gap:6px;}
+  #sm-nav .pn-group > .pn-tab{flex:1 1 auto;min-width:0;justify-content:center;
+    padding:8px 6px;font-size:11px;gap:0;white-space:normal;text-align:center;line-height:1.2;}
+  #sm-nav .pn-group > .pn-tab .pn-ico{display:none;}
   #sm-nav .pn-tab.is-on + .pn-sub{display:flex !important;order:99;flex:0 0 100%;
     flex-direction:row;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
     scrollbar-width:none;padding:2px 0 4px;margin:0;}
