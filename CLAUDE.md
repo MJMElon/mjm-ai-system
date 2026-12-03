@@ -13098,6 +13098,16 @@ plot with no cycle yet. Work Maintenance, the payroll and the claim still
 read their own live capacity and are untouched. Nothing to run in the
 database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
 
+**A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
+100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多
+就可以代表有两个区域in 1 plot"*). `lpCycleTrPct` in the shared builder: while a
+cycle total is within **trCycleWithin** % (Settings → Pusingan Transplant, default
+5) of the Plot maximum capacity, each month is its share of the CYCLE OWN TOTAL,
+rounded by largest remainder so the months add to exactly 100; further off the
+plot is two areas and the month stays a share of the capacity. The Actual
+transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
+both read it. Sales % is untouched.
+
 **Settings is three sections plus the plot list** (the office: *"把pusingan jualan
 和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
 colPct, colMonths), **Pusingan Transplant** (`transplant`: trMonths and the three

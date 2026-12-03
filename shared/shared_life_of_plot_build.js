@@ -203,10 +203,11 @@
        one within trFullWithin % of 100 as 100, and round the rest to the nearest
        trStep % ("每5%跳一个挡位"). 0 is off and gives the raw %. Only the %
        SHOWN moves; trPlan, the seedlings, is untouched. */
-    function lpTrTargetPct(amount, cap, P) {
+    function lpTrTargetPct(amount, cap, P, rawPct) {
         if (!(amount > 0)) return { show: false, pct: null };
         if (!(cap > 0)) return { show: true, pct: null };
-        const raw = amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0, step = Number(P.trStep) || 0;
+        // rawPct: the % the cycle rule already gave this month (lpCycleTrPct).
+        const raw = rawPct != null ? rawPct : amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0, step = Number(P.trStep) || 0;
         if (hide > 0 && raw < hide) return { show: false, pct: Math.floor(raw), raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
@@ -230,6 +231,32 @@
         });
         return out;
     }
+    /* A CYCLE'S TRANSPLANT ADDS UP TO 100 (the office: "同一个cycle里的transplant加
+       起来要等于100", "transplant永远都是用自己的总数（前提是和max capacity差不到
+       5%）,和总数差太多就可以代表有两个区域in 1 plot"). Each month of a cycle is a
+       share of THAT CYCLE'S OWN TOTAL, rounded so the months add to exactly 100,
+       while the total is within trCycleWithin % of the plot maximum capacity.
+       Further off, the plot is two areas and the month stays a share of the
+       capacity. Answers {ym: pct} and {ym: true} for the months on their own total. */
+    function lpCycleTrPct(p, cap, P) {
+        const pct = {}, own = {};
+        if (!(cap > 0)) return { pct, own };
+        const within = P && P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
+        (p.cycles || []).forEach(cy => {
+            const amt = {};
+            (cy.batches || []).forEach(b => Object.keys(b.tByMonth || {}).forEach(ym => { amt[ym] = (amt[ym] || 0) + (Number(b.tByMonth[ym]) || 0); }));
+            const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
+            const total = yms.reduce((a, ym) => a + amt[ym], 0);
+            if (!(total > 0)) return;
+            if (Math.abs(cap - total) / cap * 100 <= within) {
+                const exact = yms.map(ym => amt[ym] / total * 100), base = exact.map(Math.floor);
+                let left = 100 - base.reduce((a, x) => a + x, 0);
+                exact.map((x, i) => ({ i, r: x - base[i] })).sort((a, b) => b.r - a.r || a.i - b.i).forEach(o => { if (left > 0) { base[o.i]++; left--; } });
+                yms.forEach((ym, i) => { pct[ym] = (pct[ym] || 0) + base[i]; own[ym] = true; });
+            } else yms.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); });
+        });
+        return { pct, own };
+    }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
         const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
@@ -252,6 +279,7 @@
                 f[ym] = (f[ym] || 0) + b.tByMonth[ym];
             }));
             const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
+            const cyPct = lpCycleTrPct(p, cap, P);
             /* FAST OR SLOW, by the calendar (the office: "sales要慢9个月但是10个
                月才卖 就是慢了 transplant慢10个月 但是9个月种就是快了"). Per cycle,
                from the month it was first transplanted: its first sale is due
@@ -285,7 +313,9 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
-                    trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P),
+                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? cyPct.pct[ym] : Math.floor(t(ym) / cap * 100)) : null,
+                    trOwn: !!cyPct.own[ym],
+                    trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P, cyPct.pct[lpShiftYM(ym, -P.trMonths)]),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -424,12 +454,12 @@
                 const fut = x.future ? ' fut' : '';
                 const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 ? `<span class="ln s">${fig(x.colPlan, pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
-                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${r.cap > 0 ? ' (' + pctOf(x.tr) + '% of capacity)' : ''}`;
+                const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}`;
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
                 const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
-                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, pctOf(x.tr), '🌱')}</span>` : '';
+                const tl = x.tr > 0 ? `<span class="ln t t1">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';
