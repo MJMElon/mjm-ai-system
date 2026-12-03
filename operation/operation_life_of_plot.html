@@ -422,7 +422,10 @@
             colMonths: int(o.colMonths, D.colMonths, 1, 36), colPct: int(o.colPct, D.colPct, 1, 100), trMonths: int(o.trMonths, D.trMonths, 1, 36),
             // The transplant target as the office reads it: hide under, 100 within, the plot splits.
             trHideUnder: int(o.trHideUnder, D.trHideUnder, 0, 99), trFullWithin: int(o.trFullWithin, D.trFullWithin, 0, 50),
-            trStep: 0, trCycleWithin: LP_FULL_WITHIN, trShowSmall: o.trShowSmall === true,
+            trStep: 0, trCycleWithin: LP_FULL_WITHIN,
+            // Small months are ALWAYS shown (the office: "这个我以后会永远show 所以remove她"),
+            // so the two Settings rows went and the hide threshold reads nothing.
+            trShowSmall: true,
             // Maximum capacity keyed by hand, by plot key; absent is the automatic one.
             maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
             // The day each was keyed: a bigger cycle after it replaces it (lpMaxCapOf).
@@ -939,8 +942,7 @@
             + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + row('ls-trm', 'Transplant target', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
-            + row('ls-trhide', 'Small month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is a small month.')
-            + row('ls-trshow', 'Show small months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: shown. Off: not shown, and the other months keep their own % (98% stays 98% with a hidden 2%).');
+;
         if (sec === 'maxcap') {
             /* Down the page, two columns: Plot and Maximum capacity (the office:
                "我要直的 auto不需要出现"). The box holds the automatic figure (the most
@@ -1004,8 +1006,8 @@
             checks = [['colPct', 1, 100], ['colMonths', 1, 36]];
         }
         if (sec === 'transplant') {
-            v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trShowSmall = !!(document.getElementById('ls-trshow') || {}).checked;
-            checks = [['trMonths', 1, 36], ['trHideUnder', 0, 99]];
+            v.trMonths = val('ls-trm');
+            checks = [['trMonths', 1, 36]];
         }
         if (sec === 'map') {
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];

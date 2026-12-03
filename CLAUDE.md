@@ -13325,6 +13325,11 @@ the target rounded to whole steps by largest remainder, every month at least one
 step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
 5 reads 35 + 30 + 35). Small months are ALWAYS in the 100; Show small months Off only takes them off
 the screen, and the others keep their own share (98% + a hidden 2% reads 98%).
+**AND SMALL MONTHS ARE NOW ALWAYS SHOWN** (*"这个我以后会永远show 所以remove她"*):
+Small month under and Show small months came off Settings, `trShowSmall` is
+preset true on Life of Plot (`lpApplySet`) and the Site Audit (`SA.plan`), and a
+saved `trHideUnder` is read by nothing. The builder keeps the hide path for a
+caller that passes it.
 
 **A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
 100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多

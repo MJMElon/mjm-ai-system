@@ -1365,7 +1365,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     try {
       const cfg = await _supabase.from('nops_maint_config').select('txt_value').eq('key', 'life_of_plot_settings').maybeSingle();
       const v = cfg && cfg.data && cfg.data.txt_value ? JSON.parse(cfg.data.txt_value) : null;
-      if (v) SA.plan = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, v, { trCycleWithin: 5, trStep: 0 });  // preset, as on Life of Plot
+      if (v) SA.plan = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, v, { trCycleWithin: 5, trStep: 0, trShowSmall: true });  // preset, as on Life of Plot
     } catch (e) { /* the built-in plans stand */ }
     SA.plots = plots;
     /* Life of Plot own model, cycles set by hand included, so the grid below
