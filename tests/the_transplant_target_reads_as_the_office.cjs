@@ -95,5 +95,19 @@ if (F.grid) {
     'the Settings switch decides whether a month under the floor is shown', [t(80, 12000, { trHideUnder: 8 }, 1.1), t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1)]);
   ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
 }
+// "jualan 的 target 一个cycle 加起来也是要90%": the sales target split the same way.
+{
+  const cy = F.cy || (() => ({ col: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, colPct: 90 }), c = h.col || {};
+  ok(c['2026-07'] + c['2026-09'] === 90, 'B11 sales targets add up to exactly 90 over its cycle', c);
+  ok(c['2026-07'] === 67 && c['2026-09'] === 23, 'B11 reads 67% and 23% (74 and 26 of the 90)', c);
+  const p = { cycles: [{ batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] }] };
+  const r = cy(p, 2352, { trCycleWithin: 5 }), rc = r.col || {};
+  ok(rc['2026-01'] + rc['2026-06'] === 90, 'with no colPct set the cycle adds up to the default 90', rc);
+  const r2 = cy(p, 2352, { trCycleWithin: 5, colPct: 85 }), rc2 = r2.col || {};
+  ok(rc2['2026-01'] + rc2['2026-06'] === 85, 'it follows the Settings collection %', rc2);
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
