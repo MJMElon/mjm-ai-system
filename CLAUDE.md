@@ -216,6 +216,44 @@ that says how many saves a row went through, so the second division has to
 come from the office or the paper — `RUN_ME_undouble_cull2_252_again.sql`
 names its two rows rather than guessing a rule.
 
+## A row that reads "No photo" is THREE different things
+
+The office: *"FC 说自己每个plot都有拍照 但是现在有一部分HQ看不到 FC说拿不到
+照片因为是用system拍的"*. The Work Records Photo cell reads **No photo** when
+no phone record behind that row carries a link in `photo_urls`, and three
+quite different things end there:
+
+| | |
+|---|---|
+| **the record has no link** | the upload was refused and the picture was dropped. The FC Portal said nothing when it happened — see the phone repository, which now raises on a dropped line and counts a refusal. The picture is gone. |
+| **the link is there and the file is not** | written and never landed, or deleted from the bucket afterwards. Gone, but it says where it was. |
+| **the file is there and nobody can read it** | the `documents` bucket is not public, or no policy lets a reader have it. **NOTHING IS LOST** — it is a setting. |
+
+And a fourth that is the good news if it turns up: a file in the bucket that
+NO record names. The picture is safe and only the link went missing.
+
+**WHICH ONE IT IS CANNOT BE READ FROM THE CODE**, which is the whole reason
+this section is a check and not a diagnosis.
+`shared/CHECK_why_a_maintenance_photo_is_missing.sql` answers all four in one
+paste and **reads section 0 first**: a bucket reading NOT PUBLIC is the third
+case and no record has lost anything. Everything after it joins
+`photo_urls` against `storage.objects`, so *the link is there* and *the file
+is there* are told apart rather than guessed at.
+
+Two things about it: the object name is cut out of the public URL with
+`split_part(url, '/object/public/documents/', 2)` because the SQL Editor
+cannot be handed a regular expression; and the FOLDER tells the two writers
+apart — `maint_photos/` is the FC Portal, `worker_photos/` is a worker phone
+signed in with a PIN — so a read policy that names one prefix and not the
+other shows as one lot visible and the other not. Tested on the scratch
+Postgres against a landed photo, a link with no file, records with no link,
+an orphan file, a bucket that is not public, a bucket that is missing, a
+database where everything is right (which draws the *nothing to report*
+lines), and twice.
+
+**Nothing to run in the database** for the phone-side fix; this file only
+reads.
+
 ## A plot the salary claim does not know pays nobody
 
 A work record names its PLOT and nothing else, so the plot is what puts it
