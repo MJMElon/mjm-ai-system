@@ -315,6 +315,7 @@ const DATA = {
   const band = await pr.evaluate(() => { const g = document.getElementById('lp-rot-all'), b = g.querySelector('.lp-rot-band'); if (!b) return null; const mh = [...g.querySelectorAll('.lp-rot-mh')].pop(); return { bandR: Math.round(b.getBoundingClientRect().right), lastR: Math.round(mh.getBoundingClientRect().right) }; });
   ok(band && band.bandR >= band.lastR, 'the lighter band of every second plot runs to the last month of the strip, not half way (the office: "浅紫色怎么一半一半的")', band);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
+  if (process.env.SHOT) { await pr.evaluate(() => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); window.__sl = w.scrollLeft; w.scrollLeft += 260; }); await pr.waitForTimeout(100); await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation_scrolled.png'), fullPage: true }); await pr.evaluate(() => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); w.scrollLeft = window.__sl; }); await pr.waitForTimeout(300); }
   /* Pusingan Printed Version: the same grid on a page as it will print. */
   await pr.click('#lp-side .lp-side-b[data-view="rotprint"]').catch(() => {});
   await pr.waitForTimeout(300);
