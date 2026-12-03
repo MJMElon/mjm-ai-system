@@ -13210,6 +13210,18 @@ Site Audit is the PRINTED COPY of the Pusingan grids and reads the same row
 (`SA.plan`), so the two plans cannot differ. Every month is recomputed with
 the setting as it stands; nothing is dated. Nothing to run in the database.
 
+**The transplant TARGET is read as the office reads it** (*"transplant部分
+sasaran永远是100%，或者25% 75% 50% 30% ... 少过多少%不需要show出来 within多少
+算100%"*). Settings → Pusingan Jualan & Transplant carries three more fields,
+in the same `life_of_plot_settings` row: **do not show under** (`trHideUnder`,
+a 5% replanting needs no target), **count as 100% within** (`trFullWithin`, 95%
+is 100%) and **plot split into areas** (`trSplits`, e.g. 25, 30, 50, 75: the
+rest rounds to the nearest one or 100). `lpTrTargetPct` in the shared builder
+is the rule and rides on each month as `trTarget`; only the % SHOWN moves,
+`trPlan` (the seedlings) and the hover's real % do not. All three empty or 0
+is the plain % as before. The Site Audit draws through the same builder and
+reads the same row. `tests/the_transplant_target_reads_as_the_office.cjs`.
+
 **PALMS and the cycles were merged into one Plot Map for a day and taken back
 out** (the office: "太乱了 我要之前的版本"). One map with a PALMS / cycle
 colour switch, labels carrying both, PALMS columns on the list and a stage

@@ -1,0 +1,41 @@
+// Pusingan: the transplant TARGET as the office reads it (Life of Plot Settings).
+// "transplant部分sasaran永远是100%，或者25% 75% 50% 30% ... 少过多少%不需要show
+// 出来 within多少算100%". Drives the shipped lpTrTargetPct and the grid.
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const src = fs.readFileSync(path.join(ROOT, 'shared/shared_life_of_plot_build.js'), 'utf8');
+const block = src.slice(src.indexOf('// ── BEGIN build'), src.indexOf('// ── END build'));
+let pass = 0, fail = 0;
+const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
+let F = {};
+try {
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml };')({}, []);
+} catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
+const t = F.t || (() => ({ show: true, pct: null }));
+ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
+
+const S = { trHideUnder: 10, trFullWithin: 10, trSplits: [25, 30, 50, 75] };
+const cap = 1000;
+ok(t(950, cap, S).pct === 100 && t(950, cap, S).show, '95% within 10 of 100 reads as 100%', t(950, cap, S));
+ok(t(50, cap, S).show === false, '5% (a replanting) is under the floor and not shown', t(50, cap, S));
+ok(t(480, cap, S).pct === 50, '48% rounds to the 50% split', t(480, cap, S));
+ok(t(280, cap, S).pct === 30, '28% rounds to the 30% split', t(280, cap, S));
+ok(t(740, cap, S).pct === 75, '74% rounds to the 75% split', t(740, cap, S));
+ok(t(1020, cap, S).pct === 100, '102% reads as 100%', t(1020, cap, S));
+const off = { trHideUnder: 0, trFullWithin: 0, trSplits: [] };
+ok(t(950, cap, off).pct === 95 && t(50, cap, off).pct === 5 && t(50, cap, off).show, 'nothing set: the plain % as before', [t(950, cap, off), t(50, cap, off)]);
+ok(t(950, 0, S).show && t(950, 0, S).pct === null, 'no capacity keyed: shown as the number, no %', t(950, 0, S));
+ok(t(0, cap, S).show === false, 'no target: nothing', t(0, cap, S));
+
+// The grid draws the read %, hides the floor case, and the hover keeps the real figure.
+if (F.grid) {
+  const mk = (trPlan, tt) => ({ ym: '2026-05', trPlan, trTarget: tt, colPlan: 0, col: 0, colCum: 0, colMine: 0, tr: 0 });
+  const row = { plot: 'B5', cap, months: [mk(950, t(950, cap, S)), mk(50, t(50, cap, S))].concat(Array.from({ length: 10 }, (_, i) => mk(0, t(0, cap, S)))) };
+  row.months.forEach((m, i) => { m.ym = '2026-' + String(i + 1).padStart(2, '0'); });
+  const h = F.grid([row], { year: 2026, todayYM: '2026-12', set: {} });
+  ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
+  ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
+  ok(/95% of capacity, read as 100%/.test(h), 'the hover keeps the real 95%', null);
+}
+console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
+process.exit(fail ? 1 : 0);
