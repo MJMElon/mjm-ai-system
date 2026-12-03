@@ -13166,6 +13166,16 @@ month share of the capacity times colPct; a month under the floor is hidden on
 the sales target too, unless the Show switch is on. The seedling figure
 (`colPlan`) and the sales ACTUAL are untouched.
 
+**The collection Actual is read BY BATCH, not a 12-month window** (the office:
+*"要用batch来看"*). B11's 228 + 229 went in May 2025 and were still selling in
+Jul and Aug 2026; the old window (batches transplanted in the last 12 months)
+dropped them, so B11 read 2% for ever. `lpRound` / `saRound` (word for word, the
+Site Audit compares them) group the plot batches into rounds: a batch starts a
+new round when it went in after the round before began selling, or six months or
+more after that round first took seedlings. A month reads the round that sold
+the most in it, cumulative over all its sales so far; another round sold the same
+month is `older`. B11 now reads 256 (May), 1,259 (Jul), 7,712 / 63% (Aug).
+
 **Every transplant month is early or late, not only the first of a cycle** (the
 office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
 its transplant months in order (`trMonths`, a small month not shown left out), and
