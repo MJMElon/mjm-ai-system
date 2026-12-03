@@ -897,8 +897,8 @@
         if (sec === 'map') body = head('Map')
             + row('ls-soon', esc(LP_STAGES[2].label), num('ls-soon', S.soonMonth, 1, 36), 'months', 'Months after transplant.');
         if (sec === 'sales') body = head('Pusingan Jualan')
-            + row('ls-colpct', 'Target', num('ls-colpct', S.colPct, 1, 100), '% of the transplant', 'Collection target, as % of the transplant. One cycle adds up to this.')
-            + row('ls-colm', 'At age', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
+            + row('ls-colpct', 'Collection target', num('ls-colpct', S.colPct, 1, 100), '% of the transplant', 'Collection target, as % of the transplant. One cycle adds up to this.')
+            + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + row('ls-trm', 'At age', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
             + row('ls-trcyc', 'One cycle within', num('ls-trcyc', S.trCycleWithin, 0, 50), '%', 'A cycle within this % of the plot maximum capacity adds up to 100%. Further off is two areas in one plot.')
