@@ -197,6 +197,27 @@
         });
         return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
     }
+    /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
+       100%, or a part of a plot split in two, 25 / 30 / 50 / 75; a 5% is a
+       replanting that needs no target). Settings: hide a target under
+       trHideUnder % of capacity, read one within trFullWithin % of 100 as 100,
+       and round the rest to the nearest of trSplits. 0 / empty is the raw %.
+       Only the % SHOWN moves; trPlan, the seedlings, is untouched. */
+    function lpTrTargetPct(amount, cap, P) {
+        if (!(amount > 0)) return { show: false, pct: null };
+        if (!(cap > 0)) return { show: true, pct: null };
+        const raw = amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0;
+        const splits = (Array.isArray(P.trSplits) ? P.trSplits : []).map(Number).filter(n => n > 0 && n <= 100);
+        if (hide > 0 && raw < hide) return { show: false, pct: Math.floor(raw), raw };
+        if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
+        if (splits.length) {
+            const all = splits.concat(100);
+            let best = all[0];
+            all.forEach(v => { if (Math.abs(v - raw) < Math.abs(best - raw) || (Math.abs(v - raw) === Math.abs(best - raw) && v > best)) best = v; });
+            return { show: true, pct: best, raw };
+        }
+        return { show: true, pct: Math.floor(raw), raw };
+    }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
         const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
@@ -252,6 +273,7 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -388,8 +410,8 @@
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
-                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '%)' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 ? `<span class="ln s">${fig(x.colPlan, pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 ? `<span class="ln t">${fig(x.trPlan, pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + pctOf(x.colPlan) + '%)' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 ? `<span class="ln s">${fig(x.colPlan, pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
                 const tipA = `${r.plot} · ${x.ym} · Collected ${fmt(x.col)} · this round so far ${fmt(x.colCum)}${x.colPct != null ? ' (' + x.colPct + '% of capacity)' : ''}${x.colOlder ? ' · ' + fmt(x.colOlder) + ' of an earlier round, not counted' : ''} · Transplanted ${fmt(x.tr)}${r.cap > 0 ? ' (' + pctOf(x.tr) + '% of capacity)' : ''}`;
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
