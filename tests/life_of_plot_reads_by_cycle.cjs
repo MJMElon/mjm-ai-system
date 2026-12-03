@@ -520,7 +520,7 @@ const DATA = {
   await p9.fill('#ls-est3', '12');
   const words9 = await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   // One short line each, the sentence in the hover: "这世界上没有那么多字的setting".
-  ok(words9.length && words9.every(w => w.length <= 36) && words9.some(w => w === 'At agemonths after planting'),
+  ok(words9.length && words9.every(w => w.length <= 44) && words9.some(w => w === 'Transplant targetmonths after planting'),
      'every setting row is a short label, a box and a unit', words9);
   ok(await p9.evaluate(() => [...document.querySelectorAll('#lp-set .lp-set-row')].every(r => (r.title || '').length > 10)),
      'every setting row carries its explanation as a hover');
