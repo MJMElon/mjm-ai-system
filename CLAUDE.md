@@ -7333,8 +7333,12 @@ or `<span data-nli="gear">`): duotone line drawings in currentColor, so a
 green Solve and a red Delete keep their colours. Every emoji and glyph on
 the four NELOS pages goes through it; a module's own icon stored in data
 (`m.icon`) is left as keyed. **The way back is a round icon** on every NELOS
-page, the ribbon's Portal pill included (redrawn by that file, the shared
-ribbon untouched); its words stay on the title and aria-label.
+page; its words stay on the title and aria-label. **The ribbon's Portal
+pill keeps its words** (*Back to Portal*): it was a round icon for a day and
+the office asked for the wording back. **The systems on Case Control wear
+the set too** (`NelosIcons.moduleSvg(key)`: sprout, leaf, phone, folder,
+clipboard, tag); the emoji in `nelos_modules.icon` stays in the database
+and is no longer drawn.
 `shared_module_access.js` takes `back.icon` / `back.cls` and `deniedIcon`
 for that, opt-in, so the other modules' screens are unchanged (`?v=9`).
 Nothing to run in the database.

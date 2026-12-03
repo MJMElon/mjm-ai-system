@@ -295,7 +295,7 @@
              background:#fff; border:none; cursor:pointer; text-align:left; font:inherit; }
   .sys-row:hover { background:#fcf5fa; }
   .sys-chev { color:#e4a0ce; font-size:13px; width:12px; flex-shrink:0; }
-  .sys-ico { font-size:17px; }
+  .sys-ico { font-size:17px; color:#bc4996; display:inline-flex; }
   .sys-name { font-size:14px; font-weight:700; color:#511f41; }
   .sys-count { margin-left:auto; font-size:10px; font-weight:700; letter-spacing:.07em;
                text-transform:uppercase; color:#e4a0ce; }
@@ -400,7 +400,7 @@
 
 <div id="mjm-ribbon" data-brand="MJM Nursery AI System" data-center="NELOS" data-sub="Nursery Case Log" data-logo="off"></div>
 <script src="../shared/shared_ribbon.js"></script>
-<script src="nelos_icons.js?v=1"></script>
+<script src="nelos_icons.js?v=2"></script>
 
 <div id="loading" class="max-w-[1040px] mx-auto px-6 py-16 text-center text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">Checking access…</div>
 
@@ -1073,7 +1073,7 @@ function renderRouteList(host, kind) {
       <div class="sys-block">
         <button class="sys-row" data-open="${esc(kind + '|' + m.key)}">
           <span class="sys-chev">${openHere ? '▾' : '▸'}</span>
-          <span class="sys-ico">${m.icon ? esc(m.icon) : NelosIcons.svg('box', 18)}</span>
+          <span class="sys-ico">${NelosIcons.moduleSvg(m.key, 20)}</span>
           <span class="sys-name">${esc(m.label)}</span>
           ${m.sees_all_cases ? '<span class="hq-tag">HQ</span>' : ''}
           ${dirty(m.key) ? '<span class="pend-tag">unsaved</span>' : ''}
