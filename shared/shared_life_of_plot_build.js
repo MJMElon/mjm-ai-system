@@ -212,6 +212,24 @@
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
     }
+    /* THE MAXIMUM CAPACITY OF A PLOT, for Pusingan only (the office: "work
+       maintenance是live capacity，我现在要做的是历史最大容量"). Automatic: the
+       most this plot took in one cycle (a cycle transplant after approved
+       calibration). A figure keyed on Settings (overrides, by plot key) wins.
+       A plot with neither keeps the Work Maintenance capacity it had (fallback),
+       so nothing that had a % loses it. Work Maintenance itself is untouched. */
+    function lpMaxCapAuto(p) {
+        return Math.max(0, ...((p && p.cycles) || []).map(c => Number(c.tAdj) || 0));
+    }
+    function lpMaxCaps(model, nursery, overrides, fallback) {
+        const out = Object.assign({}, fallback || {}), ov = overrides || {};
+        const g = model && model.groups ? model.groups.find(x => x.key === nursery) : null;
+        (g ? g.plots : []).forEach(p => {
+            const k = lpPlotKey(p.plot), man = Number(ov[k]) || 0, auto = lpMaxCapAuto(p);
+            if (man > 0) out[k] = man; else if (auto > 0) out[k] = auto;
+        });
+        return out;
+    }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
         const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
