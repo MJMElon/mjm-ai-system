@@ -251,7 +251,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=9"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=10"></script>
 </head>
 <body>
 
@@ -1372,7 +1372,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     /* Pusingan divides by the plot MAXIMUM capacity (Life of Plot Settings, the
        most it took in one cycle unless keyed); the Work Maintenance figure is
        only the fallback for a plot with neither. */
-    return SA.model ? lpMaxCaps(SA.model, want, (SA.plan || {}).maxCap, o) : o;
+    return SA.model ? lpMaxCaps(SA.model, want, (SA.plan || {}).maxCap, o, (SA.plan || {}).maxCapAt) : o;
   }
   function saRender() {
     const nursery = $('sa-nursery').value, year = $('sa-year').value;

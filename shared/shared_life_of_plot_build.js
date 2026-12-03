@@ -222,12 +222,27 @@
     function lpMaxCapAuto(p) {
         return Math.max(0, ...((p && p.cycles) || []).map(c => Number(c.tAdj) || 0));
     }
-    function lpMaxCaps(model, nursery, overrides, fallback) {
-        const out = Object.assign({}, fallback || {}), ov = overrides || {};
+    /* A KEYED FIGURE IS OVERTAKEN BY A BIGGER CYCLE AFTER IT (the office: "如果
+       未来（after my last update) max capacity 有超过就继续auto replace"). A cycle
+       that took seedlings AFTER the day the figure was keyed (at, YYYY-MM-DD)
+       and came to more than it replaces it; a bigger cycle from BEFORE that day
+       does not, because keying lower than it was the office answering it. A
+       figure with no day (keyed before this rule) is overtaken by nothing. */
+    function lpMaxCapOf(p, man, at) {
+        const auto = lpMaxCapAuto(p);
+        if (!(man > 0)) return auto;
+        if (!at) return man;
+        const after = Math.max(0, ...((p && p.cycles) || [])
+            .filter(c => (lpLatest((c.batches || []).map(b => b.tDate)) || '') > at)
+            .map(c => Number(c.tAdj) || 0));
+        return after > man ? after : man;
+    }
+    function lpMaxCaps(model, nursery, overrides, fallback, at) {
+        const out = Object.assign({}, fallback || {}), ov = overrides || {}, ats = at || {};
         const g = model && model.groups ? model.groups.find(x => x.key === nursery) : null;
         (g ? g.plots : []).forEach(p => {
-            const k = lpPlotKey(p.plot), man = Number(ov[k]) || 0, auto = lpMaxCapAuto(p);
-            if (man > 0) out[k] = man; else if (auto > 0) out[k] = auto;
+            const k = lpPlotKey(p.plot), v = lpMaxCapOf(p, Number(ov[k]) || 0, ats[k]);
+            if (v > 0) out[k] = v;
         });
         return out;
     }
