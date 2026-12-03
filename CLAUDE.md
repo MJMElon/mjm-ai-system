@@ -13087,7 +13087,7 @@ reads the same row. `tests/the_transplant_target_reads_as_the_office.cjs`.
 
 **The Pusingan % is over the plot HISTORICAL maximum, never the live
 capacity** (*"只影响 Pusingan，不要动work maintenance … 我现在要做的是历史最大容量"*).
-Settings → **Pusingan maximum capacity** lists every plot: **Auto** is the
+Settings → **Plot maximum capacity** lists every plot: **Auto** is the
 largest cycle transplant after calibration (`lpMaxCapAuto`, the best `tAdj`
 of `p.cycles`), and a figure keyed beside it overrides it, stored in the same
 `life_of_plot_settings` row as `maxCap: {plotKey: n}`; an empty box is Auto.
@@ -13097,6 +13097,13 @@ else Auto, else the Work Maintenance capacity (`nops_maint_plot_qty`) for a
 plot with no cycle yet. Work Maintenance, the payroll and the claim still
 read their own live capacity and are untouched. Nothing to run in the
 database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
+
+**Settings is three sections plus the plot list** (the office: *"把pusingan jualan
+和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
+colPct, colMonths), **Pusingan Transplant** (`transplant`: trMonths and the three
+target fields) and Plot maximum capacity, each with its own Edit and Save. The
+**Map** section (Collect soon from N months) came off Settings (*"可以remove了"*):
+`soonMonth` is still read from the saved row, default 8, and nothing sets it.
 
 **PALMS and the cycles were merged into one Plot Map for a day and taken back
 out** (the office: "太乱了 我要之前的版本"). One map with a PALMS / cycle
