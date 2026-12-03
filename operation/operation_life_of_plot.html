@@ -59,7 +59,16 @@
         .lp-side-foot::before { content:''; position:absolute; left:0; right:0; top:-7px; border-top:1px solid #e1cce4; }
         .lp-palms-box { overflow:hidden; padding:0; }
         /* Settings: what the office set by hand, keyed here instead. */
-        .lp-set-sec { padding:20px 24px; margin-bottom:18px; }
+        /* Each Settings section is framed like the PALMS stage list under it: an
+           outer frame and a card inside it ("外面被框 里面有盒子感"), the four cards
+           blue, green, purple and teal. */
+        .lp-set-frame { background:#fffef7; border:1.5px solid #5c3d1e; border-radius:2rem; padding:24px; margin-bottom:18px; }
+        .lp-set-sec { border:1px solid; border-radius:20px; box-shadow:0 4px 16px rgba(92,61,30,.08); padding:20px 24px; }
+        .lp-set-sec[data-ls-sec="cycles"]     { background:#eef5ff; border-color:#c6daf6; }
+        .lp-set-sec[data-ls-sec="sales"]      { background:#f0f8ea; border-color:#cbe3bd; }
+        .lp-set-sec[data-ls-sec="transplant"] { background:#f5eefc; border-color:#dac6ef; }
+        .lp-set-sec[data-ls-sec="maxcap"]     { background:#eaf7f6; border-color:#b9e2dd; }
+        @media (max-width: 640px) { .lp-set-frame { padding:14px; } .lp-set-sec { padding:16px; } }
         .lp-set-h { font-size:16px; line-height:24px; font-weight:900; color:#3d2610; margin-bottom:12px; text-transform:uppercase; letter-spacing:.1em; }
         .lp-set-row { display:grid; grid-template-columns:230px auto 1fr; align-items:center; gap:12px; padding:6px 0; font-size:13px; font-weight:700; color:#5c3d1e; }
         @media (max-width: 640px) { .lp-set-row { grid-template-columns:1fr auto; } .lp-set-row > span:last-child { grid-column:1 / -1; } }
@@ -922,7 +931,7 @@
                     }).join('') + `</tbody></table></div>`).join('') + `</div>`
                   : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
         }
-        return `<div class="panel lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
+        return `<div class="lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
     }
     function lpSetDrawSection(sec, note) {
         const old = document.querySelector(`#lp-set [data-ls-sec="${sec}"]`);
@@ -940,7 +949,7 @@
     async function renderSettings() {
         const box = document.getElementById('lp-set');
         LP_SET_EDITING.clear();
-        box.innerHTML = ['cycles', 'sales', 'transplant', 'maxcap'].map(lpSetSectionHtml).join('');
+        box.innerHTML = ['cycles', 'sales', 'transplant', 'maxcap'].map(sec => `<div class="lp-set-frame">${lpSetSectionHtml(sec)}</div>`).join('');
         lpSetBind(box);
     }
     /* Save ONE section: its own fields off the screen, every other field as it
