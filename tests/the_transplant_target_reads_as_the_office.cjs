@@ -37,8 +37,8 @@ if (F.grid) {
   const row = { plot: 'B5', cap, months: [mk(950, t(950, cap, S)), mk(50, t(50, cap, S))].concat(Array.from({ length: 10 }, (_, i) => mk(0, t(0, cap, S)))) };
   row.months.forEach((m, i) => { m.ym = '2026-' + String(i + 1).padStart(2, '0'); });
   const h = F.grid([row], { year: 2026, todayYM: '2026-12', set: {} });
-  ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
-  ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
+  ok(/>100%</.test(h), 'the grid shows 100% for the 95% target', h.match(/>\d+%</g));
+  ok(!/>5%</.test(h), 'the grid does not show the 5% target', h.match(/>\d+%</g));
   ok(/title="Transplant target: 950"/.test(h), 'the transplant target hover is the total alone: "Transplant target: 950"', h.match(/title="Transplant target[^"]*"/g));
 }
 // Maximum capacity (Pusingan only): the most one cycle took, unless keyed; else Work Maintenance.

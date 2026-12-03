@@ -251,7 +251,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=25"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=26"></script>
 </head>
 <body>
 
@@ -343,6 +343,7 @@
       <div class="card">
         <div class="card-head">
           <div><h2 class="card-title" id="sa-rot-title">Pusingan Jualan &amp; Transplant</h2></div>
+          <div id="sa-rot-legend"></div>
         </div>
         <div class="sa-grid-wrap"><div class="lp-rot-grid" id="sa-rot-all"></div></div>
         <div class="note" id="sa-rot-note" style="margin-top:10px"></div>
@@ -1412,6 +1413,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
       const lr = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, P) : [];
       lpRotEnsureCss();
+      { const lg = $('sa-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
       $('sa-rot-all').innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P })
         : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
     }
