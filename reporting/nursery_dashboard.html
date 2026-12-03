@@ -80,6 +80,14 @@
   .kpi-l { font-size:12px; font-weight:600; color:var(--ink-2); }
   .kpi-v { font-size:26px; font-weight:700; color:var(--ink); margin-top:8px; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
   .kpi-n { font-size:12px; color:var(--ink-2); margin-top:6px; display:flex; align-items:center; gap:6px; }
+  .sa-nur { display:flex; gap:6px; flex-wrap:wrap; }
+  .sa-nur button { height:36px; padding:0 16px; border:1px solid var(--line, #DCE3E8); border-radius:8px; background:#fff; font:inherit; font-size:13px; font-weight:700; color:var(--ink, #253247); cursor:pointer; }
+  .sa-nur button.on { background:var(--green, #246B4A); border-color:var(--green, #246B4A); color:#fff; }
+  .sa-step { display:inline-flex; align-items:center; height:36px; border:1px solid var(--line, #DCE3E8); border-radius:8px; background:#fff; overflow:hidden; }
+  .sa-step button { width:34px; height:100%; border:0; background:none; font-size:20px; line-height:1; color:var(--ink, #253247); cursor:pointer; }
+  .sa-step button:hover:not(:disabled) { background:var(--green-l); color:var(--green); }
+  .sa-step button:disabled { opacity:.3; cursor:default; }
+  .sa-step b { min-width:58px; text-align:center; font-size:13px; font-weight:700; color:var(--ink, #253247); }
   .chip { white-space:nowrap; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border-radius:11px; font-size:11px; font-weight:600; }
   .chip.pos { background:var(--green-l); color:var(--green); }
   .chip.neg { background:var(--neg-l); color:#A94444; }
@@ -147,7 +155,9 @@
 
   /* Site Audit: the rotation grid. A plot is two rows (Collection, Transplanting)
      across twelve months; a cell is an actual figure (solid) or a plan (dashed). */
-  .sa-filters { display:grid; grid-template-columns:repeat(3, minmax(0,180px)) 1fr; gap:12px 16px; align-items:end; }
+  .sa-filters { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:flex-end; }
+  .sa-filters .sa-step { align-self:flex-start; }
+  .sa-nur { flex-wrap:nowrap; }
   .sa-grid-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   table.bd td.h-ok { color:var(--green); font-weight:600; }
 
@@ -251,7 +261,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=25"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=32"></script>
 </head>
 <body>
 
@@ -326,23 +336,31 @@
   <section id="dash-audit" data-view="audit" class="stack hidden">
     <div class="card">
       <div class="sa-filters">
-        <label class="field"><span>Nursery</span>
-          <select id="sa-nursery"><option value="BNN">BNN</option><option value="UNN1">UNN 1</option><option value="UNN2">UNN 2</option></select>
-        </label>
-        <label class="field"><span>Year</span><select id="sa-year"></select></label>
-        <label class="field"><span>Height month</span><select id="sa-hmonth"></select></label>
+        <!-- The nurseries are all out as buttons (the office: "nursery 用选的 BNN
+             UNN1 UNN2 一次过放出来 我们自己select"). The hidden select stays the
+             one value everything reads. -->
+        <div class="field"><span>Nursery</span>
+          <select id="sa-nursery" hidden><option value="BNN">BNN</option><option value="UNN1">UNN 1</option><option value="UNN2">UNN 2</option></select>
+          <div class="sa-nur" id="sa-nur"><button type="button" data-nur="BNN" class="on">BNN</button><button type="button" data-nur="UNN1">UNN 1</button><button type="button" data-nur="UNN2">UNN 2</button></div>
+        </div>
+        <!-- Year and Height month are steppers, pressed up and down (the office:
+             "直接用那种 可以click上下的"). The hidden selects stay the values. -->
+        <div class="field"><span>Year</span><select id="sa-year" hidden></select>
+          <div class="sa-step" data-for="sa-year"><button type="button" data-step="-1" aria-label="Previous year">&#8249;</button><b></b><button type="button" data-step="1" aria-label="Next year">&#8250;</button></div></div>
+        <div class="field"><span>Month</span><select id="sa-hmonth" hidden></select>
+          <div class="sa-step" data-for="sa-hmonth"><button type="button" data-step="-1" aria-label="Previous month">&#8249;</button><b></b><button type="button" data-step="1" aria-label="Next month">&#8250;</button></div></div>
         <div></div>
       </div>
     </div>
     <div id="sa-msg" class="card"><div class="empty">Loading the site audit…</div></div>
     <div id="sa-body" class="stack hidden">
-      <div class="kpis" id="sa-kpis"></div>
       <!-- Pusingan Jualan & Transplant IS Life of Plot own grid, the same code
            (shared/shared_life_of_plot_build.js): the office, "site audit那的
            dashboard就=life of plot 不用重新计算 copy paste而已". -->
       <div class="card">
         <div class="card-head">
           <div><h2 class="card-title" id="sa-rot-title">Pusingan Jualan &amp; Transplant</h2></div>
+          <div id="sa-rot-legend"></div>
         </div>
         <div class="sa-grid-wrap"><div class="lp-rot-grid" id="sa-rot-all"></div></div>
         <div class="note" id="sa-rot-note" style="margin-top:10px"></div>
@@ -1382,6 +1400,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     $('sa-year').value = ty;
     $('sa-hmonth').innerHTML = MONTHS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
     $('sa-hmonth').value = String(now.getMonth() + 1).padStart(2, '0');
+    saStepSync();
     SA.loaded = true;
   }
   function saCapsOf(nursery) {
@@ -1398,13 +1417,9 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const plots = saPlotsOf(SA.plots, nursery), caps = saCapsOf(nursery);
     const rows = buildRotation({ plots, capacity: caps, transplants: SA.transplants, sales: SA.sales, year, todayYM, plan: SA.plan });
     const nurLabel = $('sa-nursery').selectedOptions[0].textContent;
-    $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${year}`;
-    const capT = rows.reduce((a, r) => a + r.cap, 0), colT = rows.reduce((a, r) => a + r.colTotal, 0), trT = rows.reduce((a, r) => a + r.trTotal, 0);
-    const kpi = (l, v, n) => `<div class="kpi"><div class="kpi-l">${l}</div><div class="kpi-v">${v}</div><div class="kpi-n">${n}</div></div>`;
-    $('sa-kpis').innerHTML = kpi('Plots', nf(rows.length), esc(nurLabel))
-      + kpi('Total capacity', nf(capT), 'seedlings, ' + nf(rows.filter(r => !r.cap).length) + ' plots with none keyed')
-      + kpi('Collected in ' + year, nf(colT), 'seedlings out on delivery orders')
-      + kpi('Transplanted in ' + year, nf(trT), 'seedlings into the plots');
+    // The month in the title, as on Seedling Height (the office: "这边要像heigh of seedling一样有月份").
+    $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
+    // No tiles above the grid (the office: "site audit这里那四个tile不需要").
 
     /* The grid is Life of Plot own: lpRotation over its model, drawn by
        lpRotationGridHtml. Nothing here works a figure out again. */
@@ -1412,7 +1427,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {});
       const lr = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, P) : [];
       lpRotEnsureCss();
-      $('sa-rot-all').innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P })
+      { const lg = $('sa-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
+      $('sa-rot-all').innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
         : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
     }
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
@@ -1452,7 +1468,29 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     $('card-audit-n').textContent = nf(n); $('card-audit-col').textContent = nf(c); $('card-audit-tr').textContent = nf(t);
     $('card-audit-scope').textContent = y + ' · Open report →';
   }
-  ['sa-nursery', 'sa-year', 'sa-hmonth'].forEach(id => $(id).addEventListener('change', () => { if (SA.loaded) saRender(); }));
+  /* A stepper moves its select one option up or down in value order, and
+     shows the option it holds. */
+  function saStepSync() {
+    document.querySelectorAll('.sa-step').forEach(st => {
+      const sel = $(st.dataset.for), vals = [...sel.options].map(o => o.value).sort(), i = vals.indexOf(sel.value);
+      st.querySelector('b').textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '';
+      st.querySelector('[data-step="-1"]').disabled = i <= 0;
+      st.querySelector('[data-step="1"]').disabled = i < 0 || i >= vals.length - 1;
+    });
+  }
+  document.querySelectorAll('.sa-step [data-step]').forEach(b => b.addEventListener('click', () => {
+    const sel = $(b.closest('.sa-step').dataset.for), vals = [...sel.options].map(o => o.value).sort();
+    const v = vals[vals.indexOf(sel.value) + Number(b.dataset.step)];
+    if (v == null) return;
+    sel.value = v; sel.dispatchEvent(new Event('change'));
+  }));
+  document.querySelectorAll('#sa-nur [data-nur]').forEach(b => b.addEventListener('click', () => {
+    const sel = $('sa-nursery'); if (sel.value === b.dataset.nur) return;
+    sel.value = b.dataset.nur;
+    document.querySelectorAll('#sa-nur [data-nur]').forEach(x => x.classList.toggle('on', x === b));
+    sel.dispatchEvent(new Event('change'));
+  }));
+  ['sa-nursery', 'sa-year', 'sa-hmonth'].forEach(id => $(id).addEventListener('change', () => { saStepSync(); if (SA.loaded) saRender(); }));
   async function saStart() {
     try {
       await saLoad();

@@ -298,18 +298,22 @@ const DATA = {
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
   ok(R.lab.join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
-  ok(R.ac[6] && R.ac[6].t === '🌱73%' && R.ac[8].t === '🌱26%' && R.ac[9].t === '🌱1%', 'Actual transplant B11 2026: the cycle of 12,275 is within 5% of the 12,000 capacity, so its months are shares of 12,275 adding to 100: Jul 73% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
+  ok(R.ac[6] && R.ac[6].t === '73%' && R.ac[8].t === '26%' && R.ac[9].t === '1%', 'Actual transplant B11 2026: the cycle of 12,275 is within 5% of the 12,000 capacity, so its months are shares of 12,275 adding to 100: Jul 73% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
-  ok(R.tg[2] && R.tg[2].t === '🌱100%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121, the whole of its cycle: 100%)', R.tg[2]);
-  ok(R.ac[4] && R.ac[4].s === '$15%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', R.ac[4]);
-  ok(R.ac[3] && R.ac[3].s === '$10%' && R.tg[1].s === '$90%', 'Sales B11: April actual 1,200 (10% of 12,000; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
+  ok(R.tg[2] && R.tg[2].t === '100%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121, the whole of its cycle: 100%)', R.tg[2]);
+  ok(R.ac[4] && R.ac[4].s === '15%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', R.ac[4]);
+  ok(R.ac[3] && R.ac[3].s === '10%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (10% of 12,000; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
   ok(R.ac[3] && R.ac[3].l === '2 mo late', 'FAST OR SLOW: the May 2025 cycle first sold in April 2026, the 11th month against 9, 2 months late', R.ac.map(c => c.l));
   ok(R.ac[6] && R.ac[6].l === '4 mo late', '…and the next cycle went in July 2026, 14 months after the last against 10, 4 months late', R.ac[6]);
   ok(R.ac.filter(c => c.l).length === 2, '…and only on the month it happened', R.ac.map(c => c.l));
   ok(R.ac.every(c => !/,/.test(c.s + c.t)), 'only percentages, no numbers', R.ac);
-  ok(await pr.evaluate(() => !document.querySelector('#lp-rot .lp-legend')), 'no legend line: $ is sales, 🌱 is transplant');
+  ok(await pr.evaluate(() => !document.querySelector('#lp-rot .lp-cur') && !/🌱/.test(document.getElementById('lp-rot-all').textContent)), 'no $ and no 🌱 on the grid (the office: "把icon removed")');
+  ok(await pr.evaluate(() => { const l = document.querySelector('#lp-rot-legend .lp-rot-legend'); return !!l && ['Sales target','Transplant target','Actual sales','Actual transplanted'].every(w => l.textContent.includes(w)); }), 'a colour legend sits top right of the grid');
+  ok(await pr.evaluate(() => new Set([...document.querySelectorAll('#lp-rot-all .ln.s')].filter(e => e.closest('.act')).map(e => getComputedStyle(e).backgroundColor)).size <= 1), 'every sales actual is one fixed colour');
   ok(re.length === 0, 'no page errors', re);
+  const band = await pr.evaluate(() => { const g = document.getElementById('lp-rot-all'), b = g.querySelector('.lp-rot-band'); if (!b) return null; const mh = [...g.querySelectorAll('.lp-rot-mh')].pop(); return { bandR: Math.round(b.getBoundingClientRect().right), lastR: Math.round(mh.getBoundingClientRect().right) }; });
+  ok(band && band.bandR >= band.lastR, 'the lighter band of every second plot runs to the last month of the strip, not half way (the office: "浅紫色怎么一半一半的")', band);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
   /* Pusingan Printed Version: the same grid on a page as it will print. */
   await pr.click('#lp-side .lp-side-b[data-view="rotprint"]').catch(() => {});
@@ -494,10 +498,12 @@ const DATA = {
   await p9.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
   await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; });
-  ok(rot9 && rot9.tg[3].t === '🌱100%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
+  ok(rot9 && rot9.tg[3].t === '100%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
   await p9.reload();
   await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
+  const mcT = await p9.evaluate(() => [...document.querySelectorAll('#lp-set table.lp-mc')].map(t => ({ sum: [...t.querySelectorAll('[data-mc]')].reduce((a, i) => a + (Number(i.value) || 0), 0), shown: (t.querySelector('[data-mc-total]') || {}).textContent || '' })));
+  ok(mcT.length && mcT.every(x => x.shown === x.sum.toLocaleString('en-MY')), 'each nursery maximum capacity column carries its Total (the office: "要有total")', mcT);
   if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="maxcap"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_mc.png') }); }
   if (process.env.SHOT) { const el = await p9.$('#lp-set'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings_all.png') }); }
   if (process.env.SHOT) await p9.locator('#lp-set').screenshot({ path: path.join(process.env.SHOT, 'lop_settings.png') }).catch(() => {});

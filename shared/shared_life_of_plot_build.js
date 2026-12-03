@@ -567,24 +567,42 @@
            year is named over each January when there is more than one. */
         const yms = rows.length ? rows[0].months.map(x => x.ym) : MON.map((m, i) => year + '-' + String(i + 1).padStart(2, '0'));
         const multi = new Set(yms.map(ym => ym.slice(0, 4))).size > 1;
-        let h = '<div class="lp-rot-stk a"></div><div class="lp-rot-stk b"></div>' + yms.map(ym => {
+        /* Every item is PLACED (grid-area), so a band can sit behind a plot's two
+           rows: every second plot is a lighter purple band behind white cells
+           (the office: "背景就原本紫色 下一行 更浅一点的紫色"). The bands go at the
+           end, so the cells keep their order for anybody reading them in turn. */
+        const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
+        let bands = '';
+        let h = `<div class="lp-rot-stk a"${ga(1, 1)}></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
             const m = MON[+ym.slice(5, 7) - 1];
-            return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}">${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
+            return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
         }).join('');
         /* Each plot is two rows, the office: Target (sales target over transplant
            target) and Actual (sales so far this round over transplanted). */
-        rows.forEach(r => {
+        rows.forEach((r, ri) => {
+            /* Every second plot a shade darker, as the reports do, but only a touch
+               (the office: "B1 浅 B2深 但是色差一点点就好"). */
+            const z = ri % 2 ? ' dk' : '', R = 2 + 2 * ri;
+            // Spanned by COUNT, never to -1: Life of Plot lays several years in one
+            // strip, past the twelve explicit columns, and -1 stops at the twelfth
+            // (the office: "浅紫色怎么一半一半的").
+            if (z) bands += `<div class="lp-rot-band" style="grid-area:${R}/1/span 2/span ${2 + yms.length}" aria-hidden="true"></div>`;
             /* "我们prefer看percentage": every figure is a % of the plot capacity,
                large, with the number small beside it. Sales actual is this round
                so far; transplant is the month own. No capacity keyed: the number. */
             const pctOf = v => r.cap > 0 ? Math.floor(v / r.cap * 100) : null;
             // "完全只看percentage 把号码全部拿掉": the % alone; the number is in the
             // hover. A plot with no capacity keyed has no % to give, so its number.
-            // No legend: "$" says sales and "🌱" says transplant (the office).
-            const fig = (v, pct, mark) => `<b>${mark === '$' ? '<i class="lp-cur">$</i>' : mark}${pct != null ? pct + '%' : fmt(v)}</b>`;
-            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b">Actual</div>`;
-            r.months.forEach(x => {
+            // No icon (the office: "把icon removed"): the colour says sales or
+            // transplant, and lpRotLegendHtml says which colour is which.
+            const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
+            r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
+                /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
+                   Target row runs on (the office: "如果我选11月就actual部分就show到
+                   11月 但是target可以到12月"). */
+                const cut = opt.actualTo && x.ym > opt.actualTo;
                 /* The Target hover, the office: the same shape as the Actual one, one
                    line a batch with its quantity under each target. */
                 const sPct = r.cap > 0 && x.colPlan > 0 ? (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) : null;
@@ -598,7 +616,7 @@
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
                 const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}"${tipT ? ` title="${tipT}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT ? ` title="${tipT}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -623,8 +641,9 @@
                 const tipAT = x.tr > 0 ? [`Transplanted${x.trHide ? ' (small month, not shown)' : ''}:`].concat((x.trB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
-                const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
-                const sl = x.colMine > 0 ? `<span class="ln s ${cls}" title="${tipAS}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
+                // ONE colour for sales, never light to dark (the office: "sales我也不要
+                // 浅到深 固定一个颜色就好").
+                const sl = x.colMine > 0 ? `<span class="ln s s1" title="${tipAS}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
                 const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1" title="${tipAT}">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 const tipA = !sl && !tl ? [x.col > 0 ? tipAS : '', tipAT].filter(Boolean).join('&#10;') : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
@@ -638,31 +657,43 @@
                 // Each tag sits right under the figure it is about.
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
-                ac += `<div class="lp-rot-cc act${fut}"${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
+                if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
+                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
-            h += `<div class="lp-rot-plot two lp-rot-stk a"><b>${r.plot}</b></div>` + tg + ac;
+            h += `<div class="lp-rot-plot two lp-rot-stk a${z}"${ga(R, 1, 2)}><b>${r.plot}</b></div>` + tg + ac;
         });
-        return h;
+        return h + bands;
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
 .lp-rot-rl { align-self:center; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
 .lp-rot-cc { min-height:44px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:3px 4px; font-size:11.5px; }
-.lp-rot-cc.tgt { border-style:dashed; border-color:#c9b8a6; }
+/* Target dashed and Actual solid must read apart at a glance (the office:
+   "target and actual 的实线虚线对比不明显"): a heavier, darker dash. */
+.lp-rot-cc.tgt { border:2px dashed #a8896a; }
+.lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
 .lp-rot-cc.tgt .ln.s { color:#B8732A; font-weight:700; }
 .lp-rot-cc.tgt .ln.t { color:#2E7D4F; font-weight:700; }
 .lp-rot-cc.act .ln { font-weight:800; }
-.lp-rot-cc .ln.c1 { background:#F5E6C8; color:#5B3F12; }
-.lp-rot-cc .ln.c2 { background:#DDA04B; color:#3F2A08; }
-.lp-rot-cc .ln.c3 { background:#B8730E; color:#fff; }
 .lp-rot-cc .ln.t1 { background:#2E7D4F; color:#fff; }
-.lp-rot-cc .ln b { font-size:13px; font-weight:800; }
+.lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
+.lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
+.lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
+.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#B8732A; background:#fff; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#2E7D4F; background:#fff; }
+.lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
+.lp-rot-legend .sw.at { background:#2E7D4F; color:#fff; }
+/* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
+   figure is a right-aligned box as wide as "100%", figures tabular. */
+.lp-rot-cc .ln b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
+.lp-rot-cc.two .ln b { display:inline-block; min-width:4.2ch; text-align:right; }
+/* A cell with ONE figure centres it (the office: "如果格子里只有单独的号码 就放中间"). */
 .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
 .lp-rot-cc { min-height:48px; }
 .lp-rot-top { margin-top:10px; }
-.lp-rot-cc .lp-cur { font-style:normal; color:#8B1A1A; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
 .lp-rot-cc .lag { font-size:9.5px; font-weight:800; border-radius:4px; padding:0 4px; line-height:1.5; }
 .lp-rot-cc .lag.late { background:#fde4e1; color:#b42318; }
@@ -677,7 +708,17 @@
 .lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
 .lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
+.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f3e8f5); border-radius:12px; margin:5px -4px -5px -4px; pointer-events:none; }
+.lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
+.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f3e8f5); }
+.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f3e8f5), 5px 0 0 var(--lp-rot-band, #f3e8f5); }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
+    /* What each colour means, top right of the grid (the office: "在表格右上角
+       加标注 什么颜色代表什么"), drawn the same on both pages. */
+    function lpRotLegendHtml() {
+        const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
+    }
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
         const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;

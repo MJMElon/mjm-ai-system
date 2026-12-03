@@ -115,6 +115,8 @@
         table.lp-mc .r { text-align:right; }
         table.lp-mc td.p { font-weight:800; color:#3d2610; }
         table.lp-mc input { width:100px; padding:4px 6px; border:1px solid #e1cce4; border-radius:6px; font-weight:700; text-align:right; background:#fff; }
+        table.lp-mc tfoot td { border-top:2px solid #c9b0cf; border-bottom:0; padding:6px; font-weight:900; color:#3d2610; }
+        table.lp-mc tfoot b { display:inline-block; width:100px; padding:0 7px; text-align:right; font-size:13px; }
         table.lp-mc input:disabled { background:#f9f0fa; color:#5c3d1e; }
         .lp-set-save:disabled { opacity:.5; cursor:default; }
         .lp-set-msg { font-size:12px; font-weight:700; color:#8a7a68; }
@@ -179,7 +181,9 @@
         .lp-maxcap { display:block; font-size:10px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
         .lp-rot-t { font-size:15px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:11px; font-weight:700; color:#8a7a68; margin-top:2px; }
-        .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); }
+        .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); --lp-rot-band:#fff; }
+        /* On this purple panel the band is WHITE, so the plots go purple, white,
+           purple (the office: "life of plot这里的颜色就用浅紫色和白色交错"). */
         .lp-rot-c { height:46px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#3d2610; }
         .lp-rot-c small { font-size:10px; font-weight:600; }
         .lp-rot-c.fut { background:#eee4ef; border-color:#eee4ef; }
@@ -307,7 +311,7 @@
             <!-- ONE grid, the office: "combine jualan and transplant", each plot two
                  rows, Target then Actual, each cell sales over transplant. -->
             <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-t">Pusingan Jualan &amp; Transplant</div></div>
-                </div>
+                <div id="lp-rot-legend"></div></div>
             <!-- Pusingan Printed Version: the page as it will come off the printer. -->
             <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
@@ -353,7 +357,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=25"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=32"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -949,7 +953,7 @@
                     + g.plots.map(p => {
                         const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), v = lpMaxCapOf(p, Number((S.maxCap || {})[k]) || 0, (S.maxCapAt || {})[k]) || '';
                         return `<tr><td class="p">${esc(p.plot)}</td><td class="r"><input type="number" min="1" step="1" data-mc="${esc(k)}" data-auto="${auto || ''}" value="${v}"${dis}></td></tr>`;
-                    }).join('') + `</tbody></table></div>`).join('') + `</div>`
+                    }).join('') + `</tbody><tfoot><tr><td class="p">Total</td><td class="r"><b data-mc-total>${lpMcTotal(g, S).toLocaleString('en-MY')}</b></td></tr></tfoot></table></div>`).join('') + `</div>`
                   : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
         }
         return `<div class="lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
@@ -962,7 +966,16 @@
         lpSetBind(el);
         if (note) { const m = el.querySelector('[data-ls-msg]'); if (m) m.textContent = note; }
     }
+    /* A nursery total under its column (the office: "要有total"): the figures
+       in its boxes, kept live while somebody keys. */
+    function lpMcTotal(g, S) {
+        return g.plots.reduce((a, p) => { const k = lpPlotKey(p.plot); return a + (Number(lpMaxCapOf(p, Number((S.maxCap || {})[k]) || 0, (S.maxCapAt || {})[k])) || 0); }, 0);
+    }
     function lpSetBind(root) {
+        root.querySelectorAll('table.lp-mc').forEach(t => t.addEventListener('input', () => {
+            const n = [...t.querySelectorAll('[data-mc]')].reduce((a, i) => a + (Number(i.value) || 0), 0);
+            const b = t.querySelector('[data-mc-total]'); if (b) b.textContent = n.toLocaleString('en-MY');
+        }));
         root.querySelectorAll('[data-ls-edit]').forEach(b => b.addEventListener('click', () => { if (!lpMayEditSettings()) return; LP_SET_EDITING.add(b.dataset.lsEdit); lpSetDrawSection(b.dataset.lsEdit); }));
         root.querySelectorAll('[data-ls-cancel]').forEach(b => b.addEventListener('click', () => { LP_SET_EDITING.delete(b.dataset.lsCancel); lpSetDrawSection(b.dataset.lsCancel); }));
         root.querySelectorAll('[data-ls-save]').forEach(b => b.addEventListener('click', () => saveSettings(b.dataset.lsSave)));
@@ -1252,6 +1265,7 @@
         { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
             `<span>Each bar counts cycles: transplanted once is 1, sold in two cycles is 2</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         lpRotEnsureCss();
+        { const lg = document.getElementById('lp-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
         /* ONE STRIP OF EVERY YEAR, scrolled sideways (the office: "鼠标scroll
            down就是往右 可以看到2027 scroll up就是往左 可以看到之前的"). Each year
            is worked out on its own and laid end to end; the year chips scroll
