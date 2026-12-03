@@ -289,24 +289,29 @@ async function boot(browser) {
         && /belum disediakan/.test((await view('watering')).text || ''), true);
   await page.evaluate(() => { if (typeof setLang === 'function') setLang('en'); });
 
-  /* ── 6. on a phone only the maintenance record is offered ───────── */
+  /* ── 6. on a phone all four are there, as a row under the tabs ──── */
   console.log('\nOn a phone (390 wide)');
-  await press('pn-subtab-watering');
-  await page.waitForTimeout(200);
+  await press('pn-subtab-list');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
   const shownIds = () => page.evaluate(() => ['pn-subtab-list', 'pn-subtab-chart', 'pn-subtab-watchman', 'pn-subtab-watering']
-    .filter((i) => { const b = document.getElementById(i); return b && getComputedStyle(b).display !== 'none'; }));
-  check('only Monthly Maintenance Record is shown', await shownIds(), ['pn-subtab-list']);
-  check('a view left open goes back to the record', (await view('list')).shown, true);
-  check('and the watering view is gone', (await view('watering')).shown, false);
-  await page.evaluate(() => switchRecordView('chart'));
-  await page.waitForTimeout(200);
-  check('asking for another record on a phone lands on the record', (await view('list')).shown, true);
+    .filter((i) => { const b = document.getElementById(i); return b && getComputedStyle(b).display !== 'none' && b.offsetParent; }));
+  check('all four entries are shown', (await shownIds()).length, 4);
+  check('and each can be opened', await page.evaluate(() => {
+    document.getElementById('pn-subtab-watering').click();
+    return getComputedStyle(document.getElementById('recview-watering')).display !== 'none';
+  }), true);
+  check('Worker Activity shows its jobs too', await page.evaluate(() => {
+    const t = [...document.querySelectorAll('.pn-tab')].find((x) => /Worker Activity/.test(x.textContent));
+    t && t.click();
+    const b = document.getElementById('pn-subtab-manuring');
+    return !!(b && b.offsetParent);
+  }), true);
+  check('the page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= 391), true);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'phone.png') });
+  await page.evaluate(() => { const t = [...document.querySelectorAll('.pn-tab')].find((x) => /Work Records/.test(x.textContent)); t && t.click(); });
   await page.setViewportSize({ width: 1600, height: 1100 });
   await page.waitForTimeout(300);
-  check('back on a desk all four are there again', (await shownIds()).length, 4);
 
   check('no page errors', pageErrors, 0);
 

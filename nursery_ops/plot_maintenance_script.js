@@ -9000,14 +9000,7 @@ let _recordView = 'list';
    -- _syncSubNav only touches the ids it is handed, so a view missing from
    here stays lit for ever once pressed. Neither draws or reads anything. */
 const RECORD_VIEW_KEYS = ['list', 'chart', 'watchman', 'watering'];
-/* ON A PHONE ONLY THE MAINTENANCE RECORD IS OFFERED. The office: "电话版本
-   只show monthly maintenance 其他三个没有好看". The three other entries are
-   hidden by the stylesheet at the same width, and a view asked for there
-   (a reload, a link) lands on the record instead of a page nobody can reach. */
-const REC_PHONE_MQ = '(max-width:768px)';
-function _recPhone() { return !!(window.matchMedia && window.matchMedia(REC_PHONE_MQ).matches); }
 function switchRecordView(view) {
-  if (view !== 'list' && _recPhone()) view = 'list';
   _recordView = view;
   _syncSubNav('subtab-', RECORD_VIEW_KEYS, view);
   _syncSubNav('pn-subtab-', RECORD_VIEW_KEYS, view);
@@ -18389,12 +18382,3 @@ function _fnAllowed(name) {
   });
 })();
 
-/* A desk window narrowed to a phone width while another record is open goes
-   back to the one entry still offered there. */
-if (window.matchMedia) {
-  try {
-    window.matchMedia(REC_PHONE_MQ).addEventListener('change', e => {
-      if (e.matches && typeof _recordView !== 'undefined' && _recordView !== 'list') switchRecordView('list');
-    });
-  } catch (_) {}
-}
