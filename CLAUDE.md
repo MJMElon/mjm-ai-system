@@ -13258,6 +13258,9 @@ steppers (`.sa-step`, over hidden selects), and the Month cuts the Pusingan
 LAST month: the report made in December is November for Pusingan, while the
 height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedling Height
 显示 12 月"*). December reads the next January.
+The height TITLE names the month picked; only its figures are the month after
+(*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
+one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the

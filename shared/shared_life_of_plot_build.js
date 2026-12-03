@@ -573,7 +573,7 @@
            end, so the cells keep their order for anybody reading them in turn. */
         const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
         let bands = '';
-        let h = `<div class="lp-rot-stk a"${ga(1, 1)}></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
+        let h = `<div class="lp-rot-stk a" style="grid-area:1/1/span 1/span 2"></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
             const m = MON[+ym.slice(5, 7) - 1];
             return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
         }).join('');
@@ -660,7 +660,7 @@
                 if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
                 ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
-            h += `<div class="lp-rot-plot two lp-rot-stk a${z}"${ga(R, 1, 2)}><b>${r.plot}</b></div>` + tg + ac;
+            h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
         return h + bands;
     }
@@ -709,14 +709,18 @@
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
 /* The sticky labels SPREAD their colour 8px all round, so no gap or margin
    between them lets a scrolled cell show through (the office: "scroll的时候有脏点"). */
-.lp-rot-grid.scroll .lp-rot-stk.a, .lp-rot-grid.scroll .lp-rot-stk.b { box-shadow:0 0 0 8px var(--lp-rot-bg, #fff); }
-.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; }
+/* The plot name is ONE block across both label columns and both rows, the
+   band own height, so it covers every gap the scrolled cells pass under. The
+   Target and Actual words ride on it, transparent. No shadows: their corners
+   were the dots. */
+.lp-rot-grid.scroll .lp-rot-plot.lp-rot-stk.a { margin:5px 0 -5px 0; }
+.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; z-index:4; background:transparent; }
 /* The band starts at the grid edge and the plot name sits inside it (the office:
    "一半一半" was the name hanging on the band edge). */
 .lp-rot-band { z-index:0; background:var(--lp-rot-band, #f8f2f9); border-radius:12px; margin:5px -4px -5px 0; pointer-events:none; }
 .lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
-.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f8f2f9); }
-.lp-rot-grid.scroll .lp-rot-stk.a.dk, .lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:0 0 0 8px var(--lp-rot-band, #f8f2f9); }
+.lp-rot-grid.scroll .lp-rot-stk.a.dk { background:var(--lp-rot-band, #f8f2f9); border-radius:12px 0 0 12px; }
+.lp-rot-grid.scroll .lp-rot-stk.b.dk { background:transparent; }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     /* What each colour means, top right of the grid (the office: "在表格右上角
        加标注 什么颜色代表什么"), drawn the same on both pages. */

@@ -195,13 +195,16 @@ const server = http.createServer((req, res) => {
     if (!el) return null;
     const g = [...el.children];
     const row = plot => { const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null;
-      const cells = a => g.slice(a + 1, a + 13).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', cls: ((c.querySelector('.ln.s') || {}).className || ''), l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') }));
-      return { tg: cells(i + 1), ac: cells(i + 14), lab: [g[i + 1].textContent, g[i + 14].textContent] }; };
+      const yms = [...el.querySelectorAll('.lp-rot-mh[data-ym]')].map(x => x.dataset.ym), nM = yms.length, o = Math.max(0, yms.indexOf('2026-01'));
+      const cells = a => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', cls: ((c.querySelector('.ln.s') || {}).className || ''), l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') }));
+      return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; };
     return { old: !!document.getElementById('sa-grid-sales') || !!document.getElementById('sa-grid-tr'),
-      months: g.filter(k => k.classList.contains('lp-rot-mh')).map(k => k.textContent),
+      months: g.filter(k => k.classList.contains('lp-rot-mh') && (k.dataset.ym || '').startsWith('2026')).map(k => k.textContent.replace(/^\d{4}/, '').trim()),
+      scroll: el.classList.contains('scroll'), years: [...new Set([...el.querySelectorAll('.lp-rot-mh[data-ym]')].map(x => x.dataset.ym.slice(0, 4)))],
       plots: g.filter(k => k.classList.contains('lp-rot-plot')).map(k => k.textContent), b1: row('B1') };
   });
   ok(G && !G.old, 'Jualan and Transplant are ONE grid, as on Life of Plot', G && G.old);
+  ok(G && G.scroll && G.years.length > 1, 'the grid is one strip of every year, scrolled left and right (the office: "site audit 那边也要可以scroll左边右边")', G && G.years);
   ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', 'twelve month columns, in English', G && G.months);
   ok(G && G.plots[0] === 'B1' && G.plots.length === 2, 'B1 named by its plot only; two BNN plots', G && G.plots);
   if (G && G.b1) {
@@ -219,13 +222,13 @@ const server = http.createServer((req, res) => {
   /* The same grid as Life of Plot draws: the shared builder and drawing,
      nothing worked out here again. */
   { const html = fs.readFileSync(path.join(ROOT, 'reporting', 'nursery_dashboard.html'), 'utf8');
-    ok(/shared_life_of_plot_build\.js/.test(html) && /lpRotationGridHtml\(lr/.test(html) && /lpRotation\(SA\.model/.test(html),
+    ok(/shared_life_of_plot_build\.js/.test(html) && /lpRotationGridHtml\((lr|all)/.test(html) && /lpRotation\(SA\.model/.test(html),
       'the Site Audit grid is the Life of Plot grid: the same builder and the same drawing'); }
   /* Seedling Height is the month AFTER the one picked (the office: "选 11 月时
      Pusingan 显示到 11 月 Seedling Height 显示 12 月"): pick September, read October. */
   await page.click('.sa-step[data-for="sa-hmonth"] [data-step="-1"]');
   await page.waitForTimeout(150);
-  ok(/Sep 2026$/.test(await page.textContent('#sa-rot-title')) && /Oct 2026$/.test(await page.textContent('#sa-h-title')), 'Month Sep: Pusingan reads Sep, Seedling Height reads the month after, Oct', [await page.textContent('#sa-rot-title'), await page.textContent('#sa-h-title')]);
+  ok(/Sep 2026$/.test(await page.textContent('#sa-rot-title')) && /Sep 2026$/.test(await page.textContent('#sa-h-title')), 'Month Sep: both titles say Sep, and the height bars are the October audits (checked below)', [await page.textContent('#sa-rot-title'), await page.textContent('#sa-h-title')]);
   const Hh = await page.evaluate(() => ({
     bars: document.querySelectorAll('#sa-hchart svg .hit').length,
     suit: !!document.querySelector('#sa-hchart svg line.suit'),
