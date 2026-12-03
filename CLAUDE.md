@@ -380,6 +380,22 @@ same-day loss, a press with no record, a plot outside the list (which is
 restored, and should be), a folder name that is not a date, a database where
 no record carries any link, and three runs in a row.
 
+**IT PUT 28 PHOTOS BACK ONTO 9 RECORDS AND NOT ONE WAS A ROW THE OFFICE HAD
+SENT IN**, which is the question to be ready for: *里面的那些plot怎么没有*.
+Five of the nine were plots nobody had asked about (B4, U9, N11, U4, N3),
+found only because the repair sweeps every plot. The office own rows are a
+different class, and the answer is not a reading of the code —
+`shared/CHECK_what_happened_to_the_rows_i_asked_about.sql` takes a list of
+plot, day and job exactly as the Work Records list shows them and answers
+each one off the data: **ALREADY HAS A PHOTO** (so the cell should not read
+No photo), **CAN BE PUT BACK** (run the restore), **NEVER UPLOADED** (the
+record is there, the bucket holds nothing for that day), or **NO RECORD THAT
+DAY** — and for that last one it prints which days that plot and job DOES
+carry records on, so the day the record really holds is read off the data
+instead of guessed at. Its last section lists every photo the bucket holds
+for those plots that month whatever day it sits under, so a plot is never
+reported empty when it is not.
+
 ## A plot the salary claim does not know pays nobody
 
 A work record names its PLOT and nothing else, so the plot is what puts it
