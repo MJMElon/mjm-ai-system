@@ -13131,6 +13131,17 @@ it (keying lower was the office answer to it); a figure saved with no day is
 overtaken by nothing. Nothing to run in the
 database. `tests/the_transplant_target_reads_as_the_office.cjs` holds it.
 
+**ONE "full" figure, and a cycle is ALWAYS 100** (the office: *"进档后保证100%
+… 反正不管怎样就是要等于100"*). Settings → Pusingan Transplant is five rows:
+Transplant target, **Full if within** (`trCycleWithin`, which now also decides
+when a month reads 100%; `trFullWithin` is no longer read), **Small month under**
+(`trHideUnder`), **Show small months** (`trShowSmall`) and **Round target to
+every** (`trStep`). On a cycle on its own total, `lpCycleTrPct` hands back `tgt`:
+the target rounded to whole steps by largest remainder, every month at least one
+step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
+5 reads 35 + 30 + 35). With Show small months On the small months are IN the 100,
+target and actual; Off they are out and the rest add to 100.
+
 **A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
 100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多
 就可以代表有两个区域in 1 plot"*). `lpCycleTrPct` in the shared builder: while a

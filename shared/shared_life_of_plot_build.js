@@ -200,15 +200,21 @@
     /* THE TRANSPLANT TARGET AS THE OFFICE READS IT (the office: a target is
        100%, or a part of a plot split in areas; a 5% is a replanting that needs
        no target). Settings: hide a target under trHideUnder % of capacity, read
-       one within trFullWithin % of 100 as 100, and round the rest to the nearest
+       one within trCycleWithin % of 100 as 100, and round the rest to the nearest
        trStep % ("每5%跳一个挡位"). 0 is off and gives the raw %. Only the %
        SHOWN moves; trPlan, the seedlings, is untouched. */
-    function lpTrTargetPct(amount, cap, P, rawPct) {
+    function lpTrTargetPct(amount, cap, P, rawPct, fixed) {
         if (!(amount > 0)) return { show: false, pct: null };
         if (!(cap > 0)) return { show: true, pct: null };
         // rawPct: the % the cycle rule already gave this month (lpCycleTrPct).
-        const raw = rawPct != null ? rawPct : amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0, step = Number(P.trStep) || 0;
-        if (hide > 0 && raw < hide) return { show: !!P.trShowSmall, pct: Math.max(1, Math.round(raw)), raw, small: true };
+        // fixed: the target a cycle on its own total already settled, full and
+        // rounded so the cycle adds to exactly 100 (lpCycleTrPct tgt).
+        /* ONE "full" figure (the office agreed): trCycleWithin decides both whether
+           a cycle is on its own total and when a month reads as 100%. */
+        const raw = rawPct != null ? rawPct : amount / cap * 100, hide = Number(P.trHideUnder) || 0, step = Number(P.trStep) || 0;
+        const full = P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
+        if (hide > 0 && raw < hide && !P.trShowSmall) return { show: false, pct: Math.max(1, Math.round(raw)), raw, small: true };
+        if (fixed != null) return { show: true, pct: fixed, raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
@@ -259,8 +265,8 @@
         /* col: the SALES target of each month, the same split asked of colPct
            (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
            sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
-        const pct = {}, own = {}, hid = {}, col = {};
-        if (!(cap > 0)) return { pct, own, hid, col };
+        const pct = {}, own = {}, hid = {}, col = {}, tgt = {};
+        if (!(cap > 0)) return { pct, own, hid, col, tgt };
         const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
         const split = (keys, w, sum) => {
             const tot = keys.reduce((a, k) => a + w[k], 0);
@@ -278,15 +284,28 @@
             const total = yms.reduce((a, ym) => a + amt[ym], 0);
             if (!(total > 0)) return;
             const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
-            let keep = yms.filter(ym => !(hide > 0 && amt[ym] / den * 100 < hide));
+            /* Show small months On: they are in the 100 too ("不管怎样就是要等于100"). */
+            let keep = P && P.trShowSmall ? yms : yms.filter(ym => !(hide > 0 && amt[ym] / den * 100 < hide));
             if (!keep.length) keep = yms;
             yms.filter(ym => !keep.includes(ym)).forEach(ym => { hid[ym] = true; pct[ym] = (pct[ym] || 0) + amt[ym] / den * 100; col[ym] = (col[ym] || 0) + amt[ym] / den * colP; });
             if (isOwn) {
                 const tr = split(keep, amt, 100), cs = split(keep, amt, colP);
                 keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + tr[ym]; col[ym] = (col[ym] || 0) + cs[ym]; own[ym] = true; });
+                /* THE TARGET, rounded to trStep and STILL adding to exactly 100 (the
+                   office: "进档后保证100% … 反正不管怎样就是要等于100"): the step is
+                   handed out in whole steps by largest remainder, every month keeps
+                   at least one, and what 100 is not a whole number of steps of is
+                   added to the largest. Without a step it is the split above. */
+                const step = Number(P && P.trStep) || 0;
+                if (step > 0 && keep.length * step <= 100) {
+                    const units = Math.floor(100 / step), u = split(keep, amt, units);
+                    keep.forEach(ym => { if (!u[ym]) { const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]); u[big]--; u[ym] = 1; } });
+                    const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]);
+                    keep.forEach(ym => { tgt[ym] = u[ym] * step + (ym === big ? 100 - units * step : 0); });
+                } else keep.forEach(ym => { tgt[ym] = tr[ym]; });
             } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
         });
-        return { pct, own, hid, col };
+        return { pct, own, hid, col, tgt };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -349,7 +368,7 @@
                     tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
                     trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
-                    trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P, cyPct.pct[lpShiftYM(ym, -P.trMonths)]),
+                    trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1

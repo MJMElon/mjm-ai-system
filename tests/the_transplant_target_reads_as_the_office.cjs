@@ -14,7 +14,7 @@ try {
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
 
-const S = { trHideUnder: 10, trFullWithin: 10, trStep: 5 };
+const S = { trHideUnder: 10, trCycleWithin: 10, trStep: 5 };
 const cap = 1000;
 ok(t(950, cap, S).pct === 100 && t(950, cap, S).show, '95% within 10 of 100 reads as 100%', t(950, cap, S));
 ok(t(50, cap, S).show === false, '5% (a replanting) is under the floor and not shown', t(50, cap, S));
@@ -23,7 +23,7 @@ ok(t(320, cap, S).pct === 30 && t(330, cap, S).pct === 35, '32% reads 30% and 33
 ok(t(280, cap, S).pct === 30, '28% rounds to 30%', t(280, cap, S));
 ok(t(740, cap, S).pct === 75, '74% rounds to 75%', t(740, cap, S));
 ok(t(1020, cap, S).pct === 100, '102% reads as 100%', t(1020, cap, S));
-const off = { trHideUnder: 0, trFullWithin: 0, trStep: 0 };
+const off = { trHideUnder: 0, trCycleWithin: 0, trStep: 0 };
 ok(t(950, cap, off).pct === 95 && t(50, cap, off).pct === 5 && t(50, cap, off).show, 'nothing set: the plain % as before', [t(950, cap, off), t(50, cap, off)]);
 ok(t(950, 0, S).show && t(950, 0, S).pct === null, 'no capacity keyed: shown as the number, no %', t(950, 0, S));
 ok(t(0, cap, S).show === false, 'no target: nothing', t(0, cap, S));
@@ -108,6 +108,26 @@ if (F.grid) {
   ok(rc['2026-01'] + rc['2026-06'] === 90, 'with no colPct set the cycle adds up to the default 90', rc);
   const r2 = cy(p, 2352, { trCycleWithin: 5, colPct: 85 }), rc2 = r2.col || {};
   ok(rc2['2026-01'] + rc2['2026-06'] === 85, 'it follows the Settings collection %', rc2);
+}
+// "进档后保证100% … 反正不管怎样就是要等于100": rounding to a step, and showing
+// the small months, both keep a cycle at exactly 100.
+{
+  const cy = F.cy || (() => ({ tgt: {}, pct: {} }));
+  const b = (m) => ({ tByMonth: m });
+  const sum = o => Object.values(o || {}).reduce((a, x) => a + x, 0);
+  const three = { cycles: [{ batches: [b({ '2026-01': 3300 }), b({ '2026-02': 3300 }), b({ '2026-03': 3400 })] }] };
+  const r = cy(three, 10000, { trCycleWithin: 5, trStep: 5 });
+  ok(sum(r.tgt) === 100, '33 + 33 + 34 rounded to every 5% still adds up to 100', r.tgt);
+  ok(Object.values(r.tgt || {}).filter(x => x % 5 === 0).length >= 2, 'the months read in steps of 5', r.tgt);
+  const r0 = cy(three, 10000, { trCycleWithin: 5 });
+  ok(sum(r0.tgt) === 100, 'with no step the target is the split, adding to 100', r0.tgt);
+  const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
+  const on = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trShowSmall: true });
+  ok(sum(on.tgt) === 100 && on.tgt['2026-10'] >= 1 && !on.hid['2026-10'], 'Show small months On: the small month is in the 100', on.tgt);
+  ok(on.pct['2026-07'] + on.pct['2026-09'] + on.pct['2026-10'] === 100, 'and the actual adds up to 100 with it', on.pct);
+  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trStep: 5 });
+  ok(sum(off.tgt) === 100 && off.tgt['2026-10'] == null, 'Off: the small month is out, the rest rounded still add to 100', off.tgt);
+  ok(t(1000, 10000, { trStep: 5 }, 33, 35).pct === 35, 'a target handed in by the cycle is the one shown', t(1000, 10000, { trStep: 5 }, 33, 35));
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

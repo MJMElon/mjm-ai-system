@@ -347,7 +347,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=11"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=12"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -910,11 +910,10 @@
             + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + row('ls-trm', 'Transplant target', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
-            + row('ls-trcyc', 'One cycle if within', num('ls-trcyc', S.trCycleWithin, 0, 50), '% of max capacity', 'A cycle within this % of the plot maximum capacity adds up to 100%. Further off is two areas in one plot.')
-            + row('ls-trhide', 'Hide a month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is not shown (target and actual).')
-            + row('ls-trshow', 'Show hidden months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: the months under it are shown too. Off: not shown, and the rest of the cycle adds up to 100%.')
-            + row('ls-trfull', 'Read as 100% within', num('ls-trfull', S.trFullWithin, 0, 50), '% (0 = off)', 'A target this close to 100% reads 100%. 0 is off.')
-            + row('ls-trstep', 'Round target to every', num('ls-trstep', S.trStep, 0, 50), '% (0 = off)', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%). 0 is off.');
+            + row('ls-trcyc', 'Full if within', num('ls-trcyc', S.trCycleWithin, 0, 50), '%', 'A cycle within this % of the plot maximum capacity is one full cycle and adds up to 100%; further off is two areas in one plot. A month this close to 100% reads 100%.')
+            + row('ls-trhide', 'Small month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is a small month.')
+            + row('ls-trshow', 'Show small months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: shown, and in the 100%. Off: not shown, and the rest of the cycle adds up to 100%.')
+            + row('ls-trstep', 'Round target to every', num('ls-trstep', S.trStep, 0, 50), '% (0 = off)', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%), and a cycle still adds up to 100%. 0 is off.');
         if (sec === 'maxcap') {
             /* Down the page, two columns: Plot and Maximum capacity (the office:
                "我要直的 auto不需要出现"). The box holds the automatic figure (the most
@@ -969,9 +968,9 @@
             checks = [['colPct', 1, 100], ['colMonths', 1, 36]];
         }
         if (sec === 'transplant') {
-            v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trShowSmall = !!(document.getElementById('ls-trshow') || {}).checked; v.trFullWithin = val('ls-trfull');
+            v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trShowSmall = !!(document.getElementById('ls-trshow') || {}).checked;
             v.trStep = val('ls-trstep'); v.trCycleWithin = val('ls-trcyc');
-            checks = [['trMonths', 1, 36], ['trCycleWithin', 0, 50], ['trHideUnder', 0, 99], ['trFullWithin', 0, 50], ['trStep', 0, 50]];
+            checks = [['trMonths', 1, 36], ['trCycleWithin', 0, 50], ['trHideUnder', 0, 99], ['trStep', 0, 50]];
         }
         if (sec === 'map') {
             v.soonMonth = val('ls-soon'); checks = [['soonMonth', 1, 36]];
