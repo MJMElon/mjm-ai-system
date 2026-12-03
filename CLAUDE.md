@@ -396,6 +396,56 @@ instead of guessed at. Its last section lists every photo the bucket holds
 for those plots that month whatever day it sits under, so a plot is never
 reported empty when it is not.
 
+#### A WHOLE DAY WITH NO PHOTO MAY BE THE WRONG APP, not a failed upload
+
+10 Nov 2026 reads 15 records keyed, nought carrying a photo and nought
+files in the bucket, with 9 Nov at 36 files and 12 Nov at 39. That looks
+exactly like the upload breaking for a day, and it may not be, for a
+reason the earlier checks could not see.
+
+**THE TWO APPS SIGN THEIR RECORDS DIFFERENTLY, and that is the one thing
+in the data that tells them apart.** The FC Portal passes
+`reportedBy: staffName`, so a record of its own carries the CONDUCTOR;
+`worker_submit_maint` writes `reported_by = w.full_name` and says so in
+its own words, so a worker phone carries the WORKER. **Not one of the 15
+records on 10 Nov carries Amri**, who is on nearly every other UNN 2
+record, so that round looks as though it was keyed on worker phones.
+
+**AND A WORKER PHONE PHOTO IS ALLOWED TO BE ABSENT.** It does not ride on
+the record: the phone asks `worker_photo_ticket` for a TICKET, uploads
+into `worker_photos/<ticket>/` and only then names the files in the
+payload — and that ticket is REFUSED where the office has the photos
+switch off for that worker or `RUN_ME_worker_photos.sql` has never been
+run. `workerMaintSource.js` throws `WORKER_PHOTOS_REFUSED` and **the work
+is saved without the pictures on purpose**. In that case there was never a
+photo to lose and nothing is broken.
+
+**AND THE DAY CHECK BESIDE THIS COULD NOT SEE IT, which is the trap worth
+keeping: its worker phone column was NOUGHT by construction on every day
+of the year.** A worker photo's second path segment is the ticket UUID,
+not a date, so the `LIKE '____-__-__'` that keeps a date-shaped folder
+excluded every one of them — and the column read as evidence that the
+worker app had sent nothing that day when it could not have said
+otherwise about any day. `CHECK_was_a_whole_day_of_photos_lost.sql`
+counts them by `storage.objects.created_at` now, in Malaysian time.
+**A filter that one side of a comparison cannot pass is a comparison with
+one side missing.**
+
+`shared/CHECK_can_a_worker_phone_take_a_photo_at_all.sql` is what settles
+it off the data: whether the bucket holds ANY `worker_photos` file ever
+(a nought answers the whole question), whether the ticket table and its
+three functions are installed, and then every name on 10 Nov with whether
+the payroll register knows it — on the register is a worker phone, off it
+is a staff account — and whether that person has EVER carried a photo on
+any record on any day. **A name that never has one is a path that cannot
+make one, not a day that failed.** Tested on the scratch Postgres with the
+machinery absent and no worker photo (which draws the NO lines), with it
+installed and a worker photo that really landed, with no record on 10 Nov
+at all, and twice.
+
+**Nothing to run in the database** for the question itself; what the run
+may show is owed is `RUN_ME_worker_photos.sql`.
+
 ## A plot the salary claim does not know pays nobody
 
 A work record names its PLOT and nothing else, so the plot is what puts it

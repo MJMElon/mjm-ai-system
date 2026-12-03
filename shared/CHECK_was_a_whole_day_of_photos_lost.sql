@@ -34,21 +34,34 @@ WITH rec AS (
   FROM   nops_maint_field_records r
   WHERE  r.work_date IS NOT NULL
 ),
+/* The Field Conductor portal files a photo under the WORK DAY, so these
+   are counted by the folder name. */
 obj AS (
-  SELECT split_part(o.name, '/', 1)                             AS folder,
-         split_part(o.name, '/', 2)                             AS day_txt
+  SELECT split_part(o.name, '/', 2)                             AS day_txt
   FROM   storage.objects o
   WHERE  o.bucket_id = 'documents'
-    AND  split_part(o.name, '/', 1) IN ('maint_photos', 'worker_photos')
+    AND  split_part(o.name, '/', 1) = 'maint_photos'
     AND  length(split_part(o.name, '/', 2)) = 10
     AND  split_part(o.name, '/', 2) LIKE '____-__-__'
 ),
+/* A WORKER PHONE PHOTO CARRIES NO DATE AT ALL. Its folder is the upload
+   TICKET -- worker_photos/<ticket>/ -- so the date test above excludes
+   every one of them, and the first version of this file counted them with
+   it: the worker phone column read NOUGHT on every day of the year, which
+   is no evidence either way. They are counted here by the day the file
+   was UPLOADED, in Malaysian time. */
+wkobj AS (
+  SELECT (o.created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date  AS day
+  FROM   storage.objects o
+  WHERE  o.bucket_id = 'documents'
+    AND  split_part(o.name, '/', 1) = 'worker_photos'
+),
 pic AS (
-  SELECT day_txt::date                                          AS day,
-         count(*) FILTER (WHERE folder = 'maint_photos')        AS fc_files,
-         count(*) FILTER (WHERE folder = 'worker_photos')       AS wk_files
-  FROM   obj
-  GROUP  BY day_txt::date
+  SELECT day, sum(fc)::int AS fc_files, sum(wk)::int AS wk_files
+  FROM ( SELECT day_txt::date AS day, 1 AS fc, 0 AS wk FROM obj
+         UNION ALL
+         SELECT day,             0 AS fc, 1 AS wk FROM wkobj ) AS each_file
+  GROUP  BY day
 ),
 byday AS (
   SELECT d.day,
