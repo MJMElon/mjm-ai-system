@@ -89,6 +89,8 @@
         .lp-set-save { border:0; background:#4a7a2e; color:#fbf5fc; }
         .lp-set-edit, .lp-set-cancel { border:1px solid #e1cce4; background:#fff; color:#5c3d1e; }
         .lp-set-edit:hover, .lp-set-cancel:hover { background:#ecdcee; }
+        .lp-set-sw2 { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+        .lp-set-sw2 input { width:18px; height:18px; accent-color:#2f6b3a; }
         .lp-set-row input:disabled { background:#f9f0fa; color:#5c3d1e; }
         .lp-mc-grid { display:flex; flex-direction:column; gap:16px; margin-top:6px; }
         .lp-mc-n { font-size:12px; font-weight:800; color:#5c3d1e; margin-bottom:6px; }
@@ -338,7 +340,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=8"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=9"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -386,7 +388,7 @@
        or unreadable is the built-in values, which are what the page has
        always done. */
     const LP_SET_KEY = 'life_of_plot_settings';
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, maxCap: {}, stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -396,7 +398,7 @@
             colMonths: int(o.colMonths, D.colMonths, 1, 36), colPct: int(o.colPct, D.colPct, 1, 100), trMonths: int(o.trMonths, D.trMonths, 1, 36),
             // The transplant target as the office reads it: hide under, 100 within, the plot splits.
             trHideUnder: int(o.trHideUnder, D.trHideUnder, 0, 99), trFullWithin: int(o.trFullWithin, D.trFullWithin, 0, 50),
-            trStep: int(o.trStep, D.trStep, 0, 50), trCycleWithin: int(o.trCycleWithin, D.trCycleWithin, 0, 50),
+            trStep: int(o.trStep, D.trStep, 0, 50), trCycleWithin: int(o.trCycleWithin, D.trCycleWithin, 0, 50), trShowSmall: o.trShowSmall === true,
             // Maximum capacity keyed by hand, by plot key; absent is the automatic one.
             maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
             stages: Object.assign({}, o.stages || {}),
@@ -897,7 +899,8 @@
         if (sec === 'transplant') body = head('Pusingan Transplant')
             + `<div class="lp-set-row"><label for="ls-trm">Transplanting target based on planting age</label>${num('ls-trm', S.trMonths, 1, 36)}<span>months after planting</span></div>`
             + `<div class="lp-set-row"><label for="ls-trcyc">A cycle adds up to 100% when it is within</label>${num('ls-trcyc', S.trCycleWithin, 0, 50)}<span>% of the plot maximum capacity (further off is two areas in one plot)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trhide">Transplant: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% (target and actual; 0 shows every one)</span></div>`
+            + `<div class="lp-set-row"><label for="ls-trhide">Transplant: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% of its cycle (target and actual)</span></div>`
+            + `<div class="lp-set-row"><label for="ls-trshow">Show the months under it</label><label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label><span>Off: not shown, and the rest of the cycle adds up to 100%</span></div>`
             + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
         if (sec === 'maxcap') {
@@ -959,7 +962,7 @@
             checks = [['colPct', 1, 100], ['colMonths', 1, 36]];
         }
         if (sec === 'transplant') {
-            v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trFullWithin = val('ls-trfull');
+            v.trMonths = val('ls-trm'); v.trHideUnder = val('ls-trhide'); v.trShowSmall = !!(document.getElementById('ls-trshow') || {}).checked; v.trFullWithin = val('ls-trfull');
             v.trStep = val('ls-trstep'); v.trCycleWithin = val('ls-trcyc');
             checks = [['trMonths', 1, 36], ['trCycleWithin', 0, 50], ['trHideUnder', 0, 99], ['trFullWithin', 0, 50], ['trStep', 0, 50]];
         }

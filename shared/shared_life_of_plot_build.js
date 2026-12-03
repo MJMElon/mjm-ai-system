@@ -208,7 +208,7 @@
         if (!(cap > 0)) return { show: true, pct: null };
         // rawPct: the % the cycle rule already gave this month (lpCycleTrPct).
         const raw = rawPct != null ? rawPct : amount / cap * 100, hide = Number(P.trHideUnder) || 0, full = Number(P.trFullWithin) || 0, step = Number(P.trStep) || 0;
-        if (hide > 0 && raw < hide) return { show: false, pct: Math.floor(raw), raw };
+        if (hide > 0 && raw < hide) return { show: !!P.trShowSmall, pct: Math.max(1, Math.round(raw)), raw, small: true };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
@@ -321,8 +321,8 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100), tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
-                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? cyPct.pct[ym] : Math.floor(t(ym) / cap * 100)) : null,
-                    trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym],
+                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
+                    trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: lpTrTargetPct(t(lpShiftYM(ym, -P.trMonths)), cap, P, cyPct.pct[lpShiftYM(ym, -P.trMonths)]),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }

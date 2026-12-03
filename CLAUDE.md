@@ -13110,7 +13110,9 @@ both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
 A month under **trHideUnder** (Transplant: do not show under, now for the
 Actual row as well as the Target) is not shown, and the months left in its
 cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads 74% +
-26%. Its seedlings are still in the sales target months later.
+26%. Its seedlings are still in the sales target months later. **Show the
+months under it** (`trShowSmall`, a switch beside it, Off by default) puts such
+a month back on screen with its own small % while the rest still add to 100.
 
 **Settings is three sections plus the plot list** (the office: *"把pusingan jualan
 和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
