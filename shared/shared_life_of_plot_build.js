@@ -409,6 +409,10 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
                     colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
+                    // The batches each target is made of, for the hover (the office:
+                    // "target也是一样写法 batch xxx: xxxx").
+                    colPlanB: (sm => Object.keys(fills).filter(b => (fills[b][sm] || 0) > 0).map(b => ({ batch: b, qty: Math.round(fills[b][sm] * P.colPct / 100) })))(lpShiftYM(ym, -P.colMonths)),
+                    trPlanB: (pm => Object.keys(fills).filter(b => (fills[b][pm] || 0) > 0).map(b => ({ batch: b, qty: fills[b][pm] })))(lpShiftYM(ym, -P.trMonths)),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
@@ -551,7 +555,14 @@
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top">Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b">Actual</div>`;
             r.months.forEach(x => {
                 const fut = x.future ? ' fut' : '';
-                const tipT = `${r.plot} · ${x.ym} · Sales target ${fmt(x.colPlan)}${r.cap > 0 && x.colPlan > 0 ? ' (' + (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) + '%' + (x.colTarget && !x.colTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''} · Transplant target ${fmt(x.trPlan)}${r.cap > 0 && x.trPlan > 0 ? ' (' + pctOf(x.trPlan) + '% of capacity' + (x.trTarget && x.trTarget.show && x.trTarget.pct != null && x.trTarget.pct !== pctOf(x.trPlan) ? ', read as ' + x.trTarget.pct + '%' : '') + (x.trTarget && !x.trTarget.show ? ', under the Settings floor, not shown' : '') + ')' : ''}${r.cap > 0 ? ' · capacity ' + fmt(r.cap) : ''}`;
+                /* The Target hover, the office: the same shape as the Actual one, one
+                   line a batch with its quantity under each target. */
+                const sPct = r.cap > 0 && x.colPlan > 0 ? (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) : null;
+                const tPct = r.cap > 0 && x.trPlan > 0 ? (x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan)) : null;
+                const tipT = [`${r.plot} · ${x.ym}`]
+                    .concat(x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
+                    .concat(x.trPlan > 0 ? [`Transplant target${tPct != null ? ' ' + tPct + '%' : ''}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.trPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
+                    .join('&#10;');
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 && (!x.colTarget || x.colTarget.show) ? `<span class="ln s">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */

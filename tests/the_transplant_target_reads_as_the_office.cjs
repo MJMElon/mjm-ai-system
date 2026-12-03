@@ -36,7 +36,7 @@ if (F.grid) {
   const h = F.grid([row], { year: 2026, todayYM: '2026-12', set: {} });
   ok(/🌱100%/.test(h), 'the grid shows 100% for the 95% target', h.match(/🌱\d+%/g));
   ok(!/🌱5%/.test(h), 'the grid does not show the 5% target', h.match(/🌱\d+%/g));
-  ok(/95% of capacity, read as 100%/.test(h), 'the hover keeps the real 95%', null);
+  ok(/Transplant target 100%:/.test(h), 'the hover names the target as read, 100%', null);
 }
 // Maximum capacity (Pusingan only): the most one cycle took, unless keyed; else Work Maintenance.
 {
@@ -188,10 +188,20 @@ if (F.rot) {
     const m1 = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: bs, cycles: [{ batches: bs }] }] }] };
     const sa = [['2026-07-05', '237', 653], ['2026-07-06', '241', 827], ['2026-08-05', '237', 300]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty }));
     const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
-    const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"')) || [''])[0];
+    const tip = ym => (g.match(new RegExp('title="B1 · ' + ym + '&#10;[^"]*"', 'g')) || []).find(x => /Balance/.test(x)) || '';
     ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
     ok(/Balance: 171 \(culled 7\.27%\)/.test(tip('2026-08')), 'August: the card own 171, 7.27%', tip('2026-08'));
   }
 }
+
+  // Target hover: one line a batch with its quantity.
+  {
+    const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+    const bs = [B('225', '2025-04-10', { '2025-04': 2970 })];
+    const m2 = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
+    const g = F.grid(F.rot(m2, 'BNN', 2026, [], { B2: 3164 }, '2026-12', { colMonths: 9, colPct: 90 }), { year: 2026, todayYM: '2026-12', set: {} });
+    const t1 = (g.match(/title="B2 · 2026-01&#10;[^"]*"/) || [''])[0];
+    ok(/Sales target \d+%:&#10;Batch 225: 2,673/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673"', t1);
+  }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
