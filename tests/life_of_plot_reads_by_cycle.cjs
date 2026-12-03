@@ -309,7 +309,7 @@ const DATA = {
   ok(R.ac.filter(c => c.l).length === 2, '…and only on the month it happened', R.ac.map(c => c.l));
   ok(R.ac.every(c => !/,/.test(c.s + c.t)), 'only percentages, no numbers', R.ac);
   ok(await pr.evaluate(() => !document.querySelector('#lp-rot .lp-cur') && !/🌱/.test(document.getElementById('lp-rot-all').textContent)), 'no $ and no 🌱 on the grid (the office: "把icon removed")');
-  ok(await pr.evaluate(() => { const l = document.querySelector('#lp-rot-legend .lp-rot-legend'); return !!l && ['Sales target','Transplant target','Sales actual','Transplanted'].every(w => l.textContent.includes(w)); }), 'a colour legend sits top right of the grid');
+  ok(await pr.evaluate(() => { const l = document.querySelector('#lp-rot-legend .lp-rot-legend'); return !!l && ['Sales target','Transplant target','Actual sales','Actual transplanted'].every(w => l.textContent.includes(w)); }), 'a colour legend sits top right of the grid');
   ok(await pr.evaluate(() => new Set([...document.querySelectorAll('#lp-rot-all .ln.s')].filter(e => e.closest('.act')).map(e => getComputedStyle(e).backgroundColor)).size <= 1), 'every sales actual is one fixed colour');
   ok(re.length === 0, 'no page errors', re);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotation.png'), fullPage: true });
