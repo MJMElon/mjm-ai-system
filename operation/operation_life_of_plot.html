@@ -885,24 +885,27 @@
         const num = (id, v, lo, hi) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="1" value="${v}"${dis}>`;
         const head = title => `<div class="lp-set-top"><div class="lp-set-h">${title}</div>${can && !on ? `<button type="button" class="lp-set-edit" data-ls-edit="${sec}">Edit</button>` : ''}</div>`;
         const foot = on ? `<div class="lp-set-foot"><span class="lp-set-msg" data-ls-msg="${sec}"></span><button type="button" class="lp-set-cancel" data-ls-cancel="${sec}">Cancel</button><button type="button" class="lp-set-save" data-ls-save="${sec}">Save</button></div>` : `<div class="lp-set-foot"><span class="lp-set-msg" data-ls-msg="${sec}"></span></div>`;
+        /* One short line per setting: label, box, unit. The longer sentence is the
+           hover (the office: "这世界上没有那么多字的setting"). */
+        const row = (id, label, box, unit, tip) => `<div class="lp-set-row" title="${esc(tip)}"><label for="${id}">${label}</label>${box}<span>${unit}</span></div>`;
         let body = '';
         if (sec === 'cycles') body = head('Plots &amp; cycles')
-            + `<div class="lp-set-row"><label for="ls-est2">2nd culling estimate</label>${num('ls-est2', S.est2, 1, 24)}<span>months after transplant</span></div>`
-            + `<div class="lp-set-row"><label for="ls-est3">3rd culling estimate</label>${num('ls-est3', S.est3, 1, 36)}<span>months after transplant</span></div>`;
+            + row('ls-est2', '2nd culling', num('ls-est2', S.est2, 1, 24), 'months after transplant', 'The 2nd culling is due this many months after transplant.')
+            + row('ls-est3', '3rd culling', num('ls-est3', S.est3, 1, 36), 'months after transplant', 'The 3rd culling is due this many months after transplant.');
         // The PALMS map paints the colours now, so the only figure here is when
         // Membesar turns Collect soon, which decides the cats drawn on it.
         if (sec === 'map') body = head('Map')
-            + `<div class="lp-set-row"><label for="ls-soon">${esc(LP_STAGES[2].label)} from</label>${num('ls-soon', S.soonMonth, 1, 36)}<span>months after transplant</span></div>`;
+            + row('ls-soon', esc(LP_STAGES[2].label), num('ls-soon', S.soonMonth, 1, 36), 'months', 'Months after transplant.');
         if (sec === 'sales') body = head('Pusingan Jualan')
-            + `<div class="lp-set-row"><label for="ls-colpct">Collection target</label>${num('ls-colpct', S.colPct, 1, 100)}<span>% of the transplant</span></div>`
-            + `<div class="lp-set-row"><label for="ls-colm">Collection target based on planting age</label>${num('ls-colm', S.colMonths, 1, 36)}<span>months after planting</span></div>`;
+            + row('ls-colpct', 'Collection target', num('ls-colpct', S.colPct, 1, 100), '% of the transplant', 'Collection target, as % of the transplant. One cycle adds up to this.')
+            + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
-            + `<div class="lp-set-row"><label for="ls-trm">Transplanting target based on planting age</label>${num('ls-trm', S.trMonths, 1, 36)}<span>months after planting</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trcyc">A cycle adds up to 100% when it is within</label>${num('ls-trcyc', S.trCycleWithin, 0, 50)}<span>% of the plot maximum capacity (further off is two areas in one plot)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trhide">Transplant: do not show under</label>${num('ls-trhide', S.trHideUnder, 0, 99)}<span>% of its cycle (target and actual)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trshow">Show the months under it</label><label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label><span>Off: not shown, and the rest of the cycle adds up to 100%</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
-            + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
+            + row('ls-trm', 'At age', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
+            + row('ls-trcyc', 'One cycle within', num('ls-trcyc', S.trCycleWithin, 0, 50), '%', 'A cycle within this % of the plot maximum capacity adds up to 100%. Further off is two areas in one plot.')
+            + row('ls-trhide', 'Hide under', num('ls-trhide', S.trHideUnder, 0, 99), '%', 'A month under this % of its cycle is not shown (target and actual).')
+            + row('ls-trshow', 'Show hidden', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: the months under it are shown too. Off: not shown, and the rest of the cycle adds up to 100%.')
+            + row('ls-trfull', '100% within', num('ls-trfull', S.trFullWithin, 0, 50), '%', 'A target this close to 100% reads 100%. 0 is off.')
+            + row('ls-trstep', 'Round to', num('ls-trstep', S.trStep, 0, 50), '%', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%). 0 is off.');
         if (sec === 'maxcap') {
             /* Down the page, two columns: Plot and Maximum capacity (the office:
                "我要直的 auto不需要出现"). The box holds the automatic figure (the most
