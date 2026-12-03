@@ -1514,12 +1514,7 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
 #payroll-table input.sp-in:disabled, #sp-hy-table input.sp-in:disabled{background:#f3f4f6;color:#9ca3af;}
 /* Icon-collapsed rail: no room for a label, let alone a sub-list under one. */
 .sm-frame.nav-hid #sm-nav .pn-sub{display:none !important;}
-/* Phone: the in-panel subtabs-bar is the only way to switch this, same as
-   it always was — the rail is a row of chips here, with no room under a
-   chip for a sub-list. */
-@media(max-width:767px){
-  #sm-nav .pn-sub{display:none !important;}
-}
+/* Phone: the open tab's sub-list is a row under the tabs -- see the end of this file. */
 /* Phone: the column becomes a row above the content — a 212px column
    beside a table on a 412px screen leaves neither of them usable. The
    chips keep the LIGHT colours: there is no teal block behind them here. */
@@ -2317,9 +2312,20 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .frow .rf-batch-tick input[type="checkbox"]{width:16px;height:16px;min-width:16px;padding:0;margin:0;border:0;background:none;box-shadow:none;accent-color:var(--text-head);flex:0 0 16px;}
 .rf-batch-none{font-size:12px;color:var(--text-faint);}
 
-/* ON A PHONE WORK RECORDS IS THE MAINTENANCE RECORD ONLY. The other three
-   entries are hidden here and switchRecordView() refuses them at the same
-   width (REC_PHONE_MQ), so a hidden one cannot be left open. */
-@media (max-width:768px) {
-  #pn-subtab-chart, #pn-subtab-watchman, #pn-subtab-watering { display:none !important; }
+
+/* ON A PHONE THE OPEN TAB'S SUB-LIST IS A ROW UNDER THE TABS. It was hidden
+   at this width, so Work Records could only ever show the maintenance record
+   and Worker Activity could not change job at all. The tabs wrap above it;
+   the sub-list is the last line, the whole width, and scrolls sideways. */
+@media(max-width:767px){
+  #sm-nav .pn-group{flex-wrap:wrap;overflow-x:visible;}
+  #sm-nav .pn-tab.is-on + .pn-sub{display:flex !important;order:99;flex:0 0 100%;
+    flex-direction:row;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;padding:2px 0 4px;margin:0;}
+  #sm-nav .pn-tab.is-on + .pn-sub::-webkit-scrollbar{display:none;}
+  #sm-nav .pn-sub .pn-subgroup{display:none;}
+  #sm-nav .pn-sub .pn-subtab{flex:0 0 auto;white-space:nowrap;padding:7px 12px;
+    border-radius:999px;border:1px solid var(--border);background:#fff;
+    font-family:var(--font);font-size:12px;font-weight:700;color:var(--text-muted);cursor:pointer;}
+  #sm-nav .pn-sub .pn-subtab.active{background:var(--green);border-color:var(--green);color:#fff;}
 }
