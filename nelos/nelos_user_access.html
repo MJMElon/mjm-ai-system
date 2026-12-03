@@ -18,7 +18,8 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_module_access.js?v=6"></script>
+<script src="../shared/shared_module_access.js?v=9"></script>
+<script src="nelos_icons.js?v=1"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -132,9 +133,11 @@ MJMModuleAccess.init({
   module: 'nelos',
   title:  'Nursery Case Log',
   moduleLabel: 'Nelos',
-  icon:   '🗂️',
+  icon:   '<span style="color:#bc4996">' + NelosIcons.svg('folder', 28) + '</span>',
+  deniedIcon: '<span style="color:#bc4996">' + NelosIcons.svg('lock', 40) + '</span>',
   accent: 'violet',
-  back:   { href: 'nelos_dashboard.html', label: 'Back' },
+  back:   { href: 'nelos_dashboard.html', label: 'Back to Nelos Main Page',
+            icon: NelosIcons.svg('back', 18), cls: 'nl-back-btn' },
   note:   `Every Nelos access for a person, on one screen: the Setting page and
            its three parts, then what they may do to a case and which systems
            they use Nelos in.`,

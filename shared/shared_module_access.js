@@ -770,7 +770,11 @@
        <strong>change other users' roles</strong>.`;
     return `
 <div class="bg-white border-b border-slate-200 px-6 py-4 grid grid-cols-3 items-center sticky top-0 z-30 shadow-sm">
-  <a href="${esc(BACK.href)}" class="justify-self-start text-[10px] font-bold text-slate-500 hover:text-slate-800 uppercase tracking-widest bg-slate-50 hover:bg-slate-100 px-4 py-2 rounded-full border border-slate-200 no-underline transition-colors">&#8592; ${esc(BACK.label)}</a>
+  ${BACK.icon
+    /* A module may draw its way back as a round icon (NELOS does): the
+       words then live on the title and the label, never nowhere. */
+    ? `<a href="${esc(BACK.href)}" class="justify-self-start ${esc(BACK.cls || '')}" title="${esc(BACK.label)}" aria-label="${esc(BACK.label)}">${BACK.icon}</a>`
+    : `<a href="${esc(BACK.href)}" class="justify-self-start text-[10px] font-bold text-slate-500 hover:text-slate-800 uppercase tracking-widest bg-slate-50 hover:bg-slate-100 px-4 py-2 rounded-full border border-slate-200 no-underline transition-colors">&#8592; ${esc(BACK.label)}</a>`}
   <span class="justify-self-center text-center font-black text-slate-800 uppercase tracking-widest text-sm">${esc(cfg.barLabel || 'Module Assess Control')}</span>
   <div class="justify-self-end flex items-center gap-2">
     ${cfg.portal ? `<a href="${esc(cfg.portal.href)}" target="_blank" rel="noopener"
@@ -783,7 +787,7 @@
 
 <div id="forbidden" class="max-w-[900px] mx-auto px-6 py-16 hidden">
   <div class="card p-10 text-center">
-    <div class="text-4xl mb-3">🔒</div>
+    <div class="text-4xl mb-3">${cfg.deniedIcon || '🔒'}</div>
     <h2 class="text-lg font-black text-slate-800 uppercase tracking-widest">Access Denied</h2>
     <p class="text-xs text-slate-500 mt-2">Only an <strong>Admin</strong> of this module, or someone with <strong>Manage Users</strong> permission, can open this page.</p>
     <a href="${esc(BACK.href)}" class="inline-block mt-6 text-[10px] font-bold ${A.text} uppercase tracking-widest bg-slate-50 border border-slate-200 rounded-full px-4 py-2 no-underline">${esc(BACK.label)}</a>

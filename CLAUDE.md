@@ -7318,6 +7318,27 @@ failed on a change that altered nothing it was about**, which is the
 pin-the-spelling trap this file already names. It slices the page's own
 block out and asks whether the key is inside it.
 
+### The case list is a list of CARDS, and every NELOS icon is ONE drawn set
+
+The office found the Nursery Cases rows crowded. Each case is now its own
+card in `#list` (rounded, a hairline border, an 8px gap, every second card
+a soft tint, overdue a red edge on the left), on the same five-column grid
+as the heading, which is padded by the list padding plus the card padding
+so the columns line up. The title is bold, labels and remarks smaller and
+lighter, actions right-aligned. Only the `CASE LIST AS CARDS` CSS block in
+`nelos_dashboard.html` moved; the markup and every handler are the same.
+
+**`nelos/nelos_icons.js` is the icon set** (`NelosIcons.svg(name, size)`,
+or `<span data-nli="gear">`): duotone line drawings in currentColor, so a
+green Solve and a red Delete keep their colours. Every emoji and glyph on
+the four NELOS pages goes through it; a module's own icon stored in data
+(`m.icon`) is left as keyed. **The way back is a round icon** on every NELOS
+page, the ribbon's Portal pill included (redrawn by that file, the shared
+ribbon untouched); its words stay on the title and aria-label.
+`shared_module_access.js` takes `back.icon` / `back.cls` and `deniedIcon`
+for that, opt-in, so the other modules' screens are unchanged (`?v=9`).
+Nothing to run in the database.
+
 ### A case opened to READ is three cards, each signed bottom right
 
 The view dialog (the magnifier on a row) is **Case details**, **How it was
