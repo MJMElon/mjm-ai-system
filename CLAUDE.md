@@ -13082,11 +13082,14 @@ percent carried the August CAL-BNN / CAL-UNN delivery orders of batches
 **The Pusingan grid carries no icon and ONE sales colour** (the office: *"把icon
 removed 然后在表格右上角 加标注 什么颜色代表什么"*, *"sales我也不要浅到深 固定一个颜色
 就好"*). A figure is the % alone; the colour says which: Sales target amber text,
-Transplant target green text (both in a dashed cell), Sales actual amber fill
-(`.ln.s1`, no light-to-dark shades), Transplanted green fill. `lpRotLegendHtml`
+Transplant target green text (both in a dashed cell), Actual sales amber fill
+(`.ln.s1`, no light-to-dark shades), Actual transplanted green fill. `lpRotLegendHtml`
 draws that key top right of the grid on Life of Plot and the Site Audit alike.
 Each figure is a right-aligned box as wide as "100%" (`.ln b`), so the % signs of
 the two lines in one cell sit one above the other (*"我要%and%是对齐的"*).
+Every second plot is a touch darker (`.dk`, #faf5ee against white; *"B1 浅 B2深 但是
+色差一点点就好"*), and a Target cell has a heavier, darker dash than the solid
+Actual one so the two read apart.
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the
