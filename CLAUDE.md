@@ -336,6 +336,50 @@ unlike the optional tables elsewhere in these files: the run above proves
 that table is there, and a database without the storage schema has no photos
 to ask about.
 
+#### AND THEN THE OFFICE ASKED FOR THEM PUT BACK
+
+*"你先plug in全部no photo但其实是有photo的工作"*.
+`shared/RUN_ME_restore_maintenance_photos.sql` is the repair, and it writes
+**the PUT IT BACK class and nothing else** — a loose photo whose own day,
+plot and job has a record carrying none. The duplicates and the no-record
+ones are counted and named in the result rather than touched, and a nearby
+walk is never used, for the reason the section above is entirely about.
+
+Six things in it, and four are rules this file already has:
+
+- **IT SWEEPS EVERY PLOT**, not the twenty the office listed. One batch is
+  the example, never the scope — the scratch run put a BNN photo back that
+  no check had been pointed at.
+- **THE RULE IS WRITTEN ONCE, as a view that does not outlive the run.** It
+  is read twice (once to say what is about to happen, once to write it), and
+  a second copy of the matching is a second thing to get wrong. It is
+  DROPPED before the block ends, so the project is left carrying nothing the
+  Supabase linter warns about — the same reason these files create no temp
+  table.
+- **THE PROOF IS READ AFTER THE WRITE, INSIDE THE BLOCK.** A data-modifying
+  CTE answers off the snapshot from before the statement, which is how
+  `RUN_ME_close_september_maintenance.sql` once printed 6 where it should
+  read nought. Every piece of the result is collected into session settings
+  and the final query only prints them, and every piece is `COALESCE`d,
+  because `set_config` with a NULL blanks the line being built.
+- **WHICH RECORD OF THE WALK HOLDS THE LINK DOES NOT MATTER**, which was
+  checked rather than assumed: `_proofCell` matches the row's own
+  `_fieldIds` AND every record of the same day, plotKey and jenis, so the
+  lowest id is used and the cell reads the same either way.
+- **THE SITE ADDRESS IS READ OFF AN EXISTING LINK**, so there is nothing to
+  paste in. A database where no record carries one at all writes nothing and
+  says so, rather than storing a half-built URL.
+- **Safe to run twice by construction**: a walk that now has a photo is no
+  longer a walk with none. Nothing is deleted and no file leaves storage.
+
+Tested on the scratch Postgres against the shape that matters most — a day
+with its own photos on a record PLUS four retry duplicates, beside a
+different photoless day of the same plot and job, where the assertion is
+that the second record is **still empty afterwards** — and against a
+same-day loss, a press with no record, a plot outside the list (which is
+restored, and should be), a folder name that is not a date, a database where
+no record carries any link, and three runs in a row.
+
 ## A plot the salary claim does not know pays nobody
 
 A work record names its PLOT and nothing else, so the plot is what puts it
