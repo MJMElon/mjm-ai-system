@@ -176,10 +176,10 @@ if (F.rot) {
     ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', (h.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
-  model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228' || b.batch === '229') b.c3Has = true; });
+  model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074 }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047 }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {} }) : '';
-  ok(/Balance: 4,409 \(culled 36%\), 7,712 \(sold 64%\)/.test(h2), 'culled: "Balance: 4,409 (culled 36%), 7,712 (sold 64%)"', (h2.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', (h2.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
