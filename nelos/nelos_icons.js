@@ -56,6 +56,20 @@
            '<path d="M4 8l8 4 8-4M12 12v8.5"/>',
     play:  '<circle cx="12" cy="12" r="8.5"' + T + '/><circle cx="12" cy="12" r="8.5"/>' +
            '<path d="M10.2 8.8v6.4l5-3.2z"/>',
+    sprout:'<path d="M12 21v-8"/><path d="M12 13c0-4-3-6.5-7.5-6.5 0 4.2 3 6.5 7.5 6.5z"' + T + '/>' +
+           '<path d="M12 13c0-4-3-6.5-7.5-6.5 0 4.2 3 6.5 7.5 6.5z"/>' +
+           '<path d="M12 11c0-3.6 2.6-6 6.8-6 0 3.8-2.7 6-6.8 6z"' + T + '/><path d="M12 11c0-3.6 2.6-6 6.8-6 0 3.8-2.7 6-6.8 6z"/>' +
+           '<path d="M7 21h10"/>',
+    leaf:  '<path d="M5 19c0-8.5 5.5-14 15-14 0 9.5-5.5 15-14 15"' + T + '/>' +
+           '<path d="M5 19c0-8.5 5.5-14 15-14 0 9.5-5.5 15-14 15"/><path d="M4 20l9-9"/>',
+    phone: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"' + T + '/>' +
+           '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M10.5 5.8h3"/><path d="M11.4 18h1.2"/>',
+    clip:  '<rect x="5" y="4.5" width="14" height="16.5" rx="2.2"' + T + '/>' +
+           '<rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/>' +
+           '<rect x="9" y="3" width="6" height="3.4" rx="1"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/>',
+    tag:   '<path d="M3.5 12.2V4.8c0-.7.6-1.3 1.3-1.3h7.4l8.3 8.3a1.6 1.6 0 0 1 0 2.3l-6.1 6.1a1.6 1.6 0 0 1-2.3 0z"' + T + '/>' +
+           '<path d="M3.5 12.2V4.8c0-.7.6-1.3 1.3-1.3h7.4l8.3 8.3a1.6 1.6 0 0 1 0 2.3l-6.1 6.1a1.6 1.6 0 0 1-2.3 0z"/>' +
+           '<circle cx="8" cy="8" r="1.6"/>',
     x:     '<circle cx="12" cy="12" r="8.5"' + T + '/><path d="M9 9l6 6M15 9l-6 6"/>'
   };
 
@@ -80,30 +94,19 @@
     }
   }
 
-  /* The ribbon's Portal pill as a round back icon. The words stay on the
-     title and the label; the ribbon file itself is shared by every module
-     and is not touched. */
-  function roundPortal() {
-    var a = document.querySelector('#mjm-ribbon #portal-link');
-    if (!a || a.getAttribute('data-nli-done') === '1') return !!a;
-    a.innerHTML = svg('back', 18);
-    a.title = 'Back to Portal';
-    a.setAttribute('aria-label', 'Back to Portal');
-    a.classList.add('nl-round-back');
-    a.setAttribute('style', '');
-    a.setAttribute('data-nli-done', '1');
-    return true;
-  }
+  /* The ribbon's Portal pill KEEPS ITS WORDS. It was redrawn as a round
+     icon for a day and the office asked for "Back to Portal" back; only
+     each NELOS page's own way back is the round icon. */
 
   /* The one round back button, used for the ribbon pill and for each
      page's own way back (class nl-back-btn). */
   var CSS =
-    '.nl-round-back,.nl-back-btn{display:inline-flex !important;align-items:center;justify-content:center;' +
+    '.nl-back-btn{display:inline-flex !important;align-items:center;justify-content:center;' +
     'width:38px;height:38px;padding:0 !important;border-radius:999px;border:1.5px solid #f2cfe7;' +
     'background:#fff;color:#913673;text-decoration:none;box-shadow:0 3px 10px rgba(188,73,150,.10);' +
     'transition:background .15s,transform .15s;flex-shrink:0;cursor:pointer;}' +
-    '.nl-round-back:hover,.nl-back-btn:hover{background:#f8e2f1;transform:translateX(-1px);}' +
-    '.nl-round-back svg,.nl-back-btn svg{stroke-width:2.4;}' +
+    '.nl-back-btn:hover{background:#f8e2f1;transform:translateX(-1px);}' +
+    '.nl-back-btn svg{stroke-width:2.4;}' +
     'svg.nli{display:inline-block;vertical-align:middle;flex-shrink:0;}';
   function addCss() {
     if (document.getElementById('nli-css')) return;
@@ -114,14 +117,16 @@
   }
   addCss();
 
-  function boot() {
-    paint();
-    if (!roundPortal()) {
-      var n = 0, t = setInterval(function () { if (roundPortal() || ++n > 40) clearInterval(t); }, 50);
-    }
-  }
+  function boot() { paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  global.NelosIcons = { svg: svg, paint: paint, names: Object.keys(P) };
+  /* Which drawing each NELOS system wears. The module row keeps its own
+     emoji in the database; the screen draws this set instead so every icon
+     in NELOS is one style. A system not listed falls back to a box. */
+  var MODULE = { operation: 'sprout', nursery_ops: 'leaf', scan: 'phone',
+                 mobile: 'folder', audit: 'clip', seal: 'tag' };
+  function moduleSvg(key, size) { return svg(MODULE[key] || 'box', size); }
+
+  global.NelosIcons = { svg: svg, paint: paint, moduleSvg: moduleSvg, names: Object.keys(P) };
 })(window);
