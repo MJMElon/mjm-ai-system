@@ -168,6 +168,13 @@ if (F.rot) {
   ok(mo('2026-07').colCum === 1259, 'Jul reads 1,259: the same batches, fourteen months on', mo('2026-07').colCum);
   ok(mo('2026-08').colCum === 7712 && mo('2026-08').colPct === 63, 'Aug reads 7,712 (63%)', [mo('2026-08').colCum, mo('2026-08').colPct]);
   ok(mo('2026-08').colOlder === 16, 'a batch the plot never held is counted apart', mo('2026-08').colOlder);
+  // The hover, the office: "batch xx: sold / to sell", then the balance.
+  const bb = mo('2026-08').colBatches || [];
+  ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
+  if (F.grid) {
+    const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {} });
+    ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', (h.match(/title="B11 · 2026-08[^"]*"/) || [''])[0]);
+  }
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
