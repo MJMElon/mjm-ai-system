@@ -500,6 +500,8 @@ const DATA = {
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
   await p9.reload();
   await p9.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
+  const mcT = await p9.evaluate(() => [...document.querySelectorAll('#lp-set table.lp-mc')].map(t => ({ sum: [...t.querySelectorAll('[data-mc]')].reduce((a, i) => a + (Number(i.value) || 0), 0), shown: (t.querySelector('[data-mc-total]') || {}).textContent || '' })));
+  ok(mcT.length && mcT.every(x => x.shown === x.sum.toLocaleString('en-MY')), 'each nursery maximum capacity column carries its Total (the office: "要有total")', mcT);
   if (process.env.SHOT) { const el = await p9.$('[data-ls-sec="maxcap"]'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_mc.png') }); }
   if (process.env.SHOT) { const el = await p9.$('#lp-set'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'lop_settings_all.png') }); }
   if (process.env.SHOT) await p9.locator('#lp-set').screenshot({ path: path.join(process.env.SHOT, 'lop_settings.png') }).catch(() => {});

@@ -115,6 +115,8 @@
         table.lp-mc .r { text-align:right; }
         table.lp-mc td.p { font-weight:800; color:#3d2610; }
         table.lp-mc input { width:100px; padding:4px 6px; border:1px solid #e1cce4; border-radius:6px; font-weight:700; text-align:right; background:#fff; }
+        table.lp-mc tfoot td { border-top:2px solid #c9b0cf; border-bottom:0; padding:6px; font-weight:900; color:#3d2610; }
+        table.lp-mc tfoot b { display:inline-block; width:100px; padding:0 7px; text-align:right; font-size:13px; }
         table.lp-mc input:disabled { background:#f9f0fa; color:#5c3d1e; }
         .lp-set-save:disabled { opacity:.5; cursor:default; }
         .lp-set-msg { font-size:12px; font-weight:700; color:#8a7a68; }
@@ -353,7 +355,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=28"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=29"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -937,7 +939,7 @@
                     + g.plots.map(p => {
                         const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), v = lpMaxCapOf(p, Number((S.maxCap || {})[k]) || 0, (S.maxCapAt || {})[k]) || '';
                         return `<tr><td class="p">${esc(p.plot)}</td><td class="r"><input type="number" min="1" step="1" data-mc="${esc(k)}" data-auto="${auto || ''}" value="${v}"${dis}></td></tr>`;
-                    }).join('') + `</tbody></table></div>`).join('') + `</div>`
+                    }).join('') + `</tbody><tfoot><tr><td class="p">Total</td><td class="r"><b data-mc-total>${lpMcTotal(g, S).toLocaleString('en-MY')}</b></td></tr></tfoot></table></div>`).join('') + `</div>`
                   : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
         }
         return `<div class="lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
@@ -950,7 +952,16 @@
         lpSetBind(el);
         if (note) { const m = el.querySelector('[data-ls-msg]'); if (m) m.textContent = note; }
     }
+    /* A nursery total under its column (the office: "要有total"): the figures
+       in its boxes, kept live while somebody keys. */
+    function lpMcTotal(g, S) {
+        return g.plots.reduce((a, p) => { const k = lpPlotKey(p.plot); return a + (Number(lpMaxCapOf(p, Number((S.maxCap || {})[k]) || 0, (S.maxCapAt || {})[k])) || 0); }, 0);
+    }
     function lpSetBind(root) {
+        root.querySelectorAll('table.lp-mc').forEach(t => t.addEventListener('input', () => {
+            const n = [...t.querySelectorAll('[data-mc]')].reduce((a, i) => a + (Number(i.value) || 0), 0);
+            const b = t.querySelector('[data-mc-total]'); if (b) b.textContent = n.toLocaleString('en-MY');
+        }));
         root.querySelectorAll('[data-ls-edit]').forEach(b => b.addEventListener('click', () => { if (!lpMayEditSettings()) return; LP_SET_EDITING.add(b.dataset.lsEdit); lpSetDrawSection(b.dataset.lsEdit); }));
         root.querySelectorAll('[data-ls-cancel]').forEach(b => b.addEventListener('click', () => { LP_SET_EDITING.delete(b.dataset.lsCancel); lpSetDrawSection(b.dataset.lsCancel); }));
         root.querySelectorAll('[data-ls-save]').forEach(b => b.addEventListener('click', () => saveSettings(b.dataset.lsSave)));
