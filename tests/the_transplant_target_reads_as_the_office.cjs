@@ -218,5 +218,16 @@ if (F.rot) {
     const t1 = (g.match(/title="B2 · 2026-01&#10;[^"]*"/) || [''])[0];
     ok(/Sales target \d+%:&#10;Batch 225: 2,673/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673"', t1);
   }
+// "可以": a sale keyed after its batch was 3rd culled counts in the culled month
+// (B2 225: CAL-BNN DOs of Aug 2026, culled 11 Feb 2026).
+if (F.rot) {
+  const bs = [{ batch: '225', tDate: '2025-04-06', tByMonth: { '2025-04': 2970 }, tAdj: 2970, c3Has: true, c3Qty: 340, c3Date: '2026-02-11' }];
+  const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
+  const sa = [['2026-08-12', 2328], ['2026-08-13', 250]].map(([day, qty]) => ({ plot: 'B2', day, batch: '225', qty }));
+  const r = F.rot(m, 'BNN', 2026, sa, { B2: 3164 }, '2026-12', {});
+  const mo = ym => r[0].months.find(x => x.ym === ym) || {};
+  ok(mo('2026-02').col === 2578 && mo('2026-02').colCum === 2578, 'the 2,578 keyed in August counts in February, the culled month', [mo('2026-02').col, mo('2026-02').colCum]);
+  ok(!mo('2026-08').col, 'August carries none of it', mo('2026-08').col);
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
