@@ -432,6 +432,7 @@
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
@@ -588,15 +589,20 @@
                    line a batch with its quantity under each target. */
                 const sPct = r.cap > 0 && x.colPlan > 0 ? (x.colTarget ? x.colTarget.pct : pctOf(x.colPlan)) : null;
                 const tPct = r.cap > 0 && x.trPlan > 0 ? (x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan)) : null;
-                const tipT = [`${r.plot} · ${x.ym}`]
-                    .concat(x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
-                    .concat(x.trPlan > 0 ? [`Transplant target${tPct != null ? ' ' + tPct + '%' : ''}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.trPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)) : [])
-                    .join('&#10;');
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}" title="${tipT}">${x.colPlan > 0 && (!x.colTarget || x.colTarget.show) ? `<span class="ln s">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.trPlan > 0 && (!x.trTarget || x.trTarget.show) ? `<span class="ln t">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                /* Each line carries its OWN hover (the office: "我鼠标放在jualan部分就
+                   show jualan的资料"): the sales line the sales, the transplant line the
+                   transplant. The cell itself carries one only when no line is drawn. */
+                const tipTS = x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
+                // The transplant target is the total alone (the office: "transplant
+                // target: xxxx (total 号码就好)").
+                const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
+                const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
+                const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}"${tipT ? ` title="${tipT}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
-                const tipA = [`${r.plot} · ${x.ym}`]
+                const tipAS = []
                     .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
                     .concat(bl.length ? [(() => {
                         /* Culled: the culling and the sales, each a share of what went in.
@@ -612,13 +618,15 @@
                         return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
                     })()] : [])
                     .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
-                    .concat(x.tr > 0 ? [`Transplanted ${fmt(x.tr)}${x.trPct != null ? ' (' + x.trPct + '% of ' + (x.trOwn ? 'its cycle' : 'capacity') + ')' : ''}${x.trHide ? ', under the Settings floor, not shown' : ''}`] : [])
                     .join('&#10;');
+                // "transplanted: / batch xxx: xxxx": one line a batch that went in.
+                const tipAT = x.tr > 0 ? [`Transplanted${x.trHide ? ' (small month, not shown)' : ''}:`].concat((x.trB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 const cls = x.colPct == null ? 'c2' : x.colPct >= 80 ? 'c3' : x.colPct >= 40 ? 'c2' : 'c1';
-                const sl = x.colMine > 0 ? `<span class="ln s ${cls}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
-                const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
+                const sl = x.colMine > 0 ? `<span class="ln s ${cls}" title="${tipAS}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
+                const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1" title="${tipAT}">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
+                const tipA = !sl && !tl ? [x.col > 0 ? tipAS : '', tipAT].filter(Boolean).join('&#10;') : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';
@@ -630,7 +638,7 @@
                 // Each tag sits right under the figure it is about.
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
-                ac += `<div class="lp-rot-cc act${fut}" title="${tipA}">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
+                ac += `<div class="lp-rot-cc act${fut}"${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a"><b>${r.plot}</b></div>` + tg + ac;
         });
