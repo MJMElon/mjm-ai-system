@@ -13087,10 +13087,12 @@ reads the same row. `tests/the_transplant_target_reads_as_the_office.cjs`.
 
 **The Pusingan % is over the plot HISTORICAL maximum, never the live
 capacity** (*"只影响 Pusingan，不要动work maintenance … 我现在要做的是历史最大容量"*).
-Settings → **Plot maximum capacity** lists every plot: **Auto** is the
-largest cycle transplant after calibration (`lpMaxCapAuto`, the best `tAdj`
-of `p.cycles`), and a figure keyed beside it overrides it, stored in the same
-`life_of_plot_settings` row as `maxCap: {plotKey: n}`; an empty box is Auto.
+Settings → **Plot maximum capacity** lists every plot down the page in two
+columns, Plot and Maximum capacity (*"我要直的 auto不需要出现"*). The box holds
+the automatic figure, the largest cycle transplant after calibration
+(`lpMaxCapAuto`, the best `tAdj` of `p.cycles`), until somebody keys another,
+stored in the same `life_of_plot_settings` row as `maxCap: {plotKey: n}`. A box
+saved empty or at the automatic figure stores nothing and follows it.
 `lpMaxCaps(model, nursery, overrides, fallback)` in the shared builder is the
 one rule, read by Life of Plot and by the Site Audit (`saCapsOf`): keyed,
 else Auto, else the Work Maintenance capacity (`nops_maint_plot_qty`) for a

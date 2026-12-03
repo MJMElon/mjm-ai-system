@@ -92,17 +92,15 @@
         .lp-set-sw2 { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
         .lp-set-sw2 input { width:18px; height:18px; accent-color:#2f6b3a; }
         .lp-set-row input:disabled { background:#f9f0fa; color:#5c3d1e; }
-        .lp-mc-grid { display:flex; flex-direction:column; gap:16px; margin-top:6px; }
+        .lp-mc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:18px; margin-top:6px; align-items:start; }
         .lp-mc-n { font-size:12px; font-weight:800; color:#5c3d1e; margin-bottom:6px; }
-        .lp-mc-scroll { overflow-x:auto; }
-        table.lp-mc { border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
-        table.lp-mc th, table.lp-mc td { padding:4px 5px; border-bottom:1px solid #f4ebf5; text-align:right; white-space:nowrap; }
-        table.lp-mc th.l { text-align:left; font-size:10.5px; font-weight:800; color:#8a7a68; padding-right:12px; position:sticky; left:0; background:#fbf5fb; }
-        table.lp-mc th.p { font-weight:800; color:#3d2610; border-bottom:1px solid #eadcec; }
-        table.lp-mc td.a { color:#8a7a68; }
-        table.lp-mc input { width:72px; padding:4px 6px; border:1px solid #e1cce4; border-radius:6px; font-weight:700; text-align:right; background:#fff; }
+        table.lp-mc { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+        table.lp-mc th { text-align:left; font-size:10.5px; font-weight:800; color:#8a7a68; padding:4px 6px; border-bottom:1px solid #eadcec; }
+        table.lp-mc td { padding:3px 6px; border-bottom:1px solid #f4ebf5; }
+        table.lp-mc .r { text-align:right; }
+        table.lp-mc td.p { font-weight:800; color:#3d2610; }
+        table.lp-mc input { width:100px; padding:4px 6px; border:1px solid #e1cce4; border-radius:6px; font-weight:700; text-align:right; background:#fff; }
         table.lp-mc input:disabled { background:#f9f0fa; color:#5c3d1e; }
-        .lp-mc-by { font-size:10px; font-weight:800; color:#a83020; }
         .lp-set-save:disabled { opacity:.5; cursor:default; }
         .lp-set-msg { font-size:12px; font-weight:700; color:#8a7a68; }
         #lp-palms-frame, #lp-palms-frame-st { display:block; width:100%; height:calc(100vh - 190px); min-height:620px; border:0; border-radius:2rem; background:#fff; }
@@ -904,24 +902,19 @@
             + `<div class="lp-set-row"><label for="ls-trfull">Transplanting target: count as 100% within</label>${num('ls-trfull', S.trFullWithin, 0, 50)}<span>% of 100 (0 is off)</span></div>`
             + `<div class="lp-set-row"><label for="ls-trstep">Transplanting target: round to every</label>${num('ls-trstep', S.trStep, 0, 50)}<span>% (5 gives 25%, 30%, 35%; 0 is off)</span></div>`;
         if (sec === 'maxcap') {
-            /* Two rows a nursery, the plots across (the office: "两行就好"): the
-               automatic figure (the most it took in one cycle) and a box to key
-               over it. An empty box is the automatic one. */
+            /* Down the page, two columns: Plot and Maximum capacity (the office:
+               "我要直的 auto不需要出现"). The box holds the automatic figure (the most
+               the plot took in one cycle) until somebody keys another; keying it
+               back to the automatic one, or emptying it, follows the automatic
+               figure again. */
             const gs = MODEL ? MODEL.groups.filter(g => g.key !== 'OTHER' && g.plots.length) : [];
-            const fmtN = n => Number(n || 0).toLocaleString('en-MY');
             body = head('Plot maximum capacity')
-                + (gs.length ? `<div class="lp-mc-grid">` + gs.map(g => {
-                    const cells = g.plots.map(p => {
-                        const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), man = (S.maxCap || {})[k];
-                        const best = (p.cycles || []).reduce((a, c, i) => (Number(c.tAdj) || 0) > a.v ? { v: Number(c.tAdj) || 0, i } : a, { v: 0, i: -1 });
-                        return { p, k, auto, man, tip: best.i >= 0 ? 'Cycle ' + (best.i + 1) + ' of ' + (p.cycles || []).length : 'No cycle transplanted yet' };
-                    });
-                    return `<div class="lp-mc-g"><div class="lp-mc-n">${esc(NURSERY_LABEL[g.key] || g.key)}</div><div class="lp-mc-scroll"><table class="lp-mc">`
-                        + `<thead><tr><th class="l">Plot</th>${cells.map(c => `<th class="p">${esc(c.p.plot)}</th>`).join('')}</tr></thead><tbody>`
-                        + `<tr><th class="l">Auto</th>${cells.map(c => `<td class="a" title="${c.tip}">${c.auto ? fmtN(c.auto) : '–'}</td>`).join('')}</tr>`
-                        + `<tr><th class="l">Maximum capacity</th>${cells.map(c => `<td><input type="number" min="1" step="1" data-mc="${esc(c.k)}" value="${c.man ? c.man : ''}" placeholder="${c.auto ? fmtN(c.auto) : 'auto'}"${dis}>${c.man && !on ? '<div class="lp-mc-by">keyed</div>' : ''}</td>`).join('')}</tr>`
-                        + `</tbody></table></div></div>`;
-                }).join('') + `</div>`
+                + (gs.length ? `<div class="lp-mc-grid">` + gs.map(g => `<div class="lp-mc-g"><div class="lp-mc-n">${esc(NURSERY_LABEL[g.key] || g.key)}</div>`
+                    + `<table class="lp-mc"><thead><tr><th>Plot</th><th class="r">Maximum capacity</th></tr></thead><tbody>`
+                    + g.plots.map(p => {
+                        const k = lpPlotKey(p.plot), auto = lpMaxCapAuto(p), man = (S.maxCap || {})[k], v = man || auto || '';
+                        return `<tr><td class="p">${esc(p.plot)}</td><td class="r"><input type="number" min="1" step="1" data-mc="${esc(k)}" data-auto="${auto || ''}" value="${v}"${dis}></td></tr>`;
+                    }).join('') + `</tbody></table></div>`).join('') + `</div>`
                   : `<div class="lp-set-row"><span>The plots load with the page.</span></div>`);
         }
         return `<div class="panel lp-set-sec" data-ls-sec="${sec}">${body}${foot}</div>`;
@@ -976,7 +969,9 @@
                 const k = inp.dataset.mc, t = String(inp.value || '').trim();
                 if (!t) { delete mc[k]; return; }
                 const n = Number(t);
-                if (!Number.isInteger(n) || n < 1) bad = true; else mc[k] = n;
+                if (!Number.isInteger(n) || n < 1) bad = true;
+                else if (String(n) === String(inp.dataset.auto || '')) delete mc[k];   // the automatic figure: follow it
+                else mc[k] = n;
             });
             if (bad) { say('Whole numbers above 0 only; empty is the automatic figure.'); return; }
             v.maxCap = mc;
