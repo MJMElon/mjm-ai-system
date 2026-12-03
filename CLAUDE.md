@@ -13242,7 +13242,7 @@ centred (*"如果格子里只有单独的号码 就放中间"*). The Target dash
 spanned by COUNT, never to -1: Life of Plot strip runs past the twelve explicit
 columns. The Site Audit title names the month.
 Every second plot sits on a BAND (`.lp-rot-band`, `--lp-rot-band`: white on Life
-of Plot purple panel, #f3e8f5 on the white Site Audit card) behind
+of Plot purple panel, #f8f2f9 on the white Site Audit card) behind
 its two rows, the cells staying white (*"背景就原本紫色 下一行 更浅一点的紫色"*; tinting
 the cells themselves was tried and taken back). For the band every grid item is
 placed by `grid-area`, and the bands are appended LAST so the cells keep their
