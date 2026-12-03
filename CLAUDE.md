@@ -13142,6 +13142,13 @@ cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads
 26%. Its seedlings are still in the sales target months later. **Show the
 months under it** (`trShowSmall`, a switch beside it, Off by default) puts such
 a month back on screen with its own small % while the rest still add to 100.
+**The SALES target adds up to the collection % the same way** (*"jualan 的
+target 一个cycle 加起来也是要90%"*): `lpCycleTrPct` hands back `col`, the cycle
+split of `colPct` by the same weights, so B11 reads 67% + 23% = 90, and the
+month `colMonths` later shows it (`colTarget`). Off the capacity it is the
+month share of the capacity times colPct; a month under the floor is hidden on
+the sales target too, unless the Show switch is on. The seedling figure
+(`colPlan`) and the sales ACTUAL are untouched.
 
 **Settings is three sections plus the plot list** (the office: *"把pusingan jualan
 和 pusingan transplant 分开"*): Plots & cycles, **Pusingan Jualan** (`sales`:
