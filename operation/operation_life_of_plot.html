@@ -69,6 +69,12 @@
         .lp-set-sec[data-ls-sec="transplant"] { background:#f5eefc; border-color:#dac6ef; }
         .lp-set-sec[data-ls-sec="maxcap"]     { background:#eaf7f6; border-color:#b9e2dd; }
         @media (max-width: 640px) { .lp-set-frame { padding:14px; } .lp-set-sec { padding:16px; } }
+        /* The boxes inside a card are a lighter shade of that card ("比外圈还浅"). */
+        .lp-set-sec[data-ls-sec="cycles"]     input:not([type=checkbox]) { background:#f8fbff; border-color:#c6daf6; }
+        .lp-set-sec[data-ls-sec="sales"]      input:not([type=checkbox]) { background:#f9fdf6; border-color:#cbe3bd; }
+        .lp-set-sec[data-ls-sec="transplant"] input:not([type=checkbox]) { background:#fbf8fe; border-color:#dac6ef; }
+        .lp-set-sec[data-ls-sec="maxcap"]     input:not([type=checkbox]) { background:#f5fcfb; border-color:#b9e2dd; }
+        .lp-set-sec input:not([type=checkbox]):enabled { background:#fff; }
         .lp-set-h { font-size:16px; line-height:24px; font-weight:900; color:#3d2610; margin-bottom:12px; text-transform:uppercase; letter-spacing:.1em; }
         .lp-set-row { display:grid; grid-template-columns:230px auto 1fr; align-items:center; gap:12px; padding:6px 0; font-size:13px; font-weight:700; color:#5c3d1e; }
         @media (max-width: 640px) { .lp-set-row { grid-template-columns:1fr auto; } .lp-set-row > span:last-child { grid-column:1 / -1; } }
@@ -101,7 +107,7 @@
         .lp-set-sw2 { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
         .lp-set-sw2 input { width:18px; height:18px; accent-color:#2f6b3a; }
         .lp-set-row input:disabled { background:#f9f0fa; color:#5c3d1e; }
-        .lp-mc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:18px; margin-top:6px; align-items:start; }
+        .lp-mc-grid { display:grid; grid-template-columns:repeat(auto-fit, 240px); justify-content:center; gap:18px 48px; margin-top:6px; align-items:start; }
         .lp-mc-n { font-size:12px; font-weight:800; color:#5c3d1e; margin-bottom:6px; }
         table.lp-mc { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
         table.lp-mc th { text-align:left; font-size:10.5px; font-weight:800; color:#8a7a68; padding:4px 6px; border-bottom:1px solid #eadcec; }
