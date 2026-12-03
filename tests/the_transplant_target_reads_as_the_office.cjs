@@ -72,6 +72,8 @@ if (F.grid) {
   const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
   ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] === 100, 'a 1% month under the floor is not shown and the rest add to 100', h);
   ok(h.pct['2026-07'] === 74 && h.pct['2026-09'] === 26, 'B11 reads 74% and 26%', h.pct);
+  ok(t(80, 12000, { trHideUnder: 8 }, 1.1).show === false && t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1).show === true,
+    'the Settings switch decides whether a month under the floor is shown', [t(80, 12000, { trHideUnder: 8 }, 1.1), t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1)]);
   ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
