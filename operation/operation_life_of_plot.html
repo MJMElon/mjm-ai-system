@@ -909,12 +909,12 @@
             + row('ls-colpct', 'Collection target', num('ls-colpct', S.colPct, 1, 100), '% of the transplant', 'Collection target, as % of the transplant. One cycle adds up to this.')
             + row('ls-colm', '', num('ls-colm', S.colMonths, 1, 36), 'months after planting', 'Collection target falls this many months after planting.');
         if (sec === 'transplant') body = head('Pusingan Transplant')
-            + row('ls-trm', 'At age', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
-            + row('ls-trcyc', 'One cycle within', num('ls-trcyc', S.trCycleWithin, 0, 50), '%', 'A cycle within this % of the plot maximum capacity adds up to 100%. Further off is two areas in one plot.')
-            + row('ls-trhide', 'Hide under', num('ls-trhide', S.trHideUnder, 0, 99), '%', 'A month under this % of its cycle is not shown (target and actual).')
-            + row('ls-trshow', 'Show hidden', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: the months under it are shown too. Off: not shown, and the rest of the cycle adds up to 100%.')
-            + row('ls-trfull', '100% within', num('ls-trfull', S.trFullWithin, 0, 50), '%', 'A target this close to 100% reads 100%. 0 is off.')
-            + row('ls-trstep', 'Round to', num('ls-trstep', S.trStep, 0, 50), '%', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%). 0 is off.');
+            + row('ls-trm', 'Transplant target', num('ls-trm', S.trMonths, 1, 36), 'months after planting', 'Transplanting target falls this many months after planting.')
+            + row('ls-trcyc', 'One cycle if within', num('ls-trcyc', S.trCycleWithin, 0, 50), '% of max capacity', 'A cycle within this % of the plot maximum capacity adds up to 100%. Further off is two areas in one plot.')
+            + row('ls-trhide', 'Hide a month under', num('ls-trhide', S.trHideUnder, 0, 99), '% of its cycle', 'A month under this % of its cycle is not shown (target and actual).')
+            + row('ls-trshow', 'Show hidden months', `<label class="lp-set-sw2"><input type="checkbox" id="ls-trshow" onchange="this.nextElementSibling.textContent = this.checked ? 'On' : 'Off'"${S.trShowSmall ? ' checked' : ''}${dis}><span>${S.trShowSmall ? 'On' : 'Off'}</span></label>`, '', 'On: the months under it are shown too. Off: not shown, and the rest of the cycle adds up to 100%.')
+            + row('ls-trfull', 'Read as 100% within', num('ls-trfull', S.trFullWithin, 0, 50), '% (0 = off)', 'A target this close to 100% reads 100%. 0 is off.')
+            + row('ls-trstep', 'Round target to every', num('ls-trstep', S.trStep, 0, 50), '% (0 = off)', 'Rounds the target to every this many % (5 gives 25%, 30%, 35%). 0 is off.');
         if (sec === 'maxcap') {
             /* Down the page, two columns: Plot and Maximum capacity (the office:
                "我要直的 auto不需要出现"). The box holds the automatic figure (the most
