@@ -345,6 +345,19 @@
         });
         return (g ? g.plots : []).map(p => {
             const k = lpPlotKey(p.plot), cap = Number((caps || {})[k]) || 0;
+            /* A SALE DATED AFTER ITS BATCH WAS 3RD CULLED was sold before it: a batch
+               cannot sell once it is culled, so it is a sale keyed late (the CAL-BNN
+               catch-up DOs of Aug 2026). It counts in the CULLED month (the office:
+               "可以", B2 225: 2,578 keyed in Aug, culled 11 Feb 2026). */
+            (p.batches || []).forEach(b => {
+                const cd = String(b.c3Date || b.c3Sort || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
+                if (!b.c3Has || cd.length !== 7 || !sb) return;
+                Object.keys(sb).filter(m => m > cd).forEach(m => {
+                    const q = sb[m]; delete sb[m]; sb[cd] = (sb[cd] || 0) + q;
+                    S[k][m] = (S[k][m] || 0) - q; if (!S[k][m]) delete S[k][m];
+                    S[k][cd] = (S[k][cd] || 0) + q;
+                });
+            });
             const tm = {};
             const fills = {};
             p.batches.forEach(b => Object.keys(b.tByMonth).forEach(ym => {

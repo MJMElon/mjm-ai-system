@@ -13176,6 +13176,16 @@ more after that round first took seedlings. A month reads the round that sold
 the most in it, cumulative over all its sales so far; another round sold the same
 month is `older`. B11 now reads 256 (May), 1,259 (Jul), 7,712 / 63% (Aug).
 
+**The Actual hover is by batch, off Plots & cycles.** One line a batch of the round
+(sold so far / went in), then the balance: `sales on going` until EVERY batch has
+reached its own 3rd culling date on the card, then `Balance: 171 (culled 7.27%),
+1,919 (sold 81.59%), 262 (transferred 11.14%)`, the culling and rate being the
+card own and the three adding to 100. Transfers are `Cull3_Transfer` rows, filed
+under the -R plot they went TO and laid on the source batch off `From: [B1|` in
+the remark (`xferByMonth`); a transfer, and a sale dated after the batch was 3rd
+culled (the CAL-BNN catch-up DOs of Aug 2026), both count in the CULLED month.
+The Target hover is one line a batch with its quantity under each target.
+
 **Every transplant month is early or late, not only the first of a cycle** (the
 office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
 its transplant months in order (`trMonths`, a small month not shown left out), and
