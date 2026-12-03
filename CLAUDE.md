@@ -13087,9 +13087,12 @@ Transplant target green text (both in a dashed cell), Actual sales amber fill
 draws that key top right of the grid on Life of Plot and the Site Audit alike.
 Each figure is a right-aligned box as wide as "100%" (`.ln b`), so the % signs of
 the two lines in one cell sit one above the other (*"我要%and%是对齐的"*).
-Every second plot is a touch darker (`.dk`, #faf5ee against white; *"B1 浅 B2深 但是
-色差一点点就好"*), and a Target cell has a heavier, darker dash than the solid
-Actual one so the two read apart.
+Every second plot sits on a lighter purple BAND (`.lp-rot-band`, #fefbfe) behind
+its two rows, the cells staying white (*"背景就原本紫色 下一行 更浅一点的紫色"*; tinting
+the cells themselves was tried and taken back). For the band every grid item is
+placed by `grid-area`, and the bands are appended LAST so the cells keep their
+order for any reader walking the children. A Target cell has a heavier, darker
+dash than the solid Actual one so the two read apart.
 Plot maximum capacity carries a **Total** under each nursery, live while keying
 (`lpMcTotal`). The Site Audit has **no tiles**, the nurseries are three buttons
 (`#sa-nur`, over the hidden `#sa-nursery`), Year and **Month** are up-down
