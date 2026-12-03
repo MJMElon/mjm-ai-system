@@ -4,13 +4,51 @@ Notes for whoever picks this up next, human or otherwise.
 
 ## Hand over the SQL. Every time.
 
-**The environment cannot reach Supabase.** Not "should not" — the firewall
-blocks it, so no schema or data change can be applied from here, ever.
+**The container cannot reach Supabase.** Not "should not" — the firewall
+blocks it, so nothing run from a shell here will ever reach the database.
+
+**THERE IS NOW A SECOND PATH, AND IT IS NOT THE SAME THING.** A session may
+carry a **Supabase MCP connector** (`mcp__Supabase__*`), which goes out
+through Anthropic rather than through this container, so the firewall does
+not apply to it. Where it is attached, `list_projects` names
+**`mjm-ai-system` = `kibqjztozokohqmhqqqf`** and `execute_sql` really does
+read the live database. **Check whether it is there before saying a question
+cannot be answered from here** — a whole afternoon of this file's history is
+checks written and handed over for an answer that was one call away.
+
+What that changes and what it does not:
+
+- **A READ IS NOW ANSWERABLE HERE.** A `CHECK_` file can be RUN rather than
+  only handed over, so *"what does this actually move"* is a tool call
+  instead of a round trip. The photos switch below was found this way after
+  two checks had been handed over and both pastes came back mangled.
+- **A WRITE IS STILL HANDED OVER, and that is a rule rather than a
+  limitation.** These are somebody's payroll and somebody's seedlings; the
+  office has to be able to read what is about to happen, run it when they
+  choose, and run it again later. So a repair is still a `RUN_ME_` file,
+  still tested on the scratch Postgres first, and still pasted to them.
+  **Ask before applying one, every time**, even when the connector would
+  allow it.
+- **THE CHECK IS STILL WRITTEN DOWN.** A finding read out of a tool call and
+  reported in chat is a finding nobody can re-run next month. The file goes
+  in `shared/` as before, and the answer in the reply says which file it is.
+- **THE PASTE RULES STILL APPLY**, because the office still pastes these
+  files. The connector is a second reader, never a reason to write SQL only
+  a connector could run.
 
 So any change that needs something run in the database is not finished when
 the code is pushed. It is finished when the person has a block of SQL they can
 paste into the Supabase SQL Editor and run. Give it to them without being
 asked, in the same reply as the change.
+
+**AND WHEN A PASTE COMES BACK WITH A WORD FROM INSIDE A STRING AS A MISSING
+RELATION, THE SQL IS NOT WHAT IS WRONG.** `relation "worker_photos" does not
+exist` and then `relation "the" does not exist` are both words that occur in
+this repository's checks only inside quotes — the second from
+`'the company photos switch'`. Whatever the office was pasting into was
+losing the quote marks. Do not go looking for the bug in the file: run the
+check yourself if the connector is there, and otherwise point them at the
+file in `shared/` rather than at the chat message, which is what mangles.
 
 What that SQL should be:
 
@@ -395,6 +433,106 @@ carry records on, so the day the record really holds is read off the data
 instead of guessed at. Its last section lists every photo the bucket holds
 for those plots that month whatever day it sits under, so a plot is never
 reported empty when it is not.
+
+#### A WHOLE DAY WITH NO PHOTO MAY BE THE WRONG APP, not a failed upload
+
+10 Nov 2026 reads 15 records keyed, nought carrying a photo and nought
+files in the bucket, with 9 Nov at 36 files and 12 Nov at 39. That looks
+exactly like the upload breaking for a day, and it may not be, for a
+reason the earlier checks could not see.
+
+**THE TWO APPS SIGN THEIR RECORDS DIFFERENTLY, and that is the one thing
+in the data that tells them apart.** The FC Portal passes
+`reportedBy: staffName`, so a record of its own carries the CONDUCTOR;
+`worker_submit_maint` writes `reported_by = w.full_name` and says so in
+its own words, so a worker phone carries the WORKER. **Not one of the 15
+records on 10 Nov carries Amri**, who is on nearly every other UNN 2
+record, so that round looks as though it was keyed on worker phones.
+
+**AND A WORKER PHONE PHOTO IS ALLOWED TO BE ABSENT.** It does not ride on
+the record: the phone asks `worker_photo_ticket` for a TICKET, uploads
+into `worker_photos/<ticket>/` and only then names the files in the
+payload — and that ticket is REFUSED where the office has the photos
+switch off for that worker or `RUN_ME_worker_photos.sql` has never been
+run. `workerMaintSource.js` throws `WORKER_PHOTOS_REFUSED` and **the work
+is saved without the pictures on purpose**. In that case there was never a
+photo to lose and nothing is broken.
+
+**AND THE DAY CHECK BESIDE THIS COULD NOT SEE IT, which is the trap worth
+keeping: its worker phone column was NOUGHT by construction on every day
+of the year.** A worker photo's second path segment is the ticket UUID,
+not a date, so the `LIKE '____-__-__'` that keeps a date-shaped folder
+excluded every one of them — and the column read as evidence that the
+worker app had sent nothing that day when it could not have said
+otherwise about any day. `CHECK_was_a_whole_day_of_photos_lost.sql`
+counts them by `storage.objects.created_at` now, in Malaysian time.
+**A filter that one side of a comparison cannot pass is a comparison with
+one side missing.**
+
+`shared/CHECK_can_a_worker_phone_take_a_photo_at_all.sql` is what settles
+it off the data: whether the bucket holds ANY `worker_photos` file ever
+(a nought answers the whole question), whether the ticket table and its
+three functions are installed, and then every name on 10 Nov with whether
+the payroll register knows it — on the register is a worker phone, off it
+is a staff account — and whether that person has EVER carried a photo on
+any record on any day. **A name that never has one is a path that cannot
+make one, not a day that failed.** Tested on the scratch Postgres with the
+machinery absent and no worker photo (which draws the NO lines), with it
+installed and a worker photo that really landed, with no record on 10 Nov
+at all, and twice.
+
+**Nothing to run in the database** for the question itself; what the run
+may show is owed is `RUN_ME_worker_photos.sql`.
+
+##### AND IT WAS ONE TICK: Upload photo is OFF for every worker
+
+The run ended it, and the shape of the answer is worth more than the answer.
+
+| | |
+|---|---|
+| the bucket | **3,628 photos, and NOT ONE of them from a worker phone** |
+| the machinery | installed — the ticket table and all three functions |
+| the storage policy | fine, a policy does let `anon` write the folder |
+| **the company photos switch** | **`false`, set explicitly** |
+| workers who may upload | **0 of 63** |
+
+`worker_company_switches()` reads `{actions,maintenance}` as
+`{"gps": true, "photos": false, "workers": false}` — so somebody ticked
+that block and left **— Upload photo** off. `worker_photo_ticket` therefore
+raises *photos are switched off for you* at every worker phone, and
+`workerMaintSource.js` catches it and saves the work without the pictures,
+exactly as it is written to. **Nothing was ever lost, because nothing was
+ever taken.**
+
+**AND THE FIELD CONDUCTOR WAS RIGHT THE WHOLE TIME**, which is the thing to
+say first next time a report of this shape arrives. His own records read
+**Amri 331 of 335, Handan 442 of 447, Lalu Aenal 341 of 342, Azhar 9 of 9**.
+Every name under them reads nought. So the No photo rows the office was
+looking at were never his: they are the records a WORKER PHONE keyed, and
+the office had unticked the one row that lets a worker phone photograph
+anything.
+
+**WHAT THE WHOLE INVESTIGATION COST, and it is a lesson about the unit
+rather than about photos.** It ran: the bucket is public and nothing is
+broken → the record is the wrong unit, a walk is one photo and one record
+per worker → a 14-day pairing, which offered 46 wrong pictures and was
+reversed by its own run → a restore of the 28 that were genuinely safe →
+a whole-day check, whose worker column could not have said anything → and
+only then the per-PERSON photo rate, which answers it in one glance.
+**The question was never which photos are missing. It was whose records
+have never had one**, and that could have been the first query.
+
+**TICKING IT CHANGES NOTHING ALREADY RECORDED.** A record keyed before the
+tick has no photo and never will — there is no picture anywhere to attach,
+which is the one thing the restore proved by finding only nine. What it
+changes is every worker record from that day on, and `gps: true` beside it
+says the office has already made this kind of decision deliberately once.
+**So it is theirs to tick, not a repair**: the camera on a worker phone is
+more work for a worker, and the office switched it off.
+
+`shared/CHECK_why_a_worker_phone_never_uploads.sql` is the file, and its
+three sections are the only three things that can cause this: the company
+switch, a worker own record, and the storage policy.
 
 ## A plot the salary claim does not know pays nobody
 
@@ -12879,8 +13017,20 @@ the same way: 228 + 229 = 12,121, then 263 to 271 = 12,275. The map colours
 and the list read the CURRENT cycle. **A cycle is Complete when EVERY batch in it has its 3rd culling**,
 wherever it sits, (shown as **Completed**), else **On going**: two cycles can run at once, and a batch
 not yet 3rd culled moved by hand into an older cycle reopens it (B1: 261 into
-cycle 1). **Completed is what the card SHOWS** (`lpCycleDone`): a batch whose 3rd culling still reads Est. (a Tab 6 row saved before any sale, 255 on N1) keeps its cycle On going. **Hide completed cycles** above the cards is a per-device tick
-(localStorage `lp_hide_done`).
+cycle 1). **Completed is what the card SHOWS** (`lpCycleDone`): a batch whose 3rd culling still reads Est. (a Tab 6 row saved before any sale, 255 on N1) keeps its cycle On going. **Hide completed cycles** above the cards starts
+TICKED on every plot and is asked **PER PLOT**. It was one flag for the whole
+page, and the office found what that means: *"当我unhide B14的时候 我发现其他
+plot也被unhide了 我不要"* — opening a completed cycle on B14 is a question
+about B14, so the next plot opened read as unticked over cycles nobody had
+asked to see. `_lpShowDone` is a Set of the plots somebody has opened, keyed
+with `lpPlotKey` like the hand-set cycles, and a plot that is NOT in it is
+hidden: that one rule is both the default and what a reload goes back to.
+Kept in memory only, so moving between side bar entries keeps what was chosen
+and a reload starts hidden again. **The fixture needs a SECOND plot with a
+completed cycle** — a plot with none draws no tick at all, so every check
+would pass just as green on a page that leaks; section 12 of
+`tests/life_of_plot_reads_by_cycle.cjs` gives B13 one, and exactly one of its
+checks fails on the previous page, in the office's own words.
 
 The side bar's **Transplant record by year** (`buildTransplantYear`) is the
 office's *Transplant Record 2026* sheet: a row for every plot Seedling Stock
