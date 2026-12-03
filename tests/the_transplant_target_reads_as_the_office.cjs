@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
-  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null };')({}, []);
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null, rot: typeof lpRotation === "function" ? lpRotation : null };')({}, []);
 } catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
@@ -140,5 +140,18 @@ if (F.grid) {
   const hid = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trHideUnder: 8 });
   ok(hid.tgt['2026-01'] === 98 && hid.hid['2026-02'], 'Show small months off: the 2% is not shown and the first still reads 98%', hid);
 }
+// Every transplant month is early or late against the same-order transplant of the
+// cycle before: Jun 25% against Sep's 26% (1 mo early), Aug 75% against Dec's 74%
+// (2 months early, the office: "2months earlier").
+if (F.rot) {
+  const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+  const c1 = [B('201', '2025-09-05', { '2025-09': 2600 }), B('202', '2025-12-05', { '2025-12': 7400 })];
+  const c2 = [B('301', '2026-06-05', { '2026-06': 2500 }), B('302', '2026-08-05', { '2026-08': 7500 })];
+  const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: c1.concat(c2), cycles: [{ batches: c1 }, { batches: c2 }] }] }] };
+  const rows = F.rot(model, 'BNN', 2026, [], { B1: 10000 }, '2026-12', { trCycleWithin: 5, trMonths: 10 });
+  const m = ym => (rows[0].months.find(x => x.ym === ym) || {}).trLag;
+  ok(m('2026-06') && m('2026-06').lag === -1, 'Jun 25% reads 1 month early', m('2026-06'));
+  ok(m('2026-08') && m('2026-08').lag === -2, 'Aug 75% reads 2 months early', m('2026-08'));
+} else ok(false, 'lpRotation is shipped');
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
