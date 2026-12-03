@@ -13079,6 +13079,13 @@ cell for cell. The check that found it: before this, every plot over 100
 percent carried the August CAL-BNN / CAL-UNN delivery orders of batches
 224 to 233, the round before (`shared/CHECK_why_collection_goes_over_100.sql`).
 
+**The Pusingan grid carries no icon and ONE sales colour** (the office: *"把icon
+removed 然后在表格右上角 加标注 什么颜色代表什么"*, *"sales我也不要浅到深 固定一个颜色
+就好"*). A figure is the % alone; the colour says which: Sales target amber text,
+Transplant target green text (both in a dashed cell), Sales actual amber fill
+(`.ln.s1`, no light-to-dark shades), Transplanted green fill. `lpRotLegendHtml`
+draws that key top right of the grid on Life of Plot and the Site Audit alike.
+
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the
 PALMS stage list: the 2nd and 3rd culling estimate months, the four map stage

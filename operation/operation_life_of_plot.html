@@ -307,7 +307,7 @@
             <!-- ONE grid, the office: "combine jualan and transplant", each plot two
                  rows, Target then Actual, each cell sales over transplant. -->
             <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-t">Pusingan Jualan &amp; Transplant</div></div>
-                </div>
+                <div id="lp-rot-legend"></div></div>
             <!-- Pusingan Printed Version: the page as it will come off the printer. -->
             <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
@@ -353,7 +353,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=25"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=26"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1240,6 +1240,7 @@
         { const d = new Date(); document.getElementById('lp-rotp-foot').innerHTML =
             `<span>Each bar counts cycles: transplanted once is 1, sold in two cycles is 2</span><span>Printed ${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}</span>`; }
         lpRotEnsureCss();
+        { const lg = document.getElementById('lp-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
         /* ONE STRIP OF EVERY YEAR, scrolled sideways (the office: "鼠标scroll
            down就是往右 可以看到2027 scroll up就是往左 可以看到之前的"). Each year
            is worked out on its own and laid end to end; the year chips scroll

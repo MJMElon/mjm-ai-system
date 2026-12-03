@@ -197,13 +197,13 @@ const server = http.createServer((req, res) => {
   if (G && G.b1) {
     const T = G.b1.tg, A = G.b1.ac;
     ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
-    ok(A[3].s === '$3%' && /c1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is $3%, the lightest shade', A[3]);
-    ok(A[6].s === '$85%' && /c3/.test(A[6].cls), 'B1 July: this round so far 2,006, $85%, the darkest shade', A[6]);
-    ok(A[8].s === '$23%', 'B1 September reads batch 213 round, read by batch: $23%', A[8]);
-    ok(T[5].s === '$23%', 'B1 June sales target: 551 is $23%', T[5]);
-    ok(T[0].t === '🌱73%', 'B1 January transplant target: 1,734 is 🌱73%', T[0]);
-    ok(A[5].t === '🌱25%', 'B1 June transplanted 599: 🌱25%', A[5]);
-    ok(T[9].t === '🌱73%', 'B1 October transplant target: 1,740 is 🌱73%', T[9]);
+    ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is 3%, in the one sales colour', A[3]);
+    ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006, 85%, the same sales colour', A[6]);
+    ok(A[8].s === '23%', 'B1 September reads batch 213 round, read by batch: 23%', A[8]);
+    ok(T[5].s === '23%', 'B1 June sales target: 551 is 23%', T[5]);
+    ok(T[0].t === '73%', 'B1 January transplant target: 1,734 is 73%', T[0]);
+    ok(A[5].t === '25%', 'B1 June transplanted 599: 25%', A[5]);
+    ok(T[9].t === '73%', 'B1 October transplant target: 1,740 is 73%', T[9]);
   }
   /* The same grid as Life of Plot draws: the shared builder and drawing,
      nothing worked out here again. */
