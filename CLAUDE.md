@@ -4,13 +4,51 @@ Notes for whoever picks this up next, human or otherwise.
 
 ## Hand over the SQL. Every time.
 
-**The environment cannot reach Supabase.** Not "should not" — the firewall
-blocks it, so no schema or data change can be applied from here, ever.
+**The container cannot reach Supabase.** Not "should not" — the firewall
+blocks it, so nothing run from a shell here will ever reach the database.
+
+**THERE IS NOW A SECOND PATH, AND IT IS NOT THE SAME THING.** A session may
+carry a **Supabase MCP connector** (`mcp__Supabase__*`), which goes out
+through Anthropic rather than through this container, so the firewall does
+not apply to it. Where it is attached, `list_projects` names
+**`mjm-ai-system` = `kibqjztozokohqmhqqqf`** and `execute_sql` really does
+read the live database. **Check whether it is there before saying a question
+cannot be answered from here** — a whole afternoon of this file's history is
+checks written and handed over for an answer that was one call away.
+
+What that changes and what it does not:
+
+- **A READ IS NOW ANSWERABLE HERE.** A `CHECK_` file can be RUN rather than
+  only handed over, so *"what does this actually move"* is a tool call
+  instead of a round trip. The photos switch below was found this way after
+  two checks had been handed over and both pastes came back mangled.
+- **A WRITE IS STILL HANDED OVER, and that is a rule rather than a
+  limitation.** These are somebody's payroll and somebody's seedlings; the
+  office has to be able to read what is about to happen, run it when they
+  choose, and run it again later. So a repair is still a `RUN_ME_` file,
+  still tested on the scratch Postgres first, and still pasted to them.
+  **Ask before applying one, every time**, even when the connector would
+  allow it.
+- **THE CHECK IS STILL WRITTEN DOWN.** A finding read out of a tool call and
+  reported in chat is a finding nobody can re-run next month. The file goes
+  in `shared/` as before, and the answer in the reply says which file it is.
+- **THE PASTE RULES STILL APPLY**, because the office still pastes these
+  files. The connector is a second reader, never a reason to write SQL only
+  a connector could run.
 
 So any change that needs something run in the database is not finished when
 the code is pushed. It is finished when the person has a block of SQL they can
 paste into the Supabase SQL Editor and run. Give it to them without being
 asked, in the same reply as the change.
+
+**AND WHEN A PASTE COMES BACK WITH A WORD FROM INSIDE A STRING AS A MISSING
+RELATION, THE SQL IS NOT WHAT IS WRONG.** `relation "worker_photos" does not
+exist` and then `relation "the" does not exist` are both words that occur in
+this repository's checks only inside quotes — the second from
+`'the company photos switch'`. Whatever the office was pasting into was
+losing the quote marks. Do not go looking for the bug in the file: run the
+check yourself if the connector is there, and otherwise point them at the
+file in `shared/` rather than at the chat message, which is what mangles.
 
 What that SQL should be:
 
@@ -445,6 +483,56 @@ at all, and twice.
 
 **Nothing to run in the database** for the question itself; what the run
 may show is owed is `RUN_ME_worker_photos.sql`.
+
+##### AND IT WAS ONE TICK: Upload photo is OFF for every worker
+
+The run ended it, and the shape of the answer is worth more than the answer.
+
+| | |
+|---|---|
+| the bucket | **3,628 photos, and NOT ONE of them from a worker phone** |
+| the machinery | installed — the ticket table and all three functions |
+| the storage policy | fine, a policy does let `anon` write the folder |
+| **the company photos switch** | **`false`, set explicitly** |
+| workers who may upload | **0 of 63** |
+
+`worker_company_switches()` reads `{actions,maintenance}` as
+`{"gps": true, "photos": false, "workers": false}` — so somebody ticked
+that block and left **— Upload photo** off. `worker_photo_ticket` therefore
+raises *photos are switched off for you* at every worker phone, and
+`workerMaintSource.js` catches it and saves the work without the pictures,
+exactly as it is written to. **Nothing was ever lost, because nothing was
+ever taken.**
+
+**AND THE FIELD CONDUCTOR WAS RIGHT THE WHOLE TIME**, which is the thing to
+say first next time a report of this shape arrives. His own records read
+**Amri 331 of 335, Handan 442 of 447, Lalu Aenal 341 of 342, Azhar 9 of 9**.
+Every name under them reads nought. So the No photo rows the office was
+looking at were never his: they are the records a WORKER PHONE keyed, and
+the office had unticked the one row that lets a worker phone photograph
+anything.
+
+**WHAT THE WHOLE INVESTIGATION COST, and it is a lesson about the unit
+rather than about photos.** It ran: the bucket is public and nothing is
+broken → the record is the wrong unit, a walk is one photo and one record
+per worker → a 14-day pairing, which offered 46 wrong pictures and was
+reversed by its own run → a restore of the 28 that were genuinely safe →
+a whole-day check, whose worker column could not have said anything → and
+only then the per-PERSON photo rate, which answers it in one glance.
+**The question was never which photos are missing. It was whose records
+have never had one**, and that could have been the first query.
+
+**TICKING IT CHANGES NOTHING ALREADY RECORDED.** A record keyed before the
+tick has no photo and never will — there is no picture anywhere to attach,
+which is the one thing the restore proved by finding only nine. What it
+changes is every worker record from that day on, and `gps: true` beside it
+says the office has already made this kind of decision deliberately once.
+**So it is theirs to tick, not a repair**: the camera on a worker phone is
+more work for a worker, and the office switched it off.
+
+`shared/CHECK_why_a_worker_phone_never_uploads.sql` is the file, and its
+three sections are the only three things that can cause this: the company
+switch, a worker own record, and the storage policy.
 
 ## A plot the salary claim does not know pays nobody
 
