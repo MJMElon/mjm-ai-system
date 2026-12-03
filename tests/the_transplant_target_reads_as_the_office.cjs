@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, name, got) => { if (c) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + '  -> got ' + JSON.stringify(got)); } };
 let F = {};
 try {
-  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null };')({}, []);
+  F = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { t: typeof lpTrTargetPct === "function" ? lpTrTargetPct : null, grid: lpRotationGridHtml, mc: typeof lpMaxCaps === "function" ? lpMaxCaps : null, cy: typeof lpCycleTrPct === "function" ? lpCycleTrPct : null };')({}, []);
 } catch (e) { console.log('  FAIL the builder evaluates -> ' + e.message); }
 const t = F.t || (() => ({ show: true, pct: null }));
 ok(!!F.t, 'lpTrTargetPct is shipped', !!F.t);
@@ -50,6 +50,24 @@ if (F.grid) {
   ok(caps.B1 === 11200, 'automatic: the most one cycle took (11,200), not Work Maintenance 6,000', caps.B1);
   ok(caps.B2 === 8000, 'a figure keyed on Settings wins (8,000)', caps.B2);
   ok(caps.B3 === 5000, 'a plot with no cycle keeps the Work Maintenance capacity', caps.B3);
+}
+// "同一个cycle里的transplant加起来要等于100": a cycle within trCycleWithin % of the
+// maximum capacity is shares of its own total, rounded to add to 100; further off
+// it is two areas in one plot and stays a share of the capacity.
+{
+  const cy = F.cy || (() => ({ pct: {}, own: {} }));
+  ok(!!F.cy, 'lpCycleTrPct is shipped', !!F.cy);
+  const b = (m) => ({ tByMonth: m });
+  const p = { cycles: [
+    { batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] },                 // 2,333 vs 2,352: 0.8% off
+    { batches: [b({ '2027-01': 1176 })] } ] };                                   // half the plot: 50% off
+  const r = cy(p, 2352, { trCycleWithin: 5 });
+  ok(r.pct['2026-01'] + r.pct['2026-06'] === 100 && r.own['2026-01'], 'a cycle near the capacity adds up to exactly 100', r.pct);
+  ok(r.pct['2026-01'] === 74 && r.pct['2026-06'] === 26, 'each month is its share of the cycle own total (1,734 of 2,333 is 74%)', r.pct);
+  ok(r.pct['2027-01'] === 50 && !r.own['2027-01'], 'a cycle far off the capacity is two areas: a share of the capacity (50%)', r.pct['2027-01']);
+  const r0 = cy(p, 2352, { trCycleWithin: 0 });
+  ok(r0.pct['2026-01'] === 73 && !r0.own['2026-01'], 'within 0 means off: shares of the capacity again', r0.pct);
+  ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
