@@ -285,9 +285,11 @@
             if (!(total > 0)) return;
             const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
             /* Show small months On: they are in the 100 too ("不管怎样就是要等于100"). */
-            let keep = P && P.trShowSmall ? yms : yms.filter(ym => !(hide > 0 && amt[ym] / den * 100 < hide));
-            if (!keep.length) keep = yms;
-            yms.filter(ym => !keep.includes(ym)).forEach(ym => { hid[ym] = true; pct[ym] = (pct[ym] || 0) + amt[ym] / den * 100; col[ym] = (col[ym] || 0) + amt[ym] / den * colP; });
+            /* EVERY month is in the 100, small or not; a small month only goes off
+               the SCREEN when Show small months is off, and the others keep their own
+               share (the office: "Show small months 关着时 还是show 98"). */
+            const keep = yms;
+            if (!(P && P.trShowSmall)) yms.forEach(ym => { if (hide > 0 && amt[ym] / den * 100 < hide) hid[ym] = true; });
             if (isOwn) {
                 const tr = split(keep, amt, 100), cs = split(keep, amt, colP);
                 keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + tr[ym]; col[ym] = (col[ym] || 0) + cs[ym]; own[ym] = true; });

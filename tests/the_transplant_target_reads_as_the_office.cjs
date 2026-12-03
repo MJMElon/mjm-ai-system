@@ -89,8 +89,8 @@ if (F.grid) {
   // "这个1%等同于没有": B11, 8,972 + 3,168 + 135 = 12,275 against 12,000.
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
   const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
-  ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] === 100, 'a 1% month under the floor is not shown and the rest add to 100', h);
-  ok(h.pct['2026-07'] === 74 && h.pct['2026-09'] === 26, 'B11 reads 74% and 26%', h.pct);
+  ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] + h.pct['2026-10'] === 100, 'a 1% month under the floor is not shown, but it is still in the 100', h);
+  ok(h.pct['2026-07'] === 73 && h.pct['2026-09'] === 26, 'B11 reads 73% and 26%: the others keep their own share', h.pct);
   ok(t(80, 12000, { trHideUnder: 8 }, 1.1).show === false && t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1).show === true,
     'the Settings switch decides whether a month under the floor is shown', [t(80, 12000, { trHideUnder: 8 }, 1.1), t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1)]);
   ok(t(1734, 2352, {}, 74).pct === 74, 'the target reads the cycle share it is handed', t(1734, 2352, {}, 74));
@@ -101,8 +101,8 @@ if (F.grid) {
   const b = (m) => ({ tByMonth: m });
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
   const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, colPct: 90 }), c = h.col || {};
-  ok(c['2026-07'] + c['2026-09'] === 90, 'B11 sales targets add up to exactly 90 over its cycle', c);
-  ok(c['2026-07'] === 67 && c['2026-09'] === 23, 'B11 reads 67% and 23% (74 and 26 of the 90)', c);
+  ok(c['2026-07'] + c['2026-09'] + c['2026-10'] === 90, 'B11 sales targets add up to exactly 90 over its cycle', c);
+  ok(c['2026-07'] === 66 && c['2026-09'] === 23, 'B11 reads 66% and 23% (the small month keeps its 1)', c);
   const p = { cycles: [{ batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] }] };
   const r = cy(p, 2352, { trCycleWithin: 5 }), rc = r.col || {};
   ok(rc['2026-01'] + rc['2026-06'] === 90, 'with no colPct set the cycle adds up to the default 90', rc);
@@ -125,8 +125,8 @@ if (F.grid) {
   const on = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trShowSmall: true });
   ok(sum(on.tgt) === 100 && on.tgt['2026-10'] >= 1 && !on.hid['2026-10'], 'Show small months On: the small month is in the 100', on.tgt);
   ok(on.pct['2026-07'] + on.pct['2026-09'] + on.pct['2026-10'] === 100, 'and the actual adds up to 100 with it', on.pct);
-  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trStep: 5 });
-  ok(sum(off.tgt) === 100 && off.tgt['2026-10'] == null, 'Off: the small month is out, the rest rounded still add to 100', off.tgt);
+  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(sum(off.tgt) === 100 && off.hid['2026-10'] && off.tgt['2026-07'] === 73, 'Off: the small month is not shown, but the others keep their own share', off);
   ok(t(1000, 10000, { trStep: 5 }, 33, 35).pct === 35, 'a target handed in by the cycle is the one shown', t(1000, 10000, { trStep: 5 }, 33, 35));
 }
 // "这个月算到98% 你就round up 到 100% 但如果下个月是2% 你就把上个月恢复98%".
@@ -137,6 +137,8 @@ if (F.grid) {
   ok(one['2026-01'] === 100, '98% alone reads 100%', one);
   const two = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
   ok(two['2026-01'] === 98 && two['2026-02'] === 2, 'a 2% month after it puts it back to 98% + 2%', two);
+  const hid = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trHideUnder: 8 });
+  ok(hid.tgt['2026-01'] === 98 && hid.hid['2026-02'], 'Show small months off: the 2% is not shown and the first still reads 98%', hid);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
