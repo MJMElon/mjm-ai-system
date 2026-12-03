@@ -254,6 +254,55 @@ lines), and twice.
 **Nothing to run in the database** for the phone-side fix; this file only
 reads.
 
+### AND THE RUN SETTLED IT: the bucket is fine and the DAY is what drifts
+
+The office ran it on the real database and the first two cases were ruled out
+in one line: the bucket is **PUBLIC** with two read policies, and **all 3,273
+links name a file that is really there — 0 broken**. So nothing is
+unreadable and no link dangles. What was left was 2,277 records with no link
+at all, and **355 files no record names**.
+
+**THE RECORD IS THE WRONG UNIT, and that alone reads as two thirds of the
+month being unphotographed.** One plot, one day, one job is ONE WALK and ONE
+photograph, but it is one RECORD PER WORKER — seven people weeding U10 on 01
+Oct is seven records and one picture, so six of them are born with no photo
+and always were. `CHECK_was_the_plot_photographed.sql` counts the WALK for
+that reason, and `CHECK_find_the_photos_of_a_plot.sql` takes a list of plots
+and hands back every file for them with a full clickable link.
+
+**A -R PLOT IS WALKED WITH ITS PARENT**, which the office said themselves
+about one of these rows — *N5-R PxD do together with N5* — so the photo sits
+on the parent. Asking for a -R plot therefore asks for its parent too, and
+the plot column of each file says which of the two it is.
+
+**AND THE REAL CAUSE OF AN ORPHAN FILE IS A CORRECTED DATE.** A photo is
+named after the day the FORM carried when it was uploaded
+(`maint_photos/<date>/<plot>_<job>_<ts>_<i>.jpg`), and the office can edit a
+sent-back record's `work_date` afterwards — the edit modal rewrites it, and
+`week_no` with it. Nothing renames the file. So the record moves and the
+picture stays where it was: the file reads as *no record* and the record
+reads as *no photo*, which are the same picture seen from two sides with
+nothing anywhere saying so. 59 of the office own 20 plots were in exactly
+that state, 16 of them on one N12 round.
+
+`shared/CHECK_which_photo_belongs_to_which_record.sql` is what pairs them:
+for every photo no record names, the nearest record of the SAME PLOT and the
+SAME JOB within 14 days whose walk carries no photo, with how many days
+apart they are. **Nought days apart is the strongest answer there is** — same
+plot, same job, same day, the link simply went. Its section 4 is a picture
+nothing can take (the walk already has one, or the record was deleted) and
+its section 6 is a recent walk with nothing near it, which is a photo that
+never reached storage. Tested on the scratch Postgres against a corrected
+date, a same-day loss, a walk that already has its photo, a walk with
+nothing, the -R parent rule, a file 90 days adrift that must NOT pair, a
+plot outside the list, a folder name that is not a date, a database where
+everything is right, and twice.
+
+**It names `storage.objects` directly and is not guarded for its absence**,
+unlike the optional tables elsewhere in these files: the run above proves
+that table is there, and a database without the storage schema has no photos
+to ask about.
+
 ## A plot the salary claim does not know pays nobody
 
 A work record names its PLOT and nothing else, so the plot is what puts it
