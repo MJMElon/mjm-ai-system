@@ -10335,7 +10335,8 @@ function _qtyCell(r) {
     ? ` Batch ${i.goneBatches.join(', ')} has been 3rd culled by this date and is off this plot, so the ${numMY(i.goneQty)} the ledger still shows for it is NOT counted.`
     : '';
   const tip = `Linked from the batch report — ${scope}, ${when}. This is the Summary Report's closing balance for the same plot, batch and date.${plus}${off}${gone} Key a number here to override.`;
-  return `<span class="qty-linked" title="${tip.replace(/"/g, '&quot;')}">🔗 ${txt}</span>`;
+  /* No underline: the office reads a dotted figure as one to check, and a linked figure is the one to leave alone. */
+  return `<span title="${tip.replace(/"/g, '&quot;')}">🔗 ${txt}</span>`;
 }
 
 /* Batch cell. An empty batch cell means EVERY batch standing on that plot
