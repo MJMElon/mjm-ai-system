@@ -107,13 +107,15 @@ const DATA = {
      'cycle 1 under it: 228 + 229, 12,121', cyc[1] && cyc[1].head);
   ok(cyc[0] && cyc[0].secs.join() === 'Batch,Transplanting,2nd Culling,3rd Culling' && cyc[0].heads === 'Date,Transplanted,Date,Alive,Dead,Culling rate (%),Date,Pending culling,Drone Count,Variance,Culling rate (%)', 'one table read across: Batch, then Transplanting, 7th Month 2nd Culling, 3rd Culling side by side', cyc[0] && cyc[0].secs);
   const r265 = cyc[0] && cyc[0].rows.find(r => r.startsWith('265|'));
-  ok(r265 && r265.split('|')[2] === '7,326' && r265.split('|')[4] === '7,285' && r265.split('|')[5] === '41',
+  ok(r265 && r265.split('|')[2] === '7,326' && r265.split('|')[3] === '7,285' && r265.split('|')[4] === '41',
      'Alive is worked out live: 7,326 transplanted (after the -127) less 41 dead is 7,285, never the stale 7,412 saved in the remark', r265);
   ok(cyc[1] && cyc[1].rows[0] === '228|2025-05-22|3,074|2025-09-14|2,979|95|3.09%|2026-06-12|178|178|0|5.79%',
      'batch 228 on one line: date and 3,074 transplanted; 2nd alive 2,979, dead 95, 3.09%; 3rd pending 178, drone 178, variance 0, 5.79%', cyc[1] && cyc[1].rows[0]);
-  ok(cyc[1] && cyc[1].rows[1] === '229|2025-05-22|9,047|2025-09-14|8,978|69|0.76%|2026-06-12|2,884|2,884|0|31.88%', 'batch 229 below it', cyc[1] && cyc[1].rows[1]);
+  const sp = await page.evaluate(() => [...document.querySelectorAll('.lp-cyc')].map(c => [...c.querySelectorAll('tbody td[rowspan]')].filter(td => /^\d{4}-\d\d-\d\d$/.test(td.textContent.trim())).map(td => td.textContent.trim() + 'x' + td.rowSpan).join()).join(';'));
+  ok(sp === '2026-11-12x2;2025-09-14x2,2026-06-12x2', 'the 2nd and 3rd culling dates of batches culled the same day are one merged cell', sp);
+  ok(cyc[1] && cyc[1].rows[1] === '229|2025-05-22|9,047|8,978|69|0.76%|2,884|2,884|0|31.88%', 'batch 229 below it, its 2nd and 3rd culling dates merged into 228\'s (same day)', cyc[1] && cyc[1].rows[1]);
   ok(cyc[1] && cyc[1].foot === 'Total · plot||12,121||11,957|164|1.35%||3,062|3,062|0|25.26%', 'the cycle 1 total is the office B11 sheet: 11,957 / 164 / 1.35%, 3,062 / 25.26%', cyc[1] && cyc[1].foot);
-  ok(cyc[0] && cyc[0].rows[1] === '265|2026-07-24|7,326|2026-11-12|7,285|41|0.56%', 'batch 265: census 7,326 after its -127 calibration; its Est. Apr 2027 is the cell above, shared', cyc[0] && cyc[0].rows[1]);
+  ok(cyc[0] && cyc[0].rows[1] === '265|2026-07-24|7,326|7,285|41|0.56%', 'batch 265 (2nd culling date merged with 263): census 7,326 after its -127 calibration; its Est. Apr 2027 is the cell above, shared', cyc[0] && cyc[0].rows[1]);
   const est1 = await page.evaluate(() => { const c = [...document.querySelectorAll('#lp-timeline-box .lp-cyc')][0].querySelector('td.est[rowspan]'); return c ? c.textContent + '|' + c.rowSpan : null; });
   ok(est1 === 'Est. Apr 2027|2', 'rows due in the same month share one estimate cell (263 and 265: Est. Apr 2027 over two rows)', est1);
   ok(cyc[0] && cyc[0].rows[3] === '271|2026-10-24|135|Est. Feb 2027|Est. Jul 2027', 'a culling not keyed yet is one blank cell with when it is due: 2nd the 4th month, 3rd the 9th month after transplant', cyc[0] && cyc[0].rows[3]);
@@ -673,6 +675,20 @@ const DATA = {
   ok(f12.plot === 'B13' && f12.tick === false && f12.cycles === '2,1', 'and B13 keeps what was chosen on it', f12);
   ok(e12.length === 0, 'no page errors', e12);
   await p12.close();
+
+  console.log('16. a batch that went in on two days shows each delivery on its own line');
+  const e16 = [];
+  const p16 = await openPage(Object.assign({}, DATA, { shared_inventory_logs: DATA.shared_inventory_logs.concat([T('U17', '240', '2026-03-12', 707)]) }), e16);
+  await p16.goto(B + '/operation/operation_life_of_plot.html#plot=U17');
+  await p16.waitForSelector('.lp-cyc tbody tr', { timeout: 8000 }).catch(() => {});
+  await p16.waitForTimeout(600);
+  const r16 = await p16.evaluate(() => { const tr = [...document.querySelectorAll('.lp-cyc tbody tr')].find(t => (t.children[0] || {}).textContent.trim() === '240');
+    return tr ? [...tr.children[1].querySelectorAll('div')].map(d => d.textContent.trim()).join('|') + ' / ' + [...tr.children[2].querySelectorAll('div')].map(d => d.textContent.trim()).join('|') : null; });
+  ok(r16 === '2026-01-09|2026-03-12 / 6,872|707|7,579', 'B1 237 shape: 240 in on 09 Jan and 12 Mar reads each day, each quantity and the total', r16);
+  const r16b = await p16.evaluate(() => { const tr = [...document.querySelectorAll('.lp-cyc tbody tr')].find(t => (t.children[0] || {}).textContent.trim() === '270'); return tr ? tr.children[1].querySelectorAll('div').length : -1; });
+  ok(r16b === 0, 'a batch that went in on one day is one plain cell, as before', r16b);
+  ok(e16.length === 0, 'no page errors', e16);
+  await p16.close();
 
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

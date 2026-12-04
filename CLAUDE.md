@@ -13190,6 +13190,13 @@ and the B11 tab), checked figure for figure against B11:
   office: transplanted Nov 2026, Est. Mar 2027), the 3rd the 9th. Where no
   batch of the cycle has that culling, its total cells are one blank too.
 
+**A batch that went in on more than one day shows each delivery** (the office,
+over B1 237: 475 on 19 Sep 2025 and 707 on 8 Dec 2025, which the Pusingan target
+already reads month by month): its Transplanting Date and Transplanted cells
+carry one line a day (`tDays`) and the total under them. **Batches culled on the
+same day share ONE 2nd or 3rd culling Date cell** (rowspan; *"2nd 3rd cull
+可以merge起来"*), the way the estimates already did.
+
 **And it is ONE table read across, not three stacked** (the office: "改成横着
 的吧 … batch就不用写那么多次"): a row per batch, the batch written once, then
 the Transplanting, 2nd Culling and 3rd Culling column groups side by side, and
