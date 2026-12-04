@@ -438,7 +438,10 @@
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
-                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
+                    // ACTUAL transplanted is the one figure read against the plot maximum
+                    // capacity (the office: "跟 max capacity 比的只有actual transplant");
+                    // every TARGET is the share of its cycle.
+                    trPct: cap > 0 && t(ym) > 0 ? Math.max(1, Math.floor(t(ym) / cap * 100)) : null,
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });

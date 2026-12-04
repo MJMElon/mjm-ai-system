@@ -13348,7 +13348,9 @@ plot is two areas and the month stays a share of the capacity. **That
 capacity test is GONE**: a cycle is ALWAYS its own 100, each month the share of
 the cycle its batches took (the office, over B2 225, the one batch of its cycle,
 2,970 against a bigger capacity, reading 93% / 84%: *"那就是100% (jualan 90%)
-我们是跟着那个plot里那个batch占了多少来定义 target"*). The Actual
+我们是跟着那个plot里那个batch占了多少来定义 target"*). **Only the ACTUAL transplanted
+row is read against the plot maximum capacity** (*"跟 max capacity 比的只有actual
+transplant"*: `trPct` is the month over the capacity). The Actual
 transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
 both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
 A month under **trHideUnder** (Transplant: do not show under, now for the

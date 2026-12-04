@@ -300,7 +300,7 @@ const DATA = {
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
   ok(R.lab.join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
-  ok(R.ac[6] && R.ac[6].t === '73%' && R.ac[8].t === '26%' && R.ac[9].t === '1%', 'Actual transplant B11 2026: the cycle of 12,275 is within 5% of the 12,000 capacity, so its months are shares of 12,275 adding to 100: Jul 73% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
+  ok(R.ac[6] && R.ac[6].t === '74%' && R.ac[8].t === '26%' && R.ac[9].t === '1%', 'Actual transplant B11 2026 is read against the 12,000 maximum capacity (the office: "跟 max capacity 比的只有actual transplant"): Jul 74% (8,972), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
   ok(R.tg[2] && R.tg[2].t === '100%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121, the whole of its cycle: 100%)', R.tg[2]);
