@@ -255,8 +255,7 @@
         table.lp-rec tr.sumrow td { background:#f8eef9; }
         table.lp-rec tr.tot td { font-weight:900; color:#3d2610; border-top:2px solid #d1b7d4; background:#efdff1; }
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
-        .lp-tdays div{line-height:1.5}
-        .lp-tdays .lp-tsum{border-top:1px solid #e5d9e8;margin-top:2px;padding-top:2px;font-weight:600}
+        .lp-tdays div{line-height:1.6}
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -829,7 +828,7 @@
                     // which the Pusingan target already reads month by month).
                     + ((b.tDays || []).filter(t => t.day).length > 1
                         ? `<td class="l s1 lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${t.day}</div>`).join('')}</td>`
-                          + `<td class="lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}<div class="lp-tsum">${nf(b.tAdj) || '0'}</div></td>`
+                          + `<td class="lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}</td>`
                         : `<td class="l s1">${b.tDate || '–'}</td><td>${nf(b.tAdj) || '0'}</td>`),
                 // 2nd culling: alive, dead, culling rate. Nothing keyed yet is one blank
                 // cell carrying when it is due: the 4th month after transplant.

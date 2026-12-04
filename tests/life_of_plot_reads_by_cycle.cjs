@@ -684,10 +684,11 @@ const DATA = {
   await p16.waitForTimeout(600);
   const r16 = await p16.evaluate(() => { const tr = [...document.querySelectorAll('.lp-cyc tbody tr')].find(t => (t.children[0] || {}).textContent.trim() === '240');
     return tr ? [...tr.children[1].querySelectorAll('div')].map(d => d.textContent.trim()).join('|') + ' / ' + [...tr.children[2].querySelectorAll('div')].map(d => d.textContent.trim()).join('|') : null; });
-  ok(r16 === '2026-01-09|2026-03-12 / 6,872|707|7,579', 'B1 237 shape: 240 in on 09 Jan and 12 Mar reads each day, each quantity and the total', r16);
+  ok(r16 === '2026-01-09|2026-03-12 / 6,872|707', 'B1 237 shape: 240 in on 09 Jan and 12 Mar reads each day beside its quantity, and no total line (the office: "1182 不需要写")', r16);
   const r16b = await p16.evaluate(() => { const tr = [...document.querySelectorAll('.lp-cyc tbody tr')].find(t => (t.children[0] || {}).textContent.trim() === '270'); return tr ? tr.children[1].querySelectorAll('div').length : -1; });
   ok(r16b === 0, 'a batch that went in on one day is one plain cell, as before', r16b);
   ok(e16.length === 0, 'no page errors', e16);
+  if (process.env.SHOT16) await p16.screenshot({ path: process.env.SHOT16, fullPage: true });
   await p16.close();
 
   await browser.close(); server.close();
