@@ -7114,7 +7114,7 @@ function _nelosCell(r) {
   const solved = c.status === 'resolved' || c.status === 'closed';
   const colour = solved ? '#15803d' : '#b91c1c';
   const why = solved ? 'Solved by the FC (' + c.status + ')' : 'Open on Nelos, not yet solved';
-  return `<a href="../nelos/nelos_case.html?id=${encodeURIComponent(caseId)}" title="${esc(why)}"`
+  return `<a href="../nelos/nelos_case.html?id=${encodeURIComponent(caseId)}" target="_blank" rel="noopener" title="${esc(why)}"`
        + ` style="color:${colour};font-weight:700;text-decoration:underline">${esc(c.no || ('#' + caseId))}</a>`;
 }
 
@@ -7378,12 +7378,46 @@ function _proofCell(r) {
         + (n ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:#b42318;font-size:11px;text-decoration:underline;cursor:pointer;">See the photos</button>` : '');
     }
     return n
-      ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+      ? _proofThumbHtml(r, _proofUrlsOf(r))
       : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>';
   }
   return own + (n
-    ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+    ? _proofThumbHtml(r, _proofUrlsOf(r))
     : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>');
+}
+/* The photos of a row, once, in the order they were read. */
+function _proofUrlsOf(r) {
+  const urls = [];
+  _proofRecordIds(r).forEach((fid) => (_proofPhotos.get(fid) || []).forEach((u) => { if (!urls.includes(u)) urls.push(u); }));
+  return urls;
+}
+/* The cell shows the picture only: the first of them, with the arrows when
+   there are more. The index each row is on is kept so the arrows step it and
+   the enlarged view opens on the same picture. Clicking the picture enlarges. */
+const _proofThumbIdx = new Map();
+function _proofThumbHtml(r, urls) {
+  const k = _proofThumbIdx.get(r.id) || 0;
+  const i = k < urls.length ? k : 0;
+  const arrow = 'position:absolute;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;';
+  return `<span class="proof-thumb" style="position:relative;display:inline-block;width:64px;height:44px;border-radius:6px;overflow:hidden;vertical-align:middle;">`
+    + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in;">`
+    + (urls.length > 1
+        ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}left:2px;">‹</button>`
+          + `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}right:2px;">›</button>`
+        : '')
+    + `</span>`;
+}
+function proofThumbStep(id, d, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const r = (records || []).find((x) => x.id === id);
+  if (!r) return;
+  const urls = _proofUrlsOf(r);
+  if (urls.length < 2) return;
+  const k = ((_proofThumbIdx.get(id) || 0) + d + urls.length) % urls.length;
+  _proofThumbIdx.set(id, k);
+  const span = ev && ev.currentTarget ? ev.currentTarget.closest('.proof-thumb') : null;
+  const img = span && span.querySelector('img');
+  if (img) img.src = urls[k];
 }
 async function _proofFetch(ids) {
   const fresh = ids.filter((id) => !_proofAsked.has(id));
@@ -7409,7 +7443,7 @@ function openProofPhotos(id) {
   const urls = [];
   _proofRecordIds(r).forEach((fid) => (_proofPhotos.get(fid) || []).forEach((u) => { if (!urls.includes(u)) urls.push(u); }));
   if (!urls.length) return;
-  let i = 0;
+  let i = Math.min(_proofThumbIdx.get(id) || 0, urls.length - 1);
   const box = document.createElement('div');
   box.id = 'proof-viewer';
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;';
@@ -7607,51 +7641,62 @@ function _trkDrawBare(el, pts) {
   el.innerHTML = `<path d="${d}" stroke="#f43f5e" stroke-width="1.6"></path>`;
 }
 
+const TRK_ASPECT = TRK_W / TRK_H;
+/* A window centred on the walk. It is NOT pushed back inside the one tile:
+   the picture is built from the neighbouring tiles as well (_trkLayers), so a
+   walk near a tile edge keeps the same margin on every side. Pushing it back
+   is what put the walks near the top or bottom of their thumbnails off-centre. */
+function _trkCentred(fit, vw, vh) {
+  const [bx0, by0, bx1, by1] = fit.box;
+  return { vx: (bx0 + bx1) / 2 - vw / 2, vy: (by0 + by1) / 2 - vh / 2, vw, vh };
+}
+/* The picture behind the window: every tile it touches, each at its place on
+   the map. The window is under 512 px, so two rings round the walk's own tile
+   cover it. */
+function _trkLayers(fit, win) {
+  let out = '';
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x0 = dx * TRK_TILE, y0 = dy * TRK_TILE;
+    if (x0 + TRK_TILE < win.vx || x0 > win.vx + win.vw) continue;
+    if (y0 + TRK_TILE < win.vy || y0 > win.vy + win.vh) continue;
+    out += `<image href="${_trkTileUrl(fit.tx + dx, fit.ty + dy, fit.z)}" x="${x0}" y="${y0}" `
+         + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`;
+  }
+  return out;
+}
+function _trkPaintWin(el, fit, win) {
+  const wk = Math.max(1, win.vw / 40);
+  const d = fit.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const a = fit.pts[0], b = fit.pts[fit.pts.length - 1];
+  el.classList.remove('is-empty');
+  el.setAttribute('viewBox', `${win.vx.toFixed(2)} ${win.vy.toFixed(2)} ${win.vw.toFixed(2)} ${win.vh.toFixed(2)}`);
+  el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  el.innerHTML = _trkLayers(fit, win)
+    + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
+    + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
+    + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
+    + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
+}
+
 function _trkDraw(el, pts) {
   if (!el) return;
   const clean = (Array.isArray(pts) ? pts : []).filter(p =>
     Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])));
   if (clean.length < 2) { el.classList.add('is-empty'); el.innerHTML = ''; return; }
 
-  const fit = _trkFit(clean);
-  /* No zoom holds it — a walk spanning the country, which is a GPS fault
+  /* Every walk is fitted to the thumbnail, so each one looks the same size
+     to the eye. No zoom holds it — a walk spanning the country, which is a GPS fault
      rather than a morning's work. The shape still draws, on the pale
      background, because "this track is wrong" is worth seeing and a blank
      cell says nothing at all. */
+  const fit = _trkFit(clean);
   if (!fit) { _trkDrawBare(el, clean); return; }
-
-  /* Crop the tile to the walk, with room round it, at the thumbnail's own
-     shape so nothing is squashed. A walk with no extent at all still gets a
-     window, or the viewBox would have no size. */
   const [bx0, by0, bx1, by1] = fit.box;
   const PAD = 6;
   let vw = Math.max(bx1 - bx0, 1) + PAD * 2;
   let vh = Math.max(by1 - by0, 1) + PAD * 2;
-  const aspect = TRK_W / TRK_H;
-  if (vw / vh < aspect) vw = vh * aspect; else vh = vw / aspect;
-  let vx = (bx0 + bx1) / 2 - vw / 2;
-  let vy = (by0 + by1) / 2 - vh / 2;
-  // Keep the window on the tile we fetched; nothing outside it is drawn.
-  vx = Math.max(0, Math.min(vx, TRK_TILE - Math.min(vw, TRK_TILE)));
-  vy = Math.max(0, Math.min(vy, TRK_TILE - Math.min(vh, TRK_TILE)));
-
-  const d = fit.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  const a = fit.pts[0], b = fit.pts[fit.pts.length - 1];
-  /* The line is drawn twice — a pale casing under a red core — so it reads
-     against both the dark green of a planted plot and the glare of bare
-     ground. Scaled with the window, or a crop of 30 pixels would hide the
-     walk under its own stroke. */
-  const wk = Math.max(1, vw / 40);
-  el.classList.remove('is-empty');
-  el.setAttribute('viewBox', `${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
-  el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  el.innerHTML =
-      `<image href="${_trkTileUrl(fit.tx, fit.ty, fit.z)}" x="0" y="0" `
-    + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`
-    + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
-    + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
-    + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
-    + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
+  if (vw / vh < TRK_ASPECT) vw = vh * TRK_ASPECT; else vh = vw / TRK_ASPECT;
+  _trkPaintWin(el, fit, _trkCentred(fit, vw, vh));
 }
 
 async function _trkFlush() {
