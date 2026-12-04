@@ -12369,9 +12369,7 @@ function toggleChecked(id){
    three cannot drift apart. */
 function _checkedChipHtml(by, at, onclick) {
   const who = by ? _maintWho(by) : '';
-  const when = at ? _recDateTime(at) : '';
-  const tip = (who ? 'Checked by ' + who : 'Checked')
-    + (when ? '\n' + when : '');
+  const tip = _checkedTipText(by, at);
   return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
 }
 
@@ -12384,10 +12382,17 @@ function _recDateTime(t) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function _recCheckedTip(r) {
-  const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
-  const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
+  return _checkedTipText(r.checkedBy, r.checkedAt);
+}
+/* The hover text for every Checked chip. A row checked before the name and
+   time were kept has neither, and the hover says so rather than saying
+   nothing: those two facts were never recorded, so they cannot be shown. */
+function _checkedTipText(by, at) {
+  const who = by ? _maintWho(by) : '';
+  const when = at ? _recDateTime(at) : '';
+  if (!who && !when) return 'Checked\nBy and date not recorded (checked before they were kept)';
   return (who ? 'Checked by ' + who : 'Checked')
-    + (when ? '\n' + when : '');
+    + (when ? '\n' + when : '\nDate not recorded');
 }
 
 /* PlotMovement.freezeFor, through a name this file can stub in a test. */
