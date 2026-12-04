@@ -1348,9 +1348,13 @@ function _renderPayrollBody() {
   } else {
     rows.forEach(r => {
       const cells = store[r.id] || {};
+      /* NO DATE, NO CAPACITY, NO TICK. A record with no work date has not
+         happened yet, so its capacity is nought and nobody can be ticked
+         for it. The office asked for it on this sheet. */
+      const undated = !r.tarikh || r.tarikh === '-';
       // Date and plot capacity come straight from the work record.
       // Plot capacity follows the record's Quantity, linked or keyed.
-      const cap    = recQty(r).value || 0;
+      const cap    = undated ? 0 : (recQty(r).value || 0);
       const ticked = wk.filter(w => cells[w]);
       const share  = ticked.length ? cap / ticked.length : 0;   // capacity / ticks
       ticked.forEach(w => { totals[w] += share; });
@@ -1365,7 +1369,9 @@ function _renderPayrollBody() {
         <td style="font-weight:600;white-space:nowrap;">${_tarikhDisplay(r.tarikh)}</td>
         <td class="plot-td">${r.plot}</td>
         <td>${cap ? cap.toLocaleString() : '—'}</td>
-        ${wk.map(w => `<td class="check-td${cells[w] ? ' ticked' : ''}" onclick="togglePayrollTick(${r.id},'${String(w).replace(/'/g, "\\'")}')" title="${w}"></td>`).join('')}
+        ${wk.map(w => undated
+          ? `<td class="check-td no-date" title="No work date yet — key the date before ticking" style="cursor:default;opacity:.4;"></td>`
+          : `<td class="check-td${cells[w] ? ' ticked' : ''}" onclick="togglePayrollTick(${r.id},'${String(w).replace(/'/g, "\\'")}')" title="${w}"></td>`).join('')}
         <td style="font-weight:700;">${capFmt(share)}</td>
       </tr>`;
     });
@@ -1733,6 +1739,9 @@ async function unverifyWorkRec() {
 /* Tick / untick a worker on a payroll row. */
 function togglePayrollTick(recId, worker) {
   if (!wrAllows(_payrollView)) return;
+  /* No work date, no tick — the same rule the sheet draws. */
+  const rr = (records || []).find(x => x.id === recId);
+  if (rr && (!rr.tarikh || rr.tarikh === '-')) return;
   const n = getNursery(), m = getMonth();
   const k = payrollKey(n, m, _payrollView);
   if (!payrollData[k]) payrollData[k] = {};
@@ -2806,8 +2815,10 @@ function renderCullIncentivePayroll() {
   };
   const payTh = (txt, w) => `<th style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
   const head = `${payTh('No.', 40)}${payTh(t('pay.plot'), 84)}${payTh('Saringan started', 110)}
-    ${payTh('Transplanting ended', 110)}${payTh(`Duration (days)`, 90)}${payTh('Who gets it', 230)}`;
-  const span = 6 + 2;
+    ${payTh('Transplanting ended', 110)}${payTh(`Duration (days)`, 90)}${who.map(nm => payTh(esc(nm), 120)).join('')}`;
+  /* One column per person who earns it, the name over the column and a tick
+     under it on every plot that pays them. */
+  const span = 5 + who.length + 2;
 
   let h = `<thead>
     <tr><th class="wk-th" colspan="${span}">${t('tab.cullIncentive')} — Saringan to Transplanting within ${T} days</th></tr>
@@ -2823,7 +2834,7 @@ function renderCullIncentivePayroll() {
       <td>${_cullPd(r.start)}</td>
       <td>${_cullPd(r.end)}</td>
       <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-      <td style="text-align:left;">${who.map(esc).join(', ')}</td>
+      ${who.map(() => `<td class="cull-tick" style="color:#15803d;font-weight:800;">✓</td>`).join('')}
       <td style="white-space:nowrap;">${handBtn(r)}</td>
       <td style="white-space:nowrap;">${checkCell(r)}</td>
     </tr>`;
@@ -2831,7 +2842,7 @@ function renderCullIncentivePayroll() {
   const held = qualify.filter(r => !r.check).length;
   h += `</tbody><tfoot><tr class="jumlah-tr">
       <td class="th-left" colspan="5">${qualify.length - held} of ${qualify.length} plot${qualify.length === 1 ? '' : 's'} checked — sent to the payroll</td>
-      <td colspan="3" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
+      <td colspan="${who.length + 2}" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
     </tr></tfoot>`;
   if (other.length) {
     h += `<tbody><tr><th class="wk-th" colspan="${span}" style="background:#f3f4f6;color:#6b7280;">Transplanted this month and NOT earning it</th></tr>`;
@@ -2847,7 +2858,7 @@ function renderCullIncentivePayroll() {
         <td>${_cullPd(r.start)}</td>
         <td>${_cullPd(r.end)}</td>
         <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-        <td style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
+        <td colspan="${Math.max(1, who.length)}" style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
         <td style="white-space:nowrap;">${handBtn(r)}</td>
         <td></td>
       </tr>`;
@@ -5517,10 +5528,22 @@ function _whyNoColumn(nursery, name) {
    Conductor, an Admin. Read for the keyer of a record that names no crew
    (see syncTicks). A name the register cannot place is NOT this, so a worker
    recording his own morning is still credited or still warned about. */
+/* A KEYER IS A WORKER ONLY IF THE REGISTER SAYS SO. A worker phone signs
+   its record with the worker own register name, so a keyer the register
+   cannot place under ANY name it has had (previous_names included) is a
+   staff login keying for the office (Amri on the FC Portal), and its
+   record that names no crew credits nobody and warns about nobody. An
+   unread register answers no, so nothing is dropped over a failed read.
+   The same rule is notAWorker in npayroll_script.js: change one, change
+   the other. */
 function _notAWorker(name) {
   const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
-  const hit = (_registerRows || []).find(r => key(r.full_name) === key(name));
-  if (!hit) return false;
+  const rows = _registerRows || [];
+  if (!rows.length) return false;
+  const k = key(name);
+  const hit = rows.find(r => key(r.full_name) === k
+    || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
+  if (!hit) return true;
   try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
 }
 
@@ -7421,8 +7444,8 @@ function _proofThumbHtml(r, urls) {
   const i = k < urls.length ? k : 0;
   /* The arrows sit OUTSIDE the picture, on either side of it, so they never
      cover the photo. */
-  const arrow = 'width:22px;height:22px;border-radius:50%;border:1px solid var(--border,#d6dfd9);background:#fff;color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;flex:0 0 auto;';
-  return `<span class="proof-thumb" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;">`
+  const arrow = 'width:16px;height:24px;border:0;background:none;color:#9ca3af;font-size:18px;line-height:1;font-weight:700;cursor:pointer;padding:0;flex:0 0 auto;';
+  return `<span class="proof-thumb" style="display:inline-flex;align-items:center;gap:1px;vertical-align:middle;">`
     + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}">‹</button>` : '')
     + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:64px;height:44px;border-radius:6px;object-fit:cover;display:block;cursor:zoom-in;">`
     + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}">›</button>` : '')
@@ -10342,7 +10365,8 @@ function _qtyCell(r) {
     ? ` Batch ${i.goneBatches.join(', ')} has been 3rd culled by this date and is off this plot, so the ${numMY(i.goneQty)} the ledger still shows for it is NOT counted.`
     : '';
   const tip = `Linked from the batch report — ${scope}, ${when}. This is the Summary Report's closing balance for the same plot, batch and date.${plus}${off}${gone} Key a number here to override.`;
-  return `<span class="qty-linked" title="${tip.replace(/"/g, '&quot;')}">🔗 ${txt}</span>`;
+  /* No underline: the office reads a dotted figure as one to check, and a linked figure is the one to leave alone. */
+  return `<span title="${tip.replace(/"/g, '&quot;')}">🔗 ${txt}</span>`;
 }
 
 /* Batch cell. An empty batch cell means EVERY batch standing on that plot
@@ -12446,11 +12470,7 @@ function toggleChecked(id){
    `extra` is a sentence appended to the hover for a sheet whose Checked
    means something of its own (Seed Planting: the row is on that payroll). */
 function _checkedChipHtml(by, at, onclick, extra) {
-  const who = by ? _maintWho(by) : '';
-  const when = at ? _recDateTime(at) : '';
-  const tip = (who ? 'Checked by ' + who : 'Checked')
-    + (when ? ' on ' + when : '') + ' — click to undo'
-    + (extra ? ' — ' + extra : '');
+  const tip = _checkedTipText(by, at) + (extra ? '\n' + extra : '');
   return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(t('rec.checkedChip'))}</button>`;
 }
 
@@ -12459,8 +12479,20 @@ function _checkedChipHtml(by, at, onclick, extra) {
 function _recDateTime(t) {
   const d = new Date(t);
   if (isNaN(d)) return '';
-  return d.toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+/* The hover text for every Checked chip. A row checked before the name and
+   time were kept has neither, and the hover says so rather than saying
+   nothing: those two facts were never recorded, so they cannot be shown. */
+function _checkedTipText(by, at) {
+  const who = by ? _maintWho(by) : '';
+  const when = at ? _recDateTime(at) : '';
+  if (!who && !when) return 'Checked\nBy and date not recorded (checked before they were kept)';
+  return (who ? 'Checked by ' + who : 'Checked')
+    + (when ? '\n' + when : '\nDate not recorded');
+}
+
 /* PlotMovement.freezeFor, through a name this file can stub in a test. */
 function MJMMovementFreeze(r) {
   try { return PlotMovement.freezeFor(r) || {}; }

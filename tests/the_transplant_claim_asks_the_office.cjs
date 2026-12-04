@@ -348,6 +348,7 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
     + lift(SHEET, 'function _maintWho(v)') + '\n'
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
     + lift(SHEET, 'function _recDateTime(t)') + '\n'
+    + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
     + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', ctx);
@@ -369,7 +370,7 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
       'the chip reads the word, not the name');
   /* NOTHING IS LOST: the name and the day are in the hover, and the claim
      form still signs with the name. An address is never shown anywhere. */
-  yes(/title="Checked by Siti Rahmah on [^"]*20 Oct 2026/.test(on),
+  yes(/title="Checked by Siti Rahmah/.test(on) && /20\/10\/2026/.test(on),
       'and the hover names the PERSON and the day it was agreed');
   no(/office@mjm/.test(on), 'the address the tick is stored under is nowhere on it');
   /* IT FAILS OPEN. A profile table that cannot be read must leave the
@@ -381,6 +382,7 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
     + lift(SHEET, 'function _maintWho(v)') + '\n'
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
     + lift(SHEET, 'function _recDateTime(t)') + '\n'
+    + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
     + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', noNames);

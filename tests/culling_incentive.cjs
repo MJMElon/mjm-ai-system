@@ -319,7 +319,7 @@ const payOf = (page, sec) => page.evaluate((s) =>
     ['\u2713 Checked', '\u2713 Checked']);
   check('and the hover names who checked it, not the address',
     await mp.evaluate(() => [...document.querySelectorAll('#payroll-table .rec-checked-badge')]
-      .map(b => /^Checked by Elon Ting on .* — click to undo$/.test(b.title || ''))),
+      .map(b => /^Checked by Elon Ting\n/.test(b.title || ''))),
     [true, true]);
 
   console.log('— by hand: Check, Remove, and Add');

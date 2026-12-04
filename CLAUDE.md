@@ -3876,6 +3876,21 @@ office confirms, and `shared/RUN_ME_worker_name_was.sql` names its pairs.
 
 `tests/worker_is_the_register_row.cjs` holds all of it.
 
+**A KEYER ON NO REGISTER ROW IS A STAFF LOGIN, and its crewless record
+credits nobody.** A record with no `worked_by` falls back to `reported_by`,
+which is right for a worker phone (it signs with the register name) and
+wrong for the FC Portal (it signs with the conductor). The page and the
+claim both ask `_notAWorker` / `notAWorker`: a keyer that is not a general
+worker, OR is on no register row under any name it has had, is not
+credited and not warned about. An unread register answers no. **FC and
+Assistant FC never do maintenance work** (the office, more than once), so a
+conductor is never credited. Amri (six UNN 2 P & D records in Sep and Oct)
+was the case, and Handan the same. **Amri and Amri 2 are two different
+people**: Amri was a worker who has left, Amri 2 is an Assistant FC. A file
+once linked the two (`RUN_ME_amri_was_amri_2.sql`); it was wrong, it was
+deleted, and the link it made was taken back off Amri 2. Never link two
+names on the register without the office saying they are one person.
+
 ### AND THE JOBS TICK WAS NOT ONE OF THE REASONS A NAME HAS NO COLUMN
 
 The office sent back a Worker Record banner reading *"The field credited work
