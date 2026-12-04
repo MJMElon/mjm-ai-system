@@ -2379,3 +2379,11 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
    the nursery and month on screen, in one file (printMaintAll). */
 .maint-print-hdr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .maint-print-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;}
+/* SEED PLANTING & HYPLUG follow the Transplanting sheet: each job is its own
+   table with the title in the head, its columns under it and its total in
+   the foot, the same as the Transplanting claim. Hyplug is blue so the two
+   jobs read apart at a glance. */
+#sp-hy-table th.wk-th.sp-title-hyplug, #payroll-table th.wk-th.sp-title-hyplug{background:#1d4ed8 !important;color:#fff !important;}
+#sp-hy-table tfoot tr.jumlah-tr td{background:#dbeafe !important;color:#1e3a8a !important;border-top-color:#93c5fd !important;}
+#sp-hy-table tbody tr.sp-names-row > td{background:#f8fafc;}
+#payroll-table tfoot tr.jumlah-tr td.th-left, #sp-hy-table tfoot tr.jumlah-tr td.th-left{text-align:left;}
