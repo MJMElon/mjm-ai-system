@@ -305,7 +305,12 @@
             const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
             const total = yms.reduce((a, ym) => a + amt[ym], 0);
             if (!(total > 0)) return;
-            const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
+            /* A cycle is ALWAYS its own 100: each month is the share of the cycle its
+               batches took (the office, over B2: "batch 225 在B2 里面的那个cycle只有它
+               一个batch 那就是100% (jualan 90%)"). It was only while the total was
+               within trCycleWithin % of the plot maximum capacity, so 225, 2,970
+               against a bigger capacity, read 93% and 84%. */
+            const isOwn = true, den = total;
             /* Show small months On: they are in the 100 too ("不管怎样就是要等于100"). */
             /* EVERY month is in the 100, small or not; a small month only goes off
                the SCREEN when Show small months is off, and the others keep their own
