@@ -7641,31 +7641,7 @@ function _trkDrawBare(el, pts) {
   el.innerHTML = `<path d="${d}" stroke="#f43f5e" stroke-width="1.6"></path>`;
 }
 
-/* Every thumbnail shares ONE scale, so a 3 m walk reads small and a 60 m walk
-   reads larger, side by side in the list. A walk too long for this scale is
-   fitted on its own, as before. */
-const TRK_FIXED_Z = 17;          // zoom of the shared scale
-const TRK_WIN_PX = 100;          // tile pixels across the thumbnail at that zoom
-const TRK_PAD_PX = 6;
-function _trkFitAt(pts, z) {
-  const w = pts.map(p => _trkWorld(Number(p[0]), Number(p[1]), z));
-  const xs = w.map(p => p[0]), ys = w.map(p => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const tx = Math.floor(((minX + maxX) / 2) / TRK_TILE);
-  const ty = Math.floor(((minY + maxY) / 2) / TRK_TILE);
-  const ox = tx * TRK_TILE, oy = ty * TRK_TILE;
-  if (!(minX >= ox && maxX <= ox + TRK_TILE && minY >= oy && maxY <= oy + TRK_TILE)) return null;
-  return { z, tx, ty, pts: w.map(p => [p[0] - ox, p[1] - oy]),
-           box: [minX - ox, minY - oy, maxX - ox, maxY - oy] };
-}
 const TRK_ASPECT = TRK_W / TRK_H;
-/* Does the walk fit the shared-scale window with its margin? */
-function _trkSharedFits(fit) {
-  const [bx0, by0, bx1, by1] = fit.box;
-  return (bx1 - bx0) + TRK_PAD_PX * 2 <= TRK_WIN_PX
-      && (by1 - by0) + TRK_PAD_PX * 2 <= TRK_WIN_PX / TRK_ASPECT;
-}
 /* A window centred on the walk. It is NOT pushed back inside the one tile:
    the picture is built from the neighbouring tiles as well (_trkLayers), so a
    walk near a tile edge keeps the same margin on every side. Pushing it back
@@ -7708,13 +7684,8 @@ function _trkDraw(el, pts) {
     Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])));
   if (clean.length < 2) { el.classList.add('is-empty'); el.innerHTML = ''; return; }
 
-  const shared = _trkFitAt(clean, TRK_FIXED_Z);
-  if (shared && _trkSharedFits(shared)) {
-    _trkPaintWin(el, shared, _trkCentred(shared, TRK_WIN_PX, TRK_WIN_PX / TRK_ASPECT));
-    return;
-  }
-
-  /* No zoom holds it — a walk spanning the country, which is a GPS fault
+  /* Every walk is fitted to the thumbnail, so each one looks the same size
+     to the eye. No zoom holds it — a walk spanning the country, which is a GPS fault
      rather than a morning's work. The shape still draws, on the pale
      background, because "this track is wrong" is worth seeing and a blank
      cell says nothing at all. */
