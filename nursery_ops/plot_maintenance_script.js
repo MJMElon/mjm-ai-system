@@ -7414,8 +7414,8 @@ function _proofThumbHtml(r, urls) {
   const i = k < urls.length ? k : 0;
   /* The arrows sit OUTSIDE the picture, on either side of it, so they never
      cover the photo. */
-  const arrow = 'width:22px;height:22px;border-radius:50%;border:1px solid var(--border,#d6dfd9);background:#fff;color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;flex:0 0 auto;';
-  return `<span class="proof-thumb" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;">`
+  const arrow = 'width:16px;height:24px;border:0;background:none;color:#9ca3af;font-size:18px;line-height:1;font-weight:700;cursor:pointer;padding:0;flex:0 0 auto;';
+  return `<span class="proof-thumb" style="display:inline-flex;align-items:center;gap:1px;vertical-align:middle;">`
     + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}">‹</button>` : '')
     + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:64px;height:44px;border-radius:6px;object-fit:cover;display:block;cursor:zoom-in;">`
     + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}">›</button>` : '')
