@@ -3838,9 +3838,7 @@ function _spCheckCell(job, ri, s, keyed, noTable) {
        screen the office shares. `_maintWho` fails open, so a profile
        table that cannot be read hands the address back rather than
        leaving the button blank. */
-    const when = _maintWhen(s.checked_at);
-    return `<button type="button" class="btn btn-sm sp-checked" onclick="toggleSeedPlantingCheck('${job}', ${ri})"
-      title="${esc(t('pay.spUncheckTip'))}">✓ ${esc(_maintWho(s.checked_by) || 'Checked')} · ${esc(when)}</button>`;
+    return _checkedChipHtml(s.checked_by, s.checked_at, `toggleSeedPlantingCheck('${job}', ${ri})`);
   }
   if (!keyed) return '<span style="color:var(--text-faint);">—</span>';
   return `<button type="button" class="btn btn-sm btn-primary" onclick="toggleSeedPlantingCheck('${job}', ${ri})">${esc(t('pay.spCheck'))}</button>`;
