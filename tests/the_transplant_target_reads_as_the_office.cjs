@@ -280,5 +280,21 @@ if (F.rot) {
   ok(one(9600, 10000) === 100, 'actual 96% reads 100%', one(9600, 10000));
   ok(one(9100, 10000) === 91, 'actual 91% stays 91%', one(9100, 10000));
 }
+// "一个要等于59和41 (除9x10)": a cycle sold in two parts (targets 53% and 37%, two
+// rounds seven months apart) has each part's cull + sales + transfer add up to 59 and 41.
+if (F.rot && F.grid) {
+  const B = (batch, m, c3Qty, cd) => ({ batch, tDate: Object.keys(m)[0] + '-05', tByMonth: m, c3Has: true, c3Qty, c3Date: cd, tAdj: Object.values(m)[0] });
+  const bs = [B('301', { '2025-01': 5900 }, 400, '2025-10-01'), B('302', { '2025-08': 4100 }, 300, '2026-05-01')];
+  const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B8', batches: bs, cycles: [{ batches: bs }] }] }] };
+  const sa = [['2025-11-03', '301', 5500], ['2026-06-04', '302', 3800]].map(([day, batch, qty]) => ({ plot: 'B8', day, batch, qty }));
+  const sumOf = (y, ym) => { const rows = F.rot(m, 'BNN', y, sa, { B8: 10000 }, '2026-12', {}); const g = F.grid(rows, { year: y, todayYM: '2026-12', set: {} });
+    const bal = (g.match(/Balance: [^&"]*/) || [''])[0]; const mo = rows[0].months.find(x => x.ym === ym) || {};
+    return { bal, sum: (bal.match(/[0-9.]+%/g) || []).reduce((a, x) => a + parseFloat(x), 0), pct: mo.colPct }; };
+  // a sale dated after the 3rd culling counts in the culled month (Oct 2025, May 2026)
+  const a = sumOf(2025, '2025-10'), b = sumOf(2026, '2026-05');
+  ok(Math.abs(a.sum - 58.89) < 0.05, 'the first part (target 53%) adds up to 59', a);
+  ok(Math.abs(b.sum - 41.11) < 0.05, 'the second part (target 37%) adds up to 41', b);
+  ok(a.pct === 54 && b.pct === 38, 'the cell is the sold share of that part: 5,500 of 5,900 of 59 = 54, 3,800 of 4,100 of 41 = 38', [a.pct, b.pct]);
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

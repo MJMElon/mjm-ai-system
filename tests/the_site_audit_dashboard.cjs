@@ -111,7 +111,7 @@ if (R.buildRotation) {
   /* Life of Plot also says fast or slow (salesLag, trLag) and how the transplant
      target reads (trTarget), which the Site Audit copy does not work out: its grid
      is drawn by lpRotation itself. */
-  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPlanB, trPlanB, trB, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
+  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPart, colPlanB, trPlanB, trB, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
   const b2 = R.buildRotation({ plots: ['B2'], capacity: {}, transplants: SAT, sales: [], year: '2026' })[0].months;
   ok(b2[3].tr === 480 && b2[4].tr === 0, 'B2: 500 on the Tab 3 day (28 Apr, not 30 May) less the approved -20; the unapproved -99 counts for nothing', [b2[3].tr, b2[4].tr]);
   const H = R.buildHeights(DB.audit_height_records, 'BNN', '2026');
@@ -211,9 +211,11 @@ const server = http.createServer((req, res) => {
     const T = G.b1.tg, A = G.b1.ac;
     ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
     ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
-    ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is 3%, in the one sales colour', A[3]);
-    ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006, 85%, the same sales colour', A[6]);
-    ok(A[8].s === '31%', 'B1 September reads batch 213 round, read by batch, over what that round put in: 31%', A[8]);
+    // (this fixture has no culling, so B1 is ONE cycle of five transplants and each round
+    // is only a PART of it: the cell is read as a share of that part, 100 for a whole cycle)
+    ok(A[3].s === '1%' && /s1/.test(A[3].cls), 'B1 April sales: a small part of the cycle, 1%, in the one sales colour', A[3]);
+    ok(A[6].s === '31%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006 of 2,951, read against its part of the cycle: 31%', A[6]);
+    ok(A[8].s === '8%', 'B1 September reads batch 213 round, a share of its part of the cycle: 8%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
     ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);
