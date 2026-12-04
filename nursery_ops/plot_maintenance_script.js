@@ -12370,7 +12370,7 @@ function _checkedChipHtml(by, at, onclick) {
   const who = by ? _maintWho(by) : '';
   const when = at ? _recDateTime(at) : '';
   const tip = (who ? 'Checked by ' + who : 'Checked')
-    + (when ? ' on ' + when : '') + ' — click to undo';
+    + (when ? '\n' + when : '');
   return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
 }
 
@@ -12379,13 +12379,14 @@ function _checkedChipHtml(by, at, onclick) {
 function _recDateTime(t) {
   const d = new Date(t);
   if (isNaN(d)) return '';
-  return d.toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function _recCheckedTip(r) {
   const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
   const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
   return (who ? 'Checked by ' + who : 'Checked')
-    + (when ? ' on ' + when : '') + ' — click to undo';
+    + (when ? '\n' + when : '');
 }
 
 /* PlotMovement.freezeFor, through a name this file can stub in a test. */
