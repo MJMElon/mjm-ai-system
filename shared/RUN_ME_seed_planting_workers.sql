@@ -136,19 +136,60 @@ BEGIN
   END LOOP;
 END $$;
 
+-- THE RATE THE OFFICE ALREADY KEYED IS RE-FILED, NEVER DUPLICATED.
+-- The first version of this block only asked whether a row carrying Used For
+-- Seed Planting existed, and inserted one when it did not. It did not look
+-- for the row the office had keyed themselves under Other, so the live list
+-- came to carry TWO rows reading Seed Planting at the same RM 0.02, and the
+-- office asked which one to remove. The Hy Plug file beside this one was
+-- written later and learned the lesson, and this block is now the same shape.
+--
+-- Matched on the job description with the spaces out and the case dropped,
+-- and with no regular expression, because the SQL Editor has choked on one.
+-- A transplanting job is excluded by name: it is the opposite job and the
+-- Hy Plug file was nearly caught by exactly that.
+--
+-- TWO CANDIDATES MOVE NEITHER. Picking one would file somebody else job
+-- under this rate, so both are left alone and the check at the foot names
+-- every Pre Nursery rate with the one each claim actually prices off.
 DO $$
+DECLARE
+  many    int;
+  pick_id bigint;
+  names   text;
 BEGIN
-  IF to_regclass('public.mjmnpayroll_piece_rates') IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM public.mjmnpayroll_piece_rates WHERE category = 'seed_planting') THEN
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'mjmnpayroll_piece_rates'
-                  AND column_name = 'group_code') THEN
-      INSERT INTO public.mjmnpayroll_piece_rates (job_desc, unit, rate, category, group_code, active, created_by, updated_by)
-        VALUES ('Seed Planting', 'seed', 0.02, 'seed_planting', 'PN', true, 'RUN_ME_seed_planting_workers', 'RUN_ME_seed_planting_workers');
-    ELSE
-      INSERT INTO public.mjmnpayroll_piece_rates (job_desc, unit, rate, category, active, created_by, updated_by)
-        VALUES ('Seed Planting', 'seed', 0.02, 'seed_planting', true, 'RUN_ME_seed_planting_workers', 'RUN_ME_seed_planting_workers');
-    END IF;
+  IF to_regclass('public.mjmnpayroll_piece_rates') IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.mjmnpayroll_piece_rates WHERE category = 'seed_planting') THEN
+    RETURN;
+  END IF;
+
+  SELECT count(*), min(id), string_agg(job_desc, ', ' ORDER BY job_desc)
+    INTO many, pick_id, names
+    FROM public.mjmnpayroll_piece_rates
+   WHERE COALESCE(category, '') IN ('', 'other')
+     AND position('seed'  in replace(lower(COALESCE(job_desc, '')), ' ', '')) > 0
+     AND position('plant' in replace(lower(COALESCE(job_desc, '')), ' ', '')) > 0
+     AND position('transplant' in replace(lower(COALESCE(job_desc, '')), ' ', '')) = 0
+     AND position('pindah'     in replace(lower(COALESCE(job_desc, '')), ' ', '')) = 0;
+
+  IF many > 1 THEN
+    RETURN;
+  ELSIF many = 1 THEN
+    UPDATE public.mjmnpayroll_piece_rates
+       SET category = 'seed_planting',
+           updated_by = 'RUN_ME_seed_planting_workers'
+     WHERE id = pick_id;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'mjmnpayroll_piece_rates'
+                   AND column_name = 'group_code') THEN
+    INSERT INTO public.mjmnpayroll_piece_rates (job_desc, unit, rate, category, group_code, active, created_by, updated_by)
+      VALUES ('Seed Planting', 'seed', 0.02, 'seed_planting', 'PN', true, 'RUN_ME_seed_planting_workers', 'RUN_ME_seed_planting_workers');
+  ELSE
+    INSERT INTO public.mjmnpayroll_piece_rates (job_desc, unit, rate, category, active, created_by, updated_by)
+      VALUES ('Seed Planting', 'seed', 0.02, 'seed_planting', true, 'RUN_ME_seed_planting_workers', 'RUN_ME_seed_planting_workers');
   END IF;
 END $$;
 

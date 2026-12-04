@@ -760,6 +760,14 @@ duplicate in it, which is exactly the kind of thing that gets lived with.
   retired plot is still offered. Deliberate for now: the ranges are the
   floor anyway, so filtering would only ever hide a plot the pickers go on
   offering from the range, which is two rules disagreeing rather than one.
+  **THE ONE THING THAT DOES OBEY IT IS THE MAP** (`shared_plot_map.js`,
+  which drops a row reading false). So *inactive* today means **not drawn
+  on a map** and nothing else, and the office asked what it meant the day
+  they noticed — **19 of the 110 rows were already false**, every one of
+  them a `-R` plot keyed between June and August. The day they want a
+  **stop using this plot but keep its records** state, that is the one line
+  in each of the four readers; until they ask, the ✕ on the settings page
+  is the only way a plot leaves a picker.
 - **The dock carries no `?v=` on its 52 pages** — a documented exposure of
   that file, the same one `shared_cf_select.js` has on 53. The change is
   additive and soft, so a browser holding yesterday's copy behaves exactly
@@ -822,6 +830,70 @@ section 4 drives the ORDER that breaks a list-built spelling map — narrow with
 no records, then narrow again with the records back — because that is the one
 way to catch the second-pass bug, and a fixture that happens to load its
 records first passes over it.
+
+#### AND THE ADD BUTTON ONLY EVER INSERTED, so one plot was on the list twice
+
+The office asked where the plot numbers are controlled and, told it is the ✕
+and the + on that page, found the next thing: **N5-R had TWO rows in UNN 2**.
+`addPlot` in `operation/operation_settings.html` does one INSERT and asks
+nothing, so a second press for a plot already on the list makes a second row —
+and every picker in the company then offers that plot twice under two
+identical options.
+
+**THEIR OWN QUESTION WAS THE RIGHT ONE AND THE ANSWER WAS BETTER THAN THEY
+FEARED** — *"合二为一比较好 因为怕两边都有数据"*. There was nothing to merge,
+and it is worth writing down why, because the same worry will come back the
+next time a row is duplicated anywhere here: **nothing in this system points
+at a `shared_plots` row by id.** There is no foreign key onto that table at
+all, and every work record, ledger row, capacity figure and stock allocation
+names its PLOT as text — which is the rule this file already has one heading
+for (*a work record names its PLOT and nothing else*). So N5-R's 29
+maintenance records, 32 ledger rows, 1 capacity and 4 allocations were one
+lot filed under the name, never two. The two rows were identical on every
+column but the id and the insert time, and both carried no map boundary.
+
+`shared/RUN_ME_one_row_per_plot.sql` is the repair, and four of its rules are
+rules this file already has:
+
+- **IT SWEEPS EVERY PLOT.** One batch is the example, never the scope.
+- **IT DELETES ONLY A TRUE COPY** — every column matching except the id and
+  the insert time, compared through `to_jsonb` so a column added later is
+  compared too — and keeps the EARLIEST row. A plot whose rows genuinely
+  DIFFER is left alone and NAMED, because which of them is right is a
+  question about that plot. That covers a row spelled differently in its own
+  name as well: choosing which spelling survives is the same kind of
+  decision, so it names the pair and stops.
+- **THE INDEX IS THE NEVER AGAIN, because the form is not the only writer.**
+  A row can be made by hand in the dashboard, and a browser holding the page
+  goes on running the old form. `shared_plots_one_row_per_plot` is unique on
+  `upper(btrim(plot_name))`, and it is only installed once the table really
+  holds one row per plot — a run that could not finish the clearing leaves it
+  off and says so.
+- **A REFUSED PRESS MUST NOT READ AS A BROKEN BUTTON.** With the index in,
+  pressing Add twice comes back 23505, so `addPlot` now says *N5-R is already
+  on the list* in words and names the pencil for changing its nursery. A raw
+  duplicate-key alert is the same fault the office already met on the section
+  ✕ of the audit board.
+
+**It also names, and does not touch, a plot spelled two ways** — `B01` beside
+`B1`, which `plotKey` reads as ONE plot and this table holds as two rows. The
+spelling test is the app's own, leading zeros included, written without a
+regular expression because the SQL Editor has choked on one. Production has
+none today.
+
+**WHAT IT MOVED: 110 rows to 109**, one copy of N5-R, the index installed.
+Dry-run first against the real 110 rows on the scratch Postgres, then run.
+Also tested there against a plot whose two rows differ (deletes nothing,
+names it, leaves the index off), a copy differing only in case and a stray
+space, an empty list, and twice in a row.
+
+`tests/one_row_per_plot.cjs` is 23 checks and **6 fail on the previous
+page**: it reads the repair file with the COMMENTS STRIPPED, because the file
+explains in prose what it does not do and a plain search reads the
+explanation as the thing itself — the house trap, met again — and then drives
+the REAL settings page with the database refusing, once with a 23505 and once
+with a policy error, so the one message that must NOT be softened is held
+beside the one that must.
 
 ## A month keeps its own work records
 
@@ -11343,6 +11415,41 @@ Tested on the scratch Postgres against their own five rows, against the same
 list with the transplanting row moved to Other, against a database with
 none, and against two genuine candidates. The list came back the length it
 started both times it should have, and running it again changes nothing.
+
+##### AND THE SEED PLANTING RATE HAD ALREADY DONE IT, which is how the rule above was earned
+
+The office found it themselves two months later — *"payroll那边有两个seed
+planting也是 你看看什么问题"* — and it is the fault this whole sub-section was
+written to avoid, one file earlier.
+
+`RUN_ME_seed_planting_workers.sql` asked ONE question: is there a row whose
+Used For is `seed_planting`. There was not, so it inserted one. **It never
+looked for the row the office had keyed themselves**, which was sitting under
+Used For **Other** at the same RM 0.02, so the list came to carry two rows
+reading Seed Planting. The Hy Plug file above was written six weeks later and
+re-files instead; that block now has the same shape, so a fresh database
+cannot make the pair again.
+
+**NO MONEY EVER MOVED, and that was CHECKED rather than assumed**: both rows
+read RM 0.02, and **neither had ever been named by a work entry**
+(`mjmnpayroll_work_entries.rate_id`). The claim prices off the row whose Used
+For is Seed Planting and ignores the other entirely, so the second row was
+doing nothing but sitting in a list.
+
+`shared/RUN_ME_one_seed_planting_rate.sql` is the repair, and the direction
+matters: **the OFFICE's row is the one kept**, moved onto Used For Seed
+Planting with their own wording, their unit and their name on it, and the row
+the file made is deleted — which is exactly what a fresh run of the corrected
+file now does, so the live list and a new database end up the same. Four
+things it refuses: a row named by a work entry is never deleted, two
+candidates move neither, the file-made row is deleted only when the file is
+what made it, and nothing happens at all unless there really are two. Tested
+on the scratch Postgres against the office's own five rows, against a work
+entry naming one of them, against two candidates, against a list already
+correct, and twice.
+
+**WHAT IT MOVED:** two rows to one. The surviving row is theirs, RM 0.02 a
+Seed.
 
 **The section head cannot be a `<thead>`** — there are two of them — so
 `.pn-job-row`, `.pn-head` and `.pn-sub-row` carry the look `thead th` gives
