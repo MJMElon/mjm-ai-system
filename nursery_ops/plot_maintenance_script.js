@@ -4318,6 +4318,12 @@ function _fmtRate(r) {
 
    Capacity only — no money. Pay is worked out in the Nursery Payroll,
    which reads this same record. */
+/* PRINT beside the page heading: P & D, Manuring, Weeding and Interrow of the
+   nursery and month on screen, one file, a section per job. The office:
+   "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
+function printMaintAll() {
+  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()] });
+}
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
      download on every job of Worker Activity -- *"全部应该要有一个Download
@@ -4338,7 +4344,10 @@ function downloadPayrollPDF(opts) {
   }
   const { jsPDF } = window.jspdf;
   opts = opts || {};
-  const JOB = opts.job || _payrollView;
+  /* opts.jobs: several maintenance jobs in one file, each a section of its
+     own, for the Print beside the page heading (printMaintAll). */
+  const MAINT_JOBS = Array.isArray(opts.jobs) ? opts.jobs.filter(j => PAYROLL_TYPES[j]) : null;
+  const JOB = (MAINT_JOBS && MAINT_JOBS[0]) || opts.job || _payrollView;
   const m = getMonth();
   const spView = !!SP_VIEWS[JOB];
   const tpView = JOB === 'transplanting';
@@ -4347,7 +4356,7 @@ function downloadPayrollPDF(opts) {
   const MAINT_TYPE = PAYROLL_TYPES[JOB] ? JOB : null;
   const NURS = spView ? [SP_NURSERY]
     : ((opts.nurseries && opts.nurseries.length) ? opts.nurseries.slice() : [getNursery()]);
-  const JOB_TITLE = spView ? t('tab.seedPlanting') : (MAINT_TYPE ? t(PAYROLL_TYPES[JOB].label) : jobLabel(JOB));
+  let JOB_TITLE = spView ? t('tab.seedPlanting') : (MAINT_TYPE ? t(PAYROLL_TYPES[JOB].label) : jobLabel(JOB));
 
   let doc = null, ORIENT = 'portrait';
   let PW = 210, PH = 297;
@@ -4999,6 +5008,22 @@ function downloadPayrollPDF(opts) {
       if (!st || _spLoading[m]) { alert(_spErr[m] || t('pay.loading')); return; }
       if (!spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st)).wk.length) { alert(t('pay.spNoNames')); return; }
     }
+  }
+  if (MAINT_JOBS) {
+    /* Every job that has a crew, in the order given; a job with no worker
+       column draws no empty sheet. */
+    NURS.forEach(nn => {
+      n = nn;
+      MAINT_JOBS.forEach(job => {
+        if (!jobWorkers(n, job).length) return;
+        JOB_TITLE = t(PAYROLL_TYPES[job].label);
+        startSection(orientFor('tick', jobWorkers(n, job).length));
+        drawMaintSheet(job);
+      });
+    });
+    if (!doc) { alert(t('pay.noWorkers')); return; }
+    doc.save(`Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`);
+    return;
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
     alert(t('pay.noWorkers'));

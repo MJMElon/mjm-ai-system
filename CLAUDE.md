@@ -13012,6 +13012,12 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 - `wrDownloadGo` reads the data a nursery not on screen needs (transplanting,
   DOs, culling) BEFORE the file is made.
 
+**Print beside the page heading** (*"Batu Niah Nursery — Nov 2026"*, on Work
+Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
+Weeding and Interrow of the nursery and month on screen in ONE file, a
+section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
+sheet.
+
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.
 
