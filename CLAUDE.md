@@ -12638,6 +12638,10 @@ and the moment he presses Verify it lands on the row by itself. That last
 clause is only true because of the change above; before it, removing the
 orange would have been hiding the one visible symptom of work going unpaid.
 
+**THE ALL TAB OBEYS THE SAME RULE**: it drew the chip on every row, so a
+checked row read WAITING FOR APPROVAL there and not on Approved, and the
+office saw it on another machine. On All an approved row carries no chip.
+
 **THE SENTENCE HAS ONE CASE LEFT** and the office kept it: a PENDING row
 carrying a day of its own — their own N20-R, `10 Nov 2026` with a claim for
 the 21st under it. Two dates one above the other with nothing between them
@@ -13423,6 +13427,17 @@ height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedli
 The height TITLE names the month picked; only its figures are the month after
 (*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
 one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
+
+**A TESTING DO is no sale** (*"detect 到testing的就ignore"*): a DO whose remark
+says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
+"Testing 123" DOs of 2 to 4 Dec 2026) is left out of Pusingan Jualan on Life of
+Plot and the Site Audit, beside the cancelled ones. The DOs are not touched.
+
+**The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
+Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
+transplant 的最底下"*): the two cycle charts sit under the grid, with their
+own Print button, which prints that panel and nothing else. It had a side bar
+entry of its own; an old `#view=rotprint` link opens the grid view.
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the

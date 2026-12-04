@@ -10213,6 +10213,10 @@ function _dateCell(r) {
 function _dateWithChip(r, list) {
   const cell = _dateCell(r);
   if (_recSection !== 'pending' && _recSection !== 'all') return cell;
+  /* ON ALL, AN APPROVED ROW IS ANSWERED THE WAY IT IS ON APPROVED: no chip.
+     The office saw a checked row wearing WAITING FOR APPROVAL on another
+     machine, which was this tab; on Approved it never shows. */
+  if (_recSection === 'all' && _recApproved(r)) return cell;
   const bare = cell === '-';
   const chip = _waitingChip(list, { label: !bare });
   return (chip && bare) ? chip : cell + chip;

@@ -137,20 +137,18 @@
         .lp-cyc-cap b { font-size:18.5px; color:#3d2610; font-weight:900; }
         /* Pusingan Jualan / Transplant: a plot per row, a month per column. */
         .lp-rot-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px 20px; margin-bottom:14px; }
-        .lp-rotp-bar, .lp-rotp-head, .lp-rotp-foot { display:none; }
-        #lp-rot.printv .lp-rot-head { display:none; }
-        #lp-rot.printv .lp-rotp-bar { display:flex; justify-content:flex-end; margin-bottom:12px; }
+        /* The printed version is the LAST panel of Pusingan Jualan & Transplant
+           (the office: "把这个printed version拉进去 pusingan jualan and transplant
+           的最底下"); it had a side bar entry of its own. */
+        #lp-rotp .lp-rotp-bar { display:flex; justify-content:flex-end; margin-bottom:12px; }
         .lp-rotp-print { font:inherit; font-weight:800; font-size:15px; padding:8px 18px; border-radius:10px; border:0; background:#4a7a2e; color:#fff; cursor:pointer; }
-        #lp-rot.printv .lp-rotp-head { display:block; text-align:center; margin-bottom:14px; }
+        #lp-rotp .lp-rotp-head { display:block; text-align:center; margin-bottom:14px; }
         .lp-rotp-co { font-size:12.5px; font-weight:800; letter-spacing:.14em; color:#8a7a68; }
         .lp-rotp-t { font-size:20.5px; font-weight:900; color:#1a150d; margin-top:2px; }
         .lp-rotp-sub { font-size:14px; font-weight:700; color:#5c3d1e; margin-top:2px; }
-        #lp-rot.printv .lp-rotp-foot { display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; color:#8a7a68; margin-top:12px; border-top:1px solid #e1cce4; padding-top:6px; }
+        #lp-rotp .lp-rotp-foot { display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; color:#8a7a68; margin-top:12px; border-top:1px solid #e1cce4; padding-top:6px; }
         /* Pusingan Printed Version: not the grid, two charts of cycles per plot
            (the office: prove a plot goes round more than one cycle a year). */
-        #lp-rot.printv .lp-rot-wrap, #lp-rot.printv #lp-rot-note { display:none; }
-        .lp-cyc-charts { display:none; }
-        #lp-rot.printv .lp-cyc-charts { display:block; }
         /* A plain report chart (the office: the race-track look was "太小孩了"):
            flat bars, a thin solid line at each full cycle, faint quarter ticks. */
         .lp-cyc-chart + .lp-cyc-chart { margin-top:28px; }
@@ -172,10 +170,10 @@
             @page { size: A4 landscape; margin: 10mm; }
             html, body { background:#fff !important; }
             body * { visibility:hidden; }
-            #lp-rot.printv > .panel:last-child, #lp-rot.printv > .panel:last-child * { visibility:visible; }
-            #lp-rot.printv > .panel:last-child { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
-            #lp-rot.printv .lp-rotp-bar { display:none !important; }
-            #lp-rot.printv .lp-cyc-chart + .lp-cyc-chart { break-before:page; page-break-before:always; margin-top:0; }
+            #lp-rotp, #lp-rotp * { visibility:visible; }
+            #lp-rotp { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
+            #lp-rotp .lp-rotp-bar { display:none !important; }
+            #lp-rotp .lp-cyc-chart + .lp-cyc-chart { break-before:page; page-break-before:always; margin-top:0; }
             .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         }
         .lp-maxcap { display:block; font-size:11.5px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
@@ -281,7 +279,6 @@
         <button type="button" class="lp-side-b on" data-view="plots"><span class="lp-side-i">&#9638;</span>Plots &amp; cycles</button>
         <button type="button" class="lp-side-b" data-view="record"><span class="lp-side-i">&#9776;</span>Transplant record by&nbsp;year</button>
         <button type="button" class="lp-side-b" data-view="rotation"><span class="lp-side-i">&#8635;</span>Pusingan Jualan &amp;&nbsp;Transplant</button>
-        <button type="button" class="lp-side-b" data-view="rotprint"><span class="lp-side-i">&#9113;</span>Pusingan Printed Version</button>
         <button type="button" class="lp-side-b" data-view="palms-board"><span class="lp-side-i">&#9673;</span>PALMS</button>
         <!-- Settings is the whole module's, so it sits apart at the foot. -->
         <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages"><span class="lp-side-i">&#9881;</span>Settings</button>
@@ -314,15 +311,18 @@
                  rows, Target then Actual, each cell sales over transplant. -->
             <div class="lp-rot-head"><div><div class="lp-rot-t" id="lp-rot-t">Pusingan Jualan &amp; Transplant</div></div>
                 <div id="lp-rot-legend"></div></div>
-            <!-- Pusingan Printed Version: the page as it will come off the printer. -->
+            <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-all"></div></div>
+            <p class="text-[12.5px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
+        </div>
+        <!-- Pusingan Printed Version: the page as it will come off the printer,
+             at the foot of the grid. Print prints this panel and nothing else. -->
+        <div class="panel p-6 mb-6" id="lp-rotp">
             <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
                 <div class="lp-rotp-co">MJM NURSERY</div>
                 <div class="lp-rotp-t" id="lp-rotp-t">Cycles per plot</div>
                 <div class="lp-rotp-sub" id="lp-rotp-sub"></div>
             </div>
-            <div class="lp-rot-wrap"><div class="lp-rot-grid" id="lp-rot-all"></div></div>
-            <p class="text-[12.5px] font-bold text-[#8a7a68] mt-3" id="lp-rot-note"></p>
             <div class="lp-cyc-charts" id="lp-cyc-charts"></div>
             <div class="lp-rotp-foot" id="lp-rotp-foot"></div>
         </div>
@@ -359,7 +359,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=45"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=46"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -520,7 +520,7 @@
     function renderHeadTabs() {
         const el = document.getElementById('lp-head-nur');
         const keys = NURSERY_ORDER.filter(k => MAPS[k] && k !== 'OTHER');
-        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation' || VIEW === 'rotprint');
+        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation');
         el.innerHTML = show ? keys.map(k =>
             `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
     }
@@ -1167,11 +1167,13 @@
         'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
     function setView(v, quiet) {
-        VIEW = (v === 'record' || v === 'rotation' || v === 'rotprint') ? v : (PALMS_PAGES[v] ? v : 'plots');
+        // #view=rotprint (the old side bar entry) opens the grid at its printed version.
+        const toPrint = v === 'rotprint';
+        if (toPrint) v = 'rotation';
+        VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
         document.querySelectorAll('#lp-side .lp-side-b').forEach(b => b.classList.toggle('on', b.dataset.view === VIEW));
         document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
-        document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation' && VIEW !== 'rotprint');
-        document.getElementById('lp-rot').classList.toggle('printv', VIEW === 'rotprint');
+        document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
@@ -1190,11 +1192,12 @@
             document.getElementById('lp-sub').textContent = pg.title;
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             syncPalmsNursery();
-        } else if (VIEW === 'rotation' || VIEW === 'rotprint') {
+        } else if (VIEW === 'rotation') {
             document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = VIEW === 'rotprint' ? 'Pusingan Printed Version' : 'Pusingan Jualan & Transplant';
+            document.getElementById('lp-sub').textContent = 'Pusingan Jualan & Transplant';
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
-            renderRotation();
+            const done = renderRotation();
+            if (toPrint) Promise.resolve(done).then(() => { const el = document.getElementById('lp-rotp'); if (el) el.scrollIntoView({ block: 'start' }); });
         } else if (VIEW === 'record') {
             document.getElementById('lp-title').textContent = 'Life of Plot';
             document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
@@ -1216,7 +1219,7 @@
             soft(lpFetchAll(() => _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty').order('plot')), 'plot capacity'),
         ]);
         (dos || []).forEach(d => {
-            if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]')) return;
+            if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]') || lpIsTestDO(d)) return;
             const day = String(d.delivery_date || '').slice(0, 10);
             for (let i = 1; i <= 5; i++) { const q = Math.abs(Number(d['qty_' + i]) || 0); if (q && d['plot_' + i]) ROT.sales.push({ plot: d['plot_' + i], batch: d['batch_' + i], day, qty: q }); }
         });
@@ -1258,7 +1261,7 @@
         if (!ROT_P || !ROT || !ROT.done) {
             document.getElementById('lp-rot-all').innerHTML = '<div class="lp-rot-mh" style="grid-column:1/-1">Loading…</div>';
             await ensureRot();
-            if (VIEW !== 'rotation' && VIEW !== 'rotprint') return;
+            if (VIEW !== 'rotation') return;
         }
         const keys = NURSERY_ORDER.filter(k => k !== 'OTHER' && MODEL.groups.some(g => g.key === k && g.plots.length));
         if (!keys.includes(NUR)) NUR = keys[0] || '';
@@ -1331,7 +1334,7 @@
     // The year on screen names the title and lights its chip.
     function lpRotYearOnScreen() {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
-        if (!wrap || document.getElementById('lp-rot').classList.contains('printv')) return;
+        if (!wrap) return;
         const k = Math.round(wrap.scrollLeft / (ROT_COLW + ROT_GAP));
         const mh = document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')[k + 6];
         const y = mh ? mh.dataset.ym.slice(0, 4) : '';
@@ -1488,7 +1491,7 @@
     document.getElementById('lp-head-nur').addEventListener('click', e => {
         const b = e.target.closest('button[data-map]');
         if (!b) return;
-        if (VIEW === 'rotation' || VIEW === 'rotprint') {
+        if (VIEW === 'rotation') {
             NUR = MAP_NUR = b.dataset.map;
             renderHeadTabs(); renderRotation();
         } else if (VIEW === 'palms-board') {
