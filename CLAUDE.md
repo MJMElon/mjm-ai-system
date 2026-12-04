@@ -6616,6 +6616,13 @@ an `update` that LANDS (`SHOT=/path.png` draws an open row).
 
 **The office also writes CHECKED** — see the section below.
 
+**The Transplanting banner names only a name the REGISTER cannot place**
+(`_tpOffRegister`, `pay.tpNotOnRegister`). Martini, on the register with Work
+Maintenance unticked, read *"has no column here and the Nursery Payroll will
+not pay it"* on Transplanting, which was false twice: an off-list name still
+gets a column on this sheet, and `transplantFieldLines` pays a crew by name.
+The Jobs tick is about the Work Maintenance sheets, not this one.
+
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
 Transplanting show a tick, Polybag Filling the number keyed, somebody not

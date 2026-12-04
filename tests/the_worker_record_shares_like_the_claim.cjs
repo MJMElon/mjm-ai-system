@@ -213,7 +213,7 @@ yes(!/workers|source_qty|work_date|plot_name/.test(tickWrite),
 yes(/const extra = onRecords\.filter\(name => !reg\.includes\(name\)\)/.test(lift(SHEET, 'function tpWorkerColumns(n, rows)'))
     && /tpWorkerColumns\(n, rows\)/.test(tab),
     'a name the register cannot place still gets a column');
-yes(/t\('pay\.fieldNoColumn'\)/.test(tab), 'and the sheet says so underneath');
+yes(/t\('pay\.tpNotOnRegister'\)/.test(tab) && /_tpOffRegister\(/.test(tab), 'and the sheet says so underneath, only for a name the register cannot place');
 
 console.log('');
 console.log(failed ? 'FAILED (' + failed + ')' : 'all green');
