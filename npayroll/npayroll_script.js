@@ -424,7 +424,10 @@ function _rowsOnMonth(rows, ym) {
   const monthStart = `${ym}-01`;
   return rows.filter(w => {
     if (w.active !== false) return true;
-    const last = w.last_day ? String(w.last_day).slice(0, 10) : '';
+    const last = /* Inactive with no last day keyed: the day the row was last saved is
+       when it was made inactive, so the months before it still carry them
+       (Asriawan, set inactive 3 Dec, still worked September). */
+    (w.last_day || w.updated_at) ? String(w.last_day || w.updated_at).slice(0, 10) : '';
     return !!last && last >= monthStart;
   }).map(w => String(w.full_name).trim());
 }

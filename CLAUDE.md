@@ -6675,6 +6675,12 @@ record is the work done that month, so Asriawan made Inactive in December
 still has September, and a record naming an OLD name (`Fauzan`, now
 `Muhamad Fauzan` through `previous_names`) is read under the new one
 (`_tpRegName`), on the sheet and on the claim (`transplantFieldLines`).
+**Inactive with no last day keyed was read as gone from EVERY month**, so
+Asriawan, made Inactive on 3 Dec, vanished from September. Two halves: the
+Worker Namelist now writes TODAY as the last day when Inactive is saved with
+the box empty, and the month readers (`workersForMonth` here,
+`_rowsOnMonth` in `npayroll_script.js`) take `updated_at` as the last day
+where none was keyed. Change one, change the other.
 
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and

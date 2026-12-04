@@ -5506,7 +5506,10 @@ function workersForMonth(rows, ymLabel) {
   const monthStart = ym ? `${ym}-01` : '';
   return (rows || []).filter(r => {
     if (r.active !== false) return true;
-    const last = r.last_day ? String(r.last_day).slice(0, 10) : '';
+    const last = /* Inactive with no last day keyed: the day the row was last saved is
+       when it was made inactive, so the months before it still carry them
+       (Asriawan, set inactive 3 Dec, still worked September). */
+    (r.last_day || r.updated_at) ? String(r.last_day || r.updated_at).slice(0, 10) : '';
     return !!last && (!monthStart || last >= monthStart);
   }).map(r => String(r.full_name).trim());
 }
