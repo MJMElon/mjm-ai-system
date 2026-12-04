@@ -7114,7 +7114,7 @@ function _nelosCell(r) {
   const solved = c.status === 'resolved' || c.status === 'closed';
   const colour = solved ? '#15803d' : '#b91c1c';
   const why = solved ? 'Solved by the FC (' + c.status + ')' : 'Open on Nelos, not yet solved';
-  return `<a href="../nelos/nelos_case.html?id=${encodeURIComponent(caseId)}" title="${esc(why)}"`
+  return `<a href="../nelos/nelos_case.html?id=${encodeURIComponent(caseId)}" target="_blank" rel="noopener" title="${esc(why)}"`
        + ` style="color:${colour};font-weight:700;text-decoration:underline">${esc(c.no || ('#' + caseId))}</a>`;
 }
 
@@ -7378,12 +7378,46 @@ function _proofCell(r) {
         + (n ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;color:#b42318;font-size:11px;text-decoration:underline;cursor:pointer;">See the photos</button>` : '');
     }
     return n
-      ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+      ? _proofThumbHtml(r, _proofUrlsOf(r))
       : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>';
   }
   return own + (n
-    ? `<button type="button" class="proof-btn" onclick="openProofPhotos(${r.id})" style="background:none;border:0;padding:0;font:inherit;text-align:inherit;color:var(--green-text);font-weight:700;text-decoration:underline;cursor:pointer;">Photo provided</button>`
+    ? _proofThumbHtml(r, _proofUrlsOf(r))
     : '<span style="font:inherit;color:#b42318;font-weight:700;">No photo</span>');
+}
+/* The photos of a row, once, in the order they were read. */
+function _proofUrlsOf(r) {
+  const urls = [];
+  _proofRecordIds(r).forEach((fid) => (_proofPhotos.get(fid) || []).forEach((u) => { if (!urls.includes(u)) urls.push(u); }));
+  return urls;
+}
+/* The cell shows the picture only: the first of them, with the arrows when
+   there are more. The index each row is on is kept so the arrows step it and
+   the enlarged view opens on the same picture. Clicking the picture enlarges. */
+const _proofThumbIdx = new Map();
+function _proofThumbHtml(r, urls) {
+  const k = _proofThumbIdx.get(r.id) || 0;
+  const i = k < urls.length ? k : 0;
+  const arrow = 'position:absolute;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;';
+  return `<span class="proof-thumb" style="position:relative;display:inline-block;width:64px;height:44px;border-radius:6px;overflow:hidden;vertical-align:middle;">`
+    + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in;">`
+    + (urls.length > 1
+        ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}left:2px;">‹</button>`
+          + `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}right:2px;">›</button>`
+        : '')
+    + `</span>`;
+}
+function proofThumbStep(id, d, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const r = (records || []).find((x) => x.id === id);
+  if (!r) return;
+  const urls = _proofUrlsOf(r);
+  if (urls.length < 2) return;
+  const k = ((_proofThumbIdx.get(id) || 0) + d + urls.length) % urls.length;
+  _proofThumbIdx.set(id, k);
+  const span = ev && ev.currentTarget ? ev.currentTarget.closest('.proof-thumb') : null;
+  const img = span && span.querySelector('img');
+  if (img) img.src = urls[k];
 }
 async function _proofFetch(ids) {
   const fresh = ids.filter((id) => !_proofAsked.has(id));
@@ -7409,7 +7443,7 @@ function openProofPhotos(id) {
   const urls = [];
   _proofRecordIds(r).forEach((fid) => (_proofPhotos.get(fid) || []).forEach((u) => { if (!urls.includes(u)) urls.push(u); }));
   if (!urls.length) return;
-  let i = 0;
+  let i = Math.min(_proofThumbIdx.get(id) || 0, urls.length - 1);
   const box = document.createElement('div');
   box.id = 'proof-viewer';
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;';
