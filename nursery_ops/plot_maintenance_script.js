@@ -7659,15 +7659,47 @@ function _trkFitAt(pts, z) {
   return { z, tx, ty, pts: w.map(p => [p[0] - ox, p[1] - oy]),
            box: [minX - ox, minY - oy, maxX - ox, maxY - oy] };
 }
-/* The shared-scale window, or null when the walk does not fit it. */
-function _trkSharedWindow(fit) {
+const TRK_ASPECT = TRK_W / TRK_H;
+/* Does the walk fit the shared-scale window with its margin? */
+function _trkSharedFits(fit) {
   const [bx0, by0, bx1, by1] = fit.box;
-  const aspect = TRK_W / TRK_H;
-  const vw = TRK_WIN_PX, vh = vw / aspect;
-  if ((bx1 - bx0) + TRK_PAD_PX * 2 > vw || (by1 - by0) + TRK_PAD_PX * 2 > vh) return null;
-  const vx = (bx0 + bx1) / 2 - vw / 2, vy = (by0 + by1) / 2 - vh / 2;
-  if (vx < 0 || vy < 0 || vx + vw > TRK_TILE || vy + vh > TRK_TILE) return null;
-  return { vx, vy, vw, vh };
+  return (bx1 - bx0) + TRK_PAD_PX * 2 <= TRK_WIN_PX
+      && (by1 - by0) + TRK_PAD_PX * 2 <= TRK_WIN_PX / TRK_ASPECT;
+}
+/* A window centred on the walk. It is NOT pushed back inside the one tile:
+   the picture is built from the neighbouring tiles as well (_trkLayers), so a
+   walk near a tile edge keeps the same margin on every side. Pushing it back
+   is what put the walks near the top or bottom of their thumbnails off-centre. */
+function _trkCentred(fit, vw, vh) {
+  const [bx0, by0, bx1, by1] = fit.box;
+  return { vx: (bx0 + bx1) / 2 - vw / 2, vy: (by0 + by1) / 2 - vh / 2, vw, vh };
+}
+/* The picture behind the window: every tile it touches, each at its place on
+   the map. The window is under 512 px, so two rings round the walk's own tile
+   cover it. */
+function _trkLayers(fit, win) {
+  let out = '';
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x0 = dx * TRK_TILE, y0 = dy * TRK_TILE;
+    if (x0 + TRK_TILE < win.vx || x0 > win.vx + win.vw) continue;
+    if (y0 + TRK_TILE < win.vy || y0 > win.vy + win.vh) continue;
+    out += `<image href="${_trkTileUrl(fit.tx + dx, fit.ty + dy, fit.z)}" x="${x0}" y="${y0}" `
+         + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`;
+  }
+  return out;
+}
+function _trkPaintWin(el, fit, win) {
+  const wk = Math.max(1, win.vw / 40);
+  const d = fit.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const a = fit.pts[0], b = fit.pts[fit.pts.length - 1];
+  el.classList.remove('is-empty');
+  el.setAttribute('viewBox', `${win.vx.toFixed(2)} ${win.vy.toFixed(2)} ${win.vw.toFixed(2)} ${win.vh.toFixed(2)}`);
+  el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  el.innerHTML = _trkLayers(fit, win)
+    + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
+    + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
+    + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
+    + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
 }
 
 function _trkDraw(el, pts) {
@@ -7677,63 +7709,23 @@ function _trkDraw(el, pts) {
   if (clean.length < 2) { el.classList.add('is-empty'); el.innerHTML = ''; return; }
 
   const shared = _trkFitAt(clean, TRK_FIXED_Z);
-  const sharedWin = shared ? _trkSharedWindow(shared) : null;
-  if (shared && sharedWin) {
-    const d = shared.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    const a = shared.pts[0], b = shared.pts[shared.pts.length - 1];
-    const wk = Math.max(1, sharedWin.vw / 40);
-    el.classList.remove('is-empty');
-    el.setAttribute('viewBox', `${sharedWin.vx.toFixed(2)} ${sharedWin.vy.toFixed(2)} ${sharedWin.vw.toFixed(2)} ${sharedWin.vh.toFixed(2)}`);
-    el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-    el.innerHTML =
-        `<image href="${_trkTileUrl(shared.tx, shared.ty, shared.z)}" x="0" y="0" `
-      + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`
-      + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
-      + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
-      + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
-      + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
+  if (shared && _trkSharedFits(shared)) {
+    _trkPaintWin(el, shared, _trkCentred(shared, TRK_WIN_PX, TRK_WIN_PX / TRK_ASPECT));
     return;
   }
 
-  const fit = _trkFit(clean);
   /* No zoom holds it — a walk spanning the country, which is a GPS fault
      rather than a morning's work. The shape still draws, on the pale
      background, because "this track is wrong" is worth seeing and a blank
      cell says nothing at all. */
+  const fit = _trkFit(clean);
   if (!fit) { _trkDrawBare(el, clean); return; }
-
-  /* Crop the tile to the walk, with room round it, at the thumbnail's own
-     shape so nothing is squashed. A walk with no extent at all still gets a
-     window, or the viewBox would have no size. */
   const [bx0, by0, bx1, by1] = fit.box;
   const PAD = 6;
   let vw = Math.max(bx1 - bx0, 1) + PAD * 2;
   let vh = Math.max(by1 - by0, 1) + PAD * 2;
-  const aspect = TRK_W / TRK_H;
-  if (vw / vh < aspect) vw = vh * aspect; else vh = vw / aspect;
-  let vx = (bx0 + bx1) / 2 - vw / 2;
-  let vy = (by0 + by1) / 2 - vh / 2;
-  // Keep the window on the tile we fetched; nothing outside it is drawn.
-  vx = Math.max(0, Math.min(vx, TRK_TILE - Math.min(vw, TRK_TILE)));
-  vy = Math.max(0, Math.min(vy, TRK_TILE - Math.min(vh, TRK_TILE)));
-
-  const d = fit.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  const a = fit.pts[0], b = fit.pts[fit.pts.length - 1];
-  /* The line is drawn twice — a pale casing under a red core — so it reads
-     against both the dark green of a planted plot and the glare of bare
-     ground. Scaled with the window, or a crop of 30 pixels would hide the
-     walk under its own stroke. */
-  const wk = Math.max(1, vw / 40);
-  el.classList.remove('is-empty');
-  el.setAttribute('viewBox', `${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
-  el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  el.innerHTML =
-      `<image href="${_trkTileUrl(fit.tx, fit.ty, fit.z)}" x="0" y="0" `
-    + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`
-    + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
-    + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
-    + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
-    + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
+  if (vw / vh < TRK_ASPECT) vw = vh * TRK_ASPECT; else vh = vw / TRK_ASPECT;
+  _trkPaintWin(el, fit, _trkCentred(fit, vw, vh));
 }
 
 async function _trkFlush() {
