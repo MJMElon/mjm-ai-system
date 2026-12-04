@@ -484,7 +484,7 @@
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
                     // every TARGET is the share of its cycle.
-                    trPct: cap > 0 && t(ym) > 0 ? Math.max(1, Math.round(t(ym) / cap * 100)) : null,  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
+                    trPct: cap > 0 && t(ym) > 0 ? (q => q >= (P.trActualFull != null && P.trActualFull !== '' ? Number(P.trActualFull) || 0 : 92) ? 100 : q)(Math.max(1, Math.round(t(ym) / cap * 100))) : null,  // 92% or more reads 100% (the office: 'actual transplant 92%以上都算满 我们主要是看有没有on time')  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: (pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m) => a + t(m), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });

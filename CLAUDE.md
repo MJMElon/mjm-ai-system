@@ -13351,7 +13351,7 @@ the cycle its batches took (the office, over B2 225, the one batch of its cycle,
 2,970 against a bigger capacity, reading 93% / 84%: *"那就是100% (jualan 90%)
 我们是跟着那个plot里那个batch占了多少来定义 target"*). **Only the ACTUAL transplanted
 row is read against the plot maximum capacity** (*"跟 max capacity 比的只有actual
-transplant"*: `trPct` is the month over the capacity). The Actual
+transplant"*: `trPct` is the month over the capacity). It is ROUNDED (3,168 of 12,275 is 26, never 25), and **92% or more reads 100%** (*"actual transplant 92%以上都算满 都show 100% 我们主要是看有没有on time"*; `trActualFull`, not on Settings). The Actual
 transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
 both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
 A month under **trHideUnder** (Transplant: do not show under, now for the
