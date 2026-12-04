@@ -1348,9 +1348,13 @@ function _renderPayrollBody() {
   } else {
     rows.forEach(r => {
       const cells = store[r.id] || {};
+      /* NO DATE, NO CAPACITY, NO TICK. A record with no work date has not
+         happened yet, so its capacity is nought and nobody can be ticked
+         for it. The office asked for it on this sheet. */
+      const undated = !r.tarikh || r.tarikh === '-';
       // Date and plot capacity come straight from the work record.
       // Plot capacity follows the record's Quantity, linked or keyed.
-      const cap    = recQty(r).value || 0;
+      const cap    = undated ? 0 : (recQty(r).value || 0);
       const ticked = wk.filter(w => cells[w]);
       const share  = ticked.length ? cap / ticked.length : 0;   // capacity / ticks
       ticked.forEach(w => { totals[w] += share; });
@@ -1365,7 +1369,9 @@ function _renderPayrollBody() {
         <td style="font-weight:600;white-space:nowrap;">${_tarikhDisplay(r.tarikh)}</td>
         <td class="plot-td">${r.plot}</td>
         <td>${cap ? cap.toLocaleString() : '—'}</td>
-        ${wk.map(w => `<td class="check-td${cells[w] ? ' ticked' : ''}" onclick="togglePayrollTick(${r.id},'${String(w).replace(/'/g, "\\'")}')" title="${w}"></td>`).join('')}
+        ${wk.map(w => undated
+          ? `<td class="check-td no-date" title="No work date yet — key the date before ticking" style="cursor:default;opacity:.4;"></td>`
+          : `<td class="check-td${cells[w] ? ' ticked' : ''}" onclick="togglePayrollTick(${r.id},'${String(w).replace(/'/g, "\\'")}')" title="${w}"></td>`).join('')}
         <td style="font-weight:700;">${capFmt(share)}</td>
       </tr>`;
     });
@@ -1733,6 +1739,9 @@ async function unverifyWorkRec() {
 /* Tick / untick a worker on a payroll row. */
 function togglePayrollTick(recId, worker) {
   if (!wrAllows(_payrollView)) return;
+  /* No work date, no tick — the same rule the sheet draws. */
+  const rr = (records || []).find(x => x.id === recId);
+  if (rr && (!rr.tarikh || rr.tarikh === '-')) return;
   const n = getNursery(), m = getMonth();
   const k = payrollKey(n, m, _payrollView);
   if (!payrollData[k]) payrollData[k] = {};
