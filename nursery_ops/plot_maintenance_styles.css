@@ -855,6 +855,8 @@ tr.sp-sub-row td.th-left{text-align:left;text-transform:uppercase;}
    answer". Dotted like the linked mark, because it is the same ledger
    talking — it is simply saying the plot is empty. */
 .batch-gone{color:var(--text-muted);border-bottom:1px dotted var(--border);}
+/* A batch typed by hand that the batch report does not have: the row to check. */
+.batch-differs{border-bottom:1px dotted #b45309;}
 /* A settled row, tinted. Very light on purpose: it has to mark the row at a
    glance while leaving the figures on it the most legible thing in the cell,
    and the table is read down the middle where the Checked badge, out at the
@@ -2350,3 +2352,12 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .wm-guard .wm-guard-table{min-width:0;width:100%;}
 .wm-sub2{font-size:14px;font-weight:800;color:var(--wr-text,#1f2a24);margin:0 0 8px;}
 .wm-gname{font-weight:700;white-space:nowrap;}
+/* The Checked badge on Work Records is a button now: it lifts under the
+   pointer, and a press undoes the check. */
+.rec-checked-btn{cursor:pointer;font:inherit;transition:transform .15s ease,box-shadow .15s ease;
+  box-shadow:0 2px 5px rgba(6,95,70,.18);}
+.rec-checked-btn:hover{transform:translateY(-2px);box-shadow:0 8px 16px rgba(6,95,70,.28);}
+.rec-checked-btn:active{transform:translateY(0);box-shadow:0 1px 2px rgba(6,95,70,.18);}
+
+/* The "Not on schedule" row carries Approve / Edit / Delete under its tag. */
+.rec-loose-act{display:flex;justify-content:center;gap:4px;margin-top:5px;}

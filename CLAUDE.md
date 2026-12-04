@@ -6601,6 +6601,16 @@ an `update` that LANDS (`SHOT=/path.png` draws an open row).
 
 **The office also writes CHECKED** — see the section below.
 
+**In view mode a job divided EQUALLY is the tick alone and the split job is
+the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
+Transplanting show a tick, Polybag Filling the number keyed, somebody not
+on the crew a blank cell; the share of an equal job is in **Capacity per
+Worker** (the row divided by the crew; a dash on the split job). An added
+job shared equally has the same column. Edit shows boxes and figures. **A checked Seed Planting & Hyplug row reads the same way**
+(*我要向transplanting的format*): the figures bold and centred
+(`.sp-cell-ro`), no greyed input boxes; a row that can still be keyed
+keeps its boxes.
+
 **The share is the CLAIM's rule, and a test holds the two together.** One
 worker's figure is the quantity keyed against their name where the job
 splits (polybag filling), and the plot's `source_qty` divided equally among
@@ -12277,8 +12287,8 @@ list, because what the office asked for is where it is FILED.
 
 ##### AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT
 
-*"也要和上面有一样的选项 edit approved delete"*. The loose row had the tag
-and nothing to press — so **the one row on the list that is a QUESTION was
+*"也要和上面有一样的选项 edit approved delete"*, then *"我说要有delete edit
+approve button"*. The loose row had the tag and nothing to press — so **the one row on the list that is a QUESTION was
 the one row nobody could answer from here.** The office had to go looking
 for the same record on the sent-back tab, which by definition does not hold
 it, or leave it where it was.
@@ -12318,6 +12328,14 @@ Four things in it, and three are rules this file already has:
   `.rc-act-loose` is the one exception, and the pill sits on its own line
   above the buttons — which is also the order it reads in: what the row is,
   then what can be done about it.
+
+**A PARALLEL SESSION BUILT THE SAME THREE BUTTONS**, and the two were merged
+rather than one replacing the other: its `.rec-loose-act` wrapper is what
+lays the icons out under the tag, and this half is the `_submissionById`
+widening, the delete tooltip in both languages and the slate note above. The
+one place they differed is the modal, and it is the instructive one: the
+other copy HID the banner on a waiting record, which is honest and says
+nothing, where the slate note says the thing somebody is about to get wrong.
 
 Section 4b of `tests/the_records_list_is_three_parts.cjs` is 10 checks and
 **9 fail on the previous page.** **Nothing to run in the database.**
@@ -13182,6 +13200,9 @@ as Pending.
 - **A Transplanting row is read off the office Transplanting sheet**
   (`transplantingRows`), each plot once at its own figure; nothing reaches the
   FC Portal or a worker phone.
+- **Shared equally is the tick alone** (*平除的 不需要号码*): the cell carries no
+  figure; the share is in a **Capacity per Worker** column after the workers
+  (*平除的话加这个*), and each worker total in the foot.
 - **Checked writes the figure read into `qty`**, so a linked row stops being a
   formula once agreed; Uncheck lets it go.
 - **Under a sheet it is drawn into `#cj-sections`** after the sheet's own

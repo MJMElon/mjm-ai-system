@@ -294,8 +294,9 @@ const sheetOf = (page) => page.evaluate(() => {
        below fail by name instead of throwing inside the page. */
     const w = window.__WRITES.slice(-1)[0] || { row: {} };
     return { batch: w.row.batch_name, at: !!w.row.checked_at, by: w.row.checked_by, workers: w.row.workers,
-             boxes: [...document.querySelectorAll('#payroll-table tbody tr.sp-job-row ~ tr input.sp-in')]
-                      .slice(0, 3).every(i => i.disabled),
+             /* A checked row reads like Transplanting: the figures, no box. */
+             boxes: !document.querySelector('#sp-seed-0-0.sp-in')
+                    && !!document.querySelector('td#sp-seed-0-0.sp-cell-ro'),
              cell: (([...document.querySelectorAll('#payroll-table tbody tr')]
                      .filter(tr => !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
                                 && !tr.classList.contains('sp-sub-row'))[0] || {}).lastElementChild

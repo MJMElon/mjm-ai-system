@@ -751,7 +751,7 @@
          the screen. */
       return shown && batchesAgree(keyed, shown)
         ? { value: keyed, linked: true, agrees: true, info: link }
-        : { value: keyed, linked: false };
+        : { value: keyed, linked: false, differs: true };
     }
     /* No batch keyed and none to name. `info` rides along all the same, so
        a cell can tell "this plot has been 3rd culled" from "the ledger has
