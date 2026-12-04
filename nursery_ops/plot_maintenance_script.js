@@ -2219,6 +2219,18 @@ function transplantingRows(n, m) {
    Columns: the register's names FIRST, in their own order, then any name the
    records carry that the register does not know -- see the note inside
    renderTransplantingPayroll for why such a name still gets a column. */
+/* True only when the payroll register holds no row of this name, under its
+   own name or any it has had. An unread register answers false, so nothing
+   is shouted about over a failed read. */
+function _tpOffRegister(name) {
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const rows = _registerRows || [];
+  if (!rows.length) return false;
+  const k = key(name);
+  return !rows.some(r => key(r.full_name) === k
+    || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
+}
+
 function tpWorkerColumns(n, rows) {
   const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
@@ -2293,6 +2305,13 @@ function renderTransplantingPayroll() {
      columns are the register's names FIRST, in their own order, and then
      any name the records carry that the register does not know. */
   const { wk, extra } = tpWorkerColumns(n, rows);
+  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. A name off the
+     job list who IS on the register (Martini, Work Maintenance unticked on
+     her own record) still has her column on this sheet and the claim pays
+     her transplanting by name, so warning that she "has no column and will
+     not be paid" was false on both counts. The Jobs tick is about the Work
+     Maintenance sheets, not this one. */
+  const unplaced = extra.filter(name => _tpOffRegister(name));
 
   const payTh = (txt, w, cls) =>
     `<th class="${cls || ''}" style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
@@ -2304,7 +2323,7 @@ function renderTransplantingPayroll() {
       ${payTh(t('pay.plot'), 84)}
       ${payTh(t('pay.work'), 190)}
       ${payTh(t('pay.qtyTransplant'), 104)}
-      ${wk.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 108)).join('')}
+      ${wk.map(w => payTh(esc(w) + (unplaced.includes(w) ? ' ⚠' : ''), 108)).join('')}
       ${payTh(t('pay.perWorker'), 112)}
       ${payTh(t('pay.checked'), 132)}
     </tr></thead><tbody>`;
@@ -2403,9 +2422,9 @@ function renderTransplantingPayroll() {
   /* A name the FC credited that the register cannot place still gets a
      column -- see above -- but it has to SAY so, or the sheet quietly shows
      somebody the payroll has never heard of. */
-  if (off && extra.length) {
+  if (off && unplaced.length) {
     off.style.display = '';
-    off.textContent = t('pay.fieldNoColumn') + ' ' + extra.join('; ');
+    off.textContent = t('pay.tpNotOnRegister') + ' ' + unplaced.join('; ');
   }
 }
 
@@ -5876,6 +5895,7 @@ const I18N = {
     'pay.notLinkedNote':'These names are this module\u2019s own old list \u2014 {nursery} is NOT taking them from the Worker System. Check that its workers are filed under that nursery and counted as general workers on the 555 Worker Portal\u2019s Manage page.',
     'pay.notLinkedWhy':'The register could not be read: {why}',
     'pay.offRegister':'⚠ Ticked this month but has no column here now, so their capacity is not counted:',
+    'pay.tpNotOnRegister':'⚠ These names are on a transplanting record but not on the payroll register, so the claim cannot file them under a worker. Add them on the Worker Namelist, or correct the name on the record:',
     'pay.fieldNoColumn':'⚠ The field credited work to these names and they have no column here, so their share of the plot is not counted and the Nursery Payroll will not pay it:',
     /* The six answers _whyNoColumn() can give. Said INSTEAD of "check the
        spelling, or that they are a general worker" — that sentence sent
@@ -6097,6 +6117,7 @@ const I18N = {
     'pay.notLinkedNote':'Nama ini adalah senarai lama modul ini \u2014 {nursery} TIDAK mengambil daripada Worker System. Pastikan pekerjanya difailkan di bawah nurseri itu dan dikira sebagai pekerja am di halaman Manage Portal 555 FC.',
     'pay.notLinkedWhy':'Daftar tidak dapat dibaca: {why}',
     'pay.offRegister':'⚠ Ditanda bulan ini tetapi tiada lajur di sini sekarang, jadi kapasiti mereka tidak dikira:',
+    'pay.tpNotOnRegister':'⚠ Nama ini ada pada rekod transplanting tetapi tiada dalam daftar payroll, jadi tuntutan tidak dapat memfailkannya di bawah pekerja. Tambah di Worker Namelist, atau betulkan nama pada rekod:',
     'pay.fieldNoColumn':'⚠ Lapangan mengkreditkan kerja kepada nama ini tetapi tiada lajur di sini, jadi bahagian mereka tidak dikira dan Sistem Payroll Nurseri tidak akan membayarnya:',
     'pay.whyNotOnRegister':'tiada pekerja dengan nama ini dalam daftar \u2014 semak ejaan di sana',
     'pay.whyJobOff':'Work Maintenance DIMATIKAN untuk mereka pada Worker Namelist \u2014 buka rekod mereka, Jobs, tandakan Work Maintenance',
