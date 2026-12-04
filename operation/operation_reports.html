@@ -5635,8 +5635,16 @@ async function runTransplantingReport() {
     // actual, reliable source of what a batch's breed is.
     //
     // transaction_date comes back with it for the papan tanda's TARIKH
-    // TANAM: the Batch Record list's Planted Date is this same field, the
-    // one keyed on Tab 1, and never the row's insert time.
+    // TANAM: the day the SEEDS CAME IN, keyed on Tab 1, and never the row's
+    // insert time.
+    //
+    // IT IS NO LONGER THE BATCH RECORD LIST'S PLANTED DATE, and that is
+    // worth knowing before anybody puts the two back in step. That column
+    // was this same field and the office moved it to Tab 2's own Planted
+    // Date — *"应该要link这里"* — because seeds arrive and are sown days
+    // later. The board was NOT moved with it: nobody asked, and the day a
+    // board goes up in the field is its own question. On 45 of the 59
+    // batches the two now read differently.
     fetchAllRows(() => _supabase.from('shared_inventory_logs')
       .select('batch_name, breed_name, transaction_date, created_at')
       .eq('transaction_type', 'Seeds_Received')

@@ -326,8 +326,12 @@
                         .order('id', { ascending: true })),
                     // plot_name IS the tray on a Planted log — the Tray Status
                     // tab is built from it.
-                    fetchAllRows(() => _supabase.from('shared_inventory_logs').select('batch_name, quantity_change, plot_name').eq('transaction_type', 'Planted').order('id', { ascending: true })),
-                    fetchAllRows(() => _supabase.from('shared_inventory_logs').select('batch_name, quantity_change').eq('transaction_type', 'Damaged_Seeds').order('id', { ascending: true })),
+                    /* transaction_date is the PLANTED DATE keyed on Tab 2 —
+                       see plantedDayMap below. Tab 2 stamps it onto every row
+                       it writes, Planted and Damaged_Seeds alike, so both
+                       queries ask for it. */
+                    fetchAllRows(() => _supabase.from('shared_inventory_logs').select('batch_name, quantity_change, plot_name, transaction_date').eq('transaction_type', 'Planted').order('id', { ascending: true })),
+                    fetchAllRows(() => _supabase.from('shared_inventory_logs').select('batch_name, quantity_change, transaction_date').eq('transaction_type', 'Damaged_Seeds').order('id', { ascending: true })),
                     // 1st culling names its tray directly in plot_name, and
                     // carries its culled date in the remark — which is how the
                     // To Check list tells a row somebody filled in from a row
@@ -430,6 +434,48 @@
                 });
                 const plantedMap = sumByBatch(plantedRes);
                 const damagedMap = sumByBatch(damagedRes);
+
+                /* ── THE PLANTED DATE IS THE ONE KEYED ON TAB 2 ──────────────
+                   The office, with a crop of this column beside batch 282's
+                   own Planting Date & Damage Count box: *"应该要link这里"*.
+                   The column read the SEEDS IN date (Tab 1) and was headed
+                   Planted Date, which is a different day — seeds arrive and
+                   are sown into trays days later. 282 is 30 Nov against an
+                   01 Dec keyed on Tab 2, which is exactly what they were
+                   looking at.
+
+                   IT MOVES 45 OF THE 59 BATCHES, which was read off the real
+                   ledger before anything was changed rather than guessed at:
+                   14 were sown the day the seeds came in and read the same
+                   either way, 43 were sown 1 to 7 days later, and TWO are far
+                   out — 265 at 46 days, and 229 at 562, whose planting date
+                   is keyed 29 Jul 2026 against seeds in on 13 Jan 2025. That
+                   last one is a figure to go and look at, and this column is
+                   now where it can be seen.
+
+                   EARLIEST KEYED, over Planted AND Damaged_Seeds. Tab 2 has
+                   ONE date box and stamps it on every row of a save, so for
+                   an ordinary batch all of them carry it and the earliest IS
+                   the box. Asking the earliest rather than whichever row the
+                   database hands back first is what makes it stable: the
+                   tab's own loader has no ORDER BY, so on a batch saved twice
+                   with two dates it shows an arbitrary one, and a column that
+                   changed on a reload would be worse than the fault.
+
+                   A created_at FALLBACK IS DELIBERATELY NOT TAKEN. The save
+                   day is not the planting day, and a column that quietly
+                   answers with it is the very fault being corrected one
+                   column along. No batch in the ledger needs it today. */
+                const plantedDayMap = {};
+                [plantedRes, damagedRes].forEach(res => {
+                    ((res && res.data) || []).forEach(r => {
+                        if (!r.batch_name || !r.transaction_date) return;
+                        const d = String(r.transaction_date).split('T')[0];
+                        if (!plantedDayMap[r.batch_name] || d < plantedDayMap[r.batch_name]) {
+                            plantedDayMap[r.batch_name] = d;
+                        }
+                    });
+                });
                 const cull1Map   = sumByBatch(cull1Res);
                 const cull2Map   = sumByBatch(cull2Res);
                 const cull3Map   = sumByBatch(cull3Res);
@@ -745,6 +791,9 @@
                         ? Math.round(((cull1 + cull3) / denom) * 10000) / 100
                         : 0;
                     b.actualPlanted = actualPlanted;
+                    /* The day Tab 2 says the seeds went into the trays, which
+                       is NOT b.transaction_date (the day they arrived). */
+                    b.plantedOn     = plantedDayMap[b.batch_name] || null;
                     b.damagedSeeds  = damaged;
                     b.transplanted  = transplanted;
                     b.cullBase      = denom;
@@ -1075,9 +1124,13 @@
            only counts once the same day of the month has come round again. A
            batch planted this month reads "0 months", not a dash, which would
            look like a missing planting date. */
-        function batchAgeInMonths(plantedSource) {
-            if (!plantedSource) return '—';
-            const planted = new Date(plantedSource);
+        /* HOW OLD THE SEEDLINGS ARE, counted from the day the SEEDS CAME IN
+           and never from the Planted Date beside it — the two are different
+           days and the Planted Date column now says so. processBatchLogic
+           anchors on the same field, for the same reason. */
+        function batchAgeInMonths(seedInSource) {
+            if (!seedInSource) return '—';
+            const planted = new Date(seedInSource);
             if (isNaN(planted.getTime())) return '—';
             const now = new Date();
             let months = (now.getFullYear() - planted.getFullYear()) * 12
@@ -1620,19 +1673,34 @@
             const pageBatches = searchFiltered.slice(start, start + PAGE_SIZE);
 
             pageBatches.forEach(b => {
-                // The "Planted Date" column should reflect the actual planting
-                // date keyed in on Tab 1 (transaction_date on the Seeds_Received
-                // row), not the row's DB insert timestamp. Falling back to
-                // created_at keeps batches with a missing transaction_date
-                // displayable instead of showing "Invalid Date".
-                const plantedSource = b.transaction_date || b.created_at;
-                const datePlanted = plantedSource
-                    ? new Date(plantedSource).toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' })
+                /* TWO DIFFERENT DAYS, AND THIS COLUMN WAS SHOWING THE OTHER
+                   ONE. Planted Date is Tab 2's own box (plantedDayMap, which
+                   says why); the SEEDS IN day keyed on Tab 1 stays the AGE
+                   anchor and nothing else here reads it.
+
+                   AGE DOES NOT MOVE WITH IT, and that is a decision rather
+                   than an oversight. Age is how old the SEEDLINGS are, which
+                   is asked from the delivery in three other places that are
+                   pinned to it — processBatchLogic's own maturing progress,
+                   the Monthly Maturity Allocation row, and the 10-month
+                   available-stock rule the Stock Analysis Dashboard and the
+                   AI agent share. Moving it here would move all four, and
+                   batch 229 is what that costs: its planting date is keyed
+                   562 days after its seeds came in, so it would read four
+                   months old instead of twenty-three. */
+                const ageAnchor = b.transaction_date || b.created_at;
+                /* A BATCH WITH NO PLANTING REPORT READS A DASH, never the day
+                   the seeds arrived. That was the fault. A dash is "nobody
+                   has keyed a planting date", which is true and is the one
+                   thing somebody can act on; the Age column beside it still
+                   carries a date, so the row is not left blank. */
+                const datePlanted = b.plantedOn
+                    ? new Date(b.plantedOn + 'T00:00:00').toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' })
                     : '—';
                 // Planted Qty = actual planted (totalPlanted − empty holes), summed across the batch's Planted log rows.
                 const plantedQtyNum = b.actualPlanted || 0;
                 const plantedQty = plantedQtyNum > 0 ? plantedQtyNum.toLocaleString() : '—';
-                const age = batchAgeInMonths(plantedSource);
+                const age = batchAgeInMonths(ageAnchor);
 
                 const survPct = Math.max(0, 100 - b.cullRate);
                 const survRate = survPct.toFixed(2) + '%';

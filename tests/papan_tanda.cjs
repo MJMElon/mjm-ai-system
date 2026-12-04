@@ -15,10 +15,19 @@
 
      PLOT / BATCH / JENAMA   the row
      JUMLAH TANAM            the row's merged qty
-     TARIKH TANAM            the batch's Seeds_Received transaction_date,
-                             which is what the Batch Record list shows as
-                             Planted Date. Newest reception row wins — a
-                             batch is meant to have one and some have many.
+     TARIKH TANAM            the batch's Seeds_Received transaction_date —
+                             the day the SEEDS CAME IN, keyed on Tab 1.
+                             Newest reception row wins: a batch is meant to
+                             have one and some have many.
+
+                             IT IS NO LONGER THE BATCH RECORD LIST'S PLANTED
+                             DATE, which that column used to be and which
+                             this note used to lean on. The office moved the
+                             column onto Tab 2's own Planted Date (*"应该要
+                             link这里"*) because seeds arrive and are sown
+                             days later; the BOARD was deliberately not
+                             moved with it, nobody having asked. On 45 of
+                             the 59 batches the two now read differently.
      TARIKH PINDAH           the transplant date
 
    Driven through the REAL page in a real browser, because the two things

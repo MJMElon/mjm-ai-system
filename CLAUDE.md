@@ -2703,6 +2703,87 @@ count comes back from the DELETE through `RETURNING`.
 `tests/los_one_reception_per_batch.cjs` is batch 224 and batch 225 side by
 side: the one with a stale row and the one without.
 
+## SEEDS IN AND PLANTED ARE TWO DAYS, and one column was showing the other
+
+The office put two crops side by side — the Batch Record list's **PLANTED
+DATE** column reading *30 Nov 2026*, and batch 282's own **Planting Date &
+Damage Count** box reading *01/12/2026* — and said it in four words:
+*"应该要link这里"*.
+
+**THEY ARE RIGHT, AND THE COLUMN WAS NOT SHOWING A WRONG DATE SO MUCH AS THE
+WRONG QUESTION'S DATE.** Seeds arrive and are sown into trays days later, so
+a batch has two days and the ledger keeps them apart: `Seeds_Received`
+carries the delivery (Tab 1) and every `Planted` / `Damaged_Seeds` row
+carries the day somebody keyed into Tab 2's one date box. The column was
+headed Planted Date and read the first of them.
+
+**IT MOVES 45 OF THE 59 BATCHES, read off the real ledger before anything
+was changed rather than guessed at** — the rule this file already has about
+*what does this actually move*. 14 were sown the day the seeds came in and do
+not move at all; 43 were sown 1 to 7 days later; and **two are far out —
+265 at 46 days, and 229 at 562**, whose planting date is keyed 29 Jul 2026
+against seeds in on 13 Jan 2025. That last one is a figure for the office to
+go and look at, and this column is now the place it can be seen.
+
+**THE AGE COLUMN BESIDE IT DOES NOT MOVE, and that is a decision rather than
+an oversight.** Age is how old the SEEDLINGS are, which is asked from the
+DELIVERY in four places pinned to that anchor — `processBatchLogic`'s own
+maturing progress, the Monthly Maturity Allocation row, and the **10 months
+and above** available-stock rule the Stock Analysis Dashboard and the AI
+agent's `check_stock` share. **229 is what moving it would cost**: it would
+read four months old instead of twenty-three, and walk onto the available
+list. The office asked about the column they were looking at and named
+nothing else.
+
+Four things in it, and three are rules this file already has:
+
+- **THE EARLIEST KEYED DAY, over `Planted` AND `Damaged_Seeds`.** Tab 2 has
+  ONE date box and stamps it on every row of a save, so for an ordinary
+  batch all of them carry it and the earliest IS the box. Asking the
+  earliest rather than whichever row the database hands back first is what
+  makes it stable: `loadSavedPlantingData` has **no ORDER BY**, so on a batch
+  saved twice with two dates the TAB itself shows an arbitrary one, and a
+  column that changed on a reload would be worse than the fault.
+- **DAMAGE COUNTS AS A PLANTING RECORD.** A batch with damage keyed and no
+  trays is still a Planting & Damage report — the list's own `filledStages`
+  says so in as many words — so a date on that row is a date somebody keyed.
+- **A BATCH WITH NO PLANTING REPORT READS A DASH, never the delivery day.**
+  Falling back to the seeds-in date is the very fault being corrected, kept
+  as a fallback and indistinguishable from a real answer; the dash says
+  *nobody has keyed a planting date*, which is the one thing somebody can act
+  on, and the Age column beside it still carries a date so the row is not
+  blank. **No batch in the ledger needs it today** — 0 of 59 — so the choice
+  is invisible until a batch is set up and its Tab 2 is still empty.
+- **A `created_at` FALLBACK IS NOT TAKEN EITHER.** The save day is not the
+  planting day.
+
+**THE PAPAN TANDA WAS DELIBERATELY NOT MOVED WITH IT.** Its TARIKH TANAM is
+still the `Seeds_Received` `transaction_date`, and the comment in
+`operation_reports.html` that justified it by saying *"the Batch Record
+list's Planted Date is this same field"* has been corrected rather than left
+standing — a comment asserting a rule the code no longer has is the trap this
+file keeps meeting. Whether the board should carry the sowing day instead is
+the office's question and they have not been asked; on 45 batches the two now
+read differently, so it is one line in `fetchAllRows` the day they say so.
+`tests/papan_tanda.cjs`'s own header carried the same claim and is corrected
+too.
+
+**Nothing to run in the database.** Both dates have been in the ledger all
+along; only which one the column reads has changed. `operation_batch_record
+.html` carries every line of its own code inline, so the PAGE is the deploy
+and there is no `?v=` to bump — and it still has no no-cache metas, which is
+the exposure that section already names.
+
+`tests/the_planted_date_is_the_one_keyed.cjs` is 16 checks over six batches,
+each a shape the real ledger has, and **7 fail on the previous build** — the
+headline one being the office's own pair, *282 reads the date keyed on Tab 2,
+not the day the seeds came in*. The four AGE checks pass on BOTH builds,
+which is the point of them: they are what says the thing that must not move
+did not. It reads every cell **by its HEADING** and never by position, and
+asks the day and the year while letting the page spell the month its own way
+— `en-MY` abbreviates September as *Sept*, and a check pinned to *Sep* fails
+over a spelling the page has always had.
+
 ## A row count is not a window
 
 "Recent work is all a Field Conductor needs on a phone" was implemented as
