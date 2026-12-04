@@ -3721,10 +3721,10 @@ function renderSeedPlantingPayroll() {
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
     if (_spJobOff(st, j.job)) {
-      return `<tr class="sp-job-row sp-job-off"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>
+      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
         <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
         <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
-          onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></td></tr>`;
+          onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></th></tr></thead><tbody></tbody>`;
     }
     /* The soil filling half cannot be stored without the column; the seed
        half always can, because that is the row the table has always had. */
@@ -3798,8 +3798,11 @@ function renderSeedPlantingPayroll() {
     const edit = _spShowNames(j.job) && !st.noTable
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-edit="${j.job}" onclick="toggleSeedPlantingNames('${j.job}')">${esc(t(editing ? 'pay.spEditDone' : 'pay.spEdit'))}</button>`
       : '';
-    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</td></tr>
-      ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+    /* THE TRANSPLANTING LAYOUT (the office: *我要向transplanting的format*): the
+       job is a title row in the head, its column headings under it, the rows
+       in the body and its own total in the foot. One table per job. */
+    return `<thead>
+      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</th></tr>
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3807,20 +3810,21 @@ function renderSeedPlantingPayroll() {
         ${ownCols.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
         ${payTh(t('pay.spKeyed'), 120)}
         ${payTh(t('pay.checked'), 132)}${fill}
-      </tr>
-      ${body}
-      <tr class="sp-sub-row">
+      </tr></thead><tbody>
+      ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+      ${body}</tbody>
+      <tfoot><tr class="jumlah-tr">
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
         ${ownCols.map(w => `<td>${fig(totals[w])}</td>`).join('')}
-        <td>${fig(grand)}</td><td></td>${fill}</tr>`;
+        <td>${fig(grand)}</td><td></td>${fill}</tr></tfoot>`;
   };
 
   /* The Seed Planting band is the sheet table, with the Pre Nursery bar and its
      own scroll. The Hyplug band is short, so it is its own table below with no
      scroll of its own: the scrollbar belongs to the band that needs it. */
   const parts = SP_JOBS.map(section);
-  tbl.innerHTML = `<tbody>${parts[0] || ''}</tbody>`;
+  tbl.innerHTML = parts[0] || '';
   const hy = parts.slice(1).join('');
   if (hy) {
     /* Its own card, under the Seed Planting card: the two jobs read as two
@@ -3830,7 +3834,7 @@ function renderSeedPlantingPayroll() {
     const wrap = document.createElement('div');
     wrap.id = 'sp-hy-wrap';
     wrap.className = 'card';
-    wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table></div>`;
+    wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table">${hy}</table></div>`;
     seedCard.insertAdjacentElement('afterend', wrap);
   }
 }
