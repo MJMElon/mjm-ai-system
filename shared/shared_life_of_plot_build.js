@@ -470,12 +470,7 @@
                     // was keyed (the office: "transfer的batch就放在culled的那个月").
                     const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
-                /* The SALES TARGET these batches carry (the office: "full 90% 是50%的话 底下的
-                   remark cull+sales+transfer也要等于53"): the cycle split of colPct over the
-                   months they went in, so the balance line adds up to that target. */
-                const colShare = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
-                    return [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0); })();
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colShare, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
                     colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
@@ -688,7 +683,7 @@
                         /* The culled figure and rate are the Plots & cycles card own: its
                            3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                         const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
-                        const pc = v => ta > 0 ? (v / ta * (x.colShare > 0 ? x.colShare : 100)).toFixed(2) : '0.00';  // a share of the sales target, so the three add up to it
+                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what went in, the three adding up to 100 (the office took the sales-target scaling back off)
                         // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                         const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
                         return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
