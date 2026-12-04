@@ -7641,11 +7641,59 @@ function _trkDrawBare(el, pts) {
   el.innerHTML = `<path d="${d}" stroke="#f43f5e" stroke-width="1.6"></path>`;
 }
 
+/* Every thumbnail shares ONE scale, so a 3 m walk reads small and a 60 m walk
+   reads larger, side by side in the list. A walk too long for this scale is
+   fitted on its own, as before. */
+const TRK_FIXED_Z = 17;          // zoom of the shared scale
+const TRK_WIN_PX = 100;          // tile pixels across the thumbnail at that zoom
+const TRK_PAD_PX = 6;
+function _trkFitAt(pts, z) {
+  const w = pts.map(p => _trkWorld(Number(p[0]), Number(p[1]), z));
+  const xs = w.map(p => p[0]), ys = w.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const tx = Math.floor(((minX + maxX) / 2) / TRK_TILE);
+  const ty = Math.floor(((minY + maxY) / 2) / TRK_TILE);
+  const ox = tx * TRK_TILE, oy = ty * TRK_TILE;
+  if (!(minX >= ox && maxX <= ox + TRK_TILE && minY >= oy && maxY <= oy + TRK_TILE)) return null;
+  return { z, tx, ty, pts: w.map(p => [p[0] - ox, p[1] - oy]),
+           box: [minX - ox, minY - oy, maxX - ox, maxY - oy] };
+}
+/* The shared-scale window, or null when the walk does not fit it. */
+function _trkSharedWindow(fit) {
+  const [bx0, by0, bx1, by1] = fit.box;
+  const aspect = TRK_W / TRK_H;
+  const vw = TRK_WIN_PX, vh = vw / aspect;
+  if ((bx1 - bx0) + TRK_PAD_PX * 2 > vw || (by1 - by0) + TRK_PAD_PX * 2 > vh) return null;
+  const vx = (bx0 + bx1) / 2 - vw / 2, vy = (by0 + by1) / 2 - vh / 2;
+  if (vx < 0 || vy < 0 || vx + vw > TRK_TILE || vy + vh > TRK_TILE) return null;
+  return { vx, vy, vw, vh };
+}
+
 function _trkDraw(el, pts) {
   if (!el) return;
   const clean = (Array.isArray(pts) ? pts : []).filter(p =>
     Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])));
   if (clean.length < 2) { el.classList.add('is-empty'); el.innerHTML = ''; return; }
+
+  const shared = _trkFitAt(clean, TRK_FIXED_Z);
+  const sharedWin = shared ? _trkSharedWindow(shared) : null;
+  if (shared && sharedWin) {
+    const d = shared.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const a = shared.pts[0], b = shared.pts[shared.pts.length - 1];
+    const wk = Math.max(1, sharedWin.vw / 40);
+    el.classList.remove('is-empty');
+    el.setAttribute('viewBox', `${sharedWin.vx.toFixed(2)} ${sharedWin.vy.toFixed(2)} ${sharedWin.vw.toFixed(2)} ${sharedWin.vh.toFixed(2)}`);
+    el.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    el.innerHTML =
+        `<image href="${_trkTileUrl(shared.tx, shared.ty, shared.z)}" x="0" y="0" `
+      + `width="${TRK_TILE}" height="${TRK_TILE}" preserveAspectRatio="none"></image>`
+      + `<path d="${d}" stroke="#ffffff" stroke-opacity=".75" stroke-width="${(wk * 2.1).toFixed(2)}"></path>`
+      + `<path d="${d}" stroke="#f43f5e" stroke-width="${wk.toFixed(2)}"></path>`
+      + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#ffffff"></circle>`
+      + `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${(wk * 1.1).toFixed(2)}" fill="#f43f5e"></circle>`;
+    return;
+  }
 
   const fit = _trkFit(clean);
   /* No zoom holds it — a walk spanning the country, which is a GPS fault
