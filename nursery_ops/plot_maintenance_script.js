@@ -1236,6 +1236,13 @@ function renderPayroll() {
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
   if (!tbl) return;
+  /* A MAIN NURSERY JOB NEVER DRAWS UNDER THE PRE NURSERY. The circles already
+     follow the side bar when a job is picked, but a sheet drawn while the
+     nursery on the row is still Pre Nursery read "Pre Nursery — Nov 2026"
+     over Weeding, Manuring and the rest. Asked again here, on every draw, so
+     no path into the sheet can skip it. */
+  syncJobNurseries();
+  _syncMaintPrintBtn();
   /* The Hyplug table is only drawn by the Pre Nursery sheet; any other sheet
      must not carry it. */
   const hyWrap = document.getElementById('sp-hy-wrap');
@@ -2231,10 +2238,23 @@ function _tpOffRegister(name) {
     || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
 }
 
+/* A name on a transplanting record, spelled the way the register spells the
+   person now: "Fauzan" is the old name of "Muhamad Fauzan", so his figures
+   go in HIS column rather than a second one. A name the register cannot
+   place comes back as it was. */
+function _tpRegName(name) {
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const k = key(name);
+  const rows = _registerRows || [];
+  const hit = rows.find(r => key(r.full_name) === k)
+    || rows.find(r => Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k));
+  return hit ? String(hit.full_name) : String(name);
+}
+
 function tpWorkerColumns(n, rows) {
   const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
-    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => String(w.name))))];
+    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
 }
@@ -2305,7 +2325,10 @@ function renderTransplantingPayroll() {
      columns are the register's names FIRST, in their own order, and then
      any name the records carry that the register does not know. */
   const { wk, extra } = tpWorkerColumns(n, rows);
-  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. A name off the
+  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. The record is
+     the work done that month, so a register name off today's job list is an
+     ordinary column: Asriawan made Inactive in December still did
+     September, and Fauzan renamed Muhamad Fauzan is read under his new name. A name off the
      job list who IS on the register (Martini, Work Maintenance unticked on
      her own record) still has her column on this sheet and the claim pays
      her transplanting by name, so warning that she "has no column and will
@@ -2338,7 +2361,7 @@ function renderTransplantingPayroll() {
     rows.forEach(r => {
       const job  = TP_JOB[r.work_type];
       const crew = Array.isArray(r.workers) ? r.workers.filter(w => w && w.name) : [];
-      const byName = {}; crew.forEach(w => { byName[String(w.name)] = w; });
+      const byName = {}; crew.forEach(w => { byName[_tpRegName(w.name)] = w; });
       /* NOT DONE IS A THIRD STATE, not a held row and not an agreed one.
          Held means the office has still to agree a figure; here there is no
          figure to agree, so it is in NEITHER total -- adding it to the held
@@ -2512,7 +2535,7 @@ function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
 function _tpDraftRecord(r) {
   if (!_tpEdit || _tpEdit.id !== r.id) return r;
   const old = {};
-  (Array.isArray(r.workers) ? r.workers : []).forEach(w => { if (w && w.name) old[String(w.name)] = w; });
+  (Array.isArray(r.workers) ? r.workers : []).forEach(w => { if (w && w.name) old[_tpRegName(w.name)] = w; });
   const workers = Object.keys(_tpEdit.crew).map(name =>
     Object.assign({}, old[name] || {}, { name, qty: _tpEdit.crew[name] }));
   return Object.assign({}, r, { workers });
@@ -2556,7 +2579,7 @@ function tpEditStart(id) {
   if (tpNotDone(r)) return;
   const crew = {};
   (Array.isArray(r.workers) ? r.workers : []).forEach(w => {
-    if (w && w.name) crew[String(w.name)] = w.qty == null ? null : Number(w.qty);
+    if (w && w.name) crew[_tpRegName(w.name)] = w.qty == null ? null : Number(w.qty);
   });
   _tpEdit = { id, crew };
   renderPayroll();
@@ -3807,7 +3830,7 @@ function renderSeedPlantingPayroll() {
        job is a title row in the head, its column headings under it, the rows
        in the body and its own total in the foot. One table per job. */
     return `<thead>
-      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</th></tr>
+      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><div class="sp-title-bar"><span class="sp-job-name">${esc(t(j.label))}</span><span class="sp-title-acts">${rm}${edit}</span></div></th></tr>
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -4348,8 +4371,15 @@ function _fmtRate(r) {
 /* PRINT beside the page heading: P & D, Manuring, Weeding and Interrow of the
    nursery and month on screen, one file, a section per job. The office:
    "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
+/* ONLY THESE FOUR SHEETS HAVE A PRINT BUTTON (the office: *只有这四种工作的
+   Nov 2026 旁边会有print 其他不用*). The button prints the job on screen. */
+const MAINT_PRINT_JOBS = ['pd', 'manuring', 'interrow', 'loading_seedlings'];
+function _syncMaintPrintBtn() {
+  const b = document.getElementById('payroll-print-maint');
+  if (b) b.style.display = MAINT_PRINT_JOBS.includes(_payrollView) ? '' : 'none';
+}
 function printMaintAll() {
-  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()], print: true });
+  return downloadPayrollPDF({ job: _payrollView, nurseries: [getNursery()], print: true });
 }
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
@@ -4592,7 +4622,7 @@ function downloadPayrollPDF(opts) {
           }
           const job = TP_JOB[r.work_type];
           const crew = Array.isArray(r.workers) ? r.workers.filter(w => w && w.name) : [];
-          const byName = {}; crew.forEach(w => { byName[String(w.name)] = w; });
+          const byName = {}; crew.forEach(w => { byName[_tpRegName(w.name)] = w; });
           const rowCap = tpRowCap(r);
           /* A JOB NOBODY DID IS IN NEITHER TOTAL, the same third state the
              screen draws. Its capacity is already nought, so without this
@@ -5050,24 +5080,7 @@ function downloadPayrollPDF(opts) {
     });
     if (!doc) { alert(t('pay.noWorkers')); return; }
     const fname = `Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`;
-    if (opts.print) {
-      /* THE PRINTER WINDOW, where the office picks Save as PDF or a printer
-         (按了print要popout printer setting). autoPrint plus a hidden iframe,
-         the Seed Audit sheet route: a popup blocker eating a print is a
-         button that does nothing. */
-      try {
-        doc.autoPrint();
-        const url = URL.createObjectURL(doc.output('blob'));
-        const f = document.createElement('iframe');
-        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-        f.title = fname;
-        document.body.appendChild(f);
-        f.onload = () => { setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000); };
-        f.src = url;
-        return;
-      } catch (e) { console.warn('[maint] print failed, saving instead:', e); }
-    }
-    doc.save(fname);
+    _pdfPrintOrSave(doc, fname, opts.print);
     return;
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
@@ -5100,7 +5113,27 @@ function downloadPayrollPDF(opts) {
   const jobPart = spView ? 'Pre_Nursery'
     : String(JOB_TITLE).replace(/&/g, 'and').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   const nurPart = spView ? '' : NURS.join('_') + '_';
-  doc.save(`Worker_Record_${jobPart}_${nurPart}${m.replace(/\s+/g, '_')}.pdf`);
+  _pdfPrintOrSave(doc, `Worker_Record_${jobPart}_${nurPart}${m.replace(/\s+/g, '_')}.pdf`, opts.print);
+}
+
+/* THE PRINTER WINDOW, where the office picks Save as PDF or a printer. autoPrint
+   plus a hidden iframe (the Seed Audit sheet route): a popup blocker eating a
+   print is a button that does nothing. Falls back to a saved file. */
+function _pdfPrintOrSave(doc, fname, print) {
+  if (print) {
+    try {
+      doc.autoPrint();
+      const url = URL.createObjectURL(doc.output('blob'));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      f.title = fname;
+      document.body.appendChild(f);
+      f.onload = () => { setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000); };
+      f.src = url;
+      return;
+    } catch (e) { console.warn('[maint] print failed, saving instead:', e); }
+  }
+  doc.save(fname);
 }
 
 /* ── THE DOWNLOAD WINDOW ────────────────────────────────────────────────
@@ -5473,7 +5506,10 @@ function workersForMonth(rows, ymLabel) {
   const monthStart = ym ? `${ym}-01` : '';
   return (rows || []).filter(r => {
     if (r.active !== false) return true;
-    const last = r.last_day ? String(r.last_day).slice(0, 10) : '';
+    const last = /* Inactive with no last day keyed: the day the row was last saved is
+       when it was made inactive, so the months before it still carry them
+       (Asriawan, set inactive 3 Dec, still worked September). */
+    (r.last_day || r.updated_at) ? String(r.last_day || r.updated_at).slice(0, 10) : '';
     return !!last && (!monthStart || last >= monthStart);
   }).map(r => String(r.full_name).trim());
 }

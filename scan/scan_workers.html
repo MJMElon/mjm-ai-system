@@ -1846,7 +1846,14 @@ async function saveWorker() {
     row.registered_on = $('wf-registered').value || null;
     // Only somebody who has left has a last day, and Active clears it —
     // otherwise a worker who comes back keeps the date they left on.
-    row.last_day = row.active ? null : ($('wf-lastday').value || null);
+    /* INACTIVE WITH NO LAST DAY IS TODAY. With no date the sheets cannot
+       tell which months the person still worked, and dropped them from
+       every month, September included (Asriawan, 3 Dec). The day the
+       office presses Save is the best answer there is, and the box can be
+       corrected. */
+    const _today = (() => { const d = new Date(); return d.getFullYear() + '-'
+      + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+    row.last_day = row.active ? null : ($('wf-lastday').value || _today);
   }
   /* Setting a rejected signup Active is how a rejection is undone, so it
      clears the rejection — same reason Active clears the last day. The

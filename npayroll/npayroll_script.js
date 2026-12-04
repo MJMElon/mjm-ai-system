@@ -424,7 +424,10 @@ function _rowsOnMonth(rows, ym) {
   const monthStart = `${ym}-01`;
   return rows.filter(w => {
     if (w.active !== false) return true;
-    const last = w.last_day ? String(w.last_day).slice(0, 10) : '';
+    const last = /* Inactive with no last day keyed: the day the row was last saved is
+       when it was made inactive, so the months before it still carry them
+       (Asriawan, set inactive 3 Dec, still worked September). */
+    (w.last_day || w.updated_at) ? String(w.last_day || w.updated_at).slice(0, 10) : '';
     return !!last && last >= monthStart;
   }).map(w => String(w.full_name).trim());
 }
@@ -1934,15 +1937,21 @@ function transplantFieldLines(src) {
       const qty = job && job.split
         ? Number(w.qty || 0)
         : (crew.length ? cap / crew.length : 0);
+      /* A name the register row USED to carry (Fauzan, now Muhamad Fauzan)
+         is the same person, paid under the name the register has now. The
+         same reading as _tpRegName on the Worker Record sheet. */
+      const _k = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
       const known = workers.find(x => (x.full_name || '').trim().toLowerCase()
-                                   === String(w.name).trim().toLowerCase());
+                                   === String(w.name).trim().toLowerCase())
+        || workers.find(x => Array.isArray(x.previous_names)
+                          && x.previous_names.some(p => _k(p) === _k(w.name)));
       out.push({
         fc: true,
         // Which of the four jobs, so the claim can put the figure in the
         // right column without matching on a label somebody may translate.
         key: rec.work_type,
         work_date: rec.work_date,
-        worker_name: w.name,
+        worker_name: known ? known.full_name : w.name,
         known,
         // The worker's own section where the register knows them; the plot's
         // nursery otherwise, so an unmatched name still lands in the right
