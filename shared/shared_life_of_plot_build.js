@@ -287,8 +287,8 @@
         /* col: the SALES target of each month, the same split asked of colPct
            (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
            sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
-        const pct = {}, own = {}, hid = {}, col = {}, tgt = {};
-        if (!(cap > 0)) return { pct, own, hid, col, tgt };
+        const pct = {}, own = {}, hid = {}, col = {}, tgt = {}, into = {};
+        if (!(cap > 0)) return { pct, own, hid, col, tgt, into };
         const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
         const split = (keys, w, sum) => {
             const tot = keys.reduce((a, k) => a + w[k], 0);
@@ -332,9 +332,32 @@
                     const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]);
                     keep.forEach(ym => { tgt[ym] = u[ym] * step + (ym === big ? 100 - units * step : 0); });
                 } else keep.forEach(ym => { tgt[ym] = tr[ym]; });
+                /* A SMALL TRANSPLANT NEXT TO A BIG ONE IS ONE TARGET (the office, over
+                   B11: 8,972 in Jul, 3,168 in Sep, 135 in Oct -- "如果他们距离在4个月以
+                   内 / 如果被分开的数量少于6% 他们在下一次的transplanting target要被合在
+                   一起"). A month under trMergeUnder % of its cycle, within
+                   trMergeWithin months of a month that is not small itself, has its
+                   target folded into the nearest such month (a tie goes to the bigger).
+                   Only the TARGET moves; the actual stays in its own month. */
+                const mU = P && P.trMergeUnder != null && P.trMergeUnder !== '' ? Number(P.trMergeUnder) || 0 : 6;
+                const mW = P && P.trMergeWithin != null && P.trMergeWithin !== '' ? Number(P.trMergeWithin) || 0 : 4;
+                const mon = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
+                const small = ym => mU > 0 && amt[ym] / total * 100 < mU;
+                keep.filter(small).forEach(sm => {
+                    let best = null;
+                    keep.filter(m => m !== sm && !small(m)).forEach(m => {
+                        const d = Math.abs(mon(m) - mon(sm));
+                        if (d > mW) return;
+                        if (!best || d < best.d || (d === best.d && amt[m] > amt[best.m])) best = { m, d };
+                    });
+                    if (!best) return;
+                    into[sm] = best.m;
+                    tgt[best.m] = (tgt[best.m] || 0) + (tgt[sm] || 0);
+                    delete tgt[sm];
+                });
             } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
         });
-        return { pct, own, hid, col, tgt };
+        return { pct, own, hid, col, tgt, into };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -372,6 +395,9 @@
             }));
             const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
             const cyPct = lpCycleTrPct(p, cap, P);
+            // The months whose transplant makes up the target of month pm: pm itself,
+            // and any small month folded into it; none where pm was folded away.
+            const tgtMonths = pm => cyPct.into[pm] ? [] : [pm].concat(Object.keys(cyPct.into).filter(m => cyPct.into[m] === pm));
             /* FAST OR SLOW, by the calendar (the office: "sales要慢9个月但是10个
                月才卖 就是慢了 transplant慢10个月 但是9个月种就是快了"). Per cycle,
                from the month it was first transplanted: its first sale is due
@@ -433,17 +459,17 @@
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
                     colPlanB: (sm => Object.keys(fills).filter(b => (fills[b][sm] || 0) > 0).map(b => ({ batch: b, qty: Math.round(fills[b][sm] * P.colPct / 100) })))(lpShiftYM(ym, -P.colMonths)),
-                    trPlanB: (pm => Object.keys(fills).filter(b => (fills[b][pm] || 0) > 0).map(b => ({ batch: b, qty: fills[b][pm] })))(lpShiftYM(ym, -P.trMonths)),
+                    trPlanB: (pm => Object.keys(fills).map(b => ({ batch: b, qty: tgtMonths(pm).reduce((a, m) => a + (fills[b][m] || 0), 0) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.trMonths)),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    tr: t(ym), trPlan: tgtMonths(lpShiftYM(ym, -P.trMonths)).reduce((a, m) => a + t(m), 0),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
                     // every TARGET is the share of its cycle.
                     trPct: cap > 0 && t(ym) > 0 ? Math.max(1, Math.floor(t(ym) / cap * 100)) : null,
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
-                    trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
+                    trTarget: (pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m) => a + t(m), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1

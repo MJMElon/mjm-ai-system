@@ -13360,6 +13360,16 @@ cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads
 26%. Its seedlings are still in the sales target months later. **Show the
 months under it** (`trShowSmall`, a switch beside it, Off by default) puts such
 a month back on screen with its own small % while the rest still add to 100.
+**A SMALL TRANSPLANT NEXT TO A BIG ONE IS ONE TARGET** (the office, over B11:
+8,972 Jul, 3,168 Sep, 135 Oct -- *"如果他们距离在4个月以内 / 如果被分开的数量少于
+6% 他们在下一次的transplanting target要被合在一起"*). In `lpCycleTrPct`, a month
+under `trMergeUnder` % (6) of its cycle, within `trMergeWithin` months (4) of a
+month that is not small itself, folds its TARGET into the nearest such month (a
+tie to the bigger): `into` says where, `tgtMonths` in `lpRotation` adds the
+seedlings and batches to that month and draws none on its own. B11 reads 73% and
+27%. Only the TRANSPLANT target moves; the actual and the sales target stay in
+their own month. Neither figure is on Settings.
+
 **The SALES target adds up to the collection % the same way** (*"jualan 的
 target 一个cycle 加起来也是要90%"*): `lpCycleTrPct` hands back `col`, the cycle
 split of `colPct` by the same weights, so B11 reads 67% + 23% = 90, and the

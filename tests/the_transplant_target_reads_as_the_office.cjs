@@ -90,7 +90,7 @@ if (F.grid) {
   ok(r0.pct['2026-01'] === 74 && r0.own['2026-01'], 'trCycleWithin no longer moves it: still the share of the cycle', r0.pct);
   // "这个1%等同于没有": B11, 8,972 + 3,168 + 135 = 12,275 against 12,000.
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
-  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trMergeUnder: 0 });
   ok(h.hid['2026-10'] && h.pct['2026-07'] + h.pct['2026-09'] + h.pct['2026-10'] === 100, 'a 1% month under the floor is not shown, but it is still in the 100', h);
   ok(h.pct['2026-07'] === 73 && h.pct['2026-09'] === 26, 'B11 reads 73% and 26%: the others keep their own share', h.pct);
   ok(t(80, 12000, { trHideUnder: 8 }, 1.1).show === false && t(80, 12000, { trHideUnder: 8, trShowSmall: true }, 1.1).show === true,
@@ -124,10 +124,10 @@ if (F.grid) {
   const r0 = cy(three, 10000, { trCycleWithin: 5 });
   ok(sum(r0.tgt) === 100, 'with no step the target is the split, adding to 100', r0.tgt);
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
-  const on = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trShowSmall: true });
+  const on = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trShowSmall: true, trMergeUnder: 0 });
   ok(sum(on.tgt) === 100 && on.tgt['2026-10'] >= 1 && !on.hid['2026-10'], 'Show small months On: the small month is in the 100', on.tgt);
   ok(on.pct['2026-07'] + on.pct['2026-09'] + on.pct['2026-10'] === 100, 'and the actual adds up to 100 with it', on.pct);
-  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
+  const off = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, trMergeUnder: 0 });
   ok(sum(off.tgt) === 100 && off.hid['2026-10'] && off.tgt['2026-07'] === 73, 'Off: the small month is not shown, but the others keep their own share', off);
   ok(t(1000, 10000, { trStep: 5 }, 33, 35).pct === 35, 'a target handed in by the cycle is the one shown', t(1000, 10000, { trStep: 5 }, 33, 35));
 }
@@ -137,9 +137,12 @@ if (F.grid) {
   const b = (m) => ({ tByMonth: m });
   const one = cy({ cycles: [{ batches: [b({ '2026-01': 9800 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
   ok(one['2026-01'] === 100, '98% alone reads 100%', one);
-  const two = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  // (with the fold OFF: the 2% one month on is folded back into 100 by the merge rule)
+  const two = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trMergeUnder: 0 }).tgt || {};
+  const folded = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5 }).tgt || {};
+  ok(folded['2026-01'] === 100 && folded['2026-02'] == null, 'with the fold on (the default), the 2% joins the 98% as one 100% target', folded);
   ok(two['2026-01'] === 98 && two['2026-02'] === 2, 'a 2% month after it puts it back to 98% + 2%', two);
-  const hid = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trHideUnder: 8 });
+  const hid = cy({ cycles: [{ batches: [b({ '2026-01': 9800 }), b({ '2026-02': 200 })] }] }, 10000, { trCycleWithin: 5, trHideUnder: 8, trMergeUnder: 0 });
   ok(hid.tgt['2026-01'] === 98 && hid.hid['2026-02'], 'Show small months off: the 2% is not shown and the first still reads 98%', hid);
 }
 // Every transplant month is early or late against the same-order transplant of the
@@ -241,6 +244,25 @@ if (F.rot) {
   ok(/Batch 226/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
   ok(tT === 'Transplanted:&#10;Batch 231: 6,018', 'the transplant line hover is "Transplanted:" then one line a batch', tT);
   ok(!/B5 · 2026-04/.test(c), 'no plot and month line', c);
+}
+// "如果他们距离在4个月以内 / 如果被分开的数量少于6% 他们在下一次的transplanting
+// target要被合在一起": B11, 8,972 Jul, 3,168 Sep, 135 Oct 2026.
+if (F.rot && F.cy) {
+  const bs = [{ batch: '263', tByMonth: { '2026-07': 8972 } }, { batch: '269', tByMonth: { '2026-09': 3168 } }, { batch: '271', tByMonth: { '2026-10': 135 } }];
+  const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B11', batches: bs, cycles: [{ batches: bs }] }] }] };
+  const r = F.cy(m.groups[0].plots[0], 12500, { trShowSmall: true });
+  ok(r.into && r.into['2026-10'] === '2026-09', 'the 1% October is folded into September (1 month apart, under 6%)', r.into);
+  ok(r.tgt['2026-09'] === 27 && r.tgt['2026-10'] == null && r.tgt['2026-07'] === 73, 'targets read 73% and 27%, still 100 over the cycle', r.tgt);
+  const rows = F.rot(m, 'BNN', 2027, [], { B11: 12500 }, '2027-12', { trShowSmall: true, trMonths: 10 });
+  const mo = ym => rows[0].months.find(x => x.ym === ym) || {};
+  ok(mo('2027-07').trPlan === 3303 && mo('2027-07').trTarget.pct === 27, 'Jul 2027 transplant target carries both: 3,303 at 27%', [mo('2027-07').trPlan, mo('2027-07').trTarget]);
+  ok(!(mo('2027-08').trPlan > 0), 'Aug 2027 has no transplant target of its own', mo('2027-08').trPlan);
+  ok((mo('2027-07').trPlanB || []).map(x => x.batch + ':' + x.qty).join() === '269:3168,271:135', 'its hover names both batches', mo('2027-07').trPlanB);
+  ok(rows[0].months.find(x => x.ym === '2027-08') && true, 'the sales target is untouched by it');
+  const far = { cycles: [{ batches: [{ tByMonth: { '2026-01': 5000 } }, { tByMonth: { '2026-07': 200 } }] }] };
+  ok(!Object.keys(F.cy(far, 5200, {}).into || {}).length, 'six months apart is NOT folded', F.cy(far, 5200, {}).into);
+  const big = { cycles: [{ batches: [{ tByMonth: { '2026-01': 5000 } }, { tByMonth: { '2026-02': 1000 } }] }] };
+  ok(!Object.keys(F.cy(big, 6000, {}).into || {}).length, 'a month of 6% or more is NOT folded', F.cy(big, 6000, {}).into);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
