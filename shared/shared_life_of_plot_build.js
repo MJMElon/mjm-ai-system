@@ -287,8 +287,8 @@
         /* col: the SALES target of each month, the same split asked of colPct
            (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
            sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
-        const pct = {}, own = {}, hid = {}, col = {}, tgt = {}, into = {};
-        if (!(cap > 0)) return { pct, own, hid, col, tgt, into };
+        const pct = {}, own = {}, hid = {}, col = {}, tgt = {}, into = {}, intoS = {};
+        if (!(cap > 0)) return { pct, own, hid, col, tgt, into, intoS };
         const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
         const split = (keys, w, sum) => {
             const tot = keys.reduce((a, k) => a + w[k], 0);
@@ -355,9 +355,25 @@
                     tgt[best.m] = (tgt[best.m] || 0) + (tgt[sm] || 0);
                     delete tgt[sm];
                 });
+                /* AND THE SALES TARGET THE SAME WAY, for NEIGHBOURING months only (the
+                   office: "sales target 也合并 如果小于6%并且是相邻的两个月"):
+                   trMergeSalesWithin months, 1 by default. */
+                const sW = P && P.trMergeSalesWithin != null && P.trMergeSalesWithin !== '' ? Number(P.trMergeSalesWithin) || 0 : 1;
+                keep.filter(small).forEach(sm => {
+                    let best = null;
+                    keep.filter(m => m !== sm && !small(m)).forEach(m => {
+                        const d = Math.abs(mon(m) - mon(sm));
+                        if (d > sW) return;
+                        if (!best || d < best.d || (d === best.d && amt[m] > amt[best.m])) best = { m, d };
+                    });
+                    if (!best) return;
+                    intoS[sm] = best.m;
+                    col[best.m] = (col[best.m] || 0) + (col[sm] || 0);
+                    delete col[sm];
+                });
             } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
         });
-        return { pct, own, hid, col, tgt, into };
+        return { pct, own, hid, col, tgt, into, intoS };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -398,6 +414,7 @@
             // The months whose transplant makes up the target of month pm: pm itself,
             // and any small month folded into it; none where pm was folded away.
             const tgtMonths = pm => cyPct.into[pm] ? [] : [pm].concat(Object.keys(cyPct.into).filter(m => cyPct.into[m] === pm));
+            const colMonthsOf = sm => cyPct.intoS[sm] ? [] : [sm].concat(Object.keys(cyPct.intoS).filter(m => cyPct.intoS[m] === sm));
             /* FAST OR SLOW, by the calendar (the office: "sales要慢9个月但是10个
                月才卖 就是慢了 transplant慢10个月 但是9个月种就是快了"). Per cycle,
                from the month it was first transplanted: its first sale is due
@@ -455,10 +472,10 @@
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
-                    colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
+                    colPlan: Math.round(colMonthsOf(lpShiftYM(ym, -P.colMonths)).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
-                    colPlanB: (sm => Object.keys(fills).filter(b => (fills[b][sm] || 0) > 0).map(b => ({ batch: b, qty: Math.round(fills[b][sm] * P.colPct / 100) })))(lpShiftYM(ym, -P.colMonths)),
+                    colPlanB: (sm => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(colMonthsOf(sm).reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.colMonths)),
                     trPlanB: (pm => Object.keys(fills).map(b => ({ batch: b, qty: tgtMonths(pm).reduce((a, m) => a + (fills[b][m] || 0), 0) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.trMonths)),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
