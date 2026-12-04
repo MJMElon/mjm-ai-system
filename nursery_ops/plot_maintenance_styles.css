@@ -855,6 +855,8 @@ tr.sp-sub-row td.th-left{text-align:left;text-transform:uppercase;}
    answer". Dotted like the linked mark, because it is the same ledger
    talking — it is simply saying the plot is empty. */
 .batch-gone{color:var(--text-muted);border-bottom:1px dotted var(--border);}
+/* A batch typed by hand that the batch report does not have: the row to check. */
+.batch-differs{border-bottom:1px dotted #b45309;}
 /* A settled row, tinted. Very light on purpose: it has to mark the row at a
    glance while leaving the figures on it the most legible thing in the cell,
    and the table is read down the middle where the Checked badge, out at the

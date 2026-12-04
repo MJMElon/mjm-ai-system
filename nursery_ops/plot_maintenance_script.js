@@ -10347,35 +10347,20 @@ function _batchCell(r) {
     }
     return '—';
   }
-  if (b.frozen) {
-    /* The same look either way, deliberately — a keyed batch that was the
-       report's own answer IS the report's own answer, and the office asked
-       for it to stop reading as a row still to go through. Only the hover
-       says a person wrote it. */
-    const tip = b.agrees
-      ? 'Keyed by hand — and it was exactly what the batch report had when '
-        + 'this row was checked, so it is held at that. Uncheck it to read '
-        + 'the report again.'
-      : `Held when this row was checked. Uncheck it to read the batch `
-              + 'report again.';
-    return `<span class="qty-frozen" title="${tip.replace(/"/g, '&quot;')}">${esc(b.value)}</span>`;
+  /* THE MARKS ARE SWAPPED, on the office's instruction: a row whose batch
+     the report has (linked, or a batch typed that agrees with it) is plain,
+     and a batch typed by hand that the report does NOT have carries the
+     dotted line — that one is the row to check. */
+  if (b.frozen || b.linked) {
+    const tip = b.agrees || b.frozen
+      ? 'Batch matches the batch report.'
+      : `No batch keyed, so this row covers every batch standing on plot ${r.plot}.`;
+    return `<span title="${tip.replace(/"/g, '&quot;')}">${esc(b.value)}</span>`;
   }
-  /* KEYED BY HAND AND NOT WHAT THE REPORT SAYS, and it wears NOTHING — the
-     row this column is read down to find. A mark was put here for a few
-     hours and the office took it off in one line: *"打的batch不等于如果不打
-     自动link的batch 那就不要虚线"*, which is the other half of *"如果图二我
-     看到没虚线我还是要check"*. THE ABSENCE IS THE SIGNAL, so marking it says
-     the opposite of what they read it as. */
-  if (!b.linked) return esc(b.value);
-  const when = b.info && b.info.asOf ? `as at ${b.info.asOf}` : 'standing today';
-  /* THE MARK MEANS "THIS IS WHAT THE BATCH REPORT SAYS", however it got
-     there. Filled in from the report, or keyed by somebody and the same
-     answer — either way it is a row nobody has to go and check, which is
-     the whole of what the office asked the mark for. */
-  const tip = b.agrees
-    ? `Keyed — and it is exactly what the batch report has standing on plot ${r.plot} ${when}, so there is nothing to check here.`
-    : `No batch keyed, so this row covers every batch standing on plot ${r.plot} ${when}, which is what the quantity beside it counts. Key a batch here to narrow it — a batch you type decides the figure, on every job.`;
-  return `<span class="qty-linked" title="${tip.replace(/"/g, '&quot;')}">🔗 ${esc(b.value)}</span>`;
+  if (b.differs) {
+    return `<span class="batch-differs" title="Keyed by hand, and it is not what the batch report has standing on plot ${esc(r.plot)} — check it.">${esc(b.value)}</span>`;
+  }
+  return esc(b.value);
 }
 
 /* P & D, Manuring, Weeding, Interrow — PAYROLL_TYPES' own order, which is the
@@ -11048,8 +11033,6 @@ function renderRecords() {
                not a lock, it is a trap. The lock itself stays: a checked row
                offers Uncheck and nothing else -- see _recLocked. */
             ? `<span class="rec-checked-badge" title="Checked and locked — this row is settled, the field sync leaves it alone, and it is what the payroll claim pays on">✓ ${t('rec.checkedChip')}</span>`
-              + _recIconBtn('undo', 'btn-uncheck', `toggleChecked(${r.id})`, t('rec.uncheck'),
-                  'Put this row back to unchecked — it can be edited again, its quantity goes back to live, and it comes off the payroll claim')
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
