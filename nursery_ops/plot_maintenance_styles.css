@@ -2086,6 +2086,14 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
 #recview-list .rec-table td.rc-track,#recview-list .rec-table td.rc-c{text-align:center;}
 #recview-list .rec-table td.rc-remark{color:var(--wr-muted);}
 #recview-list .rec-table td.rc-act{text-align:center;white-space:nowrap !important;}
+/* THE LOOSE ROW'S ACTION CELL CARRIES A PILL AS WELL AS THE THREE BUTTONS,
+   so it is the one cell in this column that MAY wrap: nowrap there makes the
+   narrowest column on the row the widest, and pushes the quantities off the
+   screen. The pill sits on its own line above the buttons, which is also the
+   order it reads in — what the row is, then what can be done about it. */
+#recview-list .rec-table td.rc-act-loose{white-space:normal !important;
+  line-height:1.9;}
+#recview-list .rec-table td.rc-act-loose .rec-loose-tag{margin:0 0 2px 0;}
 
 /* The plot group: a quiet light-green band, compact, no heavy rules. */
 #recview-list .rec-table tr.plot-group-row td.rec-group-cell{background:var(--wr-ink-soft);

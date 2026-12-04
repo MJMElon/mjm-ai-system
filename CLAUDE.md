@@ -12225,6 +12225,53 @@ nothing else on it cannot see where the records were put. The check is
 written as **which group the row falls under**, not as a position in the
 list, because what the office asked for is where it is FILED.
 
+##### AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT
+
+*"也要和上面有一样的选项 edit approved delete"*. The loose row had the tag
+and nothing to press — so **the one row on the list that is a QUESTION was
+the one row nobody could answer from here.** The office had to go looking
+for the same record on the sent-back tab, which by definition does not hold
+it, or leave it where it was.
+
+**THEY ARE THE SUBMISSION HANDLERS, AND THAT IS WHY THIS IS THREE LINES
+RATHER THAN A SCREEN.** A loose row IS a `nops_maint_field_records` row —
+the same thing the sent-back list edits — so `approveSubmission`,
+`editSubmission` and `deleteSubmission` already fit it exactly: they ask the
+permission, they name what they are about to do, they re-read afterwards,
+and `deleteSubmission` already takes the paired schedule row with it where
+the rule can pick out exactly one. Three new handlers written here would be
+the thinner copy this file is full of, and the test asks for the CALL rather
+than the icon so a build that grew them fails.
+
+Four things in it, and three are rules this file already has:
+
+- **`_submissionById` LOOKS IN BOTH POOLS, and that is the whole of the
+  wiring.** It read `rejectedFieldRecords` only, so every one of those three
+  handlers returned having silently done nothing on a pending id — a button
+  that is drawn and does not work, which is worse than no button. Sent back
+  is asked FIRST, so an id in that list answers exactly as it always did and
+  nothing that worked before can change.
+- **THE MODAL MUST NOT CLAIM A REJECTION.** It is `Edit Sent-Back Record`
+  with a red *⛔ No reason was given* over it, which on a record nobody has
+  looked at yet reads as a refusal somebody forgot to explain — and sends
+  the office hunting for a conductor who never pressed anything. The title
+  and the banner follow `rejected_at`, and the waiting wording says the
+  other thing that has to be said: **saving a correction here does NOT
+  approve it.**
+- **THE PAINT COMES FREE.** `applyNopsAdminUI` greys by `[onclick^="fn("]`
+  and `FN_NEED` already carries all three, so a login without the tick gets
+  the same greyed buttons it gets everywhere else, and `guardEveryWriter`
+  refuses at the write wherever the button is drawn.
+- **THAT CELL MAY WRAP, which no other action cell may.** It carries a pill
+  AND three icons, and `white-space:nowrap` on the pair makes the narrowest
+  column on the row the widest and pushes the quantities off the screen.
+  `.rc-act-loose` is the one exception, and the pill sits on its own line
+  above the buttons — which is also the order it reads in: what the row is,
+  then what can be done about it.
+
+Section 4b of `tests/the_records_list_is_three_parts.cjs` is 10 checks and
+**9 fail on the previous page.** **Nothing to run in the database.**
+
 #### AND IT IS DRAGGED ONTO THE ROUND IT BELONGS TO
 
 *"在这里我要可以drag 例如我把这个21 Nov 2026 可以drag去他的下一个上面 drag的

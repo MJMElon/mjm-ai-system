@@ -5887,6 +5887,8 @@ const I18N = {
     'rej.none':'Nothing has been sent back for this nursery.',
     'rej.approve':'Approve', 'rej.approveTip':'Accept this record — it moves up into the approved list',
     'rej.editTitle':'Edit Sent-Back Record', 'rej.saveOnly':'Save (still sent back)',
+    'rej.editTitleWaiting':'Edit Submitted Record',
+    'rej.waitingNote':'Nobody has sent this record back — it is still waiting to be approved. Saving a correction here does NOT approve it.',
     'rej.delTip':'Delete this record from the database, and the scheduled row it is paired to',
     'rej.pickTip':'Tick this record to delete it with the others',
     'rej.nSelected':'{n} selected', 'rej.delSelected':'Delete {n} selected',
@@ -6087,6 +6089,8 @@ const I18N = {
     'rej.none':'Tiada rekod dihantar balik untuk nurseri ini.',
     'rej.approve':'Luluskan', 'rej.approveTip':'Terima rekod ini — ia naik ke senarai yang diluluskan',
     'rej.editTitle':'Sunting Rekod Dihantar Balik', 'rej.saveOnly':'Simpan (masih dihantar balik)',
+    'rej.editTitleWaiting':'Sunting Rekod Yang Dihantar',
+    'rej.waitingNote':'Tiada sesiapa menghantar balik rekod ini — ia masih menunggu kelulusan. Menyimpan pembetulan di sini TIDAK meluluskannya.',
     'rej.delTip':'Hapus rekod ini dari pangkalan data, berserta baris jadual yang dipadankan dengannya',
     'rej.pickTip':'Tandakan rekod ini untuk dihapus bersama yang lain',
     'rej.nSelected':'{n} dipilih', 'rej.delSelected':'Hapus {n} yang dipilih',
@@ -10910,6 +10914,20 @@ function renderRecords() {
      page then dies with `Unexpected identifier` and nothing on screen says
      why. This file already has a heading about that, and it happened again
      writing this very note. */
+  /* AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT — *"也要和
+     上面有一样的选项 edit approved delete"*. It had the tag and nothing to
+     press, so the one row on the list that is a QUESTION was the one row
+     nobody could answer: the office had to go and find the same record on
+     the sent-back tab, which does not hold it, or leave it there.
+
+     THEY ARE THE SUBMISSION HANDLERS, NOT THE ROW ONES, and that is the
+     whole of why this is three lines rather than a new screen. A loose row
+     IS a `nops_maint_field_records` row — the same thing the sent-back list
+     edits — so Approve, Edit and Delete already exist, already ask the
+     permission, already name what they are about to do, and already re-read
+     afterwards. A second set written here would be the thinner copy this
+     file is full of. The only change they needed is `_submissionById`
+     looking in the pending pool as well. */
   const mayPin = mayMaintAct('approve', 'view');
   const looseRowHtml = (f) => {
     const jenis = _rejJenis(f);
@@ -10929,8 +10947,13 @@ function renderRecords() {
       <td class="rc-qty">${f.qty == null || f.qty === '' ? '—' : numMY(Number(f.qty))}</td>
       <td class="rc-track rc-ph">—</td>
       <td class="rc-remark rc-ph">${esc(_rejWorkedBy(f) || '—')}</td>
-      <td class="rc-c" colspan="${_pend ? 1 : 3}">
+      <td class="rc-act rc-act-loose" colspan="${_pend ? 1 : 3}">
         <span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span>
+        ${_recIconBtn('check', 'btn-check', `approveSubmission(${f.id})`,
+            '✓ ' + t('rej.approve'), t('rej.approveTip'))
+        + _recIconBtn('edit', 'btn-edit', `editSubmission(${f.id})`, t('rec.edit'), 'Edit')
+        + _recIconBtn('trash', 'btn-danger', `deleteSubmission(${f.id})`, t('rec.del'),
+            t('rej.delTip'))}
       </td>
     </tr>`;
   };
@@ -11850,8 +11873,24 @@ function _scheduleRowLabel(r) {
          .filter(Boolean).join(' · ');
 }
 
+/* A SUBMISSION IS A PHONE RECORD, SENT BACK **OR** STILL WAITING.
+
+   These three handlers were written for the sent-back list, so this only
+   ever looked there. The LOOSE rows on the Records list are the same thing
+   one state earlier — a phone record nobody has looked at yet — and the
+   office asked for the same three buttons on them, so the id has to resolve
+   out of either pool.
+
+   SENT BACK IS ASKED FIRST, which is what makes the widening safe: an id in
+   that list answers exactly as it always did, and nothing that worked before
+   can change. What is new is only that a PENDING id stops answering null —
+   and a null there made every one of these handlers return having silently
+   done nothing, which is what a button on a loose row would have looked
+   like. */
 function _submissionById(id) {
-  return rejectedFieldRecords.find((x) => String(x.id) === String(id)) || null;
+  return rejectedFieldRecords.find((x) => String(x.id) === String(id))
+      || (pendingFieldRecords || []).find((x) => String(x.id) === String(id))
+      || null;
 }
 
 /* Whoever is signing. full_name where the profile has one, the login
@@ -12020,11 +12059,29 @@ function editSubmission(id) {
   const f = _submissionById(id);
   if (!f) return;
   _rejEditId = f.id;
+  /* A RECORD NOBODY SENT BACK HAS NO REASON, so it must not be shown one.
+     This modal edits both states now, and "⛔ No reason was given" over a
+     record that is merely WAITING reads as a refusal somebody forgot to
+     explain — which would send the office looking for a conductor who never
+     pressed anything. The title moves with it for the same reason. */
+  const sentBack = !!f.rejected_at;
+  const title = document.querySelector('#rej-modal .modal-title');
+  if (title) title.textContent = t(sentBack ? 'rej.editTitle' : 'rej.editTitleWaiting');
   const why = document.getElementById('rej-modal-why');
   if (why) {
-    const who = String(f.rejected_by || '').trim();
-    why.innerHTML = `⛔ ${esc(f.reject_reason || t('rej.noReason'))}`
-      + (who ? `<br><span style="font-weight:600;">${esc(t('rej.by'))}: ${esc(who)}</span>` : '');
+    if (sentBack) {
+      const who = String(f.rejected_by || '').trim();
+      why.style.background = '#fdeaea';
+      why.style.borderColor = '#f3c9c9';
+      why.style.color = '#a83020';
+      why.innerHTML = `⛔ ${esc(f.reject_reason || t('rej.noReason'))}`
+        + (who ? `<br><span style="font-weight:600;">${esc(t('rej.by'))}: ${esc(who)}</span>` : '');
+    } else {
+      why.style.background = '#f1f5f9';
+      why.style.borderColor = '#e2e8f0';
+      why.style.color = '#475569';
+      why.textContent = t('rej.waitingNote');
+    }
   }
   const note = document.getElementById('rej-modal-note');
   if (note) note.textContent = t('rej.dateNote');
