@@ -6,7 +6,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'shared', 'shared_life_of
 const block = src.slice(src.indexOf('// ── BEGIN build'), src.indexOf('// ── END build'));
 const NURSERY_LABEL = { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Not in Seedling Stock' };
 const NURSERY_ORDER = ['BNN', 'UNN1', 'UNN2', 'OTHER'];
-const { buildPlotHistory, buildTransplantYear, lpYears, lpCycles } = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { buildPlotHistory, buildTransplantYear, lpYears: typeof lpYears === "function" ? lpYears : null, lpCycles };')(NURSERY_LABEL, NURSERY_ORDER);
+const { buildPlotHistory, buildTransplantYear, lpYears, lpCycles, lpIsTestDO } = new Function('NURSERY_LABEL', 'NURSERY_ORDER', block + '\nreturn { buildPlotHistory, buildTransplantYear, lpYears: typeof lpYears === "function" ? lpYears : null, lpCycles, lpIsTestDO: typeof lpIsTestDO === "function" ? lpIsTestDO : () => false };')(NURSERY_LABEL, NURSERY_ORDER);
 
 let pass = 0, fail = 0;
 const ok = (c, m, d) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== undefined ? ' -> ' + JSON.stringify(d) : '')); } };
@@ -155,6 +155,11 @@ console.log('4. a plot is read by CYCLE, never mixed (the office B11, from its o
   const hand5 = lpCycles(b1h, [['234', '237'], ['261', '252']]);
   ok(hand5[0].end === '2026-08-02' && !hand5[1].end, 'with 261 back in cycle 2, cycle 1 is complete again', hand5.map(c => c.end));
   ok(hand3[1].start === '2026-05-14', 'and its start reads that day rather than a dash', hand3[1].start);
+}
+
+{ // a testing DO is no sale (the office: "detect 到testing的就ignore")
+  ok(lpIsTestDO({ remark: 'Testing 123' }) && lpIsTestDO({ remark: 'test' }) && !lpIsTestDO({ remark: '' }) && !lpIsTestDO({ remark: 'x [CANCELLED]' }) && !lpIsTestDO({}),
+     'a DO whose remark says test is a testing DO, nothing else is');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

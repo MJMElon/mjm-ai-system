@@ -13274,6 +13274,11 @@ The height TITLE names the month picked; only its figures are the month after
 (*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
 one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
 
+**A TESTING DO is no sale** (*"detect 到testing的就ignore"*): a DO whose remark
+says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
+"Testing 123" DOs of 2 to 4 Dec 2026) is left out of Pusingan Jualan on Life of
+Plot and the Site Audit, beside the cancelled ones. The DOs are not touched.
+
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
 transplant 的最底下"*): the two cycle charts sit under the grid, with their

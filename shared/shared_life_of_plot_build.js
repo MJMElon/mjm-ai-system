@@ -793,4 +793,8 @@
         const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;
         document.head.insertBefore(st, document.head.firstChild);
     }
+    /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
+       remark says test ("Testing 123") is left out of Pusingan Jualan, on Life of
+       Plot and the Site Audit alike. The DO itself is not touched. */
+    function lpIsTestDO(d) { return /test/i.test(String((d && d.remark) || '')); }
     // ── END build ──

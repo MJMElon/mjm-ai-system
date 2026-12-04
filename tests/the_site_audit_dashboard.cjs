@@ -45,6 +45,7 @@ const DB = {
     { id: 7, delivery_date: '2026-09-05', status: 'Completed', remark: '', plot_1: 'B1', qty_1: 250, batch_1: '213' },
     { id: 4, delivery_date: '2026-07-02', status: 'Cancelled', remark: '', plot_1: 'B1', qty_1: 9999 },
     { id: 5, delivery_date: '2026-07-03', status: 'Completed', remark: 'x [CANCELLED]', plot_1: 'B1', qty_1: 5555 },
+    { id: 8, delivery_date: '2026-07-04', status: 'Delivered', remark: 'Testing 123', plot_1: 'B1', qty_1: 7777, batch_1: '237' },
   ],
   audit_height_records: [
     { nursery: 'BNN', plot: 'B01', avg_height: 80, date: '2026-10-05' },
@@ -66,7 +67,7 @@ if (R.buildRotation) {
   ok(R.saPlotsOf(DB.shared_plots, 'BNN').join() === 'B1,B2', 'BNN plots come off Seedling Stock, and B4-R (a replant plot) is left off', R.saPlotsOf(DB.shared_plots, 'BNN'));
   ok(R.saPlotsOf([], 'UNN2').length === 20, 'a nursery Seedling Stock holds nothing for falls back to its range');
   const tr = R.saTransplants(DB.shared_inventory_logs);
-  const sa = []; DB.shared_do_records.forEach(d => { if (d.status === 'Cancelled' || /\[CANCELLED\]/.test(d.remark)) return; for (let i = 1; i <= 5; i++) if (d['qty_' + i]) sa.push({ plot: d['plot_' + i], batch: d['batch_' + i], day: d.delivery_date, qty: d['qty_' + i] }); });
+  const sa = []; DB.shared_do_records.forEach(d => { if (d.status === 'Cancelled' || /\[CANCELLED\]/.test(d.remark) || /test/i.test(d.remark)) return; for (let i = 1; i <= 5; i++) if (d['qty_' + i]) sa.push({ plot: d['plot_' + i], batch: d['batch_' + i], day: d.delivery_date, qty: d['qty_' + i] }); });
   const rows = R.buildRotation({ plots: ['B1', 'B2'], capacity: { B1: 2352, B2: 3152 }, transplants: tr, sales: sa, year: '2026', todayYM: '2026-10' });
   const b1 = rows[0].months;
   ok(b1[3].col === 87 && b1[3].colPct === 3, 'B1 April: 87 collected, 3% of 2,352 (rounded down)', [b1[3].col, b1[3].colPct]);
