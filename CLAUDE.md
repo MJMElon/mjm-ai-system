@@ -12484,6 +12484,10 @@ and the moment he presses Verify it lands on the row by itself. That last
 clause is only true because of the change above; before it, removing the
 orange would have been hiding the one visible symptom of work going unpaid.
 
+**THE ALL TAB OBEYS THE SAME RULE**: it drew the chip on every row, so a
+checked row read WAITING FOR APPROVAL there and not on Approved, and the
+office saw it on another machine. On All an approved row carries no chip.
+
 **THE SENTENCE HAS ONE CASE LEFT** and the office kept it: a PENDING row
 carrying a day of its own — their own N20-R, `10 Nov 2026` with a claim for
 the 21st under it. Two dates one above the other with nothing between them
