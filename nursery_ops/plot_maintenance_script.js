@@ -2219,6 +2219,18 @@ function transplantingRows(n, m) {
    Columns: the register's names FIRST, in their own order, then any name the
    records carry that the register does not know -- see the note inside
    renderTransplantingPayroll for why such a name still gets a column. */
+/* True only when the payroll register holds no row of this name, under its
+   own name or any it has had. An unread register answers false, so nothing
+   is shouted about over a failed read. */
+function _tpOffRegister(name) {
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const rows = _registerRows || [];
+  if (!rows.length) return false;
+  const k = key(name);
+  return !rows.some(r => key(r.full_name) === k
+    || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
+}
+
 function tpWorkerColumns(n, rows) {
   const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
@@ -2293,6 +2305,13 @@ function renderTransplantingPayroll() {
      columns are the register's names FIRST, in their own order, and then
      any name the records carry that the register does not know. */
   const { wk, extra } = tpWorkerColumns(n, rows);
+  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. A name off the
+     job list who IS on the register (Martini, Work Maintenance unticked on
+     her own record) still has her column on this sheet and the claim pays
+     her transplanting by name, so warning that she "has no column and will
+     not be paid" was false on both counts. The Jobs tick is about the Work
+     Maintenance sheets, not this one. */
+  const unplaced = extra.filter(name => _tpOffRegister(name));
 
   const payTh = (txt, w, cls) =>
     `<th class="${cls || ''}" style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
@@ -2304,7 +2323,7 @@ function renderTransplantingPayroll() {
       ${payTh(t('pay.plot'), 84)}
       ${payTh(t('pay.work'), 190)}
       ${payTh(t('pay.qtyTransplant'), 104)}
-      ${wk.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 108)).join('')}
+      ${wk.map(w => payTh(esc(w) + (unplaced.includes(w) ? ' ⚠' : ''), 108)).join('')}
       ${payTh(t('pay.perWorker'), 112)}
       ${payTh(t('pay.checked'), 132)}
     </tr></thead><tbody>`;
@@ -2403,9 +2422,9 @@ function renderTransplantingPayroll() {
   /* A name the FC credited that the register cannot place still gets a
      column -- see above -- but it has to SAY so, or the sheet quietly shows
      somebody the payroll has never heard of. */
-  if (off && extra.length) {
+  if (off && unplaced.length) {
     off.style.display = '';
-    off.textContent = t('pay.fieldNoColumn') + ' ' + extra.join('; ');
+    off.textContent = t('pay.tpNotOnRegister') + ' ' + unplaced.join('; ');
   }
 }
 
@@ -3707,10 +3726,10 @@ function renderSeedPlantingPayroll() {
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
     if (_spJobOff(st, j.job)) {
-      return `<tr class="sp-job-row sp-job-off"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>
+      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
         <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
         <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
-          onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></td></tr>`;
+          onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></th></tr></thead><tbody></tbody>`;
     }
     /* The soil filling half cannot be stored without the column; the seed
        half always can, because that is the row the table has always had. */
@@ -3784,8 +3803,11 @@ function renderSeedPlantingPayroll() {
     const edit = _spShowNames(j.job) && !st.noTable
       ? `<button type="button" class="btn btn-sm sp-job-btn" data-sp-edit="${j.job}" onclick="toggleSeedPlantingNames('${j.job}')">${esc(t(editing ? 'pay.spEditDone' : 'pay.spEdit'))}</button>`
       : '';
-    return `<tr class="sp-job-row sp-job-${j.job}"><td class="sp-job" colspan="${bspan}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</td></tr>
-      ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+    /* THE TRANSPLANTING LAYOUT (the office: *我要向transplanting的format*): the
+       job is a title row in the head, its column headings under it, the rows
+       in the body and its own total in the foot. One table per job. */
+    return `<thead>
+      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</th></tr>
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
@@ -3793,20 +3815,21 @@ function renderSeedPlantingPayroll() {
         ${ownCols.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
         ${payTh(t('pay.spKeyed'), 120)}
         ${payTh(t('pay.checked'), 132)}${fill}
-      </tr>
-      ${body}
-      <tr class="sp-sub-row">
+      </tr></thead><tbody>
+      ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
+      ${body}</tbody>
+      <tfoot><tr class="jumlah-tr">
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
         ${ownCols.map(w => `<td>${fig(totals[w])}</td>`).join('')}
-        <td>${fig(grand)}</td><td></td>${fill}</tr>`;
+        <td>${fig(grand)}</td><td></td>${fill}</tr></tfoot>`;
   };
 
   /* The Seed Planting band is the sheet table, with the Pre Nursery bar and its
      own scroll. The Hyplug band is short, so it is its own table below with no
      scroll of its own: the scrollbar belongs to the band that needs it. */
   const parts = SP_JOBS.map(section);
-  tbl.innerHTML = `<tbody>${parts[0] || ''}</tbody>`;
+  tbl.innerHTML = parts[0] || '';
   const hy = parts.slice(1).join('');
   if (hy) {
     /* Its own card, under the Seed Planting card: the two jobs read as two
@@ -3816,7 +3839,7 @@ function renderSeedPlantingPayroll() {
     const wrap = document.createElement('div');
     wrap.id = 'sp-hy-wrap';
     wrap.className = 'card';
-    wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table"><tbody>${hy}</tbody></table></div>`;
+    wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table">${hy}</table></div>`;
     seedCard.insertAdjacentElement('afterend', wrap);
   }
 }
@@ -4326,7 +4349,7 @@ function _fmtRate(r) {
    nursery and month on screen, one file, a section per job. The office:
    "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
 function printMaintAll() {
-  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()] });
+  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()], print: true });
 }
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
@@ -5026,7 +5049,25 @@ function downloadPayrollPDF(opts) {
       });
     });
     if (!doc) { alert(t('pay.noWorkers')); return; }
-    doc.save(`Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`);
+    const fname = `Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`;
+    if (opts.print) {
+      /* THE PRINTER WINDOW, where the office picks Save as PDF or a printer
+         (按了print要popout printer setting). autoPrint plus a hidden iframe,
+         the Seed Audit sheet route: a popup blocker eating a print is a
+         button that does nothing. */
+      try {
+        doc.autoPrint();
+        const url = URL.createObjectURL(doc.output('blob'));
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        f.title = fname;
+        document.body.appendChild(f);
+        f.onload = () => { setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000); };
+        f.src = url;
+        return;
+      } catch (e) { console.warn('[maint] print failed, saving instead:', e); }
+    }
+    doc.save(fname);
     return;
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
@@ -5858,6 +5899,7 @@ const I18N = {
     'pay.notLinkedNote':'These names are this module\u2019s own old list \u2014 {nursery} is NOT taking them from the Worker System. Check that its workers are filed under that nursery and counted as general workers on the 555 Worker Portal\u2019s Manage page.',
     'pay.notLinkedWhy':'The register could not be read: {why}',
     'pay.offRegister':'⚠ Ticked this month but has no column here now, so their capacity is not counted:',
+    'pay.tpNotOnRegister':'⚠ These names are on a transplanting record but not on the payroll register, so the claim cannot file them under a worker. Add them on the Worker Namelist, or correct the name on the record:',
     'pay.fieldNoColumn':'⚠ The field credited work to these names and they have no column here, so their share of the plot is not counted and the Nursery Payroll will not pay it:',
     /* The six answers _whyNoColumn() can give. Said INSTEAD of "check the
        spelling, or that they are a general worker" — that sentence sent
@@ -6079,6 +6121,7 @@ const I18N = {
     'pay.notLinkedNote':'Nama ini adalah senarai lama modul ini \u2014 {nursery} TIDAK mengambil daripada Worker System. Pastikan pekerjanya difailkan di bawah nurseri itu dan dikira sebagai pekerja am di halaman Manage Portal 555 FC.',
     'pay.notLinkedWhy':'Daftar tidak dapat dibaca: {why}',
     'pay.offRegister':'⚠ Ditanda bulan ini tetapi tiada lajur di sini sekarang, jadi kapasiti mereka tidak dikira:',
+    'pay.tpNotOnRegister':'⚠ Nama ini ada pada rekod transplanting tetapi tiada dalam daftar payroll, jadi tuntutan tidak dapat memfailkannya di bawah pekerja. Tambah di Worker Namelist, atau betulkan nama pada rekod:',
     'pay.fieldNoColumn':'⚠ Lapangan mengkreditkan kerja kepada nama ini tetapi tiada lajur di sini, jadi bahagian mereka tidak dikira dan Sistem Payroll Nurseri tidak akan membayarnya:',
     'pay.whyNotOnRegister':'tiada pekerja dengan nama ini dalam daftar \u2014 semak ejaan di sana',
     'pay.whyJobOff':'Work Maintenance DIMATIKAN untuk mereka pada Worker Namelist \u2014 buka rekod mereka, Jobs, tandakan Work Maintenance',
