@@ -10985,6 +10985,13 @@ function renderRecords() {
       <td class="rc-remark rc-ph">${esc(_rejWorkedBy(f) || '—')}</td>
       <td class="rc-c" colspan="${_pend ? 1 : 3}">
         <span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span>
+        ${/* 要有delete edit approve button: the same three the Sent back
+             list carries, on the worker record itself. Approve verifies it,
+             Edit corrects it, Delete removes it. */ ''}
+        <span class="rec-loose-act">${
+          _recIconBtn('check', 'btn-check', `approveSubmission(${f.id})`, '✓ ' + t('rej.approve'), t('rej.approveTip'))}${
+          _recIconBtn('edit', 'btn-edit', `editSubmission(${f.id})`, t('rec.edit'), 'Edit')}${
+          _recIconBtn('trash', 'btn-danger', `deleteSubmission(${f.id})`, t('rec.del'), 'Delete')}</span>
       </td>
     </tr>`;
   };
@@ -11903,7 +11910,12 @@ function _scheduleRowLabel(r) {
 }
 
 function _submissionById(id) {
-  return rejectedFieldRecords.find((x) => String(x.id) === String(id)) || null;
+  /* A sent-back record, or one still waiting (the "Not on schedule" rows on
+     Pending carry the same Approve / Edit / Delete). */
+  return rejectedFieldRecords.find((x) => String(x.id) === String(id))
+      || (typeof pendingFieldRecords !== 'undefined'
+          && pendingFieldRecords.find((x) => String(x.id) === String(id)))
+      || null;
 }
 
 /* Whoever is signing. full_name where the profile has one, the login
@@ -12073,7 +12085,9 @@ function editSubmission(id) {
   if (!f) return;
   _rejEditId = f.id;
   const why = document.getElementById('rej-modal-why');
-  if (why) {
+  /* A record still waiting was never sent back, so there is no reason to show. */
+  if (why) why.style.display = f.rejected_at ? '' : 'none';
+  if (why && f.rejected_at) {
     const who = String(f.rejected_by || '').trim();
     why.innerHTML = `⛔ ${esc(f.reject_reason || t('rej.noReason'))}`
       + (who ? `<br><span style="font-weight:600;">${esc(t('rej.by'))}: ${esc(who)}</span>` : '');
