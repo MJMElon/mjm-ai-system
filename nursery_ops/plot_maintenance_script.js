@@ -2422,10 +2422,7 @@ function _tpCheckCell(r, key) {
        a green tick does not. */
     const when = _maintWhen(r.checked_at);
     const who  = _maintWho(r.checked_by);
-    return `<span class="rec-checked-badge"
-          title="Checked${who ? ' by ' + esc(who) : ''} on ${esc(when)} — this row is what the salary claim pays on">✓ ${esc(who || 'Checked')}</span>`
-      + `<button class="btn btn-sm" onclick="toggleTransplantChecked(${r.id})"
-           title="Put this row back to unchecked — it comes off the salary claim until somebody checks it again">Uncheck</button>`;
+    return _checkedChipHtml(r.checked_by, r.checked_at, `toggleTransplantChecked(${r.id})`);
   }
   return `<button class="btn btn-sm btn-check" onclick="toggleTransplantChecked(${r.id})"
       title="Mark as checked — ONLY a checked row reaches the salary claim">✓ Check</button>`;
@@ -2816,10 +2813,7 @@ function renderCullIncentivePayroll() {
          an empty green pill reads as a fault. */
       const when = _maintWhen(r.check.checked_at);
       const who = _maintWho(r.check.checked_by);
-      return `<span class="rec-checked-badge"
-            title="Checked${who ? ' by ' + esc(who) : ''} on ${esc(when)} — the payroll pays this plot">✓ ${esc(who || 'Checked')}</span>`
-        + `<button class="btn btn-sm" onclick="toggleCullChecked('${q(r.plot)}')"
-             title="Put this plot back to unchecked — it comes off the payroll until somebody checks it again">Uncheck</button>`;
+      return _checkedChipHtml(r.check.checked_by, r.check.checked_at, `toggleCullChecked('${q(r.plot)}')`);
     }
     return `<button class="btn btn-sm btn-check" onclick="toggleCullChecked('${q(r.plot)}')"
       title="Mark as checked — ONLY a checked plot is paid on the payroll">✓ Check</button>`;
@@ -7418,13 +7412,13 @@ const _proofThumbIdx = new Map();
 function _proofThumbHtml(r, urls) {
   const k = _proofThumbIdx.get(r.id) || 0;
   const i = k < urls.length ? k : 0;
-  const arrow = 'position:absolute;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;';
-  return `<span class="proof-thumb" style="position:relative;display:inline-block;width:64px;height:44px;border-radius:6px;overflow:hidden;vertical-align:middle;">`
-    + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in;">`
-    + (urls.length > 1
-        ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}left:2px;">‹</button>`
-          + `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}right:2px;">›</button>`
-        : '')
+  /* The arrows sit OUTSIDE the picture, on either side of it, so they never
+     cover the photo. */
+  const arrow = 'width:22px;height:22px;border-radius:50%;border:1px solid var(--border,#d6dfd9);background:#fff;color:#111827;font-size:15px;line-height:1;font-weight:900;cursor:pointer;padding:0;flex:0 0 auto;';
+  return `<span class="proof-thumb" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;">`
+    + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},-1,event)" aria-label="Previous photo" style="${arrow}">‹</button>` : '')
+    + `<img src="${esc(urls[i])}" alt="" loading="lazy" onclick="openProofPhotos(${r.id})" title="Enlarge" style="width:64px;height:44px;border-radius:6px;object-fit:cover;display:block;cursor:zoom-in;">`
+    + (urls.length > 1 ? `<button type="button" onclick="proofThumbStep(${r.id},1,event)" aria-label="Next photo" style="${arrow}">›</button>` : '')
     + `</span>`;
 }
 function proofThumbStep(id, d, ev) {
@@ -12368,6 +12362,18 @@ function toggleChecked(id){
   renderRecords(); persistRecords();
 }
 
+/* ONE Checked chip for every page: a name, lifted under the pointer, and a
+   press undoes the check. The hover says who checked it and when. Used by
+   Work Records, Culling Monitoring and the Transplanting checks alike, so the
+   three cannot drift apart. */
+function _checkedChipHtml(by, at, onclick) {
+  const who = by ? _maintWho(by) : '';
+  const when = at ? _recDateTime(at) : '';
+  const tip = (who ? 'Checked by ' + who : 'Checked')
+    + (when ? ' on ' + when : '') + ' — click to undo';
+  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
+}
+
 /* The Checked badge's hover: who verified the row and when, to the minute.
    A row checked before the signer was stored says what is known and stops. */
 function _recDateTime(t) {
@@ -12378,7 +12384,7 @@ function _recDateTime(t) {
 function _recCheckedTip(r) {
   const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
   const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
-  return (who ? 'Verified by ' + who : 'Verified')
+  return (who ? 'Checked by ' + who : 'Checked')
     + (when ? ' on ' + when : '') + ' — click to undo';
 }
 
@@ -18289,8 +18295,7 @@ function cjSectionHtml(job, n, m) {
       ${showRemark ? `<td><input class="cj-in" type="text" value="${esc((s && s.remark) || '')}"${lock ? ' disabled' : ''}
             onchange="setCustomJobField('${jk}','${rk}','remark',this.value)"></td>` : ''}
       <td style="white-space:nowrap;">${st.noTable ? '—' : checked
-        ? `<span class="rec-checked-badge" title="Checked on ${esc(_maintWhen(s.checked_at))}">✓ ${esc(_maintWho(s.checked_by) || 'Checked')}</span>
-           <button class="btn btn-sm" onclick="toggleCustomJobCheck('${jk}','${rk}')">Uncheck</button>`
+        ? _checkedChipHtml(s.checked_by, s.checked_at, `toggleCustomJobCheck('${jk}','${rk}')`)
         : `<button class="btn btn-sm btn-check" onclick="toggleCustomJobCheck('${jk}','${rk}')"${shut ? ' disabled' : ''}>✓ Check</button>
            ${job.rows === 'manual' ? `<button class="btn btn-sm" title="Remove this row" onclick="removeCustomJobRow('${jk}','${rk}')"${shut ? ' disabled' : ''}>✕</button>` : ''}`}</td>
     </tr>`;
