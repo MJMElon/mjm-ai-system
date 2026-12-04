@@ -184,7 +184,7 @@ if (F.rot) {
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {} }) : '';
-  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)"', cellOf(h2, '2026-08'));
+  ok(/Balance: 3,062 \(culled 22.74%\), 7,712 \(sold 57.26%\)/.test(h2), 'culled, a share of the 90% sales target (the office: cull+sales+transfer add up to the target): 22.74% + 57.26% = 90', cellOf(h2, '2026-08'));
   // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
   // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
   {
@@ -199,7 +199,7 @@ if (F.rot) {
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {} });
     const tip2 = cellOf(g2, '2026-08');
-    ok(/Balance: 171 \(culled 7\.27%\), 1,919 \(sold 81\.59%\), 262 \(transferred 11\.14%\)/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
+    ok(/Balance: 171 \(culled 6\.54%\), 1,919 \(sold 73\.43%\), 262 \(transferred 10\.03%\)/.test(tip2), 'August: culled 6.54% + sold 73.43% + transferred 10.03% = 90, the sales target', tip2);
   }
   // The transfer is filed under the -R plot it went to and read off the remark onto B1.
   if (F.hist) {
