@@ -208,9 +208,10 @@ async function open(browser, db) {
     /* 平除的 不需要号码: the cell is the tick alone, the share is in the foot. */
     check('two ticked: ticks only in the cells, each worker totalled in the foot',
       await ev(page, () => [
-        [...document.querySelectorAll('#cj-sections tbody tr td.cj-cell')].map(x => x.textContent.trim()).filter(Boolean),
+        [...document.querySelectorAll('#cj-sections tbody tr td.cj-cell')].map(x => x.textContent.trim()).filter(Boolean)
+          .concat([...document.querySelectorAll('#cj-sections td.cj-per')].map(x => x.textContent.trim())),
         [...document.querySelectorAll('#cj-sections tr.jumlah-tr td')].map(x => x.textContent.trim()).filter(x => x === '1,225').length]),
-      [[], 2]);
+      [['1,225'], 2]);
     await ev(page, () => toggleCustomJobCheck('cj_si1', 'nursery'));
     await page.waitForTimeout(300);
     const w = await ev(page, () => (window.__WRITES || []).filter(x => x[0] === 'nops_custom_job_rows').pop());

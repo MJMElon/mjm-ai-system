@@ -212,6 +212,7 @@ const rowOf = (page, id) => ev(page, (id) => {
   return {
     ticks: [...tr.querySelectorAll('input.tp-tick')].map(b => ({ on: b.checked, dis: b.disabled })),
     shares: [...tr.querySelectorAll('.tp-share')].map(d => d.textContent.trim()),
+    per: (tr.querySelector('.tp-per') || { textContent: '' }).textContent.trim(),
     qtys: [...tr.querySelectorAll('input.tp-qty')].map(i => i.value),
     edit: !!tr.querySelector('.tp-edit-btn'),
     save: !!tr.querySelector('.tp-save-btn'),
@@ -230,8 +231,11 @@ const rowOf = (page, id) => ev(page, (id) => {
   let a = await rowOf(page, 11);
   /* 有号码就不需要tick: in view mode the figure IS the tick, so no box is
      drawn at all; the boxes come back on Edit (section 2). */
-  check('view mode draws no tick box, the figure says it', (a.ticks || []).length, 0);
-  check('each crew member reads their share', a.shares, ['600', '600']);
+  /* 平除的部分用tick 没有的就用号码: an equal job is the tick alone in view
+     mode, its share in Capacity per Worker; nobody else's cell carries a box. */
+  check('the spray row ticks its crew and draws no box for the rest',
+    (a.ticks || []).map(t => [t.on, t.dis]), [[true, true], [true, true]]);
+  check('no figure under the ticks; the share is in Capacity per Worker', [a.shares, a.per], [[], '600']);
   check('an unchecked row offers Edit beside Check', a.edit, true);
   const c = await rowOf(page, 13);
   check('a CHECKED row offers no Edit', c.edit, false);
