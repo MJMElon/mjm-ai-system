@@ -213,7 +213,7 @@ const server = http.createServer((req, res) => {
     ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
     ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 is 3%, in the one sales colour', A[3]);
     ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006, 85%, the same sales colour', A[6]);
-    ok(A[8].s === '23%', 'B1 September reads batch 213 round, read by batch: 23%', A[8]);
+    ok(A[8].s === '31%', 'B1 September reads batch 213 round, read by batch, over what that round put in: 31%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
     ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);

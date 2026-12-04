@@ -476,7 +476,9 @@
                 const colShare = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
                     return [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0); })();
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colShare, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
-                    colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
+                    // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
+                    // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
+                    colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
                     colPlan: Math.round(colMonthsOf(lpShiftYM(ym, -P.colMonths)).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").

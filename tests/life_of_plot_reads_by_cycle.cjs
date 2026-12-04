@@ -304,8 +304,8 @@ const DATA = {
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
   ok(R.tg[2] && R.tg[2].t === '100%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121, the whole of its cycle: 100%)', R.tg[2]);
-  ok(R.ac[4] && R.ac[4].s === '15%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 15% of 12,000', R.ac[4]);
-  ok(R.ac[3] && R.ac[3].s === '10%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (10% of 12,000; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
+  ok(R.ac[4] && R.ac[4].s === '14%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 14% of the 12,121 the round put in (the office: over what this round put in, not the capacity)', R.ac[4]);
+  ok(R.ac[3] && R.ac[3].s === '9%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (9% of the 12,121 the round put in; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
   ok(R.ac[3] && R.ac[3].l === '2 mo late', 'FAST OR SLOW: the May 2025 cycle first sold in April 2026, the 11th month against 9, 2 months late', R.ac.map(c => c.l));
   ok(R.ac[6] && R.ac[6].l === '4 mo late', '…and the next cycle went in July 2026, 14 months after the last against 10, 4 months late', R.ac[6]);
   ok(R.ac.filter(c => c.l).length === 2, '…and only on the month it happened', R.ac.map(c => c.l));
