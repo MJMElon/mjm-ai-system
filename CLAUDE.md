@@ -12128,6 +12128,13 @@ nothing else on it cannot see where the records were put. The check is
 written as **which group the row falls under**, not as a position in the
 list, because what the office asked for is where it is FILED.
 
+**A "Not on schedule" row carries Approve, Edit and Delete** (*我说要有
+delete edit approve button*), the Sent back list's own three
+(`approveSubmission` / `editSubmission` / `deleteSubmission`), which now find
+a WAITING record too (`_submissionById` reads `pendingFieldRecords` as well).
+Approve verifies the worker record; Edit hides the sent-back reason on a
+record that was never sent back.
+
 #### AND IT IS DRAGGED ONTO THE ROUND IT BELONGS TO
 
 *"在这里我要可以drag 例如我把这个21 Nov 2026 可以drag去他的下一个上面 drag的
