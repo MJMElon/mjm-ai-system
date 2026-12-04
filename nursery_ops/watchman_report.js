@@ -33,6 +33,7 @@
       title: 'Monthly Night Watchman Record', print: 'Print',
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
       ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
+      byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -43,6 +44,7 @@
       title: 'Rekod Jaga Malam Bulanan', print: 'Cetak',
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
       ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
+      byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -139,6 +141,34 @@
     return { date, times, done, state, guards: [...guards] };
   }
 
+  /* One line per guard: how many nights they worked at this location this
+     month. UNN 2 is guarded in turns, so the night table alone cannot say who
+     did how many days. A night is counted once, whatever was done on it. */
+  function byGuard(logs, loc, from, to) {
+    const map = new Map();
+    logs.forEach(l => {
+      if (code(l.location) !== loc || l.status === 'missed') return;
+      if (l.shift_date < from || l.shift_date > to) return;
+      const who = String(l.worker_name || '').trim() || '-';
+      if (!map.has(who)) map.set(who, new Set());
+      map.get(who).add(l.shift_date);
+    });
+    return [...map.entries()]
+      .map(([name, nights]) => ({ name, days: nights.size }))
+      .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+  }
+
+  function guardTableHtml(list) {
+    if (!list.length) return '';
+    return `<div class="wm-guard">
+      <div class="wm-sub2">${escH(L('byGuard'))}</div>
+      <div class="tbl-wrap"><table class="rec-table wm-table wm-guard-table">
+        <thead><tr><th>${escH(L('guard'))}</th><th class="wm-c">${escH(L('nights'))}</th></tr></thead>
+        <tbody>${list.map(g => `<tr><td class="wm-gname">${escH(g.name)}</td><td class="wm-c"><b>${g.days}</b></td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>`;
+  }
+
   function refusedRead(err) {
     const m = String((err && (err.message || err.code)) || '');
     return /permission|policy|row-level|42501/i.test(m);
@@ -211,7 +241,7 @@
           <td class="wm-c"><span class="wm-day ${r.state}">${escH(L(r.state))}</span></td>
           <td>${escH(r.guards.length ? r.guards.join(', ') : '-')}</td>
         </tr>`).join('')}</tbody>
-      </table></div>`;
+      </table></div>${guardTableHtml(byGuard(logs, loc, from, to))}`;
     }
     box.innerHTML = `<div class="wm-wrap">
       <div class="wm-head"><div><div class="wm-title">${escH(L('title'))}</div>
@@ -236,7 +266,7 @@
       .wm-sum{margin:0 0 8px}table{width:100%;border-collapse:collapse}
       th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f3f2}
       .wm-c{text-align:center}.wm-time{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}
-      .wm-time.no,.wm-day.no{color:#b42318}.wm-time.ok,.wm-day.ok{color:#1b6b3a}.wm-time.rain,.wm-day.rain{color:#9a6700}.wm-video{display:none}
+      .wm-time.no,.wm-day.no{color:#b42318}.wm-time.ok,.wm-day.ok{color:#1b6b3a}.wm-time.rain,.wm-day.rain{color:#9a6700}.wm-video{display:none}.wm-sub2{font-weight:700;font-size:13px;margin:16px 0 6px}
     </style></head><body>${wrap.innerHTML}</body></html>`);
     doc.close();
     setTimeout(() => {
@@ -247,5 +277,5 @@
 
   window.renderWatchman = renderWatchman;
   window.printWatchman = printWatchman;
-  window.MJMWatchman = { planFor, night, shiftDate };
+  window.MJMWatchman = { planFor, night, shiftDate, byGuard };
 })();

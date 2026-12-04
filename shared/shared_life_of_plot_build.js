@@ -287,8 +287,8 @@
         /* col: the SALES target of each month, the same split asked of colPct
            (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
            sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
-        const pct = {}, own = {}, hid = {}, col = {}, tgt = {};
-        if (!(cap > 0)) return { pct, own, hid, col, tgt };
+        const pct = {}, own = {}, hid = {}, col = {}, tgt = {}, into = {}, intoS = {};
+        if (!(cap > 0)) return { pct, own, hid, col, tgt, into, intoS };
         const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
         const split = (keys, w, sum) => {
             const tot = keys.reduce((a, k) => a + w[k], 0);
@@ -305,7 +305,12 @@
             const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
             const total = yms.reduce((a, ym) => a + amt[ym], 0);
             if (!(total > 0)) return;
-            const isOwn = Math.abs(cap - total) / cap * 100 <= within, den = isOwn ? total : cap;
+            /* A cycle is ALWAYS its own 100: each month is the share of the cycle its
+               batches took (the office, over B2: "batch 225 在B2 里面的那个cycle只有它
+               一个batch 那就是100% (jualan 90%)"). It was only while the total was
+               within trCycleWithin % of the plot maximum capacity, so 225, 2,970
+               against a bigger capacity, read 93% and 84%. */
+            const isOwn = true, den = total;
             /* Show small months On: they are in the 100 too ("不管怎样就是要等于100"). */
             /* EVERY month is in the 100, small or not; a small month only goes off
                the SCREEN when Show small months is off, and the others keep their own
@@ -327,9 +332,48 @@
                     const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]);
                     keep.forEach(ym => { tgt[ym] = u[ym] * step + (ym === big ? 100 - units * step : 0); });
                 } else keep.forEach(ym => { tgt[ym] = tr[ym]; });
+                /* A SMALL TRANSPLANT NEXT TO A BIG ONE IS ONE TARGET (the office, over
+                   B11: 8,972 in Jul, 3,168 in Sep, 135 in Oct -- "如果他们距离在4个月以
+                   内 / 如果被分开的数量少于6% 他们在下一次的transplanting target要被合在
+                   一起"). A month under trMergeUnder % of its cycle, within
+                   trMergeWithin months of a month that is not small itself, has its
+                   target folded into the nearest such month (a tie goes to the bigger).
+                   Only the TARGET moves; the actual stays in its own month. */
+                const mU = P && P.trMergeUnder != null && P.trMergeUnder !== '' ? Number(P.trMergeUnder) || 0 : 6;
+                const mW = P && P.trMergeWithin != null && P.trMergeWithin !== '' ? Number(P.trMergeWithin) || 0 : 4;
+                const mon = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
+                const small = ym => mU > 0 && amt[ym] / total * 100 < mU;
+                keep.filter(small).forEach(sm => {
+                    let best = null;
+                    keep.filter(m => m !== sm && !small(m)).forEach(m => {
+                        const d = Math.abs(mon(m) - mon(sm));
+                        if (d > mW) return;
+                        if (!best || d < best.d || (d === best.d && amt[m] > amt[best.m])) best = { m, d };
+                    });
+                    if (!best) return;
+                    into[sm] = best.m;
+                    tgt[best.m] = (tgt[best.m] || 0) + (tgt[sm] || 0);
+                    delete tgt[sm];
+                });
+                /* AND THE SALES TARGET THE SAME WAY, for NEIGHBOURING months only (the
+                   office: "sales target 也合并 如果小于6%并且是相邻的两个月"):
+                   trMergeSalesWithin months, 1 by default. */
+                const sW = P && P.trMergeSalesWithin != null && P.trMergeSalesWithin !== '' ? Number(P.trMergeSalesWithin) || 0 : 1;
+                keep.filter(small).forEach(sm => {
+                    let best = null;
+                    keep.filter(m => m !== sm && !small(m)).forEach(m => {
+                        const d = Math.abs(mon(m) - mon(sm));
+                        if (d > sW) return;
+                        if (!best || d < best.d || (d === best.d && amt[m] > amt[best.m])) best = { m, d };
+                    });
+                    if (!best) return;
+                    intoS[sm] = best.m;
+                    col[best.m] = (col[best.m] || 0) + (col[sm] || 0);
+                    delete col[sm];
+                });
             } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
         });
-        return { pct, own, hid, col, tgt };
+        return { pct, own, hid, col, tgt, into, intoS };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -367,6 +411,10 @@
             }));
             const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
             const cyPct = lpCycleTrPct(p, cap, P);
+            // The months whose transplant makes up the target of month pm: pm itself,
+            // and any small month folded into it; none where pm was folded away.
+            const tgtMonths = pm => cyPct.into[pm] ? [] : [pm].concat(Object.keys(cyPct.into).filter(m => cyPct.into[m] === pm));
+            const colMonthsOf = sm => cyPct.intoS[sm] ? [] : [sm].concat(Object.keys(cyPct.intoS).filter(m => cyPct.intoS[m] === sm));
             /* FAST OR SLOW, by the calendar (the office: "sales要慢9个月但是10个
                月才卖 就是慢了 transplant慢10个月 但是9个月种就是快了"). Per cycle,
                from the month it was first transplanted: its first sale is due
@@ -422,20 +470,32 @@
                     // was keyed (the office: "transfer的batch就放在culled的那个月").
                     const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
-                    colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
-                    colPlan: Math.round(t(lpShiftYM(ym, -P.colMonths)) * P.colPct / 100),
+                /* THE PART OF ITS CYCLE THIS ROUND IS (the office: a plot sold in two parts,
+                   targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
+                   the months the round went in, over colPct: 100 for a cycle sold in one
+                   go. The cell and the balance hover are both read as a share of it. */
+                const colPart = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
+                    const sum = [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0);
+                    return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
+                    // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
+                    // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
+                    colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * colPart) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
+                    colPlan: Math.round(colMonthsOf(lpShiftYM(ym, -P.colMonths)).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
-                    colPlanB: (sm => Object.keys(fills).filter(b => (fills[b][sm] || 0) > 0).map(b => ({ batch: b, qty: Math.round(fills[b][sm] * P.colPct / 100) })))(lpShiftYM(ym, -P.colMonths)),
-                    trPlanB: (pm => Object.keys(fills).filter(b => (fills[b][pm] || 0) > 0).map(b => ({ batch: b, qty: fills[b][pm] })))(lpShiftYM(ym, -P.trMonths)),
+                    colPlanB: (sm => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(colMonthsOf(sm).reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.colMonths)),
+                    trPlanB: (pm => Object.keys(fills).map(b => ({ batch: b, qty: tgtMonths(pm).reduce((a, m) => a + (fills[b][m] || 0), 0) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.trMonths)),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: t(lpShiftYM(ym, -P.trMonths)),
+                    tr: t(ym), trPlan: tgtMonths(lpShiftYM(ym, -P.trMonths)).reduce((a, m) => a + t(m), 0),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
-                    trPct: cap > 0 && t(ym) > 0 ? (cyPct.pct[ym] != null ? (cyPct.hid[ym] ? Math.max(1, Math.round(cyPct.pct[ym])) : cyPct.pct[ym]) : Math.floor(t(ym) / cap * 100)) : null,
+                    // ACTUAL transplanted is the one figure read against the plot maximum
+                    // capacity (the office: "跟 max capacity 比的只有actual transplant");
+                    // every TARGET is the share of its cycle.
+                    trPct: cap > 0 && t(ym) > 0 ? (q => q >= (P.trActualFull != null && P.trActualFull !== '' ? Number(P.trActualFull) || 0 : 92) ? 100 : q)(Math.max(1, Math.round(t(ym) / cap * 100))) : null,  // 92% or more reads 100% (the office: 'actual transplant 92%以上都算满 我们主要是看有没有on time')  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
-                    trTarget: (pm => lpTrTargetPct(t(pm), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
+                    trTarget: (pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m) => a + t(m), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -573,7 +633,7 @@
            end, so the cells keep their order for anybody reading them in turn. */
         const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
         let bands = '';
-        let h = `<div class="lp-rot-stk a"${ga(1, 1)}></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
+        let h = `<div class="lp-rot-stk a" style="grid-area:1/1/span 1/span 2"></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
             const m = MON[+ym.slice(5, 7) - 1];
             return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
         }).join('');
@@ -630,7 +690,7 @@
                         /* The culled figure and rate are the Plots & cycles card own: its
                            3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                         const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
-                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';
+                        const pc = v => ta > 0 ? (v / ta * (x.colPart || 100)).toFixed(2) : '0.00';  // a share of the PART of the cycle this round is: 100 in one go, 59 and 41 in two
                         // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                         const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
                         return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
@@ -660,7 +720,7 @@
                 if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
                 ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
             });
-            h += `<div class="lp-rot-plot two lp-rot-stk a${z}"${ga(R, 1, 2)}><b>${r.plot}</b></div>` + tg + ac;
+            h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
         return h + bands;
     }
@@ -702,16 +762,25 @@
 .lp-rot-mh { text-align:center; font-size:11px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.06em; padding:4px 0; }
 .lp-rot-mh.now { color:#a83020; }
 .lp-rot-plot { align-self:center; }
-.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; }
+.lp-rot-plot b { display:block; font-size:14px; font-weight:900; color:#3d2610; padding-left:10px; }
 .lp-rot-mh small { display:block; font-size:10px; color:#a83020; letter-spacing:.04em; }
 .lp-rot-grid.scroll { min-width:0; width:max-content; }
 .lp-rot-grid.scroll .lp-rot-stk { position:sticky; z-index:3; background:var(--lp-rot-bg, #fff); align-self:stretch; display:flex; align-items:center; }
 .lp-rot-grid.scroll .lp-rot-stk.a { left:0; }
-.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; box-shadow:-5px 0 0 var(--lp-rot-bg, #fff), 5px 0 0 var(--lp-rot-bg, #fff); }
-.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f3e8f5); border-radius:12px; margin:5px -4px -5px -4px; pointer-events:none; }
+/* The sticky labels SPREAD their colour 8px all round, so no gap or margin
+   between them lets a scrolled cell show through (the office: "scroll的时候有脏点"). */
+/* The plot name is ONE block across both label columns and both rows, the
+   band own height, so it covers every gap the scrolled cells pass under. The
+   Target and Actual words ride on it, transparent. No shadows: their corners
+   were the dots. */
+.lp-rot-grid.scroll .lp-rot-plot.lp-rot-stk.a { margin:5px 0 -5px 0; }
+.lp-rot-grid.scroll .lp-rot-stk.b { left:69px; z-index:4; background:transparent; }
+/* The band starts at the grid edge and the plot name sits inside it (the office:
+   "一半一半" was the name hanging on the band edge). */
+.lp-rot-band { z-index:0; background:var(--lp-rot-band, #f8f2f9); border-radius:12px; margin:5px -4px -5px 0; pointer-events:none; }
 .lp-rot-cc, .lp-rot-rl, .lp-rot-plot, .lp-rot-mh { z-index:1; }
-.lp-rot-grid.scroll .lp-rot-stk.dk { background:var(--lp-rot-band, #f3e8f5); }
-.lp-rot-grid.scroll .lp-rot-stk.b.dk { box-shadow:-5px 0 0 var(--lp-rot-band, #f3e8f5), 5px 0 0 var(--lp-rot-band, #f3e8f5); }
+.lp-rot-grid.scroll .lp-rot-stk.a.dk { background:var(--lp-rot-band, #f8f2f9); border-radius:12px 0 0 12px; }
+.lp-rot-grid.scroll .lp-rot-stk.b.dk { background:transparent; }
 .lp-rot-grid.scroll .lp-rot-mh.jan { border-left:2px solid #c9b8a6; }`;
     /* What each colour means, top right of the grid (the office: "在表格右上角
        加标注 什么颜色代表什么"), drawn the same on both pages. */

@@ -13297,6 +13297,14 @@ and the B11 tab), checked figure for figure against B11:
   office: transplanted Nov 2026, Est. Mar 2027), the 3rd the 9th. Where no
   batch of the cycle has that culling, its total cells are one blank too.
 
+**A batch that went in on more than one day shows each delivery** (the office,
+over B1 237: 475 on 19 Sep 2025 and 707 on 8 Dec 2025, which the Pusingan target
+already reads month by month): its Transplanting Date and Transplanted cells
+carry one line a day (`tDays`), centred, and NO total line (*"1182 不需要写"*: the
+2nd culling Alive + Dead under it already says it). **Batches culled on the
+same day share ONE 2nd or 3rd culling Date cell** (rowspan; *"2nd 3rd cull
+可以merge起来"*), the way the estimates already did.
+
 **And it is ONE table read across, not three stacked** (the office: "改成横着
 的吧 … batch就不用写那么多次"): a row per batch, the batch written once, then
 the Transplanting, 2nd Culling and 3rd Culling column groups side by side, and
@@ -13349,7 +13357,7 @@ centred (*"如果格子里只有单独的号码 就放中间"*). The Target dash
 spanned by COUNT, never to -1: Life of Plot strip runs past the twelve explicit
 columns. The Site Audit title names the month.
 Every second plot sits on a BAND (`.lp-rot-band`, `--lp-rot-band`: white on Life
-of Plot purple panel, #f3e8f5 on the white Site Audit card) behind
+of Plot purple panel, #f8f2f9 on the white Site Audit card) behind
 its two rows, the cells staying white (*"背景就原本紫色 下一行 更浅一点的紫色"*; tinting
 the cells themselves was tried and taken back). For the band every grid item is
 placed by `grid-area`, and the bands are appended LAST so the cells keep their
@@ -13361,6 +13369,13 @@ Plot maximum capacity carries a **Total** under each nursery, live while keying
 steppers (`.sa-step`, over hidden selects), and the Month cuts the Pusingan
 **Actual** row there while the Target runs on to December (`opt.actualTo` on
 `lpRotationGridHtml`; Life of Plot passes none and is unchanged).
+**Seedling Height reads the month AFTER the one picked**, and the page opens on
+LAST month: the report made in December is November for Pusingan, while the
+height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedling Height
+显示 12 月"*). December reads the next January.
+The height TITLE names the month picked; only its figures are the month after
+(*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
+one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
 
 **Settings (the side bar foot) is where the office changes these rules
 themselves** (*下次我需要改东西我不要叫你了 我在setting里面改*), above the
@@ -13425,6 +13440,11 @@ the target rounded to whole steps by largest remainder, every month at least one
 step, the rest of 100 on the largest, so it adds to exactly 100 (33 + 33 + 34 at
 5 reads 35 + 30 + 35). Small months are ALWAYS in the 100; Show small months Off only takes them off
 the screen, and the others keep their own share (98% + a hidden 2% reads 98%).
+**AND SMALL MONTHS ARE NOW ALWAYS SHOWN** (*"这个我以后会永远show 所以remove她"*):
+Small month under and Show small months came off Settings, `trShowSmall` is
+preset true on Life of Plot (`lpApplySet`) and the Site Audit (`SA.plan`), and a
+saved `trHideUnder` is read by nothing. The builder keeps the hide path for a
+caller that passes it.
 
 **A cycle's transplant adds up to 100%** (*"同一个cycle里的transplant加起来要等于
 100"*, *"transplant永远都是用自己的总数（前提是和max capacity差不到5%）,和总数差太多
@@ -13432,7 +13452,13 @@ the screen, and the others keep their own share (98% + a hidden 2% reads 98%).
 cycle total is within **trCycleWithin** % (Settings → Pusingan Transplant, default
 5) of the Plot maximum capacity, each month is its share of the CYCLE OWN TOTAL,
 rounded by largest remainder so the months add to exactly 100; further off the
-plot is two areas and the month stays a share of the capacity. The Actual
+plot is two areas and the month stays a share of the capacity. **That
+capacity test is GONE**: a cycle is ALWAYS its own 100, each month the share of
+the cycle its batches took (the office, over B2 225, the one batch of its cycle,
+2,970 against a bigger capacity, reading 93% / 84%: *"那就是100% (jualan 90%)
+我们是跟着那个plot里那个batch占了多少来定义 target"*). **Only the ACTUAL transplanted
+row is read against the plot maximum capacity** (*"跟 max capacity 比的只有actual
+transplant"*: `trPct` is the month over the capacity). It is ROUNDED (3,168 of 12,275 is 26, never 25), and **92% or more reads 100%** (*"actual transplant 92%以上都算满 都show 100% 我们主要是看有没有on time"*; `trActualFull`, not on Settings). The Actual
 transplant row (`trPct`) and the Target row (`lpTrTargetPct`'s fourth argument)
 both read it. Sales % is untouched (*"只影响transplant 不要动到jualan"*).
 A month under **trHideUnder** (Transplant: do not show under, now for the
@@ -13441,6 +13467,18 @@ cycle share the 100 (*"这个1%等同于没有"*): B11 8,972 + 3,168 + 135 reads
 26%. Its seedlings are still in the sales target months later. **Show the
 months under it** (`trShowSmall`, a switch beside it, Off by default) puts such
 a month back on screen with its own small % while the rest still add to 100.
+**A SMALL TRANSPLANT NEXT TO A BIG ONE IS ONE TARGET** (the office, over B11:
+8,972 Jul, 3,168 Sep, 135 Oct -- *"如果他们距离在4个月以内 / 如果被分开的数量少于
+6% 他们在下一次的transplanting target要被合在一起"*). In `lpCycleTrPct`, a month
+under `trMergeUnder` % (6) of its cycle, within `trMergeWithin` months (4) of a
+month that is not small itself, folds its TARGET into the nearest such month (a
+tie to the bigger): `into` says where, `tgtMonths` in `lpRotation` adds the
+seedlings and batches to that month and draws none on its own. B11 reads 73% and
+27%. **The SALES target folds the same way but only into a NEIGHBOURING month**
+(*"sales target 也合并 如果小于6%并且是相邻的两个月"*): `intoS`,
+`trMergeSalesWithin` 1, read by `colMonthsOf`; B11 reads 66% and 24%. The actual
+stays in its own month. None of these figures is on Settings.
+
 **The SALES target adds up to the collection % the same way** (*"jualan 的
 target 一个cycle 加起来也是要90%"*): `lpCycleTrPct` hands back `col`, the cycle
 split of `colPct` by the same weights, so B11 reads 67% + 23% = 90, and the
@@ -13467,7 +13505,7 @@ card own and the three adding to 100. Transfers are `Cull3_Transfer` rows, filed
 under the -R plot they went TO and laid on the source batch off `From: [B1|` in
 the remark (`xferByMonth`); a transfer, and a sale dated after the batch was 3rd
 culled (the CAL-BNN catch-up DOs of Aug 2026), both count in the CULLED month.
-The Target hover is one line a batch with its quantity under each target.
+**The Actual SALES % is over what THIS ROUND put in**, not the max capacity (the office, over U1 230: 1,693 of 2,080 is 81%, it read 36% of a 4,648 capacity). **The balance %s and the cell are a share of the PART of its cycle the round is** (`colPart`: the sales targets of the months it went in over colPct): 100 for a cycle sold in one go, 59 and 41 for one sold in two parts (the office: *"一个要等于59和41（除9x10）"*). The Target hover is one line a batch with its quantity under each target.
 
 **Every transplant month is early or late, not only the first of a cycle** (the
 office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps

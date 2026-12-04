@@ -220,13 +220,15 @@ async function boot(browser) {
     ];
     document.getElementById('global-month').value = '2026-11';
     await renderWatchman();
-    const rows = [...document.querySelectorAll('#recview-watchman tbody tr')];
+    const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')];
+    const guards = [...document.querySelectorAll('#recview-watchman .wm-guard-table tbody tr')]
+      .map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
     const pick = (d) => { const r = rows.find((x) => x.cells[0].textContent.trim() === d);
       return r ? [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()) : null; };
     return { first: rows[0] && rows[0].cells[0].textContent.trim(), last: rows.length && rows[rows.length - 1].cells[0].textContent.trim(),
              d20: pick('2026-11-20'), d21: pick('2026-11-21'),
              sum: (document.querySelector('#recview-watchman .wm-sum') || {}).textContent,
-             print: !!document.querySelector('#recview-watchman .wm-print') };
+             print: !!document.querySelector('#recview-watchman .wm-print'), guards };
   });
   check('it starts at the first night anybody checked in', R.last, '2026-11-20');
   check('and opens on the newest night', R.first > '2026-11-21', true);
@@ -237,6 +239,13 @@ async function boot(browser) {
   check('another location is not in this nursery report', R.d21 && /Other/.test(R.d21[4]), false);
   check('the summary counts the nights that are over', /^BNN 1 \/ \d+ nights complete$/.test((R.sum || '').trim()), true);
   check('and it can be printed', R.print, true);
+  /* One line per guard: UNN 2 is guarded in turns, so the nights alone cannot
+     say who did how many days. Siti did two nights, Ali one; another location
+     is not counted here. */
+  check('a line per guard, the most nights first, another location left out',
+        (R.guards || []).map((g) => g[0]), ['Siti', 'Ali']);
+  check('Siti worked 2 days, Ali 1, and that is all the line says',
+        R.guards, [['Siti', '2'], ['Ali', '1']]);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman_report.png') });
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman.png') });
 

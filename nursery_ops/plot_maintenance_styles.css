@@ -2335,3 +2335,10 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
     font-family:var(--font);font-size:12px;font-weight:700;color:var(--text-muted);cursor:pointer;}
   #sm-nav .pn-sub .pn-subtab.active{background:var(--green);border-color:var(--green);color:#fff;}
 }
+
+/* Monthly Night Watchman Record: the By guard table under the nights */
+.wm-guard{margin-top:22px;}
+.wm-guard .tbl-wrap{max-width:460px;}
+.wm-guard .wm-guard-table{min-width:0;width:100%;}
+.wm-sub2{font-size:14px;font-weight:800;color:var(--wr-text,#1f2a24);margin:0 0 8px;}
+.wm-gname{font-weight:700;white-space:nowrap;}
