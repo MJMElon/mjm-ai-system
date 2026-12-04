@@ -13193,7 +13193,8 @@ and the B11 tab), checked figure for figure against B11:
 **A batch that went in on more than one day shows each delivery** (the office,
 over B1 237: 475 on 19 Sep 2025 and 707 on 8 Dec 2025, which the Pusingan target
 already reads month by month): its Transplanting Date and Transplanted cells
-carry one line a day (`tDays`) and the total under them. **Batches culled on the
+carry one line a day (`tDays`), centred, and NO total line (*"1182 不需要写"*: the
+2nd culling Alive + Dead under it already says it). **Batches culled on the
 same day share ONE 2nd or 3rd culling Date cell** (rowspan; *"2nd 3rd cull
 可以merge起来"*), the way the estimates already did.
 
