@@ -11032,7 +11032,7 @@ function renderRecords() {
             /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
                not a lock, it is a trap. The lock itself stays: a checked row
                offers Uncheck and nothing else -- see _recLocked. */
-            ? `<span class="rec-checked-badge" title="Checked and locked — this row is settled, the field sync leaves it alone, and it is what the payroll claim pays on">✓ ${t('rec.checkedChip')}</span>`
+            ? `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="toggleChecked(${r.id})" title="${esc(_recCheckedTip(r))}">✓ ${t('rec.checkedChip')}</button>`
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
@@ -12321,8 +12321,27 @@ function toggleChecked(id){
        written down. Unchecking throws it away again. */
     Object.assign(r, MJMMovementFreeze(r));
     r.checked = 1;
+    /* WHO AND WHEN, kept on the row so the badge can say "Verified by X on
+       <date and time>". Taken off again on untick. */
+    r.checkedBy = _wrSigner() || null;
+    r.checkedAt = new Date().toISOString();
   }
+  if (!r.checked) { delete r.checkedBy; delete r.checkedAt; }
   renderRecords(); persistRecords();
+}
+
+/* The Checked badge's hover: who verified the row and when, to the minute.
+   A row checked before the signer was stored says what is known and stops. */
+function _recDateTime(t) {
+  const d = new Date(t);
+  if (isNaN(d)) return '';
+  return d.toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function _recCheckedTip(r) {
+  const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
+  const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
+  return (who ? 'Verified by ' + who : 'Verified')
+    + (when ? ' on ' + when : '') + ' — click to undo';
 }
 
 /* PlotMovement.freezeFor, through a name this file can stub in a test. */

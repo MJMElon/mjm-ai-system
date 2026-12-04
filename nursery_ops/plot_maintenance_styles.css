@@ -2337,3 +2337,10 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
     font-family:var(--font);font-size:12px;font-weight:700;color:var(--text-muted);cursor:pointer;}
   #sm-nav .pn-sub .pn-subtab.active{background:var(--green);border-color:var(--green);color:#fff;}
 }
+
+/* The Checked badge on Work Records is a button now: it lifts under the
+   pointer, and a press undoes the check. */
+.rec-checked-btn{cursor:pointer;font:inherit;transition:transform .15s ease,box-shadow .15s ease;
+  box-shadow:0 2px 5px rgba(6,95,70,.18);}
+.rec-checked-btn:hover{transform:translateY(-2px);box-shadow:0 8px 16px rgba(6,95,70,.28);}
+.rec-checked-btn:active{transform:translateY(0);box-shadow:0 1px 2px rgba(6,95,70,.18);}
