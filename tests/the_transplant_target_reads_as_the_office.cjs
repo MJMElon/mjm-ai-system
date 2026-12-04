@@ -102,7 +102,7 @@ if (F.grid) {
   const cy = F.cy || (() => ({ col: {} }));
   const b = (m) => ({ tByMonth: m });
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
-  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, colPct: 90 }), c = h.col || {};
+  const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8, colPct: 90, trMergeUnder: 0 }), c = h.col || {};
   ok(c['2026-07'] + c['2026-09'] + c['2026-10'] === 90, 'B11 sales targets add up to exactly 90 over its cycle', c);
   ok(c['2026-07'] === 66 && c['2026-09'] === 23, 'B11 reads 66% and 23% (the small month keeps its 1)', c);
   const p = { cycles: [{ batches: [b({ '2026-01': 1734 }), b({ '2026-06': 599 })] }] };
@@ -258,7 +258,14 @@ if (F.rot && F.cy) {
   ok(mo('2027-07').trPlan === 3303 && mo('2027-07').trTarget.pct === 27, 'Jul 2027 transplant target carries both: 3,303 at 27%', [mo('2027-07').trPlan, mo('2027-07').trTarget]);
   ok(!(mo('2027-08').trPlan > 0), 'Aug 2027 has no transplant target of its own', mo('2027-08').trPlan);
   ok((mo('2027-07').trPlanB || []).map(x => x.batch + ':' + x.qty).join() === '269:3168,271:135', 'its hover names both batches', mo('2027-07').trPlanB);
-  ok(rows[0].months.find(x => x.ym === '2027-08') && true, 'the sales target is untouched by it');
+  ok(r.intoS && r.intoS['2026-10'] === '2026-09' && r.col['2026-09'] === 24 && r.col['2026-10'] == null && r.col['2026-07'] + r.col['2026-09'] === 90, 'the sales target folds too (neighbouring months): 66% + 24% = 90', [r.intoS, r.col]);
+  const rs = F.rot(m, 'BNN', 2027, [], { B11: 12500 }, '2027-12', { trShowSmall: true, colMonths: 9 });
+  const ms = ym => rs[0].months.find(x => x.ym === ym) || {};
+  ok(ms('2027-06').colPlan === Math.round(3303 * 0.9) && ms('2027-06').colTarget.pct === 24, 'Jun 2027 sales target carries both batches at 24%', [ms('2027-06').colPlan, ms('2027-06').colTarget]);
+  ok(!(ms('2027-07').colPlan > 0), 'Jul 2027 has no sales target of its own', ms('2027-07').colPlan);
+  const two = { cycles: [{ batches: [{ tByMonth: { '2026-07': 9000 } }, { tByMonth: { '2026-09': 200 } }] }] };
+  const r2 = F.cy(two, 9200, {});
+  ok(r2.into['2026-09'] === '2026-07' && !r2.intoS['2026-09'], 'two months apart: the transplant target folds, the sales target does NOT (not neighbours)', [r2.into, r2.intoS]);
   const far = { cycles: [{ batches: [{ tByMonth: { '2026-01': 5000 } }, { tByMonth: { '2026-07': 200 } }] }] };
   ok(!Object.keys(F.cy(far, 5200, {}).into || {}).length, 'six months apart is NOT folded', F.cy(far, 5200, {}).into);
   const big = { cycles: [{ batches: [{ tByMonth: { '2026-01': 5000 } }, { tByMonth: { '2026-02': 1000 } }] }] };

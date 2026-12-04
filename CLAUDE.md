@@ -13367,8 +13367,10 @@ under `trMergeUnder` % (6) of its cycle, within `trMergeWithin` months (4) of a
 month that is not small itself, folds its TARGET into the nearest such month (a
 tie to the bigger): `into` says where, `tgtMonths` in `lpRotation` adds the
 seedlings and batches to that month and draws none on its own. B11 reads 73% and
-27%. Only the TRANSPLANT target moves; the actual and the sales target stay in
-their own month. Neither figure is on Settings.
+27%. **The SALES target folds the same way but only into a NEIGHBOURING month**
+(*"sales target 也合并 如果小于6%并且是相邻的两个月"*): `intoS`,
+`trMergeSalesWithin` 1, read by `colMonthsOf`; B11 reads 66% and 24%. The actual
+stays in its own month. None of these figures is on Settings.
 
 **The SALES target adds up to the collection % the same way** (*"jualan 的
 target 一个cycle 加起来也是要90%"*): `lpCycleTrPct` hands back `col`, the cycle
