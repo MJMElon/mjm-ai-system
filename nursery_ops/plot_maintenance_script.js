@@ -5455,9 +5455,10 @@ function _canonicalisePayrollNames() {
   return moved;
 }
 
-/* WHY THIS NAME HAS NO COLUMN. One of five answers, off the register itself:
+/* WHY THIS NAME HAS NO COLUMN. One of six answers, off the register itself:
 
      not on it at all         — a spelling the register does not carry
+     the JOBS TICK IS OFF     — Work Maintenance unticked on their own record
      filed under another      — the work was done here, the worker is filed there
      marked Inactive          — with their last day, if one was keyed
      another role             — a Field Conductor is not general nursery work
@@ -5471,11 +5472,26 @@ function _whyNoColumn(nursery, name) {
   const want = key(name);
   const hit = _registerRows.filter(r => key(r.full_name) === want);
   if (!hit.length) return t('pay.whyNotOnRegister');
+  const here = hit.find(r => _registerNurseryKey(r) === nursery);
+  /* THE JOBS TICK IS ASKED BEFORE THE CREW AND BEFORE THE ROLE, because it
+     beats both. `maint_general: false` is rule 1 of isGeneralWorker, and a
+     Team Board group dragged onto a job resolves its people through that
+     same rule — so "UNN 1 · Workers" does not carry somebody whose tick is
+     off, however correctly the group was dragged.
+
+     Both of the answers below it are WRONG for this case, in the two ways
+     this file is most careful about. Martini read "not in the worker list
+     for this job — Settings, Worker List for Each Job" over a card where
+     UNN 1 · Workers was already on P & D: a sentence sending somebody to a
+     setting that cannot move it. With the role test reached instead, a
+     General Worker reads "is a General Worker on the register, so has no
+     column on these sheets", which is the screen contradicting itself. */
+  if (here && here.active !== false && here.maint_general === false)
+    return t('pay.whyJobOff');
   /* A job with a worker list of its own: somebody on the register and not
      in one of the groups dragged onto this job has no column for THAT
      reason, and the setting is where it is put right. */
   if (jobCrewKeyed(nursery, _payrollView)) return t('pay.whyNotInCrew');
-  const here = hit.find(r => _registerNurseryKey(r) === nursery);
   if (!here) {
     const where = _registerNurseryKey(hit[0]) || '—';
     return t('pay.whyOtherNursery', { nursery: NURSERY_NAMES[where] || where });
@@ -5792,13 +5808,14 @@ const I18N = {
     'pay.notLinkedWhy':'The register could not be read: {why}',
     'pay.offRegister':'⚠ Ticked this month but has no column here now, so their capacity is not counted:',
     'pay.fieldNoColumn':'⚠ The field credited work to these names and they have no column here, so their share of the plot is not counted and the Nursery Payroll will not pay it:',
-    /* The five answers _whyNoColumn() can give. Said INSTEAD of "check the
+    /* The six answers _whyNoColumn() can give. Said INSTEAD of "check the
        spelling, or that they are a general worker" — that sentence sent
        somebody off to check two things the register already knows the answer
        to, and the commonest answer is neither: a Field Conductor doing a
        morning's spraying is not a general worker and never gets a column,
        which is a decision, not a mistake to go and find. */
     'pay.whyNotOnRegister':'no worker of this name on the register, so check the spelling there',
+    'pay.whyJobOff':'Work Maintenance is switched OFF for them on the Worker Namelist — open their record, Jobs, tick Work Maintenance',
     'pay.whyOtherNursery':'filed under {nursery} on the register, not this nursery',
     'pay.whyInactive':'marked Inactive on the register',
     'pay.whyLeftOn':'marked Inactive on the register, last day {date}',
@@ -6013,6 +6030,7 @@ const I18N = {
     'pay.offRegister':'⚠ Ditanda bulan ini tetapi tiada lajur di sini sekarang, jadi kapasiti mereka tidak dikira:',
     'pay.fieldNoColumn':'⚠ Lapangan mengkreditkan kerja kepada nama ini tetapi tiada lajur di sini, jadi bahagian mereka tidak dikira dan Sistem Payroll Nurseri tidak akan membayarnya:',
     'pay.whyNotOnRegister':'tiada pekerja dengan nama ini dalam daftar \u2014 semak ejaan di sana',
+    'pay.whyJobOff':'Work Maintenance DIMATIKAN untuk mereka pada Worker Namelist \u2014 buka rekod mereka, Jobs, tandakan Work Maintenance',
     'pay.whyOtherNursery':'difailkan di bawah {nursery} dalam daftar, bukan nurseri ini',
     'pay.whyInactive':'ditanda Tidak Aktif dalam daftar',
     'pay.whyLeftOn':'ditanda Tidak Aktif dalam daftar, hari terakhir {date}',

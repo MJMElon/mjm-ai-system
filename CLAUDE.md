@@ -3876,6 +3876,56 @@ office confirms, and `shared/RUN_ME_worker_name_was.sql` names its pairs.
 
 `tests/worker_is_the_register_row.cjs` holds all of it.
 
+### AND THE JOBS TICK WAS NOT ONE OF THE REASONS A NAME HAS NO COLUMN
+
+The office sent back a Worker Record banner reading *"The field credited work
+to these names and they have no column here, so their share of the plot is not
+counted and the Nursery Payroll will not pay it: **Martini**"*.
+
+**SHE IS ON THE REGISTER, ACTIVE, FILED UNDER UNN 1, ROLE GENERAL WORKER** —
+so none of the five answers `_whyNoColumn` could give was the true one. What
+has no column is her because **`maint_general` is false**: Jobs → Work
+Maintenance unticked on her own Worker Namelist record, which is **rule 1 of
+`isGeneralWorker`** and beats everything under it.
+
+**BOTH ANSWERS IT REACHED INSTEAD WERE WRONG, in the two ways this file is
+most careful about:**
+
+| | |
+|---|---|
+| a crew keyed on the job | *"not in the worker list for this job — Settings, Worker List for Each Job"* — over a card where **UNN 1 · Workers was already dragged onto P & D**. A sentence sending somebody to a setting that cannot move it, because `shared_job_crew.js` resolves a group's people through `isGeneralWorker` as well, so that group does not carry somebody whose tick is off. |
+| none keyed | *"is a General Worker on the register, so has no column on these sheets"* — **the screen contradicting itself**, since that is the one role which does get a column. |
+
+So `pay.whyJobOff` is a sixth answer, and **it is asked before the crew and
+before the role** — the ordering is the whole of the fix, and the test asserts
+it on the SOURCE as well as on the answers, because a later hand moving the
+crew test back above it puts the office exactly where they were.
+
+Three things in it, and two are rules this file already has:
+
+- **IT IS READ OFF THE ROW OF THIS NURSERY**, not any row of that name. A
+  worker filed under another nursery is not asked about the tick at all —
+  *filed under BNN* is what this sheet can act on, and it reads exactly as it
+  did before.
+- **IT DOES NOT TAKE THE INACTIVE ANSWER AWAY.** Somebody who has left with
+  their tick off reads *"marked Inactive, last day 31 Oct"*, because ticking a
+  box would not bring them back.
+- **A TICK THAT IS ON IS NEVER A REASON**, and the same rule read the other
+  way round: `maint_general: true` on a Field Conductor makes him a general
+  worker by rule 1, so the ROLE answer is not given for him either.
+
+**WHAT IT DOES NOT DO IS DECIDE THE TICK.** Whether Martini is on the
+maintenance sheets is the office's own answer on the Worker Namelist, and the
+banner's job is to say which screen to go to. Her two verified records (U13 on
+8 Nov, U3 on 3 Oct) start counting again the moment it is ticked.
+
+`tests/the_banner_names_the_jobs_tick.cjs` drives the SHIPPED `_whyNoColumn`
+beside the SHIPPED `isGeneralWorker` and both shipped dictionaries — the whole
+argument is that the tick is rule 1 of that function, so a restated copy of
+either would prove nothing about the ordering. **9 of its 20 checks fail on the
+previous build**, the two headline ones in the office's own terms.
+**Nothing to run in the database.**
+
 ## Two lists, two people: what to DO and what to CHECK
 
 The red list was called Amendment Needed and held one thing: a report tab HQ
