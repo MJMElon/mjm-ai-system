@@ -2346,7 +2346,13 @@ function renderTransplantingPayroll() {
           ? _tpEditWorkerCell(r, w, wi, agreed(r), (share) => { totals[w] += share; })
           : _tpWorkerCell(r, w, byName[w], agreed(r), skipped, (share) => { totals[w] += share; })
         ).join('')}
-        <td style="font-weight:700;${agreed(r) ? '' : 'opacity:.5;'}">${capFmt(rowCap)}</td>
+        <td class="tp-per" style="font-weight:700;${agreed(r) ? '' : 'opacity:.5;'}">${(() => {
+          /* CAPACITY PER WORKER: the row divided by the crew on an equal job;
+             a split job has a figure in each cell instead, so a dash. */
+          const d = editing ? _tpDraftRecord(r) : r;
+          const n = (Array.isArray(d.workers) ? d.workers.filter(x => x && x.name) : []).length;
+          return skipped || tpIsSplit(r) || !n ? '—' : capFmt(rowCap / n);
+        })()}</td>
         <td style="white-space:nowrap;">${editing ? _tpEditButtons() : _tpCheckCell(r, key) + _tpEditCell(r, key)}</td>
       </tr>`;
     });
@@ -2463,6 +2469,7 @@ function _tpTickBox(on, enabled, w) {
     + ` aria-label="${esc(w)}">`;
 }
 /* View mode: ticked or not, the figure under the tick. */
+function tpIsSplit(r) { const j = TP_JOB[r.work_type]; return !!(j && j.split); }
 function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
   /* NO TICK IN VIEW MODE (有号码就不需要tick): a figure IS the tick, and a
      blank cell is somebody not on the crew. The boxes come back on Edit. */
@@ -2474,7 +2481,10 @@ function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
   if (isAgreed) addTotal(share);
   return `<td class="tp-wcell ${isAgreed ? 'ticked' : ''}" style="text-align:center;font-weight:700;${
     isAgreed ? '' : 'opacity:.5;'}" title="${esc(w)}${
-    isAgreed ? '' : ' — not Checked, so not on the claim'}"><div class="tp-share">${capFmt(share)}</div></td>`;
+    isAgreed ? '' : ' — not Checked, so not on the claim'}">${
+    /* 平除的部分用tick 没有的就用号码: a job divided equally shows the tick
+       (the share is in Capacity per Worker), the split job its own figure. */
+    tpIsSplit(r) ? `<div class="tp-share">${capFmt(share)}</div>` : _tpTickBox(true, false, w)}</td>`;
 }
 /* The record as the draft would leave it -- what tpShare and tpRowCap are
    asked of while a row is open, so the figures move with the ticks. */
@@ -18208,10 +18218,13 @@ function cjSectionHtml(job, n, m) {
   const showRemark = !!cols.remark;
   const wk = jobWorkers(n, job.key);
   const lead = (job.rows === 'tp_nursery' ? 1 : 0) + (showDate ? 1 : 0) + (showPlot ? 1 : 0) + (showBatch ? 1 : 0);
-  const span = lead + 1 + wk.length + (showRemark ? 1 : 0) + 1;
+  /* 平除的话加这个: a job shared equally carries a Capacity per Worker column
+     after the workers, the row divided by the crew ticked. */
+  const perCol = job.split !== 'each';
+  const span = lead + 1 + wk.length + (perCol ? 1 : 0) + (showRemark ? 1 : 0) + 1;
   const head = `<tr><th class="wk-th cj-th" colspan="${span}">${esc(job.label)}${job.desc ? `<div class="cj-desc">${esc(job.desc)}</div>` : ''}</th></tr>
     <tr>${job.rows === 'tp_nursery' ? cjTh('Nursery', 190) : ''}${showDate ? cjTh(t('pay.date'), 92) : ''}${showPlot ? cjTh(t('pay.plot'), 84) : ''}${showBatch ? cjTh('Batch', 104) : ''}
-      ${cjTh(t('pay.qtyTransplant'), 104)}${wk.map(w => cjTh(esc(w), 108)).join('')}${showRemark ? cjTh('Remark', 160) : ''}${cjTh(t('pay.checked'), 132)}</tr>`;
+      ${cjTh(t('pay.qtyTransplant'), 104)}${wk.map(w => cjTh(esc(w), 108)).join('')}${perCol ? cjTh(t('pay.perWorker'), 112) : ''}${showRemark ? cjTh('Remark', 160) : ''}${cjTh(t('pay.checked'), 132)}</tr>`;
   if (!st || base === null) {
     return { head, body: `<tr><td colspan="${span}" class="cj-empty">${t('pay.loading')}</td></tr>`, foot: '', job, span };
   }
@@ -18258,6 +18271,7 @@ function cjSectionHtml(job, n, m) {
            row divided by the crew, which says nothing a tick does not. The
            foot still totals each worker. */
       }).join('')}
+      ${perCol ? `<td class="cj-per" style="font-weight:700;">${crew ? capFmt(qty / crew) : '—'}</td>` : ''}
       ${showRemark ? `<td><input class="cj-in" type="text" value="${esc((s && s.remark) || '')}"${lock ? ' disabled' : ''}
             onchange="setCustomJobField('${jk}','${rk}','remark',this.value)"></td>` : ''}
       <td style="white-space:nowrap;">${st.noTable ? '—' : checked
@@ -18269,7 +18283,7 @@ function cjSectionHtml(job, n, m) {
   });
   const foot = `<tr class="jumlah-tr"><td class="th-left" colspan="${lead || 1}">${esc(job.label)} — ${t('pay.totalCap')}</td>
       ${lead ? `<td>${qtyTotal ? qtyTotal.toLocaleString(USAGE_LOCALE) : '—'}</td>` : ''}
-      ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}${showRemark ? '<td></td>' : ''}<td></td></tr>`;
+      ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}${perCol ? '<td></td>' : ''}${showRemark ? '<td></td>' : ''}<td></td></tr>`;
   return { head, body, foot, job, span, noTable: st.noTable, err: st.err };
 }
 

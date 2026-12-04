@@ -6479,9 +6479,12 @@ an `update` that LANDS (`SHOT=/path.png` draws an open row).
 
 **The office also writes CHECKED** — see the section below.
 
-**In view mode there is no tick box** (*有号码就不需要tick*): a worker cell is
-the figure, or blank for somebody not on the crew; the boxes appear only
-on Edit. **A checked Seed Planting & Hyplug row reads the same way**
+**In view mode a job divided EQUALLY is the tick alone and the split job is
+the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
+Transplanting show a tick, Polybag Filling the number keyed, somebody not
+on the crew a blank cell; the share of an equal job is in **Capacity per
+Worker** (the row divided by the crew; a dash on the split job). An added
+job shared equally has the same column. Edit shows boxes and figures. **A checked Seed Planting & Hyplug row reads the same way**
 (*我要向transplanting的format*): the figures bold and centred
 (`.sp-cell-ro`), no greyed input boxes; a row that can still be keyed
 keeps its boxes.
@@ -12986,7 +12989,8 @@ as Pending.
   (`transplantingRows`), each plot once at its own figure; nothing reaches the
   FC Portal or a worker phone.
 - **Shared equally is the tick alone** (*平除的 不需要号码*): the cell carries no
-  figure; each worker share is in the foot total.
+  figure; the share is in a **Capacity per Worker** column after the workers
+  (*平除的话加这个*), and each worker total in the foot.
 - **Checked writes the figure read into `qty`**, so a linked row stops being a
   formula once agreed; Uncheck lets it go.
 - **Under a sheet it is drawn into `#cj-sections`** after the sheet's own
