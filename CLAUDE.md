@@ -13398,7 +13398,7 @@ card own and the three adding to 100. Transfers are `Cull3_Transfer` rows, filed
 under the -R plot they went TO and laid on the source batch off `From: [B1|` in
 the remark (`xferByMonth`); a transfer, and a sale dated after the batch was 3rd
 culled (the CAL-BNN catch-up DOs of Aug 2026), both count in the CULLED month.
-**The Actual SALES % is over what THIS ROUND put in**, not the max capacity (the office, over U1 230: 1,693 of 2,080 is 81%, it read 36% of a 4,648 capacity). **The balance %s are a share of what went in and add up to 100**, like the cell (a day of scaling them to the sales target was taken back: *"好"*). The Target hover is one line a batch with its quantity under each target.
+**The Actual SALES % is over what THIS ROUND put in**, not the max capacity (the office, over U1 230: 1,693 of 2,080 is 81%, it read 36% of a 4,648 capacity). **The balance %s and the cell are a share of the PART of its cycle the round is** (`colPart`: the sales targets of the months it went in over colPct): 100 for a cycle sold in one go, 59 and 41 for one sold in two parts (the office: *"一个要等于59和41（除9x10）"*). The Target hover is one line a batch with its quantity under each target.
 
 **Every transplant month is early or late, not only the first of a cycle** (the
 office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
