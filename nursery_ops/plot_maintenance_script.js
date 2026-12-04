@@ -3802,7 +3802,7 @@ function renderSeedPlantingPayroll() {
        job is a title row in the head, its column headings under it, the rows
        in the body and its own total in the foot. One table per job. */
     return `<thead>
-      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>${edit}${rm}</th></tr>
+      <tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><div class="sp-title-bar"><span class="sp-job-name">${esc(t(j.label))}</span><span class="sp-title-acts">${rm}${edit}</span></div></th></tr>
       <tr class="sp-head">
         ${payTh(t('pay.spPlantedDate'), 100)}
         ${payTh(t('pay.batch'), 96)}
