@@ -699,11 +699,20 @@ async function boot(browser) {
   const ah = await heads();
   check('Approved draws eleven columns and no Done Repair', ah.length + ' ' + ah.some((h) => /Repair/i.test(h)), '11 false');
   check('every Approved row spans those eleven', JSON.stringify((await overflow()).spans), '[11]');
-  await page.evaluate(() => {
+  /* THE TRACK CELL. It answers with the ABSENCE rather than passing over
+     it: this read used to filter an overflow list for `rc-track` and take an
+     empty list as a pass, which is also what a page drawing NO Track cell
+     gives — so it passed on exactly the page it was written for. One walk to
+     a line, and the thumbnails lining up, are driven in
+     `work_records_is_one_clean_page.cjs`, where the cell is drawn. */
+  const trk = await page.evaluate(() => {
     const td = document.querySelector('#recview-list .rec-table:not(.rej-table) tbody td.rc-track');
-    if (td) td.innerHTML = '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg><span class="trk-far">1.63 km</span></button>';
+    if (!td) return 'no Track cell is drawn at all';
+    td.innerHTML = '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg><span class="trk-far">1.63 km</span></button>';
+    const b = td.querySelector('.trk-btn').getBoundingClientRect(), c = td.getBoundingClientRect();
+    return (b.right > c.right + 0.5 || b.left < c.left - 0.5) ? 'it runs out of the cell' : 'fits';
   });
-  check('a Track Record of 1.63 km fits its cell', (await overflow()).bad.filter((b) => /rc-track/.test(b)).join(','), '');
+  check('a Track Record of 1.63 km fits its cell', trk, 'fits');
 
   /* ── 10. THE ACTIONS HEADING FILTERS CHECKED / UNCHECKED ─────────── */
   const pick = async (v) => { await page.click('#rec-chk-btn');

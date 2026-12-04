@@ -1745,7 +1745,14 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
    of the walk against the plot it was walked on is what tells somebody at a
    glance whether the ground was covered; the distance beside it is the
    detail. One click opens the real thing. */
-.trk-btn{display:inline-flex;align-items:center;gap:7px;}
+/* ONE WALK TO A LINE, AND THE PICTURES LINE UP — *"不要跟我玩tetris 我要一
+   行下来"*. `inline-flex` let two short ones share a line and set every
+   thumbnail at a different x, because the distance beside it is a different
+   width on every row. The rule four hundred lines up has said "they stack
+   rather than squeezing onto one line" since the day it was written; this is
+   what took it away, and `justify-content` plus a distance of one width is
+   what makes the column read straight rather than merely vertical. */
+.trk-btn{display:flex;align-items:center;justify-content:center;gap:7px;}
 .trk-mini{display:block;width:92px;height:52px;border-radius:7px;
           background:var(--green-light,#eaf7ef);border:1px solid var(--green-mid,#bfe3cd);
           overflow:hidden;}
@@ -2113,12 +2120,16 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
   padding:4px 8px;}
 
 /* The walk: one size of picture, a hairline frame, the distance beside it. */
-#recview-list .rec-table .trk-btn{display:inline-flex;width:auto;max-width:100%;margin:2px auto;padding:2px;gap:6px;
+#recview-list .rec-table .trk-btn{display:flex;width:100%;max-width:100%;margin:2px 0;padding:2px;gap:6px;
   background:transparent;border:none;border-radius:6px;}
 #recview-list .rec-table .trk-btn:hover{background:var(--wr-hover);}
 #recview-list .rec-table .trk-mini{width:64px;height:36px;border-radius:5px;border:1px solid var(--wr-line);
   background:#f2f5f3;flex:0 0 auto;}
-#recview-list .rec-table .trk-far{font-size:11px;font-weight:600;color:var(--wr-muted);}
+/* ONE WIDTH, so the thumbnails above and below sit in one column: the text
+   is what varies (3 m against 1.63 km), and left-aligning it inside a fixed
+   box is what stops it pushing its own picture sideways. */
+#recview-list .rec-table .trk-far{font-size:11px;font-weight:600;color:var(--wr-muted);
+  flex:0 0 46px;text-align:left;}
 
 /* Status pills, quieter. The Checked chip is NOT here any more: what this
    block used to say is the rule now (.rec-checked-badge), because four other

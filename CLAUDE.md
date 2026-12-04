@@ -12166,6 +12166,36 @@ Done Repair is off both tabs; `r.repaired` is still stored and read by
 nothing on this table. Track Record is 136px so a picture and `1.63 km`
 fit. Section 9 of `the_records_list_is_three_parts.cjs`.
 
+**AND SEVERAL WALKS ON ONE ROW GO STRAIGHT DOWN** — *"不要跟我玩tetris 我要
+一行下来"*, over a cell holding seven. A job worked by several people is
+several records and several walks, all in the one cell, and they were
+`inline-flex`: two short ones shared a line, and **every thumbnail sat at a
+different x**, because the distance beside it is a different width on every
+row. **The rule four hundred lines up has said *"they stack rather than
+squeezing onto one line"* since the day it was written** — `display:block;
+width:100%` — and the thumbnail that was added later overrode it to
+`inline-flex` twice over, so the comment went on asserting a rule the code
+had stopped obeying.
+
+Two things, and the second is the half that still reads ragged once they
+stack: the button is a **block-level flex** again (`display:flex;
+width:100%`), and the distance is **one width** (`flex:0 0 46px`,
+left-aligned) so the pictures above and below sit in one column. Left to
+size itself, the text pushes its own thumbnail sideways and *3 m* and
+*119 m* start in different places. 46px holds `1.63 km`, which is the
+longest this column can draw, and the whole button then measures 116 of the
+cell's 128.
+
+**What the test proves is the STAGGER**, and that is the check that fails on
+the previous rule. The two-to-a-line half cannot be reproduced at 136px,
+which is one button wide whatever the rule says — the office saw it because
+their Track column had grown — so the line count is asserted to stop
+`inline-flex` coming back rather than as a reproduction. Section 4 of
+`work_records_is_one_clean_page.cjs`, which is where the cell is drawn; the
+`1.63 km` check in `the_records_list_is_three_parts.cjs` **was passing over a
+page that drew no Track cell at all** (an empty overflow list reads the same
+as no cell) and says which it is now.
+
 The Actions heading carries a Checked filter, a funnel ICON and a small
 menu, never a dropdown (*"加这样的icon就可以了 不要drop down"*); the value is
 the hidden `rf-filter-check`, on the APPROVED tab only (All,

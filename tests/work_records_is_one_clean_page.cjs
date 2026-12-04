@@ -249,6 +249,42 @@ async function boot(browser) {
   check('the plot group is a light green band, compact', [look.grp[0], look.grp[2] <= 40], ['rgb(232, 243, 236)', true]);
   check('…and says the plot and its tasks', look.groupText, 'Plot B1 Task : 2/3');
 
+  /* ── SEVERAL WALKS ON ONE ROW GO STRAIGHT DOWN ─────────────────────
+     *"不要跟我玩tetris 我要一行下来"*, over a Track cell holding seven. They
+     were `inline-flex`, so two short ones shared a line AND every thumbnail
+     sat at a different x, the distance beside it being a different width on
+     every row — which is the half that still reads ragged once they stack.
+
+     The office's own figures, with the longest distance this column can hold
+     (1.63 km) put where the stagger was worst. It ANSWERS WITH THE ABSENCE
+     rather than passing over a page that drew no Track cell.
+
+     WHAT IS PROVED HERE IS THE STAGGER, and that is the check that fails on
+     the previous rule. The two-to-a-line half cannot be reproduced at this
+     column's 136px, which is one button wide whatever the rule says; the
+     office saw it because their Track column had grown. `display:flex` with
+     `width:100%` is what makes it impossible at ANY width, and the line
+     count is asserted so a later hand cannot put `inline-flex` back. */
+  const walks = await ev(() => {
+    const td = document.querySelector('#recsec-approved .rec-table tbody td.rc-track');
+    if (!td) return { err: 'no Track cell is drawn at all' };
+    td.innerHTML = ['3 m', '112 m', '15 m', '1.63 km', '11 m', '6 m', '53 m'].map(f =>
+      '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg>'
+      + '<span class="trk-far">' + f + '</span></button>').join('');
+    const bs = [...td.querySelectorAll('.trk-btn')];
+    const cell = td.getBoundingClientRect();
+    return { n: bs.length,
+             lines: new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size,
+             xs: new Set(bs.map(b => Math.round(b.querySelector('.trk-mini').getBoundingClientRect().left))).size,
+             /* Measured against the CELL: a button that fits by having its
+                distance clipped is not a fix. */
+             out: bs.filter(b => b.getBoundingClientRect().right > cell.right + 0.5
+                              || b.getBoundingClientRect().left < cell.left - 0.5).length };
+  });
+  check('seven walks are seven lines, never two to a line', walks.err || [walks.n, walks.lines], [7, 7]);
+  check('…and every thumbnail sits at the same x', walks.err || walks.xs, 1);
+  check('…and a 1.63 km walk still fits its cell', walks.err || walks.out, 0);
+
   } catch (e) { fail++; console.log('  FAIL '+'4. One table, no vertical lines, neutral chemical labels'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
   console.log('\n5. The actions are icons, and each one is the old button');
