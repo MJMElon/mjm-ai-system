@@ -18253,8 +18253,10 @@ function cjSectionHtml(job, n, m) {
         }
         const on = !!(s && s.workers && s.workers[w]);
         return `<td class="cj-cell"><input type="checkbox"${on ? ' checked' : ''}${lock ? ' disabled' : ''}
-            onchange="setCustomJobWorker('${jk}','${rk}','${esc(w).replace(/'/g, "\\'")}',this.checked?1:0)" aria-label="${esc(w)}">
-            <div class="cj-sub">${on && share ? capFmt(share) : ''}</div></td>`;
+            onchange="setCustomJobWorker('${jk}','${rk}','${esc(w).replace(/'/g, "\\'")}',this.checked?1:0)" aria-label="${esc(w)}"></td>`;
+        /* SHARED EQUALLY IS THE TICK ALONE (平除的 不需要号码): the figure is the
+           row divided by the crew, which says nothing a tick does not. The
+           foot still totals each worker. */
       }).join('')}
       ${showRemark ? `<td><input class="cj-in" type="text" value="${esc((s && s.remark) || '')}"${lock ? ' disabled' : ''}
             onchange="setCustomJobField('${jk}','${rk}','remark',this.value)"></td>` : ''}

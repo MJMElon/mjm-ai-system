@@ -12985,6 +12985,8 @@ as Pending.
 - **A Transplanting row is read off the office Transplanting sheet**
   (`transplantingRows`), each plot once at its own figure; nothing reaches the
   FC Portal or a worker phone.
+- **Shared equally is the tick alone** (*平除的 不需要号码*): the cell carries no
+  figure; each worker share is in the foot total.
 - **Checked writes the figure read into `qty`**, so a linked row stops being a
   formula once agreed; Uncheck lets it go.
 - **Under a sheet it is drawn into `#cj-sections`** after the sheet's own
