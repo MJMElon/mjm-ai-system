@@ -271,5 +271,14 @@ if (F.rot && F.cy) {
   const big = { cycles: [{ batches: [{ tByMonth: { '2026-01': 5000 } }, { tByMonth: { '2026-02': 1000 } }] }] };
   ok(!Object.keys(F.cy(big, 6000, {}).into || {}).length, 'a month of 6% or more is NOT folded', F.cy(big, 6000, {}).into);
 }
+// "actual transplant 92%以上都算满 都show 100%".
+if (F.rot) {
+  const one = (q, cap) => { const bs = [{ batch: '1', tByMonth: { '2026-03': q } }];
+    const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B9', batches: bs, cycles: [{ batches: bs }] }] }] };
+    return (F.rot(m, 'BNN', 2026, [], { B9: cap }, '2026-12', {})[0].months.find(x => x.ym === '2026-03') || {}).trPct; };
+  ok(one(9200, 10000) === 100, 'actual 92% reads 100%', one(9200, 10000));
+  ok(one(9600, 10000) === 100, 'actual 96% reads 100%', one(9600, 10000));
+  ok(one(9100, 10000) === 91, 'actual 91% stays 91%', one(9100, 10000));
+}
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);
