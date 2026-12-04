@@ -41,7 +41,7 @@ vm.runInContext(`
   ${matchName}
   ${helpers}
   ${checked}
-  var _registerRows = [{ full_name: 'Lalu Aenal Mashuri', role: 'Field Conductor' }, { full_name: 'Ahmad', role: 'General Worker' }];
+  var _registerRows = [{ full_name: 'Lalu Aenal Mashuri', role: 'Field Conductor' }, { full_name: 'Ahmad', role: 'General Worker' }, { full_name: 'Budi', role: 'General Worker' }];
   const isGeneralWorker = (r) => /general/i.test(r.role || '');
   ${notAWorker}
   ${apply}
@@ -158,6 +158,22 @@ ok(r6.records.some(r => r.id === 77), 'a Checked added row stays', r6.records.ma
   const idx = ctx.MJMMaintField.index(n5.map(f => Object.assign({}, f)), 'Nov 2026');
   const lp = ctx.MJMMaintField.labelPairs(rows, idx, new Set(), 'Nov 2026');
   ok(lp.length === 1 && lp[0].row.id === 713, 'the 14 Nov work goes on the row dated 14 Nov', lp.map(x => x.row.id));
+}
+/* A STAFF KEYER CREDITS NOBODY. Amri keyed P & D for the office on the FC
+   Portal with no crew named; he is on no register row, so his record is a
+   conductor's and must not be read as a worker's share going missing. A
+   former name (previous_names) of a non-worker row is the same answer, and
+   an unread register answers no so nothing is dropped over a failed read. */
+{
+  const ask = (rows, n) => vm.runInContext(`(() => { const saveRows = _registerRows; _registerRows = ${JSON.stringify(rows)};
+    try { return _notAWorker(${JSON.stringify(n)}); } finally { _registerRows = saveRows; } })()`, ctx);
+  const reg = [{ full_name: 'Ahmad', role: 'General Worker' }, { full_name: 'Amri 2', role: 'Assistant Field Conductor', previous_names: ['Amri'] }];
+  ok(ask(reg.slice(0, 1), 'Amri') === true, 'a keyer on no register row is not a worker (Amri on the FC Portal)');
+  ok(ask(reg, 'Amri') === true, 'a former name of an Assistant FC row is not a worker');
+  ok(ask(reg, 'Ahmad') === false, 'a general worker keying his own morning is still a worker');
+  ok(ask([], 'Amri') === false, 'an unread register answers no, so nothing is dropped');
+  const n = ctx.MJMMaintField;
+  ok(/rows\.length\) return false/.test(fs.readFileSync(path.join(ROOT, 'npayroll', 'npayroll_script.js'), 'utf8')), 'the claim asks the same rule');
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

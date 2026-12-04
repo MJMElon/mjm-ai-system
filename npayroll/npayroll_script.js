@@ -7337,8 +7337,14 @@ function maintFieldCredits(nursery, monthLbl, wk) {
      record that names no crew -- the Work Maintenance page asks the same. */
   const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
   const notAWorker = (n) => {
-    const hit = (workers || []).find(w => key(w.full_name || w.name) === key(n));
-    if (!hit) return false;
+    /* Same rule as _notAWorker in plot_maintenance_script.js: a keyer on no
+       register row (under any former name either) is a staff login, and an
+       unread register answers no. */
+    const rows = workers || [];
+    if (!rows.length) return false;
+    const hit = rows.find(w => key(w.full_name || w.name) === key(n)
+      || (Array.isArray(w.previous_names) && w.previous_names.some(p => key(p) === key(n))));
+    if (!hit) return true;
     try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
   };
   return MJMMaintField.creditsByRecord(mine, idx, resolve, monthLbl, notAWorker);

@@ -5525,10 +5525,22 @@ function _whyNoColumn(nursery, name) {
    Conductor, an Admin. Read for the keyer of a record that names no crew
    (see syncTicks). A name the register cannot place is NOT this, so a worker
    recording his own morning is still credited or still warned about. */
+/* A KEYER IS A WORKER ONLY IF THE REGISTER SAYS SO. A worker phone signs
+   its record with the worker own register name, so a keyer the register
+   cannot place under ANY name it has had (previous_names included) is a
+   staff login keying for the office (Amri on the FC Portal), and its
+   record that names no crew credits nobody and warns about nobody. An
+   unread register answers no, so nothing is dropped over a failed read.
+   The same rule is notAWorker in npayroll_script.js: change one, change
+   the other. */
 function _notAWorker(name) {
   const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
-  const hit = (_registerRows || []).find(r => key(r.full_name) === key(name));
-  if (!hit) return false;
+  const rows = _registerRows || [];
+  if (!rows.length) return false;
+  const k = key(name);
+  const hit = rows.find(r => key(r.full_name) === k
+    || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
+  if (!hit) return true;
   try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
 }
 

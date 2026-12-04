@@ -3804,6 +3804,18 @@ office confirms, and `shared/RUN_ME_worker_name_was.sql` names its pairs.
 
 `tests/worker_is_the_register_row.cjs` holds all of it.
 
+**A KEYER ON NO REGISTER ROW IS A STAFF LOGIN, and its crewless record
+credits nobody.** A record with no `worked_by` falls back to `reported_by`,
+which is right for a worker phone (it signs with the register name) and
+wrong for the FC Portal (it signs with the conductor). The page and the
+claim both ask `_notAWorker` / `notAWorker`: a keyer that is not a general
+worker, OR is on no register row under any name it has had, is not
+credited and not warned about. An unread register answers no. Amri (UNN 2
+conductor, six P & D records in Sep and Oct) was the case; the office
+confirmed those were not his work. `previous_names` on Amri 2 now carries
+Amri as well, which `RUN_ME_amri_was_amri_2.sql` had been written for and
+nobody had run.
+
 ## Two lists, two people: what to DO and what to CHECK
 
 The red list was called Amendment Needed and held one thing: a report tab HQ
