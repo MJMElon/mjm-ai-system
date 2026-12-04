@@ -2416,10 +2416,7 @@ function _tpCheckCell(r, key) {
        a green tick does not. */
     const when = _maintWhen(r.checked_at);
     const who  = _maintWho(r.checked_by);
-    return `<span class="rec-checked-badge"
-          title="Checked${who ? ' by ' + esc(who) : ''} on ${esc(when)} — this row is what the salary claim pays on">✓ ${esc(who || 'Checked')}</span>`
-      + `<button class="btn btn-sm" onclick="toggleTransplantChecked(${r.id})"
-           title="Put this row back to unchecked — it comes off the salary claim until somebody checks it again">Uncheck</button>`;
+    return _checkedChipHtml(r.checked_by, r.checked_at, `toggleTransplantChecked(${r.id})`);
   }
   return `<button class="btn btn-sm btn-check" onclick="toggleTransplantChecked(${r.id})"
       title="Mark as checked — ONLY a checked row reaches the salary claim">✓ Check</button>`;
@@ -2805,10 +2802,7 @@ function renderCullIncentivePayroll() {
          an empty green pill reads as a fault. */
       const when = _maintWhen(r.check.checked_at);
       const who = _maintWho(r.check.checked_by);
-      return `<span class="rec-checked-badge"
-            title="Checked${who ? ' by ' + esc(who) : ''} on ${esc(when)} — the payroll pays this plot">✓ ${esc(who || 'Checked')}</span>`
-        + `<button class="btn btn-sm" onclick="toggleCullChecked('${q(r.plot)}')"
-             title="Put this plot back to unchecked — it comes off the payroll until somebody checks it again">Uncheck</button>`;
+      return _checkedChipHtml(r.check.checked_by, r.check.checked_at, `toggleCullChecked('${q(r.plot)}')`);
     }
     return `<button class="btn btn-sm btn-check" onclick="toggleCullChecked('${q(r.plot)}')"
       title="Mark as checked — ONLY a checked plot is paid on the payroll">✓ Check</button>`;
@@ -12334,6 +12328,18 @@ function toggleChecked(id){
   renderRecords(); persistRecords();
 }
 
+/* ONE Checked chip for every page: a name, lifted under the pointer, and a
+   press undoes the check. The hover says who checked it and when. Used by
+   Work Records, Culling Monitoring and the Transplanting checks alike, so the
+   three cannot drift apart. */
+function _checkedChipHtml(by, at, onclick) {
+  const who = by ? _maintWho(by) : '';
+  const when = at ? _recDateTime(at) : '';
+  const tip = (who ? 'Checked by ' + who : 'Checked')
+    + (when ? ' on ' + when : '') + ' — click to undo';
+  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
+}
+
 /* The Checked badge's hover: who verified the row and when, to the minute.
    A row checked before the signer was stored says what is known and stops. */
 function _recDateTime(t) {
@@ -18249,8 +18255,7 @@ function cjSectionHtml(job, n, m) {
       ${showRemark ? `<td><input class="cj-in" type="text" value="${esc((s && s.remark) || '')}"${lock ? ' disabled' : ''}
             onchange="setCustomJobField('${jk}','${rk}','remark',this.value)"></td>` : ''}
       <td style="white-space:nowrap;">${st.noTable ? '—' : checked
-        ? `<span class="rec-checked-badge" title="Checked on ${esc(_maintWhen(s.checked_at))}">✓ ${esc(_maintWho(s.checked_by) || 'Checked')}</span>
-           <button class="btn btn-sm" onclick="toggleCustomJobCheck('${jk}','${rk}')">Uncheck</button>`
+        ? _checkedChipHtml(s.checked_by, s.checked_at, `toggleCustomJobCheck('${jk}','${rk}')`)
         : `<button class="btn btn-sm btn-check" onclick="toggleCustomJobCheck('${jk}','${rk}')"${shut ? ' disabled' : ''}>✓ Check</button>
            ${job.rows === 'manual' ? `<button class="btn btn-sm" title="Remove this row" onclick="removeCustomJobRow('${jk}','${rk}')"${shut ? ' disabled' : ''}>✕</button>` : ''}`}</td>
     </tr>`;
