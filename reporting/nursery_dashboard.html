@@ -261,7 +261,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=45"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=46"></script>
 </head>
 <body>
 
@@ -1386,7 +1386,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     SA.transplants = saTransplants(logs);
     SA.sales = [];
     dos.forEach(d => {
-      if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]')) return;
+      if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]') || lpIsTestDO(d)) return;
       const day = String(d.delivery_date || '').slice(0, 10);
       for (let i = 1; i <= 5; i++) { const q = Math.abs(Number(d['qty_' + i]) || 0); if (q && d['plot_' + i]) SA.sales.push({ plot: d['plot_' + i], batch: d['batch_' + i], day, qty: q }); }
     });
