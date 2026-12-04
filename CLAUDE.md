@@ -6479,6 +6479,13 @@ an `update` that LANDS (`SHOT=/path.png` draws an open row).
 
 **The office also writes CHECKED** — see the section below.
 
+**In view mode there is no tick box** (*有号码就不需要tick*): a worker cell is
+the figure, or blank for somebody not on the crew; the boxes appear only
+on Edit. **A checked Seed Planting & Hyplug row reads the same way**
+(*我要向transplanting的format*): the figures bold and centred
+(`.sp-cell-ro`), no greyed input boxes; a row that can still be keyed
+keeps its boxes.
+
 **The share is the CLAIM's rule, and a test holds the two together.** One
 worker's figure is the quantity keyed against their name where the job
 splits (polybag filling), and the plot's `source_qty` divided equally among
