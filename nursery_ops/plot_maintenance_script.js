@@ -2464,7 +2464,9 @@ function _tpTickBox(on, enabled, w) {
 }
 /* View mode: ticked or not, the figure under the tick. */
 function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
-  if (!on) return `<td class="tp-wcell" style="text-align:center;">${skipped ? '' : _tpTickBox(false, false, w)}</td>`;
+  /* NO TICK IN VIEW MODE (有号码就不需要tick): a figure IS the tick, and a
+     blank cell is somebody not on the crew. The boxes come back on Edit. */
+  if (!on) return `<td class="tp-wcell" style="text-align:center;"></td>`;
   const share = tpShare(r, on);
   /* Shown either way -- who did the work is what the sheet is for -- and
      totalled only where the office has agreed the row, so the foot of this
@@ -2472,8 +2474,7 @@ function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
   if (isAgreed) addTotal(share);
   return `<td class="tp-wcell ${isAgreed ? 'ticked' : ''}" style="text-align:center;font-weight:700;${
     isAgreed ? '' : 'opacity:.5;'}" title="${esc(w)}${
-    isAgreed ? '' : ' — not Checked, so not on the claim'}">${_tpTickBox(true, false, w)}`
-    + `<div class="tp-share">${capFmt(share)}</div></td>`;
+    isAgreed ? '' : ' — not Checked, so not on the claim'}"><div class="tp-share">${capFmt(share)}</div></td>`;
 }
 /* The record as the draft would leave it -- what tpShare and tpRowCap are
    asked of while a row is open, so the figures move with the ticks. */
@@ -3750,6 +3751,15 @@ function renderSeedPlantingPayroll() {
           <td>${r.qty.toLocaleString(USAGE_LOCALE)}</td>
           ${ownCols.map((w, wi) => {
             const v = cells[w];
+            /* A SHUT ROW READS LIKE TRANSPLANTING (太丑了 我要向transplanting
+               的format): the figure, bold and centred, and a blank where
+               nothing is keyed. A greyed input box is only for a row that
+               can still be keyed. */
+            if (locked && !shut) {
+              const n = Number(v);
+              return `<td class="sp-cell sp-cell-ro" id="sp-${j.job}-${ri}-${wi}" style="text-align:center;font-weight:700;">${
+                v != null && v !== '' && isFinite(n) ? n.toLocaleString(USAGE_LOCALE) : ''}</td>`;
+            }
             return `<td class="sp-cell"><input type="number" min="0" step="1" inputmode="numeric" class="sp-in"
               id="sp-${j.job}-${ri}-${wi}" value="${v != null && v !== '' ? esc(String(v)) : ''}"${shut || locked ? ' disabled' : ''}
               onchange="setSeedPlantingQty('${j.job}', ${ri}, ${wi}, this.value)" aria-label="${esc(w)}"></td>`;

@@ -228,10 +228,10 @@ const rowOf = (page, id) => ev(page, (id) => {
 
   console.log('— 1. every worker is a tick, with the figure under it');
   let a = await rowOf(page, 11);
-  check('the spray row has a tick per worker column', (a.ticks || []).length, 3);
-  check('ticked as the FC recorded, and locked until Edit',
-    (a.ticks || []).map(t => [t.on, t.dis]), [[true, true], [true, true], [false, true]]);
-  check('the share sits under each tick', a.shares, ['600', '600']);
+  /* 有号码就不需要tick: in view mode the figure IS the tick, so no box is
+     drawn at all; the boxes come back on Edit (section 2). */
+  check('view mode draws no tick box, the figure says it', (a.ticks || []).length, 0);
+  check('each crew member reads their share', a.shares, ['600', '600']);
   check('an unchecked row offers Edit beside Check', a.edit, true);
   const c = await rowOf(page, 13);
   check('a CHECKED row offers no Edit', c.edit, false);
