@@ -2238,10 +2238,23 @@ function _tpOffRegister(name) {
     || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
 }
 
+/* A name on a transplanting record, spelled the way the register spells the
+   person now: "Fauzan" is the old name of "Muhamad Fauzan", so his figures
+   go in HIS column rather than a second one. A name the register cannot
+   place comes back as it was. */
+function _tpRegName(name) {
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const k = key(name);
+  const rows = _registerRows || [];
+  const hit = rows.find(r => key(r.full_name) === k)
+    || rows.find(r => Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k));
+  return hit ? String(hit.full_name) : String(name);
+}
+
 function tpWorkerColumns(n, rows) {
   const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
-    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => String(w.name))))];
+    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
 }
@@ -2312,7 +2325,10 @@ function renderTransplantingPayroll() {
      columns are the register's names FIRST, in their own order, and then
      any name the records carry that the register does not know. */
   const { wk, extra } = tpWorkerColumns(n, rows);
-  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. A name off the
+  /* ONLY A NAME THE REGISTER CANNOT PLACE IS A FAULT HERE. The record is
+     the work done that month, so a register name off today's job list is an
+     ordinary column: Asriawan made Inactive in December still did
+     September, and Fauzan renamed Muhamad Fauzan is read under his new name. A name off the
      job list who IS on the register (Martini, Work Maintenance unticked on
      her own record) still has her column on this sheet and the claim pays
      her transplanting by name, so warning that she "has no column and will
@@ -2345,7 +2361,7 @@ function renderTransplantingPayroll() {
     rows.forEach(r => {
       const job  = TP_JOB[r.work_type];
       const crew = Array.isArray(r.workers) ? r.workers.filter(w => w && w.name) : [];
-      const byName = {}; crew.forEach(w => { byName[String(w.name)] = w; });
+      const byName = {}; crew.forEach(w => { byName[_tpRegName(w.name)] = w; });
       /* NOT DONE IS A THIRD STATE, not a held row and not an agreed one.
          Held means the office has still to agree a figure; here there is no
          figure to agree, so it is in NEITHER total -- adding it to the held
@@ -2519,7 +2535,7 @@ function _tpWorkerCell(r, w, on, isAgreed, skipped, addTotal) {
 function _tpDraftRecord(r) {
   if (!_tpEdit || _tpEdit.id !== r.id) return r;
   const old = {};
-  (Array.isArray(r.workers) ? r.workers : []).forEach(w => { if (w && w.name) old[String(w.name)] = w; });
+  (Array.isArray(r.workers) ? r.workers : []).forEach(w => { if (w && w.name) old[_tpRegName(w.name)] = w; });
   const workers = Object.keys(_tpEdit.crew).map(name =>
     Object.assign({}, old[name] || {}, { name, qty: _tpEdit.crew[name] }));
   return Object.assign({}, r, { workers });
@@ -2563,7 +2579,7 @@ function tpEditStart(id) {
   if (tpNotDone(r)) return;
   const crew = {};
   (Array.isArray(r.workers) ? r.workers : []).forEach(w => {
-    if (w && w.name) crew[String(w.name)] = w.qty == null ? null : Number(w.qty);
+    if (w && w.name) crew[_tpRegName(w.name)] = w.qty == null ? null : Number(w.qty);
   });
   _tpEdit = { id, crew };
   renderPayroll();
@@ -4606,7 +4622,7 @@ function downloadPayrollPDF(opts) {
           }
           const job = TP_JOB[r.work_type];
           const crew = Array.isArray(r.workers) ? r.workers.filter(w => w && w.name) : [];
-          const byName = {}; crew.forEach(w => { byName[String(w.name)] = w; });
+          const byName = {}; crew.forEach(w => { byName[_tpRegName(w.name)] = w; });
           const rowCap = tpRowCap(r);
           /* A JOB NOBODY DID IS IN NEITHER TOTAL, the same third state the
              screen draws. Its capacity is already nought, so without this

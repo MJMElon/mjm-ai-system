@@ -6670,6 +6670,11 @@ Maintenance unticked, read *"has no column here and the Nursery Payroll will
 not pay it"* on Transplanting, which was false twice: an off-list name still
 gets a column on this sheet, and `transplantFieldLines` pays a crew by name.
 The Jobs tick is about the Work Maintenance sheets, not this one.
+**And a register name is an ordinary column whatever its state today.** The
+record is the work done that month, so Asriawan made Inactive in December
+still has September, and a record naming an OLD name (`Fauzan`, now
+`Muhamad Fauzan` through `previous_names`) is read under the new one
+(`_tpRegName`), on the sheet and on the claim (`transplantFieldLines`).
 
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
