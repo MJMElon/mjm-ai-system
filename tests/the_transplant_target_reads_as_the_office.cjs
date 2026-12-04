@@ -73,9 +73,8 @@ if (F.grid) {
   ok(caps.B3 === 12000, 'a cycle after it that comes to less does not (11,000 stays 12,000)', caps.B3);
   ok(caps.B4 === 12000, 'a figure keyed with no day is overtaken by nothing', caps.B4);
 }
-// "同一个cycle里的transplant加起来要等于100": a cycle within trCycleWithin % of the
-// maximum capacity is shares of its own total, rounded to add to 100; further off
-// it is two areas in one plot and stays a share of the capacity.
+// "同一个cycle里的transplant加起来要等于100": a cycle is shares of its own total,
+// rounded to add to 100, whatever the maximum capacity (the office, over B2 225).
 {
   const cy = F.cy || (() => ({ pct: {}, own: {} }));
   ok(!!F.cy, 'lpCycleTrPct is shipped', !!F.cy);
@@ -86,9 +85,9 @@ if (F.grid) {
   const r = cy(p, 2352, { trCycleWithin: 5 });
   ok(r.pct['2026-01'] + r.pct['2026-06'] === 100 && r.own['2026-01'], 'a cycle near the capacity adds up to exactly 100', r.pct);
   ok(r.pct['2026-01'] === 74 && r.pct['2026-06'] === 26, 'each month is its share of the cycle own total (1,734 of 2,333 is 74%)', r.pct);
-  ok(r.pct['2027-01'] === 50 && !r.own['2027-01'], 'a cycle far off the capacity is two areas: a share of the capacity (50%)', r.pct['2027-01']);
+  ok(r.pct['2027-01'] === 100 && r.col['2027-01'] === 90, 'a cycle of one batch is 100% (sales 90%) however far off the capacity it is (the office, over B2 225)', [r.pct['2027-01'], r.col['2027-01']]);
   const r0 = cy(p, 2352, { trCycleWithin: 0 });
-  ok(r0.pct['2026-01'] === 73 && !r0.own['2026-01'], 'within 0 means off: shares of the capacity again', r0.pct);
+  ok(r0.pct['2026-01'] === 74 && r0.own['2026-01'], 'trCycleWithin no longer moves it: still the share of the cycle', r0.pct);
   // "这个1%等同于没有": B11, 8,972 + 3,168 + 135 = 12,275 against 12,000.
   const b11 = { cycles: [{ batches: [b({ '2026-07': 8972 }), b({ '2026-09': 3168 }), b({ '2026-10': 135 })] }] };
   const h = cy(b11, 12000, { trCycleWithin: 5, trHideUnder: 8 });
