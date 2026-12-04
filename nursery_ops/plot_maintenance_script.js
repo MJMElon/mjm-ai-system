@@ -12350,7 +12350,7 @@ function _recDateTime(t) {
 function _recCheckedTip(r) {
   const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
   const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
-  return (who ? 'Verified by ' + who : 'Verified')
+  return (who ? 'Checked by ' + who : 'Checked')
     + (when ? ' on ' + when : '') + ' — click to undo';
 }
 
