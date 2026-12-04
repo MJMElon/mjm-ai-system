@@ -2820,8 +2820,10 @@ function renderCullIncentivePayroll() {
   };
   const payTh = (txt, w) => `<th style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
   const head = `${payTh('No.', 40)}${payTh(t('pay.plot'), 84)}${payTh('Saringan started', 110)}
-    ${payTh('Transplanting ended', 110)}${payTh(`Duration (days)`, 90)}${payTh('Who gets it', 230)}`;
-  const span = 6 + 2;
+    ${payTh('Transplanting ended', 110)}${payTh(`Duration (days)`, 90)}${who.map(nm => payTh(esc(nm), 120)).join('')}`;
+  /* One column per person who earns it, the name over the column and a tick
+     under it on every plot that pays them. */
+  const span = 5 + who.length + 2;
 
   let h = `<thead>
     <tr><th class="wk-th" colspan="${span}">${t('tab.cullIncentive')} — Saringan to Transplanting within ${T} days</th></tr>
@@ -2837,7 +2839,7 @@ function renderCullIncentivePayroll() {
       <td>${_cullPd(r.start)}</td>
       <td>${_cullPd(r.end)}</td>
       <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-      <td style="text-align:left;">${who.map(esc).join(', ')}</td>
+      ${who.map(() => `<td class="cull-tick" style="color:#15803d;font-weight:800;">✓</td>`).join('')}
       <td style="white-space:nowrap;">${handBtn(r)}</td>
       <td style="white-space:nowrap;">${checkCell(r)}</td>
     </tr>`;
@@ -2845,7 +2847,7 @@ function renderCullIncentivePayroll() {
   const held = qualify.filter(r => !r.check).length;
   h += `</tbody><tfoot><tr class="jumlah-tr">
       <td class="th-left" colspan="5">${qualify.length - held} of ${qualify.length} plot${qualify.length === 1 ? '' : 's'} checked — sent to the payroll</td>
-      <td colspan="3" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
+      <td colspan="${who.length + 2}" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
     </tr></tfoot>`;
   if (other.length) {
     h += `<tbody><tr><th class="wk-th" colspan="${span}" style="background:#f3f4f6;color:#6b7280;">Transplanted this month and NOT earning it</th></tr>`;
@@ -2861,7 +2863,7 @@ function renderCullIncentivePayroll() {
         <td>${_cullPd(r.start)}</td>
         <td>${_cullPd(r.end)}</td>
         <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-        <td style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
+        <td colspan="${Math.max(1, who.length)}" style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
         <td style="white-space:nowrap;">${handBtn(r)}</td>
         <td></td>
       </tr>`;
