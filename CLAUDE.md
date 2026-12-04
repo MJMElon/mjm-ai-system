@@ -13398,7 +13398,7 @@ card own and the three adding to 100. Transfers are `Cull3_Transfer` rows, filed
 under the -R plot they went TO and laid on the source batch off `From: [B1|` in
 the remark (`xferByMonth`); a transfer, and a sale dated after the batch was 3rd
 culled (the CAL-BNN catch-up DOs of Aug 2026), both count in the CULLED month.
-The Target hover is one line a batch with its quantity under each target.
+**The three balance %s add up to the SALES TARGET those batches carry**, not to 100 (the office: *"full 90% 是50%的话 底下的remark cull+sales+transfer也要等于53"*): `colShare` is the cycle split of colPct over the months the round went in, and each figure is its share of what went in times it. The Target hover is one line a batch with its quantity under each target.
 
 **Every transplant month is early or late, not only the first of a cycle** (the
 office: Aug 75% should read *"2months earlier"*). In `lpRotation` each cycle keeps
