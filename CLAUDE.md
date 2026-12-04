@@ -9993,6 +9993,63 @@ raw address. `_maintWho` / `_maintWhen` are its two display helpers here.
   Seed Planting Check button, which had been printing the email since it was
   written. Change one, change the others.
 
+**Everything above is the history of this cell, not its current shape** — the
+name came back OFF a month later, and the section below is why. What is still
+exactly true of it is the resolver, the fail-open, that the stored row never
+moves, that the chip must not wrap, and that one rule serves every sheet.
+
+#### AND THE NAME CAME OFF THE ROW: 我要和work record一样
+
+The office sent a crop of the **Work Records** chip — a small mint `✓ CHECKED`
+— beside the Transplanting and Pre Nursery columns, and ended it in two
+messages: *"我要和work record一样"*, then *"我讲多少次了"*.
+
+**THEY ARE RIGHT, AND THE REASON THE NAME STOPPED BEING RIGHT IS A FACT ABOUT
+WHO PRESSES IT: one person checks.** Every row of Nov 2026 on both sheets
+reads `checked_by = Esther Wong Sze Qi` — the figure was read off the database
+before anything was changed, because a badge showing the wrong person would
+have been a real fault and not a look. So the name was the same down a whole
+column, answering nothing per row, while being the loudest thing on the sheet:
+13px, weight 900, uppercase, about 215px of pill, which is the right size for
+the word CHECKED and the wrong one for *Esther Wong Sze Qi*. **The one question
+that column is read for is WHICH ROWS ARE CHECKED**, and a green chip answers
+it — the same sentence as *"default的全部不要"*, where eighteen identical chips
+made an untouched table look full.
+
+**THE NAME IS NOT LOST, and that is what makes this safe.** It is in the hover,
+and the claim form still SIGNS with it (`pdfCheckedNote`), which is where
+somebody adding up and signing needs it — *the paper says it twice* is still
+the rule, it is only the screen that stopped saying it fifty times.
+
+**AND IT WAS FIVE LOOKS, NOT ONE.** `_checkedChipHtml` was shared by
+Transplanting, Culling Monitoring and the added jobs; **Work Records restated
+it** (the word, in its own markup, with a `_recCheckedTip` of its own) and
+**Seed Planting had a button of its own** carrying the name AND the date, which
+is the longest of them and the sheet the office cropped. The CSS said the same
+thing twice over, the Work Records table overriding the base pill down to the
+quiet chip in two places, one of which was already dead. All five go through
+`_checkedChipHtml` now and the quiet chip is the BASE rule rather than an
+override, so there is nothing left to drift.
+
+Three smaller things:
+
+- **`extra` is a sentence appended to the HOVER**, for a sheet whose Checked
+  means something of its own — Seed Planting's *this row is on the Seed
+  Planting payroll*. That sentence was on the button that went, and a removal
+  that loses it is a removal that costs something.
+- **The DATE left the face with the name.** It was only ever on the Seed
+  Planting one; the hover has carried it on all the others since the chip was
+  written.
+- **`_recCheckedTip` is GONE**, not left standing — it was the restatement.
+  `.sp-checked` and both `#recview-list` badge overrides went with it.
+
+**Nothing to run in the database.** The stored `checked_by` is untouched, and
+the test reads it out of the database beside the chip for exactly that reason.
+`tests/culling_incentive.cjs` and `tests/the_transplant_claim_asks_the_office
+.cjs` drive the real chip; the second one had been **dying** at that cell —
+it lifted `_tpCheckCell` and never lifted `_checkedChipHtml`, so seven checks
+under it had gone unasked, the house trap again.
+
 ### Checked and Verified are TWO signatures, and the claim carried one
 
 `pdfVerifiedNote` has said *"Verified by X on <when>"* at the foot of every

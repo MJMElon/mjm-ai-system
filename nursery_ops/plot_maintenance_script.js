@@ -2417,11 +2417,7 @@ function _tpCheckCell(r, key) {
       title="The Checked columns are not on this database yet — run shared/RUN_ME_transplant_checked.sql">—</span>`;
   }
   if (r.checked_at) {
-    /* The badge names the person, the same as Culling Monitoring's — see
-       the comment there. One word on every row of every month said nothing
-       a green tick does not. */
-    const when = _maintWhen(r.checked_at);
-    const who  = _maintWho(r.checked_by);
+    /* The shared chip — see `_checkedChipHtml`. */
     return _checkedChipHtml(r.checked_by, r.checked_at, `toggleTransplantChecked(${r.id})`);
   }
   return `<button class="btn btn-sm btn-check" onclick="toggleTransplantChecked(${r.id})"
@@ -2801,18 +2797,8 @@ function renderCullIncentivePayroll() {
     if (!st.checksReady) return `<span style="color:var(--text-faint);font-size:11px;"
       title="The Checked table is not on this database yet — run shared/RUN_ME_cull_incentive_checked.sql">—</span>`;
     if (r.check) {
-      /* THE BADGE NAMES THE PERSON, not the word CHECKED — *"在这里 checked
-         改成check的人的名字"*. The word was the same on every row of every
-         month and said nothing a green tick does not; who went through this
-         plot and agreed it is the one thing the cell can carry that nobody
-         can get anywhere else on the screen, and it is what the printed
-         claim now signs with.
-
-         A row checked before the name could be resolved, or by a login with
-         no profile, falls back to "Checked" rather than to a blank badge —
-         an empty green pill reads as a fault. */
-      const when = _maintWhen(r.check.checked_at);
-      const who = _maintWho(r.check.checked_by);
+      /* The shared chip — see `_checkedChipHtml`, which is also where the
+         history of this cell carrying the NAME for a month lives. */
       return _checkedChipHtml(r.check.checked_by, r.check.checked_at, `toggleCullChecked('${q(r.plot)}')`);
     }
     return `<button class="btn btn-sm btn-check" onclick="toggleCullChecked('${q(r.plot)}')"
@@ -3833,14 +3819,13 @@ function renderSeedPlantingPayroll() {
 function _spCheckCell(job, ri, s, keyed, noTable) {
   if (noTable) return '<span style="color:var(--text-faint);">—</span>';
   if (s && s.checked_at) {
-    /* The NAME, not the stored email — this button has shown
-       `checked_by` raw since it was written, which is an address on a
-       screen the office shares. `_maintWho` fails open, so a profile
-       table that cannot be read hands the address back rather than
-       leaving the button blank. */
-    const when = _maintWhen(s.checked_at);
-    return `<button type="button" class="btn btn-sm sp-checked" onclick="toggleSeedPlantingCheck('${job}', ${ri})"
-      title="${esc(t('pay.spUncheckTip'))}">✓ ${esc(_maintWho(s.checked_by) || 'Checked')} · ${esc(when)}</button>`;
+    /* THE SHARED CHIP, like every other Checked cell. This one was a button
+       of its own carrying the name AND the date, which is the longest of the
+       four looks that had drifted apart — and the sheet the office cropped.
+       What Checked MEANS here is its own thing, so that sentence rides in
+       the hover rather than being lost with the button. */
+    return _checkedChipHtml(s.checked_by, s.checked_at,
+      `toggleSeedPlantingCheck('${job}', ${ri})`, t('pay.spUncheckTip'));
   }
   if (!keyed) return '<span style="color:var(--text-faint);">—</span>';
   return `<button type="button" class="btn btn-sm btn-primary" onclick="toggleSeedPlantingCheck('${job}', ${ri})">${esc(t('pay.spCheck'))}</button>`;
@@ -11093,7 +11078,10 @@ function renderRecords() {
             /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
                not a lock, it is a trap. The lock itself stays: a checked row
                offers Uncheck and nothing else -- see _recLocked. */
-            ? `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="toggleChecked(${r.id})" title="${esc(_recCheckedTip(r))}">✓ ${t('rec.checkedChip')}</button>`
+            /* THE CHIP IS THE SHARED ONE. This row restated it, and the
+               other four sheets then drifted away from it — which is what
+               the office was looking at. */
+            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
@@ -12432,16 +12420,38 @@ function toggleChecked(id){
   renderRecords(); persistRecords();
 }
 
-/* ONE Checked chip for every page: a name, lifted under the pointer, and a
-   press undoes the check. The hover says who checked it and when. Used by
-   Work Records, Culling Monitoring and the Transplanting checks alike, so the
-   three cannot drift apart. */
-function _checkedChipHtml(by, at, onclick) {
+/* ONE Checked chip for every page, and it is the WORD with the name in its
+   hover — *"我要和work record一样"*, over a crop of exactly this chip, and
+   *"我讲多少次了"*.
+
+   IT CARRIED THE NAME FOR A MONTH AND THE OFFICE TOOK IT OFF. They asked
+   for the name in the first place (*"在这里 checked改成check的人的名字"*),
+   and the reason that stopped being right is a fact about who presses it:
+   ONE person checks. Every row of Nov 2026, on both sheets, reads
+   `checked_by = Esther Wong Sze Qi` — so a name repeated down a whole
+   column answers nothing per row, while being the loudest thing on the
+   sheet. The one question the column is read for is WHICH ROWS ARE
+   CHECKED, and a green chip answers it.
+
+   THE NAME IS NOT LOST, and that is what makes this safe: it is in the
+   hover, and the claim form still SIGNS with it (`pdfCheckedNote`), which
+   is where somebody adding up and signing needs it.
+
+   Work Records had been drawing exactly this chip all along and the other
+   four had drifted into three other looks — the name at 13px/900/uppercase
+   on Transplanting and Culling Monitoring, and a button carrying the name
+   AND the date on Seed Planting. All five go through here now, so there is
+   nothing left to drift.
+
+   `extra` is a sentence appended to the hover for a sheet whose Checked
+   means something of its own (Seed Planting: the row is on that payroll). */
+function _checkedChipHtml(by, at, onclick, extra) {
   const who = by ? _maintWho(by) : '';
   const when = at ? _recDateTime(at) : '';
   const tip = (who ? 'Checked by ' + who : 'Checked')
-    + (when ? ' on ' + when : '') + ' — click to undo';
-  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
+    + (when ? ' on ' + when : '') + ' — click to undo'
+    + (extra ? ' — ' + extra : '');
+  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(t('rec.checkedChip'))}</button>`;
 }
 
 /* The Checked badge's hover: who verified the row and when, to the minute.
@@ -12451,13 +12461,6 @@ function _recDateTime(t) {
   if (isNaN(d)) return '';
   return d.toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-function _recCheckedTip(r) {
-  const who = r.checkedBy ? _maintWho(r.checkedBy) : '';
-  const when = r.checkedAt ? _recDateTime(r.checkedAt) : '';
-  return (who ? 'Checked by ' + who : 'Checked')
-    + (when ? ' on ' + when : '') + ' — click to undo';
-}
-
 /* PlotMovement.freezeFor, through a name this file can stub in a test. */
 function MJMMovementFreeze(r) {
   try { return PlotMovement.freezeFor(r) || {}; }

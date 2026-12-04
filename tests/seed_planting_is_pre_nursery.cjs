@@ -304,7 +304,12 @@ const sheetOf = (page) => page.evaluate(() => {
   });
   check('Check writes the tick on the batch with its figures', [chk.batch, chk.at, chk.by, chk.workers],
     ['278', true, 'Elon Ting', { Siti: 2000, Rina: 1000 }]);
-  check('…and the checked row is shut and says who', [chk.boxes, /^✓ Elon Ting/.test(chk.cell)], [true, true]);
+  /* THE CHIP IS THE WORD AND THE NAME IS IN ITS HOVER — *"我要和work record
+     一样"*. This cell was a button of its own carrying the name AND the date,
+     which was the longest of the four looks that had drifted apart. What was
+     stored is untouched: the check above reads `checked_by` off the write. */
+  check('…and the checked row is shut and wears the shared chip',
+    [chk.boxes, /^✓ Checked$/.test(chk.cell)], [true, true]);
   try { await page.evaluate(() => setSeedPlantingQty('seed', 0, 0, '5')); } catch (e) {}
   await page.waitForTimeout(800);
   check('a figure on a checked batch is refused, not saved', [/Batch 278 is Checked/.test(dialogs.pop() || ''),
