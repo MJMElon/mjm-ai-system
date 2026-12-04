@@ -255,6 +255,8 @@
         table.lp-rec tr.sumrow td { background:#f8eef9; }
         table.lp-rec tr.tot td { font-weight:900; color:#3d2610; border-top:2px solid #d1b7d4; background:#efdff1; }
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
+        .lp-tdays div{line-height:1.5}
+        .lp-tdays .lp-tsum{border-top:1px solid #e5d9e8;margin-top:2px;padding-top:2px;font-weight:600}
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -822,14 +824,22 @@
             rows.push({
                 head: `<tr data-b="${lpBatchKey(b.batch)}"><td class="l batch">${b.batch}</td>`
                     // Transplanting: the day and how many went in (the office: only these two)
-                    + `<td class="l s1">${b.tDate || '–'}</td><td>${nf(b.tAdj) || '0'}</td>`,
+                    // A batch that went in on more than one day shows each delivery
+                    // on its own line (the office: B1 237, 475 in Sep and 707 in Dec,
+                    // which the Pusingan target already reads month by month).
+                    + ((b.tDays || []).filter(t => t.day).length > 1
+                        ? `<td class="l s1 lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${t.day}</div>`).join('')}</td>`
+                          + `<td class="lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}<div class="lp-tsum">${nf(b.tAdj) || '0'}</div></td>`
+                        : `<td class="l s1">${b.tDate || '–'}</td><td>${nf(b.tAdj) || '0'}</td>`),
                 // 2nd culling: alive, dead, culling rate. Nothing keyed yet is one blank
                 // cell carrying when it is due: the 4th month after transplant.
-                c2: b.c2Has ? `<td class="l s1">${b.c2Date || '–'}</td><td>${nf(alive) || '0'}</td><td class="cull">${nf(b.c2Qty) || '0'}</td><td class="cull">${lpPct(c2, b.tAdj)}</td>` : null,
+                c2D: b.c2Has ? (b.c2Date || '–') : null,
+                c2: b.c2Has ? `<td>${nf(alive) || '0'}</td><td class="cull">${nf(b.c2Qty) || '0'}</td><td class="cull">${lpPct(c2, b.tAdj)}</td>` : null,
                 c2Est: b.c2Has ? null : lpEst(b.tDate, LP_EST_C2),
                 // 3rd culling: pending culling, drone count, variance, culling rate; nothing
                 // keyed yet is due the 9th month after transplant.
-                c3: c3On(b) ? `<td class="l s1">${b.c3Date || '–'}</td><td class="cull">${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
+                c3D: c3On(b) ? (b.c3Date || '–') : null,
+                c3: c3On(b) ? `<td class="cull">${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
                       + lpVarCell(m3 - c3, 'Batch ' + b.batch + '\n' + (b.c3Note || 'No reason written on the batch report')) + `<td class="cull">${lpPct(c3, b.tAdj)}</td>` : null,
                 c3Est: c3On(b) ? null : lpEst(b.tDate, LP_EST_C3),
             });
@@ -840,9 +850,12 @@
         let body = '';
         rows.forEach((r, i) => {
             body += r.head;
-            if (r.c2 != null) body += r.c2;
+            /* Batches next to each other culled on the same day share ONE date cell
+               (the office: "2nd 3rd cull 可以merge起来"). */
+            const dcell = k => (i > 0 && rows[i - 1][k] != null && rows[i - 1][k] === r[k]) ? '' : (n => `<td class="l s1"${n > 1 ? ` rowspan="${n}"` : ''}>${r[k]}</td>`)(span(k, i));
+            if (r.c2 != null) body += dcell('c2D') + r.c2;
             else if (!(i > 0 && rows[i - 1].c2Est === r.c2Est)) { const n = span('c2Est', i); body += `<td class="l s1 est" colspan="4"${n > 1 ? ` rowspan="${n}"` : ''}>${r.c2Est}</td>`; }
-            if (r.c3 != null) body += r.c3;
+            if (r.c3 != null) body += dcell('c3D') + r.c3;
             else if (!(i > 0 && rows[i - 1].c3Est === r.c3Est)) { const n = span('c3Est', i); body += `<td class="l s1 est" colspan="5"${n > 1 ? ` rowspan="${n}"` : ''}>${r.c3Est}</td>`; }
             body += '</tr>';
         });
