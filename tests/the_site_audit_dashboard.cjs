@@ -216,7 +216,7 @@ const server = http.createServer((req, res) => {
     ok(A[8].s === '23%', 'B1 September reads batch 213 round, read by batch: 23%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
-    ok(A[5].t === '9%', 'B1 June transplanted 599: 9% of its cycle', A[5]);
+    ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);
     ok(T[9].t === '27%', 'B1 October transplant target: 1,740 is 27% of its cycle', T[9]);
   }
   /* The same grid as Life of Plot draws: the shared builder and drawing,
