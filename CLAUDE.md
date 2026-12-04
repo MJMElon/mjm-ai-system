@@ -13016,7 +13016,9 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
 Weeding and Interrow of the nursery and month on screen in ONE file, a
 section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
-sheet.
+sheet. It opens the PRINTER WINDOW (`print: true`: `autoPrint` and a hidden
+iframe, the Seed Audit route), where the office picks Save as PDF or a
+printer; it downloads only if that fails.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.

@@ -4322,7 +4322,7 @@ function _fmtRate(r) {
    nursery and month on screen, one file, a section per job. The office:
    "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
 function printMaintAll() {
-  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()] });
+  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()], print: true });
 }
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
@@ -5022,7 +5022,25 @@ function downloadPayrollPDF(opts) {
       });
     });
     if (!doc) { alert(t('pay.noWorkers')); return; }
-    doc.save(`Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`);
+    const fname = `Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`;
+    if (opts.print) {
+      /* THE PRINTER WINDOW, where the office picks Save as PDF or a printer
+         (按了print要popout printer setting). autoPrint plus a hidden iframe,
+         the Seed Audit sheet route: a popup blocker eating a print is a
+         button that does nothing. */
+      try {
+        doc.autoPrint();
+        const url = URL.createObjectURL(doc.output('blob'));
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        f.title = fname;
+        document.body.appendChild(f);
+        f.onload = () => { setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000); };
+        f.src = url;
+        return;
+      } catch (e) { console.warn('[maint] print failed, saving instead:', e); }
+    }
+    doc.save(fname);
     return;
   }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
