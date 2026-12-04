@@ -3828,6 +3828,54 @@ here it passed again by luck when the class was taken back out.
 **Nothing to run in the database.** `batchFrozen` is an ordinary field of the
 record and a row that has never carried one behaves exactly as it did.
 
+##### AND THEN NO LINE AT ALL, UNDER ANY FIGURE: 我说三次了
+
+*"为什么号码底下还有dotted line？？？？？？？？？？？我说三次了"*, with a crop of
+one row — `U1 | 250, 252 | 4,636` — and a line under the figure.
+
+**THEY HAD SAID IT, AND BOTH CELLS HAD GROWN ONE AGAIN.** The office's
+earlier sentence settled this once for the batch cell (*"打的batch不等于如果
+不打自动link的batch 那就不要虚线"*, two sub-sections up) and the shipped page
+still carried **two** lines under a figure: a dotted amber one under a keyed
+batch the report does not have (`.batch-differs`), and a solid one under a
+quantity held by Checked (`.qty-frozen`). Each had an argument of its own in
+the stylesheet — *it says there is something to hover*, *the dots say this
+is still moving and this one has stopped* — and they are the same argument
+this screen has already lost: **a line under a number, in the one column
+people read down for the number, is the loudest thing in the cell, and it
+is saying something nobody reads it as.**
+
+So **no figure on this table draws a line**, and nothing else moved:
+
+- **THE CLASSES STAY.** The COLOUR hangs off them and so does the hover, so
+  a held quantity is still dark and still says *Held at 4,636 when this row
+  was checked*, and a disagreeing batch is still amber and still says *check
+  it*. A removal that took the class would have taken the sentence with it.
+- **A CHECKED ROW ALREADY SAYS IT THREE OTHER WAYS** — the row is tinted,
+  the Checked chip is on it, and the figure is a different colour. That is
+  the page's own argument for dropping the padlock off this very cell, one
+  branch along, applied to the line it left behind.
+- **`.qty-linked` WENT ALTOGETHER.** Nothing has applied it since the marks
+  were swapped, so it was a dotted line sitting in the stylesheet waiting
+  for a caller — which is how this comes back.
+- **THE DASH KEEPS ITS DOTS** (`.batch-gone`), and it is the one exception:
+  it is not a number, and without them a deliberate empty cannot be told
+  from a blank one.
+
+**WHAT IT COSTS, named rather than buried: a held figure and a live one now
+differ by COLOUR alone on a settled row.** That is thinner than it was, and
+it is what the office asked for with the cost of the alternative — a fourth
+message — in front of them.
+
+`tests/a_cell_with_no_mark_is_the_one_to_check.cjs` is 22 checks and **7
+fail on the build the office is on**, and its section 3 is written as
+ABSENCES throughout: four named states, then **a sweep of every cell of
+every row**, because the four named ones are what a later hand works around
+and the sweep is what stops a fifth message. Its section 2 had been asserting
+`qty-linked` on a linked batch — a design two sessions had already taken off
+the page — so those checks had been red on `main` and were saying nothing;
+they ask the current rule now.
+
 ## A worker is the register ROW, not the name on it
 
 The Worker Record keys its ticks by NAME, because a column header is a name:
@@ -10048,10 +10096,11 @@ override, so there is nothing left to drift.
 
 Three smaller things:
 
-- **`extra` is a sentence appended to the HOVER**, for a sheet whose Checked
+- **`extra` WAS a sentence appended to the HOVER**, for a sheet whose Checked
   means something of its own — Seed Planting's *this row is on the Seed
-  Planting payroll*. That sentence was on the button that went, and a removal
-  that loses it is a removal that costs something.
+  Planting payroll. Press to uncheck and correct it.* It was kept on the
+  argument that a removal which loses a sentence costs something; see the
+  sub-section below, which is the office reading the two hovers side by side.
 - **The DATE left the face with the name.** It was only ever on the Seed
   Planting one; the hover has carried it on all the others since the chip was
   written.
@@ -10064,6 +10113,30 @@ the test reads it out of the database beside the chip for exactly that reason.
 .cjs` drive the real chip; the second one had been **dying** at that cell —
 it lifted `_tpCheckCell` and never lifted `_checkedChipHtml`, so seven checks
 under it had gone unasked, the house trap again.
+
+##### AND THE HOVER SAYS THE SAME THING ON ALL FIVE: 图二是什么废话
+
+The office put the two hovers side by side — an ordinary one reading *Checked
+by Esther Wong Sze Qi · 04/12/2026 15:36*, and Seed Planting's, which carried
+a third line under it — and answered in one message: *"图一是我要的，图二是什
+么废话"*.
+
+**THE SENTENCE WAS TRUE AND IT WAS STILL THE WRONG THING TO SAY.** A hover is
+there to carry the one thing the chip cannot show, which is the PERSON and the
+DAY; *this row is on the Seed Planting payroll, press to uncheck and correct
+it* is what the green chip everybody presses already does, explained in the
+one place somebody has to hover to read it. The face of the chip was made the
+same on all five sheets a day earlier and the hovers had not been — so the
+same cell still said two different lengths of thing depending which sheet it
+was on, which is the drift that whole change was about.
+
+**`extra` IS GONE RATHER THAN LEFT UNUSED**, with `pay.spUncheckTip` in both
+languages: a hook for a third line is a third line somebody adds back.
+`_checkedChipHtml(by, at, onclick)` is the whole signature now, and
+`the_transplant_claim_asks_the_office.cjs` lifts it by that signature, so a
+fourth argument put back fails there by name.
+
+**Nothing to run in the database.**
 
 ### Checked and Verified are TWO signatures, and the claim carried one
 
@@ -12195,6 +12268,30 @@ their Track column had grown — so the line count is asserted to stop
 `1.63 km` check in `the_records_list_is_three_parts.cjs` **was passing over a
 page that drew no Track cell at all** (an empty overflow list reads the same
 as no cell) and says which it is now.
+
+#### AND IT WAS FIXED IN THE OVERRIDE ONLY, so every other sheet stayed ragged
+
+*"图不整齐的问题讲了很多次"*, over a column of ten walks: 117 m, 1.51 km, 72 m,
+a 0 m with no line drawn in it, 2.04 km. **Both halves above were written into
+`#recview-list .rec-table .trk-far` and only there** — the Work Records
+override — so the BASE `.trk-btn` went on `justify-content:center` with a
+distance of no width at all, and every other table on the page (Transplanting,
+the added-job sheets) staggered exactly as before: *1.51 km* is wider than
+*72 m*, so centring put its picture further left than the picture above it.
+**The comment beside the base rule already claimed "a distance of one width",
+which is how it survived a reading** — the same shape as the `inline-flex` one
+it replaced, a comment asserting a rule the code does not have.
+
+**CENTRED IS KEPT AND IS NOT WHAT WAS WRONG.** Once every button's contents
+are the same width (92 + 7 + 52), centring and left-aligning put the
+thumbnails in the same column, and centred is what that cell has always
+looked like. 52px holds `2.04 km`, which is the longest this ever draws.
+
+Section 4 of `work_records_is_one_clean_page.cjs` now asks it **twice**: once
+of the Work Records cell, and once of a run built OUTSIDE `#recview-list` on
+the same page, so it is the real stylesheet answering for the other sheets and
+not a copy of it. **3 of its checks fail on the previous rule**, the last
+naming the office's own two: *0 m and 2.04 km alike*.
 
 The Actions heading carries a Checked filter, a funnel ICON and a small
 menu, never a dropdown (*"加这样的icon就可以了 不要drop down"*); the value is

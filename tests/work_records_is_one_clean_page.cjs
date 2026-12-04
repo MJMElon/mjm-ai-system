@@ -285,6 +285,34 @@ async function boot(browser) {
   check('…and every thumbnail sits at the same x', walks.err || walks.xs, 1);
   check('…and a 1.63 km walk still fits its cell', walks.err || walks.out, 0);
 
+  /* AND THE SAME, OFF THE BASE RULE — *"图不整齐的问题讲了很多次"*. The two
+     checks above measure the Work Records override; every OTHER table on
+     this page (Transplanting, the added-job sheets) draws the same walks
+     off `.trk-btn` plain, and that one centred a run whose distance is a
+     different width on every line, so each picture sat at its own x. This
+     builds the run OUTSIDE `#recview-list`, on the same page, so it is the
+     real stylesheet answering and not a copy of it. */
+  const base = await ev(() => {
+    const box = document.createElement('div');
+    box.id = 'trk-base-probe';
+    box.style.cssText = 'position:absolute;left:0;top:0;width:260px;';
+    box.innerHTML = ['117 m', '1.51 km', '72 m', '0 m', '2.04 km', '96 m'].map(f =>
+      '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg>'
+      + '<span class="trk-far">' + f + '</span></button>').join('');
+    document.body.appendChild(box);
+    const bs = [...box.querySelectorAll('.trk-btn')];
+    const x = (b, sel) => Math.round(b.querySelector(sel).getBoundingClientRect().left);
+    const r = { n: bs.length,
+                lines: new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size,
+                pics: new Set(bs.map(b => x(b, '.trk-mini'))).size,
+                text: new Set(bs.map(b => x(b, '.trk-far'))).size };
+    box.remove();
+    return r;
+  });
+  check('a walk on any OTHER sheet is one to a line too', [base.n, base.lines], [6, 6]);
+  check('…and every picture on it sits at the same x', base.pics, 1);
+  check('…and so does every distance, 0 m and 2.04 km alike', base.text, 1);
+
   } catch (e) { fail++; console.log('  FAIL '+'4. One table, no vertical lines, neutral chemical labels'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
   console.log('\n5. The actions are icons, and each one is the old button');

@@ -3830,13 +3830,17 @@ function renderSeedPlantingPayroll() {
 function _spCheckCell(job, ri, s, keyed, noTable) {
   if (noTable) return '<span style="color:var(--text-faint);">—</span>';
   if (s && s.checked_at) {
-    /* THE SHARED CHIP, like every other Checked cell. This one was a button
-       of its own carrying the name AND the date, which is the longest of the
-       four looks that had drifted apart — and the sheet the office cropped.
-       What Checked MEANS here is its own thing, so that sentence rides in
-       the hover rather than being lost with the button. */
+    /* THE SHARED CHIP, like every other Checked cell, AND IT SAYS EXACTLY
+       WHAT THE OTHERS SAY. It carried a third line of its own — what
+       Checked means on this sheet and that pressing it undoes — and the
+       office put the two hovers side by side and answered in one line:
+       *"图一是我要的，图二是什么废话"*. They are right. The hover is there to
+       name the PERSON and the DAY, which is the one thing the chip cannot
+       show; a sentence explaining what the green chip everybody presses
+       does is the screen talking to itself, in the one place somebody has
+       to hover to read it. */
     return _checkedChipHtml(s.checked_by, s.checked_at,
-      `toggleSeedPlantingCheck('${job}', ${ri})`, t('pay.spUncheckTip'));
+      `toggleSeedPlantingCheck('${job}', ${ri})`);
   }
   if (!keyed) return '<span style="color:var(--text-faint);">—</span>';
   return `<button type="button" class="btn btn-sm btn-primary" onclick="toggleSeedPlantingCheck('${job}', ${ri})">${esc(t('pay.spCheck'))}</button>`;
@@ -5820,7 +5824,7 @@ const I18N = {
     'pay.spNamePh':'Worker name', 'pay.spConfirm':'Confirm', 'pay.spRemove':'Remove',
     'pay.spPickWorker':'Pick a worker…', 'pay.spEdit':'Edit workers', 'pay.spEditDone':'Done', 'pay.spPickGroup':'Pick a position…', 'pay.spTickSome':'Tick at least one name, then press Confirm.', 'pay.spLastMonth':'Last month', 'pay.spOtherName':'Other — type a name…',
     'pay.spPickBatch':'Pick a batch…', 'pay.spNoLateBatch':'No batch from the last two months',
-    'pay.spCheck':'Check', 'pay.spUncheckTip':'Checked — this row is on the Seed Planting payroll. Press to uncheck and correct it.',
+    'pay.spCheck':'Check',
     'pay.spCheckOff':'Batch {b}: the workers add up to {k}, but {q} were planted.\n\nCheck it anyway? It goes to the payroll as keyed.',
     'pay.spUncheckQ':'Uncheck batch {b}?\n\nIt comes off the Seed Planting payroll until somebody checks it again.',
     'pay.spLocked':'Batch {b} is Checked, so it is on the payroll as it stands. Uncheck it first to change a figure.', 'pay.spDup':'{w} is already on this month\u2019s list.',
@@ -6043,7 +6047,7 @@ const I18N = {
     'pay.spNamePh':'Nama pekerja', 'pay.spConfirm':'Sahkan', 'pay.spRemove':'Buang',
     'pay.spPickWorker':'Pilih pekerja…', 'pay.spEdit':'Edit pekerja', 'pay.spEditDone':'Selesai', 'pay.spPickGroup':'Pilih jawatan…', 'pay.spTickSome':'Tanda sekurang-kurangnya satu nama, kemudian tekan Sahkan.', 'pay.spLastMonth':'Bulan lepas', 'pay.spOtherName':'Lain — taip nama…',
     'pay.spPickBatch':'Pilih batch…', 'pay.spNoLateBatch':'Tiada batch dari dua bulan lepas',
-    'pay.spCheck':'Semak', 'pay.spUncheckTip':'Disemak — baris ini dalam gaji Seed Planting. Tekan untuk nyahsemak dan betulkan.',
+    'pay.spCheck':'Semak',
     'pay.spCheckOff':'Batch {b}: jumlah pekerja {k}, tetapi {q} ditanam.\n\nSemak juga? Ia masuk gaji seperti diisi.',
     'pay.spUncheckQ':'Nyahsemak batch {b}?\n\nIa keluar dari gaji Seed Planting sehingga disemak semula.',
     'pay.spLocked':'Batch {b} sudah disemak, jadi ia dalam gaji seperti sekarang. Nyahsemak dahulu untuk menukar angka.', 'pay.spDup':'{w} sudah ada dalam senarai bulan ini.',
@@ -12492,10 +12496,13 @@ function toggleChecked(id){
    AND the date on Seed Planting. All five go through here now, so there is
    nothing left to drift.
 
-   `extra` is a sentence appended to the hover for a sheet whose Checked
-   means something of its own (Seed Planting: the row is on that payroll). */
-function _checkedChipHtml(by, at, onclick, extra) {
-  const tip = _checkedTipText(by, at) + (extra ? '\n' + extra : '');
+   AND THE HOVER SAYS THE SAME THING ON ALL FIVE. It took an `extra`
+   sentence for a sheet whose Checked means something of its own, Seed
+   Planting used it, and the office put that hover beside an ordinary one
+   and answered *"图一是我要的，图二是什么废话"*. It is gone rather than left
+   unused: a hook for a third line is a third line somebody adds back. */
+function _checkedChipHtml(by, at, onclick) {
+  const tip = _checkedTipText(by, at);
   return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(t('rec.checkedChip'))}</button>`;
 }
 

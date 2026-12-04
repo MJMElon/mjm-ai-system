@@ -844,22 +844,34 @@ tr.sp-sub-row td.th-left{text-align:left;text-transform:uppercase;}
    filled. Pressing it still says why, which is why the cursor is default
    rather than not-allowed: not-allowed reads as a dead page. */
 
-/* Quantity derived from the batch report's movement data rather than keyed by
-   hand — marked so a linked number is never mistaken for an entered one. */
-/* No help cursor. The dotted underline already says there is something to
-   hover, and a question mark over a figure reads as "this number is in
-   doubt" on a sheet that decides what people are paid. */
-.qty-linked{color:var(--green-text);border-bottom:1px dotted var(--green-mid);}
-/* Held at what it read when the row was checked. Solid underline rather
-   than dotted: the dots say "this is worked out and still moving", and
-   this one has stopped. */
-.qty-frozen{color:var(--text-head);border-bottom:1px solid var(--border);}
+/* ── NO LINE UNDER A FIGURE. ANY FIGURE. ───────────────────────────────
+   *"为什么号码底下还有dotted line？？？？？？？？？？？我说三次了"*, which is
+   the office asking a fourth time. Both of these cells had grown a line
+   again — a dotted amber one under a keyed batch and a solid one under a
+   held quantity — and the argument each of them was carrying (it says
+   there is something to hover; it says this figure has stopped moving) is
+   the same argument this file already lost once, one heading along:
+   *"打的batch不等于如果不打自动link的batch 那就不要虚线"*.
+
+   A line under a number on the one column people read down for the number
+   is the loudest thing in the cell, and it is saying something nobody
+   reads it as. The COLOUR still says it, the hover still says it in
+   words, and a checked row is tinted and badged CHECKED besides. The
+   classes stay — the colour and the hover hang off them — they simply
+   draw no line.
+
+   `.qty-linked` went altogether: nothing has applied it since the marks
+   were swapped, so it was a dotted line waiting for a caller. */
+/* Held at what it read when the row was checked. */
+.qty-frozen{color:var(--text-head);}
 /* A dash that means "3rd culled, nothing of it is here" rather than "no
-   answer". Dotted like the linked mark, because it is the same ledger
-   talking — it is simply saying the plot is empty. */
+   answer". THE DASH KEEPS ITS DOTS, and that is the one exception: it is
+   not a number, and without them a deliberate empty cannot be told from a
+   blank one. */
 .batch-gone{color:var(--text-muted);border-bottom:1px dotted var(--border);}
-/* A batch typed by hand that the batch report does not have: the row to check. */
-.batch-differs{border-bottom:1px dotted #b45309;}
+/* A batch typed by hand that the batch report does not have: the row to
+   check. It says so on hover; it no longer underlines itself. */
+.batch-differs{color:#b45309;}
 /* A settled row, tinted. Very light on purpose: it has to mark the row at a
    glance while leaving the figures on it the most legible thing in the cell,
    and the table is read down the middle where the Checked badge, out at the
@@ -1751,7 +1763,16 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
    width on every row. The rule four hundred lines up has said "they stack
    rather than squeezing onto one line" since the day it was written; this is
    what took it away, and `justify-content` plus a distance of one width is
-   what makes the column read straight rather than merely vertical. */
+   what makes the column read straight rather than merely vertical.
+
+   AND THE DISTANCE HAD TO BE GIVEN THAT WIDTH HERE TOO — *"图不整齐的问题讲
+   了很多次"*. It was given one in the Work Records override alone, so every
+   OTHER table on this page went on centring a run whose text is a different
+   width on every line: "1.51 km" is wider than "72 m", so centring put its
+   picture further left than the picture above it. Centred is right and is
+   kept; what makes it line up is that every button's contents are now
+   exactly the same width, so the thumbnails sit in one column and the
+   distances start in one column. */
 .trk-btn{display:flex;align-items:center;justify-content:center;gap:7px;}
 .trk-mini{display:block;width:92px;height:52px;border-radius:7px;
           background:var(--green-light,#eaf7ef);border:1px solid var(--green-mid,#bfe3cd);
@@ -1760,7 +1781,10 @@ th.we-plot,td.we-plot{width:1%;min-width:96px;}
 /* Nothing read yet, or no track to draw. */
 .trk-mini.is-empty{background:repeating-linear-gradient(45deg,
   var(--green-light,#eaf7ef) 0 4px, #fff 4px 8px);}
-.trk-far{font-size:11px;font-weight:700;color:var(--green-text,#136c3a);white-space:nowrap;}
+/* ONE WIDTH, wide enough for "2.04 km", which is the longest this ever
+   draws. Left-aligned inside it, so the distances start in one column. */
+.trk-far{font-size:11px;font-weight:700;color:var(--green-text,#136c3a);white-space:nowrap;
+         flex:0 0 52px;text-align:left;}
 .trk-btn:hover .trk-mini{border-color:var(--green-deep,#136c3a);}
 @media print { .trk-mini{break-inside:avoid;} }
 

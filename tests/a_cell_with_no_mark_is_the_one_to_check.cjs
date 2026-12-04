@@ -271,41 +271,47 @@ async function boot(browser) {
   const FROZEN        = (r) => r.plot === 'B7' && r.checked;
   const HELD_KEYED    = (r) => r.plot === 'B5' && r.checked && r.qtyText === '1,800';
 
-  console.log('\n2  a marked cell is the batch report answer, and nothing else is marked');
+  console.log('\n2  the batch report own answer explains itself and draws no line');
   check('all eight states are on the screen', rows.length, 8);
-  check('the report own answer is marked', at(LINKED, 'batch').mark, 'qty-linked');
-  check('…and so is a keyed batch that IS it', at(AGREES, 'batch').mark, 'qty-linked');
-  check('…and a held one', at(FROZEN, 'batch').mark, 'qty-frozen');
-  /* THE OFFICE OWN TWO CROPS: a keyed batch that was the report has to read
-     like the held one beside it, or they go on checking a cell that is
-     already agreed. */
-  check('a keyed batch that WAS the report reads as held once the row is checked',
-        [at(HELD_KEYED, 'batch').mark, at(HELD_KEYED, 'batch').line],
-        ['qty-frozen', '1px solid']);
-  check('…the same colour as a held batch nobody keyed, letter for letter',
-        at(HELD_KEYED, 'batch').textColour === at(FROZEN, 'batch').textColour, true);
-  check('…and its hover says a person keyed it',
-        /Keyed by hand/.test(at(HELD_KEYED, 'batch').tip), true);
+  /* THE MARK ON A BATCH CELL IS GONE, and this section used to assert it as
+     `qty-linked` / `qty-frozen`. What replaced it is the plain cell with its
+     hover: the report's own answer is the one to LEAVE ALONE, so it is the
+     quietest thing in the column, and the sentence is a hover away. */
+  check('the report own answer carries no mark', at(LINKED, 'batch').line, 'none');
+  check('…and so does a keyed batch that IS it', at(AGREES, 'batch').line, 'none');
+  check('…and a held one', at(FROZEN, 'batch').line, 'none');
+  check('…but each of the three still says so on hover',
+        [LINKED, AGREES, FROZEN].filter((p) => !at(p, 'batch').tip).length, 0);
 
-  console.log('\n3  and a cell with NO mark is the one to go and check');
-  /* *"打的batch不等于如果不打自动link的batch 那就不要虚线"*. A build that
-     marked these shipped for a few hours, so the absences are asserted as
-     hard as the marks. */
-  check('a keyed batch that is NOT the report wears nothing',
+  console.log('\n3  and NO FIGURE on this table carries a line under it');
+  /* *"为什么号码底下还有dotted line？？？？？？？？？？？我说三次了"*, after
+     *"打的batch不等于如果不打自动link的batch 那就不要虚线"* before it. Both
+     cells had grown one again, so every one of these is asserted as an
+     ABSENCE — a line that comes back has to fail here by name. */
+  check('a keyed batch that is NOT the report wears no line',
         [at(DISAGREES, 'batch').mark, at(DISAGREES, 'batch').line],
-        ['no mark at all', 'none']);
+        ['batch-differs', 'none']);
+  check('…and it still says why on hover',
+        /check it/.test(at(DISAGREES, 'batch').tip), true);
   check('…and nor does it once the row is checked',
         [at(KEYED_CHECKED, 'batch').mark, at(KEYED_CHECKED, 'batch').line],
         ['no mark at all', 'none']);
   check('a keyed QUANTITY wears nothing either — it is an override by design',
         [at(KEYED_QTY, 'qty').mark, at(BOTH_KEYED, 'qty').mark],
         ['no mark at all', 'no mark at all']);
-  check('the quantity frozen beside a bare batch still wears its own',
-        [at(KEYED_CHECKED, 'qty').mark, at(KEYED_CHECKED, 'qty').line],
-        ['qty-frozen', '1px solid']);
-  check('nothing anywhere wears a mark that is not one of the two',
-        [...new Set(rows.flatMap((r) => [r.batch.mark, r.qty.mark]))].sort(),
-        ['no mark at all', 'qty-frozen', 'qty-linked']);
+  check('a HELD quantity keeps its colour and its hover and loses its line',
+        [at(KEYED_CHECKED, 'qty').mark, at(KEYED_CHECKED, 'qty').line,
+         /Held at/.test(at(KEYED_CHECKED, 'qty').tip)],
+        ['qty-frozen', 'none', true]);
+  /* THE SWEEP IS WHAT STOPS IT COMING BACK a fifth time: the four checks
+     above name the states, this one asks every cell of every row. The DASH
+     (`batch-gone`) is the one exception and keeps its dots — it is not a
+     number, and without them a deliberate empty cannot be told from a blank
+     one — so it is named here rather than quietly skipped. */
+  check('NOT ONE figure in either column draws a line, in any of the eight states',
+        rows.flatMap((r) => [r.batch, r.qty])
+            .filter((c) => c.line !== 'none' && c.mark !== 'batch-gone')
+            .map((c) => c.mark + ' ' + c.line), []);
   check('…and no bare cell carries a hover nobody can reach',
         rows.filter((r) => (r.batch.mark === 'no mark at all' && r.batch.tip)
                         || (r.qty.mark === 'no mark at all' && r.qty.tip)), []);

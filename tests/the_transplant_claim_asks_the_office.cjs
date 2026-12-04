@@ -349,7 +349,7 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
     + lift(SHEET, 'function _recDateTime(t)') + '\n'
     + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
-    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
+    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', ctx);
   const cell = vm.runInContext('__cell', ctx);
@@ -383,7 +383,7 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
     + lift(SHEET, 'function _recDateTime(t)') + '\n'
     + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
-    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
+    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', noNames);
   yes(/title="Checked by office@mjm/.test(vm.runInContext('__cell', noNames)(
