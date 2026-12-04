@@ -347,32 +347,48 @@ console.log('\n── 7. the sheet totals what the claim pays ──');
   vm.runInContext(lineOf(SHEET, /^const tpNotDone = .*$/m) + '\n'
     + lift(SHEET, 'function _maintWho(v)') + '\n'
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
+    + lift(SHEET, 'function _recDateTime(t)') + '\n'
+    + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
+    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', ctx);
   const cell = vm.runInContext('__cell', ctx);
   yes(/✓ Check</.test(cell({ id: 1, checked_at: null }, 'k')), 'an unagreed row offers Check');
   const on = cell({ id: 1, checked_at: '2026-10-20T02:00:00Z', checked_by: 'office@mjm' }, 'k');
-  yes(/rec-checked-badge/.test(on) && /Uncheck/.test(on),
-      'an agreed row says so and offers Uncheck to whoever could check');
-  /* THE BADGE NAMES THE PERSON, not the word CHECKED and not their email
-     address — *"在这里 checked改成check的人的名字"*, asked of Culling
-     Monitoring and true of this badge for the same reason. */
-  yes(/✓ Siti Rahmah/.test(on) && !/office@mjm</.test(on),
-      'and it names the PERSON, not the address the tick is stored under');
-  yes(/20 Oct 2026/.test(on), 'with the day it was agreed, written out');
-  /* IT FAILS OPEN. A profile table that cannot be read must leave the badge
-     saying the stored value rather than saying nothing — an empty green
-     pill reads as a fault. */
+  yes(/rec-checked-badge/.test(on) && /toggleTransplantChecked\(1\)/.test(on),
+      'an agreed row says so and the press undoes it');
+  /* THE CHIP IS THE WORD AND THE NAME IS IN THE HOVER — *"我要和work record
+     一样"*, over a crop of exactly this chip. It named the person for a
+     month (*"在这里 checked改成check的人的名字"*) and the office took that
+     off: one person does the checking, so the name read the same down a
+     whole column while being the loudest thing on the sheet.
+
+     `t` is stubbed to hand the KEY back, so this asserts the chip draws the
+     i18n word rather than restating the English — and the name must be
+     absent from the face, which is what the office asked for. */
+  yes(/>✓ rec\.checkedChip</.test(on) && !/>✓ Siti Rahmah</.test(on),
+      'the chip reads the word, not the name');
+  /* NOTHING IS LOST: the name and the day are in the hover, and the claim
+     form still signs with the name. An address is never shown anywhere. */
+  yes(/title="Checked by Siti Rahmah/.test(on) && /20\/10\/2026/.test(on),
+      'and the hover names the PERSON and the day it was agreed');
+  no(/office@mjm/.test(on), 'the address the tick is stored under is nowhere on it');
+  /* IT FAILS OPEN. A profile table that cannot be read must leave the
+     HOVER saying the stored value rather than saying nothing: "Checked by"
+     with nobody after it is the screen losing the signature. */
   const noNames = { esc: ctx.esc, _tpNoGate: {}, t: ctx.t };
   vm.createContext(noNames);
   vm.runInContext(lineOf(SHEET, /^const tpNotDone = .*$/m) + '\n'
     + lift(SHEET, 'function _maintWho(v)') + '\n'
     + lift(SHEET, 'function _maintWhen(t)') + '\n'
+    + lift(SHEET, 'function _recDateTime(t)') + '\n'
+    + lift(SHEET, 'function _checkedTipText(by, at)') + '\n'
+    + lift(SHEET, 'function _checkedChipHtml(by, at, onclick, extra)') + '\n'
     + lift(SHEET, 'function _tpCheckCell(r, key)')
     + '\n;globalThis.__cell = _tpCheckCell;', noNames);
-  yes(/✓ office@mjm/.test(vm.runInContext('__cell', noNames)(
+  yes(/title="Checked by office@mjm/.test(vm.runInContext('__cell', noNames)(
         { id: 1, checked_at: '2026-10-20T02:00:00Z', checked_by: 'office@mjm' }, 'k')),
-      'and with no resolver at all it says what is stored, never nothing');
+      'and with no resolver at all the hover says what is stored, never nothing');
   /* A JOB NOBODY DID HAS NOTHING TO AGREE. A Check button over it would
      offer a tick that moves no money, and a ticked row that pays nobody is
      what somebody later reads as a fault. */

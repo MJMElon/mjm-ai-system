@@ -2426,11 +2426,7 @@ function _tpCheckCell(r, key) {
       title="The Checked columns are not on this database yet — run shared/RUN_ME_transplant_checked.sql">—</span>`;
   }
   if (r.checked_at) {
-    /* The badge names the person, the same as Culling Monitoring's — see
-       the comment there. One word on every row of every month said nothing
-       a green tick does not. */
-    const when = _maintWhen(r.checked_at);
-    const who  = _maintWho(r.checked_by);
+    /* The shared chip — see `_checkedChipHtml`. */
     return _checkedChipHtml(r.checked_by, r.checked_at, `toggleTransplantChecked(${r.id})`);
   }
   return `<button class="btn btn-sm btn-check" onclick="toggleTransplantChecked(${r.id})"
@@ -2810,18 +2806,8 @@ function renderCullIncentivePayroll() {
     if (!st.checksReady) return `<span style="color:var(--text-faint);font-size:11px;"
       title="The Checked table is not on this database yet — run shared/RUN_ME_cull_incentive_checked.sql">—</span>`;
     if (r.check) {
-      /* THE BADGE NAMES THE PERSON, not the word CHECKED — *"在这里 checked
-         改成check的人的名字"*. The word was the same on every row of every
-         month and said nothing a green tick does not; who went through this
-         plot and agreed it is the one thing the cell can carry that nobody
-         can get anywhere else on the screen, and it is what the printed
-         claim now signs with.
-
-         A row checked before the name could be resolved, or by a login with
-         no profile, falls back to "Checked" rather than to a blank badge —
-         an empty green pill reads as a fault. */
-      const when = _maintWhen(r.check.checked_at);
-      const who = _maintWho(r.check.checked_by);
+      /* The shared chip — see `_checkedChipHtml`, which is also where the
+         history of this cell carrying the NAME for a month lives. */
       return _checkedChipHtml(r.check.checked_by, r.check.checked_at, `toggleCullChecked('${q(r.plot)}')`);
     }
     return `<button class="btn btn-sm btn-check" onclick="toggleCullChecked('${q(r.plot)}')"
@@ -3848,12 +3834,13 @@ function renderSeedPlantingPayroll() {
 function _spCheckCell(job, ri, s, keyed, noTable) {
   if (noTable) return '<span style="color:var(--text-faint);">—</span>';
   if (s && s.checked_at) {
-    /* The NAME, not the stored email — this button has shown
-       `checked_by` raw since it was written, which is an address on a
-       screen the office shares. `_maintWho` fails open, so a profile
-       table that cannot be read hands the address back rather than
-       leaving the button blank. */
-    return _checkedChipHtml(s.checked_by, s.checked_at, `toggleSeedPlantingCheck('${job}', ${ri})`);
+    /* THE SHARED CHIP, like every other Checked cell. This one was a button
+       of its own carrying the name AND the date, which is the longest of the
+       four looks that had drifted apart — and the sheet the office cropped.
+       What Checked MEANS here is its own thing, so that sentence rides in
+       the hover rather than being lost with the button. */
+    return _checkedChipHtml(s.checked_by, s.checked_at,
+      `toggleSeedPlantingCheck('${job}', ${ri})`, t('pay.spUncheckTip'));
   }
   if (!keyed) return '<span style="color:var(--text-faint);">—</span>';
   return `<button type="button" class="btn btn-sm btn-primary" onclick="toggleSeedPlantingCheck('${job}', ${ri})">${esc(t('pay.spCheck'))}</button>`;
@@ -4335,6 +4322,12 @@ function _fmtRate(r) {
 
    Capacity only — no money. Pay is worked out in the Nursery Payroll,
    which reads this same record. */
+/* PRINT beside the page heading: P & D, Manuring, Weeding and Interrow of the
+   nursery and month on screen, one file, a section per job. The office:
+   "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
+function printMaintAll() {
+  return downloadPayrollPDF({ jobs: ['pd', 'manuring', 'weeding', 'interrow'], nurseries: [getNursery()], print: true });
+}
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
      download on every job of Worker Activity -- *"全部应该要有一个Download
@@ -4355,7 +4348,10 @@ function downloadPayrollPDF(opts) {
   }
   const { jsPDF } = window.jspdf;
   opts = opts || {};
-  const JOB = opts.job || _payrollView;
+  /* opts.jobs: several maintenance jobs in one file, each a section of its
+     own, for the Print beside the page heading (printMaintAll). */
+  const MAINT_JOBS = Array.isArray(opts.jobs) ? opts.jobs.filter(j => PAYROLL_TYPES[j]) : null;
+  const JOB = (MAINT_JOBS && MAINT_JOBS[0]) || opts.job || _payrollView;
   const m = getMonth();
   const spView = !!SP_VIEWS[JOB];
   const tpView = JOB === 'transplanting';
@@ -4364,7 +4360,7 @@ function downloadPayrollPDF(opts) {
   const MAINT_TYPE = PAYROLL_TYPES[JOB] ? JOB : null;
   const NURS = spView ? [SP_NURSERY]
     : ((opts.nurseries && opts.nurseries.length) ? opts.nurseries.slice() : [getNursery()]);
-  const JOB_TITLE = spView ? t('tab.seedPlanting') : (MAINT_TYPE ? t(PAYROLL_TYPES[JOB].label) : jobLabel(JOB));
+  let JOB_TITLE = spView ? t('tab.seedPlanting') : (MAINT_TYPE ? t(PAYROLL_TYPES[JOB].label) : jobLabel(JOB));
 
   let doc = null, ORIENT = 'portrait';
   let PW = 210, PH = 297;
@@ -5017,6 +5013,40 @@ function downloadPayrollPDF(opts) {
       if (!spWorkerColumns(st.rows, st.saved, st.names, _spHyNames(st)).wk.length) { alert(t('pay.spNoNames')); return; }
     }
   }
+  if (MAINT_JOBS) {
+    /* Every job that has a crew, in the order given; a job with no worker
+       column draws no empty sheet. */
+    NURS.forEach(nn => {
+      n = nn;
+      MAINT_JOBS.forEach(job => {
+        if (!jobWorkers(n, job).length) return;
+        JOB_TITLE = t(PAYROLL_TYPES[job].label);
+        startSection(orientFor('tick', jobWorkers(n, job).length));
+        drawMaintSheet(job);
+      });
+    });
+    if (!doc) { alert(t('pay.noWorkers')); return; }
+    const fname = `Worker_Record_Maintenance_${NURS.join('_')}_${m.replace(/\s+/g, '_')}.pdf`;
+    if (opts.print) {
+      /* THE PRINTER WINDOW, where the office picks Save as PDF or a printer
+         (按了print要popout printer setting). autoPrint plus a hidden iframe,
+         the Seed Audit sheet route: a popup blocker eating a print is a
+         button that does nothing. */
+      try {
+        doc.autoPrint();
+        const url = URL.createObjectURL(doc.output('blob'));
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        f.title = fname;
+        document.body.appendChild(f);
+        f.onload = () => { setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000); };
+        f.src = url;
+        return;
+      } catch (e) { console.warn('[maint] print failed, saving instead:', e); }
+    }
+    doc.save(fname);
+    return;
+  }
   if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
     alert(t('pay.noWorkers'));
     return;
@@ -5482,9 +5512,10 @@ function _canonicalisePayrollNames() {
   return moved;
 }
 
-/* WHY THIS NAME HAS NO COLUMN. One of five answers, off the register itself:
+/* WHY THIS NAME HAS NO COLUMN. One of six answers, off the register itself:
 
      not on it at all         — a spelling the register does not carry
+     the JOBS TICK IS OFF     — Work Maintenance unticked on their own record
      filed under another      — the work was done here, the worker is filed there
      marked Inactive          — with their last day, if one was keyed
      another role             — a Field Conductor is not general nursery work
@@ -5498,11 +5529,26 @@ function _whyNoColumn(nursery, name) {
   const want = key(name);
   const hit = _registerRows.filter(r => key(r.full_name) === want);
   if (!hit.length) return t('pay.whyNotOnRegister');
+  const here = hit.find(r => _registerNurseryKey(r) === nursery);
+  /* THE JOBS TICK IS ASKED BEFORE THE CREW AND BEFORE THE ROLE, because it
+     beats both. `maint_general: false` is rule 1 of isGeneralWorker, and a
+     Team Board group dragged onto a job resolves its people through that
+     same rule — so "UNN 1 · Workers" does not carry somebody whose tick is
+     off, however correctly the group was dragged.
+
+     Both of the answers below it are WRONG for this case, in the two ways
+     this file is most careful about. Martini read "not in the worker list
+     for this job — Settings, Worker List for Each Job" over a card where
+     UNN 1 · Workers was already on P & D: a sentence sending somebody to a
+     setting that cannot move it. With the role test reached instead, a
+     General Worker reads "is a General Worker on the register, so has no
+     column on these sheets", which is the screen contradicting itself. */
+  if (here && here.active !== false && here.maint_general === false)
+    return t('pay.whyJobOff');
   /* A job with a worker list of its own: somebody on the register and not
      in one of the groups dragged onto this job has no column for THAT
      reason, and the setting is where it is put right. */
   if (jobCrewKeyed(nursery, _payrollView)) return t('pay.whyNotInCrew');
-  const here = hit.find(r => _registerNurseryKey(r) === nursery);
   if (!here) {
     const where = _registerNurseryKey(hit[0]) || '—';
     return t('pay.whyOtherNursery', { nursery: NURSERY_NAMES[where] || where });
@@ -5529,10 +5575,22 @@ function _whyNoColumn(nursery, name) {
    Conductor, an Admin. Read for the keyer of a record that names no crew
    (see syncTicks). A name the register cannot place is NOT this, so a worker
    recording his own morning is still credited or still warned about. */
+/* A KEYER IS A WORKER ONLY IF THE REGISTER SAYS SO. A worker phone signs
+   its record with the worker own register name, so a keyer the register
+   cannot place under ANY name it has had (previous_names included) is a
+   staff login keying for the office (Amri on the FC Portal), and its
+   record that names no crew credits nobody and warns about nobody. An
+   unread register answers no, so nothing is dropped over a failed read.
+   The same rule is notAWorker in npayroll_script.js: change one, change
+   the other. */
 function _notAWorker(name) {
   const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
-  const hit = (_registerRows || []).find(r => key(r.full_name) === key(name));
-  if (!hit) return false;
+  const rows = _registerRows || [];
+  if (!rows.length) return false;
+  const k = key(name);
+  const hit = rows.find(r => key(r.full_name) === k
+    || (Array.isArray(r.previous_names) && r.previous_names.some(p => key(p) === k)));
+  if (!hit) return true;
   try { return !isGeneralWorker(Object.assign({}, hit, { active: true }), false); } catch (_) { return false; }
 }
 
@@ -5819,13 +5877,14 @@ const I18N = {
     'pay.notLinkedWhy':'The register could not be read: {why}',
     'pay.offRegister':'⚠ Ticked this month but has no column here now, so their capacity is not counted:',
     'pay.fieldNoColumn':'⚠ The field credited work to these names and they have no column here, so their share of the plot is not counted and the Nursery Payroll will not pay it:',
-    /* The five answers _whyNoColumn() can give. Said INSTEAD of "check the
+    /* The six answers _whyNoColumn() can give. Said INSTEAD of "check the
        spelling, or that they are a general worker" — that sentence sent
        somebody off to check two things the register already knows the answer
        to, and the commonest answer is neither: a Field Conductor doing a
        morning's spraying is not a general worker and never gets a column,
        which is a decision, not a mistake to go and find. */
     'pay.whyNotOnRegister':'no worker of this name on the register, so check the spelling there',
+    'pay.whyJobOff':'Work Maintenance is switched OFF for them on the Worker Namelist — open their record, Jobs, tick Work Maintenance',
     'pay.whyOtherNursery':'filed under {nursery} on the register, not this nursery',
     'pay.whyInactive':'marked Inactive on the register',
     'pay.whyLeftOn':'marked Inactive on the register, last day {date}',
@@ -5914,6 +5973,8 @@ const I18N = {
     'rej.none':'Nothing has been sent back for this nursery.',
     'rej.approve':'Approve', 'rej.approveTip':'Accept this record — it moves up into the approved list',
     'rej.editTitle':'Edit Sent-Back Record', 'rej.saveOnly':'Save (still sent back)',
+    'rej.editTitleWaiting':'Edit Submitted Record',
+    'rej.waitingNote':'Nobody has sent this record back — it is still waiting to be approved. Saving a correction here does NOT approve it.',
     'rej.delTip':'Delete this record from the database, and the scheduled row it is paired to',
     'rej.pickTip':'Tick this record to delete it with the others',
     'rej.nSelected':'{n} selected', 'rej.delSelected':'Delete {n} selected',
@@ -6038,6 +6099,7 @@ const I18N = {
     'pay.offRegister':'⚠ Ditanda bulan ini tetapi tiada lajur di sini sekarang, jadi kapasiti mereka tidak dikira:',
     'pay.fieldNoColumn':'⚠ Lapangan mengkreditkan kerja kepada nama ini tetapi tiada lajur di sini, jadi bahagian mereka tidak dikira dan Sistem Payroll Nurseri tidak akan membayarnya:',
     'pay.whyNotOnRegister':'tiada pekerja dengan nama ini dalam daftar \u2014 semak ejaan di sana',
+    'pay.whyJobOff':'Work Maintenance DIMATIKAN untuk mereka pada Worker Namelist \u2014 buka rekod mereka, Jobs, tandakan Work Maintenance',
     'pay.whyOtherNursery':'difailkan di bawah {nursery} dalam daftar, bukan nurseri ini',
     'pay.whyInactive':'ditanda Tidak Aktif dalam daftar',
     'pay.whyLeftOn':'ditanda Tidak Aktif dalam daftar, hari terakhir {date}',
@@ -6114,6 +6176,8 @@ const I18N = {
     'rej.none':'Tiada rekod dihantar balik untuk nurseri ini.',
     'rej.approve':'Luluskan', 'rej.approveTip':'Terima rekod ini — ia naik ke senarai yang diluluskan',
     'rej.editTitle':'Sunting Rekod Dihantar Balik', 'rej.saveOnly':'Simpan (masih dihantar balik)',
+    'rej.editTitleWaiting':'Sunting Rekod Yang Dihantar',
+    'rej.waitingNote':'Tiada sesiapa menghantar balik rekod ini — ia masih menunggu kelulusan. Menyimpan pembetulan di sini TIDAK meluluskannya.',
     'rej.delTip':'Hapus rekod ini dari pangkalan data, berserta baris jadual yang dipadankan dengannya',
     'rej.pickTip':'Tandakan rekod ini untuk dihapus bersama yang lain',
     'rej.nSelected':'{n} dipilih', 'rej.delSelected':'Hapus {n} yang dipilih',
@@ -10972,6 +11036,20 @@ function renderRecords() {
      page then dies with `Unexpected identifier` and nothing on screen says
      why. This file already has a heading about that, and it happened again
      writing this very note. */
+  /* AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT — *"也要和
+     上面有一样的选项 edit approved delete"*. It had the tag and nothing to
+     press, so the one row on the list that is a QUESTION was the one row
+     nobody could answer: the office had to go and find the same record on
+     the sent-back tab, which does not hold it, or leave it there.
+
+     THEY ARE THE SUBMISSION HANDLERS, NOT THE ROW ONES, and that is the
+     whole of why this is three lines rather than a new screen. A loose row
+     IS a `nops_maint_field_records` row — the same thing the sent-back list
+     edits — so Approve, Edit and Delete already exist, already ask the
+     permission, already name what they are about to do, and already re-read
+     afterwards. A second set written here would be the thinner copy this
+     file is full of. The only change they needed is `_submissionById`
+     looking in the pending pool as well. */
   const mayPin = mayMaintAct('approve', 'view');
   const looseRowHtml = (f) => {
     const jenis = _rejJenis(f);
@@ -10991,7 +11069,7 @@ function renderRecords() {
       <td class="rc-qty">${f.qty == null || f.qty === '' ? '—' : numMY(Number(f.qty))}</td>
       <td class="rc-track rc-ph">—</td>
       <td class="rc-remark rc-ph">${esc(_rejWorkedBy(f) || '—')}</td>
-      <td class="rc-c" colspan="${_pend ? 1 : 3}">
+      <td class="rc-act rc-act-loose" colspan="${_pend ? 1 : 3}">
         <span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span>
         ${/* 要有delete edit approve button: the same three the Sent back
              list carries, on the worker record itself. Approve verifies it,
@@ -10999,7 +11077,7 @@ function renderRecords() {
         <span class="rec-loose-act">${
           _recIconBtn('check', 'btn-check', `approveSubmission(${f.id})`, '✓ ' + t('rej.approve'), t('rej.approveTip'))}${
           _recIconBtn('edit', 'btn-edit', `editSubmission(${f.id})`, t('rec.edit'), 'Edit')}${
-          _recIconBtn('trash', 'btn-danger', `deleteSubmission(${f.id})`, t('rec.del'), 'Delete')}</span>
+          _recIconBtn('trash', 'btn-danger', `deleteSubmission(${f.id})`, t('rec.del'), t('rej.delTip'))}</span>
       </td>
     </tr>`;
   };
@@ -11071,7 +11149,10 @@ function renderRecords() {
             /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
                not a lock, it is a trap. The lock itself stays: a checked row
                offers Uncheck and nothing else -- see _recLocked. */
-            ? `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="toggleChecked(${r.id})" title="${esc(_recCheckedTip(r))}">✓ ${t('rec.checkedChip')}</button>`
+            /* THE CHIP IS THE SHARED ONE. This row restated it, and the
+               other four sheets then drifted away from it — which is what
+               the office was looking at. */
+            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
@@ -11917,12 +11998,26 @@ function _scheduleRowLabel(r) {
          .filter(Boolean).join(' · ');
 }
 
+/* A SUBMISSION IS A PHONE RECORD, SENT BACK **OR** STILL WAITING.
+
+   These three handlers were written for the sent-back list, so this only
+   ever looked there. The LOOSE rows on the Records list are the same thing
+   one state earlier — a phone record nobody has looked at yet — and the
+   office asked for the same three buttons on them, so the id has to resolve
+   out of either pool.
+
+   SENT BACK IS ASKED FIRST, which is what makes the widening safe: an id in
+   that list answers exactly as it always did, and nothing that worked before
+   can change. What is new is only that a PENDING id stops answering null —
+   and a null there made every one of these handlers return having silently
+   done nothing, which is what a button on a loose row would have looked
+   like. */
 function _submissionById(id) {
   /* A sent-back record, or one still waiting (the "Not on schedule" rows on
      Pending carry the same Approve / Edit / Delete). */
   return rejectedFieldRecords.find((x) => String(x.id) === String(id))
       || (typeof pendingFieldRecords !== 'undefined'
-          && pendingFieldRecords.find((x) => String(x.id) === String(id)))
+          && (pendingFieldRecords || []).find((x) => String(x.id) === String(id)))
       || null;
 }
 
@@ -12092,13 +12187,33 @@ function editSubmission(id) {
   const f = _submissionById(id);
   if (!f) return;
   _rejEditId = f.id;
+  /* A RECORD NOBODY SENT BACK HAS NO REASON, so it must not be shown one.
+     This modal edits both states now, and "⛔ No reason was given" over a
+     record that is merely WAITING reads as a refusal somebody forgot to
+     explain — which would send the office looking for a conductor who never
+     pressed anything. The title moves with it for the same reason. */
+  const sentBack = !!f.rejected_at;
+  const title = document.querySelector('#rej-modal .modal-title');
+  if (title) title.textContent = t(sentBack ? 'rej.editTitle' : 'rej.editTitleWaiting');
   const why = document.getElementById('rej-modal-why');
-  /* A record still waiting was never sent back, so there is no reason to show. */
-  if (why) why.style.display = f.rejected_at ? '' : 'none';
-  if (why && f.rejected_at) {
-    const who = String(f.rejected_by || '').trim();
-    why.innerHTML = `⛔ ${esc(f.reject_reason || t('rej.noReason'))}`
-      + (who ? `<br><span style="font-weight:600;">${esc(t('rej.by'))}: ${esc(who)}</span>` : '');
+  /* A record still waiting was never sent back, so the red ⛔ banner would be
+     claiming a refusal nobody made. It says the other thing that has to be
+     said instead, in slate: saving a correction here does NOT approve it. */
+  if (why) {
+    why.style.display = '';
+    if (sentBack) {
+      const who = String(f.rejected_by || '').trim();
+      why.style.background = '#fdeaea';
+      why.style.borderColor = '#f3c9c9';
+      why.style.color = '#a83020';
+      why.innerHTML = `⛔ ${esc(f.reject_reason || t('rej.noReason'))}`
+        + (who ? `<br><span style="font-weight:600;">${esc(t('rej.by'))}: ${esc(who)}</span>` : '');
+    } else {
+      why.style.background = '#f1f5f9';
+      why.style.borderColor = '#e2e8f0';
+      why.style.color = '#475569';
+      why.textContent = t('rej.waitingNote');
+    }
   }
   const note = document.getElementById('rej-modal-note');
   if (note) note.textContent = t('rej.dateNote');
@@ -12376,14 +12491,34 @@ function toggleChecked(id){
   renderRecords(); persistRecords();
 }
 
-/* ONE Checked chip for every page: a name, lifted under the pointer, and a
-   press undoes the check. The hover says who checked it and when. Used by
-   Work Records, Culling Monitoring and the Transplanting checks alike, so the
-   three cannot drift apart. */
-function _checkedChipHtml(by, at, onclick) {
-  const who = by ? _maintWho(by) : '';
-  const tip = _checkedTipText(by, at);
-  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(who || 'Checked')}</button>`;
+/* ONE Checked chip for every page, and it is the WORD with the name in its
+   hover — *"我要和work record一样"*, over a crop of exactly this chip, and
+   *"我讲多少次了"*.
+
+   IT CARRIED THE NAME FOR A MONTH AND THE OFFICE TOOK IT OFF. They asked
+   for the name in the first place (*"在这里 checked改成check的人的名字"*),
+   and the reason that stopped being right is a fact about who presses it:
+   ONE person checks. Every row of Nov 2026, on both sheets, reads
+   `checked_by = Esther Wong Sze Qi` — so a name repeated down a whole
+   column answers nothing per row, while being the loudest thing on the
+   sheet. The one question the column is read for is WHICH ROWS ARE
+   CHECKED, and a green chip answers it.
+
+   THE NAME IS NOT LOST, and that is what makes this safe: it is in the
+   hover, and the claim form still SIGNS with it (`pdfCheckedNote`), which
+   is where somebody adding up and signing needs it.
+
+   Work Records had been drawing exactly this chip all along and the other
+   four had drifted into three other looks — the name at 13px/900/uppercase
+   on Transplanting and Culling Monitoring, and a button carrying the name
+   AND the date on Seed Planting. All five go through here now, so there is
+   nothing left to drift.
+
+   `extra` is a sentence appended to the hover for a sheet whose Checked
+   means something of its own (Seed Planting: the row is on that payroll). */
+function _checkedChipHtml(by, at, onclick, extra) {
+  const tip = _checkedTipText(by, at) + (extra ? '\n' + extra : '');
+  return `<button type="button" class="rec-checked-badge rec-checked-btn" onclick="${onclick}" title="${esc(tip)}">✓ ${esc(t('rec.checkedChip'))}</button>`;
 }
 
 /* The Checked badge's hover: who verified the row and when, to the minute.
@@ -12393,9 +12528,6 @@ function _recDateTime(t) {
   if (isNaN(d)) return '';
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-function _recCheckedTip(r) {
-  return _checkedTipText(r.checkedBy, r.checkedAt);
 }
 /* The hover text for every Checked chip. A row checked before the name and
    time were kept has neither, and the hover says so rather than saying

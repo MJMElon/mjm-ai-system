@@ -1676,10 +1676,23 @@
             try {
                 const { error } = await _supabase.from('shared_plots').insert([{ nursery_name: nursery, plot_name: plot }]);
                 if (error) throw error;
-                document.getElementById('new-plot-name').value = ''; 
+                document.getElementById('new-plot-name').value = '';
                 fetchData();
             } catch (err) {
-                alert("Database Error:\n" + err.message);
+                /* This button only ever INSERTS, so pressing it twice for one
+                   plot used to make a second row, and every picker in the
+                   company then offered that plot twice under two identical
+                   options. shared_plots now carries a unique index on the plot
+                   name (RUN_ME_one_row_per_plot.sql), so the second press is
+                   refused by the database -- and a raw 23505 on screen reads
+                   as a broken button rather than as a plot that is already on
+                   the list. It is said in words instead. */
+                const msg = (err && err.message) || '';
+                if ((err && err.code === '23505') || /duplicate key|already exists/i.test(msg)) {
+                    alert(plot + " is already on the list.\n\nA plot can only be on it once, so nothing was added. Scroll the list to find it, or use the pencil to change the nursery it is filed under.");
+                } else {
+                    alert("Database Error:\n" + msg);
+                }
             } finally {
                 btn.innerText = originalText;
                 btn.disabled = false;

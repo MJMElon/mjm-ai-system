@@ -298,20 +298,29 @@ const payOf = (page, sec) => page.evaluate((s) =>
      ['B3', 'BNN', D(2), D(16), 14, true, 'Elon Ting']]);
   txt = await tableText(mp);
   check('2 of 3 checked, B7 still held', /2 of 3 plots checked/.test(txt) && /1 not checked yet/.test(txt), true);
-  /* THE BADGE NAMES THE PERSON — *"在这里 checked改成check的人的名字"*. The
-     word CHECKED was the same on every row of every month and said nothing
-     the green pill does not; WHO went through the plot and agreed it is the
-     one thing that cell can carry which is nowhere else on the screen.
+  /* THE CHIP IS THE WORD, AND THE NAME IS IN ITS HOVER — *"我要和work
+     record一样"*, over a crop of exactly this chip, and *"我讲多少次了"*.
 
-     Asked of the badge and not of the row, because the row also carries the
-     Uncheck button and a search of the whole cell would pass on the word
-     "Uncheck". The stored value is untouched — the check above reads it
-     straight out of the database — and it is only the DISPLAY that resolves
-     an email to a name. */
-  check('the Checked badge names who checked it, not the word CHECKED',
+     It named the person for a month (*"在这里 checked改成check的人的名字"*)
+     and that stopped being right for a reason about who presses it: ONE
+     person checks, so the name read the same down a whole column while
+     being the loudest thing on the sheet. The one question the column is
+     read for is WHICH ROWS ARE CHECKED.
+
+     THE NAME IS NOT LOST, and that is what makes it safe — the hover has
+     it, the stored row has it (the check above reads it out of the
+     database), and the claim form still signs with it. An address is never
+     shown: the DISPLAY resolves it to a name, here and in the hover. */
+  check('the Checked chip reads the word, not the name',
     await mp.evaluate(() => [...document.querySelectorAll('#payroll-table .rec-checked-badge')]
       .map(b => b.textContent.trim())),
-    ['\u2713 Elon Ting', '\u2713 Elon Ting']);
+    /* textContent, never innerText: the chip is uppercased in CSS and
+       innerText hands back what the stylesheet did. */
+    ['\u2713 Checked', '\u2713 Checked']);
+  check('and the hover names who checked it, not the address',
+    await mp.evaluate(() => [...document.querySelectorAll('#payroll-table .rec-checked-badge')]
+      .map(b => /^Checked by Elon Ting\n/.test(b.title || ''))),
+    [true, true]);
 
   console.log('— by hand: Check, Remove, and Add');
   /* THERE IS STILL NO BUTTON THAT PAYS A SLOW PLOT. The office took Count it

@@ -474,6 +474,74 @@ async function boot(browser) {
   } catch (e) { fail++; console.log('  FAIL 4. loose -- ' + String(e.message).split('\n')[0]); }
 
   try {
+  /* ── 4b. AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT ──
+     *"也要和上面有一样的选项 edit approved delete"*. The row had the tag and
+     nothing to press, so the one row on the list that is a QUESTION was the
+     one row nobody could answer from here.
+
+     ASKED AS THE HANDLER EACH BUTTON CALLS, never as an icon: what makes
+     this three lines rather than a new screen is that a loose row IS a
+     field record, so the sent-back list's own Approve, Edit and Delete
+     already fit it — permission, confirm, re-read and all. A build that
+     grew three new handlers for this would pass an icon check and fail
+     here, which is the right way round. */
+  console.log('\n4b. The loose row carries the same three buttons as the rows above it');
+  const acts = await ev(() => {
+    const tr = document.querySelector('#rec-body tr.rec-row-loose');
+    if (!tr) return { err: 'no loose row' };
+    const cell = tr.querySelector('td.rc-act-loose');
+    if (!cell) return { err: 'no action cell on the loose row' };
+    const btns = [...cell.querySelectorAll('button')];
+    return {
+      calls: btns.map((b) => String(b.getAttribute('onclick') || '').replace(/\(\d+\)/, '()')),
+      tag: !!cell.querySelector('.rec-loose-tag'),
+      wrap: getComputedStyle(cell).whiteSpace,
+      plot: tr.children[3].textContent.trim(),
+      id: (/\((\d+)\)/.exec(btns[0] ? btns[0].getAttribute('onclick') : '') || [])[1],
+    };
+  });
+  check('three buttons on the row', (acts.calls || []).length, 3);
+  check('…and they are the submission handlers, not three new ones',
+        acts.calls || acts.err,
+        ['approveSubmission()', 'editSubmission()', 'deleteSubmission()']);
+  check('…the "not on schedule" tag is still there beside them', acts.tag, true);
+  /* The pill plus three icons in a nowrap cell makes the narrowest column
+     on the row the widest and pushes the quantities off the screen. */
+  check('…and that cell may wrap', acts.wrap, 'normal');
+
+  /* THE ONE LINE THE WHOLE THING RESTS ON. These handlers looked a loose
+     record up in the SENT-BACK pool only, so every one of them returned
+     having silently done nothing — a button that is drawn and does not
+     work, which is worse than no button. */
+  check('the handlers can find a record that is merely WAITING',
+        await ev((i) => !!(window._submissionById && window._submissionById(Number(i))), acts.id),
+        true);
+
+  /* AND THE MODAL MUST NOT CLAIM A REJECTION. "⛔ No reason was given" over
+     a record nobody has looked at yet reads as a refusal somebody forgot to
+     explain, and sends the office looking for a conductor who never pressed
+     anything. */
+  const modal = await ev((i) => {
+    window.editSubmission(Number(i));
+    const ttl = document.querySelector('#rej-modal .modal-title');
+    const why = document.getElementById('rej-modal-why');
+    const out = {
+      open: document.getElementById('rej-modal').classList.contains('open'),
+      title: ttl ? ttl.textContent.replace(/\s+/g, ' ').trim() : '',
+      why: why ? why.textContent.replace(/\s+/g, ' ').trim() : '',
+      plot: (document.getElementById('rj-plot') || {}).value,
+    };
+    try { window.closeRejModal(); } catch (_) {}
+    return out;
+  }, acts.id);
+  check('Edit opens the record', modal.open, true);
+  check('…on the row it was pressed on', modal.plot, acts.plot);
+  check('…it does NOT say a conductor sent it back', /⛔|no reason was given/i.test(modal.why || ''), false);
+  check('…it says it is still waiting', /waiting to be approved/i.test(modal.why || ''), true);
+  check('…and the title does not read Sent-Back', /sent-back/i.test(modal.title || ''), false);
+  } catch (e) { fail++; console.log('  FAIL 4b. loose buttons -- ' + String(e.message).split('\n')[0]); }
+
+  try {
   console.log('\n5. Approved is what the FC approved, and nothing else');
   await open('approved');
   const r = await rows();
@@ -631,11 +699,20 @@ async function boot(browser) {
   const ah = await heads();
   check('Approved draws eleven columns and no Done Repair', ah.length + ' ' + ah.some((h) => /Repair/i.test(h)), '11 false');
   check('every Approved row spans those eleven', JSON.stringify((await overflow()).spans), '[11]');
-  await page.evaluate(() => {
+  /* THE TRACK CELL. It answers with the ABSENCE rather than passing over
+     it: this read used to filter an overflow list for `rc-track` and take an
+     empty list as a pass, which is also what a page drawing NO Track cell
+     gives — so it passed on exactly the page it was written for. One walk to
+     a line, and the thumbnails lining up, are driven in
+     `work_records_is_one_clean_page.cjs`, where the cell is drawn. */
+  const trk = await page.evaluate(() => {
     const td = document.querySelector('#recview-list .rec-table:not(.rej-table) tbody td.rc-track');
-    if (td) td.innerHTML = '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg><span class="trk-far">1.63 km</span></button>';
+    if (!td) return 'no Track cell is drawn at all';
+    td.innerHTML = '<button type="button" class="trk-btn"><svg class="trk-mini" viewBox="0 0 92 52"></svg><span class="trk-far">1.63 km</span></button>';
+    const b = td.querySelector('.trk-btn').getBoundingClientRect(), c = td.getBoundingClientRect();
+    return (b.right > c.right + 0.5 || b.left < c.left - 0.5) ? 'it runs out of the cell' : 'fits';
   });
-  check('a Track Record of 1.63 km fits its cell', (await overflow()).bad.filter((b) => /rc-track/.test(b)).join(','), '');
+  check('a Track Record of 1.63 km fits its cell', trk, 'fits');
 
   /* ── 10. THE ACTIONS HEADING FILTERS CHECKED / UNCHECKED ─────────── */
   const pick = async (v) => { await page.click('#rec-chk-btn');

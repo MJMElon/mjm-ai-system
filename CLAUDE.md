@@ -760,6 +760,14 @@ duplicate in it, which is exactly the kind of thing that gets lived with.
   retired plot is still offered. Deliberate for now: the ranges are the
   floor anyway, so filtering would only ever hide a plot the pickers go on
   offering from the range, which is two rules disagreeing rather than one.
+  **THE ONE THING THAT DOES OBEY IT IS THE MAP** (`shared_plot_map.js`,
+  which drops a row reading false). So *inactive* today means **not drawn
+  on a map** and nothing else, and the office asked what it meant the day
+  they noticed — **19 of the 110 rows were already false**, every one of
+  them a `-R` plot keyed between June and August. The day they want a
+  **stop using this plot but keep its records** state, that is the one line
+  in each of the four readers; until they ask, the ✕ on the settings page
+  is the only way a plot leaves a picker.
 - **The dock carries no `?v=` on its 52 pages** — a documented exposure of
   that file, the same one `shared_cf_select.js` has on 53. The change is
   additive and soft, so a browser holding yesterday's copy behaves exactly
@@ -822,6 +830,70 @@ section 4 drives the ORDER that breaks a list-built spelling map — narrow with
 no records, then narrow again with the records back — because that is the one
 way to catch the second-pass bug, and a fixture that happens to load its
 records first passes over it.
+
+#### AND THE ADD BUTTON ONLY EVER INSERTED, so one plot was on the list twice
+
+The office asked where the plot numbers are controlled and, told it is the ✕
+and the + on that page, found the next thing: **N5-R had TWO rows in UNN 2**.
+`addPlot` in `operation/operation_settings.html` does one INSERT and asks
+nothing, so a second press for a plot already on the list makes a second row —
+and every picker in the company then offers that plot twice under two
+identical options.
+
+**THEIR OWN QUESTION WAS THE RIGHT ONE AND THE ANSWER WAS BETTER THAN THEY
+FEARED** — *"合二为一比较好 因为怕两边都有数据"*. There was nothing to merge,
+and it is worth writing down why, because the same worry will come back the
+next time a row is duplicated anywhere here: **nothing in this system points
+at a `shared_plots` row by id.** There is no foreign key onto that table at
+all, and every work record, ledger row, capacity figure and stock allocation
+names its PLOT as text — which is the rule this file already has one heading
+for (*a work record names its PLOT and nothing else*). So N5-R's 29
+maintenance records, 32 ledger rows, 1 capacity and 4 allocations were one
+lot filed under the name, never two. The two rows were identical on every
+column but the id and the insert time, and both carried no map boundary.
+
+`shared/RUN_ME_one_row_per_plot.sql` is the repair, and four of its rules are
+rules this file already has:
+
+- **IT SWEEPS EVERY PLOT.** One batch is the example, never the scope.
+- **IT DELETES ONLY A TRUE COPY** — every column matching except the id and
+  the insert time, compared through `to_jsonb` so a column added later is
+  compared too — and keeps the EARLIEST row. A plot whose rows genuinely
+  DIFFER is left alone and NAMED, because which of them is right is a
+  question about that plot. That covers a row spelled differently in its own
+  name as well: choosing which spelling survives is the same kind of
+  decision, so it names the pair and stops.
+- **THE INDEX IS THE NEVER AGAIN, because the form is not the only writer.**
+  A row can be made by hand in the dashboard, and a browser holding the page
+  goes on running the old form. `shared_plots_one_row_per_plot` is unique on
+  `upper(btrim(plot_name))`, and it is only installed once the table really
+  holds one row per plot — a run that could not finish the clearing leaves it
+  off and says so.
+- **A REFUSED PRESS MUST NOT READ AS A BROKEN BUTTON.** With the index in,
+  pressing Add twice comes back 23505, so `addPlot` now says *N5-R is already
+  on the list* in words and names the pencil for changing its nursery. A raw
+  duplicate-key alert is the same fault the office already met on the section
+  ✕ of the audit board.
+
+**It also names, and does not touch, a plot spelled two ways** — `B01` beside
+`B1`, which `plotKey` reads as ONE plot and this table holds as two rows. The
+spelling test is the app's own, leading zeros included, written without a
+regular expression because the SQL Editor has choked on one. Production has
+none today.
+
+**WHAT IT MOVED: 110 rows to 109**, one copy of N5-R, the index installed.
+Dry-run first against the real 110 rows on the scratch Postgres, then run.
+Also tested there against a plot whose two rows differ (deletes nothing,
+names it, leaves the index off), a copy differing only in case and a stray
+space, an empty list, and twice in a row.
+
+`tests/one_row_per_plot.cjs` is 23 checks and **6 fail on the previous
+page**: it reads the repair file with the COMMENTS STRIPPED, because the file
+explains in prose what it does not do and a plain search reads the
+explanation as the thing itself — the house trap, met again — and then drives
+the REAL settings page with the database refusing, once with a 23505 and once
+with a policy error, so the one message that must NOT be softened is held
+beside the one that must.
 
 ## A month keeps its own work records
 
@@ -3803,6 +3875,71 @@ orphan as a whole word. **That suggestion is never applied by anything.** The
 office confirms, and `shared/RUN_ME_worker_name_was.sql` names its pairs.
 
 `tests/worker_is_the_register_row.cjs` holds all of it.
+
+**A KEYER ON NO REGISTER ROW IS A STAFF LOGIN, and its crewless record
+credits nobody.** A record with no `worked_by` falls back to `reported_by`,
+which is right for a worker phone (it signs with the register name) and
+wrong for the FC Portal (it signs with the conductor). The page and the
+claim both ask `_notAWorker` / `notAWorker`: a keyer that is not a general
+worker, OR is on no register row under any name it has had, is not
+credited and not warned about. An unread register answers no. **FC and
+Assistant FC never do maintenance work** (the office, more than once), so a
+conductor is never credited. Amri (six UNN 2 P & D records in Sep and Oct)
+was the case, and Handan the same. **Amri and Amri 2 are two different
+people**: Amri was a worker who has left, Amri 2 is an Assistant FC. A file
+once linked the two (`RUN_ME_amri_was_amri_2.sql`); it was wrong, it was
+deleted, and the link it made was taken back off Amri 2. Never link two
+names on the register without the office saying they are one person.
+
+### AND THE JOBS TICK WAS NOT ONE OF THE REASONS A NAME HAS NO COLUMN
+
+The office sent back a Worker Record banner reading *"The field credited work
+to these names and they have no column here, so their share of the plot is not
+counted and the Nursery Payroll will not pay it: **Martini**"*.
+
+**SHE IS ON THE REGISTER, ACTIVE, FILED UNDER UNN 1, ROLE GENERAL WORKER** —
+so none of the five answers `_whyNoColumn` could give was the true one. What
+has no column is her because **`maint_general` is false**: Jobs → Work
+Maintenance unticked on her own Worker Namelist record, which is **rule 1 of
+`isGeneralWorker`** and beats everything under it.
+
+**BOTH ANSWERS IT REACHED INSTEAD WERE WRONG, in the two ways this file is
+most careful about:**
+
+| | |
+|---|---|
+| a crew keyed on the job | *"not in the worker list for this job — Settings, Worker List for Each Job"* — over a card where **UNN 1 · Workers was already dragged onto P & D**. A sentence sending somebody to a setting that cannot move it, because `shared_job_crew.js` resolves a group's people through `isGeneralWorker` as well, so that group does not carry somebody whose tick is off. |
+| none keyed | *"is a General Worker on the register, so has no column on these sheets"* — **the screen contradicting itself**, since that is the one role which does get a column. |
+
+So `pay.whyJobOff` is a sixth answer, and **it is asked before the crew and
+before the role** — the ordering is the whole of the fix, and the test asserts
+it on the SOURCE as well as on the answers, because a later hand moving the
+crew test back above it puts the office exactly where they were.
+
+Three things in it, and two are rules this file already has:
+
+- **IT IS READ OFF THE ROW OF THIS NURSERY**, not any row of that name. A
+  worker filed under another nursery is not asked about the tick at all —
+  *filed under BNN* is what this sheet can act on, and it reads exactly as it
+  did before.
+- **IT DOES NOT TAKE THE INACTIVE ANSWER AWAY.** Somebody who has left with
+  their tick off reads *"marked Inactive, last day 31 Oct"*, because ticking a
+  box would not bring them back.
+- **A TICK THAT IS ON IS NEVER A REASON**, and the same rule read the other
+  way round: `maint_general: true` on a Field Conductor makes him a general
+  worker by rule 1, so the ROLE answer is not given for him either.
+
+**WHAT IT DOES NOT DO IS DECIDE THE TICK.** Whether Martini is on the
+maintenance sheets is the office's own answer on the Worker Namelist, and the
+banner's job is to say which screen to go to. Her two verified records (U13 on
+8 Nov, U3 on 3 Oct) start counting again the moment it is ticked.
+
+`tests/the_banner_names_the_jobs_tick.cjs` drives the SHIPPED `_whyNoColumn`
+beside the SHIPPED `isGeneralWorker` and both shipped dictionaries — the whole
+argument is that the tick is rule 1 of that function, so a restated copy of
+either would prove nothing about the ordering. **9 of its 20 checks fail on the
+previous build**, the two headline ones in the office's own terms.
+**Nothing to run in the database.**
 
 ## Two lists, two people: what to DO and what to CHECK
 
@@ -9871,6 +10008,63 @@ raw address. `_maintWho` / `_maintWhen` are its two display helpers here.
   Seed Planting Check button, which had been printing the email since it was
   written. Change one, change the others.
 
+**Everything above is the history of this cell, not its current shape** — the
+name came back OFF a month later, and the section below is why. What is still
+exactly true of it is the resolver, the fail-open, that the stored row never
+moves, that the chip must not wrap, and that one rule serves every sheet.
+
+#### AND THE NAME CAME OFF THE ROW: 我要和work record一样
+
+The office sent a crop of the **Work Records** chip — a small mint `✓ CHECKED`
+— beside the Transplanting and Pre Nursery columns, and ended it in two
+messages: *"我要和work record一样"*, then *"我讲多少次了"*.
+
+**THEY ARE RIGHT, AND THE REASON THE NAME STOPPED BEING RIGHT IS A FACT ABOUT
+WHO PRESSES IT: one person checks.** Every row of Nov 2026 on both sheets
+reads `checked_by = Esther Wong Sze Qi` — the figure was read off the database
+before anything was changed, because a badge showing the wrong person would
+have been a real fault and not a look. So the name was the same down a whole
+column, answering nothing per row, while being the loudest thing on the sheet:
+13px, weight 900, uppercase, about 215px of pill, which is the right size for
+the word CHECKED and the wrong one for *Esther Wong Sze Qi*. **The one question
+that column is read for is WHICH ROWS ARE CHECKED**, and a green chip answers
+it — the same sentence as *"default的全部不要"*, where eighteen identical chips
+made an untouched table look full.
+
+**THE NAME IS NOT LOST, and that is what makes this safe.** It is in the hover,
+and the claim form still SIGNS with it (`pdfCheckedNote`), which is where
+somebody adding up and signing needs it — *the paper says it twice* is still
+the rule, it is only the screen that stopped saying it fifty times.
+
+**AND IT WAS FIVE LOOKS, NOT ONE.** `_checkedChipHtml` was shared by
+Transplanting, Culling Monitoring and the added jobs; **Work Records restated
+it** (the word, in its own markup, with a `_recCheckedTip` of its own) and
+**Seed Planting had a button of its own** carrying the name AND the date, which
+is the longest of them and the sheet the office cropped. The CSS said the same
+thing twice over, the Work Records table overriding the base pill down to the
+quiet chip in two places, one of which was already dead. All five go through
+`_checkedChipHtml` now and the quiet chip is the BASE rule rather than an
+override, so there is nothing left to drift.
+
+Three smaller things:
+
+- **`extra` is a sentence appended to the HOVER**, for a sheet whose Checked
+  means something of its own — Seed Planting's *this row is on the Seed
+  Planting payroll*. That sentence was on the button that went, and a removal
+  that loses it is a removal that costs something.
+- **The DATE left the face with the name.** It was only ever on the Seed
+  Planting one; the hover has carried it on all the others since the chip was
+  written.
+- **`_recCheckedTip` is GONE**, not left standing — it was the restatement.
+  `.sp-checked` and both `#recview-list` badge overrides went with it.
+
+**Nothing to run in the database.** The stored `checked_by` is untouched, and
+the test reads it out of the database beside the chip for exactly that reason.
+`tests/culling_incentive.cjs` and `tests/the_transplant_claim_asks_the_office
+.cjs` drive the real chip; the second one had been **dying** at that cell —
+it lifted `_tpCheckCell` and never lifted `_checkedChipHtml`, so seven checks
+under it had gone unasked, the house trap again.
+
 ### Checked and Verified are TWO signatures, and the claim carried one
 
 `pdfVerifiedNote` has said *"Verified by X on <when>"* at the foot of every
@@ -11354,6 +11548,41 @@ list with the transplanting row moved to Other, against a database with
 none, and against two genuine candidates. The list came back the length it
 started both times it should have, and running it again changes nothing.
 
+##### AND THE SEED PLANTING RATE HAD ALREADY DONE IT, which is how the rule above was earned
+
+The office found it themselves two months later — *"payroll那边有两个seed
+planting也是 你看看什么问题"* — and it is the fault this whole sub-section was
+written to avoid, one file earlier.
+
+`RUN_ME_seed_planting_workers.sql` asked ONE question: is there a row whose
+Used For is `seed_planting`. There was not, so it inserted one. **It never
+looked for the row the office had keyed themselves**, which was sitting under
+Used For **Other** at the same RM 0.02, so the list came to carry two rows
+reading Seed Planting. The Hy Plug file above was written six weeks later and
+re-files instead; that block now has the same shape, so a fresh database
+cannot make the pair again.
+
+**NO MONEY EVER MOVED, and that was CHECKED rather than assumed**: both rows
+read RM 0.02, and **neither had ever been named by a work entry**
+(`mjmnpayroll_work_entries.rate_id`). The claim prices off the row whose Used
+For is Seed Planting and ignores the other entirely, so the second row was
+doing nothing but sitting in a list.
+
+`shared/RUN_ME_one_seed_planting_rate.sql` is the repair, and the direction
+matters: **the OFFICE's row is the one kept**, moved onto Used For Seed
+Planting with their own wording, their unit and their name on it, and the row
+the file made is deleted — which is exactly what a fresh run of the corrected
+file now does, so the live list and a new database end up the same. Four
+things it refuses: a row named by a work entry is never deleted, two
+candidates move neither, the file-made row is deleted only when the file is
+what made it, and nothing happens at all unless there really are two. Tested
+on the scratch Postgres against the office's own five rows, against a work
+entry naming one of them, against two candidates, against a list already
+correct, and twice.
+
+**WHAT IT MOVED:** two rows to one. The surviving row is theirs, RM 0.02 a
+Seed.
+
 **The section head cannot be a `<thead>`** — there are two of them — so
 `.pn-job-row`, `.pn-head` and `.pn-sub-row` carry the look `thead th` gives
 every other table, and the job total deliberately does NOT wear the foot's
@@ -11937,6 +12166,36 @@ Done Repair is off both tabs; `r.repaired` is still stored and read by
 nothing on this table. Track Record is 136px so a picture and `1.63 km`
 fit. Section 9 of `the_records_list_is_three_parts.cjs`.
 
+**AND SEVERAL WALKS ON ONE ROW GO STRAIGHT DOWN** — *"不要跟我玩tetris 我要
+一行下来"*, over a cell holding seven. A job worked by several people is
+several records and several walks, all in the one cell, and they were
+`inline-flex`: two short ones shared a line, and **every thumbnail sat at a
+different x**, because the distance beside it is a different width on every
+row. **The rule four hundred lines up has said *"they stack rather than
+squeezing onto one line"* since the day it was written** — `display:block;
+width:100%` — and the thumbnail that was added later overrode it to
+`inline-flex` twice over, so the comment went on asserting a rule the code
+had stopped obeying.
+
+Two things, and the second is the half that still reads ragged once they
+stack: the button is a **block-level flex** again (`display:flex;
+width:100%`), and the distance is **one width** (`flex:0 0 46px`,
+left-aligned) so the pictures above and below sit in one column. Left to
+size itself, the text pushes its own thumbnail sideways and *3 m* and
+*119 m* start in different places. 46px holds `1.63 km`, which is the
+longest this column can draw, and the whole button then measures 116 of the
+cell's 128.
+
+**What the test proves is the STAGGER**, and that is the check that fails on
+the previous rule. The two-to-a-line half cannot be reproduced at 136px,
+which is one button wide whatever the rule says — the office saw it because
+their Track column had grown — so the line count is asserted to stop
+`inline-flex` coming back rather than as a reproduction. Section 4 of
+`work_records_is_one_clean_page.cjs`, which is where the cell is drawn; the
+`1.63 km` check in `the_records_list_is_three_parts.cjs` **was passing over a
+page that drew no Track cell at all** (an empty overflow list reads the same
+as no cell) and says which it is now.
+
 The Actions heading carries a Checked filter, a funnel ICON and a small
 menu, never a dropdown (*"加这样的icon就可以了 不要drop down"*); the value is
 the hidden `rf-filter-check`, on the APPROVED tab only (All,
@@ -12128,12 +12387,60 @@ nothing else on it cannot see where the records were put. The check is
 written as **which group the row falls under**, not as a position in the
 list, because what the office asked for is where it is FILED.
 
-**A "Not on schedule" row carries Approve, Edit and Delete** (*我说要有
-delete edit approve button*), the Sent back list's own three
-(`approveSubmission` / `editSubmission` / `deleteSubmission`), which now find
-a WAITING record too (`_submissionById` reads `pendingFieldRecords` as well).
-Approve verifies the worker record; Edit hides the sent-back reason on a
-record that was never sent back.
+##### AND IT CARRIES THE SAME THREE BUTTONS AS THE ROWS ABOVE IT
+
+*"也要和上面有一样的选项 edit approved delete"*, then *"我说要有delete edit
+approve button"*. The loose row had the tag and nothing to press — so **the one row on the list that is a QUESTION was
+the one row nobody could answer from here.** The office had to go looking
+for the same record on the sent-back tab, which by definition does not hold
+it, or leave it where it was.
+
+**THEY ARE THE SUBMISSION HANDLERS, AND THAT IS WHY THIS IS THREE LINES
+RATHER THAN A SCREEN.** A loose row IS a `nops_maint_field_records` row —
+the same thing the sent-back list edits — so `approveSubmission`,
+`editSubmission` and `deleteSubmission` already fit it exactly: they ask the
+permission, they name what they are about to do, they re-read afterwards,
+and `deleteSubmission` already takes the paired schedule row with it where
+the rule can pick out exactly one. Three new handlers written here would be
+the thinner copy this file is full of, and the test asks for the CALL rather
+than the icon so a build that grew them fails.
+
+Four things in it, and three are rules this file already has:
+
+- **`_submissionById` LOOKS IN BOTH POOLS, and that is the whole of the
+  wiring.** It read `rejectedFieldRecords` only, so every one of those three
+  handlers returned having silently done nothing on a pending id — a button
+  that is drawn and does not work, which is worse than no button. Sent back
+  is asked FIRST, so an id in that list answers exactly as it always did and
+  nothing that worked before can change.
+- **THE MODAL MUST NOT CLAIM A REJECTION.** It is `Edit Sent-Back Record`
+  with a red *⛔ No reason was given* over it, which on a record nobody has
+  looked at yet reads as a refusal somebody forgot to explain — and sends
+  the office hunting for a conductor who never pressed anything. The title
+  and the banner follow `rejected_at`, and the waiting wording says the
+  other thing that has to be said: **saving a correction here does NOT
+  approve it.**
+- **THE PAINT COMES FREE.** `applyNopsAdminUI` greys by `[onclick^="fn("]`
+  and `FN_NEED` already carries all three, so a login without the tick gets
+  the same greyed buttons it gets everywhere else, and `guardEveryWriter`
+  refuses at the write wherever the button is drawn.
+- **THAT CELL MAY WRAP, which no other action cell may.** It carries a pill
+  AND three icons, and `white-space:nowrap` on the pair makes the narrowest
+  column on the row the widest and pushes the quantities off the screen.
+  `.rc-act-loose` is the one exception, and the pill sits on its own line
+  above the buttons — which is also the order it reads in: what the row is,
+  then what can be done about it.
+
+**A PARALLEL SESSION BUILT THE SAME THREE BUTTONS**, and the two were merged
+rather than one replacing the other: its `.rec-loose-act` wrapper is what
+lays the icons out under the tag, and this half is the `_submissionById`
+widening, the delete tooltip in both languages and the slate note above. The
+one place they differed is the modal, and it is the instructive one: the
+other copy HID the banner on a waiting record, which is honest and says
+nothing, where the slate note says the thing somebody is about to get wrong.
+
+Section 4b of `tests/the_records_list_is_three_parts.cjs` is 10 checks and
+**9 fail on the previous page.** **Nothing to run in the database.**
 
 #### AND IT IS DRAGGED ONTO THE ROUND IT BELONGS TO
 
@@ -12704,6 +13011,14 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
   tabs draw (`loadingSeedlingsRows`, `cullIncentiveRows`).
 - `wrDownloadGo` reads the data a nursery not on screen needs (transplanting,
   DOs, culling) BEFORE the file is made.
+
+**Print beside the page heading** (*"Batu Niah Nursery — Nov 2026"*, on Work
+Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
+Weeding and Interrow of the nursery and month on screen in ONE file, a
+section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
+sheet. It opens the PRINTER WINDOW (`print: true`: `autoPrint` and a hidden
+iframe, the Seed Audit route), where the office picks Save as PDF or a
+printer; it downloads only if that fails.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.

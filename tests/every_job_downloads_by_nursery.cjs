@@ -62,6 +62,8 @@ const server = http.createServer((req, res) => {
       splitTextToSize(t) { return [String(t)]; }
       text(t, x, y) { g('text', [x, y]); this.lines.push({ t: String(t), p: this.page }); }
       save(n) { this.saved = n; }
+      autoPrint() { this.autoPrinted = true; }
+      output() { return new Blob(['%PDF-1.3'], { type: 'application/pdf' }); }
     } };
     window.Chart = class { constructor() {} update() {} destroy() {} resize() {} };
     const q = () => { const p = new Proxy({}, { get(_, k) {
@@ -163,6 +165,29 @@ const server = http.createServer((req, res) => {
     const d = window.__PDFS[0]; return d ? { saved: d.saved, pages: d.orients.length } : null;
   }), null);
   check('one nursery picked is one section', one && [/_UNN2_/.test(one.saved), one.pages], [true, 1]);
+
+  // ── 3b. Print beside the heading: the four maintenance jobs, one file ──
+  const pa = await guard(() => page.evaluate(() => {
+    const btns = ['record-print-maint', 'payroll-print-maint'].map(id => !!document.getElementById(id));
+    window.__PDFS.length = 0;
+    if (typeof printMaintAll !== 'function') return { btns, none: true };
+    /* The fixture opens on a nursery with no crew; UNN 1 has fourteen. */
+    const sel = document.getElementById('global-nursery'), was = sel.value;
+    sel.value = 'UNN1';
+    try { printMaintAll(); } finally { sel.value = was; }
+    const d = window.__PDFS[0];
+    const fr = [...document.querySelectorAll('iframe')].find(f => /^Worker_Record_Maintenance_/.test(f.title || ''));
+    return d ? { btns, n: 'UNN1', saved: fr ? fr.title : d.saved, printed: !!d.autoPrinted && !!fr, downloaded: !!d.saved, pages: d.orients.length,
+      titles: d.lines.map(l => l.t).filter(x => /^WORKER RECORD/.test(x)) } : { btns };
+  }), null);
+  check('a Print button sits beside both page headings', pa && pa.btns, [true, true]);
+  check('Print opens the printer window (Save as PDF or a printer), not a download',
+    pa && [pa.printed, pa.downloaded], [true, false]);
+  check('Print makes one file named for the nursery and month',
+    !!(pa && new RegExp('^Worker_Record_Maintenance_' + pa.n + '_').test(pa.saved || '')), true);
+  check('…a section for each of P & D, Manuring, Weeding and Interrow',
+    pa && pa.titles && [/P & D|P&D/i, /MANURING|MEMBAJA/i, /WEEDING|MERUMPUT/i, /INTERROW|SELINGAN/i]
+      .map(r => pa.titles.some(x => r.test(x))), [true, true, true, true]);
 
   // ── 4. Loading Seedlings downloads, titled as Loading Seedlings ──
   const ls = await guard(() => page.evaluate(async () => {
