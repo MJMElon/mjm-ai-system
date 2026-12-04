@@ -1236,6 +1236,12 @@ function renderPayroll() {
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
   if (!tbl) return;
+  /* A MAIN NURSERY JOB NEVER DRAWS UNDER THE PRE NURSERY. The circles already
+     follow the side bar when a job is picked, but a sheet drawn while the
+     nursery on the row is still Pre Nursery read "Pre Nursery — Nov 2026"
+     over Weeding, Manuring and the rest. Asked again here, on every draw, so
+     no path into the sheet can skip it. */
+  syncJobNurseries();
   _syncMaintPrintBtn();
   /* The Hyplug table is only drawn by the Pre Nursery sheet; any other sheet
      must not carry it. */
