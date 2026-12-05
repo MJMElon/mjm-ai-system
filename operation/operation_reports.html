@@ -5149,7 +5149,12 @@ function buildMovementSection(scope, ev, ctx) {
      difference being called explained. */
   const calsFor = (r) => {
     if (scope !== 'pre') return null;
-    const all = (ctx.batchCals || {})[_mvBatchKey(r.batch)] || [];
+    /* ONLY THE CALIBRATIONS DATED IN THE PERIOD ON SCREEN. A November
+       report listed every calibration the batch had ever had, 2025 ones
+       included -- the office asked for the month they picked and nothing
+       else. A calibration with no date cannot be placed and is left out. */
+    const inPeriod = (c) => !!c.date && !(ctx.fromStr && c.date < ctx.fromStr) && !(ctx.toStr && c.date > ctx.toStr);
+    const all = ((ctx.batchCals || {})[_mvBatchKey(r.batch)] || []).filter(inPeriod);
     if (!all.length) return null;
     const kk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const place = kk(r.place);
