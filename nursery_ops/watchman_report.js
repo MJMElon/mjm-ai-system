@@ -44,6 +44,7 @@
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
       all: 'All', pending: 'Pending', approved: 'Approved', verified: 'Verified',
       noneTab: 'Nothing here this month.',
+      time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -57,6 +58,7 @@
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
       all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', verified: 'Disahkan',
       noneTab: 'Tiada apa-apa di sini bulan ini.',
+      time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -187,20 +189,12 @@
     return /permission|policy|row-level|42501/i.test(m);
   }
 
-  async function renderWatchman() {
-    const box = document.getElementById('recview-watchman');
-    if (!box || !box.classList.contains('active')) return;
-    const seq = ++drawSeq;
-    const loc = code(typeof getNursery === 'function' ? getNursery() : 'BNN');
-    const ym = ((document.getElementById('global-month') || {}).value || '').trim();
-    const mm = /^(\d{4})-(\d{2})$/.exec(ym);
-    const placeName = (typeof NURSERY_NAMES !== 'undefined' && NURSERY_NAMES[loc]) || loc;
-    box.innerHTML = `<div class="wm-wrap"><div class="wm-note">${escH(L('loading'))}</div></div>`;
-    if (!mm || typeof _supabase === 'undefined' || !_supabase) return;
-    const from = `${mm[1]}-${mm[2]}-01`;
-    const to = addDays(addDays(from, 31).slice(0, 8) + '01', -1);
-
-    let settings = {}, logs = [], checks = new Map();
+  /* ONE READ of a location's month, used by the report and by the Worker
+     Activity sheet, so the two cannot disagree about which nights there are
+     or which of them the FC has verified. Newest night first. */
+  async function loadMonth(loc, from, to) {
+    let settings = {}, logs = [];
+    const checks = new Map();
     try {
       // reason and video_url come with RUN_ME_mata_malam_no_patrol.sql; a database without them
       // still gives the report, asked again without the two columns
@@ -225,25 +219,43 @@
         .gte('shift_date', from).lte('shift_date', to);
       if (!c.error) (c.data || []).forEach(r => { if (code(r.location) === loc) checks.set(r.shift_date, r); });
     } catch (err) {
-      if (seq !== drawSeq) return;
-      box.innerHTML = `<div class="wm-wrap"><div class="wm-note wm-bad">${escH(refusedRead(err) ? L('refused') : L('failed'))}</div></div>`;
-      return;
+      return { err };
     }
-    if (seq !== drawSeq) return;
-
     const plan = planFor(settings, loc);
     const now = Date.now();
     const today = shiftDate(new Date(now));
     const rows = [];
     if (plan.active && firstLogDate) {
       const start = firstLogDate > from ? firstLogDate : from;
-      // Newest night first: the record opens on what happened last
       for (let d = today < to ? today : to; d >= start; d = addDays(d, -1)) {
         const n = night(d, loc, plan, logs, now);
         if (n.state) rows.push(n);
       }
     }
     rows.forEach(r => { r.check = checks.get(r.date) || null; r.approved = !!r.check || r.date < VERIFY_FROM; });
+    return { plan, logs, rows };
+  }
+
+  async function renderWatchman() {
+    const box = document.getElementById('recview-watchman');
+    if (!box || !box.classList.contains('active')) return;
+    const seq = ++drawSeq;
+    const loc = code(typeof getNursery === 'function' ? getNursery() : 'BNN');
+    const ym = ((document.getElementById('global-month') || {}).value || '').trim();
+    const mm = /^(\d{4})-(\d{2})$/.exec(ym);
+    const placeName = (typeof NURSERY_NAMES !== 'undefined' && NURSERY_NAMES[loc]) || loc;
+    box.innerHTML = `<div class="wm-wrap"><div class="wm-note">${escH(L('loading'))}</div></div>`;
+    if (!mm || typeof _supabase === 'undefined' || !_supabase) return;
+    const from = `${mm[1]}-${mm[2]}-01`;
+    const to = addDays(addDays(from, 31).slice(0, 8) + '01', -1);
+
+    const got = await loadMonth(loc, from, to);
+    if (seq !== drawSeq) return;
+    if (got.err) {
+      box.innerHTML = `<div class="wm-wrap"><div class="wm-note wm-bad">${escH(refusedRead(got.err) ? L('refused') : L('failed'))}</div></div>`;
+      return;
+    }
+    const { plan, logs, rows } = got;
     const nApp = rows.filter(r => r.approved).length, nPend = rows.length - nApp;
     const shown = rows.filter(r => section === 'all' || (section === 'approved') === r.approved);
     const over = shown.filter(r => r.state !== 'wait');
@@ -283,6 +295,136 @@
       </div>${body}</div>`;
   }
 
+
+  /* WORKER ACTIVITY, Mata Malam: a tick sheet like Interrow and Manuring
+     ("可以tick工人名字 ... 因为unn2他们是轮流值班 ... 三个nursery做成一样版本").
+     One row per night the FC has VERIFIED (an unverified night is still on
+     Pending in the Monthly Night Watchman Record), a column per guard, and a
+     tick where that guard worked that night.
+
+     THE TICKS START AS WHO CHECKED IN, and the office corrects them. A night
+     nobody has touched reads the guards off the check-ins and stores nothing;
+     the first press on that night writes the whole night (what it showed,
+     with the press applied), so a correction never loses the other names.
+     Stored like every other sheet: nops_maint_payroll, work_type mata_malam,
+     one entry per night keyed by its date. Nothing on it is priced: the
+     claim reads only the maintenance work types.
+
+     THE COLUMNS are every guard who checked in at this nursery this month,
+     plus any name ticked by hand; Add guard puts anybody else on. */
+  let actSeq = 0;
+  let actCache = null;          // { key, got }
+  const MM_TYPE = 'mata_malam';
+  const extraCols = {};         // `${loc}|${ym}` -> names added by hand this session
+
+  function mmStore() {
+    const k = payrollKey(getNursery(), getMonth(), MM_TYPE);
+    if (!payrollData[k]) payrollData[k] = {};
+    return payrollData[k];
+  }
+  function loggedGuards(got, loc, date) {
+    const set = new Set();
+    got.logs.forEach(l => {
+      if (l.shift_date !== date || code(l.location) !== loc || l.status === 'missed') return;
+      const w = String(l.worker_name || '').trim();
+      if (w) set.add(w);
+    });
+    return set;
+  }
+  function tickedOn(got, loc, date) {
+    const st = mmStore()[date];
+    if (st) return new Set(Object.keys(st).filter(w => st[w]));
+    return loggedGuards(got, loc, date);
+  }
+
+  async function renderWatchmanActivity(fresh) {
+    const tbl = document.getElementById('payroll-table');
+    if (!tbl) return;
+    const seq = ++actSeq;
+    const loc = code(typeof getNursery === 'function' ? getNursery() : 'BNN');
+    const ym = ((document.getElementById('global-month') || {}).value || '').trim();
+    const mm = /^(\d{4})-(\d{2})$/.exec(ym);
+    const msg = (txt, bad) => `<tbody><tr><td style="padding:2rem;text-align:center;color:${bad ? 'var(--danger,#c0392b)' : 'var(--text-faint)'};font-size:13px;">${escH(txt)}</td></tr></tbody>`;
+    if (!mm || typeof _supabase === 'undefined' || !_supabase) { tbl.innerHTML = msg(L('loading')); return; }
+    const from = `${mm[1]}-${mm[2]}-01`;
+    const to = addDays(addDays(from, 31).slice(0, 8) + '01', -1);
+    const key = loc + '|' + from;
+    let got = actCache && actCache.key === key && fresh !== true ? actCache.got : null;
+    if (!got) {
+      tbl.innerHTML = msg(L('loading'));
+      got = await loadMonth(loc, from, to);
+      if (seq !== actSeq || (typeof _payrollView !== 'undefined' && _payrollView !== MM_TYPE)) return;
+      if (got.err) { tbl.innerHTML = msg(refusedRead(got.err) ? L('refused') : L('failed'), true); return; }
+      actCache = { key, got };
+    }
+    const placeName = (typeof NURSERY_NAMES !== 'undefined' && NURSERY_NAMES[loc]) || loc;
+    if (!got.plan.active) { tbl.innerHTML = msg(L('off', { n: placeName })); return; }
+    const nights = got.rows.filter(r => r.approved).slice().reverse();   // oldest first, like the other sheets
+    if (!nights.length) { tbl.innerHTML = msg(L('noneAct')); return; }
+
+    const store = mmStore();
+    const names = new Set();
+    got.logs.forEach(l => {
+      if (code(l.location) !== loc || l.status === 'missed') return;
+      const w = String(l.worker_name || '').trim();
+      if (w) names.add(w);
+    });
+    Object.values(store).forEach(st => Object.keys(st || {}).forEach(w => { if (st[w]) names.add(w); }));
+    (extraCols[key] || []).forEach(w => names.add(w));
+    const wk = [...names].sort((a, b) => a.localeCompare(b));
+    const totals = {}; wk.forEach(w => { totals[w] = 0; });
+    const q = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    let h = `<thead>
+      <tr><th class="wk-th" colspan="${3 + wk.length}">Mata Malam</th></tr>
+      <tr><th>${escH(L('date'))}</th><th>${escH(L('time'))}</th><th>${escH(L('place'))}</th>
+        ${wk.map(w => `<th class="mm-wk">${escH(w)}</th>`).join('')}</tr>
+    </thead><tbody>`;
+    nights.forEach(r => {
+      const on = tickedOn(got, loc, r.date);
+      const mine = got.logs.filter(l => l.shift_date === r.date && code(l.location) === loc && l.status !== 'missed');
+      const times = r.times.filter(t => t.done).map(t => clock(t.time));
+      const pins = [...new Set(mine.map(l => l.point).filter(Boolean))];
+      wk.forEach(w => { if (on.has(w)) totals[w] += 1; });
+      h += `<tr>
+        <td style="font-weight:600;white-space:nowrap;">${escH(r.date)}</td>
+        <td>${escH(times.length ? times.join(', ') : '-')}</td>
+        <td>${escH(pins.length ? pins.join(', ') : loc)}</td>
+        ${wk.map(w => `<td class="check-td${on.has(w) ? ' ticked' : ''}" title="${escH(w)}" onclick="mmTick('${q(r.date)}','${q(w)}')"></td>`).join('')}
+      </tr>`;
+    });
+    h += `</tbody><tfoot><tr class="jumlah-tr">
+      <td class="th-left" colspan="3">${escH(L('nights'))}</td>
+      ${wk.map(w => `<td>${totals[w]}</td>`).join('')}
+    </tr></tfoot>`;
+    tbl.innerHTML = h;
+
+    const extra = document.getElementById('payroll-extra');
+    if (extra) extra.innerHTML = `<div class="mm-add"><input id="mm-add-name" type="text" placeholder="${escH(L('name'))}"
+      onkeydown="if(event.key==='Enter')mmAddGuard()"><button type="button" class="btn btn-sm" onclick="mmAddGuard()">+ ${escH(L('addGuard'))}</button></div>`;
+  }
+
+  function mmTick(date, worker) {
+    if (!actCache) return;
+    if (typeof wrAllows === 'function' && !wrAllows(MM_TYPE)) return;
+    const loc = code(getNursery());
+    const store = mmStore();
+    if (!store[date]) {
+      store[date] = {};
+      loggedGuards(actCache.got, loc, date).forEach(w => { store[date][w] = 1; });
+    }
+    if (store[date][worker]) delete store[date][worker]; else store[date][worker] = 1;
+    renderWatchmanActivity();
+    persistPayroll(getNursery(), getMonth(), MM_TYPE);
+  }
+  function mmAddGuard() {
+    const box = document.getElementById('mm-add-name');
+    const name = ((box && box.value) || '').trim();
+    if (!name || !actCache) return;
+    (extraCols[actCache.key] = extraCols[actCache.key] || []).push(name);
+    renderWatchmanActivity();
+  }
+
   /* Printed through a hidden frame of its own, so the sheet is the report and
      not the whole page around it, and no popup blocker can eat it */
   function printWatchman() {
@@ -311,5 +453,8 @@
   window.renderWatchman = renderWatchman;
   window.wmSection = k => { section = k; return renderWatchman(); };
   window.printWatchman = printWatchman;
+  window.renderWatchmanActivity = renderWatchmanActivity;
+  window.mmTick = mmTick;
+  window.mmAddGuard = mmAddGuard;
   window.MJMWatchman = { planFor, night, shiftDate, byGuard };
 })();
