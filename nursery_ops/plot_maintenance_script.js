@@ -1263,6 +1263,21 @@ function _renderPayrollBody() {
      pressed and takes the pointer off it; `wrAllows()` inside each handler
      is what actually refuses, because a class cannot stop the keyboard and
      cannot stop a call — which this codebase has a heading about. */
+  /* Mata Malam: who guarded, when and where. No verify strip, no ticks, no
+     download: nothing on it is paid or locked here. */
+  if (_payrollView === 'mata_malam') {
+    const vb = document.getElementById('vb-workrec');
+    if (vb) { vb.className = 'verify-bar'; vb.innerHTML = ''; }
+    tbl.classList.remove('wr-shut');
+    const line = document.getElementById('payroll-form-line');
+    if (line) line.textContent = `Mata Malam (${NURSERY_NAMES[getNursery()] || getNursery()}) — ${t('pay.month')} ${getMonth()}`;
+    const hint = document.getElementById('payroll-hint');
+    if (hint) { hint.textContent = ''; hint.classList.remove('pay-hint-warn'); }
+    const off = document.getElementById('payroll-offreg');
+    if (off) off.style.display = 'none';
+    if (typeof renderWatchmanActivity === 'function') renderWatchmanActivity();
+    return;
+  }
   try {
     renderWorkRecVerify();
     const shut = workRecLocked(_payrollView);
@@ -4377,6 +4392,8 @@ const MAINT_PRINT_JOBS = ['pd', 'manuring', 'interrow', 'loading_seedlings'];
 function _syncMaintPrintBtn() {
   const b = document.getElementById('payroll-print-maint');
   if (b) b.style.display = MAINT_PRINT_JOBS.includes(_payrollView) ? '' : 'none';
+  const dl = document.getElementById('wr-dl-btn');
+  if (dl) dl.style.display = _payrollView === 'mata_malam' ? 'none' : '';
 }
 function printMaintAll() {
   return downloadPayrollPDF({ job: _payrollView, nurseries: [getNursery()], print: true });
@@ -18358,7 +18375,10 @@ const _cjCache = {};     // `${n}|${m}` -> { rows: {job: {rowKey: row}}, noTable
 const _cjLoading = {};
 
 function cjOwnKeys() { return customJobs.filter(j => j.sidebar !== false).map(j => j.key); }
-function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(cjOwnKeys()); }
+/* Mata Malam is an entry of the side bar and NOT a job: it has no scope row,
+   no worker list and no pay, so it is kept out of PAYROLL_VIEW_KEYS, which
+   every one of those reads. */
+function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(['mata_malam'], cjOwnKeys()); }
 function cjUnder(host) { return customJobs.filter(j => j.sidebar === false && j.under === host); }
 
 /* The side bar carries an entry for every job that asked for its own. */
