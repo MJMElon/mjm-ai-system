@@ -28,12 +28,22 @@
   const MIN = 60 * 1000;
   let firstLogDate = null;   // the first night anything was recorded, any location
   let drawSeq = 0;
+  // The tab open on the record: Pending (nights the Field Conductor has not
+  // verified yet) or Approved (nights he has), the same split as the Monthly
+  // Maintenance Record. Approved first: that is the record.
+  let section = 'approved';
+  // FC verification started here (MM_VERIFY_FROM in the FC Portal
+  // src/components/verify/watchman.js, change one, change the other). A night
+  // before it had no FC step to wait for, so it reads as approved.
+  const VERIFY_FROM = '2026-12-01';
   const T = {
     en: {
       title: 'Monthly Night Watchman Record', print: 'Print',
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
       ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
+      all: 'All', pending: 'Pending', approved: 'Approved', verified: 'Verified',
+      noneTab: 'Nothing here this month.',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -45,6 +55,8 @@
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
       ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
+      all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', verified: 'Disahkan',
+      noneTab: 'Tiada apa-apa di sini bulan ini.',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -144,11 +156,12 @@
   /* One line per guard: how many nights they worked at this location this
      month. UNN 2 is guarded in turns, so the night table alone cannot say who
      did how many days. A night is counted once, whatever was done on it. */
-  function byGuard(logs, loc, from, to) {
+  function byGuard(logs, loc, from, to, only) {
     const map = new Map();
     logs.forEach(l => {
       if (code(l.location) !== loc || l.status === 'missed') return;
       if (l.shift_date < from || l.shift_date > to) return;
+      if (only && !only.has(l.shift_date)) return;
       const who = String(l.worker_name || '').trim() || '-';
       if (!map.has(who)) map.set(who, new Set());
       map.get(who).add(l.shift_date);
@@ -187,7 +200,7 @@
     const from = `${mm[1]}-${mm[2]}-01`;
     const to = addDays(addDays(from, 31).slice(0, 8) + '01', -1);
 
-    let settings = {}, logs = [];
+    let settings = {}, logs = [], checks = new Map();
     try {
       // reason and video_url come with RUN_ME_mata_malam_no_patrol.sql; a database without them
       // still gives the report, asked again without the two columns
@@ -205,6 +218,12 @@
       settings = (s && s.data && s.data.settings) || {};
       logs = l.data || [];
       if (f && !f.error && f.data && f.data[0]) firstLogDate = f.data[0].shift_date;
+      // The FC verifications (shared/RUN_ME_mata_malam_fc_verify.sql). A database
+      // without the table reads as nothing verified yet, never as an empty report.
+      const c = await _supabase.from('mata_malam_night_checks')
+        .select('location, shift_date, verified_name, verified_by, verified_at')
+        .gte('shift_date', from).lte('shift_date', to);
+      if (!c.error) (c.data || []).forEach(r => { if (code(r.location) === loc) checks.set(r.shift_date, r); });
     } catch (err) {
       if (seq !== drawSeq) return;
       box.innerHTML = `<div class="wm-wrap"><div class="wm-note wm-bad">${escH(refusedRead(err) ? L('refused') : L('failed'))}</div></div>`;
@@ -224,24 +243,38 @@
         if (n.state) rows.push(n);
       }
     }
-    const over = rows.filter(r => r.state !== 'wait');
+    rows.forEach(r => { r.check = checks.get(r.date) || null; r.approved = !!r.check || r.date < VERIFY_FROM; });
+    const nApp = rows.filter(r => r.approved).length, nPend = rows.length - nApp;
+    const shown = rows.filter(r => section === 'all' || (section === 'approved') === r.approved);
+    const over = shown.filter(r => r.state !== 'wait');
     const ok = over.filter(r => r.state === 'ok' || r.state === 'rain').length;
+    const appDates = new Set(rows.filter(r => r.approved).map(r => r.date));
+    const tab = (k, n) => `<button type="button" class="subtab-btn${section === k ? ' active' : ''}" data-wm-tab="${k}" onclick="wmSection('${k}')">${escH(L(k))}${n == null ? '' : ` <span class="rec-part-count">${n}</span>`}</button>`;
+    const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all')}${tab('pending', nPend)}${tab('approved', nApp)}</div>`;
+    const who = r => {
+      if (!r.check) return '';
+      const name = r.check.verified_name || r.check.verified_by || '';
+      const day = String(r.check.verified_at || '').slice(0, 10);
+      return `<span class="wm-ver">${escH(L('verified'))}${name ? ` · ${escH(name)}` : ''}${day ? ` · ${escH(day)}` : ''}</span>`;
+    };
 
     let body;
     if (!plan.active) body = `<div class="wm-note">${escH(L('off', { n: placeName }))}</div>`;
     else if (!rows.length) body = `<div class="wm-note">${escH(L('none'))}</div>`;
+    else if (!shown.length) body = tabs + `<div class="wm-note">${escH(L('noneTab'))}</div>`;
     else {
-      body = `<div class="wm-sum"><strong>${escH(loc)}</strong> ${ok} / ${over.length} ${escH(L('complete'))}</div>
+      body = tabs + `<div class="wm-sum"><strong>${escH(loc)}</strong> ${ok} / ${over.length} ${escH(L('complete'))}</div>
       <div class="tbl-wrap"><table class="rec-table wm-table">
-        <thead><tr><th>${escH(L('date'))}</th><th>${escH(L('times'))}</th><th class="wm-c">${escH(L('done'))}</th><th class="wm-c">${escH(L('day'))}</th><th>${escH(L('guards'))}</th></tr></thead>
-        <tbody>${rows.map(r => `<tr class="wm-row-${r.state}">
+        <thead><tr><th>${escH(L('date'))}</th><th>${escH(L('times'))}</th><th class="wm-c">${escH(L('done'))}</th><th class="wm-c">${escH(L('day'))}</th><th>${escH(L('guards'))}</th><th>${escH(L('verified'))}</th></tr></thead>
+        <tbody>${shown.map(r => `<tr class="wm-row-${r.state}">
           <td class="wm-date">${escH(r.date)}</td>
           <td><span class="wm-times">${r.times.map(t => `<span class="wm-time ${t.state}">${t.state === 'ok' ? '✓' : (t.state === 'no' ? '✕' : (t.state === 'rain' ? '🌧' : '…'))} ${escH(clock(t.time))}${t.state === 'rain' ? ` ${escH(t.reason)}${t.video ? ` <a class="wm-video" href="${escH(t.video)}" target="_blank" rel="noopener">${escH(L('video'))}</a>` : ''}` : ''}</span>`).join('')}</span></td>
           <td class="wm-c">${r.done} / ${r.times.length}</td>
           <td class="wm-c"><span class="wm-day ${r.state}">${escH(L(r.state))}</span></td>
           <td>${escH(r.guards.length ? r.guards.join(', ') : '-')}</td>
+          <td class="wm-vcell">${who(r) || (r.approved ? '' : '-')}</td>
         </tr>`).join('')}</tbody>
-      </table></div>${guardTableHtml(byGuard(logs, loc, from, to))}`;
+      </table></div>${section === 'pending' ? '' : guardTableHtml(byGuard(logs, loc, from, to, appDates))}`;
     }
     box.innerHTML = `<div class="wm-wrap">
       <div class="wm-head"><div><div class="wm-title">${escH(L('title'))}</div>
@@ -262,7 +295,7 @@
     doc.open();
     doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escH(L('title'))}</title><style>
       body{font-family:Arial,sans-serif;font-size:11px;color:#1f2a24;margin:16px}
-      .wm-print{display:none}.wm-title{font-size:16px;font-weight:700}.wm-sub{color:#555;margin:2px 0 10px}
+      .wm-print,.wm-tabs{display:none}.wm-title{font-size:16px;font-weight:700}.wm-sub{color:#555;margin:2px 0 10px}
       .wm-sum{margin:0 0 8px}table{width:100%;border-collapse:collapse}
       th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f3f2}
       .wm-c{text-align:center}.wm-time{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}
@@ -276,6 +309,7 @@
   }
 
   window.renderWatchman = renderWatchman;
+  window.wmSection = k => { section = k; return renderWatchman(); };
   window.printWatchman = printWatchman;
   window.MJMWatchman = { planFor, night, shiftDate, byGuard };
 })();

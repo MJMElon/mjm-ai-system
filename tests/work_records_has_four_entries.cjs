@@ -249,6 +249,48 @@ async function boot(browser) {
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman_report.png') });
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman.png') });
 
+  /* ── 2c. after the FC verifies, the night goes to Approved ─────── */
+  console.log('\nPending and Approved, the Monthly Maintenance Record split');
+  const D = await page.evaluate(async () => {
+    const L = (d, slot, point, who) => ({ location: 'BNN', point, shift_date: d, slot, status: 'completed', worker_name: who });
+    window.__DB.mata_malam_logs = [
+      L('2026-12-01', '6pm', 'Gate', 'Siti'), L('2026-12-01', '6pm', 'Store', 'Siti'),
+      L('2026-12-01', '9pm', 'Gate', 'Siti'), L('2026-12-01', '9pm', 'Store', 'Siti'),
+      L('2026-12-02', '6pm', 'Gate', 'Ali'), L('2026-12-02', '6pm', 'Store', 'Ali')
+    ];
+    window.__DB.mata_malam_night_checks = [{ location: 'BNN', shift_date: '2026-12-01',
+      verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-02T01:00:00Z' }];
+    document.getElementById('global-month').value = '2026-12';
+    const read = () => {
+      const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')]
+        .map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
+      const guards = [...document.querySelectorAll('#recview-watchman .wm-guard-table tbody tr')]
+        .map((r) => [...r.cells].map((c) => c.textContent.trim()));
+      const tabs = [...document.querySelectorAll('#recview-watchman .wm-tabs .subtab-btn')]
+        .map((b) => [b.textContent.replace(/\s+/g, ' ').trim(), b.classList.contains('active')]);
+      return { dates: rows.map((r) => r[0]), rows, guards, tabs };
+    };
+    await renderWatchman();
+    const approved = read();
+    await (window.wmSection ? window.wmSection('pending') : Promise.resolve());
+    const pending = read();
+    if (window.wmSection) await window.wmSection('approved');
+    return { approved, pending };
+  });
+  check('it opens on Approved, with a count on each tab',
+        D.approved.tabs.map((t) => t[0]).filter((x) => /Pending|Approved/.test(x)).length === 2
+        && (D.approved.tabs.find((t) => t[1]) || [])[0].startsWith('Approved'), true);
+  check('a night the FC verified is on Approved, saying who', D.approved.rows.find((r) => r[0] === '2026-12-01')
+        && /Verified · Amri · 2026-12-02/.test(D.approved.rows.find((r) => r[0] === '2026-12-01').join('|')), true);
+  check('a night he has not is not on Approved', D.approved.dates.includes('2026-12-02'), false);
+  check('it is on Pending', D.pending.dates.includes('2026-12-02'), true);
+  check('and a verified night is not on Pending', D.pending.dates.includes('2026-12-01'), false);
+  check('the guard days count only the approved nights', D.approved.guards, [['Siti', '1']]);
+  if (SHOT) { await page.screenshot({ path: path.join(SHOT, 'watchman_approved.png') });
+    await page.evaluate(() => window.wmSection('pending'));
+    await page.screenshot({ path: path.join(SHOT, 'watchman_pending.png') });
+    await page.evaluate(() => window.wmSection('approved')); }
+
   /* ── 3. Watering ────────────────────────────────────────────────── */
   console.log('\nMonthly Watering Record');
   check('the entry can be pressed', await press('pn-subtab-watering'), 'pressed');
