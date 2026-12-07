@@ -2012,7 +2012,26 @@ function loadingSeedlingsRows(n, m) {
     .filter(_doIsLoadingWork)
     .map(d => ({ d, qty: MJMMaintPlots.doLoaderQty(d, n, _doLines(d)) }))
     .filter(x => x.qty > 0)
-    .sort((a, b) => String(a.d.delivery_date || '').localeCompare(String(b.d.delivery_date || '')));
+    .sort(_loadingRowOrder);
+}
+
+/* ARRANGED BY NURSERY, then by day (the office: *"change the arrange DO by
+   nursery"*). The nursery is the DO own column, the nursery its plots are in
+   (_doPlotNurseries), in the order the nurseries are listed; a DO drawn from
+   two sorts under the first, and one nothing can place goes last. The sheet,
+   its PDF and every total read this one list, so they move together. */
+function _loadingRowOrder(a, b) {
+  const order = Object.keys(NURSERY_PLOTS);
+  const rank = x => {
+    const ns = _doPlotNurseries(x.d);
+    if (!ns.length) return [order.length + 1, ''];
+    const i = order.indexOf(ns[0]);
+    return [i < 0 ? order.length : i, ns.join('/')];
+  };
+  const [ra, na] = rank(a), [rb, nb] = rank(b);
+  return (ra - rb) || na.localeCompare(nb)
+    || String(a.d.delivery_date || '').localeCompare(String(b.d.delivery_date || ''))
+    || String(a.d.do_number || '').localeCompare(String(b.d.do_number || ''));
 }
 
 /* NO LOCK PER DO. There was a 🔒 per DO that froze its gang; the office
