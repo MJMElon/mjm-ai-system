@@ -306,6 +306,7 @@ async function boot(browser) {
     const before = read();
     const dl = document.getElementById('wr-dl-btn');
     const lit = document.getElementById('pn-subtab-mata_malam').classList.contains('active');
+    const label = document.getElementById('pn-subtab-mata_malam').textContent.trim();
     const strip = (document.getElementById('vb-workrec') || {}).textContent || '';
     window.__WRITES.length = 0;
     mmTick('2026-12-01', 'Ali');
@@ -315,11 +316,12 @@ async function boot(browser) {
     document.getElementById('mm-add-name').value = 'Budi';
     mmAddGuard();
     const added = read();
-    return { entry: true, before, after, added, lit, dlHidden: !dl || dl.style.display === 'none', strip,
+    return { entry: true, before, after, added, lit, label, dlHidden: !dl || dl.style.display === 'none', strip,
              write: w && [w.row.work_type, w.row.data] };
   });
   check('Worker Activity has a Mata Malam entry', A.entry, true);
   check('it is lit when pressed', A.lit, true);
+  check('it is named for the work, Night Watchman, not the app', A.label, 'Night Watchman');
   check('a column per guard who checked in this month, UNN 2 style rotation',
         A.before && A.before.head, ['Date', 'Time', 'Location', 'Ali', 'Siti']);
   check('a row per VERIFIED night, ticked from who checked in',

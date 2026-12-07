@@ -44,7 +44,7 @@
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
       all: 'All', pending: 'Pending', approved: 'Approved', verified: 'Verified',
       noneTab: 'Nothing here this month.',
-      time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard',
+      time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard', job: 'Night Watchman',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -58,7 +58,7 @@
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
       all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', verified: 'Disahkan',
       noneTab: 'Tiada apa-apa di sini bulan ini.',
-      time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal',
+      time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal', job: 'Jaga Malam',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -376,7 +376,7 @@
     const q = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
     let h = `<thead>
-      <tr><th class="wk-th" colspan="${3 + wk.length}">Mata Malam</th></tr>
+      <tr><th class="wk-th" colspan="${3 + wk.length}">${escH(L('job'))}</th></tr>
       <tr><th>${escH(L('date'))}</th><th>${escH(L('time'))}</th><th>${escH(L('place'))}</th>
         ${wk.map(w => `<th class="mm-wk">${escH(w)}</th>`).join('')}</tr>
     </thead><tbody>`;
