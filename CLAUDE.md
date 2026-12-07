@@ -14370,7 +14370,7 @@ an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
 black on an orange (#DDA04B) outline for sales, white on a #b5db36 outline for
 transplant. **Every transplant green in the grid is #b5db36** (the office's own
 colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
-cell is one size and two slots** (a Target cell is FLATTER, 40px, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
+cell is one size and two slots** (a Target cell is FLATTER, 54px, tall enough for both figures, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
 the top half, transplant always in the bottom, each with its early/late tag,
 whether or not anything is in it. **The Transplant record by year fits the
 screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
@@ -14383,7 +14383,7 @@ target follows the actual when the plot was transplanted EARLY or on time
 (actual + trMonths), and stays FIXED when it was LATE (the target + trMonths):
 then the late batch own sales land on that fixed month, so the target is a
 WINDOW from the fixed month to actual + trMonths, the grace period, boxed in
-orange (`.lp-rot-cc.tgt.grace`, `trGrace` on the month, a legend swatch).
+the transplant green #b5db36 (`.lp-rot-cc.tgt.grace`, `trGrace` on the month, a legend swatch).
 Early is before the window opens, late after it closes, inside it on time
 (`trLag` carries `dueS` / `dueE`). The n-th transplant of a cycle is set against
 the n-th of the cycle before (`tDisp` / `tEnd` in `lpRotation`); the first cycle

@@ -800,10 +800,13 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-/* A transplant target WINDOW (late, so fixed, plus grace) is boxed in orange. */
-.lp-rot-cc.tgt.grace { border:2px solid #E8892B; background:#fff7ec; }
-.lp-rot-legend .sw.gr { border:2px solid #E8892B; background:#fff7ec; }
+/* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
+.lp-rot-cc.tgt.grace { border:2.5px solid #b5db36; background:#f6fbe6; }
+.lp-rot-legend .sw.gr { border:2.5px solid #b5db36; background:#f6fbe6; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
+/* Every target cell is tall enough for BOTH figures, so a row stays one height
+   (the office: 框框太小). */
+.lp-rot-cc.tgt { height:54px; min-height:54px; gap:4px; }
 .lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
