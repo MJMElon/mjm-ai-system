@@ -14479,3 +14479,12 @@ charge"*.
   every draw. Each person in charge is listed against the month total.
 - **Nothing is priced or claimed yet**; the payroll does not read it.
   Nothing to run in the database. `tests/loading_seedlings_incentive.cjs`.
+
+**No figure in the Pusingan grid may sit on another** (*"不要讲一个改一个"*, over a
+90% printed on top of a grace box 100%). A sales figure in ANY month of a grace
+window sends the transplant line to the foot of the box (it asked only the first
+month), and a window that began the year before carries its transplant % in this
+year part too (`trGraceAt`). Section 17 of `tests/life_of_plot_reads_by_cycle.cjs`
+draws every grace shape on the REAL page at 1100 to 1920 wide and fails on any
+two figures overlapping, a figure outside its cell, or a grace box with no %.
+Run it after any change to the grid.
