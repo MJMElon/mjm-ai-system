@@ -464,6 +464,9 @@
     indexTransplanted, runOf, plots, whoEarns, loadOverrides, loadChecks,
     loadRule, ruleSource, ruleError, resolveName, resolvePerson,
     flowParse, flowWindow, setFlowRule, loadFlowRule, flowRule: () => _flowRule,
-    ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates
+    ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates,
+    /* The rate in force for a month, read from the last loadRule. Used by the
+       Piece Rate list so it shows the figure the claim prices with. */
+    rateOn: (kind, ym) => _rateFor(_ruleRates, kind, ym)
   };
 })(typeof window !== 'undefined' ? window : globalThis);
