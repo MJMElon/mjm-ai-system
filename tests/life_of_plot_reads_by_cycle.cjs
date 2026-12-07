@@ -727,6 +727,54 @@ const DATA = {
   if (process.env.SHOT16) await p16.screenshot({ path: process.env.SHOT16, fullPage: true });
   await p16.close();
 
+  console.log('17. no figure in the Pusingan grid sits on another, at any width (the office: "不要讲一个改一个")');
+  // Every shape the grid draws: grace windows of one to four months with the sales figure
+  // in the first, a middle and the last month, a window over the year end, an early and
+  // an on-time plot, a target cell carrying both figures, and actual cells with both bars
+  // and their early / late tags. Drawn on the REAL page, under its real CSS and font.
+  for (const w of [1100, 1280, 1440, 1920]) {
+    const e17 = [], p17 = await openPage(DATA, e17);
+    await p17.setViewportSize({ width: w, height: 1000 });
+    await p17.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
+    await p17.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
+    await p17.waitForTimeout(400);
+    const bad = await p17.evaluate((only) => {
+      const Bt = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+      const mk = (plot, cycles) => ({ plot, batches: cycles.flat(), cycles: cycles.map(c => ({ batches: c })) });
+      const plots = [];
+      [1, 2, 3, 4, 5].forEach((late, i) => plots.push(mk('L' + late, [[Bt('a' + i, '2025-02-05', { '2025-02': 5000 })], [Bt('b' + i, '2026-0' + (1 + late - 1) + '-05', { ['2026-0' + (1 + late - 1)]: 5000 })]])));
+      plots.push(mk('E1', [[Bt('e1', '2025-02-05', { '2025-02': 5000 })], [Bt('e2', '2025-10-05', { '2025-10': 5000 })]]));
+      plots.push(mk('S1', [[Bt('s1', '2025-01-05', { '2025-01': 3000 }), Bt('s2', '2025-03-05', { '2025-03': 2000 })], [Bt('s3', '2025-12-05', { '2025-12': 3000 }), Bt('s4', '2026-04-05', { '2026-04': 2000 })]]));
+      plots.push(mk('Y1', [[Bt('y1', '2025-04-05', { '2025-04': 4000 })], [Bt('y2', '2026-07-05', { '2026-07': 4000 })]]));
+      plots.push(mk('T1', [[Bt('t1', '2025-06-05', { '2025-06': 4000 })], [Bt('t2', '2026-04-05', { '2026-04': 4000 })]]));
+      const caps = {}; plots.forEach(x => caps[x.plot] = 5000);
+      const dos = [];
+      plots.forEach((x, i) => x.batches.forEach((b, j) => { const d = new Date(b.tDate); d.setMonth(d.getMonth() + 8); dos.push({ id: 900 + i * 10 + j, delivery_date: d.toISOString().slice(0, 10), status: 'Completed', remark: '', plot_1: x.plot, qty_1: 2500, batch_1: b.batch }); }));
+      const model = { groups: [{ key: 'BNN', plots }] };
+      const out = [];
+      for (const y of (only ? [only] : ['2026', '2027'])) {
+        const rows = lpRotation(model, 'BNN', y, dos, caps, '2026-12', { trMonths: 10, colMonths: 9 });
+        const g = document.getElementById('lp-rot-all');
+        g.innerHTML = lpRotationGridHtml(rows, { year: y, todayYM: '2026-12' });
+        const R = e => e.getBoundingClientRect();
+        const lns = [...g.querySelectorAll('.ln, .lag')].filter(e => R(e).width > 0 && e.textContent.trim());
+        for (let i = 0; i < lns.length; i++) for (let j = i + 1; j < lns.length; j++) {
+          if (lns[i].contains(lns[j]) || lns[j].contains(lns[i])) continue;
+          const a = R(lns[i]), c = R(lns[j]);
+          if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(y + ' overlap ' + lns[i].textContent + ' / ' + lns[j].textContent);
+        }
+        lns.forEach(e => { const h = e.closest('.lp-rot-cc, .lp-rot-gbox'); if (!h) return; const a = R(e), hb = R(h); if (a.left < hb.left - 1 || a.right > hb.right + 1 || a.top < hb.top - 1 || a.bottom > hb.bottom + 1) out.push(y + ' outside ' + e.textContent); });
+        if (!g.querySelector('.lp-rot-gbox')) out.push(y + ': no grace box drawn, so nothing was checked');
+        g.querySelectorAll('.lp-rot-gbox').forEach(b => { if (!b.querySelector('.ln.t')) out.push(y + ' a grace box with no transplant target in it: ' + b.getAttribute('style')); });
+      }
+      return out;
+    }, process.env.Y17 || null);
+    ok(bad.length === 0, w + ' wide: every figure sits clear of every other and inside its own cell', bad.slice(0, 6));
+    ok(e17.length === 0, 'no page errors', e17);
+    if (process.env.SHOT17) await p17.screenshot({ path: process.env.SHOT17.replace('.png', '_' + w + '.png'), fullPage: true });
+    await p17.close();
+  }
+
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
