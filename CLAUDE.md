@@ -14145,7 +14145,14 @@ Site Audit is open). On paper the grid is a TABLE: the month row is its `<thead>
 printed again on every page, and each plot is one row drawn as a grid of its own and never
 split across a page (*"印一半一半的要解决"*). It opens with the office own heading, centred
 serif: MEGA JUTAMAS SDN BHD / MJM NURSERY / Audit Tapak Semaian (<month picked>). A chart
-drawn at a fixed size is given a viewBox on paper, or shrinking it crops it. **A grace box cut by the edge of the year names where it runs**
+drawn at a fixed size is given a viewBox on paper, or shrinking it crops it.
+**The printout is NINE SECTIONS, all three nurseries whichever is picked**, in the
+office own order and words: STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (BNN / UNN1 /
+UNN2), then PUSINGAN JUALAN DI <nursery> (TAHUNAN) (the Sales cycle chart only), then
+KETINGGIAN BIBIT (<nursery>), and the signatures last: Disediakan oleh Esther Wong,
+Joyce Yii; Disahkan Oleh Coco Lau, Goh Poh Jee, Ryan Lau, Pui Yuh Tzer. Each nursery
+is drawn by the screen own `saRender` and its pieces taken, then the nursery picked
+is put back. **A grace box cut by the edge of the year names where it runs**
 (*"grace period是在下一年 需要标识好到哪一个月"*): `→ Feb 2027` in its corner when it
 goes past December, `from Oct 2026` when it began the year before.
 
