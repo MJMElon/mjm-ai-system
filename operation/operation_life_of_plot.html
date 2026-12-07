@@ -151,7 +151,12 @@
            (the office: prove a plot goes round more than one cycle a year). */
         /* A plain report chart (the office: the race-track look was "太小孩了"):
            flat bars, a thin solid line at each full cycle, faint quarter ticks. */
-        .lp-cyc-chart + .lp-cyc-chart { margin-top:28px; }
+        /* LEFT AND RIGHT, never one under the other (the office: "不要上下 要变成
+           左右 不然太长了"): Sales on the left, Transplant on the right, on screen
+           and on the printed page alike. A narrow screen stacks them again. */
+        .lp-cyc-charts { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+        .lp-cyc-charts > .lp-cyc-chart { min-width:0; }
+        @media (max-width: 900px) { .lp-cyc-charts { grid-template-columns:1fr; } }
         .lp-cyc-ct { font-size:16px; font-weight:800; color:#1f2933; margin-bottom:2px; }
         .lp-cyc-cs { font-size:12px; font-weight:500; color:#6b7280; margin-bottom:10px; }
         .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr; padding-right:28px; align-items:center; row-gap:6px; column-gap:12px; }
@@ -173,7 +178,8 @@
             #lp-rotp, #lp-rotp * { visibility:visible; }
             #lp-rotp { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
             #lp-rotp .lp-rotp-bar { display:none !important; }
-            #lp-rotp .lp-cyc-chart + .lp-cyc-chart { break-before:page; page-break-before:always; margin-top:0; }
+            #lp-rotp .lp-cyc-charts { grid-template-columns:1fr 1fr !important; gap:16px; }
+            #lp-rotp .lp-cyc-chart { break-inside:avoid; }
             .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         }
         .lp-maxcap { display:block; font-size:11.5px; font-weight:600; color:#8a7a68; text-decoration:none; margin-top:1px; }
@@ -227,7 +233,15 @@
         table.lp-rec td { font-weight:500; color:#3a3328; }
         /* The month row stays on screen (the office: freeze住). The table scrolls in its own
            frame, both ways, so the row can stick to the top of THAT frame. */
-        .lp-rec-wrap { overflow:auto; max-height:calc(100vh - 120px); }
+        /* The scroller sits INSIDE the rounded panel, never on it: a 2rem
+           corner on the scroller cut the table corners and ran the scrollbar
+           round the curve (the office: 很丑 上下角落被吃掉). */
+        .lp-rec-panel { padding:10px; overflow:hidden; }
+        .lp-rec-wrap { overflow:auto; max-height:calc(100vh - 140px); border-radius:14px; border:1px solid #e0cee3;
+            scrollbar-width:thin; scrollbar-color:#c9a9cd transparent; }
+        .lp-rec-wrap::-webkit-scrollbar { width:8px; height:8px; }
+        .lp-rec-wrap::-webkit-scrollbar-thumb { background:#c9a9cd; border-radius:8px; }
+        .lp-rec-wrap::-webkit-scrollbar-track, .lp-rec-wrap::-webkit-scrollbar-corner { background:transparent; }
         table.lp-rec thead th { position:sticky; top:0; z-index:3; box-shadow:inset 0 -2px 0 #d1b7d4; }
         /* and the plot column stays on the left, so a cell needs no plot or month on its hover */
         table.lp-rec td:first-child, table.lp-rec th:first-child { position:sticky; left:0; z-index:2; background:#fbf5fc; box-shadow:inset -2px 0 0 #d1b7d4; }
@@ -333,8 +347,10 @@
             <div class="lp-chip-label">Year</div>
             <div id="lp-year-row" class="lp-chips"></div>
         </div>
-        <div class="panel lp-rec-wrap">
-            <table class="lp lp-rec" id="lp-rec-table"></table>
+        <div class="panel lp-rec-panel">
+            <div class="lp-rec-wrap">
+                <table class="lp lp-rec" id="lp-rec-table"></table>
+            </div>
         </div>
     </div>
 
@@ -359,7 +375,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=46"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=47"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
