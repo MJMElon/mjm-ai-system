@@ -2445,9 +2445,21 @@ function mapCellHtml(plot, batches) {
    nursery's too. It carried all three for a while, which made BNN's claim a
    folder with UNN 1's and UNN 2's plots in the back of it.
 
-   TWO TO A PAGE, because half an A4 is the smallest a drone map is worth
-   printing at — the reason to print one is to stand in the plot and compare
-   it with what is there. */
+   TWO TO A PAGE, NEVER MORE, and the office asked for it as a standing rule
+   rather than as a fix to one month: "太小了 地图一页只可以有两张 请永远记得".
+   Half an A4 is the smallest a drone map is worth printing at, because the
+   reason to print one is to stand in the plot and compare it with what is
+   there — a thumbnail answers nothing about the ground.
+
+   IT WAS WRITTEN HERE AND THEN UNDONE BY A LATER PASS, which is why it is
+   now held by a check that drives the real builder rather than by this
+   paragraph. Two-to-a-page shipped first; then the pages were made ONE PER
+   NURSERY, on the argument that five maps over three pages split a nursery
+   in the middle of nowhere in particular — and that put UNN 1's seven maps
+   on a single sheet at a seventh of the room each. This comment went on
+   claiming two to a page the whole time. The two asks are not in conflict
+   either: the nursery is still one RUN of pages, it is simply more than one
+   page long, and every page carries the heading so neither half is lost. */
 
 /* The cards for one nursery: one per batch that was flown, naming the plots
    that batch filled. */
@@ -2504,34 +2516,58 @@ async function drawDroneMaps(doc, monthTxt, sec) {
 
     /* THE GEOMETRY IS WORKED OUT, NOT GUESSED. The first pass fixed two
        cards at 117mm each under a title that leaves 59mm gone, which came to
-       305 on a page 297 tall — the second map ran off the bottom. Then it
-       was one page per TWO cards, so a nursery with five maps printed on
-       three pages, split in the middle of nowhere in particular. A nursery
-       is one page now, however many maps it has: the page says how much
-       room there is, and all of that nursery's cards divide it between
-       them, the same way two of them used to.
+       305 on a page 297 tall — the second map ran off the bottom. So the
+       room is MEASURED: the title says where the first card starts, the foot
+       of the paper says where the last one ends, and two cards divide what
+       is between them.
        THESE PAGES ARE PORTRAIT, and the claim they travel with is landscape.
        A drone map is a picture of a plot and is read standing in it, so the
        tall page is the one that gives a map its height; the claim is a wide
        table and keeps the wide page. doc.addPage() with no format of its own
        inherits the document's, which is how these came out landscape in the
        first place — so the size and the orientation are both named here, and
-       X/W/BOTTOM are portrait's. */
-    const X = 25, W = 160;                    // portrait content width
+       X/W/BOTTOM are portrait's.
+       THE MARGINS ARE 15mm, NOT 25. The width is the other half of "too
+       small": at 160mm a 16:9 map is held by its WIDTH and leaves 10mm of
+       white above and below it, so widening the card widens the picture and
+       nothing else. */
+    const PER_PAGE = 2;                       // the office's rule, and the whole of it
+    const X = 15, W = 180;                    // portrait content width
     const BOTTOM = 297 - 12;                  // the foot of a portrait page
     const GAP = 6, CAP = 9;                   // between the cards, and the name strip
 
-    // One page, this nursery's own.
-    doc.addPage('a4', 'portrait');
-    const TOP = pdfTitle(doc, ['DRONE MAPS — TRANSPLANTING', secName(code), `Month ${monthTxt}`],
-                          { centerX: 105, lineLeft: 25, lineRight: 185 });
-    const N = cards.length;
-    const CARD = (BOTTOM - TOP - GAP * (N - 1)) / N;  // all of them, whatever the title left
-    const BOX = CARD - CAP;
+    /* THE HEADING IS ON EVERY PAGE, the rule the Seed Planting claim already
+       follows: a second sheet of pictures under no heading is a sheet nobody
+       can place, and these are evidence. It is drawn by the one function, so
+       what it leaves is MEASURED off it rather than written down here — a
+       card laid out against a guessed number is how the first pass came to
+       run off the foot of the paper. */
+    const titlePage = () => {
+      doc.addPage('a4', 'portrait');
+      return pdfTitle(doc, ['DRONE MAPS — TRANSPLANTING', secName(code),
+                            `Month ${monthTxt}`],
+                      { centerX: 105, lineLeft: 15, lineRight: 195 });
+    };
 
+    /* EVERY CARD IS THE SAME SIZE, which is why this is worked out off
+       PER_PAGE and never off how many are on THIS page. A last page holding
+       one card could have it at full height, and that is the wrong answer:
+       these pictures are read against each other and against the ground, so
+       one map printed at twice the scale of the one before it is a
+       comparison nobody can make. A lone last card sits at the top of its
+       page and leaves the rest blank, which is honest. */
+    let TOP = 0, CARD = 0, BOX = 0;
+
+    const N = cards.length;
     for (let j = 0; j < N; j++) {
       const c = cards[j];
-      let y = TOP + j * (CARD + GAP);
+      const slot = j % PER_PAGE;
+      if (slot === 0) {
+        TOP = titlePage();
+        CARD = (BOTTOM - TOP - GAP * (PER_PAGE - 1)) / PER_PAGE;
+        BOX = CARD - CAP;
+      }
+      let y = TOP + slot * (CARD + GAP);
 
       pdfCell(doc, X, y, W, CAP, '', { fill: [232, 236, 252] });
       doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(0, 0, 0);

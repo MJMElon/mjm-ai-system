@@ -8348,6 +8348,37 @@ was invisible on screen. Four of them are rules rather than fixes:
   picture of a plot and is read standing in it, so it wants the tall page;
   the claim is a wide table and keeps the wide one. A page that wants its own
   shape has to **name** it.
+- **A DRONE MAP PAGE CARRIES TWO MAPS AND NEVER MORE**, and the office asked
+  for that as a standing rule rather than as a fix to one month: *"太小了
+  地图一页只可以有两张 请永远记得"*. Half an A4 is the smallest a drone map is
+  worth printing at, because the reason to print one is to stand in the plot
+  and compare it with what is there — a thumbnail answers nothing about the
+  ground. **It had been written down once and undone**: two-to-a-page shipped
+  first, a later pass made the pages ONE PER NURSERY on the argument that
+  five maps over three pages split a nursery in the middle of nowhere in
+  particular, and that put UNN 1's seven flights on a single sheet at a
+  seventh of the room each — with the source comment still claiming two to a
+  page the whole time. So the count is **driven** now (section *SEVEN MAPS
+  ARE FOUR PAGES* in `tests/transplant_by_plot.cjs`) as well as read out of
+  the file, and the two asks were never in conflict: a nursery is still one
+  RUN of pages, it is simply more than one page long. Three things fall out,
+  each a way this goes quietly wrong:
+  - **The heading is on EVERY page**, the rule the Seed Planting claim
+    already follows. A second sheet of pictures under no heading is a sheet
+    nobody can place, and these are evidence.
+  - **Every card is the same size, which is why the height is worked out off
+    the COUNT PER PAGE and never off how many are left.** A last page holding
+    one card could have it at full height, and that is the wrong answer:
+    these pictures are read against each other and against the ground, so one
+    map printed at twice the scale of the one before it is a comparison
+    nobody can make. A lone last card sits at the top of its page and leaves
+    the rest blank, which is honest.
+  - **The room the title leaves is MEASURED off `pdfTitle`, never written
+    down.** A card laid out against a guessed number is how the first pass
+    came to put 305mm of cards on a page 297 tall.
+  - **The margins are 15mm and not 25.** Width is the other half of *too
+    small*: at 160mm a 16:9 map is held by its WIDTH and leaves white above
+    and below, so widening the card widens the picture and nothing else.
 - **Reserve what the foot actually needs, never a round number.** The
   Transplanting claim kept a flat 40mm on top of a 25mm margin, so rows
   stopped 65mm above the foot of a page 210 tall: eight workers broke onto a
