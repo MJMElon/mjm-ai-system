@@ -254,7 +254,7 @@ const server = http.createServer((req, res) => {
   ok(await page.textContent('#card-audit-tr') === '5,504', 'the card counts 2026 transplants across the nurseries (599 + 1,754 + 3,151)', await page.textContent('#card-audit-tr'));
   ok(errors.length === 0, 'no page errors', errors);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
-  if (process.env.PDF) { await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.pdf({ path: process.env.PDF, preferCSSPageSize: true, printBackground: true }); }
+  if (process.env.PDF) { if (process.env.MANY) await page.evaluate(() => { const g = window.saPrintGrid; g.lr = Array.from({ length: 12 }, () => g.lr).flat(); }); await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.pdf({ path: process.env.PDF, preferCSSPageSize: true, printBackground: true }); }
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
