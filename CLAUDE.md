@@ -14372,7 +14372,7 @@ transplant. **Every transplant green in the grid is #b5db36** (the office's own
 colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
 cell is one size and two slots** (a Target cell is FLATTER, 54px, tall enough for both figures, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
 the top half, transplant always in the bottom, each with its early/late tag,
-whether or not anything is in it. **The Transplant record by year fits the
+whether or not anything is in it, each bar at the TOP of its half so bars line up across a row with a tag hanging under. **The Transplant record by year fits the
 screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
 the window; only under 720px does it scroll sideways); the plot column wraps.
 Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.

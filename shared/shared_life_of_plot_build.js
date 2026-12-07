@@ -789,7 +789,7 @@
 .lp-rot-legend .sw.at { background:#b5db36; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
    figure is a right-aligned box as wide as "100%", figures tabular. */
-.lp-rot-cc .ln b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
+.lp-rot-cc .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.two .ln b { display:inline-block; min-width:4.2ch; text-align:right; }
 /* A cell with ONE figure centres it (the office: "如果格子里只有单独的号码 就放中间"). */
 .lp-rot-cc .slot:empty { visibility:hidden; }
@@ -807,7 +807,10 @@
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
 .lp-rot-cc.tgt { height:54px; min-height:54px; gap:4px; }
-.lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+.lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
+/* The BAR sits at the top of its half and the tag hangs under it, so every sales
+   bar is on one line across the row and every transplant bar on another, tag or
+   no tag (the office: alignment). */
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
 .lp-rot-cc .lag { font-size:9.5px; font-weight:800; border-radius:4px; padding:0 4px; line-height:1.5; }
