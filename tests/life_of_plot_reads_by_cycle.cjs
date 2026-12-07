@@ -356,9 +356,9 @@ const DATA = {
   const pv = await pr.evaluate(() => { const g = document.querySelector('#lp-rot .lp-rot-wrap').closest('.panel'), p = document.getElementById('lp-rotp');
     return { noSide: !document.querySelector('#lp-side .lp-side-b[data-view="rotprint"]'),
       below: !!p && p.parentElement.id === 'lp-rot' && p === p.parentElement.lastElementChild && !!(g.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING),
-      btn: !!document.querySelector('#lp-rotp .lp-rotp-print') && getComputedStyle(document.querySelector('#lp-rotp .lp-rotp-bar')).display !== 'none',
+      btn: !document.querySelector('#lp-rotp .lp-rotp-print, #lp-rotp .lp-rotp-bar'),
       sub: document.getElementById('lp-rotp-sub').textContent }; });
-  ok(pv.noSide && pv.below && pv.btn, 'the printed version is the last panel of Pusingan Jualan & Transplant, with a Print button, and no side bar entry', pv);
+  ok(pv.noSide && pv.below && pv.btn, 'the printed version is the last panel of Pusingan Jualan & Transplant, with no Print button (the office: print removed), and no side bar entry', pv);
   ok(pv.sub === 'BNN · 2026', '…the page names the nursery and year', pv);
   const cy = await pr.evaluate(() => {
     const ch = [...document.querySelectorAll('#lp-cyc-charts .lp-cyc-chart')];
