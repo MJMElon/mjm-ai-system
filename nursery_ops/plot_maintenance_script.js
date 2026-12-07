@@ -16336,8 +16336,6 @@ function _cmMonthName(ym) {
 async function cmSave() {
   if (!cmDraft) return true;
   const d = cmDraft, M = cmMonth();
-  const bad = ['admin', 'fc'].filter(k => !(Number(d.rate[k]) >= 0));
-  if (bad.length) { alert('A price has to be a number, and not less than nought.'); return false; }
   /* A target of nought or less is every plot off the incentive at once, and
      it is not a number anybody means to key. */
   if (!(Number(d.rate.target) >= 1)) {
@@ -16369,7 +16367,7 @@ async function cmSave() {
        stacking two, because the second is not a different decision — it is
        the same one, keyed again. */
     const rates = (CI.ruleRates && CI.ruleRates()) || [];
-    for (const k of ['admin', 'fc', 'target']) {
+    for (const k of ['target']) {
       const now = Number(d.rate[k]);
       if (now === Number(_cmRate(k))) continue;                 // nothing changed
       const mine = rates.find(r => r.kind === k && String(r.from_month) === M);
@@ -16508,10 +16506,6 @@ function _cmSettingHtml() {
     return `
       <div class="cm-pay">
         <div class="cm-pay-top"><span class="cm-pay-t">${esc(title)}</span>
-          <span class="cm-pay-rate">${D
-            ? `RM <input type="number" min="0" step="0.01" value="${esc(String(rate(kind)))}"
-                  oninput="cmSetRate('${kind}', this.value)">`
-            : `<b>${esc(_cmMoney(rate(kind)))}</b>`} <span>${esc(perLine)}</span></span>
         </div>
         ${body}${add}
       </div>`;
@@ -16526,10 +16520,9 @@ function _cmSettingHtml() {
      no edit on it. */
   const dated = D
     ? `<div class="cm-set-note"><b>Saving starts the change at ${esc(_cmMonthName())} and
-         leaves every month before it alone.</b> Change the Field Conductor price from
-         RM 50 to RM 40 today and September goes on paying RM 50, however many times it
-         is reopened. A name swapped works the same way: the month somebody was taken
-         off keeps naming them up to it.</div>`
+         leaves every month before it alone.</b> A name swapped or taken off works the
+         same way: the month somebody was taken off keeps naming them up to it. Prices
+         are not changed here — they are set on Nursery Payroll, Piece Rate.</div>`
     : '';
 
   /* EDIT IS IN THE CORNER and Cancel/Save are at the FOOT, which is not an

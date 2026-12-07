@@ -423,6 +423,10 @@
     }
     const rateRows = (rate && rate.data) || [];
     const allPeople = (people && people.data) || [];
+    /* The prices are read whether or not anybody is on the rule this month:
+       Piece Rate shows and edits them, so a rule with nobody on it must not
+       leave that screen reading yesterday's figure. */
+    _ruleRates = rateRows;
     const live = allPeople.filter(r => r && _inMonth(r, month));
 
     /* A rule with NOBODY on it for this month is not a rule somebody keyed,

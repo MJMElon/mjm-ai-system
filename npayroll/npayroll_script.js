@@ -1210,6 +1210,80 @@ function openRateForJob(key) {
   $('rf-rate').focus();
 }
 
+/* ════ CULLING MONITORING ON PIECE RATE ════
+   The two Culling Monitoring prices are the 11th and 12th rows of the MN
+   list, and they are edited HERE. The price is still dated: a save writes
+   nops_cull_monitoring_rate for the month on screen, so a month already
+   paid keeps the figure it had. Work Maintenance shows the price and no
+   longer edits it. The people and the target stay where they were. */
+let _cullRateEdit = null;   // { kind, value } while a price is being keyed
+
+function _cullRateRows(n) {
+  const CI = window.MJMCullIncentive;
+  const M = monthValue();
+  const can = may('rates', 'manage');
+  const kinds = [
+    { kind: 'admin', job: 'Culling Monitoring - Admin', dflt: 20, note: 'Every nursery' },
+    { kind: 'fc',    job: 'Culling Monitoring - FC',    dflt: 50, note: 'Own nursery only' }
+  ];
+  return kinds.map((k, i) => {
+    const live = CI && CI.rateOn ? CI.rateOn(k.kind, M) : null;
+    const rm = live == null ? k.dflt : live;
+    const editing = !!(_cullRateEdit && _cullRateEdit.kind === k.kind);
+    const money = editing
+      ? `<input type="number" min="0" step="0.01" value="${esc(String(_cullRateEdit.value))}"
+                style="width:110px;text-align:right;" oninput="cullRateInput(this.value)">`
+      : rateTxt(rm);
+    const act = editing
+      ? `<button class="btn btn-sm btn-primary" onclick="cullRateSave()">Save</button>
+         <button class="btn btn-sm" onclick="cullRateCancel()">Cancel</button>`
+      : (can ? `<button class="btn btn-sm" onclick="cullRateEditStart('${k.kind}')">Edit</button>` : '');
+    return `<tr data-cull="${k.kind}">
+        <td style="color:var(--text-faint);width:44px;">${n + i + 1}</td>
+        <td class="l" style="font-weight:700;color:var(--text-head);">${esc(k.job)}
+          <div style="color:var(--text-faint);font-size:10.5px;font-weight:400;margin-top:2px;">${esc(k.note)} · set by month</div></td>
+        <td>plot</td>
+        <td class="money">${money}</td>
+        <td>Culling Monitoring</td>
+        <td><span class="pill pill-on">Active</span></td>
+        <td class="r" style="white-space:nowrap;">${act}</td>
+      </tr>`;
+  }).join('');
+}
+function cullRateEditStart(kind) {
+  if (!mayDo('rates', 'manage', 'You do not have permission to set piece rates. Ask an admin to grant it in Module Assess Control.')) return;
+  const CI = window.MJMCullIncentive;
+  const live = CI && CI.rateOn ? CI.rateOn(kind, monthValue()) : null;
+  _cullRateEdit = { kind, value: live == null ? (kind === 'admin' ? 20 : 50) : live };
+  renderRates();
+}
+function cullRateInput(v) { if (_cullRateEdit) _cullRateEdit.value = v; }
+function cullRateCancel() { _cullRateEdit = null; renderRates(); }
+async function cullRateSave() {
+  if (!_cullRateEdit) return;
+  if (!mayDo('rates', 'manage', 'You do not have permission to set piece rates.')) return;
+  const { kind } = _cullRateEdit;
+  const v = Number(_cullRateEdit.value);
+  if (!(v >= 0)) { alert('A price has to be a number, and not less than nought.'); return; }
+  const M = monthValue();
+  const who = (typeof userEmail !== 'undefined' && userEmail) || '';
+  const T = 'nops_cull_monitoring_rate';
+  try {
+    const found = await _supabase.from(T).select('id').eq('kind', kind).eq('from_month', M).maybeSingle();
+    if (found.error) throw found.error;
+    const r = found.data
+      ? await _supabase.from(T).update({ rm: v, updated_by: who, updated_at: new Date().toISOString() }).eq('id', found.data.id)
+      : await _supabase.from(T).insert({ kind, from_month: M, rm: v, updated_by: who });
+    if (r.error) throw r.error;
+    if (window.MJMCullIncentive) await MJMCullIncentive.loadRule(_supabase, M);
+    _cullRateEdit = null;
+    renderRates();
+  } catch (e) {
+    console.warn('[payroll] Culling Monitoring price not saved:', e);
+    alert('The price was NOT saved.\n\n' + ((e && e.message) || e));
+  }
+}
+
 function renderRates() {
   const codes = RATE_GROUPS.map(g => g.code);
   const ungrouped = rates.filter(r => !codes.includes(r.group_code));
@@ -1250,7 +1324,7 @@ function renderRates() {
       <div class="wsec">
         <div class="wsec-head">
           <span class="wsec-name">${esc(g.name)}</span>
-          <span class="wsec-count">${list.length} job${list.length === 1 ? '' : 's'}</span>
+          <span class="wsec-count">${list.length + (g.code === 'MN' ? 2 : 0)} job${list.length + (g.code === 'MN' ? 2 : 0) === 1 ? '' : 's'}</span>
           ${g.code ? `<button class="btn btn-sm wsec-add" onclick="openRate(null,'${g.code}')"
                               title="Add a job to ${esc(g.name)}">+ Add Job</button>` : ''}
         </div>
@@ -1259,7 +1333,7 @@ function renderRates() {
             <th style="width:44px;">No.</th><th class="l">Job Description</th><th style="width:110px;">Unit</th>
             <th style="width:130px;">Piece Rate</th><th style="width:170px;">Used For</th>
             <th style="width:100px;">Status</th><th style="width:150px;"></th>
-          </tr></thead><tbody>${rows}</tbody>
+          </tr></thead><tbody>${rows}${g.code === 'MN' ? _cullRateRows(list.length) : ''}</tbody>
         </table></div></div>
       </div>`;
   }).join('');
