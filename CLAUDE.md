@@ -14376,3 +14376,19 @@ whether or not anything is in it. **The Transplant record by year fits the
 screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
 the window; only under 720px does it scroll sideways); the plot column wraps.
 Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.
+
+**THE TRANSPLANT TARGET IS OPTION 3** (the office, Dec 2026, after seeing the
+boss). Sales always follow the ACTUAL (actual + colMonths). The NEXT transplant
+target follows the actual when the plot was transplanted EARLY or on time
+(actual + trMonths), and stays FIXED when it was LATE (the target + trMonths):
+then the late batch own sales land on that fixed month, so the target is a
+WINDOW from the fixed month to actual + trMonths, the grace period, boxed in
+orange (`.lp-rot-cc.tgt.grace`, `trGrace` on the month, a legend swatch).
+Early is before the window opens, late after it closes, inside it on time
+(`trLag` carries `dueS` / `dueE`). The n-th transplant of a cycle is set against
+the n-th of the cycle before (`tDisp` / `tEnd` in `lpRotation`); the first cycle
+known starts the chain on its own actual. Only the transplant TARGET month and
+the early/late tag moved; the seedling figures, the % and the sales are as they
+were. The Site Audit draws through the same builder. Nothing to run in the
+database. The last block of `tests/the_transplant_target_reads_as_the_office.cjs`
+holds it (4 of its checks fail on the previous code).
