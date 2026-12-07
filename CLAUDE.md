@@ -9813,6 +9813,16 @@ PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
 
+**AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
+(Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
+whose plots are in that nursery (`loadingSeedlingsRows`); a DO another gang
+loaded stays on the plot tab, and that gang's ticked workers are columns
+there too, headed `Yuyak (BNN)` (`loadingSheetWorkers` returns `{g, w}`).
+Each worker's share is still `doLoaderQty` over that tab's lines, so the
+CLAIM and every person's pay are unchanged; only where the row is drawn,
+and so each tab's Total Capacity, moved. A tick on a visiting column is
+stored under that gang's key. `tests/loading_seedlings_files_a_do_by_its_plot.cjs`.
+
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 
 Dashboard · Payroll Record (Work Maintenance, Seed Planting, Transplanting,
@@ -14488,3 +14498,9 @@ year part too (`trGraceAt`). Section 17 of `tests/life_of_plot_reads_by_cycle.cj
 draws every grace shape on the REAL page at 1100 to 1920 wide and fails on any
 two figures overlapping, a figure outside its cell, or a grace box with no %.
 Run it after any change to the grid.
+
+**A Target figure is written EXACTLY as the Actual one** (the office, with a
+drawing): the same bar and type, its orange or green at 30% behind black
+text, in a cell with a thick DOTTED dark brown line (3.5px, #7a3e0a). The
+outlined-text look above is gone. In a grace box the bar is one month wide
+(`--n` on the box), centred.

@@ -178,10 +178,10 @@ is(S(ctx.maintSheetWorkers, 'UNN1', 'Nov 2026', 'pd'), ['Repi', 'Asriawan', 'Win
 /* ── 4 loading seedlings, and a job the office added ─────────────────── */
 console.log('\n-- 4  loading seedlings and an added job');
 ctx.loadingSeedlingsRows = () => [{ d: { worked_by_by_nursery: { UNN1: ['Repi', 'revi'] } }, qty: 100 }];
-is(S(ctx.loadingSheetWorkers, 'UNN1', 'Nov 2026'), ['Repi', 'revi', 'Wina'],
+is((S(ctx.loadingSheetWorkers, 'UNN1', 'Nov 2026') || []).map(c => (c && c.w) || c), ['Repi', 'revi', 'Wina'],
   'a leaver named on a DO gang keeps the column');
 ctx.loadingSeedlingsRows = () => [{ d: { worked_by_by_nursery: { UNN2: ['revi'] } }, qty: 100 }];
-is(S(ctx.loadingSheetWorkers, 'UNN1', 'Nov 2026'), ['Repi', 'Wina'],
+is((S(ctx.loadingSheetWorkers, 'UNN1', 'Nov 2026') || []).map(c => (c && c.w) || c), ['Repi', 'Wina'],
   '…and a gang of ANOTHER nursery is not this sheet');
 ctx.loadingSeedlingsRows = () => [];
 
