@@ -20,7 +20,7 @@ ok(pages(mk([['A', 20]]), 13) === null, 'a plot longer than a page falls back ra
 const draw = lift('  function drawTransplantingSheet()') || src.slice(src.indexOf('function drawTransplantingSheet()'), src.indexOf('function drawSeedPlantingSheet'));
 ok(/tpBalancedPages\(/.test(draw), 'the sheet asks for balanced pages');
 ok(/tpPdfColumns\(n, rows\)/.test(draw), 'the paper drops a worker with nothing in the month');
-ok(/orientFor\('transplanting', tpPdfColumns\(/.test(src), 'the page shape is decided on the same columns');
+ok(/tpView\) \{\s*(\/\*[\s\S]*?\*\/\s*)?startSection\('landscape'\)/.test(src), 'the Transplanting sheet is always landscape');
 /* The SCREEN: an inactive worker with nothing in the month has no column;
    one who worked the month keeps theirs. */
 let cols = null;

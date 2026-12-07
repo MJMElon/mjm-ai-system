@@ -6771,7 +6771,7 @@ the floor reserves only the total and the held / not-done lines that exist,
 and **the paper drops a worker with no share in the month**
 (`tpPdfColumns`, also what picks portrait or landscape). The screen keeps
 the job list. `tests/transplant_pdf_pages_are_balanced.cjs`.
-**And on the SCREEN an inactive worker with nothing in the month has no
+**The Transplanting PDF is ALWAYS landscape** (*永远都是横的*), whatever the crew: a month with no record left no worker column and came out portrait. `tpPdfColumns` still decides the columns. **And on the SCREEN an inactive worker with nothing in the month has no
 column** (*"他们不是inactive了嘛"*), in `tpWorkerColumns`: the month rule keeps
 them on the list for the month they left in, which is right only where they
 worked it. An inactive worker who DID work the month keeps the column.
