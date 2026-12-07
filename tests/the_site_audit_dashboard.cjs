@@ -214,9 +214,9 @@ const server = http.createServer((req, res) => {
     ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
     // (this fixture has no culling, so B1 is ONE cycle of five transplants and each round
     // is only a PART of it: the cell is read as a share of that part, 100 for a whole cycle)
-    ok(A[3].s === '1%' && /s1/.test(A[3].cls), 'B1 April sales: a small part of the cycle, 1%, in the one sales colour', A[3]);
-    ok(A[6].s === '31%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006 of 2,951, read against its part of the cycle: 31%', A[6]);
-    ok(A[8].s === '8%', 'B1 September reads batch 213 round, a share of its part of the cycle: 8%', A[8]);
+    ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 the round put in, 3%, in the one sales colour', A[3]);
+    ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006 of what it put in: 85%', A[6]);
+    ok(A[8].s === '23%', 'B1 September: batch 213 round, 550 of what it put in: 23%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
     ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);

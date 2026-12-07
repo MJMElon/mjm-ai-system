@@ -507,7 +507,7 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
-                    colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * colPart) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
+                    colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
                     colPlan: Math.round(colMonthsOf(lpShiftYM(ym, -P.colMonths)).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
@@ -737,7 +737,7 @@
                         /* The culled figure and rate are the Plots & cycles card own: its
                            3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                         const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
-                        const pc = v => ta > 0 ? (v / ta * (x.colPart || 100)).toFixed(2) : '0.00';  // a share of the PART of the cycle this round is: 100 in one go, 59 and 41 in two
+                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what THIS ROUND put in (the office: 17%, not 4% of the part)
                         // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                         const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
                         return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
