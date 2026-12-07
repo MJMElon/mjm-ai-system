@@ -212,7 +212,7 @@ const read = (page) => page.evaluate(() => {
   check('…and the planted day rides in the batch HEADING, which is what the columns order on',
     v.days, ['28 Sep', '05 Oct']);
   check('a job total under the section: each batch’s, the job’s and its money', v.sub,
-    ['Seed Planting total', '3,760', '3,000', '6,760', '', '135.20']);
+    ['Subtotal', '3,760', '3,000', '6,760', '', '135.20']);
   /* AND THE CLAIM'S OWN TOTAL UNDER BOTH JOBS, which is the figure somebody
      is signing for. Drawn even where one job carried the lot: a foot that
      repeats the section above it still has to say that is the whole of it.
@@ -222,7 +222,7 @@ const read = (page) => page.evaluate(() => {
      foot above them exactly — and that is the same argument: a total you
      can see being made is a total. */
   check('one foot row: the PRE NURSERY total, each batch and the money', v.foot, [
-    ['PRE NURSERY TOTAL', '3,760', '3,000', '6,760', '', '135.20']]);
+    ['GRAND TOTAL', '3,760', '3,000', '6,760', '', '135.20']]);
   check('…and the Amount column adds up to the total in the foot',
     await a.page.evaluate(() => {
       const rm = s => Number(String(s).replace(/[^0-9.]/g, '')) || 0;
@@ -297,7 +297,7 @@ const read = (page) => page.evaluate(() => {
   check('…and the paper is the screen’s table: a planter a row, a batch a column',
     dl && [dl.lines.includes('Worker'), dl.lines.includes('Siti'),
            dl.lines.includes('Batch 277\n28 Sep'),
-           dl.lines.includes('Seed Planting total'), dl.lines.includes('Amount (RM)'),
+           dl.lines.includes('Subtotal'), dl.lines.includes('Amount (RM)'),
            dl.lines.includes('RM 135.20')],
     [true, true, true, true, true, true]);
   /* THE JOB IS NAMED ON THE PAPER, with its rate beside it. One sheet
@@ -306,7 +306,7 @@ const read = (page) => page.evaluate(() => {
   check('…and the job band names the job and the rate it was paid at',
     dl && dl.lines.some(t => /^Seed Planting {2}·  RM 0\.02 a seed$/.test(t)), true);
   check('…and the PRE NURSERY total is the figure being signed for',
-    dl && dl.lines.includes('PRE NURSERY TOTAL'), true);
+    dl && dl.lines.includes('GRAND TOTAL'), true);
   /* WHO CHECKED IT, beside who verified it — *"所以每次print出来 就可以显示
      check by谁 verify by 谁"*. They are two different signatures and the form
      carried only the second. A line, never a column: the office already took

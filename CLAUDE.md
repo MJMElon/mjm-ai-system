@@ -11892,11 +11892,11 @@ Transplanting sheet's own `.pt-glance`, reused rather than copied — one
 office reads both claims, and a summary answering the same question in a
 different shape is a shape somebody has to learn twice.
 
-**WHAT DIFFERS IS THE UNIT, and it follows from the sheet.** Transplanting's
-four cards are its four JOBS, which are its columns. This sheet's columns
-are the BATCHES, so these are batches — which is also the unit the office
-named. A card per job here would have been two cards saying what the two
-band totals already say.
+**WHAT DIFFERED WAS THE UNIT, and the office has since put it back.** This
+ribbon shipped as a card per BATCH, on the reasoning that this sheet's
+COLUMNS are batches; it is a card per JOB now, with the batches inside it,
+which is Transplanting's own shape after all. The sub-section below is that
+and the whole of why.
 
 Four things in it:
 
@@ -11907,15 +11907,12 @@ Four things in it:
   reads first, and two walks of the same records is the fault this file has
   a heading about. The test asserts the cards add up to exactly `c.qty` and
   `c.amount`.
-- **A BATCH ON BOTH JOBS CARRIES THE SPLIT**, in `.pt-sub`, muted and small.
-  The two jobs are priced at different rates, so **7,760 biji and RM 183.20
-  cannot be checked against each other** by anybody who does not know how
-  the 7,760 divides. It is drawn ONLY where both jobs have something —
-  otherwise it would read "all of it" and "none of it", two lines of type
-  for no information, which is the rule the Life of Seedlings split already
-  follows.
-- **A HELD BATCH IS ON NO CARD.** 279 is keyed and not Checked, so it pays
-  nothing; a summary that counted it would be the one figure on the page
+- **THE COMPOSITION IS `.pt-sub`, muted and small**, because it is for the
+  reader who stops where the total is for the one going across. It carried
+  the JOB split inside a batch card; it carries the BATCHES inside a job
+  card now, which is the same rule one unit along.
+- **A HELD BATCH IS ON NO CARD, and a job with nothing Checked draws no
+  card at all.** 279 is keyed and not Checked, so it pays nothing; a summary that counted it would be the one figure on the page
   claiming money the claim underneath does not pay. The note still names it.
 - **The ribbon is CLEARED on both early returns.** Left standing over
   *Loading…* it is last month's figures on this month, which is the one kind
@@ -11927,18 +11924,18 @@ were nowhere on its form. Same drawing, same figures, same rounding, and
 **said ONCE on page one**, exactly as Transplanting says it: these are the
 month's totals and not this page of them, so a second copy overleaf invites
 somebody to add the two pages together. **It WRAPS, which Transplanting's
-does not have to** — that sheet has exactly four cards and this one has a
-card per batch, so `CARD_MIN` decides how many fit a row and the row count
-follows the paper rather than a number typed here. A dozen batches at four
-to a row is three rows rather than twelve slivers with their money cut off.
+does not have to** — `CARD_MIN` decides how many fit a row, so the row count
+follows the paper rather than a number typed here, and a third Pre Nursery
+job is a third tile and nothing else. The card is as TALL as the batches
+inside it, one height for every card in the band or it comes out ragged.
 
 Section 5 of `tests/the_pre_nursery_pays_two_jobs.cjs` holds it — the
 arithmetic off the lifted `preNurseryClaim`, the cards off the REAL page,
-and the band off the real claim form. **10 of its 61 checks fail on the
-previous code**, each by NAME: `byBatch` is guarded with `|| []` and the
-screen read answers `'no #seedplant-glance on the page'` rather than
-throwing. `SHOT=/path.png` draws the tab as the office sees it, which is how
-the ribbon was judged — a check cannot read a layout.
+and the band off the real claim form. Every reader is guarded with `|| []`
+and the screen read answers `'no #seedplant-glance on the page'` rather than
+throwing, so a failure arrives by NAME. `SHOT=/path.png` draws the tab as
+the office sees it, which is how the ribbon was judged — a check cannot
+read a layout.
 
 **One thing seen while doing it and NOT changed**: a job band with fewer
 batches than the widest ends short of the table's right edge, because
@@ -11949,7 +11946,7 @@ column widths as well, which is a change nobody asked for. **That is the
 paragraph the section below takes back**, and the office is the one who
 asked for it.
 
-##### A CARD IS ONE JOB, and the TOTAL ROW is where the two are added
+##### A TILE IS ONE JOB, and the TOTAL ROW is where the two are added
 
 Two sentences about one screen, and read together they are not the
 contradiction they look like.
@@ -11973,23 +11970,31 @@ screen along. It said `Seed Planting: 10,326` and `Mengisi Tanah ke Hyplug:
 seedlings whose halves happen to be equal. The office read it and asked
 what the number was.
 
-**SO A CARD IS ONE JOB ON ONE BATCH** (`cards`, beside `byBatch`), ordered
-by JOB and then by batch — the same order as the two bands of the sheet
-underneath, which is the shape the office already asked for in those words
-(*"分上下两部分就好"*). Four things in it:
+**SO A CARD IS ONE JOB** (`cards`, beside `byBatch`), **AND THE BATCHES GO
+INSIDE IT** — *"seed planting 一个， hyplug一个 batch就放在tile里面"*. That
+is Transplanting's own ribbon exactly, one card per job, and it is worth
+saying that it shipped as a card per job per BATCH for an afternoon in
+between: four tiles where there are two jobs, with the batch written on
+each. The office read it and gave the layout in one line.
+
+**A QUANTITY SUMMED WITHIN ONE JOB IS A REAL QUANTITY** — 20,534 seeds
+really were sown across the two batches — so the card's own figure is
+honest, and `.pt-sub` carries the batches that make it, each with its
+planted day, its figure and its money. What never happens anywhere on a
+card is a sum ACROSS the two jobs.
+
+Four things in it:
 
 - **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, and the test asks it of
-  the office's own number: 7,760 must be on no card.
-- **THE BATCH IS THE TOP LINE AND THE JOB THE SECOND.** The cards run job
-  by job, so the job is the same word down a whole run and the batch is
-  what varies — the batch is what somebody is looking for. `.pt-job` is
-  that line and it is set DARKER than the batch above it.
-- **`.pt-sub` IS GONE FROM THIS RIBBON, not left drawing nothing.** A card
-  is one job, so there is nothing to split, and the test asserts the
-  ABSENCE as hard as it asserts the figures — a hook for a split line is a
-  split line somebody adds back.
-- **THE CARDS STILL ADD UP TO EXACTLY WHAT THE MONTH PAYS**, which is what
-  makes the split safe: `c.qty` and `c.amount` do not move.
+  the office's own number: 7,760 must be on no tile and in no line inside
+  one.
+- **A CARD IS EXACTLY THE BATCHES INSIDE IT, ADDED UP**, which the test
+  asserts rather than trusting — the card is read first and a tile that
+  disagreed with its own small print is the worst of the two faults.
+- **THE CARDS ARE IN `jobs`' OWN ORDER**, which is the order the bands are
+  drawn in, so the ribbon and the sheet read top to bottom the same way.
+- **A JOB WITH NOTHING CHECKED DRAWS NO CARD**, rather than a tile of
+  noughts over a band that already says why.
 
 **AND THEN THE OPPOSITE, ON THE ROW BELOW, AND IT IS NOT A CONTRADICTION:
 THE DIFFERENCE IS WHERE THE SUM IS READ.** The PRE NURSERY TOTAL row's
@@ -12026,16 +12031,43 @@ not apply to it. That is one line in `tidyTable`, it moves no table in
 .cjs`, and the test asks the RENDERED alignment of both bands rather than
 the class.
 
+**AND THE TWO FEET ARE NAMED Subtotal AND GRAND TOTAL** — *"Seed Planting
+total 改去 Subtotal （颜色浅绿色） … PRE NURSERY TOTAL 改去 Grand Total
+(颜色保持）"*.
+
+**THAT OVERTURNS "EACH TOTAL NAMES ITS JOB", and the office is right about
+why.** The band heading sits DIRECTLY above its own foot with the job and
+its rate on it, so the row was saying the same thing twice in the place
+with the least room for it. What the name was really protecting — two
+figures of the same colour one above the other, which is how somebody signs
+for the wrong one — is now done by the COLOUR: the subtotal is this
+palette's light green (`--ink-light`, #edf4f0) and the foot is its dark one
+(`--tbl-total-bg`, #1b4332). One hue at two weights says which is which
+without a word, which is what let the rows be named at all.
+
+- **SCOPED TO THIS SHEET.** `--tbl-sub-bg` is the token every subtotal in
+  the module reads and the office asked about this one, so the rule is on
+  `.pn-sub-row`. The day they want the rest, the change is that token and
+  every tab is re-judged.
+- **ON PAPER ONLY THE WORDS MOVED.** The claim form's fills are the
+  module's indigo throughout (`HF`/`TF`/`JF`) and the two rows have always
+  shared `TF`; recolouring one of them green would be half a palette. The
+  words still tell them apart, the band heading is redrawn above its foot
+  after every page break, and the office is reading the screen.
+- **BOTH SAY IT THE SAME WAY**, because one claim with two wordings is two
+  wordings that drift.
+
 **Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
-.cjs` is 70 checks and **17 fail on the build the office is on**, each by
-NAME — every reader is guarded and the screen reads answer `'no
-#seedplant-table on the page'` rather than throwing. Its section 6 is the
-total row and the shared columns; the PDF half is COUNTED rather than read
-by position, because the jsPDF stub records lines and not cells: 7,760 is
-on no card any more so its one appearance IS the grand total, 100 is drawn
-four times where it was three, and the em dash ten times where it was four.
-`SHOT=/path.png` draws the tab as the office sees it, which is how both
-halves were judged — a check cannot read a layout.
+.cjs` is 71 checks and **17 of them failed on the build before the total
+row carried its batches**, each by NAME — every reader is guarded and the
+screen reads answer `'no #seedplant-table on the page'` rather than
+throwing. Its section 6 is the total row and the shared columns; the PDF
+half is COUNTED rather than read by position, because the jsPDF stub
+records lines and not cells: 7,760 is on no tile, so its one appearance IS
+the grand total, and the em dash is drawn ten times where it was four,
+which is the shared columns filling the Hyplug band in. `SHOT=/path.png`
+draws the tab as the office sees it, which is how every one of these
+layouts was judged — a check cannot read a layout.
 
 ## Project Monitoring System signs nobody in: it reads the portal's login
 
