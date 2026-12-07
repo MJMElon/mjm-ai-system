@@ -176,6 +176,12 @@ if (F.rot) {
   ok(mo(y26, '2026-10').trGrace && mo(y26, '2026-11').trGrace && mo(y26, '2026-11').trGrace.e === '2026-11' && !mo(y26, '2026-12').trGrace, 'Oct to Nov is the grace window, boxed', [mo(y26, '2026-10').trGrace, mo(y26, '2026-11').trGrace]);
   ok((mo(y26, '2026-11').trLag || {}).lag === 0, 'transplanted in Nov, inside the window, reads on time', mo(y26, '2026-11').trLag);
   ok(mo(y27, '2027-08').trPlan === 5000 && (mo(y27, '2027-09').trGrace || {}).s === '2027-08', 'late again: fixed on Aug 2027 (Oct + 10) with grace to Sep', [mo(y27, '2027-08').trPlan, mo(y27, '2027-09').trGrace]);
+  if (F.grid) {
+    const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
+    const boxes = gh.match(/class="lp-rot-gbox[^"]*" style="grid-area:[^"]*"/g) || [];
+    ok(boxes.length === 1 && /span 2"/.test(boxes[0]), 'the grace window is ONE box spanning its two months', boxes);
+    ok(/lp-rot-gbox[^>]*>\s*<span class="ln t"/.test(gh), 'the transplant target sits in the box, centred across it', '');
+  }
   const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];
   const em = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(e2), cycles: [{ batches: c1 }, { batches: e2 }] }] }] };
   const ey = F.rot(em, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
