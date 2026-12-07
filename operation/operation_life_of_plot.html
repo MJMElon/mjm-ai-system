@@ -194,10 +194,10 @@
         .lp-rot-c.c1 { background:#F5E6C8; border-color:#F5E6C8; color:#5B3F12; }
         .lp-rot-c.c2 { background:#DDA04B; border-color:#DDA04B; color:#3F2A08; }
         .lp-rot-c.c3 { background:#B8730E; border-color:#B8730E; color:#fff; }
-        .lp-rot-c.t1 { background:#2E7D4F; border-color:#2E7D4F; color:#fff; }
+        .lp-rot-c.t1 { background:#c2e05f; border-color:#c2e05f; color:#1f2a0e; }
         .lp-rot-c.old { background:#fff; border:1px solid #DDA04B; color:#8a7a68; font-weight:600; }
         .lp-rot-c.pc { border:2px dashed #B8732A; color:#8a7a68; font-weight:600; }
-        .lp-rot-c.pt { border:2px dashed #2E7D4F; color:#8a7a68; font-weight:600; }
+        .lp-rot-c.pt { border:2px dashed #c2e05f; color:#8a7a68; font-weight:600; }
         /* One cycle, one table read across: a rule before each part, its heading coloured. */
         /* The cycle table is read for a long time, so it is calm: headings in
            ordinary case and muted, figures in a regular weight, the three
@@ -229,6 +229,17 @@
            the plot and Total columns set apart. */
         table.lp-rec { border-collapse:collapse; }
         table.lp-rec th, table.lp-rec td { padding:8px 10px; border:1px solid #e0cee3; }
+        /* FITS THE SCREEN (the office: "为什么有些电脑要左右scroll"): the
+           columns share the width the panel has, and the type and padding
+           shrink with the window, so a laptop holds all twelve months and
+           the total. Only a phone narrower than min-width still scrolls. */
+        table.lp-rec { table-layout:fixed; width:100%; min-width:720px; }
+        table.lp-rec th:first-child, table.lp-rec td:first-child { width:clamp(72px, 8vw, 130px); }
+        table.lp-rec th:last-child, table.lp-rec td.yt { width:clamp(62px, 6.2vw, 96px); }
+        table.lp-rec td { font-size:clamp(11px, 0.82vw, 15px); }
+        table.lp-rec td:first-child { white-space:normal; overflow-wrap:anywhere; }
+        table.lp-rec th { font-size:clamp(10px, 0.72vw, 12.5px) !important; }
+        table.lp-rec th, table.lp-rec td { padding:clamp(6px, .55vw, 10px) clamp(4px, .45vw, 10px); overflow:hidden; text-overflow:clip; }
         table.lp-rec thead th { background:#efe2f0; color:#5c3d1e; font-size:12.5px; text-transform:none; letter-spacing:.02em; font-weight:800; border-bottom:2px solid #d1b7d4; }
         table.lp-rec td { font-weight:500; color:#3a3328; }
         /* The month row stays on screen (the office: freeze住). The table scrolls in its own
@@ -375,7 +386,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=47"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=48"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';

@@ -14347,3 +14347,15 @@ A new office page needs the script tag in its head; section 4 of
 drives the shared file on `tests/fixtures/page_memory.html` and the real
 Nursery Maintenance page through a reload. `audit_sw.js` VER moved with it.
 Nothing to run in the database.
+
+**The Pusingan grid, standardised** (the office, Dec 2026): a Target figure is
+an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
+black on an orange (#DDA04B) outline for sales, white on a #c2e05f outline for
+transplant. **Every transplant green in the grid is #c2e05f** (the office's own
+colour), the Actual transplanted fill included, with dark text on it. **Every
+cell is one size and two slots** (`.slot.top` / `.slot.bot`): sales always in
+the top half, transplant always in the bottom, each with its early/late tag,
+whether or not anything is in it. **The Transplant record by year fits the
+screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
+the window; only under 720px does it scroll sideways); the plot column wraps.
+Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.

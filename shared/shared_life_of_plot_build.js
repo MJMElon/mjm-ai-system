@@ -676,7 +676,7 @@
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
                 const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT ? ` title="${tipT}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT ? ` title="${tipT}"` : ''}><span class="slot top">${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}</span><span class="slot bot">${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</span></div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -718,7 +718,7 @@
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
                 if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
-                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
+                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}><span class="slot top">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}</span><span class="slot bot">${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</span></div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
@@ -739,25 +739,37 @@
 .lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
-.lp-rot-cc.tgt .ln.s { color:#B8732A; font-weight:700; }
-.lp-rot-cc.tgt .ln.t { color:#2E7D4F; font-weight:700; }
+/* A Target figure is an OUTLINED figure (the office handed over the look:
+   black on an orange outline for sales, white on a green outline for
+   transplant). paint-order keeps the stroke behind the letters. */
+.lp-rot-cc.tgt .ln.s, .lp-rot-cc.tgt .ln.t { font-weight:900; paint-order:stroke fill; -webkit-text-stroke-width:4px; letter-spacing:.02em; }
+.lp-rot-cc.tgt .ln.s { color:#1f1a14; -webkit-text-stroke-color:#DDA04B; }
+.lp-rot-cc.tgt .ln.t { color:#fff; -webkit-text-stroke-color:#c2e05f; }
+.lp-rot-cc.tgt .ln b { font-size:15.5px; font-weight:900; }
 .lp-rot-cc.act .ln { font-weight:800; }
-.lp-rot-cc .ln.t1 { background:#2E7D4F; color:#fff; }
+.lp-rot-cc .ln.t1 { background:#c2e05f; color:#1f2a0e; }
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
-.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#B8732A; background:#fff; }
-.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#2E7D4F; background:#fff; }
+.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #DDA04B; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#fff; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #c2e05f; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
-.lp-rot-legend .sw.at { background:#2E7D4F; color:#fff; }
+.lp-rot-legend .sw.at { background:#c2e05f; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
    figure is a right-aligned box as wide as "100%", figures tabular. */
 .lp-rot-cc .ln b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.two .ln b { display:inline-block; min-width:4.2ch; text-align:right; }
 /* A cell with ONE figure centres it (the office: "如果格子里只有单独的号码 就放中间"). */
+.lp-rot-cc .slot:empty { visibility:hidden; }
 .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
 .lp-rot-cc { min-height:48px; }
+/* EVERY CELL IS THE SAME SIZE AND TWO SLOTS (the office: "有些格子大有些小 我要
+   standardize", "如果只有transplant 那就在下半部分"): sales always in the top
+   half, transplant always in the bottom, each half tall enough for a figure
+   and its early/late tag, whether or not anything is in it. */
+.lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
+.lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
 .lp-rot-cc .lag { font-size:9.5px; font-weight:800; border-radius:4px; padding:0 4px; line-height:1.5; }
