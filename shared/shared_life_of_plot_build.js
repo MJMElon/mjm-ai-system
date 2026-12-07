@@ -496,6 +496,11 @@
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
                    go. The cell and the balance hover are both read as a share of it. */
+                const trPlanOf = m => srcs(m).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m2) => a2 + t(m2), 0), 0);
+                const trTgtOf = m => (list => { const r = list.map(pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m2) => a + t(m2), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm])).filter(x => x.pct != null || x.show);
+                        if (!list.length) return lpTrTargetPct(0, cap, P);
+                        if (r.length <= 1) return r[0] || lpTrTargetPct(0, cap, P);
+                        return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(m));
                 const colPart = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
                     const sum = [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0);
                     return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
@@ -510,18 +515,18 @@
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + t(m), 0), 0),
+                    tr: t(ym), trPlan: trPlanOf(ym),
                     trGrace: grace[ym] || null,
+                    /* A window that began in an earlier year still names its target, or
+                       this year's part of the box is an empty green box. */
+                    trGraceAt: grace[ym] ? { plan: trPlanOf(grace[ym].s), target: trTgtOf(grace[ym].s) } : null,
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
                     // every TARGET is the share of its cycle.
                     trPct: cap > 0 && t(ym) > 0 ? (q => q >= (P.trActualFull != null && P.trActualFull !== '' ? Number(P.trActualFull) || 0 : 92) ? 100 : q)(Math.max(1, Math.round(t(ym) / cap * 100))) : null,  // 92% or more reads 100% (the office: 'actual transplant 92%以上都算满 我们主要是看有没有on time')  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
-                    trTarget: (list => { const r = list.map(pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m) => a + t(m), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm])).filter(x => x.pct != null || x.show);
-                        if (!list.length) return lpTrTargetPct(0, cap, P);
-                        if (r.length <= 1) return r[0] || lpTrTargetPct(0, cap, P);
-                        return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(ym)),
+                    trTarget: trTgtOf(ym),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -712,7 +717,11 @@
                    their sales figure, at the top; the box sits behind them. */
                 if (gr && (gr.s === x.ym || mi === 0)) {
                     let n = 0; while (mi + n < r.months.length && r.months[mi + n].ym <= gr.e) n++;
-                    gboxes += `<div class="lp-rot-gbox lp-rot-top${tS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ''}</div>`;
+                    /* A sales figure in ANY month of the window sits at the top of its
+                       cell, so the transplant line goes to the foot of the box, or the
+                       two print on top of each other (it asked only the first month). */
+                    const anyS = r.months.slice(mi, mi + n).some(y => y.colPlan > 0 && (!y.colTarget || y.colTarget.show));
+                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
                 }
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
