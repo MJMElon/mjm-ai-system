@@ -321,14 +321,25 @@ const DATA = {
     }
   }
   ok(R.yms && R.yms[0] === '2025-01' && R.yms[R.yms.length - 1] === '2027-12', 'every year is one strip, 2025 through next year, to scroll sideways', R.yms && [R.yms[0], R.yms[R.yms.length - 1]]);
+  // The wheel scrolls the PAGE, not the strip (the office: "scroll上下不要控制左右"): a wheel
+  // turn over the strip leaves its scrollLeft where it was. Sideways is a mouse drag.
   const wh = await pr.evaluate(async () => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); w.scrollLeft = 0; await new Promise(r => setTimeout(r, 250)); const a = w.scrollLeft;
+    const pageY = window.scrollY;
     w.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); const b = w.scrollLeft;
-    w.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); const c = w.scrollLeft;
+    w.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })); const c = w.scrollLeft;
+    // a mouse drag to the left moves the strip to the right
+    const r0 = w.getBoundingClientRect(), x0 = r0.left + 200, y0 = r0.top + 60;
+    w.dispatchEvent(new PointerEvent('pointerdown', { clientX: x0, clientY: y0, button: 0, pointerType: 'mouse', bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: x0 - 150, clientY: y0, pointerType: 'mouse', bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: x0 - 150, clientY: y0, pointerType: 'mouse', bubbles: true }));
+    const d = w.scrollLeft;
     const edge = document.querySelector('#lp-rot-all .lp-rot-stk.b').getBoundingClientRect().right, wr = w.getBoundingClientRect().right;
     const cut = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].filter(m => { const r = m.getBoundingClientRect(); return (r.left < edge - 1 && r.right > edge + 1) || (r.left < wr - 1 && r.right > wr + 1); }).map(m => m.dataset.ym);
-    w.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
-    return [a, b, c, w.scrollLeft, cut]; });
-  ok(wh[1] > wh[0] && wh[2] - wh[1] === wh[1] - wh[0] && wh[3] === wh[1], 'the wheel moves the strip one month at a time: down later, up earlier', wh);
+    return [a, b, c, d, cut, pageY, window.scrollY]; });
+  ok(wh[1] === wh[0] && wh[2] === wh[0], 'the wheel does not move the strip sideways', wh);
+  ok(wh[3] > wh[0], 'dragging the strip left with the mouse moves it sideways', wh);
+  ok(wh[6] === wh[5], 'the wheel is left to scroll the page', wh);
+  wh[4] = wh[4];
   ok(wh[4] && wh[4].length === 0, 'no month column is cut in half at either edge', wh[4]);
   await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   await pr.waitForTimeout(150);

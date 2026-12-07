@@ -58,11 +58,22 @@ const DB = {
 
 console.log('\n1. the rules, lifted out of the shipped page');
 const html = fs.readFileSync(path.join(ROOT, PAGE), 'utf8');
-const firstScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => /function buildRotation/.test(s));
+const firstScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => /function saPlotsOf/.test(s));
 const mod = { exports: {} };
-if (!firstScript) { ok(false, 'the page carries buildRotation'); }
+if (!firstScript) { ok(false, 'the page carries its Site Audit helpers'); }
 else new Function('module', firstScript)(mod);
 const R = mod.exports;
+// The Site Audit grid and its card figures are now lpRotation over the shared
+// Life of Plot builder (the page's own copy of buildRotation is gone). This adapter
+// keeps the rule checks below on the SAME function the page draws with.
+const SHARED_SRC = fs.readFileSync(path.join(ROOT, 'shared/shared_life_of_plot_build.js'), 'utf8');
+const sharedBlk = SHARED_SRC.slice(SHARED_SRC.indexOf('// ── BEGIN build'), SHARED_SRC.indexOf('// ── END build'));
+const SH = new Function('NURSERY_LABEL', 'NURSERY_ORDER', sharedBlk + '\nreturn { buildPlotHistory, lpRotation };')(
+  { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Other' }, ['BNN', 'UNN1', 'UNN2', 'OTHER']);
+let SRC_LOGS = DB.shared_inventory_logs;
+R.buildRotation = o => SH.lpRotation(
+  SH.buildPlotHistory(o.plots.map(p => ({ plot_name: p, nursery_name: 'BNN' })), SRC_LOGS),
+  'BNN', o.year, o.sales || [], o.capacity || {}, o.todayYM, o.plan || {});
 if (R.buildRotation) {
   ok(R.saPlotsOf(DB.shared_plots, 'BNN').join() === 'B1,B2', 'BNN plots come off Seedling Stock, and B4-R (a replant plot) is left off', R.saPlotsOf(DB.shared_plots, 'BNN'));
   ok(R.saPlotsOf([], 'UNN2').length === 20, 'a nursery Seedling Stock holds nothing for falls back to its range');
@@ -76,8 +87,8 @@ if (R.buildRotation) {
      'B1 July: this round (234, 237, 252) has sold 87 + 439 + 1,480 = 2,006 (85%); the 300 of batch 213 is the round before and not counted; both cancelled DOs left out', [b1[6].col, b1[6].colCum, b1[6].colPct, b1[6].colOlder]);
   // "要用batch来看": September sold only batch 213, so the cell reads 213's own
   // round, cumulative however long it took: 300 + 250 = 550, 23%.
-  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 23 && b1[8].colOlder === 0,
-     'B1 September: only batch 213 sold, so the cell reads its own round: 550, 23%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
+  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 31 && b1[8].colOlder === 0,
+     'B1 September: only batch 213 sold, so the cell reads its own round: 550, 31%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
   ok(b1[5].colPlan === 551, 'B1 June collection plan = 90% of September 2025 transplant 612 = 551', b1[5].colPlan);
   ok(b1[8].colPlan === 1566, 'B1 September collection plan = 90% of December 2025 transplant 1,740', b1[8].colPlan);
   ok(b1[0].trPlan === 1734, 'B1 January transplanting plan = the March 2025 transplant, 10 months earlier', b1[0].trPlan);
@@ -97,6 +108,7 @@ if (R.buildRotation) {
     { id: 92, transaction_type: 'Stock_Calibration', plot_name: 'B2', batch_name: '260', quantity_change: -99, transaction_date: '2026-07-01', remark: 'Report: Transplanting. Plot: B2. waiting' },
   ];
   const pl = [{ plot_name: 'B1', nursery_name: 'BNN' }, { plot_name: 'B2', nursery_name: 'BNN' }];
+  SRC_LOGS = LR;
   const SAT = R.saTransplants(LR);
   const same = ['2025', '2026'].every(y => {
     const lp = L.buildTransplantYear(L.buildPlotHistory(pl, LR), y).groups.find(g => g.key === 'BNN').plots;
@@ -109,10 +121,7 @@ if (R.buildRotation) {
   const SALES = [{ plot: 'B1', day: '2026-04-10', qty: 87 }, { plot: 'B1', day: '2026-07-01', qty: 1480 }, { plot: 'B2', day: '2026-05-02', qty: 300 }];
   const lr = L2.lpRotation ? L2.lpRotation(L2.buildPlotHistory(pl, LR), 'BNN', '2026', SALES, { B1: 2352, B2: 3152 }, '2026-10') : null;
   const dr = R.buildRotation({ plots: ['B1', 'B2'], capacity: { B1: 2352, B2: 3152 }, transplants: SAT, sales: SALES, year: '2026', todayYM: '2026-10' });
-  /* Life of Plot also says fast or slow (salesLag, trLag) and how the transplant
-     target reads (trTarget), which the Site Audit copy does not work out: its grid
-     is drawn by lpRotation itself. */
-  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPart, colPlanB, trPlanB, trB, trGrace, trGraceAt, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
+  ok(lr && JSON.stringify(lr.map(r => r.months)) === JSON.stringify(dr.map(r => r.months)), 'the Site Audit grid is Life of Plot rows, field for field (one function, one set of inputs)', [lr && lr.length, dr.length]);
   const b2 = R.buildRotation({ plots: ['B2'], capacity: {}, transplants: SAT, sales: [], year: '2026' })[0].months;
   ok(b2[3].tr === 480 && b2[4].tr === 0, 'B2: 500 on the Tab 3 day (28 Apr, not 30 May) less the approved -20; the unapproved -99 counts for nothing', [b2[3].tr, b2[4].tr]);
   const H = R.buildHeights(DB.audit_height_records, 'BNN', '2026');
@@ -226,7 +235,7 @@ const server = http.createServer((req, res) => {
     // is only a PART of it: the cell is read as a share of that part, 100 for a whole cycle)
     ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 the round put in, 3%, in the one sales colour', A[3]);
     ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006 of what it put in: 85%', A[6]);
-    ok(A[8].s === '23%', 'B1 September: batch 213 round, 550 of what it put in: 23%', A[8]);
+    ok(A[8].s === '31%', 'B1 September: batch 213 round, 550 of what it put in: 31%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
     ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);

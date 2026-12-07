@@ -470,11 +470,24 @@
                     else { tDisp[A] = lpShiftYM(D.s, P.trMonths); tEnd[A] = lpShiftYM(A, P.trMonths); }
                 });
             });
-            const dispOf = pm => tDisp[pm] || lpShiftYM(pm, P.trMonths);
+            /* THE GRACE HEAD (the office, Dec 2026: "grace period的头是 target transplant+9
+               (sales month) 到 actual transplant +10"). A LATE batch's target and its sales
+               target both land on the sales month of its fixed target, tDisp + colMonths;
+               the box runs from there to tEnd. On time or early nothing moves. */
+            // Only where the head comes BEFORE the window closes: a head past actual + 10 has no
+            // window to sit in, so that batch keeps the fixed month it always had.
+            const lateH = {};
+            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { const h = lpShiftYM(tDisp[pm], P.colMonths); if (h <= tEnd[pm]) lateH[pm] = h; } });
+            const dispOf = pm => lateH[pm] || tDisp[pm] || lpShiftYM(pm, P.trMonths);
             // The actual months whose target opens in month ym, and the months inside a grace window.
             const srcOf = {}, grace = {};
             Object.keys(tm).forEach(pm => { (srcOf[dispOf(pm)] = srcOf[dispOf(pm)] || []).push(pm); });
-            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { for (let m = tDisp[pm]; m <= tEnd[pm]; m = lpShiftYM(m, 1)) grace[m] = { s: tDisp[pm], e: tEnd[pm] }; } });
+            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { const h = lateH[pm] || tDisp[pm]; for (let m = h; m <= tEnd[pm]; m = lpShiftYM(m, 1)) grace[m] = { s: h, e: tEnd[pm] }; } });
+            // The sales months: a late batch's sales are due at its grace head, not at actual + colMonths.
+            const lateRootOf = m => lateH[m] ? m : (cyPct.intoS[m] && lateH[cyPct.intoS[m]] ? cyPct.intoS[m] : null);
+            const salesSrc = ym => colMonthsOf(lpShiftYM(ym, -P.colMonths)).filter(m => !lateRootOf(m))
+                .concat(Object.keys(lateH).filter(r => lateH[r] === ym).reduce((a, r) => a.concat(colMonthsOf(r)), []));
+            const lateRootAt = ym => Object.keys(lateH).find(r => lateH[r] === ym) || null;
             const srcs = ym => (srcOf[ym] || []).slice().sort();
             const months = [];
             for (let m = 1; m <= 12; m++) {
@@ -508,13 +521,13 @@
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
                     colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
-                    colPlan: Math.round(colMonthsOf(lpShiftYM(ym, -P.colMonths)).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
+                    colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
-                    colPlanB: (sm => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(colMonthsOf(sm).reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.colMonths)),
+                    colPlanB: (sl => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(sl.reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(salesSrc(ym)),
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
-                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
+                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lateRootAt(ym) || lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: trPlanOf(ym),
                     trGrace: grace[ym] || null,
                     /* A window that began in an earlier year still names its target, or
@@ -836,7 +849,7 @@
 .lp-rot-gbox .gto.s { left:4px; }
 .lp-rot-gbox.cut { padding-bottom:13px; }
 .lp-rot-gbox .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
-.lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
+.lp-rot-cc.tgt.grace { position:relative; z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
 .lp-rot-legend .sw.gr { border:2.5px solid #6fb1e6; background:#eaf4fd; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }

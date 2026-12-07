@@ -197,6 +197,23 @@ if (F.rot) {
       ok(!/class="gto/.test(F.grid(y26, { year: '2026', todayYM: '2026-12' })), 'a window inside the year carries no tag', '');
     }
   }
+  {
+    // THE GRACE HEAD IS THE SALES MONTH OF THE FIXED TARGET (the office, Dec 2026): the fixed
+    // transplant target Feb 2027 gives sales in Nov 2027 (+9), and the window runs to actual
+    // Mar 2027 + 10 = Jan 2028. The late batch's sales target and transplant target both sit on
+    // the head; nothing is due in the window's later months.
+    const h1 = [B('401', '2025-06-05', { '2025-06': 5000 })], h2 = [B('402', '2027-03-05', { '2027-03': 5000 })];
+    const hm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: h1.concat(h2), cycles: [{ batches: h1 }, { batches: h2 }] }] }] };
+    const o = { trMonths: 10, colMonths: 9, colPct: 90 };
+    const h27 = F.rot(hm, 'BNN', 2027, [], { B2: 5000 }, '2027-01', o);
+    const h28 = F.rot(hm, 'BNN', 2028, [], { B2: 5000 }, '2027-01', o);
+    const hm27 = ym => h27[0].months.find(x => x.ym === ym) || {};
+    const hm28 = ym => h28[0].months.find(x => x.ym === ym) || {};
+    ok(hm27('2027-02').trPlan === 0 && hm27('2027-02').colPlan === 0, 'the fixed Feb 2027 target is no longer shown in Feb', [hm27('2027-02').trPlan, hm27('2027-02').colPlan]);
+    ok(hm27('2027-11').trPlan === 5000 && (hm27('2027-11').trGrace || {}).s === '2027-11', 'the grace window starts Nov 2027, the transplant target sits there', [hm27('2027-11').trPlan, hm27('2027-11').trGrace]);
+    ok(hm27('2027-11').colPlan > 0 && hm27('2027-12').colPlan === 0, 'the late batch sales target is due in Nov 2027 (fixed + 9), not Dec', [hm27('2027-11').colPlan, hm27('2027-12').colPlan]);
+    ok((hm27('2027-12').trGrace || {}).e === '2028-01' && (hm28('2028-01').trGrace || {}).e === '2028-01' && !hm28('2028-02').trGrace, 'the window runs to Jan 2028 (actual Mar 2027 + 10)', [hm27('2027-12').trGrace, hm28('2028-01').trGrace]);
+  }
   const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];
   const em = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(e2), cycles: [{ batches: c1 }, { batches: e2 }] }] }] };
   const ey = F.rot(em, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });

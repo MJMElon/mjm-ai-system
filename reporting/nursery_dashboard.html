@@ -270,7 +270,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=62"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=63"></script>
 </head>
 <body>
 
@@ -676,44 +676,6 @@ function saRound(fills, sales, ym) {
     });
     return { cum, older, mine, olderB: olderB.sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0) || x.localeCompare(y)) };
 }
-/* plots: names; capacity: {key: qty}; transplants / sales: [{plot, day, qty}]. */
-function buildRotation({ plots, capacity, transplants, sales, year, todayYM, plan }) {
-  // plan: Life of Plot Settings (collection: months back and %, transplanting: months back).
-  const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
-  const sum = rows => { const o = {}; (rows || []).forEach(r => {
-    const k = saKey(r.plot), ym = String(r.day || '').slice(0, 7);
-    if (!k || ym.length !== 7) return;
-    (o[k] || (o[k] = {}))[ym] = ((o[k] || {})[ym] || 0) + (Number(r.qty) || 0);
-  }); return o; };
-  const T = sum(transplants), S = sum(sales);
-  // Per plot, per batch, per month: what went in and what went out.
-  const byB = rows => { const o = {}; (rows || []).forEach(r => {
-    const k = saKey(r.plot), ym = String(r.day || '').slice(0, 7), b = saBatchKey(r.batch);
-    if (!k || ym.length !== 7) return;
-    const pb = ((o[k] = o[k] || {})[b] = (o[k] || {})[b] || {});
-    pb[ym] = (pb[ym] || 0) + (Number(r.qty) || 0);
-  }); return o; };
-  const TB = byB(transplants), SB = byB(sales);
-  return (plots || []).map(name => {
-    const k = saKey(name), cap = Number((capacity || {})[k]) || 0;
-    const t = ym => (T[k] && T[k][ym]) || 0, c = ym => (S[k] && S[k][ym]) || 0;
-    const months = [];
-    for (let m = 1; m <= 12; m++) {
-      const ym = year + '-' + String(m).padStart(2, '0');
-      const col = c(ym), tr = t(ym);
-      const rd = col > 0 ? saRound(TB[k], SB[k], ym) : { cum: 0, older: 0, mine: 0, olderB: [] };
-      const cum = rd.cum;
-      months.push({
-        ym, future: !!todayYM && ym > todayYM,
-        col, colCum: cum, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colPct: cap > 0 && cum > 0 ? Math.floor(cum / cap * 100) : null,
-        colPlan: Math.round(t(saShift(ym, -P.colMonths)) * P.colPct / 100),
-        tr, trPlan: t(saShift(ym, -P.trMonths)),
-      });
-    }
-    return { plot: name, key: k, cap, months,
-             colTotal: months.reduce((a, x) => a + x.col, 0), trTotal: months.reduce((a, x) => a + x.tr, 0) };
-  });
-}
 /* records: audit_height_records rows. → { [plotKey]: { [ym]: metres } } */
 function buildHeights(records, nursery, year) {
   const want = saNurKey(nursery), last = {};
@@ -735,7 +697,7 @@ function buildHeights(records, nursery, year) {
 }
 
 if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, reportBlocks, labelOf, MAX_DAMAGE_PCT,
-  saKey, saNurKey, saDay, saTransplants, saShift, saBatchKey, saRound, saPlotsOf, buildRotation, buildHeights, SA_SUITABLE_M };
+  saKey, saNurKey, saDay, saTransplants, saShift, saBatchKey, saRound, saPlotsOf, buildHeights, SA_SUITABLE_M };
 </script>
 <script>
 (function () {
@@ -1452,7 +1414,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const nursery = $('sa-nursery').value, year = $('sa-year').value;
     const now = new Date(), todayYM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
     const plots = saPlotsOf(SA.plots, nursery), caps = saCapsOf(nursery);
-    const rows = buildRotation({ plots, capacity: caps, transplants: SA.transplants, sales: SA.sales, year, todayYM, plan: SA.plan });
+    const rows = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {})) : [];
     const nurLabel = $('sa-nursery').selectedOptions[0].textContent;
     // The month in the title, as on Seedling Height (the office: "这边要像heigh of seedling一样有月份").
     $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
@@ -1521,8 +1483,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const now = new Date(), y = String(now.getFullYear()), todayYM = y + '-' + String(now.getMonth() + 1).padStart(2, '0');
     let n = 0, c = 0, t = 0;
     ['BNN', 'UNN1', 'UNN2'].forEach(nu => {
-      const rows = buildRotation({ plots: saPlotsOf(SA.plots, nu), capacity: saCapsOf(nu), transplants: SA.transplants, sales: SA.sales, year: y, todayYM, plan: SA.plan });
-      n += rows.length; rows.forEach(r => { c += r.colTotal; t += r.trTotal; });
+      const rows = SA.model ? lpRotation(SA.model, nu, y, SA.sales, saCapsOf(nu), todayYM, Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {})) : [];
+      n += rows.length; rows.forEach(r => r.months.forEach(m => { c += Number(m.col) || 0; t += Number(m.tr) || 0; }));
     });
     $('card-audit-n').textContent = nf(n); $('card-audit-col').textContent = nf(c); $('card-audit-tr').textContent = nf(t);
     $('card-audit-scope').textContent = y + ' · Open report →';

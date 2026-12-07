@@ -166,6 +166,9 @@
         .lp-rot-t { font-size:17px; font-weight:900; color:#3d2610; }
         .lp-rot-s { font-size:12.5px; font-weight:700; color:#8a7a68; margin-top:2px; }
         .lp-rot-wrap { overflow-x:auto; --lp-rot-bg:rgb(251,245,252); --lp-rot-band:#fff; }
+        .lp-rot-wrap { cursor:grab; user-select:none; }
+        .lp-rot-wrap.lp-rot-dragging { cursor:grabbing; }
+        .lp-rot-wrap.lp-rot-dragging * { pointer-events:none; }
         /* On this purple panel the band is WHITE, so the plots go purple, white,
            purple (the office: "life of plot这里的颜色就用浅紫色和白色交错"). */
         .lp-rot-c { height:46px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#3d2610; }
@@ -365,7 +368,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=62"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=63"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1321,27 +1324,36 @@
     }
     {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
-        /* The mouse wheel moves the strip ONE WHOLE MONTH at a time, down to
-           the later month, up to the earlier one, so it can be scrolled slowly
-           and a column is never cut in half at the edge (the office: "我要可以
-           慢慢scroll 但是一旦2027的12月出现 我就不要看到2026 12月的尾巴"). A
-           trackpad sends many small steps; they add up to a month. Past either
-           end the wheel goes back to scrolling the page. */
-        let acc = 0, settle = 0;
+        /* The wheel scrolls the PAGE up and down, as it does everywhere else (the
+           office: "scroll上下不要控制左右 就正常上下就好"). The strip moves sideways
+           by dragging it with the mouse (the office: "要左右滑动的话就滑鼠按住屏幕
+           拉左拉右"). The drag comes to rest on a whole month, the same as a drag
+           of the scroll bar. A drag is not a click, so the figures under it do not
+           open. */
+        let settle = 0, dragging = null, moved = false;
         const colW = () => ROT_COLW + ROT_GAP;
-        wrap.addEventListener('wheel', e => {
-            if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-            const cw = colW(), last = Math.max(0, ROT_NM - 12);
-            if (!last) return;
-            const k = Math.round(wrap.scrollLeft / cw);
-            if ((e.deltaY > 0 && k >= last) || (e.deltaY < 0 && k <= 0)) { acc = 0; return; }
-            e.preventDefault();
-            acc += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
-            const step = Math.trunc(acc / 40);
-            if (!step) return;
-            acc -= step * 40;
-            wrap.scrollLeft = Math.max(0, Math.min(last, k + Math.sign(step))) * cw;
-        }, { passive: false });
+        wrap.addEventListener('pointerdown', e => {
+            if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            dragging = { x: e.clientX, left: wrap.scrollLeft };
+            moved = false; wrap.dataset.dragged = '';
+        });
+        window.addEventListener('pointermove', e => {
+            if (!dragging) return;
+            const dx = e.clientX - dragging.x;
+            if (!moved && Math.abs(dx) < 4) return;
+            if (!moved) { moved = true; wrap.classList.add('lp-rot-dragging'); }
+            wrap.scrollLeft = dragging.left - dx;
+        });
+        window.addEventListener('pointerup', () => {
+            if (!dragging) return;
+            dragging = null;
+            wrap.classList.remove('lp-rot-dragging');
+            if (moved) { wrap.dataset.dragged = '1'; const cw = colW(); wrap.scrollLeft = Math.round(wrap.scrollLeft / cw) * cw; }
+        });
+        // A drag ends with a click on whatever is under the pointer; that click is not wanted.
+        wrap.addEventListener('click', e => {
+            if (wrap.dataset.dragged === '1') { e.stopPropagation(); e.preventDefault(); wrap.dataset.dragged = ''; }
+        }, true);
         // A drag of the scroll bar comes to rest on a whole month.
         wrap.addEventListener('scroll', () => {
             lpRotYearOnScreen();
