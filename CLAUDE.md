@@ -14392,3 +14392,22 @@ the early/late tag moved; the seedling figures, the % and the sales are as they
 were. The Site Audit draws through the same builder. Nothing to run in the
 database. The last block of `tests/the_transplant_target_reads_as_the_office.cjs`
 holds it (4 of its checks fail on the previous code).
+## Loading Seedlings Incentive: three nurseries, and its people are dragged
+
+Under the Loading Seedlings sheet on Worker Activity (`#li-section`,
+`renderLoadingIncentive`, drawn on that sheet only). The office: *"Qty always
+link the sum of 3 nursery in that month ... drag the relevant person in
+charge"*.
+
+- **The qty is never keyed**: `loadingSeedlingsRows` for BNN, UNN1 and UNN2
+  added (`loadingIncentiveQty`), so it is the three sheets' Total Capacity and
+  cannot disagree with them. A DO sits on ONE gang's sheet (doLoaderQty), so
+  no DO counts twice. The Pre Nursery is not in it. The other two nurseries'
+  DOs are read when the section draws.
+- **The people are Team Board groups**, dragged onto the **Loading Seedlings
+  Incentive** row of Settings → Worker List for Each Job (`jcLiDrop`,
+  `jcLiRemove`), saved by the same Save as ONE `nops_maint_config` row,
+  `loading_incentive_groups`. Who is in a group is read off the register on
+  every draw. Each person in charge is listed against the month total.
+- **Nothing is priced or claimed yet**; the payroll does not read it.
+  Nothing to run in the database. `tests/loading_seedlings_incentive.cjs`.
