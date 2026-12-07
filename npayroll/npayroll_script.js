@@ -1210,53 +1210,6 @@ function openRateForJob(key) {
   $('rf-rate').focus();
 }
 
-/* Culling Monitoring is priced by its own dated rule (Work Maintenance →
-   Setting → Culling Monitoring), not by a row of this table. It is shown
-   here read-only so the Piece Rate list lists every rate in the system. */
-function _cullRateHtml() {
-  const CI = window.MJMCullIncentive;
-  if (!CI) return '';
-  const ym = monthValue();
-  const adm = CI.rateOn ? CI.rateOn('admin', ym) : null;
-  const fc  = CI.rateOn ? CI.rateOn('fc', ym) : null;
-  const err = CI.ruleError && CI.ruleError();
-  const money = v => v == null ? '—' : 'RM ' + Number(v).toFixed(2);
-  const body = err
-    ? `<tr><td colspan="6" class="empty">The Culling Monitoring rate could not be read. Reload the page.</td></tr>`
-    : `<tr>
-        <td style="color:var(--text-faint);width:44px;">1</td>
-        <td class="l" style="font-weight:700;color:var(--text-head);">Culling Monitoring — Admin, a plot</td>
-        <td>plot</td>
-        <td class="money">${money(adm == null ? 20 : adm)}</td>
-        <td>Culling Monitoring<div style="color:var(--text-faint);font-size:10.5px;margin-top:2px;">Every nursery</div></td>
-        <td><span class="pill pill-on">Active</span></td>
-        <td class="r"></td>
-      </tr>
-      <tr>
-        <td style="color:var(--text-faint);width:44px;">2</td>
-        <td class="l" style="font-weight:700;color:var(--text-head);">Culling Monitoring — Field Conductor, a plot</td>
-        <td>plot</td>
-        <td class="money">${money(fc == null ? 50 : fc)}</td>
-        <td>Culling Monitoring<div style="color:var(--text-faint);font-size:10.5px;margin-top:2px;">Own nursery only</div></td>
-        <td><span class="pill pill-on">Active</span></td>
-        <td class="r"></td>
-      </tr>`;
-  return `
-      <div class="wsec wsec-cull" id="rate-cull">
-        <div class="wsec-head">
-          <span class="wsec-name">Culling Monitoring</span>
-          <span class="wsec-count">read-only · edit on Work Maintenance → Setting</span>
-        </div>
-        <div class="wsec-body"><div class="tbl-wrap"><table>
-          <thead><tr>
-            <th style="width:44px;">No.</th><th class="l">Job Description</th><th style="width:110px;">Unit</th>
-            <th style="width:130px;">Piece Rate</th><th style="width:170px;">Used For</th>
-            <th style="width:100px;">Status</th><th style="width:150px;"></th>
-          </tr></thead><tbody>${body}</tbody>
-        </table></div></div>
-      </div>`;
-}
-
 function renderRates() {
   const codes = RATE_GROUPS.map(g => g.code);
   const ungrouped = rates.filter(r => !codes.includes(r.group_code));
@@ -1265,7 +1218,7 @@ function renderRates() {
   const blocks = RATE_GROUPS.concat(
     ungrouped.length ? [{ code:'', name:'Not grouped yet' }] : []);
 
-  $('rate-groups').innerHTML = _cullRateHtml() + _pendingHtml() + blocks.map(g => {
+  $('rate-groups').innerHTML = _pendingHtml() + blocks.map(g => {
     const list = g.code ? rates.filter(r => r.group_code === g.code) : ungrouped;
     const rows = list.length ? list.map((r, i) => `
       <tr>
