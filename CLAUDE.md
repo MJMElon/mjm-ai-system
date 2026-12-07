@@ -14533,3 +14533,9 @@ outlined-text look above is gone. In a grace box the bar is one month wide
 (`--n` on the box), centred.
 
 **The grace period box is LIGHT BLUE** (border #6fb1e6, fill #eaf4fd; the office: *grace period换成浅蓝色*), it was the transplant green. The bars inside keep their own colours.
+
+**The Actual sales click card is a small table** (the office laid it out): a row a
+batch, Sold / Put in, a rule, then **Total** carrying the cell own %, then **Where
+they went** (Sold, Culled, Transferred to -R, each with a coloured dot, figure and
+%) once every batch is 3rd culled, else one line *Balance N (sales on going)*. The
+tip text keeps &#9; between cells and &#10; between lines; `lpRtipHtml` draws it.
