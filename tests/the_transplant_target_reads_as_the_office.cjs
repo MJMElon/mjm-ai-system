@@ -179,7 +179,7 @@ if (F.rot) {
   if (F.grid) {
     const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
     const boxes = gh.match(/class="lp-rot-gbox[^"]*" style="grid-area:[^"]*"/g) || [];
-    ok(boxes.length === 1 && /span 2"/.test(boxes[0]), 'the grace window is ONE box spanning its two months', boxes);
+    ok(boxes.length === 1 && /span 2(;|")/.test(boxes[0]), 'the grace window is ONE box spanning its two months', boxes);
     ok(/lp-rot-gbox[^>]*>\s*<span class="ln t"/.test(gh), 'the transplant target sits in the box, centred across it', '');
   }
   const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];

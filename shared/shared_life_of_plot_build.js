@@ -721,7 +721,7 @@
                        cell, so the transplant line goes to the foot of the box, or the
                        two print on top of each other (it asked only the first month). */
                     const anyS = r.months.slice(mi, mi + n).some(y => y.colPlan > 0 && (!y.colTarget || y.colTarget.show));
-                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
+                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n};--n:${n}" title="${tipG}">${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
                 }
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
@@ -783,26 +783,27 @@
 .lp-rot-rl { align-self:center; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
 .lp-rot-cc { min-height:44px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:3px 4px; font-size:11.5px; }
 /* Target dashed and Actual solid must read apart at a glance (the office:
-   "target and actual 的实线虚线对比不明显"): a heavier, darker dash. */
-.lp-rot-cc.tgt { border:2px dashed #a8896a; }
+   "target and actual 的实线虚线对比不明显", then "虚线粗一点", then a drawing): a thick DOTTED dark brown line. */
+.lp-rot-cc.tgt { border:3.5px dotted #7a3e0a; }
 .lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
 /* A Target figure is an OUTLINED figure (the office handed over the look:
    black on an orange outline for sales, white on a green outline for
    transplant). paint-order keeps the stroke behind the letters. */
-.lp-rot-cc.tgt .ln.s, .lp-rot-cc.tgt .ln.t { font-weight:900; paint-order:stroke fill; -webkit-text-stroke-width:4px; letter-spacing:.02em; }
-.lp-rot-cc.tgt .ln.s { color:#1f1a14; -webkit-text-stroke-color:#DDA04B; }
-.lp-rot-cc.tgt .ln.t { color:#1f1a14; -webkit-text-stroke-color:#94c000; }
-.lp-rot-cc.tgt .ln b { font-size:15.5px; font-weight:900; }
+/* ...and then the office: the Target figure is written EXACTLY as the Actual one,
+   the same bar and the same type, with its orange or green at 30%. */
+.lp-rot-cc.tgt .ln { font-weight:800; }
+.lp-rot-cc.tgt .ln.s { background:rgba(221,160,75,.3); color:#111; }
+.lp-rot-cc.tgt .ln.t { background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-cc.act .ln { font-weight:800; }
 .lp-rot-cc .ln.t1 { background:#94c000; color:#1f2a0e; }
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
-.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #DDA04B; }
-.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #94c000; }
+.lp-rot-legend .sw.ts { border:2px dotted #7a3e0a; background:rgba(221,160,75,.3); color:#111; }
+.lp-rot-legend .sw.tt { border:2px dotted #7a3e0a; background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend .sw.at { background:#94c000; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
@@ -821,8 +822,8 @@
 /* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
 .lp-rot-gbox { z-index:1; border:2.5px solid #94c000; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
 .lp-rot-gbox.under { justify-content:flex-end; }
-.lp-rot-gbox .ln { display:block; text-align:center; line-height:1.35; color:#1f1a14; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:4px #94c000; letter-spacing:.02em; }
-.lp-rot-gbox .ln b { display:inline-block; font-size:15.5px; font-weight:900; }
+.lp-rot-gbox .ln { display:block; align-self:center; width:calc((100% - (var(--n, 1) - 1) * 5px) / var(--n, 1) - 6px); box-sizing:border-box; text-align:center; border-radius:5px; line-height:1.35; font-weight:800; background:rgba(148,192,0,.3); color:#111; }
+.lp-rot-gbox .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
 .lp-rot-legend .sw.gr { border:2.5px solid #94c000; background:#f6fbe6; }
