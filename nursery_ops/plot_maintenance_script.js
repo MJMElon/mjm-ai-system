@@ -4475,6 +4475,14 @@ function downloadPayrollPDF(opts) {
   opts = opts || {};
   /* opts.jobs: several maintenance jobs in one file, each a section of its
      own, (no screen asks for it any more; kept for a caller that does). */
+  /* opts.pairs: [job, nursery] pairs, from the By Work / By Nursery window;
+     only the pairs ticked are drawn. */
+  const PAIRS = Array.isArray(opts.pairs) && opts.pairs.length
+    ? new Set(opts.pairs.map(p => p[0] + '|' + p[1])) : null;
+  if (PAIRS) {
+    opts.jobs = WR_DL_MAINT.filter(j => opts.pairs.some(p => p[0] === j));
+    opts.nurseries = ['BNN', 'UNN1', 'UNN2'].filter(k => opts.pairs.some(p => p[1] === k));
+  }
   const MAINT_JOBS = Array.isArray(opts.jobs) ? opts.jobs.filter(j => PAYROLL_TYPES[j]) : null;
   const JOB = (MAINT_JOBS && MAINT_JOBS[0]) || opts.job || _payrollView;
   const m = getMonth();
@@ -5162,6 +5170,7 @@ function downloadPayrollPDF(opts) {
     NURS.forEach(nn => {
       n = nn;
       MAINT_JOBS.forEach(job => {
+        if (PAIRS && !PAIRS.has(job + '|' + n)) return;
         const cols = maintSheetWorkers(n, m, job).length;
         if (!cols) return;
         JOB_TITLE = t(PAYROLL_TYPES[job].label);
@@ -5246,31 +5255,58 @@ function wrDownloadTitle(job) {
   return jobLabel(job);
 }
 /* THE FOUR MAINTENANCE JOBS DOWNLOAD TOGETHER, by work and by nursery
-   (the office: the Print beside the heading came off and *"print button全权
-   用右边的"*; on P & D, Weeding, Manuring and Interrow the window asks By
-   Work, then By Nursery). One file, a section per nursery per job. */
+   (the office: *"print button全权用右边的"*). Two lists, and ticking a row
+   opens its other half beside it, all ticked and each one untickable --
+   *"tick PxD, 旁边要出现选项 BNN UNN1 UNN2; tick BNN, 旁边要出现4个工作"*.
+   What is drawn is every (job, nursery) pair ticked in EITHER list, one file,
+   a section per nursery per job. Nothing starts ticked. */
 const WR_DL_MAINT = ['pd', 'weeding', 'manuring', 'interrow'];
+const WR_DL_NURS = ['BNN', 'UNN1', 'UNN2'];
 function wrDownloadIsMaint(job) { return WR_DL_MAINT.includes(job); }
-function wrDownloadPickedJobs() {
-  return [...document.querySelectorAll('#wr-dl-jobs .wr-dl-j')].filter(i => i.checked).map(i => i.value);
+function _wrDlRow(kind, val, label, subs) {
+  return `<div class="wr-dl-row" data-kind="${kind}">
+    <label class="chk-label wr-dl-par"><input type="checkbox" class="wr-dl-p" value="${esc(val)}"
+      onchange="wrDlParent(this)"><span>${esc(label)}</span></label>
+    <span class="wr-dl-subs" hidden>${subs.map(([v, l]) => `<label class="wr-dl-sub"><input type="checkbox"
+      class="wr-dl-s" value="${esc(v)}" checked onchange="wrDownloadSync()"><span>${esc(l)}</span></label>`).join('')}</span>
+  </div>`;
+}
+function wrDlParent(box) {
+  const subs = box.closest('.wr-dl-row').querySelector('.wr-dl-subs');
+  subs.hidden = !box.checked;
+  if (box.checked) subs.querySelectorAll('.wr-dl-s').forEach(i => { i.checked = true; });
+  wrDownloadSync();
+}
+/* Every [job, nursery] ticked, from both lists, once each. */
+function wrDownloadPairs() {
+  const out = [], seen = new Set();
+  document.querySelectorAll('#wr-dl-modal .wr-dl-row').forEach(row => {
+    const p = row.querySelector('.wr-dl-p'); if (!p.checked) return;
+    row.querySelectorAll('.wr-dl-s').forEach(s => {
+      if (!s.checked) return;
+      const pair = row.dataset.kind === 'job' ? [p.value, s.value] : [s.value, p.value];
+      const k = pair.join('|'); if (!seen.has(k)) { seen.add(k); out.push(pair); }
+    });
+  });
+  return out;
 }
 function openWrDownload() {
   const job = _payrollView, maint = wrDownloadIsMaint(job);
-  const list = maint
-    ? ['BNN', 'UNN1', 'UNN2']
-    : wrDownloadNurseries(job);
-  /* The nursery on screen starts ticked; one this job is not done in
-     (PN on a main-nursery job) starts on the first that it is. */
+  const list = maint ? [] : wrDownloadNurseries(job);
   const cur = list.includes(getNursery()) ? getNursery() : list[0];
   document.getElementById('wr-dl-title').textContent = 'Download — ' + (maint ? 'Work Maintenance' : wrDownloadTitle(job));
   document.getElementById('wr-dl-sub').textContent = t('pay.month') + ' ' + getMonth() +
-    (maint ? ' · tick the work and the nurseries' : (list.length > 1 ? ' · tick one or more nurseries' : ''));
+    (maint ? ' · tick a work or a nursery' : (list.length > 1 ? ' · tick one or more nurseries' : ''));
   document.getElementById('wr-dl-jobs-wrap').style.display = maint ? '' : 'none';
   document.getElementById('wr-dl-nur-head').style.display = maint ? '' : 'none';
-  document.getElementById('wr-dl-jobs').innerHTML = maint ? WR_DL_MAINT.map(j => `
-    <label class="chk-label"><input type="checkbox" class="wr-dl-j" value="${esc(j)}"
-      ${j === job ? 'checked' : ''} onchange="wrDownloadSync()">
-      <span>${esc(t(PAYROLL_TYPES[j].label))}</span></label>`).join('') : '';
+  document.getElementById('wr-dl-nurs').style.display = maint ? 'flex' : 'none';
+  document.getElementById('wr-dl-list').style.display = maint ? 'none' : 'flex';
+  const nurLabel = k => nurseryShort(k);
+  const jobLbl = j => t(PAYROLL_TYPES[j].label);
+  document.getElementById('wr-dl-jobs').innerHTML = maint
+    ? WR_DL_MAINT.map(j => _wrDlRow('job', j, jobLbl(j), WR_DL_NURS.map(k => [k, nurLabel(k)]))).join('') : '';
+  document.getElementById('wr-dl-nurs').innerHTML = maint
+    ? WR_DL_NURS.map(k => _wrDlRow('nur', k, nurLabel(k), WR_DL_MAINT.map(j => [j, jobLbl(j)]))).join('') : '';
   document.getElementById('wr-dl-list').innerHTML = list.map(k => `
     <label class="chk-label"><input type="checkbox" class="wr-dl-n" value="${esc(k)}"
       ${(k === cur || list.length === 1) ? 'checked' : ''} onchange="wrDownloadSync()">
@@ -5284,12 +5320,12 @@ function wrDownloadPicked() {
 }
 function wrDownloadSync() {
   const go = document.getElementById('wr-dl-go');
-  if (go) go.disabled = !wrDownloadPicked().length ||
-    (wrDownloadIsMaint(_payrollView) && !wrDownloadPickedJobs().length);
+  if (go) go.disabled = wrDownloadIsMaint(_payrollView) ? !wrDownloadPairs().length : !wrDownloadPicked().length;
 }
 async function wrDownloadGo() {
-  const job = _payrollView, picked = wrDownloadPicked();
-  if (!picked.length) return;
+  const job = _payrollView, maint = wrDownloadIsMaint(job);
+  const picked = maint ? [] : wrDownloadPicked(), pairs = maint ? wrDownloadPairs() : [];
+  if (maint ? !pairs.length : !picked.length) return;
   const go = document.getElementById('wr-dl-go');
   const was = go.textContent;
   go.disabled = true; go.textContent = 'Preparing…';
@@ -5310,11 +5346,8 @@ async function wrDownloadGo() {
       if (_cullCache[ym] === undefined && !_cullLoading[ym]) await loadCullIncentiveForPayroll(ym);
     }
     closeWrDownload();
-    if (wrDownloadIsMaint(job)) {
-      const jobs = wrDownloadPickedJobs();
-      if (!jobs.length) return;
-      downloadPayrollPDF({ jobs, nurseries: picked });
-    } else downloadPayrollPDF({ job, nurseries: picked });
+    if (maint) downloadPayrollPDF({ pairs });
+    else downloadPayrollPDF({ job, nurseries: picked });
   } catch (e) {
     console.error('[maint] download:', e);
     alert('The PDF could not be made:\n\n' + ((e && e.message) || e));
