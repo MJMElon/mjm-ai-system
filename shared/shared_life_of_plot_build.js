@@ -783,8 +783,8 @@
 .lp-rot-rl { align-self:center; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
 .lp-rot-cc { min-height:44px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:3px 4px; font-size:11.5px; }
 /* Target dashed and Actual solid must read apart at a glance (the office:
-   "target and actual 的实线虚线对比不明显", then "虚线粗一点", then a drawing): a thick DOTTED dark brown line. */
-.lp-rot-cc.tgt { border:3.5px dotted #7a3e0a; }
+   "target and actual 的实线虚线对比不明显", then "虚线粗一点"): 3px dashed. A thick dotted line was tried and taken back ("虚线太粗了"). */
+.lp-rot-cc.tgt { border:3px dashed #a8896a; }
 .lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
@@ -802,8 +802,8 @@
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
-.lp-rot-legend .sw.ts { border:2px dotted #7a3e0a; background:rgba(221,160,75,.3); color:#111; }
-.lp-rot-legend .sw.tt { border:2px dotted #7a3e0a; background:rgba(148,192,0,.3); color:#111; }
+.lp-rot-legend .sw.ts { border:2px dashed #a8896a; background:rgba(221,160,75,.3); color:#111; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend .sw.at { background:#94c000; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each

@@ -14501,6 +14501,7 @@ Run it after any change to the grid.
 
 **A Target figure is written EXACTLY as the Actual one** (the office, with a
 drawing): the same bar and type, its orange or green at 30% behind black
-text, in a cell with a thick DOTTED dark brown line (3.5px, #7a3e0a). The
+text, in a cell with a 3px dashed line (#a8896a); a thick dotted brown line was
+tried and taken back as too heavy. The
 outlined-text look above is gone. In a grace box the bar is one month wide
 (`--n` on the box), centred.
