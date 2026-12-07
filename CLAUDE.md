@@ -14140,8 +14140,12 @@ ONE YEAR, all twelve months sharing the card width (*"dec被遮住 我要一个�
 carries the Life of Plot **Cycles per plot** charts under it (`lpCycleChartsHtml`
 and its CSS now live in the shared builder), and a **Print** button beside the Site
 Audit heading prints exactly the three cards, Pusingan, Cycles per plot and Seedling
-Height, Jan to Dec, on landscape A4 (`saBuildPrint`, also run on Ctrl+P while the
-Site Audit is open). **A grace box cut by the edge of the year names where it runs**
+Height, Jan to Dec, on PORTRAIT A4 (*"我要直的 不要横的"*; `saBuildPrint`, also run on Ctrl+P while the
+Site Audit is open). On paper the grid is a TABLE: the month row is its `<thead>`, so it is
+printed again on every page, and each plot is one row drawn as a grid of its own and never
+split across a page (*"印一半一半的要解决"*). It opens with the office own heading, centred
+serif: MEGA JUTAMAS SDN BHD / MJM NURSERY / Audit Tapak Semaian (<month picked>). A chart
+drawn at a fixed size is given a viewBox on paper, or shrinking it crops it. **A grace box cut by the edge of the year names where it runs**
 (*"grace period是在下一年 需要标识好到哪一个月"*): `→ Feb 2027` in its corner when it
 goes past December, `from Oct 2026` when it began the year before.
 
