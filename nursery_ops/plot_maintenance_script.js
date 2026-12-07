@@ -1188,6 +1188,49 @@ function payrollPlotPages(rows, o) {
   return page;
 }
 
+/* PLOTS SHARED OUT OVER AS FEW PAGES AS THEY NEED, as evenly as they go:
+   the fewest pages a plot-at-a-time fill takes, then the split of the runs
+   over that many pages whose fullest page is the least full. A plot is
+   never split, so a run longer than a page answers null and the caller
+   falls back to payrollPlotPages. Pure: rows in, page per row out. */
+function tpBalancedPages(rows, cap) {
+  if (!(cap >= 1) || !rows.length) return null;
+  const runs = [];
+  rows.forEach((r, i) => {
+    if (i && rows[i - 1].plot === r.plot) runs[runs.length - 1]++;
+    else runs.push(1);
+  });
+  if (runs.some(n => n > cap)) return null;
+  let k = 1, used = 0;
+  runs.forEach(n => { if (used + n > cap) { k++; used = 0; } used += n; });
+  // best[i][j]: least possible fullest page for the first i runs on j pages.
+  const R = runs.length, pre = [0];
+  runs.forEach(n => pre.push(pre[pre.length - 1] + n));
+  const INF = 1e9, best = [], cut = [];
+  for (let i = 0; i <= R; i++) { best.push(new Array(k + 1).fill(INF)); cut.push(new Array(k + 1).fill(0)); }
+  best[0][0] = 0;
+  for (let j = 1; j <= k; j++) {
+    for (let i = 1; i <= R; i++) {
+      for (let h = j - 1; h < i; h++) {
+        const load = pre[i] - pre[h];
+        if (load > cap || best[h][j - 1] >= INF) continue;
+        const v = Math.max(best[h][j - 1], load);
+        if (v < best[i][j]) { best[i][j] = v; cut[i][j] = h; }
+      }
+    }
+  }
+  if (best[R][k] >= INF) return null;
+  const runPage = new Array(R);
+  for (let j = k, i = R; j >= 1; j--) {
+    const h = cut[i][j];
+    for (let x = h; x < i; x++) runPage[x] = j - 1;
+    i = h;
+  }
+  const page = []; let ri = -1;
+  rows.forEach((r, i) => { if (!i || rows[i - 1].plot !== r.plot) ri++; page[i] = runPage[ri]; });
+  return page;
+}
+
 /* Capacity, as a figure somebody can check.
    A plot's quantity divided among the people who worked it rarely comes out
    whole — 2,200 across three is 733.33 — and rounding it to 733 on screen
@@ -2272,6 +2315,13 @@ function tpWorkerColumns(n, rows) {
     (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
+}
+/* The PAPER's columns: the sheet's own, less anybody with no share on any
+   row of the month. */
+function tpPdfColumns(n, rows) {
+  const worked = new Set(rows.flatMap(r =>
+    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))));
+  return tpWorkerColumns(n, rows).wk.filter(w => worked.has(w));
 }
 /* The record's own figure, which is what the claim quotes: the keyed
    quantities where the job splits, the plot's source figure otherwise. */
@@ -4545,8 +4595,8 @@ function downloadPayrollPDF(opts) {
   }
 
   /* Title block at the top of a page. Returns the y to carry on from. */
-  function titleBlock(typeLabel, part) {
-    let y = MARGIN;
+  function titleBlock(typeLabel, part, top) {
+    let y = top == null ? MARGIN : top;
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
     doc.text('MEGA JUTAMAS SDN BHD', MID, y + 5, { align: 'center' });
@@ -4578,8 +4628,14 @@ function downloadPayrollPDF(opts) {
   function drawTransplantingSheet() {
     const key = _tpPayrollKey(n, m);
     const rows = transplantingRows(n, m);
-    const { wk: cols } = tpWorkerColumns(n, rows);
+    /* ON PAPER ONLY THE PEOPLE WHO WORKED: a column with nobody's share in
+       it this month is white space (*"空白太大了"*). The screen keeps the
+       job list; the paper is the month. */
+    const cols = tpPdfColumns(n, rows);
     const agreed = (r) => tpAgreed(key, r);
+    /* A landscape sheet starts nearer the top, so a nursery's month fits on
+       as few pages as it can. */
+    const TOP = ORIENT === 'landscape' ? 12 : MARGIN;
     const noGate = !!_tpNoGate[key];
     const label = t('tab.transplanting');
 
@@ -4600,7 +4656,7 @@ function downloadPayrollPDF(opts) {
       const part = tchunks.length > 1
         ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${cols.length}`
         : '';
-      let y = titleBlock(label, part);
+      let y = titleBlock(label, part, TOP);
       const wkW = chunk.length ? (CONTENT_W - FIX) / chunk.length : 0;
       // A sheet with no names on it gives the room to Work rather than to nothing.
       const workW = chunk.length ? W_WORK : W_WORK + (CONTENT_W - FIX);
@@ -4628,13 +4684,21 @@ function downloadPayrollPDF(opts) {
         y += 14;
       } else {
         // Room under the last row for the total, the held-back line and the note.
-        const pageOf = payrollPlotPages(rows.map(r => ({ plot: r.plot_name })), {
-          rowH: ROW_H, floor: PH - MARGIN - 36, firstY: y, freshY: MARGIN + 27 + 9 + HEAD_H
-        });
+        const heldN = rows.filter(r => !tpNotDone(r) && !agreed(r)).length;
+        const skipN = rows.filter(r => tpNotDone(r)).length;
+        const BOTTOM = ORIENT === 'landscape' ? 12 : MARGIN;
+        const floor = PH - BOTTOM - (ROW_H + 1) - (heldN ? ROW_H + 4 : 0) - (skipN ? ROW_H + 4 : 0) - 4;
+        const freshY = TOP + 27 + 9 + HEAD_H;
+        const plotRows = rows.map(r => ({ plot: r.plot_name }));
+        /* PAGES ARE BALANCED, never filled one after another: as few pages
+           as the month needs, a plot never split, and the plots shared out
+           so no page is left nearly empty (U6 + U17, then U19 + U21). */
+        const pageOf = tpBalancedPages(plotRows, Math.floor((floor - freshY) / ROW_H))
+          || payrollPlotPages(plotRows, { rowH: ROW_H, floor, firstY: y, freshY });
         rows.forEach((r, ri) => {
           if (ri > 0 && pageOf[ri] !== pageOf[ri - 1]) {
             newPage();
-            y = titleBlock(label, part);
+            y = titleBlock(label, part, TOP);
             drawHead();
           }
           const job = TP_JOB[r.work_type];
@@ -4712,7 +4776,7 @@ function downloadPayrollPDF(opts) {
       }
 
       doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
-      doc.text(t('pay.autoNote'), MID, PH - MARGIN + 6, { align: 'center' });
+      doc.text(t('pay.autoNote'), MID, PH - (ORIENT === 'landscape' ? 12 : MARGIN) + 6, { align: 'center' });
       doc.setTextColor(0, 0, 0);
     });
 
@@ -5118,7 +5182,7 @@ function downloadPayrollPDF(opts) {
       startSection(orientFor('loading', jobWorkers(n, 'loading_seedlings').length));
       drawLoadingSheet();
     } else if (tpView) {
-      startSection(orientFor('transplanting', tpWorkerColumns(n, transplantingRows(n, m)).wk.length));
+      startSection(orientFor('transplanting', tpPdfColumns(n, transplantingRows(n, m)).length));
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
