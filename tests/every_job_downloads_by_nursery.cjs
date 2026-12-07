@@ -127,11 +127,17 @@ const server = http.createServer((req, res) => {
     return {
       open: document.getElementById('wr-dl-modal').classList.contains('open'),
       title: document.getElementById('wr-dl-title').textContent,
-      boxes: [...document.querySelectorAll('#wr-dl-list .wr-dl-n')].map(i => [i.value, i.checked])
+      boxes: [...document.querySelectorAll('#wr-dl-list .wr-dl-n')].map(i => [i.value, i.checked]),
+      jobs: [...document.querySelectorAll('#wr-dl-jobs .wr-dl-j')].map(i => [i.value, i.checked, i.type]),
+      heads: [...document.querySelectorAll('#wr-dl-modal .wr-dl-head')].filter(h => h.offsetParent).map(h => h.textContent.trim())
     };
   }), null);
-  check('it opens a window titled with the job on screen',
-    dlg && [dlg.open, /P\s*&\s*D|Racun/i.test(dlg.title)], [true, true]);
+  check('it opens a window for the four maintenance jobs',
+    dlg && [dlg.open, /Work Maintenance/i.test(dlg.title)], [true, true]);
+  check('…asking By Work, then By Nursery', dlg && dlg.heads, ['By Work', 'By Nursery']);
+  check('…By Work is a tick box per job, the job on screen ticked',
+    dlg && dlg.jobs, [['pd', true, 'checkbox'], ['weeding', false, 'checkbox'],
+                      ['manuring', false, 'checkbox'], ['interrow', false, 'checkbox']]);
   check('…offering the three main nurseries, the one on screen ticked',
     dlg && dlg.boxes, [['BNN', true], ['UNN1', false], ['UNN2', false]]);
 
@@ -147,8 +153,8 @@ const server = http.createServer((req, res) => {
   }), null);
   const text = pdf ? pdf.lines.join(' | ') : '';
   check('ONE file is made', !!pdf, true);
-  check('…its name says the job and all three nurseries',
-    pdf && /^Worker_Record_P_and_D_.*BNN_UNN1_UNN2_/.test(pdf.saved || ''), true);
+  check('…its name says all three nurseries',
+    pdf && /^Worker_Record_Maintenance_BNN_UNN1_UNN2_/.test(pdf.saved || ''), true);
   check('…the title on the page names the job', pdf && /WORKER RECORD — P (and|&) D/i.test(text), true);
   check('…each nursery has its own section',
     pdf && ['Batu Niah', 'Ulu Niah Nursery 1', 'Ulu Niah Nursery 2'].map(w => text.includes(w)), [true, true, true]);
@@ -158,6 +164,26 @@ const server = http.createServer((req, res) => {
   check('all fourteen UNN 1 workers fit the wide page without splitting',
     pdf && pdf.lines.filter(l => /^Worker \d+$/.test(l)).length, 14);
   check('the window closes once the file is made', pdf && pdf.open, false);
+
+  // ── 2b. Two jobs × two nurseries, one file ──
+  const two = await guard(() => page.evaluate(async () => {
+    openWrDownload();
+    document.querySelectorAll('#wr-dl-jobs .wr-dl-j').forEach(i => { i.checked = ['pd', 'weeding'].includes(i.value); });
+    document.querySelectorAll('#wr-dl-list .wr-dl-n').forEach(i => { i.checked = ['BNN', 'UNN1'].includes(i.value); });
+    wrDownloadSync();
+    window.__PDFS.length = 0;
+    await wrDownloadGo();
+    const d = window.__PDFS[0];
+    return d ? d.lines.map(l => l.t).filter(x => /^WORKER RECORD/.test(x)) : null;
+  }), null);
+  check('ticking P & D and Weeding for BNN and UNN 1 gives both jobs in one file',
+    two && [two.some(x => /P (&|AND) D|RACUN/i.test(x)), two.some(x => /WEEDING|MERUMPUT/i.test(x))], [true, true]);
+  const none = await guard(() => page.evaluate(() => {
+    openWrDownload();
+    document.querySelectorAll('#wr-dl-jobs .wr-dl-j').forEach(i => { i.checked = false; });
+    wrDownloadSync(); const off = document.getElementById('wr-dl-go').disabled; closeWrDownload(); return off;
+  }), null);
+  check('no work ticked, no download', none, true);
 
   // ── 3. One nursery is still one section ──
   const one = await guard(() => page.evaluate(() => {
