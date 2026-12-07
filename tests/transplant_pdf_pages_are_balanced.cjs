@@ -21,5 +21,18 @@ const draw = lift('  function drawTransplantingSheet()') || src.slice(src.indexO
 ok(/tpBalancedPages\(/.test(draw), 'the sheet asks for balanced pages');
 ok(/tpPdfColumns\(n, rows\)/.test(draw), 'the paper drops a worker with nothing in the month');
 ok(/orientFor\('transplanting', tpPdfColumns\(/.test(src), 'the page shape is decided on the same columns');
+/* The SCREEN: an inactive worker with nothing in the month has no column;
+   one who worked the month keeps theirs. */
+let cols = null;
+try {
+  const f = new Function('jobWorkers', '_tpRegName', '_registerRows',
+    lift('function tpWorkerColumns(') + '; return tpWorkerColumns;')(
+    () => ['Haerul', 'Asriawan', 'Murtini', 'Martini'], x => x,
+    [{ full_name: 'Asriawan', active: false }, { full_name: 'Murtini', active: false },
+     { full_name: 'Martini', active: false }, { full_name: 'Haerul', active: true }]);
+  cols = f('UNN1', [{ workers: [{ name: 'Haerul' }, { name: 'Martini' }] }]).wk;
+} catch (e) {}
+ok(cols && !cols.includes('Asriawan') && !cols.includes('Murtini'), 'inactive with nothing this month has no column → got ' + JSON.stringify(cols));
+ok(cols && cols.includes('Martini') && cols.includes('Haerul'), 'inactive who worked the month keeps theirs');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

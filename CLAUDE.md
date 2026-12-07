@@ -6771,6 +6771,10 @@ the floor reserves only the total and the held / not-done lines that exist,
 and **the paper drops a worker with no share in the month**
 (`tpPdfColumns`, also what picks portrait or landscape). The screen keeps
 the job list. `tests/transplant_pdf_pages_are_balanced.cjs`.
+**And on the SCREEN an inactive worker with nothing in the month has no
+column** (*"他们不是inactive了嘛"*), in `tpWorkerColumns`: the month rule keeps
+them on the list for the month they left in, which is right only where they
+worked it. An inactive worker who DID work the month keeps the column.
 
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
