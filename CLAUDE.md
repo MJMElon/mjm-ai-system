@@ -9813,6 +9813,16 @@ PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
 
+**AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
+(Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
+whose plots are in that nursery (`loadingSeedlingsRows`); a DO another gang
+loaded stays on the plot tab, and that gang's ticked workers are columns
+there too, headed `Yuyak (BNN)` (`loadingSheetWorkers` returns `{g, w}`).
+Each worker's share is still `doLoaderQty` over that tab's lines, so the
+CLAIM and every person's pay are unchanged; only where the row is drawn,
+and so each tab's Total Capacity, moved. A tick on a visiting column is
+stored under that gang's key. `tests/loading_seedlings_files_a_do_by_its_plot.cjs`.
+
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 
 Dashboard · Payroll Record (Work Maintenance, Seed Planting, Transplanting,

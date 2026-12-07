@@ -2002,17 +2002,48 @@ function _doPlotNurseries(d) {
   return order.filter(k => seen.has(k)).concat([...seen].filter(k => !order.includes(k)));
 }
 
-/* A sheet row is a DO this nursery GANG carried, which is the plot nursery
-   unless that gang is unticked and another is (doLoaderQty says why). A UNN 2
-   DO the UNN 1 gang loaded is therefore on the UNN 1 sheet, where its ticks
-   are, and not on the UNN 2 sheet with nobody against it. */
+/* A sheet row is a DO whose PLOTS are in this nursery -- the office: *"BNN =
+   BNN DO only"*. It used to be the DO the nursery GANG carried, so a UNN 2 DO
+   the BNN gang loaded sat on the BNN tab. Now it sits on the UNN 2 tab, and
+   the gang that loaded it comes with it: `gangs` is what each ticked gang
+   loaded of THIS nursery's lines, by MJMMaintPlots.doLoaderQty, which is the
+   claim's own rule, so nobody's pay moves. A DO drawn from two nurseries is a
+   row on each tab, each carrying only its own lines. A line whose plot no
+   nursery owns still follows the old gang rule, or it would be on no tab. */
 function loadingSeedlingsRows(n, m) {
   const rows = _doRecordsCache[_doPayrollKey(n, m)] || [];
   return rows
     .filter(_doIsLoadingWork)
-    .map(d => ({ d, qty: MJMMaintPlots.doLoaderQty(d, n, _doLines(d)) }))
+    .map(d => {
+      const lines = _doLines(d);
+      const mine = lines.filter(l => l.nursery === n);
+      const loose = lines.filter(l => !l.nursery);
+      const by = d.worked_by_by_nursery || {};
+      const gangs = {};
+      let qty = mine.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+      Object.keys(by).filter(g => Array.isArray(by[g]) && by[g].length).forEach(g => {
+        const q = MJMMaintPlots.doLoaderQty(d, g, mine) + (g === n ? MJMMaintPlots.doLoaderQty(d, n, loose) : 0);
+        if (q > 0) gangs[g] = q;
+      });
+      const looseHere = MJMMaintPlots.doLoaderQty(d, n, loose);
+      qty += looseHere;
+      if (!Object.keys(gangs).length && qty > 0 && (by[n] || []).length) gangs[n] = qty;
+      return { d, qty, gangs };
+    })
     .filter(x => x.qty > 0)
     .sort(_loadingRowOrder);
+}
+
+/* One worker on one row: what their gang loaded of this row, divided among
+   that gang's people ticked on it. `cols` are the sheet's columns, so the
+   tab's own gang is divided among the names that have a column, as before. */
+function _loadingShare(row, col, cols) {
+  const gq = (row.gangs || {})[col.g] || 0;
+  if (!gq) return 0;
+  const ticked = ((row.d.worked_by_by_nursery || {})[col.g] || []);
+  if (!ticked.includes(col.w)) return 0;
+  const n = cols.filter(c => c.g === col.g && ticked.includes(c.w)).length;
+  return n ? gq / n : 0;
 }
 
 /* ARRANGED BY NURSERY, then by day (the office: *"change the arrange DO by
@@ -3364,21 +3395,22 @@ function renderLoadingSeedlingsPayroll() {
       ${payTh(t('pay.doNumber'), 96)}
       ${payTh(t('pay.doNursery'), 80)}
       ${payTh(t('pay.qtyLoaded'), 108)}
-      ${wk.map(w => payTh(w, 108)).join('')}
+      ${wk.map(c => payTh(esc(_loadingColHead(c, n)), 108)).join('')}
       ${payTh(t('pay.perWorker'), 112)}
     </tr></thead><tbody>`;
 
-  const totals = {}; wk.forEach(w => totals[w] = 0);
+  const totals = wk.map(() => 0);
   let capTotal = 0;
 
   if (!rows.length) {
     h += `<tr><td colspan="${5 + wk.length + 1}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.noDOs')}</td></tr>`;
   } else {
-    rows.forEach(({ d, qty }) => {
-      const cells = (d.worked_by_by_nursery || {})[n] || [];
-      const ticked = wk.filter(w => cells.includes(w));
-      const share = ticked.length ? qty / ticked.length : 0;
-      ticked.forEach(w => { totals[w] += share; });
+    rows.forEach(row => {
+      const { d, qty } = row;
+      const by = d.worked_by_by_nursery || {};
+      const shares = wk.map(c => _loadingShare(row, c, wk));
+      shares.forEach((v, i) => { totals[i] += v; });
+      const shareTxt = _loadingShareText(shares);
       capTotal += qty;
       h += `<tr>
         <td style="font-weight:600;white-space:nowrap;">${d.delivery_date ? new Date(d.delivery_date).toLocaleDateString('en-MY') : '—'}</td>
@@ -3386,18 +3418,18 @@ function renderLoadingSeedlingsPayroll() {
         <td>${esc(d.do_number || '—')}</td>
         <td class="do-nursery" style="white-space:nowrap;">${esc(_doPlotNurseries(d).join(' / ') || '—')}</td>
         <td>${qty.toLocaleString()}</td>
-        ${wk.map(w => `<td class="check-td${cells.includes(w) ? ' ticked' : ''}" onclick="toggleDoWorkerTick(${d.id},'${n}','${String(w).replace(/'/g, "\\'")}')" title="${esc(w)}"></td>`).join('')}
-        <td style="font-weight:700;">${capFmt(share)}</td>
+        ${wk.map(c => `<td class="check-td${(by[c.g] || []).includes(c.w) ? ' ticked' : ''}" onclick="toggleDoWorkerTick(${d.id},'${c.g}','${String(c.w).replace(/'/g, "\\'")}')" title="${esc(_loadingColHead(c, n))}"></td>`).join('')}
+        <td style="font-weight:700;">${shareTxt}</td>
       </tr>`;
     });
   }
 
-  const grand = wk.reduce((sum, w) => sum + totals[w], 0);
+  const grand = totals.reduce((sum, v) => sum + v, 0);
   h += `</tbody><tfoot>
     <tr class="jumlah-tr">
       <td class="th-left" colspan="4">${t('pay.totalCap')}</td>
       <td>${capTotal ? capTotal.toLocaleString() : '—'}</td>
-      ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}
+      ${totals.map(v => `<td>${capFmt(v)}</td>`).join('')}
       <td>${capFmt(grand)}</td></tr>
   </tfoot>`;
   tbl.innerHTML = h;
@@ -5049,26 +5081,27 @@ function downloadPayrollPDF(opts) {
         cell(xs[2], y, widths[2], HEAD_H, t('pay.doNumber'), { bold: true, size: 7.5, fill: HEAD_FILL });
         cell(xs[3], y, widths[3], HEAD_H, t('pay.doNursery'), { bold: true, size: 7, fill: HEAD_FILL });
         cell(xs[4], y, widths[4], HEAD_H, t('pay.qtyLoaded'), { bold: true, size: 7, fill: HEAD_FILL });
-        chunk.forEach((w, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, w));
+        chunk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, _loadingColHead(c, n)));
         cell(xs[iPer], y, widths[iPer], HEAD_H, t('pay.perWorker'), { bold: true, size: 7, fill: HEAD_FILL });
         y += HEAD_H;
       };
       drawHead();
-      const totals = {}; chunk.forEach(w => totals[w] = 0);
+      const totals = chunk.map(() => 0);
       let capTotal = 0;
       if (!rows.length) {
         cell(MARGIN, y, CONTENT_W, 14, t('pay.noDOs'), { size: 9 });
         y += 14;
       } else {
         const floor = PH - MARGIN - 20;
-        rows.forEach(({ d, qty }, ri) => {
+        rows.forEach((row, ri) => {
+          const { d, qty } = row;
           if (y + ROW_H > floor) { newPage(); y = titleBlock(label, part); drawHead(); }
-          const cells = (d.worked_by_by_nursery || {})[n] || [];
-          // The share is divided among EVERY ticked worker, not just those
-          // on this page, so splitting the sheet moves no figure.
-          const ticked = wk.filter(w => cells.includes(w));
-          const share = ticked.length ? qty / ticked.length : 0;
-          chunk.forEach(w => { if (cells.includes(w)) totals[w] += share; });
+          const by = d.worked_by_by_nursery || {};
+          // The share is divided among EVERY ticked worker of the gang, not
+          // just those on this page, so splitting the sheet moves no figure.
+          const shares = wk.map(c => _loadingShare(row, c, wk));
+          chunk.forEach((c, i) => { totals[i] += _loadingShare(row, c, wk); });
+          const shareTxt = _loadingShareText(shares);
           capTotal += qty;
           const z = ri % 2 ? ZEBRA : null;
           cell(xs[0], y, widths[0], ROW_H, d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
@@ -5077,18 +5110,18 @@ function downloadPayrollPDF(opts) {
           cell(xs[2], y, widths[2], ROW_H, d.do_number || '—', { size: 7.5, nowrap: true, fill: z });
           cell(xs[3], y, widths[3], ROW_H, _doPlotNurseries(d).join(' / ') || '—', { size: 7, nowrap: true, fill: z });
           cell(xs[4], y, widths[4], ROW_H, qty.toLocaleString('en-MY'), { size: 8, nowrap: true, fill: z });
-          chunk.forEach((w, i) => {
+          chunk.forEach((c, i) => {
             cell(xs[5 + i], y, widths[5 + i], ROW_H, '', { fill: z });
-            if (cells.includes(w)) drawTick(xs[5 + i], y, widths[5 + i], ROW_H);
+            if ((by[c.g] || []).includes(c.w)) drawTick(xs[5 + i], y, widths[5 + i], ROW_H);
           });
-          cell(xs[iPer], y, widths[iPer], ROW_H, capFmt(share), { size: 8, bold: true, nowrap: true, fill: z });
+          cell(xs[iPer], y, widths[iPer], ROW_H, shareTxt, { size: 8, bold: true, nowrap: true, fill: z });
           y += ROW_H;
         });
       }
-      const grand = chunk.reduce((sm, w) => sm + totals[w], 0);
+      const grand = totals.reduce((sm, v) => sm + v, 0);
       cell(xs[0], y, widths[0] + widths[1] + widths[2] + widths[3], ROW_H + 1, t('pay.totalCap'), { bold: true, size: 8.5, fill: TOTAL_FILL });
       cell(xs[4], y, widths[4], ROW_H + 1, capTotal ? capTotal.toLocaleString('en-MY') : '—', { bold: true, size: 8, nowrap: true, fill: TOTAL_FILL });
-      chunk.forEach((w, i) => cell(xs[5 + i], y, widths[5 + i], ROW_H + 1, capFmt(totals[w]),
+      chunk.forEach((c, i) => cell(xs[5 + i], y, widths[5 + i], ROW_H + 1, capFmt(totals[i]),
            { bold: true, size: 7.5, nowrap: true, fill: TOTAL_FILL }));
       cell(xs[iPer], y, widths[iPer], ROW_H + 1, capFmt(grand), { bold: true, size: 8, nowrap: true, fill: TOTAL_FILL });
       doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
@@ -5926,12 +5959,38 @@ function maintSheetWorkers(n, m, type) {
 }
 
 /* LOADING SEEDLINGS. Work is being named on a DO's gang for this nursery. */
+/* The columns: this nursery's own loading crew, then every worker of ANOTHER
+   gang ticked on a DO of this tab (they loaded this nursery's seedlings, so
+   their tick and their share are here). Each is {g, w}: the gang key the tick
+   is stored under, and the name. */
 function loadingSheetWorkers(n, m) {
+  const rows = loadingSeedlingsRows(n, m) || [];
   const on = new Set();
-  (loadingSeedlingsRows(n, m) || []).forEach(({ d }) => {
+  rows.forEach(({ d }) => {
     (((d || {}).worked_by_by_nursery || {})[n] || []).forEach(w => on.add(_wkKey(w)));
   });
-  return dropEmptyLeavers(jobWorkers(n, 'loading_seedlings'), w => on.has(_wkKey(w)));
+  const cols = dropEmptyLeavers(jobWorkers(n, 'loading_seedlings'), w => on.has(_wkKey(w)))
+    .map(w => ({ g: n, w }));
+  const seen = new Set(cols.map(c => c.g + '|' + c.w));
+  rows.forEach(({ d, gangs }) => {
+    Object.keys(gangs || {}).forEach(g => {
+      if (g === n) return;
+      (((d || {}).worked_by_by_nursery || {})[g] || []).forEach(w => {
+        const k = g + '|' + w;
+        if (!seen.has(k)) { seen.add(k); cols.push({ g, w }); }
+      });
+    });
+  });
+  return cols;
+}
+/* The per-worker cell of a row: one figure, or each gang's own where two
+   gangs shared the row and their shares differ. */
+function _loadingShareText(shares) {
+  const vals = [...new Set(shares.filter(v => v > 0).map(v => capFmt(v)))];
+  return vals.length ? vals.join(' / ') : capFmt(0);
+}
+function _loadingColHead(c, n) {
+  return c.g === n ? c.w : `${c.w} (${NURSERY_NAMES[c.g] || c.g})`;
 }
 
 /* A JOB THE OFFICE ADDED. Work is a figure or a tick on one of its rows. */

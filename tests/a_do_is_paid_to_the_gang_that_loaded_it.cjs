@@ -62,8 +62,11 @@ console.log('\n-- 5. A DO over two nurseries, each line on its own --');
 }
 
 console.log('\n-- 6. Both readers ask it --');
-is(/MJMMaintPlots\.doLoaderQty\(d, n, _doLines\(d\)\)/.test(R('nursery_ops/plot_maintenance_script.js')), true,
-   'the Loading Seedlings sheet lists the DOs a gang carried');
+/* The SHEET files a DO under its PLOT's nursery now (the office: "BNN = BNN
+   DO only"), and divides each tab's lines between the gangs by the same
+   doLoaderQty -- so the pay is still the gang's and nothing moves. */
+is(/MJMMaintPlots\.doLoaderQty\(d, g, mine\)/.test(R('nursery_ops/plot_maintenance_script.js')), true,
+   'the Loading Seedlings sheet divides each tab\'s lines between the gangs by doLoaderQty');
 is(/MJMMaintPlots\.doLoaderQty\(do_, nursery, maintDoLines\(do_\)\)/.test(R('npayroll/npayroll_script.js')), true,
    'and the claim pays them by the same rule');
 
