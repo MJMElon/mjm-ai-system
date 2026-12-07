@@ -721,7 +721,14 @@
                        cell, so the transplant line goes to the foot of the box, or the
                        two print on top of each other (it asked only the first month). */
                     const anyS = r.months.slice(mi, mi + n).some(y => y.colPlan > 0 && (!y.colTarget || y.colTarget.show));
-                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n};--n:${n}" title="${tipG}">${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
+                    /* A WINDOW CUT BY THE EDGE OF THE YEAR SAYS WHERE IT RUNS TO (the
+                       office: "grace period是在下一年 需要标识好到哪一个月"): a box that
+                       goes on past the last month drawn names its last month, one
+                       that began before the first names its first. */
+                    const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymTxt = v => MN[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
+                    const lastYm = r.months[r.months.length - 1].ym, firstYm = r.months[0].ym;
+                    const gto = (gr.e > lastYm ? `<span class="gto e">→ ${ymTxt(gr.e)}</span>` : '') + (gr.s < firstYm && mi === 0 ? `<span class="gto s">from ${ymTxt(gr.s)}</span>` : '');
+                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}${gto ? ' cut' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n};--n:${n}" title="${tipG}">${gto}${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
                 }
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
@@ -823,6 +830,11 @@
 .lp-rot-gbox { z-index:1; border:2.5px solid #6fb1e6; background:#eaf4fd; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
 .lp-rot-gbox.under { justify-content:flex-end; }
 .lp-rot-gbox .ln { display:block; align-self:center; width:calc((100% - (var(--n, 1) - 1) * 5px) / var(--n, 1) - 6px); box-sizing:border-box; text-align:center; border-radius:5px; line-height:1.35; font-weight:800; background:rgba(148,192,0,.3); color:#111; }
+.lp-rot-gbox { position:relative; }
+.lp-rot-gbox .gto { position:absolute; bottom:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; line-height:1; }
+.lp-rot-gbox .gto.e { right:4px; }
+.lp-rot-gbox .gto.s { left:4px; }
+.lp-rot-gbox.cut { padding-bottom:13px; }
 .lp-rot-gbox .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
@@ -870,9 +882,58 @@
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
         return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw gr"></span>Grace period</span></div>`;
     }
+    /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
+       Each plot is one bar: what it sold (or took in) in the year divided by
+       its capacity, one capacity being one cycle, so a bar past Cycle 1 is a
+       plot that went round more than once that year (the office: "我们要证明给
+       老板看 一年 一个plot是可以超过一个cycle的"). */
+    function lpCycleChartsHtml(rows, year, lab) {
+        /* A bar is a COUNT of cycles, never a fraction (the office: "永远只有cycle
+           1 cycle 2 种了一次就是1 卖了一次就是1 两次就是2"): how many cycles
+           were transplanted in the year, and how many cycles sold in it. No
+           figure column, the bar says it. */
+        const kinds = [
+            { k: 's', title: 'Sales cycle', sub: 'Cycles that sold out of the plot in ' + year, n: r => r.cycSales || 0, word: 'sold in' },
+            { k: 't', title: 'Transplant cycle', sub: 'Cycles transplanted into the plot in ' + year, n: r => r.cycTr || 0, word: 'transplanted in' },
+        ];
+        const N = 2;
+        const lines = [50, 100];
+        return kinds.map(K => {
+            const fl = `<div class="lp-cyc-ov">${lines.map(p => `<i class="lp-cyc-fl" style="left:${p}%"></i>`).join('')}</div>`;
+            const ticks = [25, 75];
+            const bg = `<div class="lp-cyc-bg">${ticks.map(p => `<i class="lp-cyc-tk" style="left:${p}%"></i>`).join('')}</div>`;
+            let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div>`;
+            rows.forEach(r => {
+                const n = K.n(r);
+                const tip = `${r.plot} · ${n} cycle${n === 1 ? '' : 's'} ${K.word} ${year}`;
+                h += `<div class="lp-cyc-p">${r.plot}</div><div class="lp-cyc-tr" title="${tip}" data-n="${n}"><div class="lp-cyc-b" style="width:${Math.min(n, N) / N * 100}%"></div></div>`;
+            });
+            return h + bg + fl + '</div></div>';
+        }).join('');
+    }
+    /* The charts are drawn on Life of Plot and on the Site Audit alike, so their
+       styles ride with the grid styles (LP_CYC_CSS, installed by lpRotEnsureCss). */
+    const LP_CYC_CSS = `.lp-cyc-charts { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+.lp-cyc-charts > .lp-cyc-chart { min-width:0; }
+@media (max-width: 900px) { .lp-cyc-charts { grid-template-columns:1fr; } }
+.lp-cyc-ct { font-size:16px; font-weight:800; color:#1f2933; margin-bottom:2px; }
+.lp-cyc-cs { font-size:12px; font-weight:500; color:#6b7280; margin-bottom:10px; }
+.lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr; padding-right:28px; align-items:center; row-gap:6px; column-gap:12px; }
+.lp-cyc-ax { position:relative; height:16px; }
+.lp-cyc-ax span { position:absolute; bottom:2px; transform:translateX(-50%); font-size:11.5px; font-weight:700; color:#374151; white-space:nowrap; }
+.lp-cyc-p { font-size:14px; font-weight:700; color:#1f2933; }
+.lp-cyc-tr { position:relative; height:16px; }
+.lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:2px; z-index:1; }
+.lp-cyc-chart.s .lp-cyc-b { background:#A8701E; }
+.lp-cyc-chart.t .lp-cyc-b { background:#2E6B4A; }
+.lp-cyc-ov { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:2; }
+.lp-cyc-fl { position:absolute; top:-4px; bottom:0; width:0; border-left:1.5px dashed #374151; }
+.lp-cyc-tk { position:absolute; top:0; bottom:0; width:0; border-left:1px solid #e5e7eb; }
+.lp-cyc-bg { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:0; }`;
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
-        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS + LP_RTIP_CSS;
+        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS + LP_RTIP_CSS + LP_CYC_CSS;
         document.head.insertBefore(st, document.head.firstChild);
         lpRotBindTips();
     }
