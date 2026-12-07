@@ -623,11 +623,16 @@ tr:hover .cal-btn, .cal-btn:focus-visible { opacity: 1; }
   font-variant-numeric:tabular-nums;}
 .pt-wd{font-size:11px;font-weight:700;color:var(--ink-deep);margin-top:5px;
   font-variant-numeric:tabular-nums;}
-/* THE BATCHES INSIDE A PRE NURSERY CARD, which is one job — the office's
-   own layout (*"seed planting 一个， hyplug一个 batch就放在tile里面"*). It is
-   MUTED and SMALL because the composition is for the reader who stops,
-   where the job's own total is for the one going across; see
-   renderPreNurseryGlance(). Never a sum across the two jobs. */
+/* WHICH JOB a Pre Nursery card is about, on its own line under the batch.
+   A card is one job on one batch — the two are never added — so the job has
+   to be on the face of it, and it is SET DARKER than the batch above it
+   because the batch is the same word on every card of a run while the job
+   is what the run IS. See renderPreNurseryGlance(). */
+.pt-job{display:block;margin-top:2px;color:var(--ink-deep);font-weight:800;}
+
+/* A muted line under a card's total. The Pre Nursery ribbon carried the job
+   split here and no longer has one to carry; kept for any card that wants a
+   composition under its figure. */
 .pt-sub{font-size:10px;font-weight:600;color:var(--text-muted);margin-top:4px;
   line-height:1.45;font-variant-numeric:tabular-nums;}
 

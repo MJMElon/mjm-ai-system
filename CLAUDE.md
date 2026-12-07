@@ -11946,7 +11946,7 @@ column widths as well, which is a change nobody asked for. **That is the
 paragraph the section below takes back**, and the office is the one who
 asked for it.
 
-##### A TILE IS ONE JOB, and the TOTAL ROW is where the two are added
+##### A TILE IS ONE JOB ON ONE BATCH, and the TOTAL ROW is where the two are added
 
 Two sentences about one screen, and read together they are not the
 contradiction they look like.
@@ -11970,31 +11970,42 @@ screen along. It said `Seed Planting: 10,326` and `Mengisi Tanah ke Hyplug:
 seedlings whose halves happen to be equal. The office read it and asked
 what the number was.
 
-**SO A CARD IS ONE JOB** (`cards`, beside `byBatch`), **AND THE BATCHES GO
-INSIDE IT** — *"seed planting 一个， hyplug一个 batch就放在tile里面"*. That
-is Transplanting's own ribbon exactly, one card per job, and it is worth
-saying that it shipped as a card per job per BATCH for an afternoon in
-between: four tiles where there are two jobs, with the batch written on
-each. The office read it and gave the layout in one line.
+**SO A CARD IS ONE JOB ON ONE BATCH** (`cards`, beside `byBatch`), ordered
+by JOB and then by batch — the same order as the two bands underneath,
+which the office asked for in those words (*"分上下两部分就好"*). The batch
+is the top line because the cards run job by job: the job is the same word
+down a whole run and the batch is what varies.
 
-**A QUANTITY SUMMED WITHIN ONE JOB IS A REAL QUANTITY** — 20,534 seeds
-really were sown across the two batches — so the card's own figure is
-honest, and `.pt-sub` carries the batches that make it, each with its
-planted day, its figure and its money. What never happens anywhere on a
-card is a sum ACROSS the two jobs.
+**IT WENT THE OTHER WAY FOR AN AFTERNOON AND CAME BACK, and the reversal
+is the part worth keeping.** It shipped as ONE TILE A JOB with the batches
+as a muted line inside it — *"seed planting 一个， hyplug一个 batch就放在
+tile里面"* — which is Transplanting's own ribbon exactly and reads
+perfectly well on paper. The office saw it and answered in one line:
+*"还是上一个版本比较好 有四个tile的"*.
+
+**THEY ARE RIGHT ABOUT WHAT A TILE IS FOR.** It is read at a glance, and
+the figure somebody wants at a glance is one batch of one job — which is
+the figure the column under it carries, so the eye travels in a straight
+line from the ribbon to the sheet. A tile reading 20,534 is a total of two
+batches: one more number to take apart before it says anything, with the
+parts set small underneath it in the place with the least room for them.
+The argument FOR one tile a job was that it matches Transplanting; the
+argument against is that this sheet's columns are batches and that one's
+are not.
 
 Four things in it:
 
-- **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, and the test asks it of
-  the office's own number: 7,760 must be on no tile and in no line inside
-  one.
-- **A CARD IS EXACTLY THE BATCHES INSIDE IT, ADDED UP**, which the test
-  asserts rather than trusting — the card is read first and a tile that
-  disagreed with its own small print is the worst of the two faults.
+- **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, which is the office's
+  own first sentence, and the test asks it of their own number: 7,760 must
+  be on no tile.
+- **THE CARDS ADD UP TO EXACTLY WHAT THE MONTH PAYS**, which the test
+  asserts rather than trusting — the card is read first and a ribbon that
+  disagreed with the sheet under it is the worse of the two faults.
 - **THE CARDS ARE IN `jobs`' OWN ORDER**, which is the order the bands are
   drawn in, so the ribbon and the sheet read top to bottom the same way.
-- **A JOB WITH NOTHING CHECKED DRAWS NO CARD**, rather than a tile of
-  noughts over a band that already says why.
+- **A HELD BATCH IS ON NO CARD** — 279 is keyed and not Checked, so it pays
+  nothing, and a summary that counted it would be the one figure on the
+  page claiming money the claim underneath does not pay.
 
 **AND THEN THE OPPOSITE, ON THE ROW BELOW, AND IT IS NOT A CONTRADICTION:
 THE DIFFERENCE IS WHERE THE SUM IS READ.** The PRE NURSERY TOTAL row's
@@ -12057,8 +12068,14 @@ without a word, which is what let the rows be named at all.
 - **BOTH SAY IT THE SAME WAY**, because one claim with two wordings is two
   wordings that drift.
 
+**And the labels SURVIVED the tiles going back**, which is why the revert
+was done hunk by hunk rather than as a `git revert`: the office asked for
+Subtotal and Grand Total in a message of their own and has not retracted
+either, and the commit that carried them also carried a parallel session's
+work on three other files.
+
 **Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
-.cjs` is 71 checks and **17 of them failed on the build before the total
+.cjs` is 70 checks and **17 of them failed on the build before the total
 row carried its batches**, each by NAME — every reader is guarded and the
 screen reads answer `'no #seedplant-table on the page'` rather than
 throwing. Its section 6 is the total row and the shared columns; the PDF
