@@ -171,6 +171,16 @@ const DATA = {
     const r = { scrolled: w.scrollLeft, gap: Math.round(td.getBoundingClientRect().left - w.getBoundingClientRect().left) };
     w.style.maxWidth = ''; w.scrollLeft = 0; return r;
   });
+  // The office: "为什么有些电脑要左右scroll" — on a laptop or a desk screen the
+  // record fits its panel; only a phone may scroll sideways.
+  for (const vw of [1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width: vw, height: 900 });
+    const fit = await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
+      const cut = [...w.querySelectorAll('td,th')].filter(c => c.scrollWidth > c.clientWidth + 1).length;
+      return { over: w.scrollWidth - w.clientWidth, cut, which: [...w.querySelectorAll('td,th')].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent.trim().slice(0,30)) }; });
+    ok(fit && fit.over <= 1 && fit.cut === 0, 'at ' + vw + 'px the transplant record fits with no sideways scroll and no figure cut', fit);
+  }
+  await page.setViewportSize({ width: 1500, height: 1000 });
   ok(frzL && frzL.scrolled > 0 && Math.abs(frzL.gap) <= 2, 'the plot column stays on the left while the record scrolls sideways', frzL);
   ok(frz && frz.scrolled > 0 && Math.abs(frz.gap) <= 2, 'the month row stays at the top while the record scrolls', frz);
   await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
