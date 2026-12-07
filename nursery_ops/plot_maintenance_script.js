@@ -1275,6 +1275,7 @@ function payrollTotalsFor(type) {
 function renderPayroll() {
   _renderPayrollBody();
   try { renderCustomSections(); } catch (e) { console.warn('[maint] added-job sections:', e); }
+  try { renderLoadingIncentive(); } catch (e) { console.warn('[maint] loading incentive:', e); }
 }
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
@@ -14807,6 +14808,8 @@ async function loadSettingLists() {
   {
     const cg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === CULL_GROUPS_KEY);
     cullGroups = cg && cg.txt_value ? String(cg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
+    const lg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === LI_GROUPS_KEY);
+    loadingIncGroups = lg && lg.txt_value ? String(lg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
   }
   {
     const tf = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === TF_KEY);
@@ -15408,6 +15411,117 @@ let _jcSaving = false;
 let cullGroups = [];
 let cullGroupsDraft = null;
 const CULL_GROUPS_KEY = 'cull_monitoring_groups';
+
+/* ── LOADING SEEDLINGS INCENTIVE ─────────────────────────────────────────
+   The office: *"Add a Loading Seedlings Incentive below. Qty always link the
+   sum of 3 nursery in that month ... it must show at the settings part so I
+   able to drag the relevant person in charge"*.
+
+   THE QTY IS NEVER KEYED. It is the month's Loading Seedlings sheet of BNN,
+   UNN 1 and UNN 2 added together -- `loadingSeedlingsRows` for each, the
+   very rows those three sheets draw, so the figure here cannot disagree with
+   the three totals above it. A DO is filed on ONE gang's sheet
+   (doLoaderQty), so adding the three counts no DO twice. The Pre Nursery
+   loads nothing and is not in it.
+
+   THE PEOPLE ARE GROUPS, LIVE. One nops_maint_config row holds the Team
+   Board groups dragged onto it on Worker List for Each Job; who is in a
+   group is read off the register on every draw, so somebody moved on the
+   Team Board moves here too. Nothing is priced yet: it is the record, and
+   whatever the incentive pays per seedling is a Piece Rate question for
+   the office. */
+const LI_GROUPS_KEY = 'loading_incentive_groups';
+const LI_NURSERIES = ['BNN', 'UNN1', 'UNN2'];
+let loadingIncGroups = [];
+let loadingIncGroupsDraft = null;
+
+function loadingIncentiveQty(m) {
+  const per = {};
+  let total = 0, waiting = false, err = '';
+  LI_NURSERIES.forEach(n => {
+    const key = _doPayrollKey(n, m);
+    if (_doRecordsErr[key]) err = _doRecordsErr[key];
+    if (_doRecordsCache[key] === undefined) { waiting = true; per[n] = null; return; }
+    const q = loadingSeedlingsRows(n, m).reduce((s, x) => s + (+x.qty || 0), 0);
+    per[n] = q; total += q;
+  });
+  return { per, total, waiting, err };
+}
+function loadingIncentivePeople() {
+  const seen = new Set(), out = [];
+  loadingIncGroups.forEach(g => _jcNames(g).forEach(nm => {
+    const k = String(nm).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (seen.has(k)) return;
+    seen.add(k); out.push({ name: nm, group: g });
+  }));
+  return out;
+}
+function renderLoadingIncentive() {
+  const box = document.getElementById('li-section');
+  if (!box) return;
+  if (_payrollView !== 'loading_seedlings') { box.innerHTML = ''; return; }
+  const m = getMonth();
+  LI_NURSERIES.forEach(n => {
+    const key = _doPayrollKey(n, m);
+    if (_doRecordsCache[key] === undefined && !_doRecordsLoading[key]) loadDoRecordsForPayroll(n, m);
+  });
+  const q = loadingIncentiveQty(m);
+  const people = loadingIncentivePeople();
+  const fig = (v) => v == null ? '…' : (v ? v.toLocaleString(USAGE_LOCALE) : '—');
+  const totalCell = q.waiting ? '…' : fig(q.total);
+  const peopleHtml = people.length
+    ? people.map(p => `<tr><td class="li-name">${esc(p.name)}</td>
+        <td class="li-grp">${esc(_jcGroupLabel(p.group))}</td>
+        <td class="li-qty">${totalCell}</td></tr>`).join('')
+    : `<tr><td colspan="3" class="li-none">${loadingIncGroups.length
+        ? 'Nobody is in the groups dragged onto Loading Seedlings Incentive today.'
+        : 'No person in charge yet. Drag a group onto Loading Seedlings Incentive in Settings, Worker List for Each Job.'}</td></tr>`;
+  box.innerHTML = `<div class="li-block">
+    ${q.err ? `<div class="pay-hint pay-hint-warn">${esc(q.err)}</div>` : ''}
+    <div class="card"><div class="tbl-wrap"><table class="sched-table li-tbl">
+      <thead>
+        <tr><th class="wk-th" colspan="5">Loading Seedlings Incentive — ${esc(m)}</th></tr>
+        <tr>${LI_NURSERIES.map(n => `<th>${esc(NURSERY_NAMES[n] || n)}</th>`).join('')}<th colspan="2">Total qty loaded</th></tr>
+      </thead>
+      <tbody><tr class="li-sum">${LI_NURSERIES.map(n => `<td>${fig(q.per[n])}</td>`).join('')}<td colspan="2"><b>${totalCell}</b></td></tr></tbody>
+    </table></div></div>
+    <div class="card li-people"><div class="tbl-wrap"><table class="sched-table li-ptbl">
+      <thead><tr><th>Person in charge</th><th>Group</th><th>Qty</th></tr></thead>
+      <tbody>${peopleHtml}</tbody>
+    </table></div></div></div>`;
+}
+
+/* The row on Worker List for Each Job. It takes groups like the job rows
+   above it and stores them in ONE config row, because the incentive is the
+   whole month across three nurseries, not one sheet per nursery. */
+function _jcLoadingIncRowHtml(editing) {
+  const list = editing && loadingIncGroupsDraft ? loadingIncGroupsDraft : loadingIncGroups;
+  const chips = list.length
+    ? list.map(g => {
+        const names = _jcNames(g);
+        const x = editing ? `<button type="button" class="jc-x" title="Take this group off" aria-label="Remove ${esc(_jcGroupLabel(g))}"
+           onclick="jcLiRemove('${esc(g)}')">&times;</button>` : '';
+        return `<span class="jb-chip jc-chip" title="${esc(names.length ? names.join(', ') : 'Nobody in this group today')}">${esc(_jcGroupLabel(g))}${x}</span>`;
+      }).join('')
+    : (editing ? `<span class="jc-drop-here">Drag a group here</span>` : '');
+  const drop = editing ? ` ondragover="jcDragOver(event)" ondragleave="jsDragLeave(event)" ondrop="jcLiDrop(event)"` : '';
+  return `<tr class="jc-li"><th class="jc-job" scope="row">Loading Seedlings Incentive</th>`
+    + `<td class="jc-cell" data-cell="loading_incentive"${drop}>${chips}</td></tr>`;
+}
+function jcLiDrop(ev) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('jb-cell-over');
+  const g = _jcDrag;
+  _jcDrag = null;
+  if (!g || !jobCrewDraft || !loadingIncGroupsDraft) return;
+  if (!loadingIncGroupsDraft.includes(g)) loadingIncGroupsDraft.push(g);
+  renderJobCrewSetting();
+}
+function jcLiRemove(g) {
+  if (!loadingIncGroupsDraft) return;
+  loadingIncGroupsDraft = loadingIncGroupsDraft.filter(x => x !== g);
+  renderJobCrewSetting();
+}
 const JC_SECTION_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2', 'UNE', 'OTHERS'];
 
 /* hyplug_soil is not a side bar entry of its own, so it is named here
@@ -15724,7 +15838,7 @@ function renderJobCrewSetting() {
 
   box.innerHTML = `<div class="jc-pal${editing ? ' jc-pal-live' : ''}">${palette}</div>
     <div class="tbl-wrap jc-wrap"><table class="jc-tbl"><thead>${head}</thead>`
-    + `<tbody>${body}${elsewhere}</tbody></table></div>`
+    + `<tbody>${body}${_jcLoadingIncRowHtml(editing)}${elsewhere}</tbody></table></div>`
     /* SAID ONCE, NOT EIGHTEEN TIMES. The default chips were this sentence
        written into every cell, which is what the office took off. It still
        has to be said somewhere: an empty cell and a cell reading Nobody
@@ -15760,6 +15874,7 @@ function jcEdit() {
   if (!maySetting()) return;
   jobCrewDraft = _jcState();
   cullGroupsDraft = cullGroups.slice();
+  loadingIncGroupsDraft = loadingIncGroups.slice();
   /* Culling Monitoring's names open with the rest, unless the card above
      is already editing them. Only a keyed rule can be: the built-in list
      has no rows to date a change against. */
@@ -15788,6 +15903,7 @@ function _jcOpenCullDraft() {
 function jcCancel() {
   jobCrewDraft = null;
   cullGroupsDraft = null;
+  loadingIncGroupsDraft = null;
   if (cmDraft && cmDraft.viaJc) { cmDraft = null; renderCullMonitoringSetting(); }
   renderJobCrewSetting();
 }
@@ -15993,6 +16109,10 @@ async function jcSave() {
       note: 'Team Board groups dragged onto Culling Monitoring on Worker List for Each Job. '
           + 'The people are in the dated Culling Monitoring rule.',
       updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: now });
+    if (loadingIncGroupsDraft) rows.push({ key: LI_GROUPS_KEY, txt_value: loadingIncGroupsDraft.join(','),
+      note: 'Team Board groups dragged onto Loading Seedlings Incentive on Worker List for Each Job. '
+          + 'Their people are the persons in charge listed under the Loading Seedlings sheet.',
+      updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: now });
     const { error } = await _supabase.from('nops_maint_config')
       .upsert(rows, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
     if (error) {
@@ -16006,6 +16126,9 @@ async function jcSave() {
     jobCrews = next;
     if (cullGroupsDraft) cullGroups = cullGroupsDraft.slice();
     cullGroupsDraft = null;
+    if (loadingIncGroupsDraft) loadingIncGroups = loadingIncGroupsDraft.slice();
+    loadingIncGroupsDraft = null;
+    try { renderLoadingIncentive(); } catch (_) {}
     jobCrewDraft = null;
     renderJobCrewSetting();
   } finally {
