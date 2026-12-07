@@ -45,6 +45,7 @@ const eventBlock = src.slice(evStart, evEnd);
 function run(logs) {
   const code = helpers + `
     const passMain = (plot) => plot === 'N5';
+    const isTray = (p) => /^P\\d+$|PREMIUM CARE|DOUBLE-TONE/.test(p || '');
   ` + eventBlock + `
     const pre = ev.filter(e => e.sc === 'pre');
     const bal = {};
@@ -136,6 +137,7 @@ console.log('\nA tray figure an approved calibration explains is DOTTED (224 DOU
     ];
     const code = helpers + `
       const passMain = (plot) => plot === 'N5';
+    const isTray = (p) => /^P\\d+$|PREMIUM CARE|DOUBLE-TONE/.test(p || '');
     ` + eventBlock + calBlock + `
       const pre = ev.filter(e => e.sc === 'pre');
       _mvDetailPool = [];
@@ -158,6 +160,44 @@ console.log('\nA tray figure an approved calibration explains is DOTTED (224 DOU
     const fs = require('fs');
     const page = fs.readFileSync(require('path').join(__dirname, '..', 'operation', 'operation_reports.html'), 'utf8');
     check('a full entry wraps its label instead of truncating it', /entry\.full[\s\S]{0,400}whitespace-normal/.test(page), true);
+  }
+
+  console.log('\nA PRE-NURSERY SALE IS AN APPROVED CALIBRATION KEYED AGAINST THE TRAY (230, P3, -1,000)');
+  {
+    const ca = src.indexOf('  const batchCals = {};');
+    const calBlock = src.slice(ca, src.indexOf('  const ctx = {', ca));
+    const B = (type, plot, qty, remark, date) => ({ transaction_type: type, batch_name: '230', plot_name: plot,
+      transaction_date: date, created_at: date + 'T08:00:00Z', quantity_change: qty, remark: remark || '' });
+    const logs = [
+      B('Planted', 'P3', 2560, '', '2025-01-14'),
+      B('Transplanted', 'N5', 1560, 'Transplanted from tray [P3] to Main Plot [N5]. Date: 2025-06-24', '2025-06-24'),
+      B('Stock_Calibration', 'P3', -1000, 'Report: Planting. Plot: P3. Sold out 1,000 Pre nursery seedlings (DO: 01605) [APPROVED by esther@x.com on 2026-12-01]', '2026-09-12'),
+      // an UNAPPROVED one against a tray moves nothing
+      B('Stock_Calibration', 'P3', -5, 'Report: Planting. Plot: P3. Pending', '2026-09-13'),
+    ];
+    const code = helpers + `
+      const passMain = (plot) => plot === 'N5';
+      const isTray = (p) => /^P\\d+$|PREMIUM CARE|DOUBLE-TONE/.test(p || '');
+    ` + eventBlock + calBlock + `
+      const pre = ev.filter(e => e.sc === 'pre');
+      const main = ev.filter(e => e.sc === 'main');
+      _mvDetailPool = [];
+      const html = buildMovementSection('pre', pre, { fromMs: -Infinity, toMs: Infinity, fromStr: '', toStr: '',
+        groupBy: 'plot', plotToLoc: {}, trayNursery: {}, batchPlantedAt: {}, saleDetails: {}, colDetails, unmatchedSales: [], batchCals });
+      const bal = pre.reduce((t, e) => { const c = MOVE_COLS.pre.find(x => x.key === e.col); return t + (c ? c.sign * e.qty : 0); }, 0);
+      return { html, pool: _mvDetailPool, pre, main, bal };
+    `;
+    let out = null;
+    try { out = new Function('logs', code)(logs); } catch (e) { check('the section builds → ' + e.message, false, true); }
+    if (out) {
+      check('P3 reads NOUGHT once the approved sale is counted', out.bal, 0);
+      check('the Pre-Nursery section has an Approved Calibration column', /<th>Approved Calibration<\/th>/.test(out.html), true);
+      check('the sale is NOT a main-nursery adjustment', out.main.filter(e => e.col === 'adjust').length, 0);
+      const tip = out.pool.find(p => p.title === 'Approved Calibration');
+      check('the figure is dotted and its hover names the DO', !!tip && /DO: 01605/.test(tip.rows[0].label), true);
+      check('the hover leaves the approval marker out', !!tip && !/APPROVED/.test(tip.rows[0].label), true);
+      check('a tray-keyed calibration does not ALSO dot the B/F or Balance', /t3-cal-dot/.test(out.html), false);
+    }
   }
 }
 
