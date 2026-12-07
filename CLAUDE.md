@@ -13312,13 +13312,10 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 - `wrDownloadGo` reads the data a nursery not on screen needs (transplanting,
   DOs, culling) BEFORE the file is made.
 
-**Print beside the page heading** (*"Batu Niah Nursery — Nov 2026"*, on Work
-Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
-Weeding and Interrow of the nursery and month on screen in ONE file, a
-section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
-sheet. It opens the PRINTER WINDOW (`print: true`: `autoPrint` and a hidden
-iframe, the Seed Audit route), where the office picks Save as PDF or a
-printer; it downloads only if that fails.
+**There is no Print beside the page heading** (*"Batu Niah Nursery — Nov
+2026"*): it printed the four maintenance jobs and the office took it off
+(*删掉旁边的print button*). The download icon on Worker Activity is the way
+to the paper; `printMaintAll` and its CSS went with the button.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.

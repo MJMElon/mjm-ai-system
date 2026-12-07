@@ -2399,10 +2399,8 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 /* The "Not on schedule" row carries Approve / Edit / Delete under its tag. */
 .rec-loose-act{display:flex;justify-content:center;gap:4px;margin-top:5px;}
 
-/* Print beside "Batu Niah Nursery — Nov 2026": the four maintenance jobs of
-   the nursery and month on screen, in one file (printMaintAll). */
+/* The page heading row ("Batu Niah Nursery — Nov 2026"). */
 .maint-print-hdr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.maint-print-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;}
 /* SEED PLANTING & HYPLUG follow the Transplanting sheet: each job is its own
    table with the title in the head, its columns under it and its total in
    the foot, the same as the Transplanting claim. Hyplug is blue so the two
