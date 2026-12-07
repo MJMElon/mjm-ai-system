@@ -1212,7 +1212,7 @@ function capFmt(v) {
 function payrollTotalsFor(type) {
   const n = getNursery(), m = getMonth();
   resolveWorkers();                      // the month decides who has a column
-  const wk = jobWorkers(n, type);
+  const wk = maintSheetWorkers(n, m, type);
   const store = payrollData[payrollKey(n, m, type)] || {};
   const perWorker = {}; wk.forEach(w => perWorker[w] = 0);
   let capTotal = 0;
@@ -1295,7 +1295,7 @@ function _renderPayrollBody() {
     hint.classList.toggle('pay-hint-warn', !isLinked(n));
   }
 
-  const wk = jobWorkers(n, _payrollView);
+  const wk = maintSheetWorkers(n, m, _payrollView);
   const rows = payrollRows();
   const store = payrollData[payrollKey(n, m, _payrollView)] || {};
 
@@ -2252,9 +2252,13 @@ function _tpRegName(name) {
 }
 
 function tpWorkerColumns(n, rows) {
-  const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
     (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
+  /* A LEAVER IS A COLUMN ONLY WHERE THERE IS WORK IN IT — the records are
+     what say so here, and they are the same list `extra` is drawn from, so a
+     leaver this drops can never be one the sheet has anything for. */
+  const on = new Set(onRecords.map(_wkKey));
+  const reg = dropEmptyLeavers(jobWorkers(n, 'transplanting'), w => on.has(_wkKey(w)));
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
 }
@@ -3250,7 +3254,7 @@ function renderLoadingSeedlingsPayroll() {
     loadDoRecordsForPayroll(n, m);
   }
 
-  const wk = jobWorkers(n, 'loading_seedlings');
+  const wk = loadingSheetWorkers(n, m);
   if (_doRecordsLoading[key]) {
     tbl.innerHTML = `<tbody><tr><td style="padding:2rem;text-align:center;color:var(--text-faint);font-size:13px;">${t('pay.loading')}</td></tr></tbody>`;
     return;
@@ -3671,7 +3675,17 @@ function spWorkerColumns(rows, saved, names, hyNames) {
 function _spHyCrew() { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
 function _spHyNames(st) {
   const picked = (st && st.hyNames) || [];
-  return picked.length ? picked : _spHyCrew();
+  /* A NAME SOMEBODY PICKED IS THE OFFICE'S OWN ANSWER for that month and is
+     never narrowed. The CREW is the other thing — a standing list of who
+     COULD be keyed — so a leaver on it is an empty column for ever. See
+     dropEmptyLeavers; a name already carrying a figure stays. */
+  if (picked.length) return picked;
+  const on = new Set();
+  ((st && st.rows) || []).forEach(r => {
+    const s = ((st && st.saved) || {})[_spKey(r.key, 'hyplug')];
+    Object.keys((s && s.workers) || {}).forEach(w => { if (s.workers[w]) on.add(_wkKey(w)); });
+  });
+  return dropEmptyLeavers(_spHyCrew(), w => on.has(_wkKey(w)));
 }
 /* Each job has its own picker, so each band has its own names row: the soil
    filling does not hide its picker behind the size of its crew. */
@@ -4805,7 +4819,7 @@ function downloadPayrollPDF(opts) {
     const cfg = PAYROLL_TYPES[type];
     const rows = payrollRowsFor(type, n);
     const store = payrollData[payrollKey(n, m, type)] || {};
-    const wk = jobWorkers(n, type);
+    const wk = maintSheetWorkers(n, m, type);
     let chunks = [];
     for (let i = 0; i < wk.length; i += maxPerPage) chunks.push(wk.slice(i, i + maxPerPage));
     if (!chunks.length) chunks = [[]];
@@ -4908,7 +4922,7 @@ function downloadPayrollPDF(opts) {
     const per = Math.max(1, Math.floor((CONTENT_W - FIXED) / 8));
     const label = t('tab.loadingSeedlings');
     const rows = loadingSeedlingsRows(n, m);
-    const wk = jobWorkers(n, 'loading_seedlings');
+    const wk = loadingSheetWorkers(n, m);
     let chunks = [];
     for (let i = 0; i < wk.length; i += per) chunks.push(wk.slice(i, i + per));
     if (!chunks.length) chunks = [[]];
@@ -5072,9 +5086,10 @@ function downloadPayrollPDF(opts) {
     NURS.forEach(nn => {
       n = nn;
       MAINT_JOBS.forEach(job => {
-        if (!jobWorkers(n, job).length) return;
+        const cols = maintSheetWorkers(n, m, job).length;
+        if (!cols) return;
         JOB_TITLE = t(PAYROLL_TYPES[job].label);
-        startSection(orientFor('tick', jobWorkers(n, job).length));
+        startSection(orientFor('tick', cols));
         drawMaintSheet(job);
       });
     });
@@ -5083,7 +5098,7 @@ function downloadPayrollPDF(opts) {
     _pdfPrintOrSave(doc, fname, opts.print);
     return;
   }
-  if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
+  if (MAINT_TYPE && !NURS.some(nn => maintSheetWorkers(nn, m, MAINT_TYPE).length)) {
     alert(t('pay.noWorkers'));
     return;
   }
@@ -5091,10 +5106,10 @@ function downloadPayrollPDF(opts) {
   NURS.forEach(nn => {
     n = nn;
     if (MAINT_TYPE) {
-      startSection(orientFor('tick', jobWorkers(n, MAINT_TYPE).length));
+      startSection(orientFor('tick', maintSheetWorkers(n, m, MAINT_TYPE).length));
       drawMaintSheet(MAINT_TYPE);
     } else if (lsView) {
-      startSection(orientFor('loading', jobWorkers(n, 'loading_seedlings').length));
+      startSection(orientFor('loading', loadingSheetWorkers(n, m).length));
       drawLoadingSheet();
     } else if (tpView) {
       startSection(orientFor('transplanting', tpWorkerColumns(n, transplantingRows(n, m)).wk.length));
@@ -5697,8 +5712,88 @@ function jobWorkers(n, job) {
   const m = (typeof getMonth === 'function' && document.getElementById('global-month')) ? getMonth() : '';
   return workersForMonth(MJMJobCrew.crewRows(_registerRows, groups, CREW_OPTS), m);
 }
+/* A LEAVER IS A COLUMN ONLY WHERE THERE IS WORK IN IT.
+
+   The office, over four worker columns of which three were empty from top to
+   bottom: *"为什么murtini revi revii还在？？"* All three are UNN 1 General
+   Workers switched off on the Worker Namelist, and all three have NEVER been
+   credited with anything — no transplant record, no maintenance record, no
+   tick, no added-job row, in any month on any sheet. Signups that came to
+   nothing.
+
+   WHAT KEPT THEM IS A RULE THAT IS RIGHT FOR SOMEBODY ELSE. workersForMonth
+   above keeps an inactive worker in every month up to the day they left,
+   because Asriawan was made Inactive on 3 December and his September work
+   must not vanish with him. That rule asks WHEN somebody left. A column asks
+   whether there is anything in it — and for somebody who has left those are
+   different questions, because nobody is going to tick a leaver, so an empty
+   column is the only thing it can ever be.
+
+   So a leaver keeps a column only where that sheet, that month, has work for
+   them. Asriawan's September is untouched (he is on those records) and the
+   three empty columns go.
+
+   THREE THINGS IN IT, and the first is what makes it safe:
+
+   - THE PICKERS ARE NOT NARROWED. nurseryCrewUnion, _matchWorkerName and the
+     correction dialogs still offer the whole month's list, so a leaver can be
+     added to a record or a row by hand — and the moment they are they have
+     work and the column is back. What narrows is only what is DRAWN.
+   - A NAME SOMEBODY PICKED BY HAND IS NOT TOUCHED. The Pre Nursery sheet's
+     names are keyed per month (nops_seed_planting_names) and are the office's
+     own answer for that month, not a standing crew list, so they stay. It is
+     the CREW — who COULD be ticked — that a leaver has no business being on.
+   - IT FAILS OPEN. A register that could not be read has no leavers to find,
+     so every column is drawn exactly as it was.
+
+   AND A COLUMN DROPPED WITH A TICK IN IT IS ALREADY LOUD: the payroll-offreg
+   banner names anybody ticked this month with no column, so this cannot take
+   a worker's capacity out of the totals silently. */
+function _wkKey(x) { return String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase(); }
+function dropEmptyLeavers(list, has) {
+  const rows = _registerRows || [];
+  if (_linkErr || !rows.length) return list;
+  const gone = new Set(rows.filter(r => r.active === false && r.full_name)
+    .map(r => _wkKey(r.full_name)));
+  if (!gone.size) return list;
+  return list.filter(w => !gone.has(_wkKey(w)) || has(w));
+}
+
+/* THE FOUR MAINTENANCE TICK SHEETS. Work is a tick in this month's own
+   store, which is what the sheet, its totals and its PDF all read. */
+function maintSheetWorkers(n, m, type) {
+  const store = payrollData[payrollKey(n, m, type)] || {};
+  const on = new Set();
+  Object.keys(store).forEach(id => {
+    const cells = store[id] || {};
+    Object.keys(cells).forEach(w => { if (cells[w]) on.add(_wkKey(w)); });
+  });
+  return dropEmptyLeavers(jobWorkers(n, type), w => on.has(_wkKey(w)));
+}
+
+/* LOADING SEEDLINGS. Work is being named on a DO's gang for this nursery. */
+function loadingSheetWorkers(n, m) {
+  const on = new Set();
+  (loadingSeedlingsRows(n, m) || []).forEach(({ d }) => {
+    (((d || {}).worked_by_by_nursery || {})[n] || []).forEach(w => on.add(_wkKey(w)));
+  });
+  return dropEmptyLeavers(jobWorkers(n, 'loading_seedlings'), w => on.has(_wkKey(w)));
+}
+
+/* A JOB THE OFFICE ADDED. Work is a figure or a tick on one of its rows. */
+function customJobSheetWorkers(n, job, st) {
+  const saved = (st && st.rows && st.rows[job.key]) || {};
+  const on = new Set();
+  Object.keys(saved).forEach(k => {
+    const w = (saved[k] && saved[k].workers) || {};
+    Object.keys(w).forEach(name => { if (w[name]) on.add(_wkKey(name)); });
+  });
+  return dropEmptyLeavers(jobWorkers(n, job.key), x => on.has(_wkKey(x)));
+}
+
 /* Everybody any job in this nursery could be ticked under — the list a
-   correction made from outside one sheet chooses from. */
+   correction made from outside one sheet chooses from. It is the WHOLE
+   month's list and is deliberately not narrowed: see dropEmptyLeavers. */
 function nurseryCrewUnion(n) {
   const out = (workers[n] || []).slice();
   ((window.MJMJobCrew && MJMJobCrew.JOBS) || []).forEach(j => {
@@ -18452,7 +18547,7 @@ function cjSectionHtml(job, n, m) {
   const showPlot = job.rows === 'tp_plot' || (job.rows === 'manual' && !!cols.plot);
   const showBatch = !!cols.batch && job.rows !== 'tp_nursery';
   const showRemark = !!cols.remark;
-  const wk = jobWorkers(n, job.key);
+  const wk = customJobSheetWorkers(n, job, st);
   const lead = (job.rows === 'tp_nursery' ? 1 : 0) + (showDate ? 1 : 0) + (showPlot ? 1 : 0) + (showBatch ? 1 : 0);
   /* 平除的话加这个: a job shared equally carries a Capacity per Worker column
      after the workers, the row divided by the crew ticked. */

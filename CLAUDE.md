@@ -4070,6 +4070,89 @@ either would prove nothing about the ordering. **9 of its 20 checks fail on the
 previous build**, the two headline ones in the office's own terms.
 **Nothing to run in the database.**
 
+### AND A LEAVER WITH NOTHING IN THE COLUMN IS NOT A COLUMN
+
+The office, over four worker columns of which three were empty top to bottom:
+*"为什么murtini revi revii还在？？"*
+
+**ALL THREE ARE REAL ROWS AND ALL THREE ARE EMPTY, which was read off the
+register before anything was changed.** Murtini, revi and revii are UNN 1
+General Workers switched off on the Worker Namelist — revi and revii on 25
+Nov, Murtini on 3 Dec — and between them they have **0 transplant records, 0
+maintenance records, 0 ticks and 0 added-job rows, in any month, on any
+sheet.** Signups that came to nothing.
+
+**WHAT KEPT THEM IS A RULE THAT IS RIGHT FOR SOMEBODY ELSE.** `workersForMonth`
+keeps an inactive worker in every month up to the day they left, because
+Asriawan was made Inactive on 3 December and his September work must not
+vanish with him — the section above is that. **That rule asks WHEN somebody
+left. A column asks whether there is anything in it**, and for a leaver those
+are different questions: nobody is going to tick somebody who has gone, so an
+empty column is the only thing it can ever be. No date rule could have dropped
+these three either, which is worth knowing before anybody tries one — they
+were switched off MID-MONTH, so they were on the register for most of
+November however the question is asked.
+
+So **a leaver keeps a column only where that sheet, that month, has work for
+them.** `dropEmptyLeavers` is the rule and there are four readers of it, one
+per kind of sheet, because what counts as work differs: a tick in the month's
+store (`maintSheetWorkers`), a name on a DO's gang (`loadingSheetWorkers`), a
+name on a record (`tpWorkerColumns`), a figure on a row
+(`customJobSheetWorkers`).
+
+Six things in it, and four are rules this file already has:
+
+- **NO FIGURE MOVES, BY CONSTRUCTION, and that is what made this safe to do
+  at all.** A plot is divided among the names TICKED on it (`cap /
+  ticked.length`), so a column dropped for having nothing was dividing
+  nothing. Section 6 of the test drives the shipped `payrollTotalsFor` with
+  the leavers in the register and then out of it and asserts every share and
+  the capacity total are identical.
+- **THE PICKERS ARE NOT NARROWED**, which is the other half of that safety.
+  `nurseryCrewUnion`, `_matchWorkerName` and the correction dialogs still
+  offer the whole month's list, so a leaver can be put on a record or a row by
+  hand — and the moment they are, they have work and the column is back. What
+  narrows is only what is DRAWN.
+- **A NAME SOMEBODY PICKED BY HAND IS SOMEBODY'S ANSWER.** The Pre Nursery
+  sheet's names are keyed per month (`nops_seed_planting_names`) and are not a
+  standing crew list, so they stay exactly as keyed. It is only the CREW —
+  who COULD be ticked — that a leaver has no business being on, so the one
+  thing narrowed there is the `_spHyCrew` fallback an untouched month falls
+  back to.
+- **THE SCREEN AND THE PDF CANNOT DRIFT**, because the PDF builders and the
+  orientation arithmetic call the same four functions rather than
+  `jobWorkers` — a sheet with eight columns and paper with five is the
+  thinner-copy fault this file is full of. **Section 7 of the test is the
+  sweep that holds it**: every `jobWorkers(` in the file must be inside a
+  narrowing function or one of the three named pickers.
+- **IT FAILS OPEN.** A register that could not be read has no leavers to find,
+  so every column is drawn exactly as it was.
+- **A DROPPED COLUMN WITH A TICK IN IT IS ALREADY LOUD**: the `payroll-offreg`
+  banner names anybody ticked this month with no column, so this cannot take a
+  worker's capacity out of the totals silently.
+
+**THE CLAIM IS DELIBERATELY NOT NARROWED, and it is named rather than buried.**
+`maintClaimNames` in `npayroll_script.js` has the same date rule
+(`_rowsOnMonth`), so those three still draw an RM 0.00 line on the Work
+Maintenance claim. The reason not to copy the fix there is that the claim pays
+a second way the sheet does not: `maintFieldCredits` credits a verified field
+record **where the Worker Record saved no tick**, so "has a tick" is not the
+whole of "has work" on that page, and a record test written from the ticks
+alone would take a leaver's pay. The cost of leaving it is a zero line, which
+moves no money. The day the office points at it, the narrowing has to ask the
+field credits as well, and `maintFieldCredits` is handed the very list it
+would be narrowing — which is the knot to untie first.
+
+**Nothing to run in the database.**
+`tests/an_empty_leaver_is_not_a_column.cjs` is 33 checks and **27 fail on the
+previous build**, the headline one in the office's own names. Every lifted
+rule is installed as a stub that SAYS it is missing and every call goes
+through `S()`, so the previous build fails 27 times by name rather than the
+harness dying on the first absent function — the house trap, met and planned
+for. **The six that pass on both builds are the controls**: the three figures
+that must not move, the off-register extra, and the hand-picked Pre Nursery
+names.
+
 ## Two lists, two people: what to DO and what to CHECK
 
 The red list was called Amendment Needed and held one thing: a report tab HQ
