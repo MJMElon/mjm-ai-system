@@ -13317,11 +13317,13 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 (*删掉旁边的print button*). The download icon on Worker Activity is the way
 to the paper; `printMaintAll` and its CSS went with the button.
 
-**On P & D, Weeding, Manuring and Interrow the download window asks By Work
-(a tick box per job, the one on screen ticked) then By Nursery (BNN, UNN1,
-UNN2)** -- *"print button全权用右边的"*. It makes ONE file, a section per
-nursery per job (`downloadPayrollPDF({ jobs, nurseries })`, `WR_DL_MAINT`).
-The other jobs keep the By Nursery window alone.
+**On P & D, Weeding, Manuring and Interrow the download window is By Work
+and By Nursery, nested** -- *"tick PxD, 旁边要出现选项 BNN UNN1 UNN2; tick BNN,
+旁边要出现4个工作 可以untick"*. Ticking a job opens BNN / UNN1 / UNN2 beside it,
+ticking a nursery opens the four jobs beside it, all ticked and untickable;
+nothing starts ticked. What is drawn is every (job, nursery) pair ticked in
+EITHER list, once (`wrDownloadPairs`), ONE file, a section per nursery per job
+(`downloadPayrollPDF({ pairs })`). The other jobs keep the By Nursery list.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.
