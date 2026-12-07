@@ -42,7 +42,7 @@
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
       ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
-      all: 'All', pending: 'Pending', approved: 'Approved', verified: 'Verified',
+      all: 'All', pending: 'Pending', approved: 'Approved', rejected: 'Rejected', rejectedBy: 'Rejected', verified: 'Verified',
       noneTab: 'Nothing here this month.',
       time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard', job: 'Night Watchman',
       complete: 'nights complete', none: 'No nights to report.',
@@ -56,7 +56,7 @@
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
       ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
-      all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', verified: 'Disahkan',
+      all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', rejected: 'Ditolak', rejectedBy: 'Ditolak', verified: 'Disahkan',
       noneTab: 'Tiada apa-apa di sini bulan ini.',
       time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal', job: 'Jaga Malam',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
@@ -214,9 +214,12 @@
       if (f && !f.error && f.data && f.data[0]) firstLogDate = f.data[0].shift_date;
       // The FC verifications (shared/RUN_ME_mata_malam_fc_verify.sql). A database
       // without the table reads as nothing verified yet, never as an empty report.
-      const c = await _supabase.from('mata_malam_night_checks')
-        .select('location, shift_date, verified_name, verified_by, verified_at')
+      // status and remark come with RUN_ME_mata_malam_night_reject.sql; without
+      // them every answer is an approval, which is all there could have been
+      const readChecks = cols => _supabase.from('mata_malam_night_checks').select(cols)
         .gte('shift_date', from).lte('shift_date', to);
+      let c = await readChecks('location, shift_date, verified_name, verified_by, verified_at, status, remark');
+      if (c.error) c = await readChecks('location, shift_date, verified_name, verified_by, verified_at');
       if (!c.error) (c.data || []).forEach(r => { if (code(r.location) === loc) checks.set(r.shift_date, r); });
     } catch (err) {
       return { err };
@@ -232,7 +235,11 @@
         if (n.state) rows.push(n);
       }
     }
-    rows.forEach(r => { r.check = checks.get(r.date) || null; r.approved = !!r.check || r.date < VERIFY_FROM; });
+    rows.forEach(r => {
+      r.check = checks.get(r.date) || null;
+      r.rejected = !!(r.check && r.check.status === 'rejected');
+      r.approved = !r.rejected && (!!r.check || r.date < VERIFY_FROM);
+    });
     return { plan, logs, rows };
   }
 
@@ -256,18 +263,22 @@
       return;
     }
     const { plan, logs, rows } = got;
-    const nApp = rows.filter(r => r.approved).length, nPend = rows.length - nApp;
-    const shown = rows.filter(r => section === 'all' || (section === 'approved') === r.approved);
+    const nApp = rows.filter(r => r.approved).length, nRej = rows.filter(r => r.rejected).length;
+    const nPend = rows.length - nApp - nRej;
+    const partOf = r => (r.approved ? 'approved' : r.rejected ? 'rejected' : 'pending');
+    const shown = rows.filter(r => section === 'all' || partOf(r) === section);
     const over = shown.filter(r => r.state !== 'wait');
     const ok = over.filter(r => r.state === 'ok' || r.state === 'rain').length;
     const appDates = new Set(rows.filter(r => r.approved).map(r => r.date));
     const tab = (k, n) => `<button type="button" class="subtab-btn${section === k ? ' active' : ''}" data-wm-tab="${k}" onclick="wmSection('${k}')">${escH(L(k))}${n == null ? '' : ` <span class="rec-part-count">${n}</span>`}</button>`;
-    const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all')}${tab('pending', nPend)}${tab('approved', nApp)}</div>`;
+    const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all')}${tab('pending', nPend)}${tab('approved', nApp)}${tab('rejected', nRej)}</div>`;
     const who = r => {
       if (!r.check) return '';
       const name = r.check.verified_name || r.check.verified_by || '';
       const day = String(r.check.verified_at || '').slice(0, 10);
-      return `<span class="wm-ver">${escH(L('verified'))}${name ? ` · ${escH(name)}` : ''}${day ? ` · ${escH(day)}` : ''}</span>`;
+      const head = r.rejected ? L('rejectedBy') : L('verified');
+      return `<span class="wm-ver${r.rejected ? ' wm-rej' : ''}">${escH(head)}${name ? ` · ${escH(name)}` : ''}${day ? ` · ${escH(day)}` : ''}</span>`
+        + (r.check.remark ? `<div class="wm-remark">${escH(r.check.remark)}</div>` : '');
     };
 
     let body;

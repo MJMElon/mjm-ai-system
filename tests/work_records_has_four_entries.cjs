@@ -259,7 +259,9 @@ async function boot(browser) {
       L('2026-12-02', '6pm', 'Gate', 'Ali'), L('2026-12-02', '6pm', 'Store', 'Ali')
     ];
     window.__DB.mata_malam_night_checks = [{ location: 'BNN', shift_date: '2026-12-01',
-      verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-02T01:00:00Z' }];
+      verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-02T01:00:00Z' },
+      { location: 'BNN', shift_date: '2026-12-03', status: 'rejected', remark: 'Nobody came',
+        verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-04T01:00:00Z' }];
     document.getElementById('global-month').value = '2026-12';
     const read = () => {
       const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')]
@@ -274,8 +276,10 @@ async function boot(browser) {
     const approved = read();
     await (window.wmSection ? window.wmSection('pending') : Promise.resolve());
     const pending = read();
+    await (window.wmSection ? window.wmSection('rejected') : Promise.resolve());
+    const rejected = read();
     if (window.wmSection) await window.wmSection('approved');
-    return { approved, pending };
+    return { approved, pending, rejected };
   });
   check('it opens on Approved, with a count on each tab',
         D.approved.tabs.map((t) => t[0]).filter((x) => /Pending|Approved/.test(x)).length === 2
@@ -286,6 +290,9 @@ async function boot(browser) {
   check('it is on Pending', D.pending.dates.includes('2026-12-02'), true);
   check('and a verified night is not on Pending', D.pending.dates.includes('2026-12-01'), false);
   check('the guard days count only the approved nights', D.approved.guards, [['Siti', '1']]);
+  check('a night the FC rejected is on Rejected, with his remark',
+        D.rejected.dates.includes('2026-12-03') && /Rejected · Amri/.test(D.rejected.rows.map((r) => r.join('|')).join()) && /Nobody came/.test(D.rejected.rows.map((r) => r.join('|')).join()), true);
+  check('and it is on neither Pending nor Approved', [D.pending.dates.includes('2026-12-03'), D.approved.dates.includes('2026-12-03')], [false, false]);
   /* ── 2d. Worker Activity → Mata Malam: date, time, location, name ── */
   console.log('\nWorker Activity: Mata Malam');
   const A = await page.evaluate(async () => {

@@ -2421,3 +2421,5 @@ th.wk-th.sp-title{text-align:left !important;}
 /* Worker Activity, Mata Malam: add a guard column */
 .mm-add{display:flex;gap:8px;align-items:center;margin-top:10px;}
 .mm-add input{height:32px;padding:0 10px;border:1px solid var(--border,#d9e0dc);border-radius:8px;font-size:13px;min-width:200px;}
+.wm-ver.wm-rej{background:#fdecea;color:#b42318;}
+.wm-remark{font-size:12px;color:#55625b;margin-top:3px;white-space:normal;}
