@@ -14149,8 +14149,9 @@ corners no longer eat the table and the scrollbar (*"上下角落被吃掉"*).
 
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
-transplant 的最底下"*): the two cycle charts sit under the grid, with their
-own Print button, which prints that panel and nothing else. It had a side bar
+transplant 的最底下"*): the two cycle charts sit under the grid, and it has NO
+Print button (the office: *print removed*); browser Print still prints that panel
+alone, the print CSS is kept. It had a side bar
 entry of its own; an old `#view=rotprint` link opens the grid view.
 
 **Settings (the side bar foot) is where the office changes these rules

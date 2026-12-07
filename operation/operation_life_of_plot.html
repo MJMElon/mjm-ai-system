@@ -140,8 +140,6 @@
         /* The printed version is the LAST panel of Pusingan Jualan & Transplant
            (the office: "把这个printed version拉进去 pusingan jualan and transplant
            的最底下"); it had a side bar entry of its own. */
-        #lp-rotp .lp-rotp-bar { display:flex; justify-content:flex-end; margin-bottom:12px; }
-        .lp-rotp-print { font:inherit; font-weight:800; font-size:15px; padding:8px 18px; border-radius:10px; border:0; background:#4a7a2e; color:#fff; cursor:pointer; }
         #lp-rotp .lp-rotp-head { display:block; text-align:center; margin-bottom:14px; }
         .lp-rotp-co { font-size:12.5px; font-weight:800; letter-spacing:.14em; color:#8a7a68; }
         .lp-rotp-t { font-size:20.5px; font-weight:900; color:#1a150d; margin-top:2px; }
@@ -177,7 +175,6 @@
             body * { visibility:hidden; }
             #lp-rotp, #lp-rotp * { visibility:visible; }
             #lp-rotp { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
-            #lp-rotp .lp-rotp-bar { display:none !important; }
             #lp-rotp .lp-cyc-charts { grid-template-columns:1fr 1fr !important; gap:16px; }
             #lp-rotp .lp-cyc-chart { break-inside:avoid; }
             .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -342,7 +339,6 @@
         <!-- Pusingan Printed Version: the page as it will come off the printer,
              at the foot of the grid. Print prints this panel and nothing else. -->
         <div class="panel p-6 mb-6" id="lp-rotp">
-            <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
                 <div class="lp-rotp-co">MJM NURSERY</div>
                 <div class="lp-rotp-t" id="lp-rotp-t">Cycles per plot</div>
