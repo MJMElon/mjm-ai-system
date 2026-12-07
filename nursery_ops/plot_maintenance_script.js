@@ -4447,20 +4447,11 @@ function _fmtRate(r) {
 
    Capacity only — no money. Pay is worked out in the Nursery Payroll,
    which reads this same record. */
-/* PRINT beside the page heading: P & D, Manuring, Weeding and Interrow of the
-   nursery and month on screen, one file, a section per job. The office:
-   "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
-/* ONLY THESE FOUR SHEETS HAVE A PRINT BUTTON (the office: *只有这四种工作的
-   Nov 2026 旁边会有print 其他不用*). The button prints the job on screen. */
-const MAINT_PRINT_JOBS = ['pd', 'manuring', 'interrow', 'loading_seedlings'];
+/* The Print beside the page heading came OFF (the office: *删掉旁边的print
+   button*); Worker Activity's download icon is the one way to the paper. */
 function _syncMaintPrintBtn() {
-  const b = document.getElementById('payroll-print-maint');
-  if (b) b.style.display = MAINT_PRINT_JOBS.includes(_payrollView) ? '' : 'none';
   const dl = document.getElementById('wr-dl-btn');
   if (dl) dl.style.display = _payrollView === 'mata_malam' ? 'none' : '';
-}
-function printMaintAll() {
-  return downloadPayrollPDF({ job: _payrollView, nurseries: [getNursery()], print: true });
 }
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
@@ -4483,7 +4474,7 @@ function downloadPayrollPDF(opts) {
   const { jsPDF } = window.jspdf;
   opts = opts || {};
   /* opts.jobs: several maintenance jobs in one file, each a section of its
-     own, for the Print beside the page heading (printMaintAll). */
+     own, (no screen asks for it any more; kept for a caller that does). */
   const MAINT_JOBS = Array.isArray(opts.jobs) ? opts.jobs.filter(j => PAYROLL_TYPES[j]) : null;
   const JOB = (MAINT_JOBS && MAINT_JOBS[0]) || opts.job || _payrollView;
   const m = getMonth();
