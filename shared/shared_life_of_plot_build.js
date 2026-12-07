@@ -769,7 +769,7 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-cc.tgt { justify-content:center; }
+.lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 .lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
