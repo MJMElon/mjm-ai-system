@@ -14505,3 +14505,5 @@ text, in a cell with a 3px dashed line (#a8896a); a thick dotted brown line was
 tried and taken back as too heavy. The
 outlined-text look above is gone. In a grace box the bar is one month wide
 (`--n` on the box), centred.
+
+**The grace period box is LIGHT BLUE** (border #6fb1e6, fill #eaf4fd; the office: *grace period换成浅蓝色*), it was the transplant green. The bars inside keep their own colours.

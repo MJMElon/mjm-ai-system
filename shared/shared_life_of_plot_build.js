@@ -819,14 +819,14 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-/* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
-.lp-rot-gbox { z-index:1; border:2.5px solid #94c000; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
+/* A transplant target WINDOW (late, so fixed, plus grace) is boxed in light blue (the office: grace period换成浅蓝色). */
+.lp-rot-gbox { z-index:1; border:2.5px solid #6fb1e6; background:#eaf4fd; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
 .lp-rot-gbox.under { justify-content:flex-end; }
 .lp-rot-gbox .ln { display:block; align-self:center; width:calc((100% - (var(--n, 1) - 1) * 5px) / var(--n, 1) - 6px); box-sizing:border-box; text-align:center; border-radius:5px; line-height:1.35; font-weight:800; background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-gbox .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
-.lp-rot-legend .sw.gr { border:2.5px solid #94c000; background:#f6fbe6; }
+.lp-rot-legend .sw.gr { border:2.5px solid #6fb1e6; background:#eaf4fd; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
