@@ -11803,6 +11803,43 @@ Named now, with its neighbour. The Used For dropdown offers `hyplug_soil`,
 or the RM 0.027 could not be set anywhere and the claim would be stuck on
 the figure in the code.
 
+#### THE LABEL IS ENGLISH BECAUSE THE PAGE IS
+
+The job shipped under the office's own Malay — *Mengisi Tanah ke Hyplug* —
+sitting directly under *Seed Planting* on an English sheet, and they asked
+for it in one line: *"是马来文 但是这个页面是英文 换成 Soil filling to
+hyplug"*. It is **Soil Filling to Hyplug** now, in Title Case like every
+label beside it.
+
+**THE KEY DID NOT MOVE**, which is the rule System Setting and the
+`seedplant` tab already follow for the same reason: `hyplug_soil` is what
+every record, every rate row, every saved crew and every permission is filed
+under, and a label that took its key with it would read all of them as
+unset. Five places say the word and all five moved together — `PN_JOBS` and
+`CAT_LABEL` in `npayroll_script.js`, the Used For option in
+`npayroll_dashboard.html`, and `pay.jobHyplug` / `tab.hyplugSoil` (plus the
+two run-this-file sentences) in the **English** dictionary of
+`plot_maintenance_script.js`. **The BM dictionary keeps the Malay**, which
+is the whole point: the complaint is Malay on the English page, not Malay.
+
+**AND THE FALLBACK UNIT WENT WITH IT.** `unit: 'biji'` was the other Malay
+word on that sheet. It is only ever shown where no Piece Rate row exists —
+the office's own row says *Hole*, and `pnJobRate` has always preferred it —
+so the fallback now reads `hole`, which is what the office would see on a
+database where the rate has not been keyed.
+
+**THE REST OF THE SWEEP CAME BACK CLEAN**, which is worth writing down so
+the next person does not run it again. `jenis` and `aka` on `MAINT_TYPES`
+and `TRANSPLANT_JOBS` are Malay and must stay — they are the office's own
+keyed work-type strings, matched against the database — and every `label`
+beside them was already English (*Polybag Filling 15" x 18"*, *Interrow
+Spray*). The Malay headings written into `nursery_ops_maintenance.html`
+(*Tarikh*, *Racun / Chemical*) are the markup default that `applyI18n`
+rewrites, and the English dictionary answers *Date* and *Chemical*. The only
+Malay left on an English page was this job.
+
+**Nothing to run in the database.**
+
 #### THE RATE THE OFFICE ALREADY KEYED IS RE-FILED, NEVER DUPLICATED
 
 The first version of the SQL inserted its own rate row, and the office sent

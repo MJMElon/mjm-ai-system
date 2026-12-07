@@ -108,9 +108,9 @@ const RECS = [
   check('…and an empty job reads the same way, never as a job of its own',
     () => [api().pnJobOf({}), api().pnJobOf({ job: '' }), api().pnJobOf(null)], ['seed', 'seed', 'seed']);
 
-  check('the office figures: RM 0.02 a seed, RM 0.027 a biji',
+  check('the office figures: RM 0.02 a seed, RM 0.027 a hole',
     () => api().PN_JOBS.map(j => [j.job, j.fallback, j.unit, j.category]),
-    [['seed', 0.02, 'seed', 'seed_planting'], ['hyplug', 0.027, 'biji', 'hyplug_soil']]);
+    [['seed', 0.02, 'seed', 'seed_planting'], ['hyplug', 0.027, 'hole', 'hyplug_soil']]);
 
   const c = () => api().preNurseryClaim(RECS);
   check('each job carries its OWN rate and its own total',
@@ -141,7 +141,7 @@ const RECS = [
     () => Math.round((3000 * 0.02 + 3000 * 0.027) * 100) / 100, 141);
 
   check('HELD WORK IS NAMED, with the job it is waiting on',
-    () => c().held.map(h => [h._label, h.batch_name]), [['Mengisi Tanah ke Hyplug', '279']]);
+    () => c().held.map(h => [h._label, h.batch_name]), [['Soil Filling to Hyplug', '279']]);
   check('…and it is on no claim line', () => c().jobs[1].claim.checked.length, 1);
 
   /* A JOB WITH NOTHING ON IT IS NOT DRAWN, which is what `shown` is for --
@@ -203,7 +203,7 @@ const RECS = [
      that row read as the raw key. Named now, and its neighbour with it. */
   check('…and both Pre Nursery jobs are NAMED on that list rather than shown as keys',
     [/seed_planting:'Seed Planting'/.test(SRC.payJs),
-     /hyplug_soil:'Mengisi Tanah ke Hyplug'/.test(SRC.payJs)], [true, true]);
+     /hyplug_soil:'Soil Filling to Hyplug'/.test(SRC.payJs)], [true, true]);
 
   check('the claim tab reads Seed Planting, as the office renamed it',
     /data-sub="seedplant" onclick="switchSub\('seedplant'\)">(<svg[\s\S]*?<\/svg>)?Seed Planting</.test(SRC.payHtml), true);
@@ -256,7 +256,7 @@ const RECS = [
   let s3 = await sheet();
   check('ONE sheet, headed Pre Nursery', [/Pre Nursery/.test(s3.top), /Pre Nursery/.test(s3.title)], [true, true]);
   check('…with TWO sections, each naming its own job',
-    s3.secs.map(x => x.band), ['Seed Planting', 'Mengisi Tanah ke Hyplug']);
+    s3.secs.map(x => x.band), ['Seed Planting', 'Soil Filling to Hyplug']);
   check('…over the SAME batch rows off the same ledger',
     s3.secs.map(x => x.body.map(r => r[1])), [['277', '278'], ['277', '278']]);
   /* THE WHOLE POINT: one batch, two jobs, two sets of figures that cannot
@@ -279,7 +279,7 @@ const RECS = [
     [sec(0).head[2], sec(1).head[2]], ['Qty planted', 'Qty to fill']);
   check('…and each closes with its OWN total, naming the job',
     s3.secs.map(x => x.foot[0]),
-    ['Seed Planting — Total (Capacity)', 'Mengisi Tanah ke Hyplug — Total (Capacity)']);
+    ['Seed Planting — Total (Capacity)', 'Soil Filling to Hyplug — Total (Capacity)']);
 
   // Keying in the lower half writes the job on the row.
   try {
@@ -365,7 +365,7 @@ const RECS = [
     return out;
   });
   check('one table, a band per job, each naming its own rate', v.bands,
-    ['Seed Planting · RM 0.02 a seed', 'Mengisi Tanah ke Hyplug · RM 0.027 a biji']);
+    ['Seed Planting · RM 0.02 a seed', 'Soil Filling to Hyplug · RM 0.027 a hole']);
   check('…a total per job', v.subs.map(r => [r[0], r[r.length - 1]]),
     [['Subtotal', '137.20'], ['Subtotal', '108.00']]);
   /* THE GRAND TOTAL carries a figure per batch now -- section 6 is what it
@@ -373,9 +373,9 @@ const RECS = [
   check('…and ONE figure under both, which is what the month pays',
     v.foot, [['GRAND TOTAL', '7,760', '3,000', '100', '10,860', '', '245.20']]);
   check('…the note names both rates', [/Seed Planting: RM 0\.02 a seed/.test(v.note),
-    /Mengisi Tanah ke Hyplug: RM 0\.027 a biji/.test(v.note)], [true, true]);
+    /Soil Filling to Hyplug: RM 0\.027 a hole/.test(v.note)], [true, true]);
   check('…and names the held batch WITH the job it is waiting on',
-    /Mengisi Tanah ke Hyplug batch 279 is keyed and not yet Checked/.test(v.note), true);
+    /Soil Filling to Hyplug batch 279 is keyed and not yet Checked/.test(v.note), true);
 
   const dl = await pay.evaluate(() => {
     window.__PDFS.length = 0;
@@ -386,7 +386,7 @@ const RECS = [
   });
   check('the claim form draws both jobs and totals them',
     dl && [dl.lines.some(t => /^Seed Planting {2}·  RM 0\.02 a seed$/.test(t)),
-           dl.lines.some(t => /^Mengisi Tanah ke Hyplug {2}·  RM 0\.027 a biji$/.test(t)),
+           dl.lines.some(t => /^Soil Filling to Hyplug {2}·  RM 0\.027 a hole$/.test(t)),
            dl.lines.filter(t => t === 'Subtotal').length,
            dl.lines.includes('GRAND TOTAL'),
            dl.lines.includes('RM 245.20')],
@@ -458,7 +458,7 @@ const RECS = [
     Array.isArray(cards) ? cards.map(x => [x.batch.replace(/\s+/g, ' ').trim().split(' · ')[0], x.job])
                          : cards,
     [['Batch 277', 'Seed Planting'], ['Batch 278', 'Seed Planting'],
-     ['Batch 280', 'Seed Planting'], ['Batch 277', 'Mengisi Tanah ke Hyplug']]);
+     ['Batch 280', 'Seed Planting'], ['Batch 277', 'Soil Filling to Hyplug']]);
   check('...each carrying that job own figure and its Total Workdone',
     Array.isArray(cards) ? cards.map(x => [x.val.trim(), x.wd.trim()]) : cards,
     [['3,760', 'Total Workdone (RM) : RM 75.20'],
@@ -485,7 +485,7 @@ const RECS = [
   check('the claim form carries the same cards',
     dl && [dl.lines.includes('BATCH 277  ·  28 SEP'),
            dl.lines.includes('SEED PLANTING'),
-           dl.lines.includes('MENGISI TANAH KE HYPLUG'),
+           dl.lines.includes('SOIL FILLING TO HYPLUG'),
            dl.lines.includes('3,760'),
            dl.lines.includes('Total Workdone (RM) : RM 75.20'),
            dl.lines.includes('Total Workdone (RM) : RM 108.00')],

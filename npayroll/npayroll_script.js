@@ -694,8 +694,14 @@ const HYPLUG_SOIL_DEFAULT_RATE = 0.027;
 const PN_JOBS = [
   { job: 'seed',   label: 'Seed Planting',            unit: 'seed',
     category: 'seed_planting', fallback: SEED_PLANTING_DEFAULT_RATE, usedFor: 'Seed Planting' },
-  { job: 'hyplug', label: 'Mengisi Tanah ke Hyplug',  unit: 'biji',
-    category: 'hyplug_soil',   fallback: HYPLUG_SOIL_DEFAULT_RATE,   usedFor: 'Mengisi Tanah ke Hyplug' },
+  /* THE LABEL IS ENGLISH BECAUSE THE PAGE IS. It shipped as the office's own
+     Malay — *Mengisi Tanah ke Hyplug* — beside *Seed Planting*, and they
+     asked for it in one line: "是马来文 但是这个页面是英文 换成 Soil filling
+     to hyplug". The KEY did not move: `hyplug_soil` is what every record,
+     every rate row and every saved crew is filed under, and a label that
+     took its key with it would read every one of them as unset. */
+  { job: 'hyplug', label: 'Soil Filling to Hyplug',   unit: 'hole',
+    category: 'hyplug_soil',   fallback: HYPLUG_SOIL_DEFAULT_RATE,   usedFor: 'Soil Filling to Hyplug' },
 ];
 
 /* The Piece Rate row filed under a job's category. With none set it is the
@@ -1117,7 +1123,7 @@ function fillSectionSelect(el, includeAll, selected) {
    the raw key; it is named now, and the Pre Nursery's second job beside it. */
 const CAT_LABEL = { transplanting:'Transplanting', seedlings:'Seedlings Collection',
                     maintenance:'Work Maintenance', other:'Other', '':'Any sheet',
-                    seed_planting:'Seed Planting', hyplug_soil:'Mengisi Tanah ke Hyplug' };
+                    seed_planting:'Seed Planting', hyplug_soil:'Soil Filling to Hyplug' };
 
 /* The three groups a job is filed under. A separate question from `category`
    above, which says which sheet offers the job — a Main Nursery job can be a
