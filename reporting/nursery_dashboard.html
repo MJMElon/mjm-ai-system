@@ -265,6 +265,26 @@
     #print-area .sa-pcard { break-inside:avoid; page-break-inside:avoid; margin-top:10px; }
     #print-area .sa-pcard .sa-grid-wrap { overflow:visible !important; }
     #print-area .sa-pcard .lp-rot-band { margin-right:0; }
+    #print-area .sa-prot { break-inside:auto; page-break-inside:auto; }
+    #print-area .sa-prot > .card-head { break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-pplot { break-inside:avoid; page-break-inside:avoid; border-radius:10px; padding:0 2px 4px; }
+    #print-area .sa-pplot.dk { background:#f8f2f9; }
+    #print-area .sa-ptab { width:100%; border-collapse:collapse; }
+    #print-area .sa-ptab td { padding:0; }
+    #print-area .sa-ptab thead { display:table-header-group; }
+    #print-area .sa-ptab tr { break-inside:avoid; page-break-inside:avoid; }
+    #print-area .sa-phead { text-align:center; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:20px; line-height:1.25; color:#000; margin-bottom:12px; }
+    #print-area .sa-phead .u { text-decoration:underline; font-size:18px; }
+    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-plegend { display:flex; justify-content:flex-end; margin-bottom:4px; }
+    #print-area .sa-keep { break-inside:avoid; page-break-inside:avoid; }
+    #print-area .sa-pcard .lp-cyc-chart { max-width:100%; }
+    #print-area .sa-psign { display:flex; gap:40px; margin-top:28px; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:11px; color:#000; break-inside:avoid; page-break-inside:avoid; }
+    #print-area .sa-psign .h { margin-bottom:46px; }
+    #print-area .sa-psign .row { display:flex; gap:16px; }
+    #print-area .sa-sig { width:90px; }
+    #print-area .sa-sig .ln { border-top:1px solid #000; margin-bottom:4px; }
+    #print-area .sa-pcard svg { max-width:100%; height:auto; }
     #print-area .sa-pcard .lp-cyc-charts { grid-template-columns:1fr 1fr !important; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
@@ -1292,20 +1312,64 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
   }));
   addEventListener('beforeprint', () => { if (_built) return; if (!$('dash-audit').classList.contains('hidden')) saBuildPrint(); else if (LOADED) buildPrint(_lastMode); });
   /* SITE AUDIT PRINT (the office: "旁边做一个print button"): the page as it is on
-     screen, the Pusingan grid, the cycle charts and Seedling Height, on landscape
-     A4. It is a copy of what is drawn, so the paper cannot disagree with it. */
+     screen, the Pusingan grid, the cycle charts and Seedling Height, on PORTRAIT
+     A4 (the office: "我要直的 不要横的"). It is drawn by the same code as the
+     screen, so the paper cannot disagree with it. The Pusingan grid is ONE GRID
+     PER PLOT on paper, each kept whole (break-inside:avoid), because a single
+     grid breaks between a plot Target and Actual rows ("印一半一半的要解决").
+     Only the first plot carries the month row; the rest line up under it. */
   function saBuildPrint() {
     const area = $('print-area');
-    const cards = [...document.querySelectorAll('#sa-body > .card')];
-    const d = new Date(), MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    area.innerHTML = `<div class="sa-pp"><div class="p-head"><div><div class="p-co">MJM NURSERY</div><div class="p-title">Site Audit</div></div>`
-      + `<div class="p-meta">Printed <b>${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</b></div></div>`
-      + cards.map(c => `<div class="sa-pcard">${c.innerHTML}</div>`).join('') + '</div>';
+    /* The office own heading: "MEGA JUTAMAS SDN BHD / MJM NURSERY / Audit Tapak
+       Semaian (November 2026)", the month being the one picked. */
+    const MONF = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const pm = MONF[+$('sa-hmonth').value - 1] + ' ' + $('sa-year').value;
+    /* NINE SECTIONS, all three nurseries whichever is picked, in the office own
+       order and words: the three status grids, the three yearly sales cycles, the
+       three seedling heights, then the signatures. Each nursery is drawn by the
+       screen own saRender and its pieces taken, then the nursery picked is put
+       back, so the paper is the screen and nothing is worked out twice. */
+    const NURS = [['BNN', 'BNN'], ['UNN1', 'UNN1'], ['UNN2', 'UNN2']], keep = $('sa-nursery').value;
+    const got = {};
+    NURS.forEach(([v]) => {
+      $('sa-nursery').value = v; saRender();
+      const g = SA.printGrid, cyc = document.createElement('div');
+      cyc.innerHTML = $('sa-cyc-charts').innerHTML;
+      const sc = cyc.querySelector('.lp-cyc-chart.s');
+      if (sc) { const t = sc.querySelector('.lp-cyc-ct'); if (t) t.remove(); }
+      got[v] = { g: g && g.lr && g.lr.length ? { lr: g.lr, opt: g.opt } : null, legend: $('sa-rot-legend').innerHTML,
+        cyc: sc ? sc.outerHTML : '<div class="empty">No plots for this nursery.</div>', h: $('sa-hchart').innerHTML };
+    });
+    $('sa-nursery').value = keep; saRender();
+    const sec = (t, body, cls) => `<div class="sa-pcard${cls ? ' ' + cls : ''}"><div class="sa-ptitle">${t}</div>${body}</div>`;
+    const grid = x => !x.g ? '<div class="empty">No plots for this nursery.</div>'
+      : `<div class="sa-plegend">${x.legend}</div>`
+      /* A table, so the month row is its THEAD and is printed again at the top of
+         every page; each plot is a row of its own and never split. */
+      + `<table class="sa-ptab"><thead><tr><td><div class="sa-pplot mhonly"><div class="lp-rot-grid">${lpRotationGridHtml([x.g.lr[0]], x.g.opt)}</div></div></td></tr></thead><tbody>`
+      + x.g.lr.map((r, ri) => `<tr><td><div class="sa-pplot nomh${ri % 2 ? ' dk' : ''}"><div class="lp-rot-grid">${lpRotationGridHtml([r], x.g.opt)}</div></div></td></tr>`).join('')
+      + '</tbody></table>';
+    // The office own signature block, at the end.
+    const sig = n => `<div class="sa-sig"><div class="ln"></div><div>${n}</div></div>`;
+    const sign = `<div class="sa-psign"><div class="grp"><div class="h">Disediakan oleh</div><div class="row">${sig('Esther Wong')}${sig('Joyce Yii')}</div></div>`
+      + `<div class="grp"><div class="h">Disahkan Oleh</div><div class="row">${sig('Coco Lau')}${sig('Goh Poh Jee')}${sig('Ryan Lau')}${sig('Pui Yuh Tzer')}</div></div></div>`;
+    area.innerHTML = `<div class="sa-pp"><div class="sa-phead"><div>MEGA JUTAMAS SDN BHD</div><div>MJM NURSERY</div><div class="u">Audit Tapak Semaian (${pm})</div></div>`
+      + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
+      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep')).join('')
+      + NURS.map(([v, l]) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep')).join('')
+      + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    // Only the first plot carries the month row; the header cells sit on grid row 1.
+    area.querySelectorAll('.sa-pplot.nomh .lp-rot-grid > *').forEach(e => { if (/^1\s*\//.test(e.style.gridArea || e.style.gridRow || '')) e.remove(); });
+    area.querySelectorAll('.sa-pplot.mhonly .lp-rot-grid > *').forEach(e => { if (!/^1\s*\//.test(e.style.gridArea || e.style.gridRow || '')) e.remove(); });
+    // A chart drawn at a fixed size has no viewBox, so shrinking it to the page
+    // would crop it: give it one off its own width and height.
+    area.querySelectorAll('svg').forEach(v => { const w = v.getAttribute('width'), h = v.getAttribute('height');
+      if (!v.getAttribute('viewBox') && +w && +h) { v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.setAttribute('width', '100%'); v.removeAttribute('height'); } });
     area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '64px 56px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
     let st = document.getElementById('sa-print-page');
     if (!st) { st = document.createElement('style'); st.id = 'sa-print-page'; document.head.appendChild(st); }
-    st.textContent = '@media print { @page { size: A4 landscape; margin: 8mm; } }';
+    st.textContent = '@media print { @page { size: A4 portrait; margin: 8mm; } }';
   }
   addEventListener('afterprint', () => { const st = document.getElementById('sa-print-page'); if (st) st.textContent = ''; });
   $('sa-print').addEventListener('click', () => { saBuildPrint(); _built = true; window.print(); _built = false; });
@@ -1433,7 +1497,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const grid = $('sa-rot-all');
       SA.nM = lr.length ? 12 : 0;
       saRotSize();
-      grid.innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
+      SA.printGrid = window.saPrintGrid = { lr, opt: { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value } };
+      grid.innerHTML = lr.length ? lpRotationGridHtml(lr, SA.printGrid.opt)
         : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
       /* Cycles per plot, Life of Plot own charts (the office: "把cycles per plot
          copy一份放进去 site audit"). */

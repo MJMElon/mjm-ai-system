@@ -222,8 +222,14 @@ const server = http.createServer((req, res) => {
   ok(G && G.charts === 2, 'Cycles per plot is on the Site Audit, the two Life of Plot charts', G && G.charts);
   ok(G && G.printBtn, 'a Print button stands beside the Site Audit heading', G && G.printBtn);
   {
-    const P = await page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); const a = document.getElementById('print-area'); const r = [...a.querySelectorAll('.sa-pcard .card-title')].map(t => t.textContent.split(' —')[0]); a.innerHTML = ''; return r; });
-    ok(P.join('|') === 'Pusingan Jualan & Transplant|Cycles per plot|Seedling Height', 'Print is the Pusingan grid, Cycles per plot and Seedling Height (the office: "一按print 就是要print …")', P);
+    const P = await page.evaluate(() => { const nur = document.getElementById('sa-nursery').value; window.dispatchEvent(new Event('beforeprint')); const a = document.getElementById('print-area');
+      const r = { t: [...a.querySelectorAll('.sa-ptitle')].map(t => t.textContent), head: (a.querySelector('.sa-phead') || {}).textContent || '', sign: (a.querySelector('.sa-psign') || {}).textContent || '', back: document.getElementById('sa-nursery').value === nur };
+      a.innerHTML = ''; return r; });
+    const want = ['BNN', 'UNN1', 'UNN2'].map(n => 'STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (' + n + ')').concat(['BNN', 'UNN1', 'UNN2'].map(n => 'PUSINGAN JUALAN DI ' + n + ' (TAHUNAN)'), ['BNN', 'UNN1', 'UNN2'].map(n => 'KETINGGIAN BIBIT (' + n + ')'));
+    ok(P.t.join('|') === want.join('|'), 'Print is the nine sections, all three nurseries, in the office order and words', P.t);
+    ok(/MEGA JUTAMAS SDN BHD/.test(P.head) && /MJM NURSERY/.test(P.head) && /Audit Tapak Semaian \(/.test(P.head), 'the office heading heads the printout', P.head);
+    ok(['Disediakan oleh', 'Disahkan Oleh', 'Esther Wong', 'Joyce Yii', 'Coco Lau', 'Goh Poh Jee', 'Ryan Lau', 'Pui Yuh Tzer'].every(x => P.sign.includes(x)), 'the signatures close it', P.sign);
+    ok(P.back, 'the nursery picked on screen is put back after printing');
   }
   ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', 'twelve month columns, in English', G && G.months);
   ok(G && G.plots[0] === 'B1' && G.plots.length === 2, 'B1 named by its plot only; two BNN plots', G && G.plots);
@@ -263,7 +269,7 @@ const server = http.createServer((req, res) => {
   ok(await page.textContent('#card-audit-tr') === '5,504', 'the card counts 2026 transplants across the nurseries (599 + 1,754 + 3,151)', await page.textContent('#card-audit-tr'));
   ok(errors.length === 0, 'no page errors', errors);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
-  if (process.env.PDF) { await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.pdf({ path: process.env.PDF, preferCSSPageSize: true, printBackground: true }); }
+  if (process.env.PDF) { if (process.env.MANY) await page.evaluate(() => { const g = window.saPrintGrid; g.lr = Array.from({ length: 12 }, () => g.lr).flat(); }); await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.pdf({ path: process.env.PDF, preferCSSPageSize: true, printBackground: true }); }
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
