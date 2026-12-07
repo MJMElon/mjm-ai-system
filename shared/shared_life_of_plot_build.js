@@ -658,7 +658,7 @@
            (the office: "背景就原本紫色 下一行 更浅一点的紫色"). The bands go at the
            end, so the cells keep their order for anybody reading them in turn. */
         const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
-        let bands = '';
+        let bands = '', gboxes = '';  // grace boxes go at the end, like the bands, so the cells keep their order
         let h = `<div class="lp-rot-stk a" style="grid-area:1/1/span 1/span 2"></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
             const m = MON[+ym.slice(5, 7) - 1];
             return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
@@ -712,7 +712,7 @@
                    their sales figure, at the top; the box sits behind them. */
                 if (gr && (gr.s === x.ym || mi === 0)) {
                     let n = 0; while (mi + n < r.months.length && r.months[mi + n].ym <= gr.e) n++;
-                    tg += `<div class="lp-rot-gbox lp-rot-top${tS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ''}</div>`;
+                    gboxes += `<div class="lp-rot-gbox lp-rot-top${tS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ''}</div>`;
                 }
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
@@ -767,7 +767,7 @@
            button, and a CLICK opens what the hover used to say ("鼠标动到它的时候
            稍微立体一点 让人家知道可以按 然后按下去才显现"). The text moves from
            title to data-rtip; opt.hover keeps the old title for a caller that asks. */
-        return opt.hover ? h + bands : (h + bands).replace(/ title="([^"]*)"/g, ' data-rtip="$1"');
+        return opt.hover ? h + bands + gboxes : (h + bands + gboxes).replace(/ title="([^"]*)"/g, ' data-rtip="$1"');
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
@@ -784,18 +784,18 @@
    transplant). paint-order keeps the stroke behind the letters. */
 .lp-rot-cc.tgt .ln.s, .lp-rot-cc.tgt .ln.t { font-weight:900; paint-order:stroke fill; -webkit-text-stroke-width:4px; letter-spacing:.02em; }
 .lp-rot-cc.tgt .ln.s { color:#1f1a14; -webkit-text-stroke-color:#DDA04B; }
-.lp-rot-cc.tgt .ln.t { color:#fff; -webkit-text-stroke-color:#b5db36; }
+.lp-rot-cc.tgt .ln.t { color:#fff; -webkit-text-stroke-color:#94c000; }
 .lp-rot-cc.tgt .ln b { font-size:15.5px; font-weight:900; }
 .lp-rot-cc.act .ln { font-weight:800; }
-.lp-rot-cc .ln.t1 { background:#b5db36; color:#1f2a0e; }
+.lp-rot-cc .ln.t1 { background:#94c000; color:#1f2a0e; }
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
 .lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #DDA04B; }
-.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#fff; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #b5db36; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#fff; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #94c000; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
-.lp-rot-legend .sw.at { background:#b5db36; color:#1f2a0e; }
+.lp-rot-legend .sw.at { background:#94c000; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
    figure is a right-aligned box as wide as "100%", figures tabular. */
 .lp-rot-cc .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
@@ -810,13 +810,13 @@
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
 /* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
-.lp-rot-gbox { z-index:1; border:2.5px solid #b5db36; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
+.lp-rot-gbox { z-index:1; border:2.5px solid #94c000; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
 .lp-rot-gbox.under { justify-content:flex-end; }
-.lp-rot-gbox .ln { display:block; text-align:center; line-height:1.35; color:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:4px #b5db36; letter-spacing:.02em; }
+.lp-rot-gbox .ln { display:block; text-align:center; line-height:1.35; color:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:4px #94c000; letter-spacing:.02em; }
 .lp-rot-gbox .ln b { display:inline-block; font-size:15.5px; font-weight:900; }
 .lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
-.lp-rot-legend .sw.gr { border:2.5px solid #b5db36; background:#f6fbe6; }
+.lp-rot-legend .sw.gr { border:2.5px solid #94c000; background:#f6fbe6; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
