@@ -158,6 +158,29 @@ if (F.rot) {
   ok(m('2026-06') && m('2026-06').lag === -1, 'Jun 25% reads 1 month early', m('2026-06'));
   ok(m('2026-08') && m('2026-08').lag === -2, 'Aug 75% reads 2 months early', m('2026-08'));
 } else ok(false, 'lpRotation is shipped');
+// OPTION 3 (the office, Dec 2026): sales follow the actual; the NEXT transplant
+// target follows the actual when it was early or on time, and stays FIXED when it
+// was late, boxed as a grace window up to actual + 10 so it never sits on the sales.
+if (F.rot) {
+  const B = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+  const c1 = [B('101', '2025-02-05', { '2025-02': 5000 })];
+  const c2 = [B('201', '2026-01-05', { '2026-01': 5000 })];
+  const c3 = [B('301', '2026-11-05', { '2026-11': 5000 })];
+  const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: c1.concat(c2, c3), cycles: [{ batches: c1 }, { batches: c2 }, { batches: c3 }] }] }] };
+  const y26 = F.rot(model, 'BNN', 2026, [], { B1: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
+  const y27 = F.rot(model, 'BNN', 2027, [], { B1: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
+  const mo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
+  ok((mo(y26, '2026-01').trLag || {}).lag === 1, 'Jan 2026 against a Dec 2025 target reads 1 month late', mo(y26, '2026-01').trLag);
+  ok(mo(y26, '2026-10').trPlan === 5000 && !(mo(y26, '2026-11').trPlan > 0), 'late: the next target stays FIXED on Oct (Dec 2025 + 10), not Nov', [mo(y26, '2026-10').trPlan, mo(y26, '2026-11').trPlan]);
+  ok(mo(y26, '2026-10').colPlan > 0, 'the sales target follows the actual (Jan + 9 = Oct), so it shares Oct with the fixed target');
+  ok(mo(y26, '2026-10').trGrace && mo(y26, '2026-11').trGrace && mo(y26, '2026-11').trGrace.e === '2026-11' && !mo(y26, '2026-12').trGrace, 'Oct to Nov is the grace window, boxed', [mo(y26, '2026-10').trGrace, mo(y26, '2026-11').trGrace]);
+  ok((mo(y26, '2026-11').trLag || {}).lag === 0, 'transplanted in Nov, inside the window, reads on time', mo(y26, '2026-11').trLag);
+  ok(mo(y27, '2027-08').trPlan === 5000 && (mo(y27, '2027-09').trGrace || {}).s === '2027-08', 'late again: fixed on Aug 2027 (Oct + 10) with grace to Sep', [mo(y27, '2027-08').trPlan, mo(y27, '2027-09').trGrace]);
+  const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];
+  const em = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(e2), cycles: [{ batches: c1 }, { batches: e2 }] }] }] };
+  const ey = F.rot(em, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
+  ok(mo(ey, '2026-09').trPlan === 5000 && !mo(ey, '2026-09').trGrace && !(mo(ey, '2026-10').trPlan > 0), 'early: the next target FOLLOWS the actual (Nov 2025 + 10 = Sep), no grace', [mo(ey, '2026-09').trPlan, mo(ey, '2026-10').trPlan]);
+} else ok(false, 'lpRotation is shipped');
 // "要用batch来看": B11's 228 + 229 (May 2025) are still the round being sold in
 // Jul and Aug 2026, fourteen months on, and their sales add up.
 if (F.rot) {
