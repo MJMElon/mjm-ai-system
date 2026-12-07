@@ -3195,6 +3195,14 @@ different letters or digits give different keys.
 two copies. `shared/CHECK_why_not_in_phone_history.sql` names any record
 whose stored nursery disagrees with its plot's, on every plot.
 
+## A row with NO DATE is not done, and not done is 0
+
+The office, over a U7-R row with no date and nobody ticked reading 179:
+*"没有日期的就是当作没做 没做=0"*. `linkedQty` stands a dateless row at TODAY
+(the plot's standing count), so `recQty` now answers 0 for a row whose
+`tarikh` does not parse, before the keyed and frozen figures. The screen
+reads 0 and the Worker Record PDF a dash, and nothing is paid on it.
+
 ## Checked stops a figure being a formula
 
 A linked quantity on the Work Maintenance list is a live sum of the batch
@@ -13394,13 +13402,18 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 - `wrDownloadGo` reads the data a nursery not on screen needs (transplanting,
   DOs, culling) BEFORE the file is made.
 
-**Print beside the page heading** (*"Batu Niah Nursery — Nov 2026"*, on Work
-Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
-Weeding and Interrow of the nursery and month on screen in ONE file, a
-section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
-sheet. It opens the PRINTER WINDOW (`print: true`: `autoPrint` and a hidden
-iframe, the Seed Audit route), where the office picks Save as PDF or a
-printer; it downloads only if that fails.
+**There is no Print beside the page heading** (*"Batu Niah Nursery — Nov
+2026"*): it printed the four maintenance jobs and the office took it off
+(*删掉旁边的print button*). The download icon on Worker Activity is the way
+to the paper; `printMaintAll` and its CSS went with the button.
+
+**On P & D, Weeding, Manuring and Interrow the download window is By Work
+and By Nursery, nested** -- *"tick PxD, 旁边要出现选项 BNN UNN1 UNN2; tick BNN,
+旁边要出现4个工作 可以untick"*. Ticking a job opens BNN / UNN1 / UNN2 beside it,
+ticking a nursery opens the four jobs beside it, all ticked and untickable;
+nothing starts ticked. What is drawn is every (job, nursery) pair ticked in
+EITHER list, once (`wrDownloadPairs`), ONE file, a section per nursery per job
+(`downloadPayrollPDF({ pairs })`). The other jobs keep the By Nursery list.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.
