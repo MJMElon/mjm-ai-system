@@ -14438,9 +14438,44 @@ an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
 black on an orange (#DDA04B) outline for sales, white on a #b5db36 outline for
 transplant. **Every transplant green in the grid is #b5db36** (the office's own
 colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
-cell is one size and two slots** (a Target cell is the same size, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
+cell is one size and two slots** (a Target cell is FLATTER, 54px, tall enough for both figures, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
 the top half, transplant always in the bottom, each with its early/late tag,
-whether or not anything is in it. **The Transplant record by year fits the
+whether or not anything is in it, each bar at the TOP of its half so bars line up across a row with a tag hanging under. **The Transplant record by year fits the
 screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
 the window; only under 720px does it scroll sideways); the plot column wraps.
 Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.
+
+**THE TRANSPLANT TARGET IS OPTION 3** (the office, Dec 2026, after seeing the
+boss). Sales always follow the ACTUAL (actual + colMonths). The NEXT transplant
+target follows the actual when the plot was transplanted EARLY or on time
+(actual + trMonths), and stays FIXED when it was LATE (the target + trMonths):
+then the late batch own sales land on that fixed month, so the target is a
+WINDOW from the fixed month to actual + trMonths, the grace period, boxed in
+the transplant green #b5db36 (`.lp-rot-cc.tgt.grace`, `trGrace` on the month, a legend swatch).
+Early is before the window opens, late after it closes, inside it on time
+(`trLag` carries `dueS` / `dueE`). The n-th transplant of a cycle is set against
+the n-th of the cycle before (`tDisp` / `tEnd` in `lpRotation`); the first cycle
+known starts the chain on its own actual. Only the transplant TARGET month and
+the early/late tag moved; the seedling figures, the % and the sales are as they
+were. The Site Audit draws through the same builder. Nothing to run in the
+database. The last block of `tests/the_transplant_target_reads_as_the_office.cjs`
+holds it (4 of its checks fail on the previous code).
+## Loading Seedlings Incentive: three nurseries, and its people are dragged
+
+Under the Loading Seedlings sheet on Worker Activity (`#li-section`,
+`renderLoadingIncentive`, drawn on that sheet only). The office: *"Qty always
+link the sum of 3 nursery in that month ... drag the relevant person in
+charge"*.
+
+- **The qty is never keyed**: `loadingSeedlingsRows` for BNN, UNN1 and UNN2
+  added (`loadingIncentiveQty`), so it is the three sheets' Total Capacity and
+  cannot disagree with them. A DO sits on ONE gang's sheet (doLoaderQty), so
+  no DO counts twice. The Pre Nursery is not in it. The other two nurseries'
+  DOs are read when the section draws.
+- **The people are Team Board groups**, dragged onto the **Loading Seedlings
+  Incentive** row of Settings → Worker List for Each Job (`jcLiDrop`,
+  `jcLiRemove`), saved by the same Save as ONE `nops_maint_config` row,
+  `loading_incentive_groups`. Who is in a group is read off the register on
+  every draw. Each person in charge is listed against the month total.
+- **Nothing is priced or claimed yet**; the payroll does not read it.
+  Nothing to run in the database. `tests/loading_seedlings_incentive.cjs`.

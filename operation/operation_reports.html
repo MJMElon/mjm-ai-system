@@ -4443,6 +4443,13 @@ const MOVE_COLS = {
     { key: 'damaged',  label: 'Seed Damage',      sign:  0, cls: 'text-[#a83020]' },
     { key: 'cull1',    label: '1st Culled',       sign: -1, cls: 'text-[#a83020]' },
     { key: 'transOut', label: 'Transplanted Out', sign: -1, cls: 'text-[#a83020]' },
+    // AN APPROVED CALIBRATION KEYED AGAINST A TRAY moves that tray, signed as
+    // approved. A pre-nursery sale is keyed this way (230, P3, minus 1,000,
+    // "Sold out 1,000 Pre nursery seedlings"), so the tray empties and the
+    // sale has no column of its own: the hover names the DO from the remark.
+    // A calibration keyed against a FIELD plot that only names a tray is the
+    // main section's, and does not move the tray (224 B13 DOUBLE-TONE).
+    { key: 'adjust',   label: 'Approved Calibration', sign: +1, cls: 'text-[#7a4a10]' },
   ],
   main: [
     { key: 'trIn',    label: 'Transfer In',           sign: +1, cls: 'text-[#3a7ab4]' },
@@ -4797,14 +4804,16 @@ async function runMovementReportCombined(withCull2) {
       // this the one place in the system where an unapproved adjustment
       // silently did.
       const approved = (l.remark || '').match(/\[APPROVED by [^\]]+ on [^\]]+\]/);
-      if (!approved || !passMain(l.plot_name)) return;
+      if (!approved) return;
+      const onTray = isTray(l.plot_name);
+      if (!onTray && !passMain(l.plot_name)) return;
       // Its own signed value — a Found is positive, a Stolen or
       // over-allocation is negative — not Math.abs(quantity_change) like
       // every other branch here, so the direction survives into the
       // column and the balance exactly as it was approved.
       const signedQty = Number(l.quantity_change) || 0;
       if (!signedQty) return;
-      push('main', d, l.plot_name, b, 'adjust', signedQty);
+      push(onTray ? 'pre' : 'main', d, l.plot_name, b, 'adjust', signedQty);
       // Same reason-extraction as _parseCalibration(): strip the
       // "Report: X. Plot: Y. Side: Z." prefix pieces and the [APPROVED…]
       // marker, leaving just the reason someone actually wrote.
@@ -4987,6 +4996,9 @@ async function runMovementReportCombined(withCull2) {
     const k = _mvBatchKey(l.batch_name);
     (batchCals[k] = batchCals[k] || []).push({
       date: _logDate(l), qty: q,
+      // Keyed against a tray: it is a figure in that tray's own Approved
+      // Calibration column, so it does not also dot the B/F and Balance.
+      counted: isTray(l.plot_name),
       tray: tray ? tray[1].trim().toUpperCase() : '',
       plot: String(l.plot_name || '').trim().toUpperCase(),
       label: [l.plot_name ? 'Plot ' + l.plot_name : '', tray ? 'Tray ' + tray[1].trim() : '', reason].filter(Boolean).join(' · ')
@@ -5131,7 +5143,7 @@ function buildMovementSection(scope, ev, ctx) {
   // markup. Sold reads r.sales (Date/DO Number/Customer/Qty); the other
   // wired columns read r.details[col] (Date/label/Qty) — see the
   // pushDetail() calls above and DETAIL_TITLES below.
-  const DETAIL_TITLES = { trIn: 'Transfer In', transIn: 'Transplanted from PN', cull2: '2nd Culled', cull3: '3rd Culled', trOut: 'Transfer Out', adjust: 'Stock Adjustment' };
+  const DETAIL_TITLES = { trIn: 'Transfer In', transIn: 'Transplanted from PN', cull2: '2nd Culled', cull3: '3rd Culled', trOut: 'Transfer Out', adjust: scope === 'pre' ? 'Approved Calibration' : 'Stock Adjustment' };
   const fmtDetailCell = (r, c) => {
     const n = r[c.key];
     const rowsForTip = c.key === 'sold' ? r.sales : (r.details && r.details[c.key]);
@@ -5154,7 +5166,7 @@ function buildMovementSection(scope, ev, ctx) {
        included -- the office asked for the month they picked and nothing
        else. A calibration with no date cannot be placed and is left out. */
     const inPeriod = (c) => !!c.date && !(ctx.fromStr && c.date < ctx.fromStr) && !(ctx.toStr && c.date > ctx.toStr);
-    const all = ((ctx.batchCals || {})[_mvBatchKey(r.batch)] || []).filter(inPeriod);
+    const all = ((ctx.batchCals || {})[_mvBatchKey(r.batch)] || []).filter(c => inPeriod(c) && !c.counted);
     if (!all.length) return null;
     const kk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const place = kk(r.place);

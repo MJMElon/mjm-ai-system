@@ -2428,3 +2428,11 @@ th.wk-th.sp-title{text-align:left !important;}
 .wr-dl-subs{display:inline-flex;flex-wrap:wrap;gap:4px 12px;padding:3px 10px;border-left:2px solid var(--border, #d9e2dc);}
 .wr-dl-subs[hidden]{display:none;}
 .wr-dl-sub{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;}
+
+/* Loading Seedlings Incentive, under the Loading Seedlings sheet. */
+.li-block{margin-top:16px;display:grid;gap:10px;}
+.li-tbl td,.li-tbl th{text-align:center;}
+.li-sum td{font-variant-numeric:tabular-nums;font-size:14px;}
+.li-ptbl td.li-qty{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
+.li-ptbl td.li-grp{color:var(--text-faint);}
+.li-ptbl td.li-none{text-align:center;color:var(--text-faint);padding:1.2rem;}
