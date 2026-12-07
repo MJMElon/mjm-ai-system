@@ -409,6 +409,7 @@
             <option value="summary">Summary Report</option>
             <option value="transplanting">Transplanting Report</option>
             <option value="seed_in">Seed In Report</option>
+            <option value="seed_planted">Seed Planted Report</option>
             <option value="culling">Culling Report</option>
             <option value="dtone">Double-Tone Report</option>
             <option value="calibration">Calibration Report</option>
@@ -2194,6 +2195,105 @@ async function runSeedInReport() {
   _losWireSticky();
 }
 
+/* THE SEED PLANTED REPORT — what went into the pre-nursery trays, by the
+   PLANTED DATE keyed on Batch Records → Planting & Damage (t2-date, saved as
+   the transaction_date of every Planted and Damaged_Seeds row).
+
+   The Seed In Report lists a batch by the day its seeds ARRIVED; this one
+   lists it by the day they were SOWN, so a batch received in June and
+   planted in July is on July here. One row per batch per planted day, the
+   trays it went into named on the row, and that day's seed damage beside
+   it. Read as keyed, like Seed In: no verifiedOnly. Every planting is in
+   the Pre Nursery, so a Locations pick without PN has nothing to show. */
+async function runSeedPlantedReport() {
+  const out = document.getElementById('report-output');
+  const loading = document.getElementById('loading');
+  out.classList.add('hidden');
+  loading.classList.remove('hidden');
+
+  const from  = document.getElementById('f-from').value;
+  const to    = document.getElementById('f-to').value;
+  const breed = document.getElementById('f-breed').value;
+  const selectedLocs = new Set(nurseryFilter());
+
+  const allRows = await _losBuildAllRows(null);
+  if (!allRows) return; // error already shown by _losBuildAllRows()
+
+  const inRange = (d) => !!d && !(from && d < from) && !(to && d > to);
+  const groups = {};
+  const groupFor = (r, d) => {
+    const k = r.batch + '|' + d;
+    return groups[k] || (groups[k] = { date: d, batch: r.batch, breed: r.breed, supplier: r.supplier || '—',
+                                       trays: {}, planted: 0, damaged: 0 });
+  };
+  if (!selectedLocs.size || selectedLocs.has('PN')) {
+    allRows.forEach(r => {
+      if (breed && r.breed !== breed) return;
+      (r.rec.planted || []).forEach(x => {
+        const d = x.date ? String(x.date).slice(0, 10) : '';
+        if (!inRange(d)) return;
+        const g = groupFor(r, d);
+        g.planted += x.qty || 0;
+        const t = x.place || '—';
+        g.trays[t] = (g.trays[t] || 0) + (x.qty || 0);
+      });
+      (r.rec.damaged || []).forEach(x => {
+        const d = x.date ? String(x.date).slice(0, 10) : '';
+        if (!inRange(d)) return;
+        groupFor(r, d).damaged += x.qty || 0;
+      });
+    });
+  }
+  const rows = Object.values(groups).sort((a, b) => String(b.date).localeCompare(String(a.date))
+    || String(b.batch).localeCompare(String(a.batch), undefined, { numeric: true }));
+  window._seedPlantedRows = rows;
+
+  const totPlanted = rows.reduce((s, x) => s + x.planted, 0);
+  const totDamaged = rows.reduce((s, x) => s + x.damaged, 0);
+  const batches = new Set(rows.map(x => x.batch)).size;
+  const rangeLabel = from && to ? `${fmtDate(from)} – ${fmtDate(to)}` : (to ? `as at ${fmtDate(to)}` : 'all dates');
+  const trayCell = (g) => Object.keys(g.trays).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(t => `${_losEsc(t)} <span class="text-[9px] font-bold text-[#8a7a68]">${fmtNum(g.trays[t])}</span>`).join(', ') || '—';
+  const body = rows.map(g => `
+    <tr>
+      <td>${fmtDate(g.date)}</td>
+      <td class="font-black text-[#3d2610]">${_losEsc(g.batch)}</td>
+      <td>${_losEsc(g.breed)}</td>
+      <td>${_losEsc(g.supplier)}</td>
+      <td class="text-left text-[11px]">${trayCell(g)}</td>
+      <td class="font-black text-[#15803d]">${fmtNum(g.planted)}</td>
+      <td class="text-[#b91c1c]">${fmtNum(g.damaged)}</td>
+    </tr>`).join('');
+
+  loading.classList.add('hidden');
+  out.classList.remove('hidden');
+  out.innerHTML = `
+    <div class="glass-panel p-6 rounded-[2rem]">
+      <div class="flex items-center justify-between mb-4 border-b border-[#e8dcc8] pb-4 gap-4 flex-wrap">
+        <h3 class="text-lg font-black uppercase tracking-widest text-[#3d2610]">Seed Planted Report</h3>
+        <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest">${rangeLabel} · ${fmtNum(rows.length)} record${rows.length === 1 ? '' : 's'} · ${fmtNum(batches)} batch${batches === 1 ? '' : 'es'}</div>
+      </div>
+      <div class="los-wrap">
+        <table class="report-table los-table" id="seed-planted-table">
+          <thead><tr>
+            <th title="The Planted Date keyed on Batch Records → Planting &amp; Damage">Planted Date</th>
+            <th>Batch</th><th>Breed</th><th>Supplier</th><th>Tray</th>
+            <th>Planted Qty</th><th>Seed Damage</th>
+          </tr></thead>
+          <tbody>
+            ${rows.length ? body : `<tr><td colspan="7" class="py-10 text-[#8a7a68]">No seed was planted in this period under the selected filters.</td></tr>`}
+          </tbody>
+          ${rows.length ? `<tfoot><tr class="font-black bg-[#f8f4ec]">
+            <td colspan="5" class="uppercase tracking-widest text-[10px] text-[#8a7a68]">Total</td>
+            <td class="text-[#15803d]">${fmtNum(totPlanted)}</td>
+            <td class="text-[#b91c1c]">${fmtNum(totDamaged)}</td>
+          </tr></tfoot>` : ''}
+        </table>
+      </div>
+    </div>`;
+  _losWireSticky();
+}
+
 /* THE DOUBLE-TONE REPORT — two sections, one per nursery, by date.
 
    MAIN NURSERY: the Transplanting records OUT OF the DOUBLE-TONE tray —
@@ -3470,6 +3570,7 @@ const NURSERY_SUB_REPORTS = [
   { value: 'summary',       label: 'Summary Report',       hint: 'Summary Report — the Movement Report as submitted to MPOB: 2nd culling is not a separate deduction here. Pick PN, BNN, UNN 1 and/or UNN 2 under Locations to see that location\'s data' },
   { value: 'transplanting', label: 'Transplanting Report', hint: 'Transplanting Report — date, maturity date, location' },
   { value: 'seed_in',       label: 'Seed In Report',       hint: 'Seed In Report — what came in, per batch: supplier, quantity, damage, planted, variance' },
+  { value: 'seed_planted',  label: 'Seed Planted Report',  hint: 'Seed Planted Report — by Planted Date (Batch Records → Planting & Damage): batch, breed, supplier, tray, planted and seed damage' },
   { value: 'culling',       label: 'Culling Report',       hint: 'Culling Report — pick 1st, 2nd or 3rd Culling under Culling Stage below' },
   { value: 'dtone',         label: 'Double-Tone Report',   hint: 'Double-Tone Report — by date, in two sections: Pre Nursery is the Double Tone Quantity in Nursery records keyed on the Transplanting tab, Main Nursery is every Transplanting record out of the DOUBLE-TONE tray. Each has its own total' },
   { value: 'calibration',   label: 'Calibration Report',   hint: 'Calibration Report — every approved Stock Calibration in the month, by its own date, in two sections: + (found more) and − (fewer), each with its own total and the net under both' },
@@ -3584,6 +3685,7 @@ async function runReport() {
     if (sub === 'summary')       return runMovementReportCombined(false);
     if (sub === 'transplanting') return runTransplantingReport();
     if (sub === 'seed_in')       return runSeedInReport();
+    if (sub === 'seed_planted')  return runSeedPlantedReport();
     if (sub === 'culling')       return runCullingReport();
     if (sub === 'dtone')         return runDoubleToneReport();
     if (sub === 'calibration')   return runCalibrationReport();
@@ -3616,7 +3718,9 @@ function syncFilterVisibility() {
   const isLife     = (which === 'life_of_seedlings');
   // Life of Plot filters the simple way: As At (one day) + Locations chips.
   const isLifePlot = (which === 'life_of_plot');
-  const isSeedIn   = sub === 'seed_in';
+  // Seed Planted Report filters the way Seed In does: As At (its month),
+  // Locations and breed.
+  const isSeedIn   = sub === 'seed_in' || sub === 'seed_planted';
   const isCulling  = sub === 'culling';
   const isSales    = (which === 'sales_listing');
   // Sales Listing carries two views that want different filters: the Table
@@ -5045,7 +5149,12 @@ function buildMovementSection(scope, ev, ctx) {
      difference being called explained. */
   const calsFor = (r) => {
     if (scope !== 'pre') return null;
-    const all = (ctx.batchCals || {})[_mvBatchKey(r.batch)] || [];
+    /* ONLY THE CALIBRATIONS DATED IN THE PERIOD ON SCREEN. A November
+       report listed every calibration the batch had ever had, 2025 ones
+       included -- the office asked for the month they picked and nothing
+       else. A calibration with no date cannot be placed and is left out. */
+    const inPeriod = (c) => !!c.date && !(ctx.fromStr && c.date < ctx.fromStr) && !(ctx.toStr && c.date > ctx.toStr);
+    const all = ((ctx.batchCals || {})[_mvBatchKey(r.batch)] || []).filter(inPeriod);
     if (!all.length) return null;
     const kk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const place = kk(r.place);

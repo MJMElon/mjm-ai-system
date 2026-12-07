@@ -163,9 +163,9 @@ const sr = await page.evaluate(() => ({
 }));
 is(sr.err, '', 'selectReport(movement_report) runs');
 is(sr.subShown, true, 'the Report sub-selector is back on this tab');
-is(sr.options, ['summary=Summary Report', 'transplanting=Transplanting Report', 'seed_in=Seed In Report',
+is(sr.options, ['summary=Summary Report', 'transplanting=Transplanting Report', 'seed_in=Seed In Report', 'seed_planted=Seed Planted Report',
                 'culling=Culling Report', 'dtone=Double-Tone Report', 'calibration=Calibration Report'],
-  'six sub-reports, Summary wearing the name the office gave it, Double-Tone and Calibration new');
+  'seven sub-reports (Seed Planted added), Summary wearing the name the office gave it, Double-Tone and Calibration new');
 is(sr.opensOn, 'summary', 'it opens on Summary');
 is(sr.hasNote, false, 'the as-submitted Summary carries NO 2nd-culling deduction note');
 

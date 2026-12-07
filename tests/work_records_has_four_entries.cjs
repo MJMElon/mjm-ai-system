@@ -249,6 +249,95 @@ async function boot(browser) {
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman_report.png') });
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman.png') });
 
+  /* ── 2c. after the FC verifies, the night goes to Approved ─────── */
+  console.log('\nPending and Approved, the Monthly Maintenance Record split');
+  const D = await page.evaluate(async () => {
+    const L = (d, slot, point, who) => ({ location: 'BNN', point, shift_date: d, slot, status: 'completed', worker_name: who });
+    window.__DB.mata_malam_logs = [
+      L('2026-12-01', '6pm', 'Gate', 'Siti'), L('2026-12-01', '6pm', 'Store', 'Siti'),
+      L('2026-12-01', '9pm', 'Gate', 'Siti'), L('2026-12-01', '9pm', 'Store', 'Siti'),
+      L('2026-12-02', '6pm', 'Gate', 'Ali'), L('2026-12-02', '6pm', 'Store', 'Ali')
+    ];
+    window.__DB.mata_malam_night_checks = [{ location: 'BNN', shift_date: '2026-12-01',
+      verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-02T01:00:00Z' }];
+    document.getElementById('global-month').value = '2026-12';
+    const read = () => {
+      const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')]
+        .map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
+      const guards = [...document.querySelectorAll('#recview-watchman .wm-guard-table tbody tr')]
+        .map((r) => [...r.cells].map((c) => c.textContent.trim()));
+      const tabs = [...document.querySelectorAll('#recview-watchman .wm-tabs .subtab-btn')]
+        .map((b) => [b.textContent.replace(/\s+/g, ' ').trim(), b.classList.contains('active')]);
+      return { dates: rows.map((r) => r[0]), rows, guards, tabs };
+    };
+    await renderWatchman();
+    const approved = read();
+    await (window.wmSection ? window.wmSection('pending') : Promise.resolve());
+    const pending = read();
+    if (window.wmSection) await window.wmSection('approved');
+    return { approved, pending };
+  });
+  check('it opens on Approved, with a count on each tab',
+        D.approved.tabs.map((t) => t[0]).filter((x) => /Pending|Approved/.test(x)).length === 2
+        && (D.approved.tabs.find((t) => t[1]) || [])[0].startsWith('Approved'), true);
+  check('a night the FC verified is on Approved, saying who', D.approved.rows.find((r) => r[0] === '2026-12-01')
+        && /Verified · Amri · 2026-12-02/.test(D.approved.rows.find((r) => r[0] === '2026-12-01').join('|')), true);
+  check('a night he has not is not on Approved', D.approved.dates.includes('2026-12-02'), false);
+  check('it is on Pending', D.pending.dates.includes('2026-12-02'), true);
+  check('and a verified night is not on Pending', D.pending.dates.includes('2026-12-01'), false);
+  check('the guard days count only the approved nights', D.approved.guards, [['Siti', '1']]);
+  /* ── 2d. Worker Activity → Mata Malam: date, time, location, name ── */
+  console.log('\nWorker Activity: Mata Malam');
+  const A = await page.evaluate(async () => {
+    const tabBtn = document.querySelector('[onclick^="switchTab(\'payroll\'"]');
+    if (tabBtn) tabBtn.click();
+    if (!document.getElementById('pn-subtab-mata_malam')) return { entry: false };
+    switchPayrollView('mata_malam');
+    for (let i = 0; i < 40; i++) {
+      const done = document.querySelector('#payroll-table thead');
+      if (done && /Mata Malam/.test(done.textContent)) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const read = () => ({
+      head: [...document.querySelectorAll('#payroll-table thead tr:last-child th')].map((c) => c.textContent.trim()),
+      rows: [...document.querySelectorAll('#payroll-table tbody tr')].map((r) => [...r.cells].map((c) => c.classList.contains('check-td') ? (c.classList.contains('ticked') ? '✓' : '') : c.textContent.trim())),
+      foot: [...document.querySelectorAll('#payroll-table tfoot td')].map((c) => c.textContent.trim())
+    });
+    const before = read();
+    const dl = document.getElementById('wr-dl-btn');
+    const lit = document.getElementById('pn-subtab-mata_malam').classList.contains('active');
+    const label = document.getElementById('pn-subtab-mata_malam').textContent.trim();
+    const strip = (document.getElementById('vb-workrec') || {}).textContent || '';
+    window.__WRITES.length = 0;
+    mmTick('2026-12-01', 'Ali');
+    const after = read();
+    await new Promise((r) => setTimeout(r, 700));
+    const w = window.__WRITES.filter((x) => x.table === 'nops_maint_payroll').pop();
+    document.getElementById('mm-add-name').value = 'Budi';
+    mmAddGuard();
+    const added = read();
+    return { entry: true, before, after, added, lit, label, dlHidden: !dl || dl.style.display === 'none', strip,
+             write: w && [w.row.work_type, w.row.data] };
+  });
+  check('Worker Activity has a Mata Malam entry', A.entry, true);
+  check('it is lit when pressed', A.lit, true);
+  check('it is named for the work, Night Watchman, not the app', A.label, 'Night Watchman');
+  check('a column per guard who checked in this month, UNN 2 style rotation',
+        A.before && A.before.head, ['Date', 'Time', 'Location', 'Ali', 'Siti']);
+  check('a row per VERIFIED night, ticked from who checked in',
+        A.before && A.before.rows, [['2026-12-01', '18:00, 21:00', 'Gate, Store', '', '✓']]);
+  check('the foot counts the nights each guard worked', A.before && A.before.foot, ['Days worked', '0', '1']);
+  check('a tick adds a guard and keeps the one already there', A.after && A.after.rows[0].slice(3), ['✓', '✓']);
+  check('and it is saved as the whole night', A.write, ['mata_malam', { '2026-12-01': { Siti: 1, Ali: 1 } }]);
+  check('Add guard puts another column on', A.added && A.added.head.includes('Budi'), true);
+  check('no download and no verify strip on it', [A.dlHidden, A.strip.trim()], [true, '']);
+  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman_activity.png') });
+  await page.evaluate(() => { const b = document.querySelector('[onclick^="switchTab(\'record\'"]'); if (b) b.click(); if (typeof switchRecordView === 'function') switchRecordView('watchman'); });
+  if (SHOT) { await page.screenshot({ path: path.join(SHOT, 'watchman_approved.png') });
+    await page.evaluate(() => window.wmSection('pending'));
+    await page.screenshot({ path: path.join(SHOT, 'watchman_pending.png') });
+    await page.evaluate(() => window.wmSection('approved')); }
+
   /* ── 3. Watering ────────────────────────────────────────────────── */
   console.log('\nMonthly Watering Record');
   check('the entry can be pressed', await press('pn-subtab-watering'), 'pressed');

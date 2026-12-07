@@ -1188,6 +1188,49 @@ function payrollPlotPages(rows, o) {
   return page;
 }
 
+/* PLOTS SHARED OUT OVER AS FEW PAGES AS THEY NEED, as evenly as they go:
+   the fewest pages a plot-at-a-time fill takes, then the split of the runs
+   over that many pages whose fullest page is the least full. A plot is
+   never split, so a run longer than a page answers null and the caller
+   falls back to payrollPlotPages. Pure: rows in, page per row out. */
+function tpBalancedPages(rows, cap) {
+  if (!(cap >= 1) || !rows.length) return null;
+  const runs = [];
+  rows.forEach((r, i) => {
+    if (i && rows[i - 1].plot === r.plot) runs[runs.length - 1]++;
+    else runs.push(1);
+  });
+  if (runs.some(n => n > cap)) return null;
+  let k = 1, used = 0;
+  runs.forEach(n => { if (used + n > cap) { k++; used = 0; } used += n; });
+  // best[i][j]: least possible fullest page for the first i runs on j pages.
+  const R = runs.length, pre = [0];
+  runs.forEach(n => pre.push(pre[pre.length - 1] + n));
+  const INF = 1e9, best = [], cut = [];
+  for (let i = 0; i <= R; i++) { best.push(new Array(k + 1).fill(INF)); cut.push(new Array(k + 1).fill(0)); }
+  best[0][0] = 0;
+  for (let j = 1; j <= k; j++) {
+    for (let i = 1; i <= R; i++) {
+      for (let h = j - 1; h < i; h++) {
+        const load = pre[i] - pre[h];
+        if (load > cap || best[h][j - 1] >= INF) continue;
+        const v = Math.max(best[h][j - 1], load);
+        if (v < best[i][j]) { best[i][j] = v; cut[i][j] = h; }
+      }
+    }
+  }
+  if (best[R][k] >= INF) return null;
+  const runPage = new Array(R);
+  for (let j = k, i = R; j >= 1; j--) {
+    const h = cut[i][j];
+    for (let x = h; x < i; x++) runPage[x] = j - 1;
+    i = h;
+  }
+  const page = []; let ri = -1;
+  rows.forEach((r, i) => { if (!i || rows[i - 1].plot !== r.plot) ri++; page[i] = runPage[ri]; });
+  return page;
+}
+
 /* Capacity, as a figure somebody can check.
    A plot's quantity divided among the people who worked it rarely comes out
    whole — 2,200 across three is 733.33 — and rounding it to 733 on screen
@@ -1263,6 +1306,21 @@ function _renderPayrollBody() {
      pressed and takes the pointer off it; `wrAllows()` inside each handler
      is what actually refuses, because a class cannot stop the keyboard and
      cannot stop a call — which this codebase has a heading about. */
+  /* Mata Malam: who guarded, when and where. No verify strip, no ticks, no
+     download: nothing on it is paid or locked here. */
+  if (_payrollView === 'mata_malam') {
+    const vb = document.getElementById('vb-workrec');
+    if (vb) { vb.className = 'verify-bar'; vb.innerHTML = ''; }
+    tbl.classList.remove('wr-shut');
+    const line = document.getElementById('payroll-form-line');
+    if (line) line.textContent = `${t('tab.nightWatch')} (${NURSERY_NAMES[getNursery()] || getNursery()}) — ${t('pay.month')} ${getMonth()}`;
+    const hint = document.getElementById('payroll-hint');
+    if (hint) { hint.textContent = ''; hint.classList.remove('pay-hint-warn'); }
+    const off = document.getElementById('payroll-offreg');
+    if (off) off.style.display = 'none';
+    if (typeof renderWatchmanActivity === 'function') renderWatchmanActivity();
+    return;
+  }
   try {
     renderWorkRecVerify();
     const shut = workRecLocked(_payrollView);
@@ -2261,6 +2319,13 @@ function tpWorkerColumns(n, rows) {
   const reg = dropEmptyLeavers(jobWorkers(n, 'transplanting'), w => on.has(_wkKey(w)));
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
+}
+/* The PAPER's columns: the sheet's own, less anybody with no share on any
+   row of the month. */
+function tpPdfColumns(n, rows) {
+  const worked = new Set(rows.flatMap(r =>
+    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))));
+  return tpWorkerColumns(n, rows).wk.filter(w => worked.has(w));
 }
 /* The record's own figure, which is what the claim quotes: the keyed
    quantities where the job splits, the plot's source figure otherwise. */
@@ -4391,6 +4456,8 @@ const MAINT_PRINT_JOBS = ['pd', 'manuring', 'interrow', 'loading_seedlings'];
 function _syncMaintPrintBtn() {
   const b = document.getElementById('payroll-print-maint');
   if (b) b.style.display = MAINT_PRINT_JOBS.includes(_payrollView) ? '' : 'none';
+  const dl = document.getElementById('wr-dl-btn');
+  if (dl) dl.style.display = _payrollView === 'mata_malam' ? 'none' : '';
 }
 function printMaintAll() {
   return downloadPayrollPDF({ job: _payrollView, nurseries: [getNursery()], print: true });
@@ -4542,8 +4609,8 @@ function downloadPayrollPDF(opts) {
   }
 
   /* Title block at the top of a page. Returns the y to carry on from. */
-  function titleBlock(typeLabel, part) {
-    let y = MARGIN;
+  function titleBlock(typeLabel, part, top) {
+    let y = top == null ? MARGIN : top;
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
     doc.text('MEGA JUTAMAS SDN BHD', MID, y + 5, { align: 'center' });
@@ -4575,8 +4642,14 @@ function downloadPayrollPDF(opts) {
   function drawTransplantingSheet() {
     const key = _tpPayrollKey(n, m);
     const rows = transplantingRows(n, m);
-    const { wk: cols } = tpWorkerColumns(n, rows);
+    /* ON PAPER ONLY THE PEOPLE WHO WORKED: a column with nobody's share in
+       it this month is white space (*"空白太大了"*). The screen keeps the
+       job list; the paper is the month. */
+    const cols = tpPdfColumns(n, rows);
     const agreed = (r) => tpAgreed(key, r);
+    /* A landscape sheet starts nearer the top, so a nursery's month fits on
+       as few pages as it can. */
+    const TOP = ORIENT === 'landscape' ? 12 : MARGIN;
     const noGate = !!_tpNoGate[key];
     const label = t('tab.transplanting');
 
@@ -4597,7 +4670,7 @@ function downloadPayrollPDF(opts) {
       const part = tchunks.length > 1
         ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${cols.length}`
         : '';
-      let y = titleBlock(label, part);
+      let y = titleBlock(label, part, TOP);
       const wkW = chunk.length ? (CONTENT_W - FIX) / chunk.length : 0;
       // A sheet with no names on it gives the room to Work rather than to nothing.
       const workW = chunk.length ? W_WORK : W_WORK + (CONTENT_W - FIX);
@@ -4625,13 +4698,21 @@ function downloadPayrollPDF(opts) {
         y += 14;
       } else {
         // Room under the last row for the total, the held-back line and the note.
-        const pageOf = payrollPlotPages(rows.map(r => ({ plot: r.plot_name })), {
-          rowH: ROW_H, floor: PH - MARGIN - 36, firstY: y, freshY: MARGIN + 27 + 9 + HEAD_H
-        });
+        const heldN = rows.filter(r => !tpNotDone(r) && !agreed(r)).length;
+        const skipN = rows.filter(r => tpNotDone(r)).length;
+        const BOTTOM = ORIENT === 'landscape' ? 12 : MARGIN;
+        const floor = PH - BOTTOM - (ROW_H + 1) - (heldN ? ROW_H + 4 : 0) - (skipN ? ROW_H + 4 : 0) - 4;
+        const freshY = TOP + 27 + 9 + HEAD_H;
+        const plotRows = rows.map(r => ({ plot: r.plot_name }));
+        /* PAGES ARE BALANCED, never filled one after another: as few pages
+           as the month needs, a plot never split, and the plots shared out
+           so no page is left nearly empty (U6 + U17, then U19 + U21). */
+        const pageOf = tpBalancedPages(plotRows, Math.floor((floor - freshY) / ROW_H))
+          || payrollPlotPages(plotRows, { rowH: ROW_H, floor, firstY: y, freshY });
         rows.forEach((r, ri) => {
           if (ri > 0 && pageOf[ri] !== pageOf[ri - 1]) {
             newPage();
-            y = titleBlock(label, part);
+            y = titleBlock(label, part, TOP);
             drawHead();
           }
           const job = TP_JOB[r.work_type];
@@ -4709,7 +4790,7 @@ function downloadPayrollPDF(opts) {
       }
 
       doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
-      doc.text(t('pay.autoNote'), MID, PH - MARGIN + 6, { align: 'center' });
+      doc.text(t('pay.autoNote'), MID, PH - (ORIENT === 'landscape' ? 12 : MARGIN) + 6, { align: 'center' });
       doc.setTextColor(0, 0, 0);
     });
 
@@ -4727,18 +4808,22 @@ function downloadPayrollPDF(opts) {
   function drawSeedPlantingSheet() {
     const st = _spCache[m];
     const rows = st.rows, saved = st.saved;
-    const { wk: cols } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
     const FIX = W_DATE + W_BATCH + W_QTY + W_SUM;
-    const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
-    const chunks = [];
-    for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
 
     let started = false;
     SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
       const job = j.job, label = t(j.label);
+      /* EACH JOB'S OWN WORKERS, and no others. The screen draws each band with
+         spOwnColumns (the soil filling's crew is not the sowing's), and the
+         paper must do the same -- the union of both lists here put the
+         sowing's names over the soil filling and the other way round. */
+      const cols = spOwnColumns(st, job);
+      const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
+      const chunks = [];
+      for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
       chunks.forEach((chunk, ci) => {
         if (started) newPage();
         started = true;
@@ -5112,7 +5197,9 @@ function downloadPayrollPDF(opts) {
       startSection(orientFor('loading', loadingSheetWorkers(n, m).length));
       drawLoadingSheet();
     } else if (tpView) {
-      startSection(orientFor('transplanting', tpWorkerColumns(n, transplantingRows(n, m)).wk.length));
+      /* The office: "永远都是横的". A nursery with no transplanting that month
+         has no worker column and fit portrait, which read as a fault. */
+      startSection('landscape');
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
@@ -5975,7 +6062,7 @@ const I18N = {
     'btn.reset':'↺ Reset to Defaults', 'btn.clearAll':'Clear All', 'btn.selectAll':'Select All',
     'sched.ticked':'ticked', 'sched.none':'not set yet',
     'tab.pd':'P & D — Spraying', 'tab.manuring':'Manuring', 'tab.weeding':'Weeding',
-    'tab.interrow':'Interrow Spray', 'tab.loadingSeedlings':'Loading Seedlings', 'tab.transplanting':'Transplanting', 'tab.cullIncentive':'Culling Monitoring', 'tab.seedPlanting':'Seed Planting & Hyplug', 'tab.hyplugSoil':'Mengisi Tanah ke Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Work Records', 'tab.maintList':'Monthly Maintenance Record', 'tab.chart':'Monthly Maintenance Performance', 'tab.watchman':'Monthly Night Watchman Record', 'tab.watering':'Monthly Watering Record', 'rec.notSetUp':'This record is not set up yet. Nothing is recorded here.', 'tab.schedule':'Work Schedule', 'tab.payroll':'Worker Activity', 'tab.setting':'Settings',
+    'tab.interrow':'Interrow Spray', 'tab.loadingSeedlings':'Loading Seedlings', 'tab.transplanting':'Transplanting', 'tab.cullIncentive':'Culling Monitoring', 'tab.seedPlanting':'Seed Planting & Hyplug', 'tab.hyplugSoil':'Mengisi Tanah ke Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Work Records', 'tab.maintList':'Monthly Maintenance Record', 'tab.chart':'Monthly Maintenance Performance', 'tab.watchman':'Monthly Night Watchman Record', 'tab.nightWatch':'Night Watchman', 'tab.watering':'Monthly Watering Record', 'rec.notSetUp':'This record is not set up yet. Nothing is recorded here.', 'tab.schedule':'Work Schedule', 'tab.payroll':'Worker Activity', 'tab.setting':'Settings',
     'pay.form':'Worker Record', 'pay.month':'Month', 'pay.date':'Date', 'pay.plot':'Plot',
     'pay.plotCap':'Plot Capacity (seedlings)', 'pay.perWorker':'Capacity per Worker (seedlings)',
     'pay.totalCap':'Total (Capacity)', 'pay.rate':'Piece Rate (RM)', 'pay.totalRM':'Total (RM)',
@@ -6199,7 +6286,7 @@ const I18N = {
     'btn.reset':'↺ Set Semula', 'btn.clearAll':'Kosongkan', 'btn.selectAll':'Pilih Semua',
     'sched.ticked':'ditanda', 'sched.none':'belum ditetapkan',
     'tab.pd':'P & D — Racun', 'tab.manuring':'Membaja', 'tab.weeding':'Merumput',
-    'tab.interrow':'Racun Selingan', 'tab.loadingSeedlings':'Pemunggahan Anak Benih', 'tab.transplanting':'Pemindahan Bibit', 'tab.cullIncentive':'Pemantauan Culling', 'tab.seedPlanting':'Tanam Benih & Hyplug', 'tab.hyplugSoil':'Mengisi Tanah ke Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Rekod Kerja', 'tab.maintList':'Rekod Penyelenggaraan Bulanan', 'tab.chart':'Prestasi Penyelenggaraan Bulanan', 'tab.watchman':'Rekod Jaga Malam Bulanan', 'tab.watering':'Rekod Penyiraman Bulanan', 'rec.notSetUp':'Rekod ini belum disediakan. Tiada apa-apa direkodkan di sini.', 'tab.schedule':'Jadual Kerja', 'tab.payroll':'Aktiviti Pekerja', 'tab.setting':'Tetapan',
+    'tab.interrow':'Racun Selingan', 'tab.loadingSeedlings':'Pemunggahan Anak Benih', 'tab.transplanting':'Pemindahan Bibit', 'tab.cullIncentive':'Pemantauan Culling', 'tab.seedPlanting':'Tanam Benih & Hyplug', 'tab.hyplugSoil':'Mengisi Tanah ke Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Rekod Kerja', 'tab.maintList':'Rekod Penyelenggaraan Bulanan', 'tab.chart':'Prestasi Penyelenggaraan Bulanan', 'tab.watchman':'Rekod Jaga Malam Bulanan', 'tab.nightWatch':'Jaga Malam', 'tab.watering':'Rekod Penyiraman Bulanan', 'rec.notSetUp':'Rekod ini belum disediakan. Tiada apa-apa direkodkan di sini.', 'tab.schedule':'Jadual Kerja', 'tab.payroll':'Aktiviti Pekerja', 'tab.setting':'Tetapan',
     'pay.form':'Rekod Pekerja', 'pay.month':'Bulan', 'pay.date':'Tarikh', 'pay.plot':'Plot',
     'pay.plotCap':'Kapasiti plot (bibit)', 'pay.perWorker':'Kapasiti Kerja Setiap Orang (bibit)',
     'pay.totalCap':'Jumlah (Kapasiti)', 'pay.rate':'Kadar Sekeping (RM)', 'pay.totalRM':'Jumlah (RM)',
@@ -18453,7 +18540,10 @@ const _cjCache = {};     // `${n}|${m}` -> { rows: {job: {rowKey: row}}, noTable
 const _cjLoading = {};
 
 function cjOwnKeys() { return customJobs.filter(j => j.sidebar !== false).map(j => j.key); }
-function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(cjOwnKeys()); }
+/* Mata Malam is an entry of the side bar and NOT a job: it has no scope row,
+   no worker list and no pay, so it is kept out of PAYROLL_VIEW_KEYS, which
+   every one of those reads. */
+function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(['mata_malam'], cjOwnKeys()); }
 function cjUnder(host) { return customJobs.filter(j => j.sidebar === false && j.under === host); }
 
 /* The side bar carries an entry for every job that asked for its own. */

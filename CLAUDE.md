@@ -6845,6 +6845,19 @@ Worker Namelist now writes TODAY as the last day when Inactive is saved with
 the box empty, and the month readers (`workersForMonth` here,
 `_rowsOnMonth` in `npayroll_script.js`) take `updated_at` as the last day
 where none was keyed. Change one, change the other.
+**The Transplanting PDF shares plots out evenly** (*"U6 U17 一页 U19 U21 一页
+... 空白太大了"*): `tpBalancedPages` takes the fewest pages a plot-at-a-time
+fill needs and splits the plots over them so the fullest page is least full,
+never splitting a plot (a plot longer than a page falls back to
+`payrollPlotPages`). A landscape sheet starts and ends 12 mm from the edge,
+the floor reserves only the total and the held / not-done lines that exist,
+and **the paper drops a worker with no share in the month**
+(`tpPdfColumns`, also what picks portrait or landscape). The screen keeps
+the job list. `tests/transplant_pdf_pages_are_balanced.cjs`.
+**The Transplanting PDF is ALWAYS landscape** (*永远都是横的*), whatever the crew: a month with no record left no worker column and came out portrait. `tpPdfColumns` still decides the columns. **And on the SCREEN an inactive worker with nothing in the month has no
+column** (*"他们不是inactive了嘛"*), in `tpWorkerColumns`: the month rule keeps
+them on the list for the month they left in, which is right only where they
+worked it. An inactive worker who DID work the month keeps the column.
 
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
