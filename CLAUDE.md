@@ -14435,7 +14435,7 @@ Nothing to run in the database.
 
 **The Pusingan grid, standardised** (the office, Dec 2026): a Target figure is
 an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
-black on an orange (#DDA04B) outline for sales, white on a #94c000 outline for
+black on an orange (#DDA04B) outline for sales, black on a #94c000 outline (it was white; the office asked for black) for
 transplant. **Every transplant green in the grid is #94c000** (the office's own
 colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
 cell is one size and two slots** (a Target cell is FLATTER, 54px, tall enough for both figures, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
