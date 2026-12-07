@@ -1237,7 +1237,8 @@ function _cullRateRows(n) {
     const act = editing
       ? `<button class="btn btn-sm btn-primary" onclick="cullRateSave()">Save</button>
          <button class="btn btn-sm" onclick="cullRateCancel()">Cancel</button>`
-      : (can ? `<button class="btn btn-sm" onclick="cullRateEditStart('${k.kind}')">Edit</button>` : '');
+      : (can ? `<button class="btn btn-sm" onclick="cullRateEditStart('${k.kind}')">Edit</button>` : '')
+        + (!editing && may('rates', 'remove') ? ` <button class="btn btn-sm btn-danger" onclick="cullRateRemove('${k.kind}')">Remove</button>` : '');
     return `<tr data-cull="${k.kind}">
         <td style="color:var(--text-faint);width:44px;">${n + i + 1}</td>
         <td class="l" style="font-weight:700;color:var(--text-head);">${esc(k.job)}</td>
@@ -1280,6 +1281,29 @@ async function cullRateSave() {
   } catch (e) {
     console.warn('[payroll] Culling Monitoring price not saved:', e);
     alert('The price was NOT saved.\n\n' + ((e && e.message) || e));
+  }
+}
+
+/* Remove takes out THIS MONTH's price for the kind only. Earlier months keep
+   their own rows, and once it is gone the price falls back to the latest
+   earlier month, or to the built-in figure if there is none. */
+async function cullRateRemove(kind) {
+  if (!mayDo('rates', 'remove', 'You do not have permission to remove a piece rate. Ask an admin to grant it in Module Assess Control.')) return;
+  const M = monthValue();
+  const label = kind === 'admin' ? 'Culling Monitoring - Admin' : 'Culling Monitoring - FC';
+  if (!confirm(`Remove the ${label} price for ${M}?\n\nEarlier months are not changed.`)) return;
+  const T = 'nops_cull_monitoring_rate';
+  try {
+    const found = await _supabase.from(T).select('id').eq('kind', kind).eq('from_month', M).maybeSingle();
+    if (found.error) throw found.error;
+    if (!found.data) { alert(`There is no price set for ${M}, so there is nothing to remove.`); return; }
+    const r = await _supabase.from(T).delete().eq('id', found.data.id);
+    if (r.error) throw r.error;
+    if (window.MJMCullIncentive) await MJMCullIncentive.loadRule(_supabase, M);
+    renderRates();
+  } catch (e) {
+    console.warn('[payroll] Culling Monitoring price not removed:', e);
+    alert('The price was NOT removed.\n\n' + ((e && e.message) || e));
   }
 }
 
