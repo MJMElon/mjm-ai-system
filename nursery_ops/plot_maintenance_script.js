@@ -4730,18 +4730,22 @@ function downloadPayrollPDF(opts) {
   function drawSeedPlantingSheet() {
     const st = _spCache[m];
     const rows = st.rows, saved = st.saved;
-    const { wk: cols } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
     const FIX = W_DATE + W_BATCH + W_QTY + W_SUM;
-    const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
-    const chunks = [];
-    for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
 
     let started = false;
     SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
       const job = j.job, label = t(j.label);
+      /* EACH JOB'S OWN WORKERS, and no others. The screen draws each band with
+         spOwnColumns (the soil filling's crew is not the sowing's), and the
+         paper must do the same -- the union of both lists here put the
+         sowing's names over the soil filling and the other way round. */
+      const cols = spOwnColumns(st, job);
+      const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
+      const chunks = [];
+      for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
       chunks.forEach((chunk, ci) => {
         if (started) newPage();
         started = true;
