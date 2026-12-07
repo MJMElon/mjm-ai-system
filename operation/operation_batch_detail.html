@@ -3376,6 +3376,9 @@
         }
 
         async function syncAdjustmentBars(batchId) {
+            // "Approved · <who>" names the person, never their email: the
+            // names are read once per page and fail open.
+            try { if (typeof mjmLoadNames === 'function') await mjmLoadNames(); } catch (e) {}
             const batch = (batchId || document.getElementById('f-batchno')?.value || '').trim();
             const bars = Object.keys(ADJUST_TAB_REPORT);
             const hideAll = () => {
@@ -3478,7 +3481,7 @@
                         ${r.date ? `<span class="shrink-0 text-[10px] font-bold text-[#8a7a68] tabular-nums" title="The day this adjustment happened">${esc(formatAuditDate(r.date))}</span>` : ''}
                         <span class="text-[11px] font-bold text-[#8a7a68] flex-1 min-w-[160px]">${esc(r.reason) || '—'}</span>
                         ${r.approved
-                            ? `<span class="shrink-0 text-[9px] font-black text-[#4a7a2e] uppercase tracking-widest bg-[#f0f8ec] border border-[#c3e6cb] rounded px-2 py-1">Approved${r.approvedBy ? ' · ' + esc(r.approvedBy) : ''}</span>`
+                            ? `<span class="shrink-0 text-[9px] font-black text-[#4a7a2e] uppercase tracking-widest bg-[#f0f8ec] border border-[#c3e6cb] rounded px-2 py-1">Approved${r.approvedBy ? ' · ' + esc(mjmWho(r.approvedBy)) : ''}</span>`
                             : `<span class="shrink-0 text-[9px] font-black text-[#c07820] uppercase tracking-widest bg-[#fffaf0] border border-[#fde68a] rounded px-2 py-1">Awaiting approval</span>`}
                     </div>`).join('');
                 const settled = open === 0;
@@ -3576,7 +3579,7 @@
                 //   Not approved + non-admin         → 🔒 placeholder
                 let actionsCell;
                 if (isApproved) {
-                    const whoTxt = approvedBy ? ` <span class="text-[#4a7a2e]">${esc(approvedBy)}</span>` : '';
+                    const whoTxt = approvedBy ? ` <span class="text-[#4a7a2e]">${esc(mjmWho(approvedBy))}</span>` : '';
                     const whenTxt = approvedAt ? ` · ${esc(formatAuditDate(approvedAt) || approvedAt)}` : '';
                     /* An admin can still edit an approved adjustment — it is
                        how a row raised against the wrong half of the sum gets
@@ -3593,7 +3596,7 @@
                     const editBtn = adminActions
                         ? `<button type="button" onclick="editCalibration('${esc(r.id)}', ${q}, '${esc(reportTxt)}', '${esc(plotTxt)}', '${esc(reasonTxt)}', '${esc(cal.side)}', '${esc(cal.date)}', true)" class="px-2 py-1 bg-white border border-[#e8dcc8] text-[#3d2610] text-[9px] font-black uppercase rounded hover:bg-[#f0f8ff] ml-1" title="Edit this approved adjustment — it returns to pending and needs approving again">Edit</button>`
                         : '';
-                    actionsCell = `<td class="px-3 py-2 whitespace-nowrap"><span class="inline-flex items-center gap-1 px-2 py-1 bg-[#f0f8ec] border border-[#c3e6cb] text-[#3d4f1e] text-[9px] font-black uppercase tracking-wider rounded" title="Approved${approvedBy ? ' by ' + approvedBy : ''}${approvedAt ? ' on ' + approvedAt : ''}">🔒 Approved${whoTxt}${whenTxt}</span>${editBtn}</td>`;
+                    actionsCell = `<td class="px-3 py-2 whitespace-nowrap"><span class="inline-flex items-center gap-1 px-2 py-1 bg-[#f0f8ec] border border-[#c3e6cb] text-[#3d4f1e] text-[9px] font-black uppercase tracking-wider rounded" title="Approved${approvedBy ? ' by ' + esc(mjmWho(approvedBy)) : ''}${approvedAt ? ' on ' + approvedAt : ''}">🔒 Approved${whoTxt}${whenTxt}</span>${editBtn}</td>`;
                 } else if (adminActions) {
                     actionsCell = `<td class="px-3 py-2 whitespace-nowrap">
                         <button type="button" onclick="editCalibration('${esc(r.id)}', ${q}, '${esc(reportTxt)}', '${esc(plotTxt)}', '${esc(reasonTxt)}', '${esc(cal.side)}', '${esc(cal.date)}')" class="px-2 py-1 bg-white border border-[#e8dcc8] text-[#3d2610] text-[9px] font-black uppercase rounded hover:bg-[#f0f8ff] mr-1">Edit</button>
