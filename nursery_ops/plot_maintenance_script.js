@@ -2310,9 +2310,15 @@ function _tpRegName(name) {
 }
 
 function tpWorkerColumns(n, rows) {
-  const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
     (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
+  /* AN INACTIVE WORKER WITH NOTHING IN THE MONTH HAS NO COLUMN. The month
+     rule keeps somebody made Inactive on 3 Dec on November's list, which is
+     right where they worked; a column of nothing for somebody who has left
+     is not. One who DID work the month keeps theirs. */
+  const key = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
+  const gone = new Set((_registerRows || []).filter(r => r.active === false).map(r => key(r.full_name)));
+  const reg = jobWorkers(n, 'transplanting').filter(w => !gone.has(key(w)) || onRecords.includes(w));
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
 }
