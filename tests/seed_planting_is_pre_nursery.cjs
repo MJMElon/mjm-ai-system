@@ -255,7 +255,7 @@ const sheetOf = (page) => page.evaluate(() => {
   check('…and the soil filling is the section under it, same batches, same columns',
     [sh.sections.length, sec2().band, sec2().body.map(r => r[1]),
      sec2().head.length === sh.head.length && sh.head.length > 0],
-    [2, 'Mengisi Tanah ke Hyplug', ['278', '279'], true]);
+    [2, 'Soil Filling to Hyplug', ['278', '279'], true]);
   check('…and its own quantity heading, since it is holes and not seeds',
     [sh.head[2], sec2().head[2]], ['Qty planted', 'Qty to fill']);
 
@@ -432,9 +432,9 @@ const sheetOf = (page) => page.evaluate(() => {
      printing only the half that happened to be on screen is the fault the
      Transplanting download already had once. */
   check('…and BOTH jobs are on it, each total naming its own job',
-    [pdf.lines.includes('Seed Planting'), pdf.lines.includes('Mengisi Tanah ke Hyplug'),
+    [pdf.lines.includes('Seed Planting'), pdf.lines.includes('Soil Filling to Hyplug'),
      pdf.lines.includes('Seed Planting — Total (Capacity)'),
-     pdf.lines.includes('Mengisi Tanah ke Hyplug — Total (Capacity)')],
+     pdf.lines.includes('Soil Filling to Hyplug — Total (Capacity)')],
     [true, true, true, true]);
   check('…carrying the batches, their totals and every worker',
     ['278', '279', '3,000', '800', 'Siti', 'Rina', 'Old Name', '2,000', '100'].every(v => pdf.lines.includes(v)), true);

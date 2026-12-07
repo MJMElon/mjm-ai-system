@@ -694,8 +694,14 @@ const HYPLUG_SOIL_DEFAULT_RATE = 0.027;
 const PN_JOBS = [
   { job: 'seed',   label: 'Seed Planting',            unit: 'seed',
     category: 'seed_planting', fallback: SEED_PLANTING_DEFAULT_RATE, usedFor: 'Seed Planting' },
-  { job: 'hyplug', label: 'Mengisi Tanah ke Hyplug',  unit: 'biji',
-    category: 'hyplug_soil',   fallback: HYPLUG_SOIL_DEFAULT_RATE,   usedFor: 'Mengisi Tanah ke Hyplug' },
+  /* THE LABEL IS ENGLISH BECAUSE THE PAGE IS. It shipped as the office's own
+     Malay — *Mengisi Tanah ke Hyplug* — beside *Seed Planting*, and they
+     asked for it in one line: "是马来文 但是这个页面是英文 换成 Soil filling
+     to hyplug". The KEY did not move: `hyplug_soil` is what every record,
+     every rate row and every saved crew is filed under, and a label that
+     took its key with it would read every one of them as unset. */
+  { job: 'hyplug', label: 'Soil Filling to Hyplug',   unit: 'hole',
+    category: 'hyplug_soil',   fallback: HYPLUG_SOIL_DEFAULT_RATE,   usedFor: 'Soil Filling to Hyplug' },
 ];
 
 /* The Piece Rate row filed under a job's category. With none set it is the
@@ -812,13 +818,41 @@ function preNurseryClaim(recs, rateOf) {
      column feet -- so a card cannot disagree with the column under it. Two
      walks of the same records is the fault this file has a heading about.
 
-     AND IT CARRIES THE JOB SPLIT, because the two jobs are priced at
-     different rates: 5,000 biji and RM 117.08 cannot be checked against
-     each other by anybody who does not know how the 5,000 divides. `byJob`
-     is what the card's muted line prints, and it is drawn only where both
-     jobs have something on that batch. */
+     AND A QUANTITY IS NOT ADDED ACROSS THE TWO JOBS ON A CARD, which the
+     office settled in one line over their own November: *"把seed planting
+     和mengisi tanah分开 不要10326 x 2 会看不懂哪里来的"*, over a card reading
+     20,652 above a muted line saying 10,326 twice.
+
+     THEY ARE RIGHT ABOUT WHAT THE FIGURE IS. 10,326 seeds were planted and
+     the same 10,326 holes were filled -- 20,652 is not a count of anything
+     standing anywhere, it is one lot of seedlings counted twice because two
+     jobs were done on them. MONEY IS additive (RM 206.52 + RM 278.80 is
+     really RM 485.32) and quantity is not, and a card carrying one of each
+     under one heading cannot say which is which. The muted split line was
+     the screen arguing for a figure that should not have been there, which
+     is the fault this file has a heading about.
+
+     SO A CARD IS ONE JOB ON ONE BATCH (`cards`), ordered by JOB and then by
+     batch -- the same order as the two bands of the sheet underneath, which
+     the office asked for in those words (*"分上下两部分就好"*). Nothing on a
+     card is summed across the jobs, and the cards still add up to exactly
+     what the month pays.
+
+     IT WAS ONE CARD PER JOB, with the batches as a muted line inside it,
+     for an afternoon in between -- *"seed planting 一个， hyplug一个 batch就
+     放在tile里面"*. The office read it and asked for this version back:
+     *"还是上一个版本比较好 有四个tile的"*. They are right about what the
+     ribbon is FOR: a tile is read at a glance, and the figure somebody
+     wants at a glance is one batch of one job, which is the figure the
+     column under it carries. A total of two batches is one more number to
+     take apart before it says anything.
+
+     `byBatch` stays, with `qty` the across-jobs sum, because the SHEET's
+     own grand-total row carries it -- see below, where the two bands
+     stacked above it are what make that sum traceable. */
   const bat = {};
   const byBatch = [];
+  const cards = [];
   jobs.forEach(j => j.claim.rows.forEach(r => {
     const b = bat[r.batch] || (bat[r.batch] = { batch: r.batch, date: r.date || '',
       qty: 0, amount: 0, byJob: {} });
@@ -829,13 +863,22 @@ function preNurseryClaim(recs, rateOf) {
     // The planted day is the batch's own and both jobs report it; the
     // earliest stands, so a blank on one of them cannot wipe it.
     if (!b.date || (r.date && String(r.date) < String(b.date))) b.date = r.date || b.date;
+    cards.push({ job: j.job, label: j.label, rate: j.rate, unit: j.unit,
+                 batch: r.batch, date: r.date || '', qty: r.qty, amount: r.amount });
   }));
   byBatch.forEach(b => { delete b._in; });
   /* The column order of the sheet itself -- planted day, then the batch --
      so a reader going from a card to its column travels in a straight line. */
-  byBatch.sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))
-    || String(a.batch).localeCompare(String(b.batch), undefined, { numeric: true }));
-  return { jobs, shown, people: list, byBatch,
+  const byDay = (a, b) => String(a.date || '').localeCompare(String(b.date || ''))
+    || String(a.batch).localeCompare(String(b.batch), undefined, { numeric: true });
+  byBatch.sort(byDay);
+  /* The job order is `jobs`' own, which is the order the bands are drawn
+     in; inside a job the batches are the column order. A stable sort by day
+     is all that is needed, the push above being job by job already. */
+  jobs.forEach((j, n) => cards.forEach(x => { if (x.job === j.job) x._j = n; }));
+  cards.sort((a, b) => a._j - b._j || byDay(a, b));
+  cards.forEach(x => { delete x._j; });
+  return { jobs, shown, people: list, byBatch, cards,
            held: jobs.reduce((a, j) => a.concat(j.claim.held.map(h =>
              Object.assign({ _job: j.job, _label: j.label }, h))), []),
            qty: jobs.reduce((a, j) => a + j.claim.qty, 0),
@@ -859,24 +902,31 @@ async function loadSeedPlanting(month) {
    copied: one office reads both claims, and a summary that answers the same
    question in a different shape is a shape somebody has to learn twice.
    What differs is the UNIT -- Transplanting's cards are its four jobs, and
-   this sheet's columns are batches, so these are batches.
+   this sheet is TWO jobs over a row of batches, so a card is ONE JOB ON ONE
+   BATCH. It was one card per job with the batches inside it for an
+   afternoon, and the office asked for this back: *"还是上一个版本比较好 有
+   四个tile的"*.
 
-   Three things in it:
+   Four things in it:
 
      · THE FIGURES ARE `preNurseryClaim`'s, handed in rather than
        re-derived. A card that disagreed with the column foot under it would
        be the worse of the two faults, because the card is what somebody
        reads first.
-     · A BATCH WORKED ON BOTH JOBS SAYS SO, with each job's biji and its
-       money. The rates differ, so the card's own total cannot be checked
-       without it.
+     · NO QUANTITY IS SUMMED ACROSS THE TWO JOBS -- the office's own
+       sentence, and `preNurseryClaim` has the whole of why. The card names
+       the job it is about, so there is nothing left to split underneath it
+       and `.pt-sub` is not drawn here.
+     · THE BATCH IS THE TOP LINE and the job the second, because the cards
+       run job by job: the job is the same down a whole run and the batch is
+       what varies, so the batch is what somebody is looking for.
      · NOTHING CHECKED DRAWS NOTHING, rather than a row of empty cards.
        The table underneath already says why the month is empty, and a
        ribbon of dashes over it is the same sentence in a worse place. */
 function renderPreNurseryGlance(c) {
   const box = document.getElementById('seedplant-glance');
   if (!box) return;
-  const list = (c && c.byBatch) || [];
+  const list = (c && c.cards) || [];
   if (!list.length) { box.innerHTML = ''; return; }
   const fig = v => Number(v || 0).toLocaleString('en-MY');
   const dayTxt = (d) => {
@@ -884,17 +934,12 @@ function renderPreNurseryGlance(c) {
     const t = new Date(d);
     return isNaN(t) ? String(d) : t.toLocaleDateString('en-MY', { day: '2-digit', month: 'short' });
   };
-  box.innerHTML = list.map(b => {
-    const jobs = Object.keys(b.byJob);
-    const split = jobs.length > 1
-      ? `<div class="pt-sub">${jobs.map(k => `${esc(b.byJob[k].label)}: ${fig(b.byJob[k].qty)} · ${money(b.byJob[k].amount)}`).join('<br>')}</div>`
-      : '';
-    const d = dayTxt(b.date);
+  box.innerHTML = list.map(x => {
+    const d = dayTxt(x.date);
     return `<div class="pt-card">
-        <div class="pt-label">Batch ${esc(b.batch)}${d ? ` · ${esc(d)}` : ''}</div>
-        <div class="pt-val">${fig(b.qty)}</div>
-        <div class="pt-wd">Total Workdone (RM) : ${money(b.amount)}</div>
-        ${split}
+        <div class="pt-label">Batch ${esc(x.batch)}${d ? ` · ${esc(d)}` : ''}<span class="pt-job">${esc(x.label)}</span></div>
+        <div class="pt-val">${fig(x.qty)}</div>
+        <div class="pt-wd">Total Workdone (RM) : ${money(x.amount)}</div>
       </div>`;
   }).join('');
 }
@@ -938,42 +983,60 @@ function renderSeedPlanting(fromLoad) {
     return isNaN(t) ? String(d) : t.toLocaleDateString('en-MY', { day: '2-digit', month: 'short' });
   };
 
+  /* EVERY BAND DRAWS THE SAME BATCH COLUMNS, which is `c.byBatch` -- every
+     batch EITHER job was Checked on, in the sheet's own day-then-batch
+     order. Each band used to draw its OWN batches, so where the two jobs
+     differ (a batch Checked on one of them and not the other) the second
+     band's first column was a different batch from the first band's, and
+     the band ended short of the table's right edge. One list for both is
+     what makes a figure in column two mean the same batch wherever it is
+     read -- and it is what lets the grand total carry a per-batch figure at
+     all, which is what the office asked for.
+
+     A JOB WITH NOTHING ON A BATCH DRAWS A DASH THERE, which is the truth
+     about it and is what `fig` already prints for a worker's empty cell. */
+  const cols = c.byBatch || [];
+
   /* ONE TABLE PER JOB, drawn by the one function, so the two halves of the
      claim cannot come to be laid out differently. */
   const jobTable = (j) => {
     const cj = j.claim;
-    let x = `<tr class="pn-job-row"><td class="pn-job" colspan="${4 + cj.rows.length}">${esc(j.label)}
+    const mine = {}; cj.rows.forEach(r => { mine[r.batch] = r; });
+    let x = `<tr class="pn-job-row"><td class="pn-job" colspan="${4 + cols.length}">${esc(j.label)}
         <span style="font-weight:600;opacity:.7;">\u00b7 ${rateTxt(j.rate)} a ${esc(j.unit)}</span></td></tr>
       <tr class="pn-head">
         <th style="text-align:left;">Worker</th>
-        ${cj.rows.map(b => {
+        ${cols.map(b => {
           const d = dayTxt(b.date);
           return `<th>Batch ${esc(b.batch)}${d ? `<div class="sp-day" style="font-size:10px;font-weight:600;opacity:.75;">${esc(d)}</div>` : ''}</th>`;
         }).join('')}
         <th>${esc(j.job === 'hyplug' ? 'Biji filled' : 'Seeds planted')}</th><th>Rate</th><th>Amount</th>
       </tr>`;
     if (!cj.people.length) {
-      x += `<tr><td colspan="${4 + cj.rows.length}" style="padding:1.2rem;text-align:center;color:var(--text-light);">${
+      x += `<tr><td colspan="${4 + cols.length}" style="padding:1.2rem;text-align:center;color:var(--text-light);">${
         cj.held.length ? 'Nothing is Checked yet for ' + esc(monthLabelFull(monthValue())) + '.'
                        : 'Nothing was keyed for ' + esc(monthLabelFull(monthValue())) + '.'}</td></tr>`;
     } else {
       cj.people.forEach(p => {
         x += `<tr><td style="text-align:left;font-weight:700;">${esc(p.name)}</td>
-          ${cj.rows.map(b => `<td>${fig(p.byBatch[b.batch])}</td>`).join('')}
+          ${cols.map(b => `<td>${fig(p.byBatch[b.batch])}</td>`).join('')}
           <td style="font-weight:700;">${fig(p.qty)}</td>
           <td>${rateTxt(j.rate)}</td>
           <td style="font-weight:700;">${money(p.amount)}</td></tr>`;
       });
+      /* SUBTOTAL, not the job's name -- *"Seed Planting total 改去
+         Subtotal"*. The band heading sits directly above it with the job
+         and its rate on it, so the row was saying the same thing twice in
+         the place with the least room for it; what tells the two feet
+         apart now is the light green against the foot's dark. */
       x += `<tr class="pn-sub-row">
-        <td style="text-align:left;">${esc(j.label)} total</td>
-        ${cj.rows.map(b => `<td>${fig(b.qty)}</td>`).join('')}
+        <td style="text-align:left;">Subtotal</td>
+        ${cols.map(b => `<td>${fig(mine[b.batch] ? mine[b.batch].qty : 0)}</td>`).join('')}
         <td>${fig(cj.qty)}</td><td></td><td>${money(cj.amount)}</td></tr>`;
     }
     return x;
   };
 
-  /* The widest job decides the table, so the two sit under one grid. */
-  const widest = c.shown.reduce((a, j) => Math.max(a, j.claim.rows.length), 0);
   let h = '<tbody>';
   if (!c.shown.length) {
     h += `<tr><td style="padding:1.6rem;text-align:center;color:var(--text-light);">No Pre Nursery work was keyed for ${esc(monthLabelFull(monthValue()))}.</td></tr>`;
@@ -984,11 +1047,23 @@ function renderSeedPlanting(fromLoad) {
   /* THE GRAND TOTAL IS THE ONE FIGURE THE MONTH PAYS, so it is drawn even
      where only one job has anything on it \u2014 a claim whose foot is the
      same number as the section above it still has to say that is the whole
-     of it. */
+     of it.
+
+     AND IT CARRIES EACH BATCH, which the office asked for over this very
+     row: *"pre nursery total \u90a3\u91cc \u4e5f\u8981\u6709Batch 280 \u4e24\u4e2a\u5de5\u4f5c\u7684total batch 281
+     \u7684total"*. The batch cells were a blank colspan, so the one row that
+     adds the two jobs up said nothing about where its 41,068 came from.
+
+     THIS IS THE SUM THE CARDS DELIBERATELY DO NOT DRAW, and the difference
+     is WHERE it is read. On a card 20,652 stands alone and reads as a batch
+     of 20,652 seedlings, which is why the office took it off. HERE the two
+     band feet are stacked directly above it, each reading 10,326, so the
+     sum is one glance from both the figures that make it. A total nobody
+     can derive is the fault; a total you can see being made is a total. */
   if (c.shown.length) {
     h += `<tfoot><tr class="total-row">
-        <td style="text-align:left;">PRE NURSERY TOTAL</td>
-        <td colspan="${Math.max(1, widest)}"></td>
+        <td style="text-align:left;">GRAND TOTAL</td>
+        ${cols.length ? cols.map(b => `<td>${fig(b.qty)}</td>`).join('') : '<td></td>'}
         <td>${fig(c.qty)}</td><td></td><td>${money(c.amount)}</td>
       </tr></tfoot>`;
   }
@@ -1048,7 +1123,7 @@ function fillSectionSelect(el, includeAll, selected) {
    the raw key; it is named now, and the Pre Nursery's second job beside it. */
 const CAT_LABEL = { transplanting:'Transplanting', seedlings:'Seedlings Collection',
                     maintenance:'Work Maintenance', other:'Other', '':'Any sheet',
-                    seed_planting:'Seed Planting', hyplug_soil:'Mengisi Tanah ke Hyplug' };
+                    seed_planting:'Seed Planting', hyplug_soil:'Soil Filling to Hyplug' };
 
 /* The three groups a job is filed under. A separate question from `category`
    above, which says which sheet offers the job — a Main Nursery job can be a
@@ -1135,6 +1210,53 @@ function openRateForJob(key) {
   $('rf-rate').focus();
 }
 
+/* Culling Monitoring is priced by its own dated rule (Work Maintenance →
+   Setting → Culling Monitoring), not by a row of this table. It is shown
+   here read-only so the Piece Rate list lists every rate in the system. */
+function _cullRateHtml() {
+  const CI = window.MJMCullIncentive;
+  if (!CI) return '';
+  const ym = monthValue();
+  const adm = CI.rateOn ? CI.rateOn('admin', ym) : null;
+  const fc  = CI.rateOn ? CI.rateOn('fc', ym) : null;
+  const err = CI.ruleError && CI.ruleError();
+  const money = v => v == null ? '—' : 'RM ' + Number(v).toFixed(2);
+  const body = err
+    ? `<tr><td colspan="6" class="empty">The Culling Monitoring rate could not be read. Reload the page.</td></tr>`
+    : `<tr>
+        <td style="color:var(--text-faint);width:44px;">1</td>
+        <td class="l" style="font-weight:700;color:var(--text-head);">Culling Monitoring — Admin, a plot</td>
+        <td>plot</td>
+        <td class="money">${money(adm == null ? 20 : adm)}</td>
+        <td>Culling Monitoring<div style="color:var(--text-faint);font-size:10.5px;margin-top:2px;">Every nursery</div></td>
+        <td><span class="pill pill-on">Active</span></td>
+        <td class="r"></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text-faint);width:44px;">2</td>
+        <td class="l" style="font-weight:700;color:var(--text-head);">Culling Monitoring — Field Conductor, a plot</td>
+        <td>plot</td>
+        <td class="money">${money(fc == null ? 50 : fc)}</td>
+        <td>Culling Monitoring<div style="color:var(--text-faint);font-size:10.5px;margin-top:2px;">Own nursery only</div></td>
+        <td><span class="pill pill-on">Active</span></td>
+        <td class="r"></td>
+      </tr>`;
+  return `
+      <div class="wsec wsec-cull" id="rate-cull">
+        <div class="wsec-head">
+          <span class="wsec-name">Culling Monitoring</span>
+          <span class="wsec-count">read-only · edit on Work Maintenance → Setting</span>
+        </div>
+        <div class="wsec-body"><div class="tbl-wrap"><table>
+          <thead><tr>
+            <th style="width:44px;">No.</th><th class="l">Job Description</th><th style="width:110px;">Unit</th>
+            <th style="width:130px;">Piece Rate</th><th style="width:170px;">Used For</th>
+            <th style="width:100px;">Status</th><th style="width:150px;"></th>
+          </tr></thead><tbody>${body}</tbody>
+        </table></div></div>
+      </div>`;
+}
+
 function renderRates() {
   const codes = RATE_GROUPS.map(g => g.code);
   const ungrouped = rates.filter(r => !codes.includes(r.group_code));
@@ -1143,7 +1265,7 @@ function renderRates() {
   const blocks = RATE_GROUPS.concat(
     ungrouped.length ? [{ code:'', name:'Not grouped yet' }] : []);
 
-  $('rate-groups').innerHTML = _pendingHtml() + blocks.map(g => {
+  $('rate-groups').innerHTML = _cullRateHtml() + _pendingHtml() + blocks.map(g => {
     const list = g.code ? rates.filter(r => r.group_code === g.code) : ungrouped;
     const rows = list.length ? list.map((r, i) => `
       <tr>
@@ -2376,9 +2498,21 @@ function mapCellHtml(plot, batches) {
    nursery's too. It carried all three for a while, which made BNN's claim a
    folder with UNN 1's and UNN 2's plots in the back of it.
 
-   TWO TO A PAGE, because half an A4 is the smallest a drone map is worth
-   printing at — the reason to print one is to stand in the plot and compare
-   it with what is there. */
+   TWO TO A PAGE, NEVER MORE, and the office asked for it as a standing rule
+   rather than as a fix to one month: "太小了 地图一页只可以有两张 请永远记得".
+   Half an A4 is the smallest a drone map is worth printing at, because the
+   reason to print one is to stand in the plot and compare it with what is
+   there — a thumbnail answers nothing about the ground.
+
+   IT WAS WRITTEN HERE AND THEN UNDONE BY A LATER PASS, which is why it is
+   now held by a check that drives the real builder rather than by this
+   paragraph. Two-to-a-page shipped first; then the pages were made ONE PER
+   NURSERY, on the argument that five maps over three pages split a nursery
+   in the middle of nowhere in particular — and that put UNN 1's seven maps
+   on a single sheet at a seventh of the room each. This comment went on
+   claiming two to a page the whole time. The two asks are not in conflict
+   either: the nursery is still one RUN of pages, it is simply more than one
+   page long, and every page carries the heading so neither half is lost. */
 
 /* The cards for one nursery: one per batch that was flown, naming the plots
    that batch filled. */
@@ -2435,34 +2569,58 @@ async function drawDroneMaps(doc, monthTxt, sec) {
 
     /* THE GEOMETRY IS WORKED OUT, NOT GUESSED. The first pass fixed two
        cards at 117mm each under a title that leaves 59mm gone, which came to
-       305 on a page 297 tall — the second map ran off the bottom. Then it
-       was one page per TWO cards, so a nursery with five maps printed on
-       three pages, split in the middle of nowhere in particular. A nursery
-       is one page now, however many maps it has: the page says how much
-       room there is, and all of that nursery's cards divide it between
-       them, the same way two of them used to.
+       305 on a page 297 tall — the second map ran off the bottom. So the
+       room is MEASURED: the title says where the first card starts, the foot
+       of the paper says where the last one ends, and two cards divide what
+       is between them.
        THESE PAGES ARE PORTRAIT, and the claim they travel with is landscape.
        A drone map is a picture of a plot and is read standing in it, so the
        tall page is the one that gives a map its height; the claim is a wide
        table and keeps the wide page. doc.addPage() with no format of its own
        inherits the document's, which is how these came out landscape in the
        first place — so the size and the orientation are both named here, and
-       X/W/BOTTOM are portrait's. */
-    const X = 25, W = 160;                    // portrait content width
+       X/W/BOTTOM are portrait's.
+       THE MARGINS ARE 15mm, NOT 25. The width is the other half of "too
+       small": at 160mm a 16:9 map is held by its WIDTH and leaves 10mm of
+       white above and below it, so widening the card widens the picture and
+       nothing else. */
+    const PER_PAGE = 2;                       // the office's rule, and the whole of it
+    const X = 15, W = 180;                    // portrait content width
     const BOTTOM = 297 - 12;                  // the foot of a portrait page
     const GAP = 6, CAP = 9;                   // between the cards, and the name strip
 
-    // One page, this nursery's own.
-    doc.addPage('a4', 'portrait');
-    const TOP = pdfTitle(doc, ['DRONE MAPS — TRANSPLANTING', secName(code), `Month ${monthTxt}`],
-                          { centerX: 105, lineLeft: 25, lineRight: 185 });
-    const N = cards.length;
-    const CARD = (BOTTOM - TOP - GAP * (N - 1)) / N;  // all of them, whatever the title left
-    const BOX = CARD - CAP;
+    /* THE HEADING IS ON EVERY PAGE, the rule the Seed Planting claim already
+       follows: a second sheet of pictures under no heading is a sheet nobody
+       can place, and these are evidence. It is drawn by the one function, so
+       what it leaves is MEASURED off it rather than written down here — a
+       card laid out against a guessed number is how the first pass came to
+       run off the foot of the paper. */
+    const titlePage = () => {
+      doc.addPage('a4', 'portrait');
+      return pdfTitle(doc, ['DRONE MAPS — TRANSPLANTING', secName(code),
+                            `Month ${monthTxt}`],
+                      { centerX: 105, lineLeft: 15, lineRight: 195 });
+    };
 
+    /* EVERY CARD IS THE SAME SIZE, which is why this is worked out off
+       PER_PAGE and never off how many are on THIS page. A last page holding
+       one card could have it at full height, and that is the wrong answer:
+       these pictures are read against each other and against the ground, so
+       one map printed at twice the scale of the one before it is a
+       comparison nobody can make. A lone last card sits at the top of its
+       page and leaves the rest blank, which is honest. */
+    let TOP = 0, CARD = 0, BOX = 0;
+
+    const N = cards.length;
     for (let j = 0; j < N; j++) {
       const c = cards[j];
-      let y = TOP + j * (CARD + GAP);
+      const slot = j % PER_PAGE;
+      if (slot === 0) {
+        TOP = titlePage();
+        CARD = (BOTTOM - TOP - GAP * (PER_PAGE - 1)) / PER_PAGE;
+        BOX = CARD - CAP;
+      }
+      let y = TOP + slot * (CARD + GAP);
 
       pdfCell(doc, X, y, W, CAP, '', { fill: [232, 236, 252] });
       doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(0, 0, 0);
@@ -4375,8 +4533,17 @@ function _tidyBand(headRows, rows, footOnly) {
     else if (dates && !figs && !other)           type = 'date';
     // Nothing but dashes: figures not keyed yet (Loading Seedlings in a quiet
     // month), unless the heading says it is words.
+    //
+    // A HEADING CARRYING A NUMBER OF ITS OWN IS ABOUT ONE THING, never a
+    // column OF that thing, so the word list does not apply to it. "Batch"
+    // is a column of batch names and is words; "Batch 278 · 05 Oct" is one
+    // batch's own figures, and on the Pre Nursery sheet the job that has
+    // nothing on that batch draws a column of dashes under it. Left out, the
+    // same batch read right-aligned in the upper band and left-aligned in
+    // the lower one — which is the one thing the shared columns are for.
     else if (!figs && !other && !btns && head
-             && !/remark|note|name|worker|plot|batch|date|day|by|who|section|nursery|job/i.test(head)) type = 'number';
+             && (/\d/.test(head)
+                 || !/remark|note|name|worker|plot|batch|date|day|by|who|section|nursery|job/i.test(head))) type = 'number';
     else                                         type = 'text';
     if (type === 'serial') set(c, ['c', 'col-ser'], th);
     else if (type === 'status') set(c, ['c', 'col-st'], th);
@@ -6160,10 +6327,12 @@ function _seedPlantingPDF(how) {
   const FIXED = W_NAME + W_SEEDS + W_RATE + W_AMT;
   const MIN_W = 20;                       // a batch column narrower than this cannot hold its heading
   const A4P_W = 210;
-  /* The WIDEST job decides the paper. Sized off one of them, the other
-     would be squeezed under the floor its own columns need. */
-  const widest = paid.reduce((a, j) => Math.max(a, j.claim.rows.length), 1);
-  const needed = MARGIN * 2 + FIXED + widest * MIN_W;
+  /* EVERY BAND DRAWS THE SAME BATCH COLUMNS, the screen's rule and for the
+     screen's reason -- see `cols` in renderSeedPlanting. So the paper is
+     sized off the union rather than off the widest job, and the grand total
+     can carry a figure per batch under the two band feet that make it. */
+  const cols = c.byBatch || [];
+  const needed = MARGIN * 2 + FIXED + Math.max(1, cols.length) * MIN_W;
   const PAGE_W = Math.max(A4P_W, Math.ceil(needed));
   const PAGE_H = 297;
   const doc = pdfDoc('portrait', PAGE_W === A4P_W ? 'a4' : [PAGE_W, PAGE_H]);
@@ -6197,11 +6366,11 @@ function _seedPlantingPDF(how) {
      off the same `c.byBatch` the screen reads.
 
      IT WRAPS, which is the one thing Transplanting's does not have to do.
-     That sheet has exactly four cards; this one has a card per BATCH and a
-     month can carry a dozen, which at four to a row is three rows rather
-     than twelve slivers 14mm wide with their money cut off. `CARD_MIN` is
-     what decides how many fit, so the row count follows the paper rather
-     than a number typed here.
+     That sheet has exactly four cards; this one has a card per JOB per
+     BATCH and a month can carry a dozen, which at four to a row is three
+     rows rather than twelve slivers 14mm wide with their money cut off.
+     `CARD_MIN` is what decides how many fit, so the row count follows the
+     paper rather than a number typed here.
 
      SAID ONCE, on page one, exactly as Transplanting says it: these are the
      month's totals and not this page of them, so repeating them overleaf
@@ -6213,18 +6382,15 @@ function _seedPlantingPDF(how) {
     return size;
   };
   const drawBatchRibbon = (top) => {
-    const cards = c.byBatch || [];
+    const cards = c.cards || [];
     if (!cards.length) return top;
     const GAP = 3, CARD_MIN = 38;
     const perRow = Math.max(1, Math.min(cards.length,
       Math.floor((INNER + GAP) / (CARD_MIN + GAP))));
     const cardW = (INNER - GAP * (perRow - 1)) / perRow, padX = 3;
     const maxW = cardW - padX * 2;
-    /* ONE HEIGHT for every card in the band, so the rows line up: a card
-       carrying the job split is taller, and sizing each to its own content
-       would draw a ragged band. */
-    const split = cards.some(b => Object.keys(b.byJob).length > 1);
-    const cardH = split ? 20 : 14;
+    /* ONE HEIGHT for every card, so the rows line up. */
+    const cardH = 18;
     /* `fig` reads a nought as a dash, which is right in a table cell and
        wrong on a card the screen prints as 0 -- the two have to agree. */
     const num = v => Number(v || 0).toLocaleString('en-MY');
@@ -6240,24 +6406,22 @@ function _seedPlantingPDF(how) {
       const head = ('BATCH ' + b.batch + (d ? '  ·  ' + d : '')).toUpperCase();
       doc.setFont('helvetica', 'bold'); doc.setTextColor(110, 110, 130);
       fitLine(head, maxW, 6.5, 4.5);
-      doc.text(head, x + padX, yy + 5);
+      doc.text(head, x + padX, yy + 4.6);
+      /* WHICH JOB, on its own line. A card is one job on one batch and the
+         two are never added, so the paper has to say which -- the screen's
+         `.pt-job` line, in the place the split line used to sit. */
       doc.setTextColor(67, 56, 202);
+      const jobTxt = b.label.toUpperCase();
+      fitLine(jobTxt, maxW, 6, 4);
+      doc.text(jobTxt, x + padX, yy + 8.2);
+      doc.setTextColor(30, 30, 60);
       const qtyTxt = num(b.qty);
       fitLine(qtyTxt, maxW, 9.5, 7);
-      doc.text(qtyTxt, x + padX, yy + 10.2);
+      doc.text(qtyTxt, x + padX, yy + 13.4);
       doc.setFont('helvetica', 'normal'); doc.setTextColor(49, 46, 129);
       const wdTxt = 'Total Workdone (RM) : ' + money(b.amount);
       fitLine(wdTxt, maxW, 6.5, 4);
-      doc.text(wdTxt, x + padX, yy + 13);
-      const jobs = Object.keys(b.byJob);
-      if (jobs.length > 1) {
-        doc.setTextColor(120, 120, 140);
-        jobs.forEach((k, n) => {
-          const t = b.byJob[k].label + ': ' + num(b.byJob[k].qty) + ' · ' + money(b.byJob[k].amount);
-          fitLine(t, maxW, 5.5, 3.5);
-          doc.text(t, x + padX, yy + 16 + n * 3);
-        });
-      }
+      doc.text(wdTxt, x + padX, yy + 16.3);
     });
     return yy + cardH + 2;
   };
@@ -6266,12 +6430,13 @@ function _seedPlantingPDF(how) {
   /* ONE JOB, DRAWN. Its own batch columns inside the shared width, its own
      rate, its own subtotal. Walked rather than written out twice, so a third
      Pre Nursery job is a row in PN_JOBS and nothing here. */
+  const W_B = cols.length ? (INNER - FIXED) / cols.length : 0;
+  const COL = [W_NAME].concat(cols.map(() => W_B)).concat([W_SEEDS, W_RATE, W_AMT]);
+  const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, MARGIN);
+  const I_Q = 1 + cols.length, I_R = I_Q + 1, I_A = I_Q + 2;
+
   function drawJob(j) {
-    const cols = j.claim.rows;                        // one per batch, in date order
-    const W_B = cols.length ? (INNER - FIXED) / cols.length : 0;
-    const COL = [W_NAME].concat(cols.map(() => W_B)).concat([W_SEEDS, W_RATE, W_AMT]);
-    const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, MARGIN);
-    const I_Q = 1 + cols.length, I_R = I_Q + 1, I_A = I_Q + 2;
+    const mine = {}; j.claim.rows.forEach(r => { mine[r.batch] = r; });
     const qtyHead = j.job === 'hyplug' ? 'Biji filled' : 'Seeds planted';
 
     const band = (top) => {
@@ -6311,8 +6476,9 @@ function _seedPlantingPDF(how) {
       y += ROW_H;
     });
     if (y + FOOT_H > FLOOR) { doc.addPage(); y = head(band(25)); }
-    pdfCell(doc, X[0], y, COL[0], FOOT_H, j.label + ' total', { bold: true, size: 8.5, fill: TF });
-    cols.forEach((b, i) => pdfCell(doc, X[1 + i], y, COL[1 + i], FOOT_H, fig(b.qty),
+    pdfCell(doc, X[0], y, COL[0], FOOT_H, 'Subtotal', { bold: true, size: 8.5, fill: TF });
+    cols.forEach((b, i) => pdfCell(doc, X[1 + i], y, COL[1 + i], FOOT_H,
+                                   fig(mine[b.batch] ? mine[b.batch].qty : 0),
                                    { bold: true, size: 8, nowrap: true, fill: TF }));
     pdfCell(doc, X[I_Q], y, COL[I_Q], FOOT_H, fig(j.claim.qty), { bold: true, size: 8.5, nowrap: true, fill: TF });
     pdfCell(doc, X[I_R], y, COL[I_R], FOOT_H, '', { fill: TF });
@@ -6325,14 +6491,19 @@ function _seedPlantingPDF(how) {
   /* THE GRAND TOTAL IS WHAT THE MONTH PAYS, and it is the figure the person
      signing is agreeing to. Drawn even where one job carried the lot, since
      a claim whose foot repeats the section above it still has to say that
-     is the whole of it. */
-  const X_Q = MARGIN + W_NAME, X_R = X_Q + W_SEEDS, X_A = X_R + W_RATE;
-  const W_LEAD = INNER - FIXED + W_NAME;
+     is the whole of it.
+
+     AND IT CARRIES EACH BATCH, the office's own ask on the screen, on the
+     paper for the reason this module already has a heading about: a figure
+     on the screen belongs on the paper. The batch cells were one blank
+     lead cell spanning the lot. */
   if (y + FOOT_H > FLOOR) { doc.addPage(); y = 25; }
-  pdfCell(doc, MARGIN, y, W_LEAD, FOOT_H, 'PRE NURSERY TOTAL', { bold: true, size: 9, fill: TF, align: 'left' });
-  pdfCell(doc, X_Q + (INNER - FIXED), y, W_SEEDS, FOOT_H, fig(c.qty), { bold: true, size: 9, nowrap: true, fill: TF });
-  pdfCell(doc, X_R + (INNER - FIXED), y, W_RATE, FOOT_H, '', { fill: TF });
-  pdfCell(doc, X_A + (INNER - FIXED), y, W_AMT, FOOT_H, money(c.amount), { bold: true, size: 9, nowrap: true, fill: TF });
+  pdfCell(doc, X[0], y, COL[0], FOOT_H, 'GRAND TOTAL', { bold: true, size: 9, fill: TF, align: 'left' });
+  cols.forEach((b, i) => pdfCell(doc, X[1 + i], y, COL[1 + i], FOOT_H, fig(b.qty),
+                                 { bold: true, size: 8.5, nowrap: true, fill: TF }));
+  pdfCell(doc, X[I_Q], y, COL[I_Q], FOOT_H, fig(c.qty), { bold: true, size: 9, nowrap: true, fill: TF });
+  pdfCell(doc, X[I_R], y, COL[I_R], FOOT_H, '', { fill: TF });
+  pdfCell(doc, X[I_A], y, COL[I_A], FOOT_H, money(c.amount), { bold: true, size: 9, nowrap: true, fill: TF });
   y += FOOT_H;
 
   /* A batch keyed and NOT Checked is named on the paper as well as on the
@@ -7196,6 +7367,9 @@ async function loadRates() {
   if (error) { flagSetup(error.message); return; }
   rates = data || [];
   await loadMaintCustomJobs();
+  /* The Culling Monitoring rate is read here too, so the Piece Rate list can
+     show it beside the other jobs. A failed read leaves the block saying so. */
+  if (window.MJMCullIncentive) await MJMCullIncentive.loadRule(_supabase, monthValue()).catch(() => {});
 
   /* MN / PN / Machinery live in group_code, added after the module shipped.
      Ask the database rather than guessing: on an empty table there is no row

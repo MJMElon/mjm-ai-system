@@ -1188,6 +1188,49 @@ function payrollPlotPages(rows, o) {
   return page;
 }
 
+/* PLOTS SHARED OUT OVER AS FEW PAGES AS THEY NEED, as evenly as they go:
+   the fewest pages a plot-at-a-time fill takes, then the split of the runs
+   over that many pages whose fullest page is the least full. A plot is
+   never split, so a run longer than a page answers null and the caller
+   falls back to payrollPlotPages. Pure: rows in, page per row out. */
+function tpBalancedPages(rows, cap) {
+  if (!(cap >= 1) || !rows.length) return null;
+  const runs = [];
+  rows.forEach((r, i) => {
+    if (i && rows[i - 1].plot === r.plot) runs[runs.length - 1]++;
+    else runs.push(1);
+  });
+  if (runs.some(n => n > cap)) return null;
+  let k = 1, used = 0;
+  runs.forEach(n => { if (used + n > cap) { k++; used = 0; } used += n; });
+  // best[i][j]: least possible fullest page for the first i runs on j pages.
+  const R = runs.length, pre = [0];
+  runs.forEach(n => pre.push(pre[pre.length - 1] + n));
+  const INF = 1e9, best = [], cut = [];
+  for (let i = 0; i <= R; i++) { best.push(new Array(k + 1).fill(INF)); cut.push(new Array(k + 1).fill(0)); }
+  best[0][0] = 0;
+  for (let j = 1; j <= k; j++) {
+    for (let i = 1; i <= R; i++) {
+      for (let h = j - 1; h < i; h++) {
+        const load = pre[i] - pre[h];
+        if (load > cap || best[h][j - 1] >= INF) continue;
+        const v = Math.max(best[h][j - 1], load);
+        if (v < best[i][j]) { best[i][j] = v; cut[i][j] = h; }
+      }
+    }
+  }
+  if (best[R][k] >= INF) return null;
+  const runPage = new Array(R);
+  for (let j = k, i = R; j >= 1; j--) {
+    const h = cut[i][j];
+    for (let x = h; x < i; x++) runPage[x] = j - 1;
+    i = h;
+  }
+  const page = []; let ri = -1;
+  rows.forEach((r, i) => { if (!i || rows[i - 1].plot !== r.plot) ri++; page[i] = runPage[ri]; });
+  return page;
+}
+
 /* Capacity, as a figure somebody can check.
    A plot's quantity divided among the people who worked it rarely comes out
    whole — 2,200 across three is 733.33 — and rounding it to 733 on screen
@@ -1212,7 +1255,7 @@ function capFmt(v) {
 function payrollTotalsFor(type) {
   const n = getNursery(), m = getMonth();
   resolveWorkers();                      // the month decides who has a column
-  const wk = jobWorkers(n, type);
+  const wk = maintSheetWorkers(n, m, type);
   const store = payrollData[payrollKey(n, m, type)] || {};
   const perWorker = {}; wk.forEach(w => perWorker[w] = 0);
   let capTotal = 0;
@@ -1232,6 +1275,7 @@ function payrollTotalsFor(type) {
 function renderPayroll() {
   _renderPayrollBody();
   try { renderCustomSections(); } catch (e) { console.warn('[maint] added-job sections:', e); }
+  try { renderLoadingIncentive(); } catch (e) { console.warn('[maint] loading incentive:', e); }
 }
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
@@ -1310,7 +1354,7 @@ function _renderPayrollBody() {
     hint.classList.toggle('pay-hint-warn', !isLinked(n));
   }
 
-  const wk = jobWorkers(n, _payrollView);
+  const wk = maintSheetWorkers(n, m, _payrollView);
   const rows = payrollRows();
   const store = payrollData[payrollKey(n, m, _payrollView)] || {};
 
@@ -2267,11 +2311,22 @@ function _tpRegName(name) {
 }
 
 function tpWorkerColumns(n, rows) {
-  const reg = jobWorkers(n, 'transplanting');
   const onRecords = [...new Set(rows.flatMap(r =>
     (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))))];
+  /* A LEAVER IS A COLUMN ONLY WHERE THERE IS WORK IN IT — the records are
+     what say so here, and they are the same list `extra` is drawn from, so a
+     leaver this drops can never be one the sheet has anything for. */
+  const on = new Set(onRecords.map(_wkKey));
+  const reg = dropEmptyLeavers(jobWorkers(n, 'transplanting'), w => on.has(_wkKey(w)));
   const extra = onRecords.filter(name => !reg.includes(name)).sort();
   return { wk: reg.concat(extra), extra };
+}
+/* The PAPER's columns: the sheet's own, less anybody with no share on any
+   row of the month. */
+function tpPdfColumns(n, rows) {
+  const worked = new Set(rows.flatMap(r =>
+    (Array.isArray(r.workers) ? r.workers : []).filter(w => w && w.name).map(w => _tpRegName(w.name))));
+  return tpWorkerColumns(n, rows).wk.filter(w => worked.has(w));
 }
 /* The record's own figure, which is what the claim quotes: the keyed
    quantities where the job splits, the plot's source figure otherwise. */
@@ -3265,7 +3320,7 @@ function renderLoadingSeedlingsPayroll() {
     loadDoRecordsForPayroll(n, m);
   }
 
-  const wk = jobWorkers(n, 'loading_seedlings');
+  const wk = loadingSheetWorkers(n, m);
   if (_doRecordsLoading[key]) {
     tbl.innerHTML = `<tbody><tr><td style="padding:2rem;text-align:center;color:var(--text-faint);font-size:13px;">${t('pay.loading')}</td></tr></tbody>`;
     return;
@@ -3686,7 +3741,17 @@ function spWorkerColumns(rows, saved, names, hyNames) {
 function _spHyCrew() { return jobWorkers(SP_NURSERY, 'hyplug_soil') || []; }
 function _spHyNames(st) {
   const picked = (st && st.hyNames) || [];
-  return picked.length ? picked : _spHyCrew();
+  /* A NAME SOMEBODY PICKED IS THE OFFICE'S OWN ANSWER for that month and is
+     never narrowed. The CREW is the other thing — a standing list of who
+     COULD be keyed — so a leaver on it is an empty column for ever. See
+     dropEmptyLeavers; a name already carrying a figure stays. */
+  if (picked.length) return picked;
+  const on = new Set();
+  ((st && st.rows) || []).forEach(r => {
+    const s = ((st && st.saved) || {})[_spKey(r.key, 'hyplug')];
+    Object.keys((s && s.workers) || {}).forEach(w => { if (s.workers[w]) on.add(_wkKey(w)); });
+  });
+  return dropEmptyLeavers(_spHyCrew(), w => on.has(_wkKey(w)));
 }
 /* Each job has its own picker, so each band has its own names row: the soil
    filling does not hide its picker behind the size of its crew. */
@@ -4383,20 +4448,11 @@ function _fmtRate(r) {
 
    Capacity only — no money. Pay is worked out in the Nursery Payroll,
    which reads this same record. */
-/* PRINT beside the page heading: P & D, Manuring, Weeding and Interrow of the
-   nursery and month on screen, one file, a section per job. The office:
-   "一按 就是download该nursery pxd，weeding，manuring， interrow的工种". */
-/* ONLY THESE FOUR SHEETS HAVE A PRINT BUTTON (the office: *只有这四种工作的
-   Nov 2026 旁边会有print 其他不用*). The button prints the job on screen. */
-const MAINT_PRINT_JOBS = ['pd', 'manuring', 'interrow', 'loading_seedlings'];
+/* The Print beside the page heading came OFF (the office: *删掉旁边的print
+   button*); Worker Activity's download icon is the one way to the paper. */
 function _syncMaintPrintBtn() {
-  const b = document.getElementById('payroll-print-maint');
-  if (b) b.style.display = MAINT_PRINT_JOBS.includes(_payrollView) ? '' : 'none';
   const dl = document.getElementById('wr-dl-btn');
   if (dl) dl.style.display = _payrollView === 'mata_malam' ? 'none' : '';
-}
-function printMaintAll() {
-  return downloadPayrollPDF({ job: _payrollView, nurseries: [getNursery()], print: true });
 }
 function downloadPayrollPDF(opts) {
   /* ONE JOB, ONE OR MORE NURSERIES, ONE FILE. The office asked for a
@@ -4419,7 +4475,15 @@ function downloadPayrollPDF(opts) {
   const { jsPDF } = window.jspdf;
   opts = opts || {};
   /* opts.jobs: several maintenance jobs in one file, each a section of its
-     own, for the Print beside the page heading (printMaintAll). */
+     own, (no screen asks for it any more; kept for a caller that does). */
+  /* opts.pairs: [job, nursery] pairs, from the By Work / By Nursery window;
+     only the pairs ticked are drawn. */
+  const PAIRS = Array.isArray(opts.pairs) && opts.pairs.length
+    ? new Set(opts.pairs.map(p => p[0] + '|' + p[1])) : null;
+  if (PAIRS) {
+    opts.jobs = WR_DL_MAINT.filter(j => opts.pairs.some(p => p[0] === j));
+    opts.nurseries = ['BNN', 'UNN1', 'UNN2'].filter(k => opts.pairs.some(p => p[1] === k));
+  }
   const MAINT_JOBS = Array.isArray(opts.jobs) ? opts.jobs.filter(j => PAYROLL_TYPES[j]) : null;
   const JOB = (MAINT_JOBS && MAINT_JOBS[0]) || opts.job || _payrollView;
   const m = getMonth();
@@ -4545,8 +4609,8 @@ function downloadPayrollPDF(opts) {
   }
 
   /* Title block at the top of a page. Returns the y to carry on from. */
-  function titleBlock(typeLabel, part) {
-    let y = MARGIN;
+  function titleBlock(typeLabel, part, top) {
+    let y = top == null ? MARGIN : top;
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
     doc.text('MEGA JUTAMAS SDN BHD', MID, y + 5, { align: 'center' });
@@ -4578,8 +4642,14 @@ function downloadPayrollPDF(opts) {
   function drawTransplantingSheet() {
     const key = _tpPayrollKey(n, m);
     const rows = transplantingRows(n, m);
-    const { wk: cols } = tpWorkerColumns(n, rows);
+    /* ON PAPER ONLY THE PEOPLE WHO WORKED: a column with nobody's share in
+       it this month is white space (*"空白太大了"*). The screen keeps the
+       job list; the paper is the month. */
+    const cols = tpPdfColumns(n, rows);
     const agreed = (r) => tpAgreed(key, r);
+    /* A landscape sheet starts nearer the top, so a nursery's month fits on
+       as few pages as it can. */
+    const TOP = ORIENT === 'landscape' ? 12 : MARGIN;
     const noGate = !!_tpNoGate[key];
     const label = t('tab.transplanting');
 
@@ -4600,7 +4670,7 @@ function downloadPayrollPDF(opts) {
       const part = tchunks.length > 1
         ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${cols.length}`
         : '';
-      let y = titleBlock(label, part);
+      let y = titleBlock(label, part, TOP);
       const wkW = chunk.length ? (CONTENT_W - FIX) / chunk.length : 0;
       // A sheet with no names on it gives the room to Work rather than to nothing.
       const workW = chunk.length ? W_WORK : W_WORK + (CONTENT_W - FIX);
@@ -4628,13 +4698,21 @@ function downloadPayrollPDF(opts) {
         y += 14;
       } else {
         // Room under the last row for the total, the held-back line and the note.
-        const pageOf = payrollPlotPages(rows.map(r => ({ plot: r.plot_name })), {
-          rowH: ROW_H, floor: PH - MARGIN - 36, firstY: y, freshY: MARGIN + 27 + 9 + HEAD_H
-        });
+        const heldN = rows.filter(r => !tpNotDone(r) && !agreed(r)).length;
+        const skipN = rows.filter(r => tpNotDone(r)).length;
+        const BOTTOM = ORIENT === 'landscape' ? 12 : MARGIN;
+        const floor = PH - BOTTOM - (ROW_H + 1) - (heldN ? ROW_H + 4 : 0) - (skipN ? ROW_H + 4 : 0) - 4;
+        const freshY = TOP + 27 + 9 + HEAD_H;
+        const plotRows = rows.map(r => ({ plot: r.plot_name }));
+        /* PAGES ARE BALANCED, never filled one after another: as few pages
+           as the month needs, a plot never split, and the plots shared out
+           so no page is left nearly empty (U6 + U17, then U19 + U21). */
+        const pageOf = tpBalancedPages(plotRows, Math.floor((floor - freshY) / ROW_H))
+          || payrollPlotPages(plotRows, { rowH: ROW_H, floor, firstY: y, freshY });
         rows.forEach((r, ri) => {
           if (ri > 0 && pageOf[ri] !== pageOf[ri - 1]) {
             newPage();
-            y = titleBlock(label, part);
+            y = titleBlock(label, part, TOP);
             drawHead();
           }
           const job = TP_JOB[r.work_type];
@@ -4712,7 +4790,7 @@ function downloadPayrollPDF(opts) {
       }
 
       doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
-      doc.text(t('pay.autoNote'), MID, PH - MARGIN + 6, { align: 'center' });
+      doc.text(t('pay.autoNote'), MID, PH - (ORIENT === 'landscape' ? 12 : MARGIN) + 6, { align: 'center' });
       doc.setTextColor(0, 0, 0);
     });
 
@@ -4730,18 +4808,22 @@ function downloadPayrollPDF(opts) {
   function drawSeedPlantingSheet() {
     const st = _spCache[m];
     const rows = st.rows, saved = st.saved;
-    const { wk: cols } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
     const FIX = W_DATE + W_BATCH + W_QTY + W_SUM;
-    const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
-    const chunks = [];
-    for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
 
     let started = false;
     SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
       const job = j.job, label = t(j.label);
+      /* EACH JOB'S OWN WORKERS, and no others. The screen draws each band with
+         spOwnColumns (the soil filling's crew is not the sowing's), and the
+         paper must do the same -- the union of both lists here put the
+         sowing's names over the soil filling and the other way round. */
+      const cols = spOwnColumns(st, job);
+      const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
+      const chunks = [];
+      for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
       chunks.forEach((chunk, ci) => {
         if (started) newPage();
         started = true;
@@ -4822,7 +4904,7 @@ function downloadPayrollPDF(opts) {
     const cfg = PAYROLL_TYPES[type];
     const rows = payrollRowsFor(type, n);
     const store = payrollData[payrollKey(n, m, type)] || {};
-    const wk = jobWorkers(n, type);
+    const wk = maintSheetWorkers(n, m, type);
     let chunks = [];
     for (let i = 0; i < wk.length; i += maxPerPage) chunks.push(wk.slice(i, i + maxPerPage));
     if (!chunks.length) chunks = [[]];
@@ -4925,7 +5007,7 @@ function downloadPayrollPDF(opts) {
     const per = Math.max(1, Math.floor((CONTENT_W - FIXED) / 8));
     const label = t('tab.loadingSeedlings');
     const rows = loadingSeedlingsRows(n, m);
-    const wk = jobWorkers(n, 'loading_seedlings');
+    const wk = loadingSheetWorkers(n, m);
     let chunks = [];
     for (let i = 0; i < wk.length; i += per) chunks.push(wk.slice(i, i + per));
     if (!chunks.length) chunks = [[]];
@@ -5089,9 +5171,11 @@ function downloadPayrollPDF(opts) {
     NURS.forEach(nn => {
       n = nn;
       MAINT_JOBS.forEach(job => {
-        if (!jobWorkers(n, job).length) return;
+        if (PAIRS && !PAIRS.has(job + '|' + n)) return;
+        const cols = maintSheetWorkers(n, m, job).length;
+        if (!cols) return;
         JOB_TITLE = t(PAYROLL_TYPES[job].label);
-        startSection(orientFor('tick', jobWorkers(n, job).length));
+        startSection(orientFor('tick', cols));
         drawMaintSheet(job);
       });
     });
@@ -5100,7 +5184,7 @@ function downloadPayrollPDF(opts) {
     _pdfPrintOrSave(doc, fname, opts.print);
     return;
   }
-  if (MAINT_TYPE && !NURS.some(nn => jobWorkers(nn, MAINT_TYPE).length)) {
+  if (MAINT_TYPE && !NURS.some(nn => maintSheetWorkers(nn, m, MAINT_TYPE).length)) {
     alert(t('pay.noWorkers'));
     return;
   }
@@ -5108,13 +5192,15 @@ function downloadPayrollPDF(opts) {
   NURS.forEach(nn => {
     n = nn;
     if (MAINT_TYPE) {
-      startSection(orientFor('tick', jobWorkers(n, MAINT_TYPE).length));
+      startSection(orientFor('tick', maintSheetWorkers(n, m, MAINT_TYPE).length));
       drawMaintSheet(MAINT_TYPE);
     } else if (lsView) {
-      startSection(orientFor('loading', jobWorkers(n, 'loading_seedlings').length));
+      startSection(orientFor('loading', loadingSheetWorkers(n, m).length));
       drawLoadingSheet();
     } else if (tpView) {
-      startSection(orientFor('transplanting', tpWorkerColumns(n, transplantingRows(n, m)).wk.length));
+      /* The office: "永远都是横的". A nursery with no transplanting that month
+         has no worker column and fit portrait, which read as a fault. */
+      startSection('landscape');
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
@@ -5169,14 +5255,59 @@ function wrDownloadTitle(job) {
   if (PAYROLL_TYPES[job]) return t(PAYROLL_TYPES[job].label);
   return jobLabel(job);
 }
+/* THE FOUR MAINTENANCE JOBS DOWNLOAD TOGETHER, by work and by nursery
+   (the office: *"print button全权用右边的"*). Two lists, and ticking a row
+   opens its other half beside it, all ticked and each one untickable --
+   *"tick PxD, 旁边要出现选项 BNN UNN1 UNN2; tick BNN, 旁边要出现4个工作"*.
+   What is drawn is every (job, nursery) pair ticked in EITHER list, one file,
+   a section per nursery per job. Nothing starts ticked. */
+const WR_DL_MAINT = ['pd', 'weeding', 'manuring', 'interrow'];
+const WR_DL_NURS = ['BNN', 'UNN1', 'UNN2'];
+function wrDownloadIsMaint(job) { return WR_DL_MAINT.includes(job); }
+function _wrDlRow(kind, val, label, subs) {
+  return `<div class="wr-dl-row" data-kind="${kind}">
+    <label class="chk-label wr-dl-par"><input type="checkbox" class="wr-dl-p" value="${esc(val)}"
+      onchange="wrDlParent(this)"><span>${esc(label)}</span></label>
+    <span class="wr-dl-subs" hidden>${subs.map(([v, l]) => `<label class="wr-dl-sub"><input type="checkbox"
+      class="wr-dl-s" value="${esc(v)}" checked onchange="wrDownloadSync()"><span>${esc(l)}</span></label>`).join('')}</span>
+  </div>`;
+}
+function wrDlParent(box) {
+  const subs = box.closest('.wr-dl-row').querySelector('.wr-dl-subs');
+  subs.hidden = !box.checked;
+  if (box.checked) subs.querySelectorAll('.wr-dl-s').forEach(i => { i.checked = true; });
+  wrDownloadSync();
+}
+/* Every [job, nursery] ticked, from both lists, once each. */
+function wrDownloadPairs() {
+  const out = [], seen = new Set();
+  document.querySelectorAll('#wr-dl-modal .wr-dl-row').forEach(row => {
+    const p = row.querySelector('.wr-dl-p'); if (!p.checked) return;
+    row.querySelectorAll('.wr-dl-s').forEach(s => {
+      if (!s.checked) return;
+      const pair = row.dataset.kind === 'job' ? [p.value, s.value] : [s.value, p.value];
+      const k = pair.join('|'); if (!seen.has(k)) { seen.add(k); out.push(pair); }
+    });
+  });
+  return out;
+}
 function openWrDownload() {
-  const job = _payrollView, list = wrDownloadNurseries(job);
-  /* The nursery on screen starts ticked; one this job is not done in
-     (PN on a main-nursery job) starts on the first that it is. */
+  const job = _payrollView, maint = wrDownloadIsMaint(job);
+  const list = maint ? [] : wrDownloadNurseries(job);
   const cur = list.includes(getNursery()) ? getNursery() : list[0];
-  document.getElementById('wr-dl-title').textContent = 'Download — ' + wrDownloadTitle(job);
-  document.getElementById('wr-dl-sub').textContent =
-    t('pay.month') + ' ' + getMonth() + (list.length > 1 ? ' · tick one or more nurseries' : '');
+  document.getElementById('wr-dl-title').textContent = 'Download — ' + (maint ? 'Work Maintenance' : wrDownloadTitle(job));
+  document.getElementById('wr-dl-sub').textContent = t('pay.month') + ' ' + getMonth() +
+    (maint ? ' · tick a work or a nursery' : (list.length > 1 ? ' · tick one or more nurseries' : ''));
+  document.getElementById('wr-dl-jobs-wrap').style.display = maint ? '' : 'none';
+  document.getElementById('wr-dl-nur-head').style.display = maint ? '' : 'none';
+  document.getElementById('wr-dl-nurs').style.display = maint ? 'flex' : 'none';
+  document.getElementById('wr-dl-list').style.display = maint ? 'none' : 'flex';
+  const nurLabel = k => nurseryShort(k);
+  const jobLbl = j => t(PAYROLL_TYPES[j].label);
+  document.getElementById('wr-dl-jobs').innerHTML = maint
+    ? WR_DL_MAINT.map(j => _wrDlRow('job', j, jobLbl(j), WR_DL_NURS.map(k => [k, nurLabel(k)]))).join('') : '';
+  document.getElementById('wr-dl-nurs').innerHTML = maint
+    ? WR_DL_NURS.map(k => _wrDlRow('nur', k, nurLabel(k), WR_DL_MAINT.map(j => [j, jobLbl(j)]))).join('') : '';
   document.getElementById('wr-dl-list').innerHTML = list.map(k => `
     <label class="chk-label"><input type="checkbox" class="wr-dl-n" value="${esc(k)}"
       ${(k === cur || list.length === 1) ? 'checked' : ''} onchange="wrDownloadSync()">
@@ -5190,11 +5321,12 @@ function wrDownloadPicked() {
 }
 function wrDownloadSync() {
   const go = document.getElementById('wr-dl-go');
-  if (go) go.disabled = !wrDownloadPicked().length;
+  if (go) go.disabled = wrDownloadIsMaint(_payrollView) ? !wrDownloadPairs().length : !wrDownloadPicked().length;
 }
 async function wrDownloadGo() {
-  const job = _payrollView, picked = wrDownloadPicked();
-  if (!picked.length) return;
+  const job = _payrollView, maint = wrDownloadIsMaint(job);
+  const picked = maint ? [] : wrDownloadPicked(), pairs = maint ? wrDownloadPairs() : [];
+  if (maint ? !pairs.length : !picked.length) return;
   const go = document.getElementById('wr-dl-go');
   const was = go.textContent;
   go.disabled = true; go.textContent = 'Preparing…';
@@ -5215,7 +5347,8 @@ async function wrDownloadGo() {
       if (_cullCache[ym] === undefined && !_cullLoading[ym]) await loadCullIncentiveForPayroll(ym);
     }
     closeWrDownload();
-    downloadPayrollPDF({ job, nurseries: picked });
+    if (maint) downloadPayrollPDF({ pairs });
+    else downloadPayrollPDF({ job, nurseries: picked });
   } catch (e) {
     console.error('[maint] download:', e);
     alert('The PDF could not be made:\n\n' + ((e && e.message) || e));
@@ -5714,8 +5847,88 @@ function jobWorkers(n, job) {
   const m = (typeof getMonth === 'function' && document.getElementById('global-month')) ? getMonth() : '';
   return workersForMonth(MJMJobCrew.crewRows(_registerRows, groups, CREW_OPTS), m);
 }
+/* A LEAVER IS A COLUMN ONLY WHERE THERE IS WORK IN IT.
+
+   The office, over four worker columns of which three were empty from top to
+   bottom: *"为什么murtini revi revii还在？？"* All three are UNN 1 General
+   Workers switched off on the Worker Namelist, and all three have NEVER been
+   credited with anything — no transplant record, no maintenance record, no
+   tick, no added-job row, in any month on any sheet. Signups that came to
+   nothing.
+
+   WHAT KEPT THEM IS A RULE THAT IS RIGHT FOR SOMEBODY ELSE. workersForMonth
+   above keeps an inactive worker in every month up to the day they left,
+   because Asriawan was made Inactive on 3 December and his September work
+   must not vanish with him. That rule asks WHEN somebody left. A column asks
+   whether there is anything in it — and for somebody who has left those are
+   different questions, because nobody is going to tick a leaver, so an empty
+   column is the only thing it can ever be.
+
+   So a leaver keeps a column only where that sheet, that month, has work for
+   them. Asriawan's September is untouched (he is on those records) and the
+   three empty columns go.
+
+   THREE THINGS IN IT, and the first is what makes it safe:
+
+   - THE PICKERS ARE NOT NARROWED. nurseryCrewUnion, _matchWorkerName and the
+     correction dialogs still offer the whole month's list, so a leaver can be
+     added to a record or a row by hand — and the moment they are they have
+     work and the column is back. What narrows is only what is DRAWN.
+   - A NAME SOMEBODY PICKED BY HAND IS NOT TOUCHED. The Pre Nursery sheet's
+     names are keyed per month (nops_seed_planting_names) and are the office's
+     own answer for that month, not a standing crew list, so they stay. It is
+     the CREW — who COULD be ticked — that a leaver has no business being on.
+   - IT FAILS OPEN. A register that could not be read has no leavers to find,
+     so every column is drawn exactly as it was.
+
+   AND A COLUMN DROPPED WITH A TICK IN IT IS ALREADY LOUD: the payroll-offreg
+   banner names anybody ticked this month with no column, so this cannot take
+   a worker's capacity out of the totals silently. */
+function _wkKey(x) { return String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase(); }
+function dropEmptyLeavers(list, has) {
+  const rows = _registerRows || [];
+  if (_linkErr || !rows.length) return list;
+  const gone = new Set(rows.filter(r => r.active === false && r.full_name)
+    .map(r => _wkKey(r.full_name)));
+  if (!gone.size) return list;
+  return list.filter(w => !gone.has(_wkKey(w)) || has(w));
+}
+
+/* THE FOUR MAINTENANCE TICK SHEETS. Work is a tick in this month's own
+   store, which is what the sheet, its totals and its PDF all read. */
+function maintSheetWorkers(n, m, type) {
+  const store = payrollData[payrollKey(n, m, type)] || {};
+  const on = new Set();
+  Object.keys(store).forEach(id => {
+    const cells = store[id] || {};
+    Object.keys(cells).forEach(w => { if (cells[w]) on.add(_wkKey(w)); });
+  });
+  return dropEmptyLeavers(jobWorkers(n, type), w => on.has(_wkKey(w)));
+}
+
+/* LOADING SEEDLINGS. Work is being named on a DO's gang for this nursery. */
+function loadingSheetWorkers(n, m) {
+  const on = new Set();
+  (loadingSeedlingsRows(n, m) || []).forEach(({ d }) => {
+    (((d || {}).worked_by_by_nursery || {})[n] || []).forEach(w => on.add(_wkKey(w)));
+  });
+  return dropEmptyLeavers(jobWorkers(n, 'loading_seedlings'), w => on.has(_wkKey(w)));
+}
+
+/* A JOB THE OFFICE ADDED. Work is a figure or a tick on one of its rows. */
+function customJobSheetWorkers(n, job, st) {
+  const saved = (st && st.rows && st.rows[job.key]) || {};
+  const on = new Set();
+  Object.keys(saved).forEach(k => {
+    const w = (saved[k] && saved[k].workers) || {};
+    Object.keys(w).forEach(name => { if (w[name]) on.add(_wkKey(name)); });
+  });
+  return dropEmptyLeavers(jobWorkers(n, job.key), x => on.has(_wkKey(x)));
+}
+
 /* Everybody any job in this nursery could be ticked under — the list a
-   correction made from outside one sheet chooses from. */
+   correction made from outside one sheet chooses from. It is the WHOLE
+   month's list and is deliberately not narrowed: see dropEmptyLeavers. */
 function nurseryCrewUnion(n) {
   const out = (workers[n] || []).slice();
   ((window.MJMJobCrew && MJMJobCrew.JOBS) || []).forEach(j => {
@@ -5897,7 +6110,7 @@ const I18N = {
     'btn.reset':'↺ Reset to Defaults', 'btn.clearAll':'Clear All', 'btn.selectAll':'Select All',
     'sched.ticked':'ticked', 'sched.none':'not set yet',
     'tab.pd':'P & D — Spraying', 'tab.manuring':'Manuring', 'tab.weeding':'Weeding',
-    'tab.interrow':'Interrow Spray', 'tab.loadingSeedlings':'Loading Seedlings', 'tab.transplanting':'Transplanting', 'tab.cullIncentive':'Culling Monitoring', 'tab.seedPlanting':'Seed Planting & Hyplug', 'tab.hyplugSoil':'Mengisi Tanah ke Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Work Records', 'tab.maintList':'Monthly Maintenance Record', 'tab.chart':'Monthly Maintenance Performance', 'tab.watchman':'Monthly Night Watchman Record', 'tab.nightWatch':'Night Watchman', 'tab.watering':'Monthly Watering Record', 'rec.notSetUp':'This record is not set up yet. Nothing is recorded here.', 'tab.schedule':'Work Schedule', 'tab.payroll':'Worker Activity', 'tab.setting':'Settings',
+    'tab.interrow':'Interrow Spray', 'tab.loadingSeedlings':'Loading Seedlings', 'tab.transplanting':'Transplanting', 'tab.cullIncentive':'Culling Monitoring', 'tab.seedPlanting':'Seed Planting & Hyplug', 'tab.hyplugSoil':'Soil Filling to Hyplug', 'tab.mainNursery':'Main Nursery', 'tab.preNursery':'Pre Nursery', 'tab.record':'Work Records', 'tab.maintList':'Monthly Maintenance Record', 'tab.chart':'Monthly Maintenance Performance', 'tab.watchman':'Monthly Night Watchman Record', 'tab.nightWatch':'Night Watchman', 'tab.watering':'Monthly Watering Record', 'rec.notSetUp':'This record is not set up yet. Nothing is recorded here.', 'tab.schedule':'Work Schedule', 'tab.payroll':'Worker Activity', 'tab.setting':'Settings',
     'pay.form':'Worker Record', 'pay.month':'Month', 'pay.date':'Date', 'pay.plot':'Plot',
     'pay.plotCap':'Plot Capacity (seedlings)', 'pay.perWorker':'Capacity per Worker (seedlings)',
     'pay.totalCap':'Total (Capacity)', 'pay.rate':'Piece Rate (RM)', 'pay.totalRM':'Total (RM)',
@@ -5907,10 +6120,10 @@ const I18N = {
     'pay.spShort':'short by {n}', 'pay.spOver':'over by {n}',
     'pay.spNone':'No seed planting in {m}.',
     'pay.spNoTable':'Seed Planting cannot save yet: run shared/RUN_ME_seed_planting_workers.sql in Supabase. The rows below are read from the batch report as normal.',
-    'pay.spNoNameJob':'The Mengisi Tanah ke Hyplug names cannot be saved yet: run shared/RUN_ME_seed_planting_hyplug_names.sql in Supabase. Seed Planting names are unaffected.',
-    'pay.spNoJobCol':'Mengisi Tanah ke Hyplug cannot save yet: run shared/RUN_ME_hyplug_soil.sql in Supabase. The rows below are read from the batch report as normal, and Seed Planting is unaffected.',
+    'pay.spNoNameJob':'The Soil Filling to Hyplug names cannot be saved yet: run shared/RUN_ME_seed_planting_hyplug_names.sql in Supabase. Seed Planting names are unaffected.',
+    'pay.spNoJobCol':'Soil Filling to Hyplug cannot save yet: run shared/RUN_ME_hyplug_soil.sql in Supabase. The rows below are read from the batch report as normal, and Seed Planting is unaffected.',
     'pay.qtyHoles':'Qty to fill',
-    'pay.jobSeed':'Seed Planting', 'pay.jobHyplug':'Mengisi Tanah ke Hyplug',
+    'pay.jobSeed':'Seed Planting', 'pay.jobHyplug':'Soil Filling to Hyplug',
     'pay.spOffRemove':'Remove for this month', 'pay.spOffTip':'This job was not done this month: take its section off. Add it back any time.',
     'pay.spOffAdd':'+ Add back', 'pay.spOffNote':'not done in {m}',
     'pay.spOffHasFigures':'{j} still has figures keyed this month. Clear them first, then remove the section.',
@@ -14595,6 +14808,8 @@ async function loadSettingLists() {
   {
     const cg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === CULL_GROUPS_KEY);
     cullGroups = cg && cg.txt_value ? String(cg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
+    const lg = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === LI_GROUPS_KEY);
+    loadingIncGroups = lg && lg.txt_value ? String(lg.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
   }
   {
     const tf = ((cfgRes && cfgRes.data) || []).find(r => r && r.key === TF_KEY);
@@ -15196,6 +15411,117 @@ let _jcSaving = false;
 let cullGroups = [];
 let cullGroupsDraft = null;
 const CULL_GROUPS_KEY = 'cull_monitoring_groups';
+
+/* ── LOADING SEEDLINGS INCENTIVE ─────────────────────────────────────────
+   The office: *"Add a Loading Seedlings Incentive below. Qty always link the
+   sum of 3 nursery in that month ... it must show at the settings part so I
+   able to drag the relevant person in charge"*.
+
+   THE QTY IS NEVER KEYED. It is the month's Loading Seedlings sheet of BNN,
+   UNN 1 and UNN 2 added together -- `loadingSeedlingsRows` for each, the
+   very rows those three sheets draw, so the figure here cannot disagree with
+   the three totals above it. A DO is filed on ONE gang's sheet
+   (doLoaderQty), so adding the three counts no DO twice. The Pre Nursery
+   loads nothing and is not in it.
+
+   THE PEOPLE ARE GROUPS, LIVE. One nops_maint_config row holds the Team
+   Board groups dragged onto it on Worker List for Each Job; who is in a
+   group is read off the register on every draw, so somebody moved on the
+   Team Board moves here too. Nothing is priced yet: it is the record, and
+   whatever the incentive pays per seedling is a Piece Rate question for
+   the office. */
+const LI_GROUPS_KEY = 'loading_incentive_groups';
+const LI_NURSERIES = ['BNN', 'UNN1', 'UNN2'];
+let loadingIncGroups = [];
+let loadingIncGroupsDraft = null;
+
+function loadingIncentiveQty(m) {
+  const per = {};
+  let total = 0, waiting = false, err = '';
+  LI_NURSERIES.forEach(n => {
+    const key = _doPayrollKey(n, m);
+    if (_doRecordsErr[key]) err = _doRecordsErr[key];
+    if (_doRecordsCache[key] === undefined) { waiting = true; per[n] = null; return; }
+    const q = loadingSeedlingsRows(n, m).reduce((s, x) => s + (+x.qty || 0), 0);
+    per[n] = q; total += q;
+  });
+  return { per, total, waiting, err };
+}
+function loadingIncentivePeople() {
+  const seen = new Set(), out = [];
+  loadingIncGroups.forEach(g => _jcNames(g).forEach(nm => {
+    const k = String(nm).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (seen.has(k)) return;
+    seen.add(k); out.push({ name: nm, group: g });
+  }));
+  return out;
+}
+function renderLoadingIncentive() {
+  const box = document.getElementById('li-section');
+  if (!box) return;
+  if (_payrollView !== 'loading_seedlings') { box.innerHTML = ''; return; }
+  const m = getMonth();
+  LI_NURSERIES.forEach(n => {
+    const key = _doPayrollKey(n, m);
+    if (_doRecordsCache[key] === undefined && !_doRecordsLoading[key]) loadDoRecordsForPayroll(n, m);
+  });
+  const q = loadingIncentiveQty(m);
+  const people = loadingIncentivePeople();
+  const fig = (v) => v == null ? '…' : (v ? v.toLocaleString(USAGE_LOCALE) : '—');
+  const totalCell = q.waiting ? '…' : fig(q.total);
+  const peopleHtml = people.length
+    ? people.map(p => `<tr><td class="li-name">${esc(p.name)}</td>
+        <td class="li-grp">${esc(_jcGroupLabel(p.group))}</td>
+        <td class="li-qty">${totalCell}</td></tr>`).join('')
+    : `<tr><td colspan="3" class="li-none">${loadingIncGroups.length
+        ? 'Nobody is in the groups dragged onto Loading Seedlings Incentive today.'
+        : 'No person in charge yet. Drag a group onto Loading Seedlings Incentive in Settings, Worker List for Each Job.'}</td></tr>`;
+  box.innerHTML = `<div class="li-block">
+    ${q.err ? `<div class="pay-hint pay-hint-warn">${esc(q.err)}</div>` : ''}
+    <div class="card"><div class="tbl-wrap"><table class="sched-table li-tbl">
+      <thead>
+        <tr><th class="wk-th" colspan="5">Loading Seedlings Incentive — ${esc(m)}</th></tr>
+        <tr>${LI_NURSERIES.map(n => `<th>${esc(NURSERY_NAMES[n] || n)}</th>`).join('')}<th colspan="2">Total qty loaded</th></tr>
+      </thead>
+      <tbody><tr class="li-sum">${LI_NURSERIES.map(n => `<td>${fig(q.per[n])}</td>`).join('')}<td colspan="2"><b>${totalCell}</b></td></tr></tbody>
+    </table></div></div>
+    <div class="card li-people"><div class="tbl-wrap"><table class="sched-table li-ptbl">
+      <thead><tr><th>Person in charge</th><th>Group</th><th>Qty</th></tr></thead>
+      <tbody>${peopleHtml}</tbody>
+    </table></div></div></div>`;
+}
+
+/* The row on Worker List for Each Job. It takes groups like the job rows
+   above it and stores them in ONE config row, because the incentive is the
+   whole month across three nurseries, not one sheet per nursery. */
+function _jcLoadingIncRowHtml(editing) {
+  const list = editing && loadingIncGroupsDraft ? loadingIncGroupsDraft : loadingIncGroups;
+  const chips = list.length
+    ? list.map(g => {
+        const names = _jcNames(g);
+        const x = editing ? `<button type="button" class="jc-x" title="Take this group off" aria-label="Remove ${esc(_jcGroupLabel(g))}"
+           onclick="jcLiRemove('${esc(g)}')">&times;</button>` : '';
+        return `<span class="jb-chip jc-chip" title="${esc(names.length ? names.join(', ') : 'Nobody in this group today')}">${esc(_jcGroupLabel(g))}${x}</span>`;
+      }).join('')
+    : (editing ? `<span class="jc-drop-here">Drag a group here</span>` : '');
+  const drop = editing ? ` ondragover="jcDragOver(event)" ondragleave="jsDragLeave(event)" ondrop="jcLiDrop(event)"` : '';
+  return `<tr class="jc-li"><th class="jc-job" scope="row">Loading Seedlings Incentive</th>`
+    + `<td class="jc-cell" data-cell="loading_incentive"${drop}>${chips}</td></tr>`;
+}
+function jcLiDrop(ev) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('jb-cell-over');
+  const g = _jcDrag;
+  _jcDrag = null;
+  if (!g || !jobCrewDraft || !loadingIncGroupsDraft) return;
+  if (!loadingIncGroupsDraft.includes(g)) loadingIncGroupsDraft.push(g);
+  renderJobCrewSetting();
+}
+function jcLiRemove(g) {
+  if (!loadingIncGroupsDraft) return;
+  loadingIncGroupsDraft = loadingIncGroupsDraft.filter(x => x !== g);
+  renderJobCrewSetting();
+}
 const JC_SECTION_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2', 'UNE', 'OTHERS'];
 
 /* hyplug_soil is not a side bar entry of its own, so it is named here
@@ -15512,7 +15838,7 @@ function renderJobCrewSetting() {
 
   box.innerHTML = `<div class="jc-pal${editing ? ' jc-pal-live' : ''}">${palette}</div>
     <div class="tbl-wrap jc-wrap"><table class="jc-tbl"><thead>${head}</thead>`
-    + `<tbody>${body}${elsewhere}</tbody></table></div>`
+    + `<tbody>${body}${_jcLoadingIncRowHtml(editing)}${elsewhere}</tbody></table></div>`
     /* SAID ONCE, NOT EIGHTEEN TIMES. The default chips were this sentence
        written into every cell, which is what the office took off. It still
        has to be said somewhere: an empty cell and a cell reading Nobody
@@ -15548,6 +15874,7 @@ function jcEdit() {
   if (!maySetting()) return;
   jobCrewDraft = _jcState();
   cullGroupsDraft = cullGroups.slice();
+  loadingIncGroupsDraft = loadingIncGroups.slice();
   /* Culling Monitoring's names open with the rest, unless the card above
      is already editing them. Only a keyed rule can be: the built-in list
      has no rows to date a change against. */
@@ -15576,6 +15903,7 @@ function _jcOpenCullDraft() {
 function jcCancel() {
   jobCrewDraft = null;
   cullGroupsDraft = null;
+  loadingIncGroupsDraft = null;
   if (cmDraft && cmDraft.viaJc) { cmDraft = null; renderCullMonitoringSetting(); }
   renderJobCrewSetting();
 }
@@ -15781,6 +16109,10 @@ async function jcSave() {
       note: 'Team Board groups dragged onto Culling Monitoring on Worker List for Each Job. '
           + 'The people are in the dated Culling Monitoring rule.',
       updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: now });
+    if (loadingIncGroupsDraft) rows.push({ key: LI_GROUPS_KEY, txt_value: loadingIncGroupsDraft.join(','),
+      note: 'Team Board groups dragged onto Loading Seedlings Incentive on Worker List for Each Job. '
+          + 'Their people are the persons in charge listed under the Loading Seedlings sheet.',
+      updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: now });
     const { error } = await _supabase.from('nops_maint_config')
       .upsert(rows, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
     if (error) {
@@ -15794,6 +16126,9 @@ async function jcSave() {
     jobCrews = next;
     if (cullGroupsDraft) cullGroups = cullGroupsDraft.slice();
     cullGroupsDraft = null;
+    if (loadingIncGroupsDraft) loadingIncGroups = loadingIncGroupsDraft.slice();
+    loadingIncGroupsDraft = null;
+    try { renderLoadingIncentive(); } catch (_) {}
     jobCrewDraft = null;
     renderJobCrewSetting();
   } finally {
@@ -18472,7 +18807,7 @@ function cjSectionHtml(job, n, m) {
   const showPlot = job.rows === 'tp_plot' || (job.rows === 'manual' && !!cols.plot);
   const showBatch = !!cols.batch && job.rows !== 'tp_nursery';
   const showRemark = !!cols.remark;
-  const wk = jobWorkers(n, job.key);
+  const wk = customJobSheetWorkers(n, job, st);
   const lead = (job.rows === 'tp_nursery' ? 1 : 0) + (showDate ? 1 : 0) + (showPlot ? 1 : 0) + (showBatch ? 1 : 0);
   /* 平除的话加这个: a job shared equally carries a Capacity per Worker column
      after the workers, the row divided by the crew ticked. */

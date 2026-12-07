@@ -115,9 +115,21 @@ checkTrue('the claim is landscape', /const doc = pdfDoc\('landscape'\);/.test(tr
 const maps = PAY.slice(PAY.indexOf('async function drawDroneMaps'),
                        PAY.indexOf('async function downloadTransplantPDF'));
 checkTrue('each map page names its own orientation', /doc\.addPage\('a4', 'portrait'\)/.test(maps));
-checkTrue('…and is laid out to a portrait page', /const X = 25, W = 160;/.test(maps)
+checkTrue('…and is laid out to a portrait page', /const X = 15, W = 180;/.test(maps)
                                               && /const BOTTOM = 297 - 12;/.test(maps));
-checkTrue('…with the title centred on it', /centerX: 105, lineLeft: 25, lineRight: 185/.test(maps));
+checkTrue('…with the title centred on it', /centerX: 105, lineLeft: 15, lineRight: 195/.test(maps));
+/* TWO TO A PAGE, NEVER MORE — the office asked for it as a standing rule,
+   and it had been written in the comment and undone by a later pass once
+   already, so the count is pinned here and DRIVEN in
+   transplant_by_plot.cjs. */
+checkTrue('two maps to a page and no more', /const PER_PAGE = 2;/.test(maps));
+checkTrue('…and the card is sized off that count, not off how many are left',
+          /\(BOTTOM - TOP - GAP \* \(PER_PAGE - 1\)\) \/ PER_PAGE/.test(maps));
+/* The room the title leaves is read back off pdfTitle rather than written
+   down: a card laid out against a guessed number is how the first pass ran
+   off the foot of the paper. */
+checkTrue('…against the room the title actually leaves',
+          /TOP = titlePage\(\);/.test(maps) && !/const TOP = 59/.test(maps));
 
 console.log('\n6 · the page is used before it is turned');
 /* The old reserve was a flat 40mm on top of a 25mm margin, on a page 210

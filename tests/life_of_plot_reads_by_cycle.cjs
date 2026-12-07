@@ -171,6 +171,16 @@ const DATA = {
     const r = { scrolled: w.scrollLeft, gap: Math.round(td.getBoundingClientRect().left - w.getBoundingClientRect().left) };
     w.style.maxWidth = ''; w.scrollLeft = 0; return r;
   });
+  // The office: "为什么有些电脑要左右scroll" — on a laptop or a desk screen the
+  // record fits its panel; only a phone may scroll sideways.
+  for (const vw of [1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width: vw, height: 900 });
+    const fit = await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
+      const cut = [...w.querySelectorAll('td,th')].filter(c => c.scrollWidth > c.clientWidth + 1).length;
+      return { over: w.scrollWidth - w.clientWidth, cut, which: [...w.querySelectorAll('td,th')].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent.trim().slice(0,30)) }; });
+    ok(fit && fit.over <= 1 && fit.cut === 0, 'at ' + vw + 'px the transplant record fits with no sideways scroll and no figure cut', fit);
+  }
+  await page.setViewportSize({ width: 1500, height: 1000 });
   ok(frzL && frzL.scrolled > 0 && Math.abs(frzL.gap) <= 2, 'the plot column stays on the left while the record scrolls sideways', frzL);
   ok(frz && frz.scrolled > 0 && Math.abs(frz.gap) <= 2, 'the month row stays at the top while the record scrolls', frz);
   await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
@@ -286,6 +296,30 @@ const DATA = {
   ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Pusingan Jualan & Transplant/.test(rot.sub), 'the side bar opens Pusingan Jualan & Transplant; the heading stays Life of Plot', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
+  // No hover on the grid ("我不要hover了"): a figure with more to say LIFTS under the
+  // mouse and a CLICK opens it ("稍微立体一点 让人家知道可以按 然后按下去才显现").
+  {
+    const noTitle = await pr.evaluate(() => document.querySelectorAll('#lp-rot .lp-rot-grid [title]').length);
+    ok(noTitle === 0, 'no figure on the grid carries a browser hover (title)', noTitle);
+    const sel = '#lp-rot .lp-rot-grid .ln[data-rtip]';
+    const has = await pr.evaluate(s => !!document.querySelector(s), sel);
+    ok(has, 'a figure carries what the hover used to say, for the click', has);
+    if (has) {
+      await pr.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center', inline: 'center' }), sel);
+      const el = pr.locator(sel).first();
+      await el.hover(); await pr.waitForTimeout(250);
+      const lift = await el.evaluate(e => getComputedStyle(e).transform);
+      ok(lift && lift !== 'none', 'under the mouse the figure lifts, so it reads as something to press', lift);
+      const before = await pr.evaluate(() => { const b = document.getElementById('lp-rtip'); return b ? getComputedStyle(b).display : 'none'; });
+      ok(before === 'none', 'nothing is shown until it is pressed', before);
+      await el.click();
+      const card = await pr.evaluate(() => { const b = document.getElementById('lp-rtip'); return b ? { d: getComputedStyle(b).display, t: b.textContent } : null; });
+      ok(card && card.d === 'block' && card.t.length > 3, 'pressing it shows what the hover said', card);
+      await pr.click('#lp-title');
+      const after = await pr.evaluate(() => getComputedStyle(document.getElementById('lp-rtip')).display);
+      ok(after === 'none', 'a click anywhere else closes it', after);
+    }
+  }
   ok(R.yms && R.yms[0] === '2025-01' && R.yms[R.yms.length - 1] === '2027-12', 'every year is one strip, 2025 through next year, to scroll sideways', R.yms && [R.yms[0], R.yms[R.yms.length - 1]]);
   const wh = await pr.evaluate(async () => { const w = document.querySelector('#lp-rot .lp-rot-wrap'); w.scrollLeft = 0; await new Promise(r => setTimeout(r, 250)); const a = w.scrollLeft;
     w.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); const b = w.scrollLeft;
@@ -340,6 +374,10 @@ const DATA = {
   ok(cy.charts[1] && cy.charts[1].plots.B11 && cy.charts[1].plots.B11.v === '1' && cy.charts[1].plots.B11.w === 50, 'B11 transplant: one cycle went in during 2026, so 1, the bar to Cycle 1', cy.charts[1] && cy.charts[1].plots.B11);
   ok(cy.charts[0] && cy.charts[0].plots.B11 && cy.charts[0].plots.B11.v === '1', 'B11 sales: one cycle sold in 2026 (the May 2025 one), so 1, never a fraction', cy.charts[0] && cy.charts[0].plots.B11);
   ok(await pr.evaluate(() => !document.querySelector('#lp-cyc-charts .lp-cyc-v')), 'no figure column after the bars');
+  {
+    const lr = await pr.evaluate(() => { const c = [...document.querySelectorAll('#lp-cyc-charts .lp-cyc-chart')].map(e => e.getBoundingClientRect()); return c.length === 2 ? { sameTop: Math.abs(c[0].top - c[1].top) < 2, leftFirst: c[0].right <= c[1].left } : null; });
+    ok(lr && lr.sameTop && lr.leftFirst, 'the two charts sit LEFT and RIGHT, not one under the other ("不要上下 要变成左右")', lr);
+  }
   ok(cy.charts[0] && cy.charts[0].axis.join() === 'Cycle 1,Cycle 2', 'a finishing line at each full capacity: Cycle 1, Cycle 2', cy.charts[0] && cy.charts[0].axis);
   ok(cy.charts[0] && cy.charts[0].plots.B13 && cy.charts[0].plots.B13.v === '0' && cy.charts[0].plots.B13.w === 0, 'a plot with no cycle sold reads 0, no bar', cy.charts[0] && cy.charts[0].plots.B13);
   if (process.env.SHOT) await pr.screenshot({ path: path.join(process.env.SHOT, 'lop_rotprint.png'), fullPage: true });
@@ -688,6 +726,54 @@ const DATA = {
   ok(e16.length === 0, 'no page errors', e16);
   if (process.env.SHOT16) await p16.screenshot({ path: process.env.SHOT16, fullPage: true });
   await p16.close();
+
+  console.log('17. no figure in the Pusingan grid sits on another, at any width (the office: "不要讲一个改一个")');
+  // Every shape the grid draws: grace windows of one to four months with the sales figure
+  // in the first, a middle and the last month, a window over the year end, an early and
+  // an on-time plot, a target cell carrying both figures, and actual cells with both bars
+  // and their early / late tags. Drawn on the REAL page, under its real CSS and font.
+  for (const w of [1100, 1280, 1440, 1920]) {
+    const e17 = [], p17 = await openPage(DATA, e17);
+    await p17.setViewportSize({ width: w, height: 1000 });
+    await p17.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
+    await p17.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
+    await p17.waitForTimeout(400);
+    const bad = await p17.evaluate((only) => {
+      const Bt = (batch, tDate, m) => ({ batch, tDate, tByMonth: m });
+      const mk = (plot, cycles) => ({ plot, batches: cycles.flat(), cycles: cycles.map(c => ({ batches: c })) });
+      const plots = [];
+      [1, 2, 3, 4, 5].forEach((late, i) => plots.push(mk('L' + late, [[Bt('a' + i, '2025-02-05', { '2025-02': 5000 })], [Bt('b' + i, '2026-0' + (1 + late - 1) + '-05', { ['2026-0' + (1 + late - 1)]: 5000 })]])));
+      plots.push(mk('E1', [[Bt('e1', '2025-02-05', { '2025-02': 5000 })], [Bt('e2', '2025-10-05', { '2025-10': 5000 })]]));
+      plots.push(mk('S1', [[Bt('s1', '2025-01-05', { '2025-01': 3000 }), Bt('s2', '2025-03-05', { '2025-03': 2000 })], [Bt('s3', '2025-12-05', { '2025-12': 3000 }), Bt('s4', '2026-04-05', { '2026-04': 2000 })]]));
+      plots.push(mk('Y1', [[Bt('y1', '2025-04-05', { '2025-04': 4000 })], [Bt('y2', '2026-07-05', { '2026-07': 4000 })]]));
+      plots.push(mk('T1', [[Bt('t1', '2025-06-05', { '2025-06': 4000 })], [Bt('t2', '2026-04-05', { '2026-04': 4000 })]]));
+      const caps = {}; plots.forEach(x => caps[x.plot] = 5000);
+      const dos = [];
+      plots.forEach((x, i) => x.batches.forEach((b, j) => { const d = new Date(b.tDate); d.setMonth(d.getMonth() + 8); dos.push({ id: 900 + i * 10 + j, delivery_date: d.toISOString().slice(0, 10), status: 'Completed', remark: '', plot_1: x.plot, qty_1: 2500, batch_1: b.batch }); }));
+      const model = { groups: [{ key: 'BNN', plots }] };
+      const out = [];
+      for (const y of (only ? [only] : ['2026', '2027'])) {
+        const rows = lpRotation(model, 'BNN', y, dos, caps, '2026-12', { trMonths: 10, colMonths: 9 });
+        const g = document.getElementById('lp-rot-all');
+        g.innerHTML = lpRotationGridHtml(rows, { year: y, todayYM: '2026-12' });
+        const R = e => e.getBoundingClientRect();
+        const lns = [...g.querySelectorAll('.ln, .lag')].filter(e => R(e).width > 0 && e.textContent.trim());
+        for (let i = 0; i < lns.length; i++) for (let j = i + 1; j < lns.length; j++) {
+          if (lns[i].contains(lns[j]) || lns[j].contains(lns[i])) continue;
+          const a = R(lns[i]), c = R(lns[j]);
+          if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(y + ' overlap ' + lns[i].textContent + ' / ' + lns[j].textContent);
+        }
+        lns.forEach(e => { const h = e.closest('.lp-rot-cc, .lp-rot-gbox'); if (!h) return; const a = R(e), hb = R(h); if (a.left < hb.left - 1 || a.right > hb.right + 1 || a.top < hb.top - 1 || a.bottom > hb.bottom + 1) out.push(y + ' outside ' + e.textContent); });
+        if (!g.querySelector('.lp-rot-gbox')) out.push(y + ': no grace box drawn, so nothing was checked');
+        g.querySelectorAll('.lp-rot-gbox').forEach(b => { if (!b.querySelector('.ln.t')) out.push(y + ' a grace box with no transplant target in it: ' + b.getAttribute('style')); });
+      }
+      return out;
+    }, process.env.Y17 || null);
+    ok(bad.length === 0, w + ' wide: every figure sits clear of every other and inside its own cell', bad.slice(0, 6));
+    ok(e17.length === 0, 'no page errors', e17);
+    if (process.env.SHOT17) await p17.screenshot({ path: process.env.SHOT17.replace('.png', '_' + w + '.png'), fullPage: true });
+    await p17.close();
+  }
 
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

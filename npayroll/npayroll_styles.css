@@ -279,10 +279,21 @@ tbody tr.pn-head th { background: var(--tbl-head-bg); color: var(--tbl-head-tx);
            vertical-align: middle; }
 /* A JOB TOTAL IS NOT THE CLAIM TOTAL, so it does not wear the foot's weight
    -- two figures of the same colour, one above the other, is how somebody
-   signs for the wrong one. */
-tbody tr.pn-sub-row td { background: var(--tbl-sub-bg); font-weight: 700; color: var(--text-head);
-           border-top: 1px solid var(--tbl-line-strong); border-bottom: 1px solid var(--tbl-line-strong); }
-tbody tr.pn-sub-row:hover td { background: var(--tbl-sub-bg) !important; }
+   signs for the wrong one.
+
+   IT IS THE LIGHT GREEN OF THIS PALETTE and the foot is the dark one --
+   *"Subtotal （颜色浅绿色）"*, over a sheet whose two band feet were the
+   neutral grey every other table uses. One hue at two weights says which
+   is which without a word, which is what let the rows be named Subtotal
+   and Grand Total at all. `--ink-light` is #edf4f0 to `--tbl-total-bg`'s
+   #1b4332; both are the module's own tokens, so nothing new is invented.
+
+   SCOPED TO THIS SHEET, because `--tbl-sub-bg` is the token every subtotal
+   in the module reads and the office asked about this one. The day they
+   want the rest, the change is that token and every tab is re-judged. */
+tbody tr.pn-sub-row td { background: var(--ink-light); font-weight: 700; color: var(--ink-deep);
+           border-top: 1px solid var(--ink-mid); border-bottom: 1px solid var(--ink-mid); }
+tbody tr.pn-sub-row:hover td { background: var(--ink-light) !important; }
 tbody tr.pn-sub-row td:first-child { text-align: left; }
 
 .empty { text-align: center !important; color: var(--text-faint); padding: 40px 14px; font-size: var(--fs-base); }
@@ -612,12 +623,16 @@ tr:hover .cal-btn, .cal-btn:focus-visible { opacity: 1; }
   font-variant-numeric:tabular-nums;}
 .pt-wd{font-size:11px;font-weight:700;color:var(--ink-deep);margin-top:5px;
   font-variant-numeric:tabular-nums;}
-/* The job split inside a Pre Nursery card. The two jobs are priced at
-   different rates, so a card reading 5,000 biji and RM 117.08 cannot be
-   checked against itself without saying how the 5,000 divides — and it is
-   MUTED and SMALL because the composition is for the reader who stops,
-   where the total is for the one going across. Drawn only where both jobs
-   have something on that batch; see renderPreNurseryGlance(). */
+/* WHICH JOB a Pre Nursery card is about, on its own line under the batch.
+   A card is one job on one batch — the two are never added — so the job has
+   to be on the face of it, and it is SET DARKER than the batch above it
+   because the batch is the same word on every card of a run while the job
+   is what the run IS. See renderPreNurseryGlance(). */
+.pt-job{display:block;margin-top:2px;color:var(--ink-deep);font-weight:800;}
+
+/* A muted line under a card's total. The Pre Nursery ribbon carried the job
+   split here and no longer has one to carry; kept for any card that wants a
+   composition under its figure. */
 .pt-sub{font-size:10px;font-weight:600;color:var(--text-muted);margin-top:4px;
   line-height:1.45;font-variant-numeric:tabular-nums;}
 

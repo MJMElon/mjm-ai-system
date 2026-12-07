@@ -3195,6 +3195,14 @@ different letters or digits give different keys.
 two copies. `shared/CHECK_why_not_in_phone_history.sql` names any record
 whose stored nursery disagrees with its plot's, on every plot.
 
+## A row with NO DATE is not done, and not done is 0
+
+The office, over a U7-R row with no date and nobody ticked reading 179:
+*"没有日期的就是当作没做 没做=0"*. `linkedQty` stands a dateless row at TODAY
+(the plot's standing count), so `recQty` now answers 0 for a row whose
+`tarikh` does not parse, before the keyed and frozen figures. The screen
+reads 0 and the Worker Record PDF a dash, and nothing is paid on it.
+
 ## Checked stops a figure being a formula
 
 A linked quantity on the Work Maintenance list is a live sum of the batch
@@ -4069,6 +4077,89 @@ argument is that the tick is rule 1 of that function, so a restated copy of
 either would prove nothing about the ordering. **9 of its 20 checks fail on the
 previous build**, the two headline ones in the office's own terms.
 **Nothing to run in the database.**
+
+### AND A LEAVER WITH NOTHING IN THE COLUMN IS NOT A COLUMN
+
+The office, over four worker columns of which three were empty top to bottom:
+*"为什么murtini revi revii还在？？"*
+
+**ALL THREE ARE REAL ROWS AND ALL THREE ARE EMPTY, which was read off the
+register before anything was changed.** Murtini, revi and revii are UNN 1
+General Workers switched off on the Worker Namelist — revi and revii on 25
+Nov, Murtini on 3 Dec — and between them they have **0 transplant records, 0
+maintenance records, 0 ticks and 0 added-job rows, in any month, on any
+sheet.** Signups that came to nothing.
+
+**WHAT KEPT THEM IS A RULE THAT IS RIGHT FOR SOMEBODY ELSE.** `workersForMonth`
+keeps an inactive worker in every month up to the day they left, because
+Asriawan was made Inactive on 3 December and his September work must not
+vanish with him — the section above is that. **That rule asks WHEN somebody
+left. A column asks whether there is anything in it**, and for a leaver those
+are different questions: nobody is going to tick somebody who has gone, so an
+empty column is the only thing it can ever be. No date rule could have dropped
+these three either, which is worth knowing before anybody tries one — they
+were switched off MID-MONTH, so they were on the register for most of
+November however the question is asked.
+
+So **a leaver keeps a column only where that sheet, that month, has work for
+them.** `dropEmptyLeavers` is the rule and there are four readers of it, one
+per kind of sheet, because what counts as work differs: a tick in the month's
+store (`maintSheetWorkers`), a name on a DO's gang (`loadingSheetWorkers`), a
+name on a record (`tpWorkerColumns`), a figure on a row
+(`customJobSheetWorkers`).
+
+Six things in it, and four are rules this file already has:
+
+- **NO FIGURE MOVES, BY CONSTRUCTION, and that is what made this safe to do
+  at all.** A plot is divided among the names TICKED on it (`cap /
+  ticked.length`), so a column dropped for having nothing was dividing
+  nothing. Section 6 of the test drives the shipped `payrollTotalsFor` with
+  the leavers in the register and then out of it and asserts every share and
+  the capacity total are identical.
+- **THE PICKERS ARE NOT NARROWED**, which is the other half of that safety.
+  `nurseryCrewUnion`, `_matchWorkerName` and the correction dialogs still
+  offer the whole month's list, so a leaver can be put on a record or a row by
+  hand — and the moment they are, they have work and the column is back. What
+  narrows is only what is DRAWN.
+- **A NAME SOMEBODY PICKED BY HAND IS SOMEBODY'S ANSWER.** The Pre Nursery
+  sheet's names are keyed per month (`nops_seed_planting_names`) and are not a
+  standing crew list, so they stay exactly as keyed. It is only the CREW —
+  who COULD be ticked — that a leaver has no business being on, so the one
+  thing narrowed there is the `_spHyCrew` fallback an untouched month falls
+  back to.
+- **THE SCREEN AND THE PDF CANNOT DRIFT**, because the PDF builders and the
+  orientation arithmetic call the same four functions rather than
+  `jobWorkers` — a sheet with eight columns and paper with five is the
+  thinner-copy fault this file is full of. **Section 7 of the test is the
+  sweep that holds it**: every `jobWorkers(` in the file must be inside a
+  narrowing function or one of the three named pickers.
+- **IT FAILS OPEN.** A register that could not be read has no leavers to find,
+  so every column is drawn exactly as it was.
+- **A DROPPED COLUMN WITH A TICK IN IT IS ALREADY LOUD**: the `payroll-offreg`
+  banner names anybody ticked this month with no column, so this cannot take a
+  worker's capacity out of the totals silently.
+
+**THE CLAIM IS DELIBERATELY NOT NARROWED, and it is named rather than buried.**
+`maintClaimNames` in `npayroll_script.js` has the same date rule
+(`_rowsOnMonth`), so those three still draw an RM 0.00 line on the Work
+Maintenance claim. The reason not to copy the fix there is that the claim pays
+a second way the sheet does not: `maintFieldCredits` credits a verified field
+record **where the Worker Record saved no tick**, so "has a tick" is not the
+whole of "has work" on that page, and a record test written from the ticks
+alone would take a leaver's pay. The cost of leaving it is a zero line, which
+moves no money. The day the office points at it, the narrowing has to ask the
+field credits as well, and `maintFieldCredits` is handed the very list it
+would be narrowing — which is the knot to untie first.
+
+**Nothing to run in the database.**
+`tests/an_empty_leaver_is_not_a_column.cjs` is 33 checks and **27 fail on the
+previous build**, the headline one in the office's own names. Every lifted
+rule is installed as a stub that SAYS it is missing and every call goes
+through `S()`, so the previous build fails 27 times by name rather than the
+harness dying on the first absent function — the house trap, met and planned
+for. **The six that pass on both builds are the controls**: the three figures
+that must not move, the off-register extra, and the hand-picked Pre Nursery
+names.
 
 ## Two lists, two people: what to DO and what to CHECK
 
@@ -6762,6 +6853,19 @@ Worker Namelist now writes TODAY as the last day when Inactive is saved with
 the box empty, and the month readers (`workersForMonth` here,
 `_rowsOnMonth` in `npayroll_script.js`) take `updated_at` as the last day
 where none was keyed. Change one, change the other.
+**The Transplanting PDF shares plots out evenly** (*"U6 U17 一页 U19 U21 一页
+... 空白太大了"*): `tpBalancedPages` takes the fewest pages a plot-at-a-time
+fill needs and splits the plots over them so the fullest page is least full,
+never splitting a plot (a plot longer than a page falls back to
+`payrollPlotPages`). A landscape sheet starts and ends 12 mm from the edge,
+the floor reserves only the total and the held / not-done lines that exist,
+and **the paper drops a worker with no share in the month**
+(`tpPdfColumns`, also what picks portrait or landscape). The screen keeps
+the job list. `tests/transplant_pdf_pages_are_balanced.cjs`.
+**The Transplanting PDF is ALWAYS landscape** (*永远都是横的*), whatever the crew: a month with no record left no worker column and came out portrait. `tpPdfColumns` still decides the columns. **And on the SCREEN an inactive worker with nothing in the month has no
+column** (*"他们不是inactive了嘛"*), in `tpWorkerColumns`: the month rule keeps
+them on the list for the month they left in, which is right only where they
+worked it. An inactive worker who DID work the month keeps the column.
 
 **In view mode a job divided EQUALLY is the tick alone and the split job is
 the figure** (*平除的部分用tick 没有的就用号码*): Blanket Spray, Lining and
@@ -8244,6 +8348,37 @@ was invisible on screen. Four of them are rules rather than fixes:
   picture of a plot and is read standing in it, so it wants the tall page;
   the claim is a wide table and keeps the wide one. A page that wants its own
   shape has to **name** it.
+- **A DRONE MAP PAGE CARRIES TWO MAPS AND NEVER MORE**, and the office asked
+  for that as a standing rule rather than as a fix to one month: *"太小了
+  地图一页只可以有两张 请永远记得"*. Half an A4 is the smallest a drone map is
+  worth printing at, because the reason to print one is to stand in the plot
+  and compare it with what is there — a thumbnail answers nothing about the
+  ground. **It had been written down once and undone**: two-to-a-page shipped
+  first, a later pass made the pages ONE PER NURSERY on the argument that
+  five maps over three pages split a nursery in the middle of nowhere in
+  particular, and that put UNN 1's seven flights on a single sheet at a
+  seventh of the room each — with the source comment still claiming two to a
+  page the whole time. So the count is **driven** now (section *SEVEN MAPS
+  ARE FOUR PAGES* in `tests/transplant_by_plot.cjs`) as well as read out of
+  the file, and the two asks were never in conflict: a nursery is still one
+  RUN of pages, it is simply more than one page long. Three things fall out,
+  each a way this goes quietly wrong:
+  - **The heading is on EVERY page**, the rule the Seed Planting claim
+    already follows. A second sheet of pictures under no heading is a sheet
+    nobody can place, and these are evidence.
+  - **Every card is the same size, which is why the height is worked out off
+    the COUNT PER PAGE and never off how many are left.** A last page holding
+    one card could have it at full height, and that is the wrong answer:
+    these pictures are read against each other and against the ground, so one
+    map printed at twice the scale of the one before it is a comparison
+    nobody can make. A lone last card sits at the top of its page and leaves
+    the rest blank, which is honest.
+  - **The room the title leaves is MEASURED off `pdfTitle`, never written
+    down.** A card laid out against a guessed number is how the first pass
+    came to put 305mm of cards on a page 297 tall.
+  - **The margins are 15mm and not 25.** Width is the other half of *too
+    small*: at 160mm a 16:9 map is held by its WIDTH and leaves white above
+    and below, so widening the card widens the picture and nothing else.
 - **Reserve what the foot actually needs, never a round number.** The
   Transplanting claim kept a flat 40mm on top of a 25mm margin, so rows
   stopped 65mm above the foot of a page 210 tall: eight workers broke onto a
@@ -11668,6 +11803,43 @@ Named now, with its neighbour. The Used For dropdown offers `hyplug_soil`,
 or the RM 0.027 could not be set anywhere and the claim would be stuck on
 the figure in the code.
 
+#### THE LABEL IS ENGLISH BECAUSE THE PAGE IS
+
+The job shipped under the office's own Malay — *Mengisi Tanah ke Hyplug* —
+sitting directly under *Seed Planting* on an English sheet, and they asked
+for it in one line: *"是马来文 但是这个页面是英文 换成 Soil filling to
+hyplug"*. It is **Soil Filling to Hyplug** now, in Title Case like every
+label beside it.
+
+**THE KEY DID NOT MOVE**, which is the rule System Setting and the
+`seedplant` tab already follow for the same reason: `hyplug_soil` is what
+every record, every rate row, every saved crew and every permission is filed
+under, and a label that took its key with it would read all of them as
+unset. Five places say the word and all five moved together — `PN_JOBS` and
+`CAT_LABEL` in `npayroll_script.js`, the Used For option in
+`npayroll_dashboard.html`, and `pay.jobHyplug` / `tab.hyplugSoil` (plus the
+two run-this-file sentences) in the **English** dictionary of
+`plot_maintenance_script.js`. **The BM dictionary keeps the Malay**, which
+is the whole point: the complaint is Malay on the English page, not Malay.
+
+**AND THE FALLBACK UNIT WENT WITH IT.** `unit: 'biji'` was the other Malay
+word on that sheet. It is only ever shown where no Piece Rate row exists —
+the office's own row says *Hole*, and `pnJobRate` has always preferred it —
+so the fallback now reads `hole`, which is what the office would see on a
+database where the rate has not been keyed.
+
+**THE REST OF THE SWEEP CAME BACK CLEAN**, which is worth writing down so
+the next person does not run it again. `jenis` and `aka` on `MAINT_TYPES`
+and `TRANSPLANT_JOBS` are Malay and must stay — they are the office's own
+keyed work-type strings, matched against the database — and every `label`
+beside them was already English (*Polybag Filling 15" x 18"*, *Interrow
+Spray*). The Malay headings written into `nursery_ops_maintenance.html`
+(*Tarikh*, *Racun / Chemical*) are the markup default that `applyI18n`
+rewrites, and the English dictionary answers *Date* and *Chemical*. The only
+Malay left on an English page was this job.
+
+**Nothing to run in the database.**
+
 #### THE RATE THE OFFICE ALREADY KEYED IS RE-FILED, NEVER DUPLICATED
 
 The first version of the SQL inserted its own rate row, and the office sent
@@ -11788,11 +11960,11 @@ Transplanting sheet's own `.pt-glance`, reused rather than copied — one
 office reads both claims, and a summary answering the same question in a
 different shape is a shape somebody has to learn twice.
 
-**WHAT DIFFERS IS THE UNIT, and it follows from the sheet.** Transplanting's
-four cards are its four JOBS, which are its columns. This sheet's columns
-are the BATCHES, so these are batches — which is also the unit the office
-named. A card per job here would have been two cards saying what the two
-band totals already say.
+**WHAT DIFFERED WAS THE UNIT, and the office has since put it back.** This
+ribbon shipped as a card per BATCH, on the reasoning that this sheet's
+COLUMNS are batches; it is a card per JOB now, with the batches inside it,
+which is Transplanting's own shape after all. The sub-section below is that
+and the whole of why.
 
 Four things in it:
 
@@ -11803,15 +11975,12 @@ Four things in it:
   reads first, and two walks of the same records is the fault this file has
   a heading about. The test asserts the cards add up to exactly `c.qty` and
   `c.amount`.
-- **A BATCH ON BOTH JOBS CARRIES THE SPLIT**, in `.pt-sub`, muted and small.
-  The two jobs are priced at different rates, so **7,760 biji and RM 183.20
-  cannot be checked against each other** by anybody who does not know how
-  the 7,760 divides. It is drawn ONLY where both jobs have something —
-  otherwise it would read "all of it" and "none of it", two lines of type
-  for no information, which is the rule the Life of Seedlings split already
-  follows.
-- **A HELD BATCH IS ON NO CARD.** 279 is keyed and not Checked, so it pays
-  nothing; a summary that counted it would be the one figure on the page
+- **THE COMPOSITION IS `.pt-sub`, muted and small**, because it is for the
+  reader who stops where the total is for the one going across. It carried
+  the JOB split inside a batch card; it carries the BATCHES inside a job
+  card now, which is the same rule one unit along.
+- **A HELD BATCH IS ON NO CARD, and a job with nothing Checked draws no
+  card at all.** 279 is keyed and not Checked, so it pays nothing; a summary that counted it would be the one figure on the page
   claiming money the claim underneath does not pay. The note still names it.
 - **The ribbon is CLEARED on both early returns.** Left standing over
   *Loading…* it is last month's figures on this month, which is the one kind
@@ -11823,25 +11992,167 @@ were nowhere on its form. Same drawing, same figures, same rounding, and
 **said ONCE on page one**, exactly as Transplanting says it: these are the
 month's totals and not this page of them, so a second copy overleaf invites
 somebody to add the two pages together. **It WRAPS, which Transplanting's
-does not have to** — that sheet has exactly four cards and this one has a
-card per batch, so `CARD_MIN` decides how many fit a row and the row count
-follows the paper rather than a number typed here. A dozen batches at four
-to a row is three rows rather than twelve slivers with their money cut off.
+does not have to** — `CARD_MIN` decides how many fit a row, so the row count
+follows the paper rather than a number typed here, and a third Pre Nursery
+job is a third tile and nothing else. The card is as TALL as the batches
+inside it, one height for every card in the band or it comes out ragged.
 
 Section 5 of `tests/the_pre_nursery_pays_two_jobs.cjs` holds it — the
 arithmetic off the lifted `preNurseryClaim`, the cards off the REAL page,
-and the band off the real claim form. **10 of its 61 checks fail on the
-previous code**, each by NAME: `byBatch` is guarded with `|| []` and the
-screen read answers `'no #seedplant-glance on the page'` rather than
-throwing. `SHOT=/path.png` draws the tab as the office sees it, which is how
-the ribbon was judged — a check cannot read a layout.
+and the band off the real claim form. Every reader is guarded with `|| []`
+and the screen read answers `'no #seedplant-glance on the page'` rather than
+throwing, so a failure arrives by NAME. `SHOT=/path.png` draws the tab as
+the office sees it, which is how the ribbon was judged — a check cannot
+read a layout.
 
 **One thing seen while doing it and NOT changed**: a job band with fewer
 batches than the widest ends short of the table's right edge, because
 `jobTable` draws that job's own columns and only the grand total spans the
 widest. It is how the stacked sheet has always drawn and the office has not
 mentioned it; padding each band to the widest would move the upper table's
-column widths as well, which is a change nobody asked for.
+column widths as well, which is a change nobody asked for. **That is the
+paragraph the section below takes back**, and the office is the one who
+asked for it.
+
+##### A TILE IS ONE JOB ON ONE BATCH, and the TOTAL ROW is where the two are added
+
+Two sentences about one screen, and read together they are not the
+contradiction they look like.
+
+> *"把seed planting和mengisi tanah分开 不要10326 x 2 会看不懂哪里来的"*
+>
+> *"pre nursery total 那里 也要有Batch 280 两个工作的total batch 281 的total"*
+
+**THE SAME SEEDLINGS ARE WORKED TWICE.** 10,326 seeds were planted into
+batch 280 and the same 10,326 holes were filled with soil, so **20,652 is
+not a count of anything standing anywhere** — it is one lot of seedlings
+counted twice because two jobs were done on them. MONEY is additive
+(RM 206.52 + RM 278.80 really is the RM 485.32 the month pays) and QUANTITY
+is not, and the card carried one of each under one heading with no way to
+say which was which.
+
+**THE MUTED SPLIT LINE WAS THE SCREEN ARGUING FOR A FIGURE THAT SHOULD NOT
+HAVE BEEN THERE**, which is the fault this file has a heading about one
+screen along. It said `Seed Planting: 10,326` and `Mengisi Tanah ke Hyplug:
+10,326` under a headline of 20,652, which reads as a batch of 20,652
+seedlings whose halves happen to be equal. The office read it and asked
+what the number was.
+
+**SO A CARD IS ONE JOB ON ONE BATCH** (`cards`, beside `byBatch`), ordered
+by JOB and then by batch — the same order as the two bands underneath,
+which the office asked for in those words (*"分上下两部分就好"*). The batch
+is the top line because the cards run job by job: the job is the same word
+down a whole run and the batch is what varies.
+
+**IT WENT THE OTHER WAY FOR AN AFTERNOON AND CAME BACK, and the reversal
+is the part worth keeping.** It shipped as ONE TILE A JOB with the batches
+as a muted line inside it — *"seed planting 一个， hyplug一个 batch就放在
+tile里面"* — which is Transplanting's own ribbon exactly and reads
+perfectly well on paper. The office saw it and answered in one line:
+*"还是上一个版本比较好 有四个tile的"*.
+
+**THEY ARE RIGHT ABOUT WHAT A TILE IS FOR.** It is read at a glance, and
+the figure somebody wants at a glance is one batch of one job — which is
+the figure the column under it carries, so the eye travels in a straight
+line from the ribbon to the sheet. A tile reading 20,534 is a total of two
+batches: one more number to take apart before it says anything, with the
+parts set small underneath it in the place with the least room for them.
+The argument FOR one tile a job was that it matches Transplanting; the
+argument against is that this sheet's columns are batches and that one's
+are not.
+
+Four things in it:
+
+- **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, which is the office's
+  own first sentence, and the test asks it of their own number: 7,760 must
+  be on no tile.
+- **THE CARDS ADD UP TO EXACTLY WHAT THE MONTH PAYS**, which the test
+  asserts rather than trusting — the card is read first and a ribbon that
+  disagreed with the sheet under it is the worse of the two faults.
+- **THE CARDS ARE IN `jobs`' OWN ORDER**, which is the order the bands are
+  drawn in, so the ribbon and the sheet read top to bottom the same way.
+- **A HELD BATCH IS ON NO CARD** — 279 is keyed and not Checked, so it pays
+  nothing, and a summary that counted it would be the one figure on the
+  page claiming money the claim underneath does not pay.
+
+**AND THEN THE OPPOSITE, ON THE ROW BELOW, AND IT IS NOT A CONTRADICTION:
+THE DIFFERENCE IS WHERE THE SUM IS READ.** The PRE NURSERY TOTAL row's
+batch cells were a blank `colspan`, so the one row that adds the two jobs
+up said nothing about where its 41,068 came from. It carries 20,652 and
+20,416 now — the very figure the card may not show — because **here the two
+band feet are stacked directly above it, each reading 10,326**, so the sum
+is one glance from both the figures that make it. On a card 20,652 stands
+alone and has to be taken on trust. A total nobody can derive is the fault;
+a total you can watch being made is a total.
+
+**THAT TOOK THE SHARED COLUMNS, which is the paragraph above being taken
+back.** The foot can only carry a figure per batch if the column it sits in
+means the same batch in both bands — and each band drew its OWN batches, so
+where the two jobs differ (a batch Checked on one of them and not the other)
+the lower band's first column was a different batch from the upper band's,
+and the band ended short of the table's right edge. **`cols` is
+`c.byBatch`** — every batch EITHER job was Checked on, in the sheet's own
+day-then-batch order — and every band, the foot and the PDF all draw it.
+A job with nothing on a batch draws a DASH there, which is the truth about
+it. The cost the old paragraph feared (the upper band's column widths
+moving) is real and is what was bought.
+
+**AND A COLUMN OF NOTHING BUT DASHES HAD TO LEARN IT IS FIGURES.**
+`tidyTable` types a column by what it holds, and its all-dashes rule reads
+a heading naming *batch* as words — right for a column of batch NAMES on
+another sheet, wrong for `Batch 278 · 05 Oct`, which is one batch's own
+figures. So the lower band's empty batch columns typed as TEXT and drifted
+LEFT while the same batch sat RIGHT in the band above — the one thing
+shared columns exist to stop. **A heading carrying a number of its own is
+about ONE thing and never a column OF that thing**, so the word list does
+not apply to it. That is one line in `tidyTable`, it moves no table in
+`every_payroll_table_lines_up.cjs` or `every_payroll_tab_reads_the_same
+.cjs`, and the test asks the RENDERED alignment of both bands rather than
+the class.
+
+**AND THE TWO FEET ARE NAMED Subtotal AND GRAND TOTAL** — *"Seed Planting
+total 改去 Subtotal （颜色浅绿色） … PRE NURSERY TOTAL 改去 Grand Total
+(颜色保持）"*.
+
+**THAT OVERTURNS "EACH TOTAL NAMES ITS JOB", and the office is right about
+why.** The band heading sits DIRECTLY above its own foot with the job and
+its rate on it, so the row was saying the same thing twice in the place
+with the least room for it. What the name was really protecting — two
+figures of the same colour one above the other, which is how somebody signs
+for the wrong one — is now done by the COLOUR: the subtotal is this
+palette's light green (`--ink-light`, #edf4f0) and the foot is its dark one
+(`--tbl-total-bg`, #1b4332). One hue at two weights says which is which
+without a word, which is what let the rows be named at all.
+
+- **SCOPED TO THIS SHEET.** `--tbl-sub-bg` is the token every subtotal in
+  the module reads and the office asked about this one, so the rule is on
+  `.pn-sub-row`. The day they want the rest, the change is that token and
+  every tab is re-judged.
+- **ON PAPER ONLY THE WORDS MOVED.** The claim form's fills are the
+  module's indigo throughout (`HF`/`TF`/`JF`) and the two rows have always
+  shared `TF`; recolouring one of them green would be half a palette. The
+  words still tell them apart, the band heading is redrawn above its foot
+  after every page break, and the office is reading the screen.
+- **BOTH SAY IT THE SAME WAY**, because one claim with two wordings is two
+  wordings that drift.
+
+**And the labels SURVIVED the tiles going back**, which is why the revert
+was done hunk by hunk rather than as a `git revert`: the office asked for
+Subtotal and Grand Total in a message of their own and has not retracted
+either, and the commit that carried them also carried a parallel session's
+work on three other files.
+
+**Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
+.cjs` is 70 checks and **17 of them failed on the build before the total
+row carried its batches**, each by NAME — every reader is guarded and the
+screen reads answer `'no #seedplant-table on the page'` rather than
+throwing. Its section 6 is the total row and the shared columns; the PDF
+half is COUNTED rather than read by position, because the jsPDF stub
+records lines and not cells: 7,760 is on no tile, so its one appearance IS
+the grand total, and the em dash is drawn ten times where it was four,
+which is the shared columns filling the Hyplug band in. `SHOT=/path.png`
+draws the tab as the office sees it, which is how every one of these
+layouts was judged — a check cannot read a layout.
 
 ## Project Monitoring System signs nobody in: it reads the portal's login
 
@@ -13208,13 +13519,18 @@ The office: *"Work Activity 全部应该要有一个Download button for 不同�
 - `wrDownloadGo` reads the data a nursery not on screen needs (transplanting,
   DOs, culling) BEFORE the file is made.
 
-**Print beside the page heading** (*"Batu Niah Nursery — Nov 2026"*, on Work
-Records and Worker Activity; `printMaintAll`) downloads P & D, Manuring,
-Weeding and Interrow of the nursery and month on screen in ONE file, a
-section per job (`downloadPayrollPDF({ jobs })`); a job with no crew draws no
-sheet. It opens the PRINTER WINDOW (`print: true`: `autoPrint` and a hidden
-iframe, the Seed Audit route), where the office picks Save as PDF or a
-printer; it downloads only if that fails.
+**There is no Print beside the page heading** (*"Batu Niah Nursery — Nov
+2026"*): it printed the four maintenance jobs and the office took it off
+(*删掉旁边的print button*). The download icon on Worker Activity is the way
+to the paper; `printMaintAll` and its CSS went with the button.
+
+**On P & D, Weeding, Manuring and Interrow the download window is By Work
+and By Nursery, nested** -- *"tick PxD, 旁边要出现选项 BNN UNN1 UNN2; tick BNN,
+旁边要出现4个工作 可以untick"*. Ticking a job opens BNN / UNN1 / UNN2 beside it,
+ticking a nursery opens the four jobs beside it, all ticked and untickable;
+nothing starts ticked. What is drawn is every (job, nursery) pair ticked in
+EITHER list, once (`wrDownloadPairs`), ONE file, a section per nursery per job
+(`downloadPayrollPDF({ pairs })`). The other jobs keep the By Nursery list.
 
 `tests/every_job_downloads_by_nursery.cjs` serves the repository itself;
 23 checks, all failing on the previous page. Nothing to run in the database.
@@ -13810,6 +14126,17 @@ says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
 "Testing 123" DOs of 2 to 4 Dec 2026) is left out of Pusingan Jualan on Life of
 Plot and the Site Audit, beside the cancelled ones. The DOs are not touched.
 
+**The Pusingan grid has NO hover** (*"hover出现的太慢了"*, *"我不要hover了"*): a
+figure with more to say LIFTS under the mouse so it reads as a button, and a
+CLICK opens what the hover used to say in one card (`#lp-rtip`, one document
+listener, `lpRotBindTips`, installed by `lpRotEnsureCss` on both pages); a click
+elsewhere or Esc closes it. The texts move from `title` to `data-rtip`;
+`opt.hover` on `lpRotationGridHtml` keeps the old titles for a caller that asks.
+**The two cycle charts sit LEFT and RIGHT** (*"不要上下 要变成左右"*), on screen
+and on paper; a screen under 900px stacks them. **The Transplant record by year
+scrolls INSIDE its rounded panel** (`.lp-rec-panel` > `.lp-rec-wrap`), so the
+corners no longer eat the table and the scrollbar (*"上下角落被吃掉"*).
+
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
 transplant 的最底下"*): the two cycle charts sit under the grid, with their
@@ -14105,3 +14432,59 @@ A new office page needs the script tag in its head; section 4 of
 drives the shared file on `tests/fixtures/page_memory.html` and the real
 Nursery Maintenance page through a reload. `audit_sw.js` VER moved with it.
 Nothing to run in the database.
+
+**The Pusingan grid, standardised** (the office, Dec 2026): a Target figure is
+an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
+black on an orange (#DDA04B) outline for sales, white on a #94c000 outline for
+transplant. **Every transplant green in the grid is #94c000** (the office's own
+colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
+cell is one size and two slots** (a Target cell is FLATTER, 54px, tall enough for both figures, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
+the top half, transplant always in the bottom, each with its early/late tag,
+whether or not anything is in it, each bar at the TOP of its half so bars line up across a row with a tag hanging under. **The Transplant record by year fits the
+screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
+the window; only under 720px does it scroll sideways); the plot column wraps.
+Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.
+
+**THE TRANSPLANT TARGET IS OPTION 3** (the office, Dec 2026, after seeing the
+boss). Sales always follow the ACTUAL (actual + colMonths). The NEXT transplant
+target follows the actual when the plot was transplanted EARLY or on time
+(actual + trMonths), and stays FIXED when it was LATE (the target + trMonths):
+then the late batch own sales land on that fixed month, so the target is a
+WINDOW from the fixed month to actual + trMonths, the grace period, drawn as ONE box spanning those months (`.lp-rot-gbox`, the office: "不要两个框框 只要一个") in
+the transplant green #94c000, the transplant target centred across it and the sales figure at the top of its own month (`.lp-rot-cc.tgt.grace` goes clear, `trGrace` on the month, a legend swatch).
+Early is before the window opens, late after it closes, inside it on time
+(`trLag` carries `dueS` / `dueE`). The n-th transplant of a cycle is set against
+the n-th of the cycle before (`tDisp` / `tEnd` in `lpRotation`); the first cycle
+known starts the chain on its own actual. Only the transplant TARGET month and
+the early/late tag moved; the seedling figures, the % and the sales are as they
+were. The Site Audit draws through the same builder. Nothing to run in the
+database. The last block of `tests/the_transplant_target_reads_as_the_office.cjs`
+holds it (4 of its checks fail on the previous code).
+## Loading Seedlings Incentive: three nurseries, and its people are dragged
+
+Under the Loading Seedlings sheet on Worker Activity (`#li-section`,
+`renderLoadingIncentive`, drawn on that sheet only). The office: *"Qty always
+link the sum of 3 nursery in that month ... drag the relevant person in
+charge"*.
+
+- **The qty is never keyed**: `loadingSeedlingsRows` for BNN, UNN1 and UNN2
+  added (`loadingIncentiveQty`), so it is the three sheets' Total Capacity and
+  cannot disagree with them. A DO sits on ONE gang's sheet (doLoaderQty), so
+  no DO counts twice. The Pre Nursery is not in it. The other two nurseries'
+  DOs are read when the section draws.
+- **The people are Team Board groups**, dragged onto the **Loading Seedlings
+  Incentive** row of Settings → Worker List for Each Job (`jcLiDrop`,
+  `jcLiRemove`), saved by the same Save as ONE `nops_maint_config` row,
+  `loading_incentive_groups`. Who is in a group is read off the register on
+  every draw. Each person in charge is listed against the month total.
+- **Nothing is priced or claimed yet**; the payroll does not read it.
+  Nothing to run in the database. `tests/loading_seedlings_incentive.cjs`.
+
+**No figure in the Pusingan grid may sit on another** (*"不要讲一个改一个"*, over a
+90% printed on top of a grace box 100%). A sales figure in ANY month of a grace
+window sends the transplant line to the foot of the box (it asked only the first
+month), and a window that began the year before carries its transplant % in this
+year part too (`trGraceAt`). Section 17 of `tests/life_of_plot_reads_by_cycle.cjs`
+draws every grace shape on the REAL page at 1100 to 1920 wide and fails on any
+two figures overlapping, a figure outside its cell, or a grace box with no %.
+Run it after any change to the grid.

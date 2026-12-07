@@ -442,18 +442,40 @@
                 return { start: s0, first, soldY, trMonths };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
+            /* THE TRANSPLANT TARGET IS OPTION 3 (the office, Dec 2026). Sales always
+               follow the actual (actual + colMonths). The transplant target of the
+               NEXT cycle follows the actual when the plot was transplanted EARLY or
+               on time (actual + trMonths), and stays FIXED when it was LATE (target
+               + trMonths) -- but then the sales of that late batch land on the fixed
+               month, so the target is a WINDOW running to actual + trMonths, the
+               grace period, boxed in orange. Early is before the window opens, late
+               is after it closes, anything inside is on time. The n-th transplant of
+               a cycle is set against the n-th of the cycle before; the first cycle
+               known starts the chain on its own actual. tDisp maps an actual month
+               to the month its next target opens; tEnd to the month it closes. */
+            const tDisp = {}, tEnd = {};
+            const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
+            const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
                 if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
-                /* EVERY transplant month is early or late, not only the first (the
-                   office: Aug 75% should read "2 months earlier"). The cycle n-th
-                   transplant is set against the cycle before it n-th one; a month with
-                   no partner in the cycle before carries no tag. */
-                if (i > 0) {
-                    const prev = cyc[i - 1].trMonths.length ? cyc[i - 1].trMonths : [cyc[i - 1].start];
-                    const mine = cy.trMonths.length ? cy.trMonths : [cy.start];
-                    mine.forEach((m, j) => { if (prev[j]) trLag[m] = { lag: mDiff(prev[j], m) - P.trMonths, from: prev[j] }; });
-                }
+                due[i] = parts[i].map((A, j) => {
+                    const prevA = i > 0 ? parts[i - 1][j] : null;
+                    if (!prevA) return null;
+                    return { s: tDisp[prevA], e: tEnd[prevA], from: prevA };
+                });
+                parts[i].forEach((A, j) => {
+                    const D = due[i][j];
+                    if (D) trLag[A] = { lag: A < D.s ? mDiff(D.s, A) : A > D.e ? mDiff(D.e, A) : 0, from: D.from, dueS: D.s, dueE: D.e };
+                    if (!D || A <= D.s) { tDisp[A] = tEnd[A] = lpShiftYM(A, P.trMonths); }
+                    else { tDisp[A] = lpShiftYM(D.s, P.trMonths); tEnd[A] = lpShiftYM(A, P.trMonths); }
+                });
             });
+            const dispOf = pm => tDisp[pm] || lpShiftYM(pm, P.trMonths);
+            // The actual months whose target opens in month ym, and the months inside a grace window.
+            const srcOf = {}, grace = {};
+            Object.keys(tm).forEach(pm => { (srcOf[dispOf(pm)] = srcOf[dispOf(pm)] || []).push(pm); });
+            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { for (let m = tDisp[pm]; m <= tEnd[pm]; m = lpShiftYM(m, 1)) grace[m] = { s: tDisp[pm], e: tEnd[pm] }; } });
+            const srcs = ym => (srcOf[ym] || []).slice().sort();
             const months = [];
             for (let m = 1; m <= 12; m++) {
                 const ym = year + '-' + String(m).padStart(2, '0');
@@ -474,6 +496,11 @@
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
                    go. The cell and the balance hover are both read as a share of it. */
+                const trPlanOf = m => srcs(m).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m2) => a2 + t(m2), 0), 0);
+                const trTgtOf = m => (list => { const r = list.map(pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m2) => a + t(m2), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm])).filter(x => x.pct != null || x.show);
+                        if (!list.length) return lpTrTargetPct(0, cap, P);
+                        if (r.length <= 1) return r[0] || lpTrTargetPct(0, cap, P);
+                        return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(m));
                 const colPart = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
                     const sum = [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0);
                     return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
@@ -485,17 +512,21 @@
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
                     colPlanB: (sm => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(colMonthsOf(sm).reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.colMonths)),
-                    trPlanB: (pm => Object.keys(fills).map(b => ({ batch: b, qty: tgtMonths(pm).reduce((a, m) => a + (fills[b][m] || 0), 0) })).filter(x => x.qty > 0))(lpShiftYM(ym, -P.trMonths)),
+                    trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: tgtMonths(lpShiftYM(ym, -P.trMonths)).reduce((a, m) => a + t(m), 0),
+                    tr: t(ym), trPlan: trPlanOf(ym),
+                    trGrace: grace[ym] || null,
+                    /* A window that began in an earlier year still names its target, or
+                       this year's part of the box is an empty green box. */
+                    trGraceAt: grace[ym] ? { plan: trPlanOf(grace[ym].s), target: trTgtOf(grace[ym].s) } : null,
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
                     // every TARGET is the share of its cycle.
                     trPct: cap > 0 && t(ym) > 0 ? (q => q >= (P.trActualFull != null && P.trActualFull !== '' ? Number(P.trActualFull) || 0 : 92) ? 100 : q)(Math.max(1, Math.round(t(ym) / cap * 100))) : null,  // 92% or more reads 100% (the office: 'actual transplant 92%以上都算满 我们主要是看有没有on time')  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
                     trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
-                    trTarget: (pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m) => a + t(m), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm]))(lpShiftYM(ym, -P.trMonths)),
+                    trTarget: trTgtOf(ym),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
             /* CYCLES IN THE YEAR, for the printed version (the office: "种了一次就是1
@@ -632,7 +663,7 @@
            (the office: "背景就原本紫色 下一行 更浅一点的紫色"). The bands go at the
            end, so the cells keep their order for anybody reading them in turn. */
         const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
-        let bands = '';
+        let bands = '', gboxes = '';  // grace boxes go at the end, like the bands, so the cells keep their order
         let h = `<div class="lp-rot-stk a" style="grid-area:1/1/span 1/span 2"></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
             const m = MON[+ym.slice(5, 7) - 1];
             return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
@@ -676,7 +707,23 @@
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
                 const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT ? ` title="${tipT}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                const gr = x.trGrace, grCls = gr ? ' grace' + (gr.s === x.ym ? ' gs' : '') + (gr.e === x.ym ? ' ge' : '') : '';
+                const tipG = gr ? `Transplant target window ${gr.s} to ${gr.e}: the plot was transplanted late, so the target stays fixed and the months up to the late batch own date are a grace period` : '';
+                const tipT2 = [tipT, tipG].filter(Boolean).join(' / ');
+                const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
+                /* A GRACE WINDOW IS ONE BOX over all its months, with the transplant
+                   target centred across it (the office: "不要两个框框 只要一个 然后
+                   100%放两个框框的中间"). The cells under it go clear and keep only
+                   their sales figure, at the top; the box sits behind them. */
+                if (gr && (gr.s === x.ym || mi === 0)) {
+                    let n = 0; while (mi + n < r.months.length && r.months[mi + n].ym <= gr.e) n++;
+                    /* A sales figure in ANY month of the window sits at the top of its
+                       cell, so the transplant line goes to the foot of the box, or the
+                       two print on top of each other (it asked only the first month). */
+                    const anyS = r.months.slice(mi, mi + n).some(y => y.colPlan > 0 && (!y.colTarget || y.colTarget.show));
+                    gboxes += `<div class="lp-rot-gbox lp-rot-top${anyS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ((A => A && A.plan > 0 && (!A.target || A.target.show) ? `<span class="ln t" title="Transplant target (${gr.s}): ${fmt(A.plan)}">${fig(A.plan, A.target && A.target.pct != null ? A.target.pct : pctOf(A.plan), '🌱')}</span>` : '')(x.trGraceAt))}</div>`;
+                }
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -711,6 +758,8 @@
                     if (!L) return '';
                     const n = Math.abs(L.lag), mo = n + ' mo';
                     const word = L.lag > 0 ? mo + ' late' : L.lag < 0 ? mo + ' early' : 'on time';
+                    if (L.dueS) { const w = L.dueS === L.dueE ? L.dueS : L.dueS + ' to ' + L.dueE;
+                        return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${what}: target ${w}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' late' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' early' : 'on time'}">${word}</span>`; }
                     const tip = `${what}: due ${due} months after ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
                     return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${tip}">${word}</span>`;
                 };
@@ -718,11 +767,16 @@
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
                 if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
-                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
+                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}><span class="slot top">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}</span><span class="slot bot">${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</span></div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
-        return h + bands;
+        /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
+           a figure that has more to say LIFTS under the mouse so it reads as a
+           button, and a CLICK opens what the hover used to say ("鼠标动到它的时候
+           稍微立体一点 让人家知道可以按 然后按下去才显现"). The text moves from
+           title to data-rtip; opt.hover keeps the old title for a caller that asks. */
+        return opt.hover ? h + bands + gboxes : (h + bands + gboxes).replace(/ title="([^"]*)"/g, ' data-rtip="$1"');
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
@@ -734,25 +788,52 @@
 .lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
-.lp-rot-cc.tgt .ln.s { color:#B8732A; font-weight:700; }
-.lp-rot-cc.tgt .ln.t { color:#2E7D4F; font-weight:700; }
+/* A Target figure is an OUTLINED figure (the office handed over the look:
+   black on an orange outline for sales, white on a green outline for
+   transplant). paint-order keeps the stroke behind the letters. */
+.lp-rot-cc.tgt .ln.s, .lp-rot-cc.tgt .ln.t { font-weight:900; paint-order:stroke fill; -webkit-text-stroke-width:4px; letter-spacing:.02em; }
+.lp-rot-cc.tgt .ln.s { color:#1f1a14; -webkit-text-stroke-color:#DDA04B; }
+.lp-rot-cc.tgt .ln.t { color:#fff; -webkit-text-stroke-color:#94c000; }
+.lp-rot-cc.tgt .ln b { font-size:15.5px; font-weight:900; }
 .lp-rot-cc.act .ln { font-weight:800; }
-.lp-rot-cc .ln.t1 { background:#2E7D4F; color:#fff; }
+.lp-rot-cc .ln.t1 { background:#94c000; color:#1f2a0e; }
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
-.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#B8732A; background:#fff; }
-.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#2E7D4F; background:#fff; }
+.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #DDA04B; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#fff; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #94c000; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
-.lp-rot-legend .sw.at { background:#2E7D4F; color:#fff; }
+.lp-rot-legend .sw.at { background:#94c000; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
    figure is a right-aligned box as wide as "100%", figures tabular. */
-.lp-rot-cc .ln b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
+.lp-rot-cc .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.two .ln b { display:inline-block; min-width:4.2ch; text-align:right; }
 /* A cell with ONE figure centres it (the office: "如果格子里只有单独的号码 就放中间"). */
+.lp-rot-cc .slot:empty { visibility:hidden; }
 .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
 .lp-rot-cc { min-height:48px; }
+/* EVERY CELL IS THE SAME SIZE AND TWO SLOTS (the office: "有些格子大有些小 我要
+   standardize", "如果只有transplant 那就在下半部分"): sales always in the top
+   half, transplant always in the bottom, each half tall enough for a figure
+   and its early/late tag, whether or not anything is in it. */
+.lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
+/* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
+.lp-rot-gbox { z-index:1; border:2.5px solid #94c000; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
+.lp-rot-gbox.under { justify-content:flex-end; }
+.lp-rot-gbox .ln { display:block; text-align:center; line-height:1.35; color:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:4px #94c000; letter-spacing:.02em; }
+.lp-rot-gbox .ln b { display:inline-block; font-size:15.5px; font-weight:900; }
+.lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
+.lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
+.lp-rot-legend .sw.gr { border:2.5px solid #94c000; background:#f6fbe6; }
+.lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
+/* Every target cell is tall enough for BOTH figures, so a row stays one height
+   (the office: 框框太小). */
+.lp-rot-cc.tgt { height:54px; min-height:54px; gap:4px; }
+.lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
+/* The BAR sits at the top of its half and the tag hangs under it, so every sales
+   bar is on one line across the row and every transplant bar on another, tag or
+   no tag (the office: alignment). */
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
 .lp-rot-cc .lag { font-size:9.5px; font-weight:800; border-radius:4px; padding:0 4px; line-height:1.5; }
@@ -786,12 +867,43 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw gr"></span>Grace period</span></div>`;
     }
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
-        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;
+        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS + LP_RTIP_CSS;
         document.head.insertBefore(st, document.head.firstChild);
+        lpRotBindTips();
+    }
+    /* The click card: ONE element, ONE listener on the document, so a grid drawn
+       again needs nothing bound. A click on the figure opens it under the figure,
+       a click on the same figure or anywhere else (or Esc) closes it. A figure
+       inside a cell answers before the cell (the innermost data-rtip wins). */
+    const LP_RTIP_CSS = `
+.lp-rot-grid [data-rtip] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
+.lp-rot-grid [data-rtip]:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(60,30,60,.22), 0 1px 0 rgba(255,255,255,.7) inset; position:relative; z-index:3; }
+.lp-rot-grid [data-rtip]:active { transform:translateY(0); box-shadow:0 1px 3px rgba(60,30,60,.25); }
+.lp-rot-grid [data-rtip].on { box-shadow:0 0 0 2px #7a4a82; }
+#lp-rtip { position:fixed; z-index:9000; max-width:340px; background:#2b2116; color:#fbf5fc; font-size:13.5px; font-weight:600; line-height:1.5; padding:9px 12px; border-radius:10px; white-space:pre-wrap; box-shadow:0 10px 24px rgba(0,0,0,.28); display:none; }`;
+    let _lpRtipOn = null;
+    function lpRotBindTips() {
+        if (typeof document === 'undefined' || document._lpRtipBound) return;
+        document._lpRtipBound = true;
+        const box = () => { let b = document.getElementById('lp-rtip'); if (!b) { b = document.createElement('div'); b.id = 'lp-rtip'; document.body.appendChild(b); } return b; };
+        const close = () => { if (_lpRtipOn) _lpRtipOn.classList.remove('on'); _lpRtipOn = null; const b = document.getElementById('lp-rtip'); if (b) b.style.display = 'none'; };
+        document.addEventListener('click', e => {
+            const el = e.target && e.target.closest ? e.target.closest('.lp-rot-grid [data-rtip]') : null;
+            if (!el || el === _lpRtipOn) { close(); return; }
+            close();
+            const b = box(); b.textContent = el.getAttribute('data-rtip'); b.style.display = 'block';
+            const r = el.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight;
+            let x = Math.min(Math.max(8, r.left), innerWidth - w - 8), y = r.bottom + 6;
+            if (y + ht > innerHeight - 8) y = Math.max(8, r.top - ht - 6);
+            b.style.left = x + 'px'; b.style.top = y + 'px';
+            el.classList.add('on'); _lpRtipOn = el;
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
        remark says test ("Testing 123") is left out of Pusingan Jualan, on Life of

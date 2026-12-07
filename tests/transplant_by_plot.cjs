@@ -658,6 +658,72 @@ const read = (page) => page.evaluate(() => {
     await page.close();
   }
 
+  console.log('\nSEVEN MAPS ARE FOUR PAGES: 地图一页只可以有两张');
+  {
+    /* The office's own November — UNN 1 with seven flights — printed on ONE
+       sheet, each map a seventh of the room: "太小了 地图一页只可以有两张
+       请永远记得". A fixture of two cannot see it; two is what fits.
+
+       It had been two to a page once and a later pass made the page one per
+       NURSERY, so the SOURCE comment went on claiming two while the code
+       divided the sheet by however many there were. That is why the count is
+       driven here rather than only read out of the file. */
+    const plots = ['N11', 'N12', 'N13', 'N14', 'N15', 'N16', 'N17'];
+    const field = plots.map((p, i) =>
+      rec({ plot_name: p, source_qty: 1000 + i, batch_name: String(270 + i) }));
+    const ledger = plots.map((p, i) =>
+      log(p, String(270 + i), `https://files.test/maps/${p}.jpg`, `${YM}-0${(i % 9) + 1}`));
+    const page = await boot(browser, field, ledger);
+    await pick(page, 'UNN2');
+    const pdf = await page.evaluate(async () => {
+      window.__PDF = null;
+      await downloadTransplantPDF();
+      const d = window.__PDF;
+      return { images: d.images, rects: d.rects, lines: d.lines };
+    });
+
+    check('all seven are drawn', pdf.images.length, 7);
+    const per = {};
+    pdf.images.forEach((i) => { per[i.page] = (per[i.page] || 0) + 1; });
+    const counts = Object.keys(per).sort((a, b) => a - b).map((k) => per[k]);
+    check('TWO TO A PAGE, never more — so seven is four pages', counts, [2, 2, 2, 1]);
+
+    /* THE HEADING IS ON EVERY ONE OF THEM. A second sheet of pictures under
+       no heading is a sheet nobody can place, and these are evidence. */
+    const heads = pdf.lines.filter((l) => l.t === 'DRONE MAPS — TRANSPLANTING')
+                           .map((l) => l.page);
+    check('every map page is headed', heads.length, 4);
+    check('…and no page of maps is missing one',
+          Object.keys(per).map(Number).filter((p) => !heads.includes(p)), []);
+
+    /* THE SIZE IS THE WHOLE COMPLAINT. On the previous build these seven
+        divided one page: (285 − 59 − 6×6) ÷ 7 is a 27mm card, so the picture
+        inside it was about 14mm tall. Half a page is 101mm of card. */
+    const frames = pdf.rects.filter((r) => r.w > 100 && r.h > 50);
+    check('seven frames, one a map', frames.length, 7);
+    checkTrue('…each of them half a page tall rather than a seventh of one',
+              frames.every((r) => r.h >= 95));
+    checkTrue('…and the picture fills it', pdf.images.every((i) => i.h >= 90));
+
+    /* EVERY CARD THE SAME SIZE. The last page holds one, and giving it the
+       whole page would print that map at twice the scale of the six before
+       it — a comparison nobody can make. */
+    const hs = frames.map((r) => Math.round(r.h * 100) / 100);
+    check('every card is the same size, the lone last one included',
+          [...new Set(hs)].length, 1);
+    const lastPage = Math.max(...pdf.images.map((i) => i.page));
+    const lone = pdf.images.filter((i) => i.page === lastPage);
+    checkTrue('…and it sits at the TOP of its page, not stretched down it',
+              lone.length === 1 && lone[0].y < 297 / 2);
+
+    check('and nothing is off the paper — A4 is 210 by 297',
+          pdf.images.filter((i) => i.x < 0 || i.y < 0
+                                || i.x + i.w > 210 || i.y + i.h > 297), []);
+    check('…nor is any frame', frames.filter((r) => r.y + r.h > 297 - 6
+                                                 || r.x + r.w > 210 - 6), []);
+    await page.close();
+  }
+
   console.log('\nOne flight over two plots');
   {
     /* One batch filling two plots is one flight. It used to be one sheet of

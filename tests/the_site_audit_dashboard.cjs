@@ -112,7 +112,7 @@ if (R.buildRotation) {
   /* Life of Plot also says fast or slow (salesLag, trLag) and how the transplant
      target reads (trTarget), which the Site Audit copy does not work out: its grid
      is drawn by lpRotation itself. */
-  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPart, colPlanB, trPlanB, trB, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
+  ok(lr && JSON.stringify(lr.map(r => r.months.map(({ salesLag, trLag, trTarget, trPct, trOwn, trHide, colTarget, colBatches, colPart, colPlanB, trPlanB, trB, trGrace, trGraceAt, ...m }) => m))) === JSON.stringify(dr.map(r => r.months)), 'Life of Plot Pusingan Jualan & Transplant answers exactly what the Site Audit does, cell by cell');
   const b2 = R.buildRotation({ plots: ['B2'], capacity: {}, transplants: SAT, sales: [], year: '2026' })[0].months;
   ok(b2[3].tr === 480 && b2[4].tr === 0, 'B2: 500 on the Tab 3 day (28 Apr, not 30 May) less the approved -20; the unapproved -99 counts for nothing', [b2[3].tr, b2[4].tr]);
   const H = R.buildHeights(DB.audit_height_records, 'BNN', '2026');
