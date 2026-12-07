@@ -3395,7 +3395,7 @@ function renderLoadingSeedlingsPayroll() {
       ${payTh(t('pay.doNumber'), 96)}
       ${payTh(t('pay.doNursery'), 80)}
       ${payTh(t('pay.qtyLoaded'), 108)}
-      ${wk.map(c => payTh(esc(_loadingColHead(c, n)), 108)).join('')}
+      ${wk.map(c => payTh(_loadingColHtml(c, n), 108).replace('max-width:108px', 'max-width:none')).join('')}
       ${payTh(t('pay.perWorker'), 112)}
     </tr></thead><tbody>`;
 
@@ -4636,7 +4636,7 @@ function downloadPayrollPDF(opts) {
 
   /* A worker-name header, set vertically. A 9 mm column cannot carry a name
      across it, so the text runs bottom-to-top and stays full size. */
-  function vHeaderCell(x, y, w, h, text) {
+  function vHeaderCell(x, y, w, h, text, sub) {
     doc.setFillColor(HEAD_FILL[0], HEAD_FILL[1], HEAD_FILL[2]);
     doc.rect(x, y, w, h, 'F');
     doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2);
@@ -4645,11 +4645,26 @@ function downloadPayrollPDF(opts) {
     doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0);
     let size = 8.5;
     for (;;) { doc.setFontSize(size); if (doc.getTextWidth(str) <= h - 4 || size <= 5) break; size -= 0.25; }
+    if (sub && size > w / 0.3528 / 2.6) size = Math.max(4, w / 0.3528 / 2.6);
     doc.setFontSize(size);
     const tw = doc.getTextWidth(str);
     // angle 90 runs the baseline upward from the anchor, so start low and
     // centre the run along the cell height.
-    doc.text(str, x + w / 2 + size * 0.3528 * 0.35, y + (h + tw) / 2, { angle: 90 });
+    if (!sub) {
+      doc.text(str, x + w / 2 + size * 0.3528 * 0.35, y + (h + tw) / 2, { angle: 90 });
+      return;
+    }
+    /* A second, smaller line beside the name -- read rotated, the line
+       UNDER it: the gang a visiting worker belongs to (BNN / UNN1 / UNN2). */
+    const ss = Math.max(4, size * 0.75);
+    const lh = size * 0.3528, sh = ss * 0.3528;
+    const pair = lh + sh * 1.15;
+    const x0 = x + (w - pair) / 2;
+    doc.text(str, x0 + lh * 0.85, y + (h + tw) / 2, { angle: 90 });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(ss); doc.setTextColor(90, 90, 90);
+    const sw = doc.getTextWidth(String(sub));
+    doc.text(String(sub), x0 + lh + sh * 1.05, y + (h + sw) / 2, { angle: 90 });
+    doc.setTextColor(0, 0, 0);
   }
 
   /* The tallest name in a chunk decides the header height. */
@@ -4660,7 +4675,8 @@ function downloadPayrollPDF(opts) {
   }
 
   /* Title block at the top of a page. Returns the y to carry on from. */
-  function titleBlock(typeLabel, part, top) {
+  function titleBlock(typeLabel, part, top, left, width) {
+    const LM = left == null ? MARGIN : left, CW = width == null ? CONTENT_W : width;
     let y = top == null ? MARGIN : top;
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
@@ -4672,13 +4688,13 @@ function downloadPayrollPDF(opts) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
     doc.text(`${NURSERY_NAMES[n] || n} (${nurseryShort(n)})  ·  ${t('pay.month')} ${m}`, MID, y + 19, { align: 'center' });
     doc.setDrawColor(13, 122, 71); doc.setLineWidth(0.6);
-    doc.line(MARGIN, y + 23, PW - MARGIN, y + 23);
+    doc.line(LM, y + 23, LM + CW, y + 23);
     doc.setLineWidth(0.2);
     y += 27;
 
     // Work-type banner across the full table width.
     doc.setFillColor(8, 92, 51);
-    doc.rect(MARGIN, y, CONTENT_W, 9, 'F');
+    doc.rect(LM, y, CW, 9, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
     doc.text(typeLabel + (part ? `  (${part})` : ''), MID, y + 6, { align: 'center' });
     doc.setTextColor(0, 0, 0);
@@ -5049,85 +5065,117 @@ function downloadPayrollPDF(opts) {
   }
 
   /* LOADING SEEDLINGS, as the tab draws it: Date, Customer, DO Number, the
-     plot's Nursery, the quantity this nursery's gang loaded, a tick per
-     worker and each one's share. Every figure is loadingSeedlingsRows' own,
-     so the paper cannot disagree with the screen. */
+     plot's Nursery, the quantity, a tick per worker and each one's share.
+     Every figure is loadingSeedlingsRows' own, so the paper cannot disagree
+     with the screen.
+
+     ONE NURSERY, ONE A4 PAGE, FITTED TO ITS WIDTH AND HEIGHT -- the office:
+     *"A4 Fit to width & Height. Make 1 nursery per page"*. Every worker is a
+     column of the one table and every DO a row of it: the rows share the
+     height the page has left (never taller than ROW_H) and the type shrinks
+     with them, so a busy month is small print rather than a second page.
+     The orientation is the one that fits it at the larger size
+     (loadingOrient). */
   function drawLoadingSheet() {
-    const W_DATE = 18, W_CUST = 30, W_DO = 22, W_NUR = 14, W_QTY = 14, W_PER = 18;
-    const FIXED = W_DATE + W_CUST + W_DO + W_NUR + W_QTY + W_PER;   // 116 mm
-    const per = Math.max(1, Math.floor((CONTENT_W - FIXED) / 8));
+    const L = loadingLayout(n, ORIENT);
     const label = t('tab.loadingSeedlings');
-    const rows = loadingSeedlingsRows(n, m);
-    const wk = loadingSheetWorkers(n, m);
-    let chunks = [];
-    for (let i = 0; i < wk.length; i += per) chunks.push(wk.slice(i, i + per));
-    if (!chunks.length) chunks = [[]];
-    chunks.forEach((chunk, ci) => {
-      if (ci) newPage();
-      const part = chunks.length > 1
-        ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${wk.length}`
-        : '';
-      let y = titleBlock(label, part);
-      const wkW = chunk.length ? (CONTENT_W - FIXED) / chunk.length : 0;
-      const custW = chunk.length ? W_CUST : W_CUST + (CONTENT_W - FIXED);
-      const widths = [W_DATE, custW, W_DO, W_NUR, W_QTY, ...chunk.map(() => wkW), W_PER];
-      const xs = []; let x = MARGIN;
-      widths.forEach(w => { xs.push(x); x += w; });
-      const iPer = widths.length - 1;
-      const HEAD_H = headerHeightFor(chunk.length ? chunk : ['']);
-      const drawHead = () => {
-        cell(xs[0], y, widths[0], HEAD_H, t('pay.date'), { bold: true, size: 8, fill: HEAD_FILL });
-        cell(xs[1], y, widths[1], HEAD_H, t('pay.customer'), { bold: true, size: 8, fill: HEAD_FILL });
-        cell(xs[2], y, widths[2], HEAD_H, t('pay.doNumber'), { bold: true, size: 7.5, fill: HEAD_FILL });
-        cell(xs[3], y, widths[3], HEAD_H, t('pay.doNursery'), { bold: true, size: 7, fill: HEAD_FILL });
-        cell(xs[4], y, widths[4], HEAD_H, t('pay.qtyLoaded'), { bold: true, size: 7, fill: HEAD_FILL });
-        chunk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, _loadingColHead(c, n)));
-        cell(xs[iPer], y, widths[iPer], HEAD_H, t('pay.perWorker'), { bold: true, size: 7, fill: HEAD_FILL });
-        y += HEAD_H;
-      };
-      drawHead();
-      const totals = chunk.map(() => 0);
-      let capTotal = 0;
-      if (!rows.length) {
-        cell(MARGIN, y, CONTENT_W, 14, t('pay.noDOs'), { size: 9 });
-        y += 14;
-      } else {
-        const floor = PH - MARGIN - 20;
-        rows.forEach((row, ri) => {
-          const { d, qty } = row;
-          if (y + ROW_H > floor) { newPage(); y = titleBlock(label, part); drawHead(); }
-          const by = d.worked_by_by_nursery || {};
-          // The share is divided among EVERY ticked worker of the gang, not
-          // just those on this page, so splitting the sheet moves no figure.
-          const shares = wk.map(c => _loadingShare(row, c, wk));
-          chunk.forEach((c, i) => { totals[i] += _loadingShare(row, c, wk); });
-          const shareTxt = _loadingShareText(shares);
-          capTotal += qty;
-          const z = ri % 2 ? ZEBRA : null;
-          cell(xs[0], y, widths[0], ROW_H, d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
-               { size: 7.5, nowrap: true, fill: z });
-          cell(xs[1], y, widths[1], ROW_H, d.remark || '—', { size: 7, fill: z, align: 'left' });
-          cell(xs[2], y, widths[2], ROW_H, d.do_number || '—', { size: 7.5, nowrap: true, fill: z });
-          cell(xs[3], y, widths[3], ROW_H, _doPlotNurseries(d).join(' / ') || '—', { size: 7, nowrap: true, fill: z });
-          cell(xs[4], y, widths[4], ROW_H, qty.toLocaleString('en-MY'), { size: 8, nowrap: true, fill: z });
-          chunk.forEach((c, i) => {
-            cell(xs[5 + i], y, widths[5 + i], ROW_H, '', { fill: z });
-            if ((by[c.g] || []).includes(c.w)) drawTick(xs[5 + i], y, widths[5 + i], ROW_H);
-          });
-          cell(xs[iPer], y, widths[iPer], ROW_H, shareTxt, { size: 8, bold: true, nowrap: true, fill: z });
-          y += ROW_H;
+    const rows = L.rows, wk = L.wk, k = L.k;
+    let y = titleBlock(label, '', L.top, L.left, L.width);
+    const widths = L.widths;
+    const xs = []; let x = L.left;
+    widths.forEach(w => { xs.push(x); x += w; });
+    const iPer = widths.length - 1;
+    const fs = (v) => Math.max(4, v * k);
+    const HEAD_H = L.headH, RH = L.rowH;
+    cell(xs[0], y, widths[0], HEAD_H, t('pay.date'), { bold: true, size: fs(8), fill: HEAD_FILL });
+    cell(xs[1], y, widths[1], HEAD_H, t('pay.customer'), { bold: true, size: fs(8), fill: HEAD_FILL });
+    cell(xs[2], y, widths[2], HEAD_H, t('pay.doNumber'), { bold: true, size: fs(7.5), fill: HEAD_FILL });
+    cell(xs[3], y, widths[3], HEAD_H, t('pay.doNursery'), { bold: true, size: fs(7), fill: HEAD_FILL });
+    cell(xs[4], y, widths[4], HEAD_H, t('pay.qtyLoaded'), { bold: true, size: fs(7), fill: HEAD_FILL });
+    wk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, c.w, c.g === n ? '' : c.g));
+    cell(xs[iPer], y, widths[iPer], HEAD_H, t('pay.perWorker'), { bold: true, size: fs(7), fill: HEAD_FILL });
+    y += HEAD_H;
+    const totals = wk.map(() => 0);
+    let capTotal = 0;
+    if (!rows.length) {
+      cell(L.left, y, L.width, 14, t('pay.noDOs'), { size: 9 });
+      y += 14;
+    } else {
+      rows.forEach((row, ri) => {
+        const { d, qty } = row;
+        const by = d.worked_by_by_nursery || {};
+        const shares = wk.map(c => _loadingShare(row, c, wk));
+        shares.forEach((v, i) => { totals[i] += v; });
+        capTotal += qty;
+        const z = ri % 2 ? ZEBRA : null;
+        cell(xs[0], y, widths[0], RH, d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
+             { size: fs(7.5), nowrap: true, fill: z });
+        cell(xs[1], y, widths[1], RH, d.remark || '—', { size: fs(7), nowrap: RH < 6, fill: z, align: 'left' });
+        cell(xs[2], y, widths[2], RH, d.do_number || '—', { size: fs(7.5), nowrap: true, fill: z });
+        cell(xs[3], y, widths[3], RH, _doPlotNurseries(d).join(' / ') || '—', { size: fs(7), nowrap: true, fill: z });
+        cell(xs[4], y, widths[4], RH, qty.toLocaleString('en-MY'), { size: fs(8), nowrap: true, fill: z });
+        wk.forEach((c, i) => {
+          cell(xs[5 + i], y, widths[5 + i], RH, '', { fill: z });
+          if ((by[c.g] || []).includes(c.w)) drawTick(xs[5 + i], y, widths[5 + i], RH);
         });
-      }
-      const grand = totals.reduce((sm, v) => sm + v, 0);
-      cell(xs[0], y, widths[0] + widths[1] + widths[2] + widths[3], ROW_H + 1, t('pay.totalCap'), { bold: true, size: 8.5, fill: TOTAL_FILL });
-      cell(xs[4], y, widths[4], ROW_H + 1, capTotal ? capTotal.toLocaleString('en-MY') : '—', { bold: true, size: 8, nowrap: true, fill: TOTAL_FILL });
-      chunk.forEach((c, i) => cell(xs[5 + i], y, widths[5 + i], ROW_H + 1, capFmt(totals[i]),
-           { bold: true, size: 7.5, nowrap: true, fill: TOTAL_FILL }));
-      cell(xs[iPer], y, widths[iPer], ROW_H + 1, capFmt(grand), { bold: true, size: 8, nowrap: true, fill: TOTAL_FILL });
-      doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
-      doc.text(t('pay.autoNote'), MID, PH - MARGIN + 6, { align: 'center' });
-      doc.setTextColor(0, 0, 0);
-    });
+        cell(xs[iPer], y, widths[iPer], RH, _loadingShareText(shares), { size: fs(8), bold: true, nowrap: true, fill: z });
+        y += RH;
+      });
+    }
+    const grand = totals.reduce((sm, v) => sm + v, 0);
+    const TH = L.totH;
+    cell(xs[0], y, widths[0] + widths[1] + widths[2] + widths[3], TH, t('pay.totalCap'), { bold: true, size: fs(8.5), nowrap: true, fill: TOTAL_FILL });
+    cell(xs[4], y, widths[4], TH, capTotal ? capTotal.toLocaleString('en-MY') : '—', { bold: true, size: fs(8), nowrap: true, fill: TOTAL_FILL });
+    wk.forEach((c, i) => cell(xs[5 + i], y, widths[5 + i], TH, capFmt(totals[i]),
+         { bold: true, size: fs(7.5), nowrap: true, fill: TOTAL_FILL }));
+    cell(xs[iPer], y, widths[iPer], TH, capFmt(grand), { bold: true, size: fs(8), nowrap: true, fill: TOTAL_FILL });
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
+    doc.text(t('pay.autoNote'), MID, PH - 5, { align: 'center' });
+    doc.setTextColor(0, 0, 0);
+  }
+
+  /* The loading sheet's geometry on one A4 page of the given shape: a 10 mm
+     margin, the title block, the table filling what is left. `k` is how far
+     the type has to shrink (1 = full size). Pure arithmetic on the page, so
+     loadingOrient can ask it of both shapes. */
+  function loadingLayout(nn, orient) {
+    const pw = orient === 'landscape' ? 297 : 210, ph = orient === 'landscape' ? 210 : 297;
+    const M = 10, width = pw - 2 * M;
+    const rows = loadingSeedlingsRows(nn, m) || [];
+    const wk = loadingSheetWorkers(nn, m);
+    const BASE = [18, 30, 22, 14, 14];  // Date, Customer, DO, Nursery, Qty
+    const W_PER = 18, WK_MIN = 8;
+    const need = BASE.reduce((a, v) => a + v, 0) + W_PER + wk.length * WK_MIN;
+    const kW = Math.min(1, width / need);
+    const fixed = [...BASE.map(v => v * kW), W_PER * kW];
+    const fixedSum = fixed.reduce((a, v) => a + v, 0);
+    let wkW = wk.length ? Math.min(22, (width - fixedSum) / wk.length) : 0;
+    const spare = width - fixedSum - wkW * wk.length;
+    const widths = [fixed[0], fixed[1] + spare, fixed[2], fixed[3], fixed[4], ...wk.map(() => wkW), fixed[5]];
+    // The tallest header a name needs, written along the column.
+    // Asked before the first page exists (loadingOrient), so the name is
+    // measured on the page when there is one and estimated when there is not
+    // (8.5 pt bold Helvetica averages about 1.75 mm a character).
+    const tw = (str) => {
+      if (doc) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); return doc.getTextWidth(str); }
+      return str.length * 1.75;
+    };
+    const longest = wk.reduce((mx, c) => Math.max(mx, tw(String(c.w))), 0);
+    const top = M, TITLE = 36, NOTE = 8;
+    const avail = ph - top - TITLE - NOTE - M;
+    let headH = Math.max(16, Math.min(40, longest + 6));
+    const nRows = Math.max(1, rows.length);
+    const fullH = headH + nRows * ROW_H + (ROW_H + 1);
+    const kH = Math.min(1, avail / fullH);
+    headH = Math.max(12, headH * Math.max(kH, 0.6));
+    const rowH = Math.min(ROW_H, (avail - headH - Math.min(ROW_H + 1, (avail - headH) / (nRows + 1))) / nRows);
+    const totH = Math.min(ROW_H + 1, rowH + 1);
+    const k = Math.min(kW, rowH / ROW_H, 1);
+    return { rows, wk, widths, left: M, width, top, headH, rowH, totH, k, kH, kW };
+  }
+  function loadingOrient(nn) {
+    const P = loadingLayout(nn, 'portrait'), Lx = loadingLayout(nn, 'landscape');
+    return Lx.k > P.k + 0.001 ? 'landscape' : 'portrait';
   }
 
   /* CULLING MONITORING: the plots that earn it, their two days, the
@@ -5247,7 +5295,7 @@ function downloadPayrollPDF(opts) {
       startSection(orientFor('tick', maintSheetWorkers(n, m, MAINT_TYPE).length));
       drawMaintSheet(MAINT_TYPE);
     } else if (lsView) {
-      startSection(orientFor('loading', loadingSheetWorkers(n, m).length));
+      startSection(loadingOrient(n));
       drawLoadingSheet();
     } else if (tpView) {
       /* The office: "永远都是横的". A nursery with no transplanting that month
@@ -5989,8 +6037,16 @@ function _loadingShareText(shares) {
   const vals = [...new Set(shares.filter(v => v > 0).map(v => capFmt(v)))];
   return vals.length ? vals.join(' / ') : capFmt(0);
 }
+/* A worker of ANOTHER gang carries the gang's short code (BNN / UNN1 /
+   UNN2) -- *"short form remark, smaller text"*. _loadingColHead is the plain
+   text (hover, tests); _loadingColHtml draws the code small under the name. */
 function _loadingColHead(c, n) {
-  return c.g === n ? c.w : `${c.w} (${NURSERY_NAMES[c.g] || c.g})`;
+  return c.g === n ? c.w : `${c.w} (${c.g})`;
+}
+function _loadingColHtml(c, n) {
+  const name = `<span class="ls-name" style="white-space:nowrap;">${esc(c.w)}</span>`;
+  return c.g === n ? name
+    : `${name}<span class="ls-gang" style="display:block;font-size:10px;font-weight:600;opacity:.6;letter-spacing:.02em;">${esc(c.g)}</span>`;
 }
 
 /* A JOB THE OFFICE ADDED. Work is a figure or a tick on one of its rows. */

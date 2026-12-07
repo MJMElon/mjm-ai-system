@@ -246,6 +246,7 @@ const server = http.createServer((req, res) => {
     [true, true, true, true, true, true]);
   check('…a share is divided among the ticked (300 / 2)', ls && ls.lines.includes('150'), true);
   check('…BNN (4 workers) portrait, UNN 1 (14) landscape', ls && ls.orients, ['portrait', 'landscape']);
+  check('…one A4 page per nursery, fitted (the office: "1 nursery per page")', ls && ls.orients && ls.orients.length, 2);
 
   // ── 5. Culling Monitoring downloads ──
   const ci = await guard(() => page.evaluate(async () => {
