@@ -718,11 +718,16 @@
                 const sLag = x.colMine > 0 ? lagTag(x.salesLag, 'First sale of the cycle', set.colMonths || 9) : '';
                 const tLag = x.tr > 0 ? lagTag(x.trLag, 'Next cycle transplanted', set.trMonths || 10) : '';
                 if (cut) { ac += `<div class="lp-rot-cc act fut${z}"${ga(R + 1, 3 + mi)}></div>`; return; }
-                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}>${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</div>`;
+                ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}><span class="slot top">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}</span><span class="slot bot">${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</span></div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
-        return h + bands;
+        /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
+           a figure that has more to say LIFTS under the mouse so it reads as a
+           button, and a CLICK opens what the hover used to say ("鼠标动到它的时候
+           稍微立体一点 让人家知道可以按 然后按下去才显现"). The text moves from
+           title to data-rtip; opt.hover keeps the old title for a caller that asks. */
+        return opt.hover ? h + bands : (h + bands).replace(/ title="([^"]*)"/g, ' data-rtip="$1"');
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
@@ -734,25 +739,38 @@
 .lp-rot-cc.act { border-color:#d3b9d8; }
 .lp-rot-cc.fut { background:#eee4ef; border-color:#eee4ef; }
 .lp-rot-cc .ln { display:block; text-align:center; border-radius:5px; line-height:1.35; }
-.lp-rot-cc.tgt .ln.s { color:#B8732A; font-weight:700; }
-.lp-rot-cc.tgt .ln.t { color:#2E7D4F; font-weight:700; }
+/* A Target figure is an OUTLINED figure (the office handed over the look:
+   black on an orange outline for sales, white on a green outline for
+   transplant). paint-order keeps the stroke behind the letters. */
+.lp-rot-cc.tgt .ln.s, .lp-rot-cc.tgt .ln.t { font-weight:900; paint-order:stroke fill; -webkit-text-stroke-width:4px; letter-spacing:.02em; }
+.lp-rot-cc.tgt .ln.s { color:#1f1a14; -webkit-text-stroke-color:#DDA04B; }
+.lp-rot-cc.tgt .ln.t { color:#fff; -webkit-text-stroke-color:#b5db36; }
+.lp-rot-cc.tgt .ln b { font-size:15.5px; font-weight:900; }
 .lp-rot-cc.act .ln { font-weight:800; }
-.lp-rot-cc .ln.t1 { background:#2E7D4F; color:#fff; }
+.lp-rot-cc .ln.t1 { background:#b5db36; color:#1f2a0e; }
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
-.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#B8732A; background:#fff; }
-.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#2E7D4F; background:#fff; }
+.lp-rot-legend .sw.ts { border:2px dashed #a8896a; color:#1f1a14; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #DDA04B; }
+.lp-rot-legend .sw.tt { border:2px dashed #a8896a; color:#fff; background:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:3px #b5db36; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
-.lp-rot-legend .sw.at { background:#2E7D4F; color:#fff; }
+.lp-rot-legend .sw.at { background:#b5db36; color:#1f2a0e; }
 /* The % signs line up down a cell (the office: "我要%and%是对齐的"): each
    figure is a right-aligned box as wide as "100%", figures tabular. */
 .lp-rot-cc .ln b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.two .ln b { display:inline-block; min-width:4.2ch; text-align:right; }
 /* A cell with ONE figure centres it (the office: "如果格子里只有单独的号码 就放中间"). */
+.lp-rot-cc .slot:empty { visibility:hidden; }
 .lp-rot-cc .ln small { font-size:9px; font-weight:600; margin-left:3px; opacity:.85; }
 .lp-rot-cc { min-height:48px; }
+/* EVERY CELL IS THE SAME SIZE AND TWO SLOTS (the office: "有些格子大有些小 我要
+   standardize", "如果只有transplant 那就在下半部分"): sales always in the top
+   half, transplant always in the bottom, each half tall enough for a figure
+   and its early/late tag, whether or not anything is in it. */
+.lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
+.lp-rot-cc.tgt { justify-content:center; }
+.lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
 .lp-rot-top { margin-top:10px; }
 .lp-rot-cc .lags { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; }
 .lp-rot-cc .lag { font-size:9.5px; font-weight:800; border-radius:4px; padding:0 4px; line-height:1.5; }
@@ -790,8 +808,39 @@
     }
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
-        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;
+        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS + LP_RTIP_CSS;
         document.head.insertBefore(st, document.head.firstChild);
+        lpRotBindTips();
+    }
+    /* The click card: ONE element, ONE listener on the document, so a grid drawn
+       again needs nothing bound. A click on the figure opens it under the figure,
+       a click on the same figure or anywhere else (or Esc) closes it. A figure
+       inside a cell answers before the cell (the innermost data-rtip wins). */
+    const LP_RTIP_CSS = `
+.lp-rot-grid [data-rtip] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
+.lp-rot-grid [data-rtip]:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(60,30,60,.22), 0 1px 0 rgba(255,255,255,.7) inset; position:relative; z-index:3; }
+.lp-rot-grid [data-rtip]:active { transform:translateY(0); box-shadow:0 1px 3px rgba(60,30,60,.25); }
+.lp-rot-grid [data-rtip].on { box-shadow:0 0 0 2px #7a4a82; }
+#lp-rtip { position:fixed; z-index:9000; max-width:340px; background:#2b2116; color:#fbf5fc; font-size:13.5px; font-weight:600; line-height:1.5; padding:9px 12px; border-radius:10px; white-space:pre-wrap; box-shadow:0 10px 24px rgba(0,0,0,.28); display:none; }`;
+    let _lpRtipOn = null;
+    function lpRotBindTips() {
+        if (typeof document === 'undefined' || document._lpRtipBound) return;
+        document._lpRtipBound = true;
+        const box = () => { let b = document.getElementById('lp-rtip'); if (!b) { b = document.createElement('div'); b.id = 'lp-rtip'; document.body.appendChild(b); } return b; };
+        const close = () => { if (_lpRtipOn) _lpRtipOn.classList.remove('on'); _lpRtipOn = null; const b = document.getElementById('lp-rtip'); if (b) b.style.display = 'none'; };
+        document.addEventListener('click', e => {
+            const el = e.target && e.target.closest ? e.target.closest('.lp-rot-grid [data-rtip]') : null;
+            if (!el || el === _lpRtipOn) { close(); return; }
+            close();
+            const b = box(); b.textContent = el.getAttribute('data-rtip'); b.style.display = 'block';
+            const r = el.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight;
+            let x = Math.min(Math.max(8, r.left), innerWidth - w - 8), y = r.bottom + 6;
+            if (y + ht > innerHeight - 8) y = Math.max(8, r.top - ht - 6);
+            b.style.left = x + 'px'; b.style.top = y + 'px';
+            el.classList.add('on'); _lpRtipOn = el;
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
        remark says test ("Testing 123") is left out of Pusingan Jualan, on Life of

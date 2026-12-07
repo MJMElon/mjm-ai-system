@@ -14058,6 +14058,17 @@ says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
 "Testing 123" DOs of 2 to 4 Dec 2026) is left out of Pusingan Jualan on Life of
 Plot and the Site Audit, beside the cancelled ones. The DOs are not touched.
 
+**The Pusingan grid has NO hover** (*"hover出现的太慢了"*, *"我不要hover了"*): a
+figure with more to say LIFTS under the mouse so it reads as a button, and a
+CLICK opens what the hover used to say in one card (`#lp-rtip`, one document
+listener, `lpRotBindTips`, installed by `lpRotEnsureCss` on both pages); a click
+elsewhere or Esc closes it. The texts move from `title` to `data-rtip`;
+`opt.hover` on `lpRotationGridHtml` keeps the old titles for a caller that asks.
+**The two cycle charts sit LEFT and RIGHT** (*"不要上下 要变成左右"*), on screen
+and on paper; a screen under 900px stacks them. **The Transplant record by year
+scrolls INSIDE its rounded panel** (`.lp-rec-panel` > `.lp-rec-wrap`), so the
+corners no longer eat the table and the scrollbar (*"上下角落被吃掉"*).
+
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
 transplant 的最底下"*): the two cycle charts sit under the grid, with their
@@ -14353,3 +14364,15 @@ A new office page needs the script tag in its head; section 4 of
 drives the shared file on `tests/fixtures/page_memory.html` and the real
 Nursery Maintenance page through a reload. `audit_sw.js` VER moved with it.
 Nothing to run in the database.
+
+**The Pusingan grid, standardised** (the office, Dec 2026): a Target figure is
+an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
+black on an orange (#DDA04B) outline for sales, white on a #b5db36 outline for
+transplant. **Every transplant green in the grid is #b5db36** (the office's own
+colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
+cell is one size and two slots** (a Target cell is the same size, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
+the top half, transplant always in the bottom, each with its early/late tag,
+whether or not anything is in it. **The Transplant record by year fits the
+screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
+the window; only under 720px does it scroll sideways); the plot column wraps.
+Section 2 of `tests/life_of_plot_reads_by_cycle.cjs` checks 1280 to 1920 wide.
