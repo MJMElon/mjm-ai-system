@@ -201,11 +201,21 @@ const server = http.createServer((req, res) => {
       return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; };
     return { old: !!document.getElementById('sa-grid-sales') || !!document.getElementById('sa-grid-tr'),
       months: g.filter(k => k.classList.contains('lp-rot-mh') && (k.dataset.ym || '').startsWith('2026')).map(k => k.textContent.replace(/^\d{4}/, '').trim()),
-      scroll: el.classList.contains('scroll'), years: [...new Set([...el.querySelectorAll('.lp-rot-mh[data-ym]')].map(x => x.dataset.ym.slice(0, 4)))],
+      fits: (() => { const w = el.closest('.sa-grid-wrap'); const d = [...el.querySelectorAll('.lp-rot-mh[data-ym]')].pop(); return !!w && w.scrollWidth <= w.clientWidth + 1 && !!d && d.getBoundingClientRect().right <= w.getBoundingClientRect().right + 1; })(),
+      charts: document.querySelectorAll('#sa-cyc-charts .lp-cyc-chart').length,
+      printBtn: (() => { const b = document.getElementById('sa-print'); return !!b && !b.classList.contains('hidden') && b.getBoundingClientRect().width > 0; })(),
+      years: [...new Set([...el.querySelectorAll('.lp-rot-mh[data-ym]')].map(x => x.dataset.ym.slice(0, 4)))],
       plots: g.filter(k => k.classList.contains('lp-rot-plot')).map(k => k.textContent), b1: row('B1') };
   });
   ok(G && !G.old, 'Jualan and Transplant are ONE grid, as on Life of Plot', G && G.old);
-  ok(G && G.scroll && G.years.length > 1, 'the grid is one strip of every year, scrolled left and right (the office: "site audit 那边也要可以scroll左边右边")', G && G.years);
+  ok(G && G.years.join() === '2026', 'the grid is ONE year, the one picked (the office: "我要一个页面show 12个月")', G && G.years);
+  ok(G && G.fits, 'all twelve months fit the card, December not cut off, no sideways scroll', G && G.fits);
+  ok(G && G.charts === 2, 'Cycles per plot is on the Site Audit, the two Life of Plot charts', G && G.charts);
+  ok(G && G.printBtn, 'a Print button stands beside the Site Audit heading', G && G.printBtn);
+  {
+    const P = await page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); const a = document.getElementById('print-area'); const r = [...a.querySelectorAll('.sa-pcard .card-title')].map(t => t.textContent.split(' —')[0]); a.innerHTML = ''; return r; });
+    ok(P.join('|') === 'Pusingan Jualan & Transplant|Cycles per plot|Seedling Height', 'Print is the Pusingan grid, Cycles per plot and Seedling Height (the office: "一按print 就是要print …")', P);
+  }
   ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', 'twelve month columns, in English', G && G.months);
   ok(G && G.plots[0] === 'B1' && G.plots.length === 2, 'B1 named by its plot only; two BNN plots', G && G.plots);
   if (G && G.b1) {
@@ -244,6 +254,7 @@ const server = http.createServer((req, res) => {
   ok(await page.textContent('#card-audit-tr') === '5,504', 'the card counts 2026 transplants across the nurseries (599 + 1,754 + 3,151)', await page.textContent('#card-audit-tr'));
   ok(errors.length === 0, 'no page errors', errors);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  if (process.env.PDF) { await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.pdf({ path: process.env.PDF, preferCSSPageSize: true, printBackground: true }); }
   await browser.close(); server.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

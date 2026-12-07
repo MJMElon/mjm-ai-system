@@ -140,8 +140,6 @@
         /* The printed version is the LAST panel of Pusingan Jualan & Transplant
            (the office: "把这个printed version拉进去 pusingan jualan and transplant
            的最底下"); it had a side bar entry of its own. */
-        #lp-rotp .lp-rotp-bar { display:flex; justify-content:flex-end; margin-bottom:12px; }
-        .lp-rotp-print { font:inherit; font-weight:800; font-size:15px; padding:8px 18px; border-radius:10px; border:0; background:#4a7a2e; color:#fff; cursor:pointer; }
         #lp-rotp .lp-rotp-head { display:block; text-align:center; margin-bottom:14px; }
         .lp-rotp-co { font-size:12.5px; font-weight:800; letter-spacing:.14em; color:#8a7a68; }
         .lp-rotp-t { font-size:20.5px; font-weight:900; color:#1a150d; margin-top:2px; }
@@ -154,30 +152,12 @@
         /* LEFT AND RIGHT, never one under the other (the office: "不要上下 要变成
            左右 不然太长了"): Sales on the left, Transplant on the right, on screen
            and on the printed page alike. A narrow screen stacks them again. */
-        .lp-cyc-charts { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
-        .lp-cyc-charts > .lp-cyc-chart { min-width:0; }
-        @media (max-width: 900px) { .lp-cyc-charts { grid-template-columns:1fr; } }
-        .lp-cyc-ct { font-size:16px; font-weight:800; color:#1f2933; margin-bottom:2px; }
-        .lp-cyc-cs { font-size:12px; font-weight:500; color:#6b7280; margin-bottom:10px; }
-        .lp-cyc-g { position:relative; display:grid; grid-template-columns:52px 1fr; padding-right:28px; align-items:center; row-gap:6px; column-gap:12px; }
-        .lp-cyc-ax { position:relative; height:16px; }
-        .lp-cyc-ax span { position:absolute; bottom:2px; transform:translateX(-50%); font-size:11.5px; font-weight:700; color:#374151; white-space:nowrap; }
-        .lp-cyc-p { font-size:14px; font-weight:700; color:#1f2933; }
-        .lp-cyc-tr { position:relative; height:16px; }
-        .lp-cyc-b { position:absolute; left:0; top:0; bottom:0; border-radius:2px; z-index:1; }
-        .lp-cyc-chart.s .lp-cyc-b { background:#A8701E; }
-        .lp-cyc-chart.t .lp-cyc-b { background:#2E6B4A; }
-        .lp-cyc-ov { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:2; }
-        .lp-cyc-fl { position:absolute; top:-4px; bottom:0; width:0; border-left:1.5px dashed #374151; }
-        .lp-cyc-tk { position:absolute; top:0; bottom:0; width:0; border-left:1px solid #e5e7eb; }
-        .lp-cyc-bg { position:absolute; left:64px; right:28px; top:18px; bottom:0; pointer-events:none; z-index:0; }
         @media print {
             @page { size: A4 landscape; margin: 10mm; }
             html, body { background:#fff !important; }
             body * { visibility:hidden; }
             #lp-rotp, #lp-rotp * { visibility:visible; }
             #lp-rotp { position:absolute; left:0; top:0; width:100%; border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; background:#fff !important; }
-            #lp-rotp .lp-rotp-bar { display:none !important; }
             #lp-rotp .lp-cyc-charts { grid-template-columns:1fr 1fr !important; gap:16px; }
             #lp-rotp .lp-cyc-chart { break-inside:avoid; }
             .lp-rot-cc, .lp-rot-cc .ln { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -342,7 +322,6 @@
         <!-- Pusingan Printed Version: the page as it will come off the printer,
              at the foot of the grid. Print prints this panel and nothing else. -->
         <div class="panel p-6 mb-6" id="lp-rotp">
-            <div class="lp-rotp-bar"><button type="button" class="lp-rotp-print" onclick="window.print()">Print</button></div>
             <div class="lp-rotp-head">
                 <div class="lp-rotp-co">MJM NURSERY</div>
                 <div class="lp-rotp-t" id="lp-rotp-t">Cycles per plot</div>
@@ -386,7 +365,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=59"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=62"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1252,36 +1231,6 @@
         });
         (caps || []).forEach(r => { if (Number(r.qty) > 0) (ROT.caps[lpNurKey(r.nursery)] = ROT.caps[lpNurKey(r.nursery)] || {})[lpPlotKey(r.plot)] = Number(r.qty); });
         ROT.done = true;
-    }
-    /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
-       Each plot is one bar: what it sold (or took in) in the year divided by
-       its capacity, one capacity being one cycle, so a bar past Cycle 1 is a
-       plot that went round more than once that year (the office: "我们要证明给
-       老板看 一年 一个plot是可以超过一个cycle的"). */
-    function lpCycleChartsHtml(rows, year, lab) {
-        /* A bar is a COUNT of cycles, never a fraction (the office: "永远只有cycle
-           1 cycle 2 种了一次就是1 卖了一次就是1 两次就是2"): how many cycles
-           were transplanted in the year, and how many cycles sold in it. No
-           figure column, the bar says it. */
-        const kinds = [
-            { k: 's', title: 'Sales cycle', sub: 'Cycles that sold out of the plot in ' + year, n: r => r.cycSales || 0, word: 'sold in' },
-            { k: 't', title: 'Transplant cycle', sub: 'Cycles transplanted into the plot in ' + year, n: r => r.cycTr || 0, word: 'transplanted in' },
-        ];
-        const N = 2;
-        const lines = [50, 100];
-        return kinds.map(K => {
-            const fl = `<div class="lp-cyc-ov">${lines.map(p => `<i class="lp-cyc-fl" style="left:${p}%"></i>`).join('')}</div>`;
-            const ticks = [25, 75];
-            const bg = `<div class="lp-cyc-bg">${ticks.map(p => `<i class="lp-cyc-tk" style="left:${p}%"></i>`).join('')}</div>`;
-            let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
-                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div>`;
-            rows.forEach(r => {
-                const n = K.n(r);
-                const tip = `${r.plot} · ${n} cycle${n === 1 ? '' : 's'} ${K.word} ${year}`;
-                h += `<div class="lp-cyc-p">${r.plot}</div><div class="lp-cyc-tr" title="${tip}" data-n="${n}"><div class="lp-cyc-b" style="width:${Math.min(n, N) / N * 100}%"></div></div>`;
-            });
-            return h + bg + fl + '</div></div>';
-        }).join('');
     }
     async function renderRotation() {
         if (!MODEL) return;

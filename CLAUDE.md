@@ -9822,6 +9822,12 @@ Each worker's share is still `doLoaderQty` over that tab's lines, so the
 CLAIM and every person's pay are unchanged; only where the row is drawn,
 and so each tab's Total Capacity, moved. A tick on a visiting column is
 stored under that gang's key. `tests/loading_seedlings_files_a_do_by_its_plot.cjs`.
+A visiting worker's heading is the name on ONE line with the gang's short
+code (BNN / UNN1 / UNN2) small under it (`_loadingColHtml`). **The PDF is one
+A4 page per nursery, fitted to width and height** (`loadingLayout`,
+`loadingOrient`): every DO a row and every worker a column of one table, the
+rows sharing the page's height and the type shrinking with them, in whichever
+orientation fits it larger.
 
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 
@@ -14129,7 +14135,15 @@ height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedli
 显示 12 月"*). December reads the next January.
 The height TITLE names the month picked; only its figures are the month after
 (*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
-one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
+ONE YEAR, all twelve months sharing the card width (*"dec被遮住 我要一个页面show
+12个月"*); the Year stepper moves between years and nothing scrolls sideways. It
+carries the Life of Plot **Cycles per plot** charts under it (`lpCycleChartsHtml`
+and its CSS now live in the shared builder), and a **Print** button beside the Site
+Audit heading prints exactly the three cards, Pusingan, Cycles per plot and Seedling
+Height, Jan to Dec, on landscape A4 (`saBuildPrint`, also run on Ctrl+P while the
+Site Audit is open). **A grace box cut by the edge of the year names where it runs**
+(*"grace period是在下一年 需要标识好到哪一个月"*): `→ Feb 2027` in its corner when it
+goes past December, `from Oct 2026` when it began the year before.
 
 **A TESTING DO is no sale** (*"detect 到testing的就ignore"*): a DO whose remark
 says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
@@ -14149,8 +14163,9 @@ corners no longer eat the table and the scrollbar (*"上下角落被吃掉"*).
 
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
-transplant 的最底下"*): the two cycle charts sit under the grid, with their
-own Print button, which prints that panel and nothing else. It had a side bar
+transplant 的最底下"*): the two cycle charts sit under the grid, and it has NO
+Print button (the office: *print removed*); browser Print still prints that panel
+alone, the print CSS is kept. It had a side bar
 entry of its own; an old `#view=rotprint` link opens the grid view.
 
 **Settings (the side bar foot) is where the office changes these rules
@@ -14501,6 +14516,9 @@ Run it after any change to the grid.
 
 **A Target figure is written EXACTLY as the Actual one** (the office, with a
 drawing): the same bar and type, its orange or green at 30% behind black
-text, in a cell with a thick DOTTED dark brown line (3.5px, #7a3e0a). The
+text, in a cell with a 3px dashed line (#a8896a); a thick dotted brown line was
+tried and taken back as too heavy. The
 outlined-text look above is gone. In a grace box the bar is one month wide
 (`--n` on the box), centred.
+
+**The grace period box is LIGHT BLUE** (border #6fb1e6, fill #eaf4fd; the office: *grace period换成浅蓝色*), it was the transplant green. The bars inside keep their own colours.
