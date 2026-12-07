@@ -215,9 +215,14 @@ const read = (page) => page.evaluate(() => {
     ['Seed Planting total', '3,760', '3,000', '6,760', '', '135.20']);
   /* AND THE CLAIM'S OWN TOTAL UNDER BOTH JOBS, which is the figure somebody
      is signing for. Drawn even where one job carried the lot: a foot that
-     repeats the section above it still has to say that is the whole of it. */
-  check('one foot row: the PRE NURSERY total and the money', v.foot, [
-    ['PRE NURSERY TOTAL', '', '6,760', '', '135.20']]);
+     repeats the section above it still has to say that is the whole of it.
+
+     IT CARRIES EACH BATCH, which the office asked for over this very row.
+     Here only Seed Planting is paid, so the batch cells repeat the band
+     foot above them exactly — and that is the same argument: a total you
+     can see being made is a total. */
+  check('one foot row: the PRE NURSERY total, each batch and the money', v.foot, [
+    ['PRE NURSERY TOTAL', '3,760', '3,000', '6,760', '', '135.20']]);
   check('…and the Amount column adds up to the total in the foot',
     await a.page.evaluate(() => {
       const rm = s => Number(String(s).replace(/[^0-9.]/g, '')) || 0;

@@ -11937,7 +11937,97 @@ batches than the widest ends short of the table's right edge, because
 `jobTable` draws that job's own columns and only the grand total spans the
 widest. It is how the stacked sheet has always drawn and the office has not
 mentioned it; padding each band to the widest would move the upper table's
-column widths as well, which is a change nobody asked for.
+column widths as well, which is a change nobody asked for. **That is the
+paragraph the section below takes back**, and the office is the one who
+asked for it.
+
+##### A CARD IS ONE JOB, and the TOTAL ROW is where the two are added
+
+Two sentences about one screen, and read together they are not the
+contradiction they look like.
+
+> *"把seed planting和mengisi tanah分开 不要10326 x 2 会看不懂哪里来的"*
+>
+> *"pre nursery total 那里 也要有Batch 280 两个工作的total batch 281 的total"*
+
+**THE SAME SEEDLINGS ARE WORKED TWICE.** 10,326 seeds were planted into
+batch 280 and the same 10,326 holes were filled with soil, so **20,652 is
+not a count of anything standing anywhere** — it is one lot of seedlings
+counted twice because two jobs were done on them. MONEY is additive
+(RM 206.52 + RM 278.80 really is the RM 485.32 the month pays) and QUANTITY
+is not, and the card carried one of each under one heading with no way to
+say which was which.
+
+**THE MUTED SPLIT LINE WAS THE SCREEN ARGUING FOR A FIGURE THAT SHOULD NOT
+HAVE BEEN THERE**, which is the fault this file has a heading about one
+screen along. It said `Seed Planting: 10,326` and `Mengisi Tanah ke Hyplug:
+10,326` under a headline of 20,652, which reads as a batch of 20,652
+seedlings whose halves happen to be equal. The office read it and asked
+what the number was.
+
+**SO A CARD IS ONE JOB ON ONE BATCH** (`cards`, beside `byBatch`), ordered
+by JOB and then by batch — the same order as the two bands of the sheet
+underneath, which is the shape the office already asked for in those words
+(*"分上下两部分就好"*). Four things in it:
+
+- **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, and the test asks it of
+  the office's own number: 7,760 must be on no card.
+- **THE BATCH IS THE TOP LINE AND THE JOB THE SECOND.** The cards run job
+  by job, so the job is the same word down a whole run and the batch is
+  what varies — the batch is what somebody is looking for. `.pt-job` is
+  that line and it is set DARKER than the batch above it.
+- **`.pt-sub` IS GONE FROM THIS RIBBON, not left drawing nothing.** A card
+  is one job, so there is nothing to split, and the test asserts the
+  ABSENCE as hard as it asserts the figures — a hook for a split line is a
+  split line somebody adds back.
+- **THE CARDS STILL ADD UP TO EXACTLY WHAT THE MONTH PAYS**, which is what
+  makes the split safe: `c.qty` and `c.amount` do not move.
+
+**AND THEN THE OPPOSITE, ON THE ROW BELOW, AND IT IS NOT A CONTRADICTION:
+THE DIFFERENCE IS WHERE THE SUM IS READ.** The PRE NURSERY TOTAL row's
+batch cells were a blank `colspan`, so the one row that adds the two jobs
+up said nothing about where its 41,068 came from. It carries 20,652 and
+20,416 now — the very figure the card may not show — because **here the two
+band feet are stacked directly above it, each reading 10,326**, so the sum
+is one glance from both the figures that make it. On a card 20,652 stands
+alone and has to be taken on trust. A total nobody can derive is the fault;
+a total you can watch being made is a total.
+
+**THAT TOOK THE SHARED COLUMNS, which is the paragraph above being taken
+back.** The foot can only carry a figure per batch if the column it sits in
+means the same batch in both bands — and each band drew its OWN batches, so
+where the two jobs differ (a batch Checked on one of them and not the other)
+the lower band's first column was a different batch from the upper band's,
+and the band ended short of the table's right edge. **`cols` is
+`c.byBatch`** — every batch EITHER job was Checked on, in the sheet's own
+day-then-batch order — and every band, the foot and the PDF all draw it.
+A job with nothing on a batch draws a DASH there, which is the truth about
+it. The cost the old paragraph feared (the upper band's column widths
+moving) is real and is what was bought.
+
+**AND A COLUMN OF NOTHING BUT DASHES HAD TO LEARN IT IS FIGURES.**
+`tidyTable` types a column by what it holds, and its all-dashes rule reads
+a heading naming *batch* as words — right for a column of batch NAMES on
+another sheet, wrong for `Batch 278 · 05 Oct`, which is one batch's own
+figures. So the lower band's empty batch columns typed as TEXT and drifted
+LEFT while the same batch sat RIGHT in the band above — the one thing
+shared columns exist to stop. **A heading carrying a number of its own is
+about ONE thing and never a column OF that thing**, so the word list does
+not apply to it. That is one line in `tidyTable`, it moves no table in
+`every_payroll_table_lines_up.cjs` or `every_payroll_tab_reads_the_same
+.cjs`, and the test asks the RENDERED alignment of both bands rather than
+the class.
+
+**Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
+.cjs` is 70 checks and **17 fail on the build the office is on**, each by
+NAME — every reader is guarded and the screen reads answer `'no
+#seedplant-table on the page'` rather than throwing. Its section 6 is the
+total row and the shared columns; the PDF half is COUNTED rather than read
+by position, because the jsPDF stub records lines and not cells: 7,760 is
+on no card any more so its one appearance IS the grand total, 100 is drawn
+four times where it was three, and the em dash ten times where it was four.
+`SHOT=/path.png` draws the tab as the office sees it, which is how both
+halves were judged — a check cannot read a layout.
 
 ## Project Monitoring System signs nobody in: it reads the portal's login
 

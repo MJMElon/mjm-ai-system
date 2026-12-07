@@ -368,8 +368,10 @@ const RECS = [
     ['Seed Planting · RM 0.02 a seed', 'Mengisi Tanah ke Hyplug · RM 0.027 a biji']);
   check('…a total per job', v.subs.map(r => [r[0], r[r.length - 1]]),
     [['Seed Planting total', '137.20'], ['Mengisi Tanah ke Hyplug total', '108.00']]);
+  /* THE GRAND TOTAL carries a figure per batch now -- section 6 is what it
+     is for and why the cards above deliberately do not. */
   check('…and ONE figure under both, which is what the month pays',
-    v.foot, [['PRE NURSERY TOTAL', '', '10,860', '', '245.20']]);
+    v.foot, [['PRE NURSERY TOTAL', '7,760', '3,000', '100', '10,860', '', '245.20']]);
   check('…the note names both rates', [/Seed Planting: RM 0\.02 a seed/.test(v.note),
     /Mengisi Tanah ke Hyplug: RM 0\.027 a biji/.test(v.note)], [true, true]);
   check('…and names the held batch WITH the job it is waiting on',
@@ -395,31 +397,33 @@ const RECS = [
   check('…and it is the Seed Planting claim it saves',
     dl && /^Salary_Claim_Seed_Planting_/.test(dl.saved || ''), true);
 
-  console.log('\n5. The summary at the top, which is a card per BATCH');
+  console.log('\n5. The summary at the top, which is a card per JOB per BATCH');
   /* *"Payroll那里的seed planting我要像transplanting那样，上边有summary 有
-     batch, amount, total workdone"*. Transplanting opens with one card per
-     JOB; this sheet's COLUMNS are batches, so the same ribbon asked of this
-     sheet is one card per batch -- the unit the office named. */
-  check('the arithmetic answers one entry per batch, in the column order',
-    () => (c().byBatch || []).map(b => [b.batch, b.qty, b.amount]),
-    [['277', 7760, 183.2], ['278', 3000, 60], ['280', 100, 2]]);
+     batch, amount, total workdone"*, and then, over a card reading 20,652
+     with a muted line saying 10,326 twice: *"把seed planting和mengisi tanah
+     分开 不要10326 x 2 会看不懂哪里来的"*.
+
+     THE SAME SEEDLINGS ARE WORKED TWICE, so a quantity added across the two
+     jobs counts one lot of seedlings twice and is not a count of anything.
+     Money IS additive and quantity is not, so a card is ONE JOB. */
+  check('the arithmetic answers one card per job per batch, job by job',
+    () => (c().cards || []).map(x => [x.job, x.batch, x.qty, x.amount]),
+    [['seed', '277', 3760, 75.2], ['seed', '278', 3000, 60], ['seed', '280', 100, 2],
+     ['hyplug', '277', 4000, 108]]);
   /* 277 is 3,760 seeds at 0.02 and 4,000 biji at 0.027 -- RM 75.20 and
-     RM 108.00. The two rates are the whole reason the split has to be on
-     the card: 7,760 and RM 183.20 cannot be checked against each other
-     without it. */
-  check('…and the arithmetic is the office’s own, by hand',
-    () => Math.round((3760 * 0.02 + 4000 * 0.027) * 100) / 100, 183.2);
-  check('…a batch worked on BOTH jobs carries each one’s own figures',
-    () => { const b = (c().byBatch || []).find(x => x.batch === '277') || { byJob: {} };
-            return Object.keys(b.byJob).map(k => [k, b.byJob[k].qty, b.byJob[k].amount]); },
-    [['seed', 3760, 75.2], ['hyplug', 4000, 108]]);
-  check('…and a batch on one job carries only that one',
-    () => { const b = (c().byBatch || []).find(x => x.batch === '278') || { byJob: {} };
-            return Object.keys(b.byJob); }, ['seed']);
+     RM 108.00, two rates, which is why 7,760 could never be checked against
+     RM 183.20 by anybody looking at the card alone. */
+  check('...and the arithmetic is the office own, by hand',
+    () => [Math.round(3760 * 0.02 * 100) / 100, Math.round(4000 * 0.027 * 100) / 100],
+    [75.2, 108]);
+  /* NO CARD CARRIES A FIGURE SUMMED ACROSS THE JOBS -- the office own
+     sentence, asked of their own number. */
+  check('...and no card reads the two jobs added together',
+    () => (c().cards || []).some(x => x.qty === 7760), false);
   /* THE CARDS CANNOT DISAGREE WITH THE FOOT, which is the whole reason the
      ribbon is collected off `claim.rows` rather than walked again. */
   check('the cards add up to exactly what the month pays',
-    () => { const g = c(); const b = g.byBatch || [];
+    () => { const g = c(); const b = g.cards || [];
             return [b.reduce((a, x) => a + x.qty, 0),
                     Math.round(b.reduce((a, x) => a + x.amount, 0) * 100) / 100,
                     g.qty, g.amount]; },
@@ -427,61 +431,145 @@ const RECS = [
   /* A BATCH KEYED AND NOT CHECKED IS ON NO CARD. 279 is held, and a summary
      that counted it would be the one figure on the page claiming money the
      claim underneath does not pay. */
-  check('a held batch is on no card', () => (c().byBatch || []).map(b => b.batch).includes('279'), false);
+  check('a held batch is on no card', () => (c().cards || []).map(b => b.batch).includes('279'), false);
   check('nothing checked is no cards at all, rather than a row of dashes',
-    () => (api().preNurseryClaim([RECS[3]]).byBatch || []).length, 0);
+    () => (api().preNurseryClaim([RECS[3]]).cards || []).length, 0);
+  /* `byBatch` STAYS, and it is the across-jobs sum, because the SHEET own
+     grand-total row carries it -- see section 6. */
+  check('...and byBatch still answers the across-jobs sum, for the total row',
+    () => (c().byBatch || []).map(b => [b.batch, b.qty, b.amount]),
+    [['277', 7760, 183.2], ['278', 3000, 60], ['280', 100, 2]]);
 
   const cards = await pay.evaluate(() => {
     const box = document.getElementById('seedplant-glance');
     if (!box) return 'no #seedplant-glance on the page';
     return [...box.querySelectorAll('.pt-card')].map(el => ({
-      label: (el.querySelector('.pt-label') || {}).textContent || '',
+      /* The batch is the label's own first text node; the job is a span
+         inside it, so textContent of the label would run the two together. */
+      batch: (((el.querySelector('.pt-label') || {}).childNodes || [{}])[0] || {}).textContent || '',
+      job:   (el.querySelector('.pt-job')   || {}).textContent || '',
       val:   (el.querySelector('.pt-val')   || {}).textContent || '',
       wd:    (el.querySelector('.pt-wd')    || {}).textContent || '',
-      /* The two lines are joined by a <br>, which textContent gives back as
-         nothing at all -- so they are read off the markup and joined with a
-         bar, or the check would be asserting a run-on string. */
-      sub:   ((el.querySelector('.pt-sub')  || {}).innerHTML || '')
-               .replace(/<br\s*\/?>/gi, ' | ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+      sub:   (el.querySelector('.pt-sub')   || {}).textContent || ''
     }));
   });
-  check('the ribbon is on the screen, a card per batch, in the column order',
-    Array.isArray(cards) ? cards.map(x => x.label.replace(/\s+/g, ' ').trim().split(' \u00b7 ')[0])
+  check('the ribbon is on the screen, the Seed Planting run then the Hyplug one',
+    Array.isArray(cards) ? cards.map(x => [x.batch.replace(/\s+/g, ' ').trim().split(' · ')[0], x.job])
                          : cards,
-    ['Batch 277', 'Batch 278', 'Batch 280']);
-  check('…each carrying the batch amount and its Total Workdone',
+    [['Batch 277', 'Seed Planting'], ['Batch 278', 'Seed Planting'],
+     ['Batch 280', 'Seed Planting'], ['Batch 277', 'Mengisi Tanah ke Hyplug']]);
+  check('...each carrying that job own figure and its Total Workdone',
     Array.isArray(cards) ? cards.map(x => [x.val.trim(), x.wd.trim()]) : cards,
-    [['7,760', 'Total Workdone (RM) : RM 183.20'],
+    [['3,760', 'Total Workdone (RM) : RM 75.20'],
      ['3,000', 'Total Workdone (RM) : RM 60.00'],
-     ['100',   'Total Workdone (RM) : RM 2.00']]);
-  /* THE PLANTED DAY RIDES IN THE LABEL, the same fact the batch's own column
+     ['100',   'Total Workdone (RM) : RM 2.00'],
+     ['4,000', 'Total Workdone (RM) : RM 108.00']]);
+  /* THE PLANTED DAY RIDES IN THE LABEL, the same fact the batch own column
      heading carries, so a reader going from a card to its column travels in
      a straight line. */
-  check('…and the planted day is on the card as well as the column',
-    Array.isArray(cards) ? cards.map(x => / \u00b7 \S/.test(x.label.replace(/\s+/g, ' '))) : cards,
-    [true, true, true]);
-  /* THE SPLIT IS ONLY WHERE IT SAYS SOMETHING. On a batch worked on one job
-     it would read "all of it" and "none of it" -- two lines of type for no
-     information, which is the rule the Life of Seedlings split already
-     follows. */
-  check('…the job split is drawn on the batch that has two, and nowhere else',
-    Array.isArray(cards) ? cards.map(x => x.sub) : cards,
-    ['Seed Planting: 3,760 \u00b7 RM 75.20 | Mengisi Tanah ke Hyplug: 4,000 \u00b7 RM 108.00', '', '']);
+  check('...and the planted day is on the card as well as the column',
+    Array.isArray(cards) ? cards.map(x => / · \S/.test(x.batch.replace(/\s+/g, ' '))) : cards,
+    [true, true, true, true]);
+  /* THE SPLIT LINE IS GONE, not left drawing nothing: a card is one job, so
+     there is nothing to split. Asserted as an ABSENCE, as hard as the
+     figures, because a hook for one is a line somebody adds back. */
+  check('...and no card carries a job-split line any more',
+    Array.isArray(cards) ? cards.map(x => x.sub.trim()) : cards, ['', '', '', '']);
+  check('...nor the two jobs added, anywhere on the ribbon',
+    Array.isArray(cards) ? cards.some(x => /7,760/.test(x.val)) : cards, false);
 
   /* AND ON THE PAPER, because a figure on the screen belongs on the paper --
-     the rule this module learned when Transplanting's own four cards were
+     the rule this module learned when Transplanting own four cards were
      nowhere on its form. */
   check('the claim form carries the same cards',
-    dl && [dl.lines.includes('BATCH 277  \u00b7  28 SEP'),
-           dl.lines.includes('7,760'),
-           dl.lines.includes('Total Workdone (RM) : RM 183.20'),
-           dl.lines.includes('Seed Planting: 3,760 \u00b7 RM 75.20')],
-    [true, true, true, true]);
-  /* SAID ONCE. These are the month's totals and not this page of them, so a
+    dl && [dl.lines.includes('BATCH 277  ·  28 SEP'),
+           dl.lines.includes('SEED PLANTING'),
+           dl.lines.includes('MENGISI TANAH KE HYPLUG'),
+           dl.lines.includes('3,760'),
+           dl.lines.includes('Total Workdone (RM) : RM 75.20'),
+           dl.lines.includes('Total Workdone (RM) : RM 108.00')],
+    [true, true, true, true, true, true]);
+  check('...and the paper does not add the two jobs on a card either',
+    dl && [dl.lines.includes('Total Workdone (RM) : RM 183.20'),
+           dl.lines.some(t => /^Seed Planting: /.test(t))],
+    [false, false]);
+  /* SAID ONCE. These are the month totals and not this page of them, so a
      second copy overleaf invites somebody to add the two pages together --
-     exactly what Transplanting's own band does. */
-  check('…once, not on every page',
-    dl && dl.lines.filter(t => t === 'Total Workdone (RM) : RM 183.20').length, 1);
+     exactly what Transplanting own band does. */
+  check('...once, not on every page',
+    dl && dl.lines.filter(t => t === 'Total Workdone (RM) : RM 75.20').length, 1);
+
+  console.log('\n6. The PRE NURSERY TOTAL row carries each batch');
+  /* *"pre nursery total 那里 也要有Batch 280 两个工作的total batch 281 的
+     total"*. The batch cells were a blank colspan, so the one row that adds
+     the two jobs up said nothing about where its figure came from.
+
+     THIS IS THE SUM THE CARDS DELIBERATELY DO NOT DRAW, and the difference
+     is WHERE it is read: here the two band feet are stacked directly above
+     it, so the sum is one glance from both the figures that make it. */
+  const foot = await pay.evaluate(() => {
+    const t = document.getElementById('seedplant-table');
+    if (!t) return 'no #seedplant-table on the page';
+    const row = t.querySelector('tfoot tr');
+    if (!row) return 'no tfoot row on the sheet';
+    const cell = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return { cells: [...row.querySelectorAll('td')].map(cell),
+             spans: [...row.querySelectorAll('td')].map(td => td.colSpan),
+             /* The planted day is a <div> inside the <th>, so textContent
+                runs it onto the batch: the nodes are read apart. */
+             heads: [...t.querySelectorAll('tr.pn-head')].map(r =>
+                      [...r.querySelectorAll('th')].map(th =>
+                        [...th.childNodes].map(n => (n.textContent || '').replace(/\s+/g, ' ').trim())
+                          .filter(Boolean).join(' '))),
+             subs:  [...t.querySelectorAll('tr.pn-sub-row')].map(r =>
+                      [...r.querySelectorAll('td')].map(cell)) };
+  });
+  const F = (k) => (foot && foot[k]) || foot;
+  check('the total row carries a figure per batch, and they are the two jobs added',
+    F('cells'), ['PRE NURSERY TOTAL', '7,760', '3,000', '100', '10,860', '', '245.20']);
+  check('...no cell of it spans the batch columns any more',
+    F('spans'), [1, 1, 1, 1, 1, 1, 1]);
+  /* EVERY BAND DRAWS THE SAME BATCH COLUMNS, which is what lets the total
+     line up under them. Hyplug has only 277, so 278 and 280 are dashes in
+     its band rather than the band being one column wide and starting on a
+     different batch from the one above it. */
+  check('...and both bands head the same three batches, in the same order',
+    F('heads'),
+    [['Worker', 'Batch 277 28 Sep', 'Batch 278 05 Oct', 'Batch 280 21 Oct', 'Seeds planted', 'Rate (RM)', 'Amount (RM)'],
+     ['Worker', 'Batch 277 28 Sep', 'Batch 278 05 Oct', 'Batch 280 21 Oct', 'Biji filled', 'Rate (RM)', 'Amount (RM)']]);
+  check('...a job with nothing on a batch reads a dash in that column',
+    F('subs'),
+    [['Seed Planting total', '3,760', '3,000', '100', '6,860', '', '137.20'],
+     ['Mengisi Tanah ke Hyplug total', '4,000', '—', '—', '4,000', '', '108.00']]);
+  /* AND THE SAME BATCH IS ALIGNED THE SAME WAY IN BOTH BANDS. A column of
+     nothing but dashes used to type as TEXT, because `tidyTable` reads a
+     heading naming "batch" as words -- so Batch 278 sat right in the upper
+     band and left in the lower one, which is the one thing shared columns
+     are for. A heading carrying a number of its own is about ONE batch, so
+     the word list does not apply to it. */
+  const align = await pay.evaluate(() => {
+    const t = document.getElementById('seedplant-table');
+    if (!t) return 'no #seedplant-table on the page';
+    return [...t.querySelectorAll('tr.pn-head')].map(r =>
+      [...r.querySelectorAll('th')].slice(1, 4)
+        .map(th => getComputedStyle(th).textAlign));
+  });
+  check('...and the same batch is aligned the same way in both bands',
+    align, [['right', 'right', 'right'], ['right', 'right', 'right']]);
+  check('...and the three batch cells add up to the Seeds planted total',
+    [7760 + 3000 + 100, foot && foot.cells ? foot.cells[4] : foot], [10860, '10,860']);
+  /* COUNTED, because the stub records lines and not cells. 7,760 is on no
+     card any more, so its one appearance IS the grand total. 100 is drawn
+     four times -- 280's card, its worker row, the Seed Planting foot and
+     now the grand total -- where it was three; and the em dash is ten
+     rather than four, which is the union columns filling the Hyplug band
+     in. Both move only if the total row really carries its batches. */
+  check('the claim form carries the batch figures on its total row too',
+    dl && [dl.lines.includes('PRE NURSERY TOTAL'),
+           dl.lines.filter(t => t === '7,760').length,
+           dl.lines.filter(t => t === '100').length,
+           dl.lines.filter(t => t === '\u2014').length],
+    [true, 1, 4, 10]);
 
   /* SHOT=/path/to.png draws the tab as the office sees it. The ribbon is a
      layout and a check cannot read a layout; this is how it was judged. */
