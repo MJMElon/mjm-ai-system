@@ -9822,6 +9822,12 @@ Each worker's share is still `doLoaderQty` over that tab's lines, so the
 CLAIM and every person's pay are unchanged; only where the row is drawn,
 and so each tab's Total Capacity, moved. A tick on a visiting column is
 stored under that gang's key. `tests/loading_seedlings_files_a_do_by_its_plot.cjs`.
+A visiting worker's heading is the name on ONE line with the gang's short
+code (BNN / UNN1 / UNN2) small under it (`_loadingColHtml`). **The PDF is one
+A4 page per nursery, fitted to width and height** (`loadingLayout`,
+`loadingOrient`): every DO a row and every worker a column of one table, the
+rows sharing the page's height and the type shrinking with them, in whichever
+orientation fits it larger.
 
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 

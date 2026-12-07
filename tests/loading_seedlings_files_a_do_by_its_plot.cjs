@@ -33,8 +33,9 @@ vm.runInContext(`
   function _wkKey(w) { return String(w).toUpperCase(); }
   function jobWorkers(n) { return { BNN: ['Yuyak', 'Ali'], UNN2: ['Anton', 'Budi'], UNN1: ['Repi'] }[n] || []; }
   function dropEmptyLeavers(list) { return list; }
+  function esc(v) { return String(v); }
   ${['_doIsLoadingWork', '_doLines', '_doPlotNurseries', '_loadingRowOrder', 'loadingSeedlingsRows',
-     '_loadingShare', '_loadingShareText', 'loadingSheetWorkers', '_loadingColHead'].map(lift).join('\n')}
+     '_loadingShare', '_loadingShareText', 'loadingSheetWorkers', '_loadingColHead', '_loadingColHtml'].map(lift).join('\n')}
 `, ctx);
 const DOS = [
   { id: 1, do_number: 'DO-B7', delivery_date: '2026-11-02', total_qty: 100, plot_1: 'B7', worked_by_by_nursery: { BNN: ['Yuyak', 'Ali'] } },
@@ -54,6 +55,8 @@ is(rows('UNN2').map(r => r.d.do_number).sort(), ['DO-EA032901', 'DO-HJBX2401', '
 console.log('\n-- 2. The gang that loaded it comes with it');
 is(cols('UNN2').map(c => c.g + ':' + c.w), ['UNN2:Anton', 'UNN2:Budi', 'BNN:Yuyak', 'BNN:Ali'],
    'the BNN workers ticked on a UNN 2 DO are columns on the UNN 2 tab');
+is((() => { try { const h = vm.runInContext(`_loadingColHtml({ g: 'BNN', w: 'Yuyak' }, 'UNN2')`, ctx); return /nowrap[^>]*>Yuyak<\/span><span[^>]*font-size:10px[^>]*>BNN<\/span>$/.test(h); } catch (e) { return e.message; } })(), true,
+  'a visiting worker reads the name on one line, the short code BNN small under it');
 is((() => { try { return vm.runInContext(`_loadingColHead({ g: 'BNN', w: 'Yuyak' }, 'UNN2')`, ctx); } catch (e) { return e.message; } })(), 'Yuyak (BNN)',
    'a visiting worker says which gang');
 is(cols('BNN').map(c => c.g + ':' + c.w), ['BNN:Yuyak', 'BNN:Ali'], 'the BNN tab has only the BNN crew');
