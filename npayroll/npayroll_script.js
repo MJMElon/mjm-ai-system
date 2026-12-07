@@ -1223,8 +1223,8 @@ function _cullRateRows(n) {
   const M = monthValue();
   const can = may('rates', 'manage');
   const kinds = [
-    { kind: 'admin', job: 'Culling Monitoring - Admin', dflt: 20, note: 'Every nursery' },
-    { kind: 'fc',    job: 'Culling Monitoring - FC',    dflt: 50, note: 'Own nursery only' }
+    { kind: 'admin', job: 'Culling Incentive - Admin', dflt: 20, note: 'Every nursery' },
+    { kind: 'fc',    job: 'Culling Incentive - FC',    dflt: 50, note: 'Own nursery only' }
   ];
   return kinds.map((k, i) => {
     const live = CI && CI.rateOn ? CI.rateOn(k.kind, M) : null;
@@ -1290,7 +1290,7 @@ async function cullRateSave() {
 async function cullRateRemove(kind) {
   if (!mayDo('rates', 'remove', 'You do not have permission to remove a piece rate. Ask an admin to grant it in Module Assess Control.')) return;
   const M = monthValue();
-  const label = kind === 'admin' ? 'Culling Monitoring - Admin' : 'Culling Monitoring - FC';
+  const label = kind === 'admin' ? 'Culling Incentive - Admin' : 'Culling Incentive - FC';
   if (!confirm(`Remove the ${label} price for ${M}?\n\nEarlier months are not changed.`)) return;
   const T = 'nops_cull_monitoring_rate';
   try {
