@@ -275,6 +275,15 @@
     #print-area .sa-ptab tr { break-inside:avoid; page-break-inside:avoid; }
     #print-area .sa-phead { text-align:center; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:20px; line-height:1.25; color:#000; margin-bottom:12px; }
     #print-area .sa-phead .u { text-decoration:underline; font-size:18px; }
+    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-plegend { display:flex; justify-content:flex-end; margin-bottom:4px; }
+    #print-area .sa-keep { break-inside:avoid; page-break-inside:avoid; }
+    #print-area .sa-pcard .lp-cyc-chart { max-width:100%; }
+    #print-area .sa-psign { display:flex; gap:40px; margin-top:28px; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:11px; color:#000; break-inside:avoid; page-break-inside:avoid; }
+    #print-area .sa-psign .h { margin-bottom:46px; }
+    #print-area .sa-psign .row { display:flex; gap:16px; }
+    #print-area .sa-sig { width:90px; }
+    #print-area .sa-sig .ln { border-top:1px solid #000; margin-bottom:4px; }
     #print-area .sa-pcard svg { max-width:100%; height:auto; }
     #print-area .sa-pcard .lp-cyc-charts { grid-template-columns:1fr 1fr !important; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -1349,26 +1358,44 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
      Only the first plot carries the month row; the rest line up under it. */
   function saBuildPrint() {
     const area = $('print-area');
-    const cards = [...document.querySelectorAll('#sa-body > .card')];
-    const d = new Date(), MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     /* The office own heading: "MEGA JUTAMAS SDN BHD / MJM NURSERY / Audit Tapak
        Semaian (November 2026)", the month being the one picked. */
     const MONF = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const pm = MONF[+$('sa-hmonth').value - 1] + ' ' + $('sa-year').value;
+    /* NINE SECTIONS, all three nurseries whichever is picked, in the office own
+       order and words: the three status grids, the three yearly sales cycles, the
+       three seedling heights, then the signatures. Each nursery is drawn by the
+       screen own saRender and its pieces taken, then the nursery picked is put
+       back, so the paper is the screen and nothing is worked out twice. */
+    const NURS = [['BNN', 'BNN'], ['UNN1', 'UNN1'], ['UNN2', 'UNN2']], keep = $('sa-nursery').value;
+    const got = {};
+    NURS.forEach(([v]) => {
+      $('sa-nursery').value = v; saRender();
+      const g = SA.printGrid, cyc = document.createElement('div');
+      cyc.innerHTML = $('sa-cyc-charts').innerHTML;
+      const sc = cyc.querySelector('.lp-cyc-chart.s');
+      if (sc) { const t = sc.querySelector('.lp-cyc-ct'); if (t) t.remove(); }
+      got[v] = { g: g && g.lr && g.lr.length ? { lr: g.lr, opt: g.opt } : null, legend: $('sa-rot-legend').innerHTML,
+        cyc: sc ? sc.outerHTML : '<div class="empty">No plots for this nursery.</div>', h: $('sa-hchart').innerHTML };
+    });
+    $('sa-nursery').value = keep; saRender();
+    const sec = (t, body, cls) => `<div class="sa-pcard${cls ? ' ' + cls : ''}"><div class="sa-ptitle">${t}</div>${body}</div>`;
+    const grid = x => !x.g ? '<div class="empty">No plots for this nursery.</div>'
+      : `<div class="sa-plegend">${x.legend}</div>`
+      /* A table, so the month row is its THEAD and is printed again at the top of
+         every page; each plot is a row of its own and never split. */
+      + `<table class="sa-ptab"><thead><tr><td><div class="sa-pplot mhonly"><div class="lp-rot-grid">${lpRotationGridHtml([x.g.lr[0]], x.g.opt)}</div></div></td></tr></thead><tbody>`
+      + x.g.lr.map((r, ri) => `<tr><td><div class="sa-pplot nomh${ri % 2 ? ' dk' : ''}"><div class="lp-rot-grid">${lpRotationGridHtml([r], x.g.opt)}</div></div></td></tr>`).join('')
+      + '</tbody></table>';
+    // The office own signature block, at the end.
+    const sig = n => `<div class="sa-sig"><div class="ln"></div><div>${n}</div></div>`;
+    const sign = `<div class="sa-psign"><div class="grp"><div class="h">Disediakan oleh</div><div class="row">${sig('Esther Wong')}${sig('Joyce Yii')}</div></div>`
+      + `<div class="grp"><div class="h">Disahkan Oleh</div><div class="row">${sig('Coco Lau')}${sig('Goh Poh Jee')}${sig('Ryan Lau')}${sig('Pui Yuh Tzer')}</div></div></div>`;
     area.innerHTML = `<div class="sa-pp"><div class="sa-phead"><div>MEGA JUTAMAS SDN BHD</div><div>MJM NURSERY</div><div class="u">Audit Tapak Semaian (${pm})</div></div>`
-      + cards.map((c, i) => {
-        const g = SA.printGrid;
-        if (i === 0 && g && g.lr && g.lr.length) {
-          const head = c.querySelector('.card-head');
-          return `<div class="sa-pcard sa-prot"><div class="card-head">${head ? head.innerHTML : ''}</div>`
-            /* A table, so the month row is its THEAD and is printed again at the
-               top of every page; each plot is a row of its own. */
-            + `<table class="sa-ptab"><thead><tr><td><div class="sa-pplot mhonly"><div class="lp-rot-grid">${lpRotationGridHtml([g.lr[0]], g.opt)}</div></div></td></tr></thead><tbody>`
-            + g.lr.map((r, ri) => `<tr><td><div class="sa-pplot nomh${ri % 2 ? ' dk' : ''}"><div class="lp-rot-grid">${lpRotationGridHtml([r], g.opt)}</div></div></td></tr>`).join('')
-            + '</tbody></table></div>';
-        }
-        return `<div class="sa-pcard">${c.innerHTML}</div>`;
-      }).join('') + '</div>';
+      + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
+      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep')).join('')
+      + NURS.map(([v, l]) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep')).join('')
+      + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
     // Only the first plot carries the month row; the header cells sit on grid row 1.
     area.querySelectorAll('.sa-pplot.nomh .lp-rot-grid > *').forEach(e => { if (/^1\s*\//.test(e.style.gridArea || e.style.gridRow || '')) e.remove(); });
