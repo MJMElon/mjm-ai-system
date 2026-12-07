@@ -755,7 +755,7 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Sold&#9;Put in&#9;']
+                    const L = ['Batch&#9;Sold&#9;Transplant&#9;']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
                         .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
@@ -766,7 +766,9 @@
                     // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                     const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
                     return L.concat(['', 'Where they went', `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
-                        .concat(xf > 0 ? [`{x}Transferred to -R&#9;${fmt(xf)}&#9;${pc(xf)}%`] : []).join('&#10;');
+                        .concat(xf > 0 ? [`{x}Transferred to -R&#9;${fmt(xf)}&#9;${pc(xf)}%`] : [])
+                        // and a total under them (the office: "最底下加一个 total 100%"), worked out, never written as 100
+                        .concat(['—', `Total&#9;${fmt(sd + c3 + xf)}&#9;${pc(sd + c3 + xf)}%`]).join('&#10;');
                 })() : '';
                 const tipASx = [tipAS].concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : []).filter(Boolean).join('&#10;');
                 // "transplanted: / batch xxx: xxxx": one line a batch that went in.
