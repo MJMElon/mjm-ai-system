@@ -1240,8 +1240,7 @@ function _cullRateRows(n) {
       : (can ? `<button class="btn btn-sm" onclick="cullRateEditStart('${k.kind}')">Edit</button>` : '');
     return `<tr data-cull="${k.kind}">
         <td style="color:var(--text-faint);width:44px;">${n + i + 1}</td>
-        <td class="l" style="font-weight:700;color:var(--text-head);">${esc(k.job)}
-          <div style="color:var(--text-faint);font-size:10.5px;font-weight:400;margin-top:2px;">${esc(k.note)} · set by month</div></td>
+        <td class="l" style="font-weight:700;color:var(--text-head);">${esc(k.job)}</td>
         <td>plot</td>
         <td class="money">${money}</td>
         <td>Culling Monitoring</td>
