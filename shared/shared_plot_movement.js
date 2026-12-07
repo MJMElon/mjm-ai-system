@@ -648,6 +648,11 @@
      batchFrozen does the same for the batch names, which are drawn from the
      same ledger and would otherwise go on changing under a settled row. */
   function recQty(r) {
+    /* NO DATE IS NOT DONE, AND NOT DONE IS NOUGHT. The office, over a
+       U7-R row with no date and nobody ticked reading 179: *"没有日期的就是
+       当作没做 没做=0"*. linkedQty stands a dateless row at TODAY, which is
+       a figure about the plot and not about any work. */
+    if (r && parseDate(r.tarikh) == null) return { value: 0, linked: false, undated: true };
     if (r && (r.qty === 0 || r.qty)) return { value: Number(r.qty), linked: false };
     if (r && r.qtyFrozen != null && r.qtyFrozen !== '')
       return { value: Number(r.qtyFrozen), linked: false, frozen: true };

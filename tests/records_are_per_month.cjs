@@ -204,7 +204,7 @@ const typeInto = (page, chem, vals) => page.evaluate(([c, v]) => {
 
     await planMonth(page, '2026-10', 'Daconil');
     check('October draws October', await drawn(page),
-          ['- / Round 1: Daconil 50gm / —']);
+          ['- / Round 1: Daconil 50gm / 0']  /* no date is not done, and not done is 0 */);
 
     /* THE POINT. October's row is new: no date, no quantity, nothing of
        September riding in on the same slot. */

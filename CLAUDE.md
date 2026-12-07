@@ -3195,6 +3195,14 @@ different letters or digits give different keys.
 two copies. `shared/CHECK_why_not_in_phone_history.sql` names any record
 whose stored nursery disagrees with its plot's, on every plot.
 
+## A row with NO DATE is not done, and not done is 0
+
+The office, over a U7-R row with no date and nobody ticked reading 179:
+*"没有日期的就是当作没做 没做=0"*. `linkedQty` stands a dateless row at TODAY
+(the plot's standing count), so `recQty` now answers 0 for a row whose
+`tarikh` does not parse, before the keyed and frozen figures. The screen
+reads 0 and the Worker Record PDF a dash, and nothing is paid on it.
+
 ## Checked stops a figure being a formula
 
 A linked quantity on the Work Maintenance list is a live sum of the batch
