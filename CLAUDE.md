@@ -14450,8 +14450,8 @@ boss). Sales always follow the ACTUAL (actual + colMonths). The NEXT transplant
 target follows the actual when the plot was transplanted EARLY or on time
 (actual + trMonths), and stays FIXED when it was LATE (the target + trMonths):
 then the late batch own sales land on that fixed month, so the target is a
-WINDOW from the fixed month to actual + trMonths, the grace period, boxed in
-the transplant green #b5db36 (`.lp-rot-cc.tgt.grace`, `trGrace` on the month, a legend swatch).
+WINDOW from the fixed month to actual + trMonths, the grace period, drawn as ONE box spanning those months (`.lp-rot-gbox`, the office: "不要两个框框 只要一个") in
+the transplant green #b5db36, the transplant target centred across it and the sales figure at the top of its own month (`.lp-rot-cc.tgt.grace` goes clear, `trGrace` on the month, a legend swatch).
 Early is before the window opens, late after it closes, inside it on time
 (`trLag` carries `dueS` / `dueE`). The n-th transplant of a cycle is set against
 the n-th of the cycle before (`tDisp` / `tEnd` in `lpRotation`); the first cycle

@@ -705,7 +705,16 @@
                 const gr = x.trGrace, grCls = gr ? ' grace' + (gr.s === x.ym ? ' gs' : '') + (gr.e === x.ym ? ' ge' : '') : '';
                 const tipG = gr ? `Transplant target window ${gr.s} to ${gr.e}: the plot was transplanted late, so the target stays fixed and the months up to the late batch own date are a grace period` : '';
                 const tipT2 = [tipT, tipG].filter(Boolean).join(' / ');
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : ''}</div>`;
+                const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
+                /* A GRACE WINDOW IS ONE BOX over all its months, with the transplant
+                   target centred across it (the office: "不要两个框框 只要一个 然后
+                   100%放两个框框的中间"). The cells under it go clear and keep only
+                   their sales figure, at the top; the box sits behind them. */
+                if (gr && (gr.s === x.ym || mi === 0)) {
+                    let n = 0; while (mi + n < r.months.length && r.months[mi + n].ym <= gr.e) n++;
+                    tg += `<div class="lp-rot-gbox lp-rot-top${tS ? ' under' : ''}" style="grid-area:${R}/${3 + mi}/span 1/span ${n}" title="${tipG}">${gr.s === x.ym ? tLine : ''}</div>`;
+                }
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${grCls}${tS && tT && !gr ? ' two' : ''}"${ga(R, 3 + mi)}${(gr ? tipT : tipT2) ? ` title="${gr ? tipT : tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${gr ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -801,7 +810,12 @@
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
 /* A transplant target WINDOW (late, so fixed, plus grace) is boxed in the transplant green. */
-.lp-rot-cc.tgt.grace { border:2.5px solid #b5db36; background:#f6fbe6; }
+.lp-rot-gbox { z-index:1; border:2.5px solid #b5db36; background:#f6fbe6; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px; font-size:11.5px; }
+.lp-rot-gbox.under { justify-content:flex-end; }
+.lp-rot-gbox .ln { display:block; text-align:center; line-height:1.35; color:#fff; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:4px #b5db36; letter-spacing:.02em; }
+.lp-rot-gbox .ln b { display:inline-block; font-size:15.5px; font-weight:900; }
+.lp-rot-cc.tgt.grace { z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
+.lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
 .lp-rot-legend .sw.gr { border:2.5px solid #b5db36; background:#f6fbe6; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
