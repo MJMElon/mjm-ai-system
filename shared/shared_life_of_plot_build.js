@@ -755,9 +755,9 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Sold&#9;/ Put in&#9;']
-                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;/ ${fmt(b.total)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;/ ${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
+                    const L = ['Batch&#9;Sold&#9;Put in&#9;']
+                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
@@ -971,6 +971,9 @@
 #lp-rtip td.n { text-align:right; }
 #lp-rtip tr.hd td { color:#cdb9cf; font-weight:600; font-size:12px; }
 #lp-rtip tr.tot td { border-top:1px solid rgba(251,245,252,.45); padding-top:4px; font-weight:800; }
+#lp-rtip table.grid td { border:1px solid rgba(251,245,252,.3); padding:3px 9px; }
+#lp-rtip table.grid tr.tot td { border-top:2px solid rgba(251,245,252,.6); padding-top:3px; }
+#lp-rtip table.grid tr.hd td { text-align:center; }
 #lp-rtip .gap { height:8px; }
 #lp-rtip .h { color:#cdb9cf; font-size:12px; }
 #lp-rtip .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
@@ -981,12 +984,13 @@
     function lpRtipHtml(t) {
         const e = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const dot = v => v.replace(/^\{([scx])\}/, (m, k) => `<i class="rd ${k}"></i>`);
-        let out = '', rows = [], rule = false, head = true;
-        const flush = () => { if (rows.length) out += `<table>${rows.join('')}</table>`; rows = []; head = true; };
+        let out = '', rows = [], rule = false, head = true, grid = false;
+        // The batch table is a GRID (the office: "这里做成格子 对齐"): every cell lined.
+        const flush = () => { if (rows.length) out += `<table${grid ? ' class="grid"' : ''}>${rows.join('')}</table>`; rows = []; head = true; grid = false; };
         String(t || '').split('\n').forEach(ln => {
             if (ln.includes('\t')) {
                 const c = ln.split('\t');
-                const th = head && /^Batch$/.test(c[0]);
+                const th = head && /^Batch$/.test(c[0]); if (th) grid = true;
                 rows.push(`<tr class="${rule ? 'tot' : ''}${th ? ' hd' : ''}">${c.map((v, i) => `<td${i ? ' class="n"' : ''}>${dot(e(v))}</td>`).join('')}</tr>`);
                 rule = false; head = false; return;
             }

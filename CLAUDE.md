@@ -14539,3 +14539,5 @@ batch, Sold / Put in, a rule, then **Total** carrying the cell own %, then **Whe
 they went** (Sold, Culled, Transferred to -R, each with a coloured dot, figure and
 %) once every batch is 3rd culled, else one line *Balance N (sales on going)*. The
 tip text keeps &#9; between cells and &#10; between lines; `lpRtipHtml` draws it.
+The batch table is a GRID, every cell lined (*这里做成格子 对齐*), with Put in a
+column of its own (no slash).
