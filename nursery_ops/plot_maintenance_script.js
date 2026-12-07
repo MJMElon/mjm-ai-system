@@ -5188,7 +5188,9 @@ function downloadPayrollPDF(opts) {
       startSection(orientFor('loading', jobWorkers(n, 'loading_seedlings').length));
       drawLoadingSheet();
     } else if (tpView) {
-      startSection(orientFor('transplanting', tpPdfColumns(n, transplantingRows(n, m)).length));
+      /* The office: "永远都是横的". A nursery with no transplanting that month
+         has no worker column and fit portrait, which read as a fault. */
+      startSection('landscape');
       drawTransplantingSheet();
     } else if (spView) {
       const st = _spCache[m];
