@@ -722,7 +722,12 @@
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
         });
-        return h + bands;
+        /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
+           a figure that has more to say LIFTS under the mouse so it reads as a
+           button, and a CLICK opens what the hover used to say ("鼠标动到它的时候
+           稍微立体一点 让人家知道可以按 然后按下去才显现"). The text moves from
+           title to data-rtip; opt.hover keeps the old title for a caller that asks. */
+        return opt.hover ? h + bands : (h + bands).replace(/ title="([^"]*)"/g, ' data-rtip="$1"');
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
@@ -790,8 +795,39 @@
     }
     function lpRotEnsureCss() {
         if (typeof document === 'undefined' || document.getElementById('lp-rot-css')) return;
-        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS;
+        const st = document.createElement('style'); st.id = 'lp-rot-css'; st.textContent = LP_ROT_CSS + LP_RTIP_CSS;
         document.head.insertBefore(st, document.head.firstChild);
+        lpRotBindTips();
+    }
+    /* The click card: ONE element, ONE listener on the document, so a grid drawn
+       again needs nothing bound. A click on the figure opens it under the figure,
+       a click on the same figure or anywhere else (or Esc) closes it. A figure
+       inside a cell answers before the cell (the innermost data-rtip wins). */
+    const LP_RTIP_CSS = `
+.lp-rot-grid [data-rtip] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
+.lp-rot-grid [data-rtip]:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(60,30,60,.22), 0 1px 0 rgba(255,255,255,.7) inset; position:relative; z-index:3; }
+.lp-rot-grid [data-rtip]:active { transform:translateY(0); box-shadow:0 1px 3px rgba(60,30,60,.25); }
+.lp-rot-grid [data-rtip].on { box-shadow:0 0 0 2px #7a4a82; }
+#lp-rtip { position:fixed; z-index:9000; max-width:340px; background:#2b2116; color:#fbf5fc; font-size:13.5px; font-weight:600; line-height:1.5; padding:9px 12px; border-radius:10px; white-space:pre-wrap; box-shadow:0 10px 24px rgba(0,0,0,.28); display:none; }`;
+    let _lpRtipOn = null;
+    function lpRotBindTips() {
+        if (typeof document === 'undefined' || document._lpRtipBound) return;
+        document._lpRtipBound = true;
+        const box = () => { let b = document.getElementById('lp-rtip'); if (!b) { b = document.createElement('div'); b.id = 'lp-rtip'; document.body.appendChild(b); } return b; };
+        const close = () => { if (_lpRtipOn) _lpRtipOn.classList.remove('on'); _lpRtipOn = null; const b = document.getElementById('lp-rtip'); if (b) b.style.display = 'none'; };
+        document.addEventListener('click', e => {
+            const el = e.target && e.target.closest ? e.target.closest('.lp-rot-grid [data-rtip]') : null;
+            if (!el || el === _lpRtipOn) { close(); return; }
+            close();
+            const b = box(); b.textContent = el.getAttribute('data-rtip'); b.style.display = 'block';
+            const r = el.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight;
+            let x = Math.min(Math.max(8, r.left), innerWidth - w - 8), y = r.bottom + 6;
+            if (y + ht > innerHeight - 8) y = Math.max(8, r.top - ht - 6);
+            b.style.left = x + 'px'; b.style.top = y + 'px';
+            el.classList.add('on'); _lpRtipOn = el;
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
        remark says test ("Testing 123") is left out of Pusingan Jualan, on Life of

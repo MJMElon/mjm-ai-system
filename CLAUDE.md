@@ -14041,6 +14041,17 @@ says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
 "Testing 123" DOs of 2 to 4 Dec 2026) is left out of Pusingan Jualan on Life of
 Plot and the Site Audit, beside the cancelled ones. The DOs are not touched.
 
+**The Pusingan grid has NO hover** (*"hover出现的太慢了"*, *"我不要hover了"*): a
+figure with more to say LIFTS under the mouse so it reads as a button, and a
+CLICK opens what the hover used to say in one card (`#lp-rtip`, one document
+listener, `lpRotBindTips`, installed by `lpRotEnsureCss` on both pages); a click
+elsewhere or Esc closes it. The texts move from `title` to `data-rtip`;
+`opt.hover` on `lpRotationGridHtml` keeps the old titles for a caller that asks.
+**The two cycle charts sit LEFT and RIGHT** (*"不要上下 要变成左右"*), on screen
+and on paper; a screen under 900px stacks them. **The Transplant record by year
+scrolls INSIDE its rounded panel** (`.lp-rec-panel` > `.lp-rec-wrap`), so the
+corners no longer eat the table and the scrollbar (*"上下角落被吃掉"*).
+
 **The Pusingan Printed Version is the LAST panel of Pusingan Jualan &
 Transplant** (`#lp-rotp`; *"把这个printed version拉进去 pusingan jualan and
 transplant 的最底下"*): the two cycle charts sit under the grid, with their
