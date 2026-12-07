@@ -14370,7 +14370,7 @@ an OUTLINED figure (`paint-order:stroke fill` with a 4px `-webkit-text-stroke`):
 black on an orange (#DDA04B) outline for sales, white on a #b5db36 outline for
 transplant. **Every transplant green in the grid is #b5db36** (the office's own
 colour), the Actual transplanted fill included, with dark text on it. **Every ACTUAL
-cell is one size and two slots** (a Target cell is the same size, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
+cell is one size and two slots** (a Target cell is FLATTER, 40px, its figures centred, no slots: the office, "target不用分上下两部分") (`.slot.top` / `.slot.bot`): sales always in
 the top half, transplant always in the bottom, each with its early/late tag,
 whether or not anything is in it. **The Transplant record by year fits the
 screen** (`table-layout:fixed`, width 100%, type and padding by `clamp()` on
