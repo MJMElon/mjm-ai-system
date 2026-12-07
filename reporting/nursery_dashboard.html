@@ -159,6 +159,11 @@
   .sa-filters .sa-step { align-self:flex-start; }
   .sa-nur { flex-wrap:nowrap; }
   .sa-grid-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  /* Twelve months fit the card; only a phone narrower than that scrolls. */
+  #sa-rot-all { min-width:0; }
+  #sa-rot-all .lp-rot-band { margin-right:0; }
+  @media (max-width:900px) { #sa-rot-all { min-width:900px; } }
+  .sa-print-btn { display:inline-flex; align-items:center; gap:6px; }
   table.bd td.h-ok { color:var(--green); font-weight:600; }
 
   /* ── Responsive: tablet, then phone ── */
@@ -257,11 +262,15 @@
     #mjm-ribbon, #shell, #main, #loading, #forbidden, .tip, #nelos-dock, #nelos-dock-root, [id^="nelos-"], body > *:not(#print-area) { display:none !important; }
     #print-area { display:block !important; position:static !important; }
     #print-area .pp:last-child { break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-pcard { break-inside:avoid; page-break-inside:avoid; margin-top:10px; }
+    #print-area .sa-pcard .sa-grid-wrap { overflow:visible !important; }
+    #print-area .sa-pcard .lp-rot-band { margin-right:0; }
+    #print-area .sa-pcard .lp-cyc-charts { grid-template-columns:1fr 1fr !important; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=60"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=61"></script>
 </head>
 <body>
 
@@ -288,7 +297,8 @@
       <span id="menu-btn-slot"></span>
       <div>
         <div class="crumb" id="page-crumb">Nursery Management</div>
-        <h1 class="h1" id="page-title">Dashboard</h1>
+        <h1 class="h1" id="page-title" style="display:inline-block;vertical-align:middle">Dashboard</h1>
+        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" style="vertical-align:middle;margin-left:12px">Print</button>
         <div class="h-sub" id="page-sub">Every report at a glance. Open one from its card or from the menu.</div>
       </div>
     </div>
@@ -364,6 +374,10 @@
         </div>
         <div class="sa-grid-wrap"><div class="lp-rot-grid" id="sa-rot-all"></div></div>
         <div class="note" id="sa-rot-note" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2 class="card-title" id="sa-cyc-t">Cycles per plot</h2></div></div>
+        <div class="lp-cyc-charts" id="sa-cyc-charts"></div>
       </div>
       <div class="card">
         <div class="card-head">
@@ -773,6 +787,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     if (window.MJMReportSidebar && SIDEBAR && m) MJMReportSidebar.setActive(m.item.id);
     if (v === 'seed' && LOADED) render();
     if (v === 'audit' && SA.loaded) saRender();
+    $('sa-print').classList.toggle('hidden', v !== 'audit');
   }
   let SIDEBAR = null;
   function mountSidebar(v) {
@@ -1313,7 +1328,25 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
   dlg.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => {
     closePrintDlg(); _lastMode = b.dataset.print; buildPrint(_lastMode); _built = true; window.print(); _built = false;
   }));
-  addEventListener('beforeprint', () => { if (LOADED && !_built) buildPrint(_lastMode); });
+  addEventListener('beforeprint', () => { if (_built) return; if (!$('dash-audit').classList.contains('hidden')) saBuildPrint(); else if (LOADED) buildPrint(_lastMode); });
+  /* SITE AUDIT PRINT (the office: "旁边做一个print button"): the page as it is on
+     screen, the Pusingan grid, the cycle charts and Seedling Height, on landscape
+     A4. It is a copy of what is drawn, so the paper cannot disagree with it. */
+  function saBuildPrint() {
+    const area = $('print-area');
+    const cards = [...document.querySelectorAll('#sa-body > .card')];
+    const d = new Date(), MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    area.innerHTML = `<div class="sa-pp"><div class="p-head"><div><div class="p-co">MJM NURSERY</div><div class="p-title">Site Audit</div></div>`
+      + `<div class="p-meta">Printed <b>${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</b></div></div>`
+      + cards.map(c => `<div class="sa-pcard">${c.innerHTML}</div>`).join('') + '</div>';
+    area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '64px 56px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
+    let st = document.getElementById('sa-print-page');
+    if (!st) { st = document.createElement('style'); st.id = 'sa-print-page'; document.head.appendChild(st); }
+    st.textContent = '@media print { @page { size: A4 landscape; margin: 8mm; } }';
+  }
+  addEventListener('afterprint', () => { const st = document.getElementById('sa-print-page'); if (st) st.textContent = ''; });
+  $('sa-print').addEventListener('click', () => { saBuildPrint(); _built = true; window.print(); _built = false; });
 
   function refreshFilterOptions() {
     const years = uniq(BATCHES.map(x => x.year)).sort().reverse();
@@ -1432,22 +1465,18 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const lr = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, P) : [];
       lpRotEnsureCss();
       { const lg = $('sa-rot-legend'); if (lg) lg.innerHTML = lpRotLegendHtml(); }
-      /* EVERY YEAR in one strip, scrolled left and right as on Life of Plot
-         (the office: "site audit 那边也要可以scroll左边右边"); it opens on the
-         year picked, January at the left edge. */
-      const years = [...$('sa-year').options].map(o => o.value).sort();
-      const all = lr.map(r => Object.assign({}, r, { months: [] }));
-      years.forEach(y => {
-        const ry = y === year ? lr : lpRotation(SA.model, nursery, y, SA.sales, caps, todayYM, P);
-        ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
-      });
+      /* ONE YEAR, ALL TWELVE MONTHS ON THE SCREEN (the office: "dec被遮住 我要一个
+         页面show 12个月"): the year picked and nothing scrolled sideways; the
+         Year stepper moves between years. It was one strip of every year. */
       const grid = $('sa-rot-all');
-      SA.nM = all.length ? all[0].months.length : 0;
-      grid.classList.toggle('scroll', !!lr.length);
+      SA.nM = lr.length ? 12 : 0;
       saRotSize();
-      grid.innerHTML = lr.length ? lpRotationGridHtml(all, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
+      grid.innerHTML = lr.length ? lpRotationGridHtml(lr, { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value })
         : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
-      saRotScrollTo(year);
+      /* Cycles per plot, Life of Plot own charts (the office: "把cycles per plot
+         copy一份放进去 site audit"). */
+      $('sa-cyc-t').textContent = `Cycles per plot — ${nurLabel}, ${year}`;
+      $('sa-cyc-charts').innerHTML = lr.length ? lpCycleChartsHtml(lr, year, nurLabel) : '<div class="empty">No plots for this nursery.</div>';
     }
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
 
@@ -1482,48 +1511,11 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     }
     /* No table under the chart: the office, "底下那两行不用了 看上面data也一样". */
   }
-  /* The strip: twelve month columns fill the width past the plot columns, the
-     wheel moves one whole month, a drag of the bar comes to rest on a month.
-     The same rules as Life of Plot own strip. */
-  const SA_ROT_FIXED = 64 + 5 + 56 + 5, SA_ROT_GAP = 5;
-  SA.colW = 88;
+  /* One year, twelve months sharing the card width (no sideways scroll). */
   function saRotSize() {
-    const wrap = document.querySelector('#dash-audit .sa-grid-wrap'), grid = $('sa-rot-all');
-    if (!wrap || !grid || !SA.nM) { if (grid) grid.style.gridTemplateColumns = ''; return; }
-    const w = wrap.clientWidth;
-    if (w > 0) SA.colW = Math.max(66, Math.floor((w - SA_ROT_FIXED - 11 * SA_ROT_GAP) / 12));
-    grid.style.gridTemplateColumns = `64px 56px repeat(${SA.nM}, ${SA.colW}px)`;
-  }
-  function saRotScrollTo(y) {
-    const wrap = document.querySelector('#dash-audit .sa-grid-wrap');
-    const yms = [...document.querySelectorAll('#sa-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym), i = yms.indexOf(y + '-01');
-    if (wrap && i >= 0) wrap.scrollLeft = i * (SA.colW + SA_ROT_GAP);
-  }
-  {
-    const wrap = document.querySelector('#dash-audit .sa-grid-wrap');
-    if (wrap) {
-      let acc = 0, settle = 0;
-      const cw = () => SA.colW + SA_ROT_GAP;
-      wrap.addEventListener('wheel', e => {
-        if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-        const c = cw(), last = Math.max(0, (SA.nM || 0) - 12);
-        if (!last) return;
-        const k = Math.round(wrap.scrollLeft / c);
-        if ((e.deltaY > 0 && k >= last) || (e.deltaY < 0 && k <= 0)) { acc = 0; return; }
-        e.preventDefault();
-        acc += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
-        const step = Math.trunc(acc / 40);
-        if (!step) return;
-        acc -= step * 40;
-        wrap.scrollLeft = Math.max(0, Math.min(last, k + Math.sign(step))) * c;
-      }, { passive: false });
-      wrap.addEventListener('scroll', () => {
-        clearTimeout(settle);
-        settle = setTimeout(() => { const c = cw(), k = Math.round(wrap.scrollLeft / c); if (Math.abs(wrap.scrollLeft - k * c) > 1) wrap.scrollLeft = k * c; }, 180);
-      });
-      window.addEventListener('resize', () => { if (!SA.loaded) return; lpRotSizeKeep(); });
-      function lpRotSizeKeep() { const y = $('sa-year').value; saRotSize(); saRotScrollTo(y); }
-    }
+    const grid = $('sa-rot-all');
+    if (!grid) return;
+    grid.style.gridTemplateColumns = SA.nM ? '64px 56px repeat(12, minmax(0,1fr))' : '';
   }
   function saFillCard() {
     const now = new Date(), y = String(now.getFullYear()), todayYM = y + '-' + String(now.getMonth() + 1).padStart(2, '0');

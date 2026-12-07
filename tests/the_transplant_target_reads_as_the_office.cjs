@@ -182,6 +182,21 @@ if (F.rot) {
     ok(boxes.length === 1 && /span 2(;|")/.test(boxes[0]), 'the grace window is ONE box spanning its two months', boxes);
     ok(/lp-rot-gbox[^>]*>\s*<span class="ln t"/.test(gh), 'the transplant target sits in the box, centred across it', '');
   }
+  {
+    // A grace window that runs past December names where it ends (the office:
+    // "grace period是在下一年 需要标识好到哪一个月"): fixed Oct 2026, late Apr + 10 = Feb 2027.
+    const g2 = [B('203', '2026-04-05', { '2026-04': 5000 })];
+    const gm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(g2), cycles: [{ batches: c1 }, { batches: g2 }] }] }] };
+    const a26 = F.rot(gm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
+    const a27 = F.rot(gm, 'BNN', 2027, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
+    ok((mo(a26, '2026-12').trGrace || {}).e === '2027-02', 'the window runs Oct 2026 to Feb 2027', mo(a26, '2026-12').trGrace);
+    if (F.grid) {
+      const h26 = F.grid(a26, { year: '2026', todayYM: '2026-12' }), h27 = F.grid(a27, { year: '2027', todayYM: '2026-12' });
+      ok(/class="gto e">→ Feb 2027</.test(h26), 'the 2026 box says it runs to Feb 2027', (h26.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
+      ok(/class="gto s">from Oct 2026</.test(h27), 'the 2027 box says it began in Oct 2026', (h27.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
+      ok(!/class="gto/.test(F.grid(y26, { year: '2026', todayYM: '2026-12' })), 'a window inside the year carries no tag', '');
+    }
+  }
   const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];
   const em = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(e2), cycles: [{ batches: c1 }, { batches: e2 }] }] }] };
   const ey = F.rot(em, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });

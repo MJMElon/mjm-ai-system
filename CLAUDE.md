@@ -14129,7 +14129,15 @@ height is measured in December (*"选 11 月时 Pusingan 显示到 11 月 Seedli
 显示 12 月"*). December reads the next January.
 The height TITLE names the month picked; only its figures are the month after
 (*"我选了11月这里就要11月 但是seedling height拿12月的资料"*). The Site Audit grid is
-one strip of every year, scrolled left and right like Life of Plot (`saRotSize`).
+ONE YEAR, all twelve months sharing the card width (*"dec被遮住 我要一个页面show
+12个月"*); the Year stepper moves between years and nothing scrolls sideways. It
+carries the Life of Plot **Cycles per plot** charts under it (`lpCycleChartsHtml`
+and its CSS now live in the shared builder), and a **Print** button beside the Site
+Audit heading prints exactly the three cards, Pusingan, Cycles per plot and Seedling
+Height, Jan to Dec, on landscape A4 (`saBuildPrint`, also run on Ctrl+P while the
+Site Audit is open). **A grace box cut by the edge of the year names where it runs**
+(*"grace period是在下一年 需要标识好到哪一个月"*): `→ Feb 2027` in its corner when it
+goes past December, `from Oct 2026` when it began the year before.
 
 **A TESTING DO is no sale** (*"detect 到testing的就ignore"*): a DO whose remark
 says test (`lpIsTestDO` in the shared builder, `/test/i` on the remark; the four
