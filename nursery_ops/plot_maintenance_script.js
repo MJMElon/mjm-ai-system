@@ -15950,9 +15950,8 @@ function renderLoadingIncentive() {
   const totalCell = q.waiting ? '…' : fig(q.total);
   const peopleHtml = people.length
     ? people.map(p => `<tr><td class="li-name">${esc(p.name)}</td>
-        <td class="li-grp">${esc(_jcGroupLabel(p.group))}</td>
         <td class="li-qty">${totalCell}</td></tr>`).join('')
-    : `<tr><td colspan="3" class="li-none">${loadingIncGroups.length
+    : `<tr><td colspan="2" class="li-none">${loadingIncGroups.length
         ? 'Nobody is in the groups dragged onto Loading Seedlings Incentive today.'
         : 'No person in charge yet. Drag a group onto Loading Seedlings Incentive in Settings, Worker List for Each Job.'}</td></tr>`;
   box.innerHTML = `<div class="li-block">
@@ -15965,8 +15964,10 @@ function renderLoadingIncentive() {
       <tbody><tr class="li-sum">${LI_NURSERIES.map(n => `<td>${fig(q.per[n])}</td>`).join('')}<td colspan="2"><b>${totalCell}</b></td></tr></tbody>
     </table></div></div>
     <div class="card li-people"><div class="tbl-wrap"><table class="sched-table li-ptbl">
-      <thead><tr><th>Person in charge</th><th>Group</th><th>Qty</th></tr></thead>
+      <thead><tr><th class="li-name">Person in charge</th><th class="li-qty">Qty</th></tr></thead>
       <tbody>${peopleHtml}</tbody>
+      ${people.length ? `<tfoot><tr class="jumlah-tr"><td class="li-name">Total</td>
+        <td class="li-qty">${q.waiting ? '…' : fig(q.total * people.length)}</td></tr></tfoot>` : ''}
     </table></div></div></div>`;
 }
 

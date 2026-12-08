@@ -2435,8 +2435,8 @@ th.wk-th.sp-title{text-align:left !important;}
 .li-block{margin-top:16px;display:grid;gap:10px;}
 .li-tbl td,.li-tbl th{text-align:center;}
 .li-sum td{font-variant-numeric:tabular-nums;font-size:14px;}
-.li-ptbl td.li-qty{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
-.li-ptbl td.li-grp{color:var(--text-faint);}
+.li-ptbl th.li-name,.li-ptbl td.li-name{text-align:left !important;padding-left:18px !important;}
+.li-ptbl th.li-qty,.li-ptbl td.li-qty{text-align:right !important;padding-right:18px !important;font-variant-numeric:tabular-nums;font-weight:700;width:180px;}
 .li-ptbl td.li-none{text-align:center;color:var(--text-faint);padding:1.2rem;}
 
 /* Loading Seedlings: one section per nursery, each foldable (renderLoadingSeedlingsPayroll). */
