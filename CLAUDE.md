@@ -14644,6 +14644,8 @@ they went** (Sold, Culled, Transferred to -R, each with a coloured dot, figure a
 %) once every batch is 3rd culled, else one line *Balance N (sales on going)*. The
 tip text keeps &#9; between cells and &#10; between lines; `lpRtipHtml` draws it.
 The batch table is a GRID, every cell lined (*这里做成格子 对齐*), with Transplant a
-column of its own (no slash). Where they went ends in a **Total** row: the three
+column of its own (no slash), and the column the Total % sits in is ONE merged
+cell over the heading and the batch rows reading *Sold percentage* (a `{span}`
+heading cell in the tip text). Where they went ends in a **Total** row: the three
 added and worked out over the transplant, never written as 100, so a seedling
 nobody accounted for shows (4,647 of 4,648 reads 99.98%).
