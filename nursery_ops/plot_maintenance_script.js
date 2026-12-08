@@ -5172,10 +5172,11 @@ function downloadPayrollPDF(opts) {
      goes into it. */
   function loadingRowText(row, shares) {
     const d = row.d;
+    const tx = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();  // a keyed leading space must not push a cell out of line
     return [
       d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
-      d.remark || '—',
-      d.do_number || '—',
+      tx(d.remark) || '—',
+      tx(d.do_number) || '—',
       _doPlotNurseries(d).join(' / ') || '—',
       Number(row.qty || 0).toLocaleString('en-MY'),
       _loadingShareText(shares)
@@ -5267,8 +5268,10 @@ function downloadPayrollPDF(opts) {
     const nCols = u.length + wk.length;
     const sW = (width - nCols * PAD) / Math.max(sumU, 0.001);
     const longest = wk.reduce((mx, c) => Math.max(mx, unit(c.w, true)), 0);
-    const top = M, TITLE = 36, NOTE = 8;
-    const avail = ph - top - TITLE - NOTE - M;
+    // The footer note sits at PH - 5, so the table may run to PH - 8: no
+    // more strip of blank paper under the last row than that.
+    const top = M, TITLE = 36, FOOT = 8;
+    const avail = ph - top - TITLE - FOOT;
     // A page carries at most LOADING_PER_PAGE rows (the office: 50), so the
     // size is worked out for the fullest page, not for the whole month.
     const nRows = Math.max(1, Math.min(LOADING_PER_PAGE, rows.length));
