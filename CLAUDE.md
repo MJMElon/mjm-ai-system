@@ -9828,6 +9828,16 @@ A4 page per nursery, fitted to width and height** (`loadingLayout`,
 `loadingOrient`): every DO a row and every worker a column of one table, the
 rows sharing the page's height and the type shrinking with them, in whichever
 orientation fits it larger.
+**The headings are the office's words, the bracket on the second line**:
+Date, Customer Name, DO Number, Location, Qty (Palms), the workers, Capacity
+per worker (Palms) (`loadingHeads`, `ls.pdf.*` in both languages). **ONE
+font size for the whole table** (`loadingLayout` returns `size`): each column
+is measured for the widest thing in it at that size, so a customer is on one
+line and every figure, the totals included, sits inside its cell; spare width
+goes to the text columns, never to Capacity per worker. **At most 50 rows a
+page** (`LOADING_PER_PAGE`); the rest go overleaf under the same title and
+headings, and the size is worked out for the fullest page. The PDF tick
+(`drawTick`, every sheet) is a FILLED check shape (`TICK_SHAPE`, `doc.lines`).
 
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 
