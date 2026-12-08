@@ -3480,8 +3480,7 @@ function _freezeLoadingHead(tbl) {
       Array.from(tr.cells).forEach(th => { th.style.top = top + 'px'; });
       top += tr.getBoundingClientRect().height;
     });
-    const head = Math.round((document.querySelector('.mjm-ribbon, #mjm-ribbon') || { offsetHeight: 65 }).offsetHeight || 65);
-    wrap.style.maxHeight = Math.max(320, window.innerHeight - head - 24) + 'px';
+    _lsSizeBox(wrap);
     tbl.querySelectorAll('.ls-fz').forEach(c => { c.classList.remove('ls-fz', 'ls-fz-last'); c.style.left = ''; });
     const n = window.innerWidth < 700 ? 1 : 3;
     const row2 = hr[1] ? Array.from(hr[1].cells).slice(0, n) : [];
@@ -3505,9 +3504,85 @@ function _freezeLoadingHead(tbl) {
       const w = t && t.closest('.tbl-wrap.ls-freeze');
       if (w) _freezeLoadingHead(t);
     });
+    /* The box follows the page: as the page scrolls, it grows or shrinks so
+       its foot -- the total row and the sideways scrollbar -- stays at the
+       bottom of the window. */
+    let raf = 0;
+    window.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const w = document.querySelector('#tab-payroll .tbl-wrap.ls-freeze');
+        if (w) _lsSizeBox(w);
+      });
+    }, { passive: true });
   }
+  _lsPageFirst(wrap);
   pin();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(pin).catch(() => {});
+}
+
+/* HOW TALL THE LOADING BOX IS (the office: *"keep the horizontal scrollbar
+   fixed at the bottom of the screen"*). From wherever its top is on screen
+   now -- or from under the page ribbon once it has scrolled up to it -- to
+   the bottom of the window, so the headings, the total row and the
+   sideways scrollbar are all on screen together and nothing overlaps
+   anything. It was the window less the ribbon, wherever the box started,
+   which put its foot (and its scrollbar) below the window with the page
+   at the top. Never under 300px: a box that short is a box nobody can read
+   rows in, and the page then scrolls to give it room. */
+function _lsRibbonFoot() {
+  const r = document.getElementById('mjm-ribbon') || document.querySelector('.mjm-ribbon');
+  const b = r ? r.getBoundingClientRect().bottom : 0;
+  return Math.max(0, Math.round(b)) + 8;
+}
+function _lsSizeBox(wrap) {
+  if (!wrap || !wrap.offsetParent) return;
+  const top = wrap.getBoundingClientRect().top;
+  const h = window.innerHeight - Math.max(_lsRibbonFoot(), top) - 12;
+  wrap.style.maxHeight = Math.max(300, Math.floor(h)) + 'px';
+}
+
+/* THE PAGE MOVES FIRST, then the table. A scroll down over the table
+   carries the page up until the table reaches the ribbon (where it is as
+   tall as the window allows), and only then scrolls the rows -- otherwise
+   the wheel scrolls the rows inside a box whose foot is off the window and
+   the page never moves to bring it into view. Wheel and touch alike;
+   scrolling back up is left to the browser, which already chains to the
+   page once the rows are at the top. Wired once per box. */
+function _lsPageFirst(wrap) {
+  if (!wrap || wrap._lsPageFirst) return;
+  wrap._lsPageFirst = true;
+  const roomAbove = () => {
+    if (!wrap.classList.contains('ls-freeze')) return 0;
+    const gap = wrap.getBoundingClientRect().top - _lsRibbonFoot();
+    const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+    return Math.max(0, Math.min(gap, left));
+  };
+  wrap.addEventListener('wheel', (e) => {
+    if (e.deltaY <= 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey) return;
+    const room = roomAbove();
+    if (room < 1) return;
+    e.preventDefault();
+    window.scrollBy(0, Math.min(room, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
+  }, { passive: false });
+  let ty = null, tx = null;
+  wrap.addEventListener('touchstart', (e) => {
+    const t = e.touches.length === 1 ? e.touches[0] : null;
+    ty = t ? t.clientY : null; tx = t ? t.clientX : null;
+  }, { passive: true });
+  wrap.addEventListener('touchmove', (e) => {
+    if (ty == null || e.touches.length !== 1) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY, dy = ty - y;
+    if (Math.abs(x - tx) > Math.abs(dy)) { ty = y; tx = x; return; }   // a sideways swipe is the table's
+    tx = x;
+    if (dy <= 0) { ty = y; return; }
+    const room = roomAbove();
+    if (room < 1) { ty = y; return; }
+    e.preventDefault();
+    window.scrollBy(0, Math.min(room, dy));
+    ty = y;
+  }, { passive: false });
 }
 
 /* The sections of the Loading Seedlings sheet: this nursery first, then the
