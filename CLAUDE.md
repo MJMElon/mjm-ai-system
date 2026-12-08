@@ -4708,6 +4708,43 @@ check used 44, which is one row past it, and passed over the broken page
 exactly as green as over the fixed one. The test sweeps that window rather
 than trusting the arithmetic.
 
+### AN UPLOADED FILE BELONGS INSIDE THE BOX IT WAS DROPPED ON
+
+The office, over the filled packing list on Seed Audit: *"upload的东西直接
+进去该格子里 不然完全不知道谁是谁"*.
+
+**THE FILE WAS DRAWN OUTSIDE THE BOX IT CAME FROM.** `#t8-filled-list` was a
+SIBLING of `#t8-filled-zone`, so the chip hung under the amber dashed box,
+hard left, in the gap between it and the GREEN AI-scan box above it — two
+dashed boxes and a file aligned to neither. Which one it belonged to was not
+answerable from the screen, and the one thing a file chip has to say is which
+upload it came out of.
+
+Three things in it, and the second is the one a later hand will undo:
+
+- **IT IS THE SAME NODE, MOVED, never a second list.** A pre-281 batch that
+  holds files has the box HIDDEN and the files shown all the same (a record is
+  never hidden, only the prompt — `_t8FilledApplies`), so there is one screen
+  where the chips cannot be inside it. `renderFilledPackingList` appends the
+  one `#t8-filled-list` to the zone or to the wrap; a second list drawn in the
+  wrap would be a second place for a file to be missing from.
+- **THE BOX OPENS THE PICKER, so a chip inside it had to be guarded.** The
+  whole zone carries `click → input.click()`, so once the chips moved in,
+  pressing one opened the page AND the picker over the top of it, and pressing
+  a cross took the file off and then asked for another. The handler ignores a
+  click that landed inside `#t8-filled-list`. **A drop is NOT guarded** and
+  must not be: dropping onto a chip is dropping onto the box.
+- **The chips are centred in the box and the margin is toggled**, so an empty
+  list leaves no gap under the hint.
+
+**The Tab 3 census zone is deliberately NOT changed.** Its zone is a 45px cell
+in a three-column grid with its own `Census` label and one card per plot per
+day, so its list has nothing to be confused with and could not fit inside it
+anyway.
+
+**Nothing to run in the database.** `tests/the_filled_packing_list_is_kept
+.cjs` is 32 checks and **4 fail on the previous page**.
+
 ## A lock in the stylesheet is a paint, not a gate
 
 The office verified a Seed Audit report and said *"verified 了我还是可以
