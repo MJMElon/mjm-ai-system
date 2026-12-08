@@ -81,14 +81,14 @@ if (R.buildRotation) {
   const sa = []; DB.shared_do_records.forEach(d => { if (d.status === 'Cancelled' || /\[CANCELLED\]/.test(d.remark) || /test/i.test(d.remark)) return; for (let i = 1; i <= 5; i++) if (d['qty_' + i]) sa.push({ plot: d['plot_' + i], batch: d['batch_' + i], day: d.delivery_date, qty: d['qty_' + i] }); });
   const rows = R.buildRotation({ plots: ['B1', 'B2'], capacity: { B1: 2352, B2: 3152 }, transplants: tr, sales: sa, year: '2026', todayYM: '2026-10' });
   const b1 = rows[0].months;
-  ok(b1[3].col === 87 && b1[3].colPct === 3, 'B1 April: 87 collected, 3% of 2,352 (rounded down)', [b1[3].col, b1[3].colPct]);
+  ok(b1[3].col === 87 && b1[3].colPct === 14, 'B1 April: 87 collected, 14% of the transplant qty (rounded down, the same as its hover)', [b1[3].col, b1[3].colPct]);
   ok(b1[4].col === 439 && b1[4].colPct === 22, 'B1 May: two DO lines add to 439; the % is CUMULATIVE since the plot was last filled (87 + 439 = 526, 22%)', [b1[4].col, b1[4].colPct]);
   ok(b1[6].col === 1780 && b1[6].colCum === 2006 && b1[6].colPct === 85 && b1[6].colOlder === 300,
      'B1 July: this round (234, 237, 252) has sold 87 + 439 + 1,480 = 2,006 (85%); the 300 of batch 213 is the round before and not counted; both cancelled DOs left out', [b1[6].col, b1[6].colCum, b1[6].colPct, b1[6].colOlder]);
   // "要用batch来看": September sold only batch 213, so the cell reads 213's own
   // round, cumulative however long it took: 300 + 250 = 550, 23%.
-  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 35 && b1[8].colOlder === 0,
-     'B1 September: only batch 213 sold, so the cell reads sold over this month\'s sales target: 550, 35%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
+  ok(b1[8].col === 250 && b1[8].colMine === 250 && b1[8].colCum === 550 && b1[8].colPct === 31 && b1[8].colOlder === 0,
+     'B1 September: only batch 213 sold, so the cell reads sold over the transplant qty (the same as its hover): 550, 31%', [b1[8].col, b1[8].colMine, b1[8].colCum, b1[8].colPct, b1[8].colOlder]);
   ok(b1[5].colPlan === 551, 'B1 June collection plan = 90% of September 2025 transplant 612 = 551', b1[5].colPlan);
   ok(b1[8].colPlan === 1566, 'B1 September collection plan = 90% of December 2025 transplant 1,740', b1[8].colPlan);
   ok(b1[0].trPlan === 1734, 'B1 January transplanting plan = the March 2025 transplant, 10 months earlier', b1[0].trPlan);
@@ -239,9 +239,9 @@ const server = http.createServer((req, res) => {
     ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
     // (this fixture has no culling, so B1 is ONE cycle of five transplants and each round
     // is only a PART of it: the cell is read as a share of that part, 100 for a whole cycle)
-    ok(A[3].s === '3%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of 2,352 the round put in, 3%, in the one sales colour', A[3]);
+    ok(A[3].s === '14%' && /s1/.test(A[3].cls), 'B1 April sales: 87 of the transplant qty, 14%, in the one sales colour', A[3]);
     ok(A[6].s === '85%' && /s1/.test(A[6].cls), 'B1 July: this round so far 2,006 of what it put in: 85%', A[6]);
-    ok(A[8].s === '35%', 'B1 September: sold 550 over this month\'s sales target: 35%', A[8]);
+    ok(A[8].s === '31%', 'B1 September: sold 550 over the transplant qty (the same as its hover): 31%', A[8]);
     ok(T[5].s === '9%', 'B1 June sales target: 612 of the cycle 6,439 (no culling in the fixture, so one cycle) x 90% is 9%', T[5]);
     ok(T[0].t === '27%', 'B1 January transplant target: 1,734 is 27% of its cycle (the office: the share of the cycle, never of the capacity)', T[0]);
     ok(A[5].t === '25%', 'B1 June transplanted 599: 25% of the 2,352 capacity (actual transplant is the one figure read against the capacity)', A[5]);
