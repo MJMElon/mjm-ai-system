@@ -7110,7 +7110,12 @@ function _downloadLoadingPDF() {
   const iCap = COL.length - 2, iTot = COL.length - 1;
   const CONTENT_R = MARGIN + COL.reduce((a, w) => a + w, 0), CENTER_X = PAGE_W / 2;
   const HF = [232, 236, 252], TF = [222, 228, 250], SF = [237, 240, 251];
-  const H1 = 7, H2 = 6, H3 = 6, HEAD_HT = H1 + H2 + H3;
+  /* EVERY TITLE ROW ONE HEIGHT AND EVERY TITLE ONE SIZE (the office:
+     *"Title Row size 要一样。Title的Font size也要一样"*). The three rows were
+     7, 6 and 6 tall with six different sizes in them (9 down to 6, some
+     shrinking to fit), so the head read as three forms stacked. HS is the
+     one size; a label still shrinks only if it cannot fit its cell. */
+  const H1 = 7, H2 = 7, H3 = 7, HEAD_HT = H1 + H2 + H3, HS = 7.5;
   const capTxt = (v) => (v ? capFmt(v) : '—');
 
   const fitLine = (str, maxW, size, minSize) => {
@@ -7147,26 +7152,32 @@ function _downloadLoadingPDF() {
                             `Month ${monthLabelFull(month)}`],
                       { centerX: CENTER_X, lineLeft: MARGIN, lineRight: CONTENT_R });
     y = drawCapRibbon(y);
-    pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: 8.5, fill: HF });
+    pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: HS, fill: HF });
     const capW = W_CAP * (NS.length + 1);
-    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: 7, fill: HF });
-    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 6.5, nowrap: true, fill: HF });
+    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: HS, fill: HF });
+    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { bold: true, size: HS, nowrap: true, fill: HF });
     NS.forEach((g, i) => pdfCell(doc, X[3 + i], y + H1 + H2, COL[3 + i], H3,
-      `Capacity (${CLAIM_PILL_LABEL[g] || g})`, { bold: true, size: 6, nowrap: true, fill: HF }));
-    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: 6, nowrap: true, fill: HF });
-    pdfCell(doc, X[iTot], y, COL[iTot], HEAD_HT, 'Subtotal (RM)', { bold: true, size: 7.5, fill: HF });
+      `Capacity (${CLAIM_PILL_LABEL[g] || g})`, { bold: true, size: HS, nowrap: true, fill: HF }));
+    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[iTot], y, COL[iTot], HEAD_HT, 'Subtotal (RM)', { bold: true, size: HS, nowrap: true, fill: HF });
     return y + HEAD_HT;
   };
 
   let y = drawHead();
   const ROW_H = 8, ROW_H_CAL = 9.5, FOOT_H = ROW_H + 1;
   const FOOT_RESERVE = FOOT_H + (D.anyUnc ? 2 * ROW_H : 0) + 6 + 12 + 3;
+  /* ONE NURSERY, ONE PAGE (the office: *"一个nursery show 一页，到Sub total
+     for that nursery"*). Each nursery after the first starts a page of its
+     own, with the title and the cards again, and ends at its Sub Total; the
+     Grand Total and the verified line go on the LAST nursery's page (*"结尾
+     的verify Details，就和UNN2的一起"*), never on a page by themselves. */
   const list = [];
   NS.forEach(g => {
     const mine = rows.filter(r => r.g === g);
     if (!mine.length) return;
+    if (list.length) list.push({ pageBreak: true });
     mine.forEach(r => list.push(r));
     list.push({ subOf: g });
   });
@@ -7179,6 +7190,7 @@ function _downloadLoadingPDF() {
   };
   let i = -1;
   list.forEach((r) => {
+    if (r.pageBreak) { doc.addPage(); y = drawHead(); return; }
     if (r.subOf) {
       if (y + ROW_H > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
       const S = D.sub[r.subOf];
