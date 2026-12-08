@@ -9817,6 +9817,17 @@ between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 lo
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
 the claim. Where the plot's own gang is ticked it still keeps the line.
 
+**The payroll's Loading Seedlings claim is ONE sheet for the three
+nurseries** (the office: *"不要分Nursery，No 后就有一个Location"*): No. /
+Location / Worker, a capacity column per nursery, one Total (RM). Location is
+the worker's own nursery, whose Work Maintenance claim pays them and whose
+verification and adjustments the row is filed under (`withMaintScope`,
+`lockAllowsAt`). The capacity is shown under the nursery the DO's PLOT is in
+(`loadingCapSplit`, the same doLoaderQty arithmetic the pay uses); a
+calibration has no plot and sits in the worker's own column, so the columns
+add up to what is paid. `loadingClaimData` feeds the screen AND the PDF. No
+money moved, and verification is still per nursery on Work Maintenance.
+
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
 whose plots are in that nursery (`loadingSeedlingsRows`); a DO another gang

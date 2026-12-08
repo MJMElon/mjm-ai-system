@@ -181,31 +181,40 @@ async function boot(browser) {
   check('priced at capacity × rate', read.pay, 25);
 
   console.log('\nThe screen itself');
-  checkTrue('a nursery picker is drawn on this tab (round buttons)',
-            await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length > 0));
-  checkTrue('BNN / UNN1 / UNN2 are the three circles, same as Work Maintenance',
-            await page.evaluate(() =>
-              [...document.querySelectorAll('#loading-nursery-pills .npill')].map(b => b.dataset.code).join(',') ===
-              [...document.querySelectorAll('#maint-nursery-pills .npill')].map(b => b.dataset.code).join(',')));
+  /* ONE SHEET FOR THE THREE NURSERIES (the office: "不要分Nursery，No 后就有
+     一个Location ... 过后就3个nursery的title"): no nursery circles on this tab,
+     a Location column after No., and a capacity column per nursery. */
+  checkTrue('no nursery picker on this tab -- it is all three nurseries',
+            await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length === 0));
+  check('the head is No. / Location / Worker, a capacity per nursery and one Total (RM)',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')].map(th => th.textContent.trim())),
+        ['BNN Capacity', 'UNN 1 Capacity', 'UNN 2 Capacity', 'Total (RM)']);
+  check('the first head row starts No., Location, Worker',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:first-child th')].slice(0, 3).map(th => th.textContent.trim())),
+        ['No.', 'Location', 'Worker']);
   checkTrue('a download button is on the bar', await page.evaluate(() => typeof window.downloadLoadingPDF === 'function'));
-  checkTrue('the claim table shows the worker and the capacity',
-            await page.evaluate(() => document.getElementById('loading-table').textContent.includes('Siti Binti Abu')
-                               && document.getElementById('loading-table').textContent.includes('500')));
+  check('Siti (BNN) reads 500 under BNN and nothing under the other two, and RM 25 in all',
+        await page.evaluate((who) => {
+          const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+          return tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+        }, WORKER),
+        ['BNN', WORKER, '500', '—', '—', '25.00']);
 
-  console.log('\nThe two circle rows are ONE select, not two');
-  /* Clicking a pill on the Loading tab has to move Work Maintenance's own
-     picker too — there is one verify/lock scope for this sheet, and two
-     screens quietly looking at two different nurseries for "the same"
-     sheet is exactly the fault this codebase keeps finding. */
-  await page.evaluate(() => document.querySelector('#loading-nursery-pills .npill[data-code="UNN1"]').click());
-  await page.waitForTimeout(100);
-  check('picking UNN1 on the Loading tab moves #maint-nursery too',
-        await page.evaluate(() => document.getElementById('maint-nursery').value), 'UNN1');
-  checkTrue('and Work Maintenance’s own pill row shows UNN1 as picked',
-        await page.evaluate(() => document.querySelector('#maint-nursery-pills .npill.on').dataset.code === 'UNN1'));
-  // Back to BNN for the rest of the checks.
-  await page.evaluate(() => document.querySelector('#loading-nursery-pills .npill[data-code="BNN"]').click());
-  await page.waitForTimeout(100);
+  console.log('\nA worker who loaded in two nurseries reads under both, with one total');
+  const two = await page.evaluate((who) => {
+    window.__DB.shared_do_records.push({ do_number: 'DO-9002', delivery_date: monthValue() + '-14', status: 'Delivered', remark: '',
+      plot_1: 'U1', qty_1: 200, batch_1: '102', worked_by_by_nursery: { BNN: [who] } });
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+    const out = tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+    window.__DB.shared_do_records.pop();
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    return out;
+  }, WORKER);
+  check('500 under BNN, 200 under UNN 1 (the plot it came off), and one RM 35', two,
+        ['BNN', WORKER, '500', '200', '—', '35.00']);
 
   console.log('\nCapacity adjusted here is the SAME adjustment Work Maintenance reads');
   await page.evaluate((who) => {

@@ -240,7 +240,6 @@ function renderClaimPickers() {
      Picking a pill in either row has to move both, or the two screens
      would read as two different nurseries for one sheet. */
   renderClaimPills('maint-nursery-pills',   'maint-nursery', nExtras, onMaintNurseryPicked);
-  renderClaimPills('loading-nursery-pills', 'maint-nursery', nExtras, onMaintNurseryPicked);
   renderClaimPills('transpl-section-pills', 'transpl-section', transplantExtraSections(),
                    () => renderEntries('transplanting'));
 }
@@ -1583,7 +1582,7 @@ function calibrateStep(sheet, page, section, name, code, worked, dir) {
         + 'Ask an admin to grant Adjust Pay in Module Assess Control.');
     return;
   }
-  if (!lockAllows(page)) return;
+  if (!lockAllowsAt(page, section)) return;
 
   const a = adjOf(sheet, section, name, code);
   const back = _round2(worked);
@@ -1763,7 +1762,7 @@ function openAdjust(sheet, page, section, name, code, jobLabel, worked) {
   }
   /* An adjustment is money on a sheet, so a closed month refuses it the same
      way it refuses a keyed entry. */
-  if (!lockAllows(page)) return;
+  if (!lockAllowsAt(page, section)) return;
   const a = adjOf(sheet, section, name, code);
   _adj = { sheet, page, section, name, code, worked: Number(worked || 0) };
   $('adj-title').textContent  = a ? 'Change this adjustment' : 'Adjust Earned';
@@ -1782,7 +1781,7 @@ function openAdjust(sheet, page, section, name, code, jobLabel, worked) {
 async function saveAdjust() {
   if (!_adj) return;
   // Again at the save: a month can close while the form is open.
-  if (!lockAllows(_adj.page)) return;
+  if (!lockAllowsAt(_adj.page, _adj.section)) return;
   const amt = parseFloat($('adj-amount').value);
   if (!isFinite(amt) || amt < 0) { alert('Enter what this job should pay, in RM.'); return; }
   const reason = $('adj-reason').value.trim();
@@ -1808,7 +1807,7 @@ async function saveAdjust() {
 
 async function clearAdjust() {
   if (!_adj) return;
-  if (!lockAllows(_adj.page)) return;
+  if (!lockAllowsAt(_adj.page, _adj.section)) return;
   if (!confirm('Put this back to what the sheet worked out?')) return;
   const { error } = await _supabase.from('mjmnpayroll_earn_adjustments')
     .delete()
@@ -4652,6 +4651,36 @@ function decorateJobTable(tbl, codes, cats) {
   if (w) tbl.querySelectorAll('.stk-w').forEach(el => { el.style.left = w + 'px'; });
 }
 
+/* The Loading Seedlings claim in the job-table look: No / Location / Worker,
+   then ONE job (the Loading colour, cat-4) of a capacity per nursery and one
+   Total (RM). decorateJobTable assumes a capacity/total PAIR per job, which
+   this sheet is not, so it has its own few lines. */
+function decorateLoadingTable(tbl, code, nCap) {
+  if (!tbl || !tbl.tHead) return;
+  const tag = (el, extra) => { if (el) el.classList.add('cat-4', 'job-' + code, ...(extra || [])); };
+  tbl.classList.add('job-table');
+  const hr = tbl.tHead.rows;
+  if (hr[0]) {
+    const c = hr[0].cells;
+    if (c[0]) c[0].classList.add('stk-no');
+    tag(c[3], ['job-title', 'jg-start']);
+  }
+  if (hr[1]) tag(hr[1].cells[0], ['job-rate', 'jg-start']);
+  if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]));
+  Array.from(tbl.tBodies[0] ? tbl.tBodies[0].rows : []).forEach(tr => {
+    const c = tr.cells;
+    if (c.length < 4 + nCap) return;
+    c[0].classList.add('stk-no');
+    for (let k = 0; k <= nCap; k++) tag(c[3 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+  });
+  if (tbl.tFoot && tbl.tFoot.rows[0]) {
+    const c = tbl.tFoot.rows[0].cells;
+    if (c[0]) c[0].classList.add('stk-foot');
+    for (let k = 0; k <= nCap; k++) tag(c[1 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+  }
+  tidyTable(tbl);
+}
+
 /* Work Maintenance's four jobs take the four colours in their own order. */
 function decorateMaintTable(tbl) {
   const codes = MAINT_SHEET_TYPES.map(t => t.code);
@@ -4924,19 +4953,137 @@ function renderMaint() {
    editing the Work Maintenance tab's own Loading Seedlings column would
    (sheet:'maint', page:'maint'), so the two screens cannot disagree about
    what a worker is being paid. */
-function renderLoadingGlance(view) {
+/* ONE SHEET FOR THE THREE NURSERIES (the office: *"不要分Nursery，No 后就有一个
+   Location，区分那个工人是哪里的工人。过后就3个nursery的title，所以一个工人如果
+   在BNN和UNN1都有做工，他就在UNN1和BNN有Capacity data 然后一个Total的价钱"*).
+
+   A row is a worker, and LOCATION is the nursery whose claim pays them --
+   their gang, the scope the Work Maintenance verification and every pencil
+   is filed under, so nothing about who is paid or how much moved. What is
+   new is the split: the capacity is shown under the nursery the DO's PLOT is
+   in, so a UNN 1 worker who loaded off a BNN plot reads under BNN. The split
+   is the same arithmetic maintTotals pays by (doLoaderQty, line by line,
+   divided among the gang's ticked names), and a capacity calibration --
+   which has no plot -- sits in the worker's own nursery column, so the
+   columns always add up to what the row is paid on. */
+function loadingCapSplit(g, ym) {
+  const code = 'loading_seedlings';
+  const wkLoad = maintJobNames(g, ym, code);
+  const out = {};
+  (maint.doRecords || []).forEach(do_ => {
+    if (!_doIsLoadingWork(do_)) return;
+    if (String(do_.delivery_date || '').slice(0, 7) !== ym) return;
+    const cells = (do_.worked_by_by_nursery || {})[g] || [];
+    const ticked = wkLoad.filter(w => cells.includes(w));
+    if (!ticked.length) return;
+    maintDoLines(do_).forEach(line => {
+      const q = MJMMaintPlots.doLoaderQty(do_, g, [line]);
+      if (!q) return;
+      const at = CLAIM_NURSERIES.includes(line.nursery) ? line.nursery : g;
+      ticked.forEach(w => {
+        const r = out[w] || (out[w] = {});
+        r[at] = (r[at] || 0) + q / ticked.length;
+      });
+    });
+  });
+  return out;
+}
+
+function renderLoadingGlance(cap, wd) {
   const box = document.getElementById('loading-glance');
   if (!box) return;
   const t = loadingJob();
-  const capAll = view.capAll(t.code);
-  const rate = view.rateOf(t.code);
-  const wd = rate == null ? null
-    : Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100;
   box.innerHTML = `<div class="pt-card cat-card cat-4">
       <div class="pt-label">${esc(t.label)}</div>
-      <div class="pt-val">${capFmt(capAll)}</div>
+      <div class="pt-val">${capFmt(cap)}</div>
       <div class="pt-wd">Total Workdone (RM) : ${wd == null ? '&mdash;' : money(wd)}</div>
     </div>`;
+}
+
+/* Each nursery's verification, read off Work Maintenance (Loading Seedlings
+   is one of its jobs, so it is verified with it). */
+function renderLoadingVerifyLine(ym) {
+  const el = $('vb-loading');
+  if (!el) return;
+  if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
+  const parts = CLAIM_NURSERIES.map(g => {
+    const why = MJMPayrollLock.lockReason(ym, 'maint', g);
+    const lab = esc(CLAIM_PILL_LABEL[g] || g);
+    if (!why) return `<span>${lab}: open</span>`;
+    if (why.kind === 'month') return `<span>${lab}: 🔒 month locked</span>`;
+    return `<span>${lab}: ✔ verified${why.by ? ' by ' + esc(whoName(why.by)) : ''}</span>`;
+  });
+  el.className = 'verify-bar';
+  el.innerHTML = parts.join('<span class="vb-spacer" style="flex:0 0 18px;"></span>')
+    + '<span class="vb-spacer"></span><span style="opacity:.75;">Verified per nursery on Work Maintenance</span>';
+}
+
+/* Everything the claim shows, worked out once for the screen AND the
+   paper -- two copies would be a form disagreeing with the screen. */
+function loadingClaimData(ym) {
+  const monthTxt = maintMonthLabel(ym);
+  // maintLiveView writes maint.why / maint.fromField for the nursery it is
+  // asked about, and Work Maintenance reads them lazily: put them back after.
+  const keepWhy = maint.why, keepField = maint.fromField;
+  try { return _loadingClaimData(ym, monthTxt); }
+  finally { maint.why = keepWhy; maint.fromField = keepField; }
+}
+function _loadingClaimData(ym, monthTxt) {
+  const t = loadingJob();
+  const code = t.code;
+  const NS = CLAIM_NURSERIES;
+  const rows = [], notes = [], rates = {};
+  let capAllSum = 0, wdSum = 0, wdKnown = true, rmTotal = 0, noMonth = 0;
+  const capTot = {}; NS.forEach(g => { capTot[g] = 0; });
+  NS.forEach(g => {
+    const frozen = maintSnapshotFor(g, ym);
+    const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
+    const why = (!frozen && (maint.why || {})[code]) || {};
+    const split = loadingCapSplit(g, ym);
+    const rate = view.rateOf(code);
+    rates[g] = rate;
+    const capAll = view.capAll(code);
+    capAllSum += capAll;
+    if (rate == null) wdKnown = false;
+    else wdSum += Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100;
+    view.wk.forEach(w => {
+      const paidCap = view.capOf(w, code);
+      const sp = split[w] || {};
+      const caps = {};
+      NS.forEach(o => { caps[o] = cap2(sp[o] || 0); });
+      // A calibration, or a verified figure the live DOs no longer give,
+      // has no plot: it sits under the worker's own nursery.
+      const diff = cap2(paidCap - NS.reduce((x, o) => x + caps[o], 0));
+      if (Math.abs(diff) >= 0.005) caps[g] = cap2(caps[g] + diff);
+      const worked = paidCap ? view.rmOf(w, code) : 0;
+      const adj = adjOf('maint', g, w, code);
+      const pay = adj ? Number(adj.amount || 0) : worked;
+      NS.forEach(o => { capTot[o] += caps[o]; });
+      rmTotal += pay;
+      const capCal = capCalibrationOf('maint', g, w, [code], (c) => view.capWorked(w, c));
+      const rmCal = calibrationOf('maint', g, w, [code], (c) => view.rmOf(w, c));
+      rows.push({ g, w, caps, worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
+    });
+    if (!frozen) {
+      if (why.stray && why.stray.size) {
+        notes.push(`${CLAIM_PILL_LABEL[g] || g}: credited for work but with no row here, so their share is not priced: `
+          + `${[...why.stray].join(', ')}. File them under this nursery in Worker System as a general worker.`);
+      }
+      if (why.noMonth) noMonth = why.noMonth;
+    }
+    if (rate == null) notes.push(`No piece rate set for ${t.label} at ${CLAIM_PILL_LABEL[g] || g} — set it under `
+      + 'Nursery Operation → Work Maintenance → Setting → Piece Rate.');
+  });
+  if (noMonth) notes.unshift(`${noMonth} delivery order${noMonth === 1 ? '' : 's'} carr${noMonth === 1 ? 'ies' : 'y'} `
+    + `no delivery date, so the loading on ${noMonth === 1 ? 'it' : 'them'} is on no claim at all. `
+    + 'Key the date on the DO and it prices here.');
+  rows.sort((x, y) => NS.indexOf(x.g) - NS.indexOf(y.g) || String(x.w).localeCompare(String(y.w)));
+  const rateVals = [...new Set(NS.map(g => rates[g] == null ? 'x' : String(rates[g])))];
+  const rateText = rateVals.length === 1
+    ? maintRateTxt(t, rates[NS[0]])
+    : NS.map(g => `${CLAIM_PILL_LABEL[g] || g} ${maintRateTxt(t, rates[g])}`).join(' · ');
+  const gap = wdKnown ? Math.round((wdSum - rmTotal) * 100) / 100 : 0;
+  return { t, code, NS, rows, notes, capTot, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
 }
 
 function renderLoading() {
@@ -4946,92 +5093,61 @@ function renderLoading() {
      see its money again just because it reached a different tab. */
   if (!may('maint')) { if (primary) primary.classList.add('hidden'); return; }
   if (primary) primary.classList.remove('hidden');
-  try { renderCustomJobClaims('seedling', l => !$('maint-nursery').value || l.row.nursery === $('maint-nursery').value, $('maint-nursery').value || 'All Sections'); } catch (e) { console.warn('[payroll] added jobs:', e); }
+  try { renderCustomJobClaims('seedling', () => true, 'All Sections'); } catch (e) { console.warn('[payroll] added jobs:', e); }
+  const pills = $('loading-nursery-pills'); if (pills) pills.innerHTML = '';
 
-  const sel = $('maint-nursery');
-  if (!sel) return;
-  const n = sel.value;
   const ym = monthValue();
-  const monthTxt = maintMonthLabel(ym);
-  const t = loadingJob();
+  $('loading-sub').textContent = `All nurseries · ${monthLabelFull(ym)}`;
+  try { renderLoadingVerifyLine(ym); } catch (_) {}
 
-  const frozen = maintSnapshotFor(n, ym);
-  const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(n, ym, monthTxt);
-  renderLoadingGlance(view);
-  const { wk, rateOf, capWorked, capOf, rmOf, capSum, rmSum, capAll } = view;
+  const D = loadingClaimData(ym);
+  const { t, code, NS, rows } = D;
+  renderLoadingGlance(D.capAllSum, D.wd);
 
-  $('loading-sub').textContent = `${NURSERY_FULL[n] || n} · ${monthLabelFull(ym)}`;
-  try { renderVerifyBar('maint', 'vb-loading'); } catch (_) {}
-
-  if (!wk.length) {
+  if (!rows.length) {
     $('loading-table').innerHTML = `<tbody><tr><td class="empty">
-      No general worker for ${esc(NURSERY_FULL[n] || n)} on the Worker System register.
-      Add them under Worker System and they appear here too.
+      No general worker on the Worker System register for BNN, UNN 1 or UNN 2.
     </td></tr></tbody>`;
-    $('loading-note').textContent = '';
+    $('loading-note').textContent = D.notes.join(' ');
     return;
   }
+  const gapTxt = Math.abs(D.gap) < 0.005 ? '' :
+    `<div class="wd-gap" style="color:var(--danger,#c0392b);font-weight:800;margin-top:2px;">${
+      D.gap > 0 ? money(D.gap) + ' not claimed' : money(-D.gap) + ' over'}</div>`;
 
   const head = `
     <thead>
       <tr>
-        <th rowspan="4" style="width:44px;">No.</th>
-        <th rowspan="4" class="l" style="width:220px;">Worker</th>
-        <th colspan="2">${esc(t.label)}</th>
+        <th rowspan="3" style="width:44px;">No.</th>
+        <th rowspan="3" class="l" style="width:90px;">Location</th>
+        <th rowspan="3" class="l" style="width:220px;">Worker</th>
+        <th colspan="${NS.length + 1}">${esc(t.label)}</th>
       </tr>
-      <tr><th colspan="2" style="font-weight:600;font-size:12px;">${maintRateTxt(t, rateOf(t.code))}</th></tr>
-      <tr>${workdoneCell(capAll(t.code), rateOf(t.code), rmSum(t.code), { compact: true })}</tr>
-      <tr><th style="width:120px;">Capacity</th><th style="width:140px;">Total (RM)</th></tr>
+      <tr><th colspan="${NS.length + 1}">${esc(D.rateText)}${gapTxt}</th></tr>
+      <tr>${NS.map(g => `<th style="width:120px;">${esc(CLAIM_PILL_LABEL[g] || g)} Capacity</th>`).join('')}
+          <th style="width:140px;">Total (RM)</th></tr>
     </thead>`;
 
-  const body = wk.map((w, i) => `
+  const body = rows.map((r, i) => withMaintScope(r.g, () => `
     <tr>
       <td style="color:var(--text-faint);">${i + 1}</td>
-      <td class="l" style="font-weight:700;color:var(--text-head);">${esc(w)}${
-        calibrationLine(capCalibrationOf('maint', n, w, [t.code], (c) => capWorked(w, c)), 'cap')}${
-        calibrationLine(calibrationOf('maint', n, w, [t.code], (c) => rmOf(w, c)))}</td>
-      ${capCell('maint', 'maint', n, w, t.code, capWorked(w, t.code))}
-      ${(() => { const c = capOf(w, t.code);
-        return earnedCell('maint', 'maint', n, w, t.code, t.label, c ? rmOf(w, t.code) : 0); })()}
-    </tr>`).join('');
+      <td class="l">${esc(CLAIM_PILL_LABEL[r.g] || r.g)}</td>
+      <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.w)}${
+        calibrationLine(r.capCal, 'cap')}${calibrationLine(r.rmCal)}</td>
+      ${NS.map(o => `<td>${r.caps[o] ? capFmt(r.caps[o]) : '—'}</td>`).join('')}
+      ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
+    </tr>`)).join('');
 
   const foot = `
     <tfoot><tr>
-      <td colspan="2">Grand Total</td>
-      <td>${capFmt(capSum(t.code))}</td>
-      <td>${money(rmSum(t.code))}</td>
+      <td colspan="3">Grand Total</td>
+      ${NS.map(o => `<td>${D.capTot[o] ? capFmt(D.capTot[o]) : '—'}</td>`).join('')}
+      <td>${money(D.rmTotal)}</td>
     </tr></tfoot>`;
 
   $('loading-table').innerHTML = head + `<tbody>${body}</tbody>` + foot;
-  try { decorateJobTable($('loading-table'), [t.code], [4]); } catch (_) {}
-
-  /* A frozen (verified) claim stops reading Worker Record/DO records live —
-     same reasoning as renderMaint()'s own note. */
-  if (frozen) { $('loading-note').textContent = ''; return; }
-
-  const notes = [];
-  const why = maintWhyEmpty(t.code);
-  if (why) notes.push(why);
-  const d = (maint.why || {})[t.code] || {};
-  /* A DO with no delivery date answers to no month, so it is on no claim at
-     all — the one shape of missing work this file always names. It used to
-     be named under the Work Maintenance table (with a cure that was wrong
-     for a DO); this tab is where the column lives now, so the note lives
-     here, with the right cure. */
-  if (d.noMonth) {
-    notes.push(`${d.noMonth} delivery order${d.noMonth === 1 ? '' : 's'} carr${d.noMonth === 1 ? 'ies' : 'y'} `
-      + 'no delivery date, so the loading on '
-      + `${d.noMonth === 1 ? 'it' : 'them'} is on no claim at all. Key the date on the DO and it prices here.`);
-  }
-  if (d.stray && d.stray.size) {
-    notes.push(`Credited for work but with no row here, so their share is not priced: `
-      + `${[...d.stray].join(', ')}. File them under this nursery in Worker System as a general worker.`);
-  }
-  if (rateOf(t.code) == null) {
-    notes.push(`No piece rate set for ${esc(t.label)} — set it under `
-      + 'Nursery Operation → Work Maintenance → Setting → Piece Rate.');
-  }
-  $('loading-note').textContent = notes.join(' ');
+  try { decorateLoadingTable($('loading-table'), code, NS.length); } catch (_) {}
+  $('loading-note').textContent = D.notes.join(' ');
 }
 
 /* ════════════ WHEN A PAYROLL MONTH STOPS BEING EDITABLE ════════════
@@ -5059,8 +5175,22 @@ function renderLoading() {
    picker each of them already carries. Monthly Payroll has a section picker
    too, but it is a roll-up of the other sheets rather than a sheet of its
    own, so it is verified whole. */
+let _maintScopeAt = null;
+/* The lock asked of ONE section's cell (see LOCK_SHEETS.maint). */
+function lockAllowsAt(sheet, section) {
+  if (sheet !== 'maint' || !section) return lockAllows(sheet);
+  const was = _maintScopeAt; _maintScopeAt = section;
+  try { return lockAllows(sheet); } finally { _maintScopeAt = was; }
+}
+function withMaintScope(section, fn) {
+  const was = _maintScopeAt; _maintScopeAt = section;
+  try { return fn(); } finally { _maintScopeAt = was; }
+}
 const LOCK_SHEETS = {
-  maint:    { label: 'Work Maintenance',     scope: () => $('maint-nursery').value || '' },
+  /* _maintScopeAt, where set, is the nursery a cell belongs to: the Loading
+     Seedlings claim shows all three nurseries on one sheet, so a pencil on a
+     UNN 1 row has to ask UNN 1's lock, whatever the picker says. */
+  maint:    { label: 'Work Maintenance',     scope: () => (_maintScopeAt != null ? _maintScopeAt : ($('maint-nursery').value || '')) },
   /* SEED PLANTING HAS NO SCOPE, and that is the truth about it rather than a
      gap: it is only ever done in the Pre Nursery, so the tab has no section
      picker to read and the sheet is one thing a month. An empty scope is
@@ -5991,7 +6121,7 @@ async function _ensureSeedPlanting() {
 const REPORTS = [
   { key: 'maint',     page: 'maint',     label: 'Work Maintenance — Salary Claim Form', select: 'maint-nursery',
     run: () => downloadMaintPDF() },
-  { key: 'loading',   page: 'maint',     label: 'Loading Seedlings — Salary Claim Form', select: 'maint-nursery',
+  { key: 'loading',   page: 'maint',     label: 'Loading Seedlings — Salary Claim Form', where: 'All nurseries',
     run: () => downloadLoadingPDF() },
   { key: 'seedplant', page: 'seedplant', label: 'Seed Planting — Salary Claim Form', where: 'Pre Nursery',
     before: _ensureSeedPlanting,
@@ -6008,6 +6138,14 @@ const _reportSheet = r => (r.key === 'loading' ? 'maint' : r.key);
 function _reportStatus(r, scope) {
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) return '';
   const ym = monthValue();
+  // Loading Seedlings is one claim over the three nurseries, each verified
+  // with its own Work Maintenance.
+  if (r.key === 'loading') {
+    const done = CLAIM_NURSERIES.filter(g => MJMPayrollLock.verificationOf(ym, 'maint', g));
+    if (done.length === CLAIM_NURSERIES.length) return `<span class="ap-done">✔ Verified (all nurseries)</span>`;
+    if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
+    return `<span class="ap-open">${done.length ? 'Verified: ' + esc(done.map(g => CLAIM_PILL_LABEL[g] || g).join(', ')) : 'Not verified yet'}</span>`;
+  }
   const v = MJMPayrollLock.verificationOf(ym, _reportSheet(r), scope || '');
   if (v) return `<span class="ap-done">✔ Verified by ${esc(whoName(v.verified_by))}</span>`;
   if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
@@ -6771,66 +6909,77 @@ function downloadLoadingPDF() {
 function _downloadLoadingPDF() {
   if (!mayDo('maint', 'export',
       'You do not have permission to download the salary claim form.')) return;
-  const n = $('maint-nursery').value, month = monthValue(), monthTxt = maintMonthLabel(month);
-  const view = maintSnapshotFor(n, month)
-    ? maintViewFromSnapshot(maintSnapshotFor(n, month))
-    : maintLiveView(n, month, monthTxt);
-  const { wk, rateOf, capWorked, capOf, rmOf, payOf, capSum, rmSum } = view;
-  const t = loadingJob();
-  if (!wk.length) { alert('No worker on the Loading Seedlings list for this nursery.'); return; }
+  const month = monthValue(), monthTxt = maintMonthLabel(month);
+  /* The SAME sheet as the screen: one claim for the three nurseries, a
+     Location column, the capacity under the nursery its DO came from, and
+     one Total (RM) a worker. */
+  const D = loadingClaimData(month);
+  const { t, NS, rows } = D;
+  if (!rows.length) { alert('No worker on the Loading Seedlings list this month.'); return; }
 
   const doc = pdfDoc('portrait');
-  const PAGE_W = 210, PAGE_H = 297, MARGIN = 25;
-  const W_NO = 12, W_CAP = 40, W_TOT = 45;
-  const W_WORKER = PAGE_W - MARGIN * 2 - W_NO - W_CAP - W_TOT;
-  const COL = [W_NO, W_WORKER, W_CAP, W_TOT];
+  const PAGE_W = 210, PAGE_H = 297, MARGIN = 15;
+  const W_NO = 10, W_LOC = 16, W_CAP = 22, W_TOT = 28;
+  const W_WORKER = PAGE_W - MARGIN * 2 - W_NO - W_LOC - W_CAP * NS.length - W_TOT;
+  const COL = [W_NO, W_LOC, W_WORKER, ...NS.map(() => W_CAP), W_TOT];
   const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, MARGIN);
-  const CONTENT_R = MARGIN + COL.reduce((s, w) => s + w, 0), CENTER_X = PAGE_W / 2;
-
-  const H1 = 7, H2 = 6, H3 = 6, HEAD_HT = H1 + H2 + H3;
+  const iTot = COL.length - 1;
+  const CONTENT_R = MARGIN + COL.reduce((a, w) => a + w, 0), CENTER_X = PAGE_W / 2;
+  const H1 = 7, H2 = 6, H3 = 8, HEAD_HT = H1 + H2 + H3;
   const HF = [232, 236, 252], TF = [222, 228, 250];
+  const capW = W_CAP * NS.length + W_TOT;
 
   const drawHead = () => {
-    let y = pdfTitle(doc, ['SALARY CLAIM FORM — LOADING SEEDLINGS', `${NURSERY_FULL[n] || n} (${n})`,
+    let y = pdfTitle(doc, ['SALARY CLAIM FORM — LOADING SEEDLINGS', 'All nurseries (BNN, UNN 1, UNN 2)',
                             `Month ${monthLabelFull(month)}`],
                       { centerX: CENTER_X, lineLeft: MARGIN, lineRight: CONTENT_R });
     pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Worker', { bold: true, size: 8.5, fill: HF });
-    pdfCell(doc, X[2], y, COL[2] + COL[3], H1, t.label, { bold: true, size: 9, fill: HF });
-    pdfCell(doc, X[2], y + H1, COL[2] + COL[3], H2, maintRateTxt(t, rateOf(t.code)),
-            { size: 7, nowrap: true, fill: HF });
-    pdfCell(doc, X[2], y + H1 + H2, COL[2], H3, 'Capacity',  { bold: true, size: 7, nowrap: true, fill: HF });
-    pdfCell(doc, X[3], y + H1 + H2, COL[3], H3, 'Total (RM)', { bold: true, size: 7, nowrap: true, fill: HF });
+    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: 7.5, nowrap: true, fill: HF });
+    pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: 8.5, fill: HF });
+    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: 9, fill: HF });
+    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 7, nowrap: true, fill: HF });
+    NS.forEach((g, i) => pdfCell(doc, X[3 + i], y + H1 + H2, COL[3 + i], H3,
+      `${CLAIM_PILL_LABEL[g] || g} Capacity`, { bold: true, size: 7, fill: HF }));
+    pdfCell(doc, X[iTot], y + H1 + H2, COL[iTot], H3, 'Total (RM)', { bold: true, size: 7, nowrap: true, fill: HF });
     return y + HEAD_HT;
   };
 
   let y = drawHead();
-  const calTxtOf = (w) => calibrationText(
-    capCalibrationOf('maint', n, w, [t.code], (c) => capWorked(w, c)),
-    calibrationOf('maint', n, w, [t.code], (c) => rmOf(w, c)));
   const ROW_H = 9, ROW_H_CAL = 11;
   const FOOT_H = ROW_H + 1;
   const FOOT_RESERVE = FOOT_H + 6 + 12 + 3;
-  wk.forEach((w, i) => {
-    const rh = calTxtOf(w) ? ROW_H_CAL : ROW_H;
+  rows.forEach((r, i) => {
+    const cal = calibrationText(r.capCal, r.rmCal);
+    const rh = cal ? ROW_H_CAL : ROW_H;
     if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
     const z = i % 2 ? [250, 250, 253] : null;
     pdfCell(doc, X[0], y, COL[0], rh, String(i + 1), { size: 8.5, nowrap: true, fill: z });
-    pdfWorkerCell(doc, X[1], y, COL[1], rh, w, calTxtOf(w), { size: 9, fill: z });
-    const cap = capOf(w, t.code);
-    pdfCell(doc, X[2], y, COL[2], rh, capFmt(cap), { size: 8.5, nowrap: true, fill: z });
-    pdfCell(doc, X[3], y, COL[3], rh, (cap || adjOf('maint', n, w, t.code))
-            ? money(payOf(w, t.code)) : '—', { size: 8, nowrap: true, fill: z });
+    pdfCell(doc, X[1], y, COL[1], rh, CLAIM_PILL_LABEL[r.g] || r.g, { size: 8, nowrap: true, fill: z });
+    pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 9, fill: z });
+    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, r.caps[o] ? capFmt(r.caps[o]) : '—',
+      { size: 8.5, nowrap: true, fill: z }));
+    pdfCell(doc, X[iTot], y, COL[iTot], rh, r.paid ? money(r.pay) : '—', { size: 8, nowrap: true, fill: z });
     y += rh;
   });
 
-  pdfCell(doc, X[0], y, COL[0] + COL[1], FOOT_H, 'Grand Total', { bold: true, size: 9, fill: TF });
-  pdfCell(doc, X[2], y, COL[2], FOOT_H, capFmt(capSum(t.code)), { bold: true, size: 8.5, nowrap: true, fill: TF });
-  pdfCell(doc, X[3], y, COL[3], FOOT_H, money(rmSum(t.code)), { bold: true, size: 8.5, nowrap: true, fill: TF });
+  pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], FOOT_H, 'Grand Total', { bold: true, size: 9, fill: TF });
+  NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], FOOT_H, D.capTot[o] ? capFmt(D.capTot[o]) : '—',
+    { bold: true, size: 8.5, nowrap: true, fill: TF }));
+  pdfCell(doc, X[iTot], y, COL[iTot], FOOT_H, money(D.rmTotal), { bold: true, size: 8.5, nowrap: true, fill: TF });
   y += FOOT_H;
-  y = pdfVerifiedNote(doc, y, 'maint', n, CONTENT_R);
+  // Verified per nursery, with Work Maintenance -- one line each, named.
+  NS.forEach(g => {
+    let line = 'not yet verified';
+    try {
+      const v = MJMPayrollLock.ready() && MJMPayrollLock.verificationOf(month, 'maint', g);
+      if (v) line = `verified by ${whoName(v.verified_by)} on ${fmtStamp(v.verified_at)}`;
+    } catch (_) {}
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(60, 60, 60);
+    doc.text(`${CLAIM_PILL_LABEL[g] || g}: ${line}`, CONTENT_R, y + 5, { align: 'right' });
+    y += 5;
+  });
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
-  pdfOut(doc, `Salary_Claim_Loading_Seedlings_${n}_${monthTxt.replace(/\s+/g, '_')}.pdf`);
+  pdfOut(doc, `Salary_Claim_Loading_Seedlings_All_Nurseries_${monthTxt.replace(/\s+/g, '_')}.pdf`);
 }
 
 /* The Transplanting claim, on paper.
