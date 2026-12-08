@@ -171,48 +171,51 @@ if (F.rot) {
   const y27 = F.rot(model, 'BNN', 2027, [], { B1: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
   const mo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
   ok((mo(y26, '2026-01').trLag || {}).lag === 1, 'Jan 2026 against a Dec 2025 target reads 1 month late', mo(y26, '2026-01').trLag);
-  ok(mo(y26, '2026-10').trPlan === 5000 && !(mo(y26, '2026-11').trPlan > 0), 'late: the next target stays FIXED on Oct (Dec 2025 + 10), not Nov', [mo(y26, '2026-10').trPlan, mo(y26, '2026-11').trPlan]);
-  ok(mo(y26, '2026-10').colPlan > 0, 'the sales target follows the actual (Jan + 9 = Oct), so it shares Oct with the fixed target');
-  ok(mo(y26, '2026-10').trGrace && mo(y26, '2026-11').trGrace && mo(y26, '2026-11').trGrace.e === '2026-11' && !mo(y26, '2026-12').trGrace, 'Oct to Nov is the grace window, boxed', [mo(y26, '2026-10').trGrace, mo(y26, '2026-11').trGrace]);
+  ok(mo(y26, '2026-09').trPlan === 5000 && !(mo(y26, '2026-10').trPlan > 0), 'late: the target is FIXED on Sep 2026 (Dec 2025 + 9, the grace head), not Oct', [mo(y26, '2026-09').trPlan, mo(y26, '2026-10').trPlan]);
+  ok(mo(y26, '2026-09').colPlan > 0 && !(mo(y26, '2026-10').colPlan > 0), 'the sales target of the late batch is due on the head, Sep 2026, and not again in Oct', [mo(y26, '2026-09').colPlan, mo(y26, '2026-10').colPlan]);
+  ok(mo(y26, '2026-09').trGrace && mo(y26, '2026-10').trGrace && mo(y26, '2026-11').trGrace && mo(y26, '2026-11').trGrace.e === '2026-11' && !mo(y26, '2026-12').trGrace, 'Sep to Nov is the grace window, boxed', [mo(y26, '2026-09').trGrace, mo(y26, '2026-11').trGrace]);
   ok((mo(y26, '2026-11').trLag || {}).lag === 0, 'transplanted in Nov, inside the window, reads on time', mo(y26, '2026-11').trLag);
-  ok(mo(y27, '2027-08').trPlan === 5000 && (mo(y27, '2027-09').trGrace || {}).s === '2027-08', 'late again: fixed on Aug 2027 (Oct + 10) with grace to Sep', [mo(y27, '2027-08').trPlan, mo(y27, '2027-09').trGrace]);
+  ok(mo(y27, '2027-07').trPlan === 5000 && (mo(y27, '2027-09').trGrace || {}).s === '2027-07' && (mo(y27, '2027-09').trGrace || {}).e === '2027-09', 'late again: the target is fixed on Jul 2027 (Oct 2026 + 9) with grace to Sep', [mo(y27, '2027-07').trPlan, mo(y27, '2027-09').trGrace]);
   if (F.grid) {
     const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
     const boxes = gh.match(/class="lp-rot-gbox[^"]*" style="grid-area:[^"]*"/g) || [];
-    ok(boxes.length === 1 && /span 2(;|")/.test(boxes[0]), 'the grace window is ONE box spanning its two months', boxes);
+    ok(boxes.length === 1 && /span 3(;|")/.test(boxes[0]), 'the grace window is ONE box spanning its three months', boxes);
     ok(/lp-rot-gbox[^>]*>\s*<span class="ln t"/.test(gh), 'the transplant target sits in the box, centred across it', '');
   }
   {
     // A grace window that runs past December names where it ends (the office:
-    // "grace period是在下一年 需要标识好到哪一个月"): fixed Oct 2026, late Apr + 10 = Feb 2027.
+    // "grace period是在下一年 需要标识好到哪一个月"): fixed Dec 2025 + 9 = Sep 2026 head, late Apr + 10 = Feb 2027.
     const g2 = [B('203', '2026-04-05', { '2026-04': 5000 })];
     const gm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(g2), cycles: [{ batches: c1 }, { batches: g2 }] }] }] };
     const a26 = F.rot(gm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
     const a27 = F.rot(gm, 'BNN', 2027, [], { B2: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
-    ok((mo(a26, '2026-12').trGrace || {}).e === '2027-02', 'the window runs Oct 2026 to Feb 2027', mo(a26, '2026-12').trGrace);
+    ok((mo(a26, '2026-12').trGrace || {}).e === '2027-02' && (mo(a26, '2026-12').trGrace || {}).s === '2026-09', 'the window runs Sep 2026 to Feb 2027', mo(a26, '2026-12').trGrace);
     if (F.grid) {
       const h26 = F.grid(a26, { year: '2026', todayYM: '2026-12' }), h27 = F.grid(a27, { year: '2027', todayYM: '2026-12' });
       ok(/class="gto e">→ Feb 2027</.test(h26), 'the 2026 box says it runs to Feb 2027', (h26.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
-      ok(/class="gto s">from Oct 2026</.test(h27), 'the 2027 box says it began in Oct 2026', (h27.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
+      ok(/class="gto s">from Sep 2026</.test(h27), 'the 2027 box says it began in Sep 2026', (h27.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
       ok(!/class="gto/.test(F.grid(y26, { year: '2026', todayYM: '2026-12' })), 'a window inside the year carries no tag', '');
     }
   }
   {
-    // THE GRACE HEAD IS THE SALES MONTH OF THE FIXED TARGET (the office, Dec 2026): the fixed
-    // transplant target Feb 2027 gives sales in Nov 2027 (+9), and the window runs to actual
-    // Mar 2027 + 10 = Jan 2028. The late batch's sales target and transplant target both sit on
-    // the head; nothing is due in the window's later months.
-    const h1 = [B('401', '2025-06-05', { '2025-06': 5000 })], h2 = [B('402', '2027-03-05', { '2027-03': 5000 })];
-    const hm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: h1.concat(h2), cycles: [{ batches: h1 }, { batches: h2 }] }] }] };
+    // THE GRACE HEAD IS THE SALES MONTH OF THE FIXED TARGET (the office, Dec 2026, over B2): batch
+    // 225 went in Apr 2025, so its next target was fixed on Feb 2026; batches 242 and 247 went in
+    // on 8 Mar 2026, a month late. Their sales target is due in Nov 2026 (Feb + 9), and the window
+    // runs to Jan 2027 (Mar 2026 + 10). The sales target and the transplant target both sit on Nov.
+    const b1 = [B('225', '2025-04-06', { '2025-04': 2970 })], b2 = [B('242', '2026-03-08', { '2026-03': 1837 })];
+    const bm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: b1.concat(b2), cycles: [{ batches: b1 }, { batches: b2 }] }] }] };
     const o = { trMonths: 10, colMonths: 9, colPct: 90 };
-    const h27 = F.rot(hm, 'BNN', 2027, [], { B2: 5000 }, '2027-01', o);
-    const h28 = F.rot(hm, 'BNN', 2028, [], { B2: 5000 }, '2027-01', o);
-    const hm27 = ym => h27[0].months.find(x => x.ym === ym) || {};
-    const hm28 = ym => h28[0].months.find(x => x.ym === ym) || {};
-    ok(hm27('2027-02').trPlan === 0 && hm27('2027-02').colPlan === 0, 'the fixed Feb 2027 target is no longer shown in Feb', [hm27('2027-02').trPlan, hm27('2027-02').colPlan]);
-    ok(hm27('2027-11').trPlan === 5000 && (hm27('2027-11').trGrace || {}).s === '2027-11', 'the grace window starts Nov 2027, the transplant target sits there', [hm27('2027-11').trPlan, hm27('2027-11').trGrace]);
-    ok(hm27('2027-11').colPlan > 0 && hm27('2027-12').colPlan === 0, 'the late batch sales target is due in Nov 2027 (fixed + 9), not Dec', [hm27('2027-11').colPlan, hm27('2027-12').colPlan]);
-    ok((hm27('2027-12').trGrace || {}).e === '2028-01' && (hm28('2028-01').trGrace || {}).e === '2028-01' && !hm28('2028-02').trGrace, 'the window runs to Jan 2028 (actual Mar 2027 + 10)', [hm27('2027-12').trGrace, hm28('2028-01').trGrace]);
+    const b26 = F.rot(bm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', o);
+    const b27 = F.rot(bm, 'BNN', 2027, [], { B2: 5000 }, '2026-12', o);
+    const bmo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
+    ok(bmo(b26, '2026-02').trPlan === 0 && bmo(b26, '2026-11').trPlan === 2970, 'the cycle target 2970 that the late batches were waiting on moves from Feb to the Nov head', [bmo(b26, '2026-02').trPlan, bmo(b26, '2026-11').trPlan]);
+    ok(bmo(b26, '2026-11').trPlan === 2970 && (bmo(b26, '2026-11').trGrace || {}).s === '2026-11', 'the grace window starts Nov 2026, the transplant target sits there', [bmo(b26, '2026-11').trPlan, bmo(b26, '2026-11').trGrace]);
+    ok(bmo(b26, '2026-11').colPlan > 0 && bmo(b26, '2026-12').colPlan === 0, 'the late batch sales target is due in Nov 2026 (Feb + 9), not Dec', [bmo(b26, '2026-11').colPlan, bmo(b26, '2026-12').colPlan]);
+    ok((bmo(b26, '2026-12').trGrace || {}).e === '2027-01' && (bmo(b27, '2027-01').trGrace || {}).e === '2027-01' && !bmo(b27, '2027-02').trGrace, 'the window runs to Jan 2027 (Mar 2026 + 10)', [bmo(b26, '2026-12').trGrace, bmo(b27, '2027-01').trGrace]);
+    if (F.grid) {
+      const gb = F.grid(b26, { year: '2026', todayYM: '2026-12' });
+      ok(/class="gto e">→ Jan 2027</.test(gb), 'the box says it runs to Jan 2027', (gb.match(/lp-rot-gbox[^>]*>.{0,120}/) || [''])[0]);
+    }
   }
   const e2 = [B('202', '2025-11-05', { '2025-11': 5000 })];
   const em = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: c1.concat(e2), cycles: [{ batches: c1 }, { batches: e2 }] }] }] };

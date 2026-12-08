@@ -237,6 +237,9 @@
         const full = P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
         if (hide > 0 && raw < hide && !P.trShowSmall) return { show: false, pct: Math.max(1, Math.round(raw)), raw, small: true };
         if (fixed != null) return { show: true, pct: fixed, raw };
+        // A cycle's own share (rawPct) is already split to whole numbers that add to exactly 100
+        // (lpCycleTrPct): snapping one month to 100 on its own makes the cycle read 103.
+        if (rawPct != null) return { show: true, pct: Math.round(raw), raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
@@ -453,7 +456,7 @@
                a cycle is set against the n-th of the cycle before; the first cycle
                known starts the chain on its own actual. tDisp maps an actual month
                to the month its next target opens; tEnd to the month it closes. */
-            const tDisp = {}, tEnd = {};
+            const tDisp = {}, tEnd = {}, lateH = {}, lateTgt = {};
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
@@ -467,22 +470,23 @@
                     const D = due[i][j];
                     if (D) trLag[A] = { lag: A < D.s ? mDiff(D.s, A) : A > D.e ? mDiff(D.e, A) : 0, from: D.from, dueS: D.s, dueE: D.e };
                     if (!D || A <= D.s) { tDisp[A] = tEnd[A] = lpShiftYM(A, P.trMonths); }
-                    else { tDisp[A] = lpShiftYM(D.s, P.trMonths); tEnd[A] = lpShiftYM(A, P.trMonths); }
+                    else {
+                        tDisp[A] = lpShiftYM(D.s, P.trMonths); tEnd[A] = lpShiftYM(A, P.trMonths);
+                        // The late batch's sales land on the head, and the target it was waiting on (shown on
+                        // the actual month before it, prevA) moves to the same head.
+                        lateH[A] = lpShiftYM(D.s, P.colMonths); lateTgt[parts[i - 1][j]] = lateH[A];
+                    }
                 });
             });
             /* THE GRACE HEAD (the office, Dec 2026: "grace period的头是 target transplant+9
                (sales month) 到 actual transplant +10"). A LATE batch's target and its sales
                target both land on the sales month of its fixed target, tDisp + colMonths;
                the box runs from there to tEnd. On time or early nothing moves. */
-            // Only where the head comes BEFORE the window closes: a head past actual + 10 has no
-            // window to sit in, so that batch keeps the fixed month it always had.
-            const lateH = {};
-            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { const h = lpShiftYM(tDisp[pm], P.colMonths); if (h <= tEnd[pm]) lateH[pm] = h; } });
-            const dispOf = pm => lateH[pm] || tDisp[pm] || lpShiftYM(pm, P.trMonths);
+            const dispOf = pm => lateTgt[pm] || tDisp[pm] || lpShiftYM(pm, P.trMonths);
             // The actual months whose target opens in month ym, and the months inside a grace window.
             const srcOf = {}, grace = {};
             Object.keys(tm).forEach(pm => { (srcOf[dispOf(pm)] = srcOf[dispOf(pm)] || []).push(pm); });
-            Object.keys(tDisp).forEach(pm => { if (tEnd[pm] > tDisp[pm]) { const h = lateH[pm] || tDisp[pm]; for (let m = h; m <= tEnd[pm]; m = lpShiftYM(m, 1)) grace[m] = { s: h, e: tEnd[pm] }; } });
+            Object.keys(lateH).forEach(pm => { for (let m = lateH[pm]; m <= tEnd[pm]; m = lpShiftYM(m, 1)) grace[m] = { s: lateH[pm], e: tEnd[pm] }; });
             // The sales months: a late batch's sales are due at its grace head, not at actual + colMonths.
             const lateRootOf = m => lateH[m] ? m : (cyPct.intoS[m] && lateH[cyPct.intoS[m]] ? cyPct.intoS[m] : null);
             const salesSrc = ym => colMonthsOf(lpShiftYM(ym, -P.colMonths)).filter(m => !lateRootOf(m))

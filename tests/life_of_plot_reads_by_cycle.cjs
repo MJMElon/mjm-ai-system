@@ -319,6 +319,19 @@ const DATA = {
       const after = await pr.evaluate(() => getComputedStyle(document.getElementById('lp-rtip')).display);
       ok(after === 'none', 'a click anywhere else closes it', after);
     }
+  // The sales figure inside a grace window must be on top of the blue box, not under it:
+  // the grace cell is positioned so its z-index applies, and the box sits behind it.
+  {
+    const g = await pr.evaluate(() => {
+      const f = document.querySelector('#lp-rot .lp-rot-grid .lp-rot-cc.tgt.grace .ln.s');
+      if (!f) return null;
+      f.scrollIntoView({ block: 'center', inline: 'center' });
+      const r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { hit: !!top && (f === top || f.contains(top)), pos: getComputedStyle(f.closest('.lp-rot-cc')).position };
+    });
+    ok(g === null || (g.hit && g.pos !== 'static'), 'a sales figure inside a grace window is on top of the box, so it can be read and pressed', g);
+  }
   }
   ok(R.yms && R.yms[0] === '2025-01' && R.yms[R.yms.length - 1] === '2027-12', 'every year is one strip, 2025 through next year, to scroll sideways', R.yms && [R.yms[0], R.yms[R.yms.length - 1]]);
   // The wheel scrolls the PAGE, not the strip (the office: "scroll上下不要控制左右"): a wheel
