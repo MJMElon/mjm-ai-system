@@ -1,7 +1,7 @@
 /* LIFE OF PLOT, THE FIGURES. Pure: rows in, figures out.
 
    Read by operation/operation_life_of_plot.html and by the Nursery Dashboard
-   Site Audit (reporting/nursery_dashboard.html), so the cycles, the Pusingan
+   Site Audit (reporting/nursery_dashboard.html), so the cycles, the Cycle
    percentages and the late / early months are ONE rule on both pages. The
    page that loads this defines NURSERY_LABEL and NURSERY_ORDER. The tests
    lift the block between the two markers. */
@@ -168,7 +168,7 @@
         return { year: Y, prev: P, groups, thisY, thisCum: cum(thisY), prevY, prevCum: cum(prevY),
                  total: thisY.reduce((a, x) => a + x, 0), prevTotal: prevY.reduce((a, x) => a + x, 0) };
     }
-    /* Pusingan Jualan and Pusingan Transplant, per plot and month of `year`.
+    /* Sales Cycle and Transplant Cycle, per plot and month of `year`.
        Transplanted is THIS record (tByMonth: the Tab 3 day plus approved
        calibration); collected is the delivery-order lines of that plot by the
        delivery date; capacity is Work Maintenance > Setting. The rule is the
@@ -241,7 +241,7 @@
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
     }
-    /* THE MAXIMUM CAPACITY OF A PLOT, for Pusingan only (the office: "work
+    /* THE MAXIMUM CAPACITY OF A PLOT, for Cycle only (the office: "work
        maintenance是live capacity，我现在要做的是历史最大容量"). Automatic: the
        most this plot took in one cycle (a cycle transplant after approved
        calibration). A figure keyed on Settings (overrides, by plot key) wins.
@@ -1084,7 +1084,7 @@
         document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
-       remark says test ("Testing 123") is left out of Pusingan Jualan, on Life of
+       remark says test ("Testing 123") is left out of Sales Cycle, on Life of
        Plot and the Site Audit alike. The DO itself is not touched. */
     function lpIsTestDO(d) { return /test/i.test(String((d && d.remark) || '')); }
     // ── END build ──
