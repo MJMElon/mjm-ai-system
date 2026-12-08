@@ -278,8 +278,12 @@
 
      The rule, per item line of the DO:
      - the gang of the nursery the plot is in, if that gang is ticked;
-     - otherwise the gangs that ARE ticked, the line divided equally between
-       them, so a line is never paid twice;
+     - otherwise the gangs that ARE ticked, the line divided between them BY
+       HEADCOUNT, so a line is never paid twice and every person ticked on it
+       is paid the same. It was divided equally between the GANGS, so 1,000
+       loaded by 5 BNN and 6 UNN 2 workers read 100 a head and 83.33 a head
+       on one row (the office: *"100 / 83.33 ... 是不对的算法"*); it is 1,000 / 11
+       = 90.91 each now;
      - otherwise (nobody ticked anywhere) the plot nursery, so an unticked
        DO still shows on its own sheet as a question to answer.
      Where the plot nursery gang is ticked nothing moves -- where the
@@ -291,11 +295,12 @@
   function doLoaderQty(d, nursery, lines) {
     const by = (d && d.worked_by_by_nursery) || {};
     const ticked = Object.keys(by).filter(k => Array.isArray(by[k]) && by[k].length);
+    const heads = ticked.reduce((a, k) => a + by[k].length, 0);
     let qty = 0;
     (lines || []).forEach(({ nursery: owner, qty: q }) => {
       if (!q) return;
       if (owner && ticked.includes(owner)) { if (owner === nursery) qty += q; return; }
-      if (ticked.length) { if (ticked.includes(nursery)) qty += q / ticked.length; return; }
+      if (ticked.length) { if (ticked.includes(nursery)) qty += q * by[nursery].length / heads; return; }
       if (owner === nursery) qty += q;
     });
     return qty;

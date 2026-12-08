@@ -54,6 +54,17 @@ console.log('\n-- 4. Two other gangs ticked: one line, never paid twice --');
   is([q(d, lines, 'UNN1'), q(d, lines, 'BNN'), q(d, lines, 'UNN2')], [50, 50, 0], 'the line is divided, adding to 100');
 }
 
+console.log('\n-- 4b. Two gangs of different sizes: every PERSON is paid the same --');
+{
+  // The office: 1,000 off a UNN 1 plot, 5 BNN and 6 UNN 2 ticked, read
+  // 100 / 83.33 on one row. It is divided by headcount: 1,000 / 11 each.
+  const d = { worked_by_by_nursery: { BNN: ['a', 'b', 'c', 'd', 'e'], UNN2: ['f', 'g', 'h', 'i', 'j', 'k'] } };
+  const lines = [{ nursery: 'UNN1', qty: 1000 }];
+  const bnn = q(d, lines, 'BNN'), unn2 = q(d, lines, 'UNN2');
+  is([Math.round(bnn / 5 * 100) / 100, Math.round(unn2 / 6 * 100) / 100], [90.91, 90.91], 'one share a head, whichever gang');
+  is(Math.round(bnn + unn2), 1000, 'and the gangs still add to the line');
+}
+
 console.log('\n-- 5. A DO over two nurseries, each line on its own --');
 {
   const d = { worked_by_by_nursery: { BNN: ['Yuyak'] } };
