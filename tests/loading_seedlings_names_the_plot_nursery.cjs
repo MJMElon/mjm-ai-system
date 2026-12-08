@@ -42,7 +42,7 @@ const body = SRC.slice(SRC.indexOf('function renderLoadingSeedlingsPayroll'));
 const draw = body.slice(0, body.indexOf('\n}\n'));
 is(/pay\.doNumber[\s\S]{0,80}pay\.doNursery[\s\S]{0,80}pay\.qtyLoaded/.test(draw), true, 'the Nursery column sits after DO Number and before the quantity');
 is(/_doPlotNurseries\(d\)\.join\(' \/ '\)/.test(draw), true, 'each row draws its plot nurseries');
-is((draw.match(/colspan="\$\{5 \+ wk\.length \+ 1\}"/g) || []).length, 2, 'the title row and the empty row span the extra column');
+is((draw.match(/colspan="\$\{5 \+ span \+ 1\}"/g) || []).length, 2, 'the title row and the empty row span the extra column');
 is(/colspan="4">\$\{t\('pay\.totalCap'\)\}/.test(draw), true, 'the total row spans it too');
 is((SRC.match(/'pay\.doNursery':/g) || []).length, 2, 'the heading is in both languages');
 

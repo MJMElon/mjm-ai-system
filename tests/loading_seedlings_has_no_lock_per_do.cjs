@@ -20,12 +20,17 @@ function check(name, got, want) {
   else { fail++; console.log('  FAIL ' + name + '\n         got  ' + JSON.stringify(got) + '\n         want ' + JSON.stringify(want)); }
 }
 const SEED = {
-  mjmnpayroll_workers: [{ id: 1, full_name: 'Ali', section: 'UNN2', role: 'General Worker', status: 'active' }],
+  mjmnpayroll_workers: [{ id: 1, full_name: 'Ali', section: 'UNN2', role: 'General Worker', status: 'active' },
+                        { id: 2, full_name: 'Yuyak', section: 'BNN', role: 'General Worker', status: 'active' },
+                        { id: 3, full_name: 'Repi', section: 'UNN1', role: 'General Worker', status: 'active' }],
   shared_do_records: [
     { id: 11, do_number: 'DO-OPEN1', delivery_date: '2026-11-07', status: 'Delivered', remark: 'LEE', plot_1: 'N2', qty_1: 48, worked_by_by_nursery: {} },
     /* Locked by the old 🔒: the stamp is still in the database. */
     { id: 12, do_number: 'DO-WASLOCKED', delivery_date: '2026-11-08', status: 'Delivered', remark: 'MJM', plot_1: 'N3', qty_1: 263,
-      worked_by_by_nursery: { UNN2: ['Ali'] }, worked_by_locked_at: '2026-11-20T00:00:00Z', worked_by_locked_by: 'x@example.com' }
+      worked_by_by_nursery: { UNN2: ['Ali'] }, worked_by_locked_at: '2026-11-20T00:00:00Z', worked_by_locked_by: 'x@example.com' },
+    /* Loaded off a UNN 2 plot by a BNN and a UNN 1 worker: two more sections. */
+    { id: 13, do_number: 'DO-VISIT', delivery_date: '2026-11-09', status: 'Delivered', remark: 'TAN', plot_1: 'N4', qty_1: 100,
+      worked_by_by_nursery: { BNN: ['Yuyak'], UNN1: ['Repi'] } }
   ]
 };
 function mockSupabase(page, { meId, rowsSeed }) {
@@ -205,6 +210,7 @@ async function bootPage(browser, perms, admin) {
   const perms = { modules: { nursery_ops: 'normal' }, nursery_ops_actions: { maintenance: {
     view: true, open_activity: true, worker_record: true, verify: true, unverify: true } } };
   const { page, errs, alerts } = await bootPage(browser, perms, false);
+  if (process.env.SHOT) await page.exposeFunction('SHOTFN', (n) => page.screenshot({ path: `${process.env.SHOT}/ls_${n}.png` }));
   const r = await page.evaluate(async () => {
     document.getElementById('global-month').value = '2026-11';
     pickNursery('UNN2'); switchTab('payroll', null); switchPayrollView('loading_seedlings');
@@ -243,6 +249,31 @@ async function bootPage(browser, perms, admin) {
   check('the open strip carries no "Open —" wording', /Open\s*—/.test(r.barText || ''), false);
   check('...it is only the Verify button', [r.barHasVerify, (r.barText || '').replace(/\s+/g, ' ')], [true, '✔ Verify & lock']);
   check('...with no box drawn round it', r.openStyle, '0px');
+  /* The office: one section per nursery, labelled above the names, each
+     foldable; no nursery code under a name any more. */
+  const g = await page.evaluate(async () => {
+    const tbl = document.getElementById('payroll-table');
+    const heads = () => [...tbl.querySelectorAll('th.ls-grp')].map(th => th.textContent.replace(/\s+/g, ' ').trim());
+    const out = { heads: heads(), codeUnder: tbl.querySelectorAll('.ls-gang').length,
+                  names: [...tbl.querySelectorAll('.ls-name')].map(e => e.textContent) };
+    if (window.SHOTFN) await window.SHOTFN('open');
+    [...tbl.querySelectorAll('.ls-grp-btn')].find(b => /BNN/.test(b.textContent)).click();
+    await new Promise(r => setTimeout(r, 100));
+    const t2 = document.getElementById('payroll-table');
+    out.afterFold = [...t2.querySelectorAll('.ls-name')].map(e => e.textContent);
+    out.foldCount = [...t2.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('DO-VISIT')).querySelector('td.ls-shut').textContent;
+    if (window.SHOTFN) await window.SHOTFN('folded');
+    [...t2.querySelectorAll('.ls-grp-btn')].find(b => /BNN/.test(b.textContent)).click();
+    await new Promise(r => setTimeout(r, 100));
+    out.afterOpen = [...document.querySelectorAll('#payroll-table .ls-name')].map(e => e.textContent);
+    return out;
+  });
+  check('a section per nursery, this one first', g.heads, ['▾ UNN2 1', '▾ BNN 1', '▾ UNN1 1']);
+  check('no nursery code under a name', g.codeUnder, 0);
+  check('the names sit under their section', g.names, ['Ali', 'Yuyak', 'Repi']);
+  check('folding BNN takes its names off the sheet', g.afterFold, ['Ali', 'Repi']);
+  check('...and its folded column counts the ticks on the row', g.foldCount, '1');
+  check('...and opening it brings them back', g.afterOpen, ['Ali', 'Yuyak', 'Repi']);
   check('no page errors', errs, []);
   await page.close();
   await browser.close();

@@ -42,7 +42,9 @@ const WORKER = 'Siti Binti Abu';
 /* B1 is BNN's own plot by shared_maint_plots.js's BASE list — no
    shared_plots/nops_maint_custom_plots fixture needed to resolve it. */
 const DB = {
-  mjmnpayroll_workers: [{ id: 1, full_name: WORKER, section: 'BNN', status: 'active' }],
+  mjmnpayroll_workers: [{ id: 1, full_name: WORKER, section: 'BNN', status: 'active' },
+    /* Inactive, nothing loaded: the office asked for no line for such a name. */
+    { id: 2, full_name: 'revi', section: 'BNN', role: 'General Worker', active: false, updated_at: '2026-12-25T00:00:00Z' }],
   mjmnpayroll_piece_rates: [
     { id: 1, job_desc: 'Loading Seedlings', rate: 0.05, unit: 'Bag',
       category: 'maintenance', group_code: 'MN', active: true }
@@ -186,6 +188,8 @@ async function boot(browser) {
      a Location column after No., and a capacity column per nursery. */
   checkTrue('no nursery picker on this tab -- it is all three nurseries',
             await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length === 0));
+  check('an inactive worker with no loading is not a line on the claim',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table tbody tr')].some(tr => /\brevi\b/.test(tr.textContent))), false);
   check('the head is No. / Location / Worker, a capacity per nursery and one Total (RM)',
         await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')].map(th => th.textContent.trim())),
         ['Capacity(BNN)', 'Capacity(UNN 1)', 'Capacity(UNN 2)', 'Total(RM)']);
