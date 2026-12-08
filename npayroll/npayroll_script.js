@@ -8527,12 +8527,29 @@ async function loadLoadingIncentive() {
     try { parsed = JSON.parse(String((rr && rr.txt_value) || '{}')); } catch (_) { parsed = {}; }
     li.versions = Array.isArray(parsed.versions) ? parsed.versions : [];
     const al = await PlotMovement.fetchAll(() => _supabase.from('shared_al_orders')
-      .select('al_number, price_per_unit, customer_name').order('id', { ascending: true }));
+      .select('al_number, price_per_unit, customer_name, quantity_ordered').order('id', { ascending: true }));
+    /* A Sales Web order writes its AL price as the order TOTAL / qty, and that
+       total is after the points deduction. The incentive's unit price keeps a
+       voucher (and any other discount) off, but NOT the points: so on an AL
+       that came from a shop order with points, the points are put back:
+       (total + points_discount_rm) / qty. Unreadable orders change nothing. */
+    let pts = {};
+    try {
+      const so = await PlotMovement.fetchAll(() => _supabase.from('salesweb_customer_orders')
+        .select('order_number, total, points_discount_rm').gt('points_discount_rm', 0).order('id', { ascending: true }));
+      ((so && so.data) || []).forEach(o => {
+        const k = String(o.order_number || '').trim().toUpperCase();
+        if (k && Number(o.points_discount_rm) > 0) pts[k] = { total: Number(o.total) || 0, pts: Number(o.points_discount_rm) || 0 };
+      });
+    } catch (_) { pts = {}; }
     li.prices = {}; li.customers = {};
     ((al && al.data) || []).forEach(a => {
       const k = String(a.al_number || '').trim().toUpperCase();
       if (!k) return;
-      li.prices[k] = a.price_per_unit == null ? null : Number(a.price_per_unit);
+      let price = a.price_per_unit == null ? null : Number(a.price_per_unit);
+      const q = Number(a.quantity_ordered) || 0;
+      if (pts[k] && q > 0) price = Math.round(((pts[k].total + pts[k].pts) / q) * 100) / 100;
+      li.prices[k] = price;
       li.customers[k] = a.customer_name || '';
     });
     li.loaded = true; li.error = '';
