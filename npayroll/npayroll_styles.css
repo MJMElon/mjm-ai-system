@@ -1083,3 +1083,10 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
            border-top: 1px solid var(--ink-mid); border-bottom: 1px solid var(--ink-mid); }
 #loading-table tbody tr.ls-sub:hover td { background: var(--ink-light) !important; }
 #loading-table tbody tr.ls-sub td:first-child { text-align: left; }
+
+/* Settings, Rates: Piece Rate | Daily & Monthly Rate | Incentive */
+.rate-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line, #e3e7ea); margin: 4px 0 14px; flex-wrap: wrap; }
+.rate-tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent;
+  padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted, #6b7785); cursor: pointer; margin-bottom: -1px; }
+.rate-tab:hover { color: var(--ink, #1b4332); }
+.rate-tab.active { color: var(--ink, #1b4332); border-bottom-color: var(--ink, #1b4332); }

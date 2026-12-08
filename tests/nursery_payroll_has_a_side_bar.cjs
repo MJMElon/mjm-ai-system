@@ -157,7 +157,7 @@ async function boot(browser, db) {
     if (!n) return 'no side bar';
     return [...n.querySelectorAll('.side-btn, .side-head')].map(b => b.textContent.trim());
   }), ['Overview', 'Dashboard', 'Payroll Record', 'Work Maintenance', 'Seed Planting', 'Transplanting',
-       'Loading Seedlings', 'Monthly Payroll', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Piece Rate']);
+       'Loading Seedlings', 'Monthly Payroll', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Rates']);
   check('Settings has no menu bar of its own any more', await ev(() =>
     [!!document.querySelector('nav.settings-menu'),
      !!document.querySelector('.side-foot #settings-tab-lock'),
