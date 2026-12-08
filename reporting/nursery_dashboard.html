@@ -158,11 +158,12 @@
   .sa-filters { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:flex-end; }
   .sa-filters .sa-step { align-self:flex-start; }
   .sa-nur { flex-wrap:nowrap; }
-  .sa-grid-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .sa-grid-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; cursor:grab; user-select:none; }
+  .sa-grid-wrap.sa-dragging { cursor:grabbing; }
+  .sa-grid-wrap.sa-dragging * { pointer-events:none; }
   /* Twelve months fit the card; only a phone narrower than that scrolls. */
-  #sa-rot-all { min-width:0; }
+  #sa-rot-all { min-width:1020px; }
   #sa-rot-all .lp-rot-band { margin-right:0; }
-  @media (max-width:900px) { #sa-rot-all { min-width:900px; } }
   .sa-print-btn { display:inline-flex; align-items:center; gap:6px; }
   table.bd td.h-ok { color:var(--green); font-weight:600; }
 
@@ -1624,6 +1625,37 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
 })();
 </script>
 
-<script src="../shared/shared_nelos_dock.js"></script>
+<script src="../shared/shared_nelos_dock.js">
+  /* Sideways by mouse drag, the same as Life of Plot (the office: "site audit 那里我也要可以拖动左右"). The
+     wheel still scrolls the page; only a press and drag on the grid moves it sideways. */
+  (() => {
+    const host = $('sa-rot-all'), wrap = host && host.parentElement;
+    if (!wrap) return;
+    let dragging = null, moved = false;
+    const colW = () => { const h = host.querySelector('.lp-rot-mh'); return h ? h.getBoundingClientRect().width + 5 : 88; };
+    wrap.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      dragging = { x: e.clientX, left: wrap.scrollLeft };
+      moved = false; wrap.dataset.dragged = '';
+    });
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - dragging.x;
+      if (!moved && Math.abs(dx) < 4) return;
+      if (!moved) { moved = true; wrap.classList.add('sa-dragging'); }
+      wrap.scrollLeft = dragging.left - dx;
+    });
+    window.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = null;
+      wrap.classList.remove('sa-dragging');
+      if (moved) { wrap.dataset.dragged = '1'; const cw = colW(); wrap.scrollLeft = Math.round(wrap.scrollLeft / cw) * cw; }
+    });
+    // A drag ends with a click on whatever is under the pointer; that click is not wanted.
+    wrap.addEventListener('click', e => {
+      if (wrap.dataset.dragged === '1') { e.stopPropagation(); e.preventDefault(); wrap.dataset.dragged = ''; }
+    }, true);
+  })();
+</script>
 </body>
 </html>
