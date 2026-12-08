@@ -4691,8 +4691,9 @@ function downloadPayrollPDF(opts) {
 
   /* A worker-name header, set vertically. A 9 mm column cannot carry a name
      across it, so the text runs bottom-to-top and stays full size. */
-  function vHeaderCell(x, y, w, h, text, sub, fixed) {
-    doc.setFillColor(HEAD_FILL[0], HEAD_FILL[1], HEAD_FILL[2]);
+  function vHeaderCell(x, y, w, h, text, sub, fixed, fill) {
+    const F = fill || HEAD_FILL;
+    doc.setFillColor(F[0], F[1], F[2]);
     doc.rect(x, y, w, h, 'F');
     doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2);
     doc.rect(x, y, w, h);
@@ -5152,13 +5153,20 @@ function downloadPayrollPDF(opts) {
       const GH = L.grpH;
       [0, 1, 2, 3, 4].forEach(i => loadingHeadCell(xs[i], y, widths[i], GH + HEAD_H, heads[i], S));
       // A band per nursery section, the names under it (no code under a name).
+      /* EACH NURSERY ITS OWN COLOUR (the office: *"separate the title colour
+         of BNN / UNN1 / UNN2 … easy to view which section (worker) belong to
+         that nursery"*): the band a stronger tint, the names under it a
+         lighter one of the same hue, so a column reads as its nursery's
+         without looking up at the band. */
       let gi = 0;
       L.groups.forEach(gr => {
         const gx = xs[5 + gi], gw = gr.cols.reduce((a, c, j) => a + widths[5 + gi + j], 0);
-        cell(gx, y, gw, GH, gr.g, { bold: true, size: S, nowrap: true, fill: HEAD_FILL });
+        const tone = LS_PDF_TONE[gr.g] || { band: HEAD_FILL, name: HEAD_FILL };
+        cell(gx, y, gw, GH, gr.g, { bold: true, size: S, nowrap: true, fill: tone.band });
         gi += gr.cols.length;
       });
-      wk.forEach((c, i) => vHeaderCell(xs[5 + i], y + GH, widths[5 + i], HEAD_H, c.w, '', S));
+      wk.forEach((c, i) => vHeaderCell(xs[5 + i], y + GH, widths[5 + i], HEAD_H, c.w, '', S,
+        (LS_PDF_TONE[c.g] || {}).name));
       loadingHeadCell(xs[iPer], y, widths[iPer], GH + HEAD_H, heads[5], S);
       y += GH + HEAD_H;
       doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
@@ -5207,6 +5215,13 @@ function downloadPayrollPDF(opts) {
   }
 
   const LOADING_PER_PAGE = 50, LOADING_ROW_MAX = 9;
+  /* Blue, amber, green: three hues far apart that stay pale enough for black
+     type and print well on a mono printer as three different greys. */
+  const LS_PDF_TONE = {
+    BNN:  { band: [198, 222, 245], name: [229, 240, 251] },
+    UNN1: { band: [250, 222, 176], name: [253, 242, 222] },
+    UNN2: { band: [196, 230, 205], name: [229, 245, 233] }
+  };
 
   /* The headings of the printed loading sheet, the office's own words:
      Date / Customer Name / DO Number / Location / Qty (Palms) / Capacity per

@@ -4685,6 +4685,11 @@ function decorateLoadingTable(tbl, code, nCap) {
   if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', ...grp(k)]));
   Array.from(tbl.tBodies[0] ? tbl.tBodies[0].rows : []).forEach(tr => {
     const c = tr.cells;
+    if (tr.classList.contains('ls-sub')) {
+      if (c[0]) c[0].classList.add('stk-foot');
+      for (let k = 0; k <= nCap; k++) tag(c[1 + k], grp(k));
+      return;
+    }
     if (c.length < 4 + nCap) return;
     c[0].classList.add('stk-no');
     for (let k = 0; k <= nCap; k++) tag(c[3 + k], grp(k));
@@ -5023,8 +5028,10 @@ function renderLoadingGlance(D) {
       <div class="pt-val">${capFmt(cap)}</div>
       <div class="pt-wd">Total Workdone (RM) : ${wd == null ? '&mdash;' : money(wd)}</div>
     </div>`;
-  box.innerHTML = D.NS.map(g => card(CLAIM_PILL_LABEL[g] || g, D.capBy[g] || 0, D.wdBy[g], 'cat-4')).join('')
-    + card('Total', D.capAllSum, D.wd, 'cat-4 pt-total');
+  const wdAll = D.NS.some(g => D.collectWd[g] == null) ? null
+    : Math.round(D.NS.reduce((x, g) => x + D.collectWd[g], 0) * 100) / 100;
+  box.innerHTML = D.NS.map(g => card(CLAIM_PILL_LABEL[g] || g, D.collect[g] || 0, D.collectWd[g], 'cat-4')).join('')
+    + card('Total', D.capAllSum, wdAll, 'cat-4 pt-total');
 }
 
 /* ONE Verify & lock and ONE Unlock for the whole sheet (the office: *"the
@@ -5128,12 +5135,21 @@ function _loadingClaimData(ym, monthTxt) {
   const capTot = {}; NS.forEach(g => { capTot[g] = 0; });
   const unc = {}; NS.forEach(g => { unc[g] = 0; });
   const capBy = {}, wdBy = {};
+  /* WHAT EACH GANG REALLY LOADED (the office: *"BNN的Collection是2K多 … Ribbon
+     放BNN真正的Collection"*): every row of that Location added across the
+     three columns, plus what that gang loaded with nobody on its list ticked.
+     BNN's workers load off UNN plots too, so this is not the BNN column. */
+  const gangUnc = {}, sub = {}, collect = {}, collectWd = {};
+  NS.forEach(g => { gangUnc[g] = 0; sub[g] = { caps: {}, cap: 0, rm: 0, n: 0 }; NS.forEach(o => { sub[g].caps[o] = 0; }); });
   NS.forEach(g => {
     const frozen = maintSnapshotFor(g, ym);
     const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
     const why = (!frozen && (maint.why || {})[code]) || {};
     const split = loadingCapSplit(g, ym);
-    Object.keys(split.__unc || {}).forEach(o => { unc[o] = (unc[o] || 0) + split.__unc[o]; });
+    Object.keys(split.__unc || {}).forEach(o => {
+      unc[o] = (unc[o] || 0) + split.__unc[o];
+      gangUnc[g] += split.__unc[o];
+    });
     const rate = view.rateOf(code);
     rates[g] = rate;
 
@@ -5161,11 +5177,13 @@ function _loadingClaimData(ym, monthTxt) {
       const worked = paidCap ? view.rmOf(w, code) : 0;
       const adj = adjOf('maint', g, w, code);
       const pay = adj ? Number(adj.amount || 0) : worked;
-      NS.forEach(o => { capTot[o] += caps[o]; });
+      NS.forEach(o => { capTot[o] += caps[o]; sub[g].caps[o] += caps[o]; });
+      const capRow = cap2(NS.reduce((x, o) => x + caps[o], 0));
+      sub[g].cap += capRow; sub[g].rm += pay; sub[g].n++;
       rmTotal += pay;
       const capCal = capCalibrationOf('maint', g, w, [code], (c) => view.capWorked(w, c));
       const rmCal = calibrationOf('maint', g, w, [code], (c) => view.rmOf(w, c));
-      rows.push({ g, w, caps, worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
+      rows.push({ g, w, caps, cap: capRow, worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
     });
     if (!frozen) {
       if (why.stray && why.stray.size) {
@@ -5201,7 +5219,19 @@ function _loadingClaimData(ym, monthTxt) {
     if (wdBy[o] == null) wdKnown = false; else wdSum += wdBy[o];
   });
   const gap = wdKnown ? Math.round((wdSum - rmTotal) * 100) / 100 : 0;
-  return { t, code, NS, rows, notes, capTot, unc, capBy, wdBy, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
+  NS.forEach(g => {
+    NS.forEach(o => { sub[g].caps[o] = cap2(sub[g].caps[o]); });
+    sub[g].cap = cap2(sub[g].cap); sub[g].rm = Math.round(sub[g].rm * 100) / 100;
+    gangUnc[g] = cap2(gangUnc[g]);
+    collect[g] = cap2(sub[g].cap + gangUnc[g]);
+    const r = rates[g];
+    const uncRm = !gangUnc[g] ? 0 : (r == null ? null : Math.round(gangUnc[g] * Math.round(r * 100000) / 1000) / 100);
+    collectWd[g] = uncRm == null ? null : Math.round((sub[g].rm + uncRm) * 100) / 100;
+  });
+  const capGrand = cap2(NS.reduce((x, o) => x + capTot[o], 0));
+  const anyUnc = NS.some(o => unc[o]);
+  return { t, code, NS, rows, notes, capTot, capGrand, unc, anyUnc, capBy, wdBy, rmTotal, capAllSum,
+           wd: wdKnown ? wdSum : null, gap, rateText, sub, gangUnc, collect, collectWd };
 }
 
 function renderLoading() {
@@ -5239,43 +5269,65 @@ function renderLoading() {
         <th rowspan="3" style="width:44px;">No.</th>
         <th rowspan="3" class="l" style="width:90px;">Location</th>
         <th rowspan="3" class="l" style="width:220px;">Worker</th>
-        <th colspan="${NS.length + 1}">${esc(t.label)}</th>
+        <th colspan="${NS.length + 2}">${esc(t.label)}</th>
       </tr>
-      <tr><th colspan="${NS.length + 1}">${esc(D.rateText)}${gapTxt}</th></tr>
+      <tr><th colspan="${NS.length + 2}">${esc(D.rateText)}${gapTxt}</th></tr>
       <tr>${NS.map(g => `<th>Capacity<br>(${esc(CLAIM_PILL_LABEL[g] || g)})</th>`).join('')}
-          <th>Total<br>(RM)</th></tr>
+          <th>Total<br>Capacity</th><th>Total<br>(RM)</th></tr>
     </thead>`;
 
-  const body = rows.map((r, i) => withMaintScope(r.g, () => `
+  const cf = (v) => (v ? capFmt(v) : '—');
+  /* GROUPED BY LOCATION, each ending in its Sub Total (the office: *"我要一个
+     Sub Total就是By nursery的"*). The Sub Total's Total Capacity is what that
+     gang loaded, off whichever plots -- the same figure as its card. */
+  let n = 0;
+  const body = NS.map(g => {
+    const mine = rows.filter(r => r.g === g);
+    if (!mine.length) return '';
+    const S = D.sub[g];
+    return mine.map(r => withMaintScope(r.g, () => `
     <tr>
-      <td style="color:var(--text-faint);">${i + 1}</td>
+      <td style="color:var(--text-faint);">${++n}</td>
       <td class="l">${esc(CLAIM_PILL_LABEL[r.g] || r.g)}</td>
       <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.w)}${
         calibrationLine(r.capCal, 'cap')}${calibrationLine(r.rmCal)}</td>
       ${NS.map(o => `<td>${r.caps[o] ? capFmt(r.caps[o]) : '—'}</td>`).join('')}
+      <td>${cf(r.cap)}</td>
       ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
-    </tr>`)).join('');
+    </tr>`)).join('') + `
+    <tr class="ls-sub" data-gang="${esc(g)}">
+      <td colspan="3">Sub Total (${esc(CLAIM_PILL_LABEL[g] || g)})</td>
+      ${NS.map(o => `<td>${cf(S.caps[o])}</td>`).join('')}
+      <td>${cf(S.cap)}</td>
+      <td>${money(S.rm)}</td>
+    </tr>`;
+  }).join('');
 
-  const cf = (v) => (v ? capFmt(v) : '—');
+  /* Not claimed only where something WAS loaded with nobody ticked; a month
+     where every DO names its gang needs no line saying nought. */
+  const uncTot = cap2(NS.reduce((x, o) => x + (D.unc[o] || 0), 0));
   const foot = `
     <tfoot><tr>
       <td colspan="3">Grand Total</td>
       ${NS.map(o => `<td>${cf(D.capTot[o])}</td>`).join('')}
+      <td>${cf(D.capGrand)}</td>
       <td>${money(D.rmTotal)}</td>
-    </tr>
+    </tr>${D.anyUnc ? `
     <tr class="ls-recon">
       <td colspan="3">+ Not claimed (no worker ticked)</td>
       ${NS.map(o => `<td>${cf(D.unc[o])}</td>`).join('')}
+      <td>${cf(uncTot)}</td>
       <td>${D.wd == null ? '—' : money(D.gap)}</td>
     </tr>
     <tr class="ls-recon ls-recon-total">
-      <td colspan="3">= Total loaded (the cards above)</td>
+      <td colspan="3">= Total loaded</td>
       ${NS.map(o => `<td>${cf(D.capBy[o])}</td>`).join('')}
+      <td>${cf(D.capAllSum)}</td>
       <td>${D.wd == null ? '—' : money(D.wd)}</td>
-    </tr></tfoot>`;
+    </tr>` : ''}</tfoot>`;
 
   $('loading-table').innerHTML = head + `<tbody>${body}</tbody>` + foot;
-  try { decorateLoadingTable($('loading-table'), code, NS.length); } catch (_) {}
+  try { decorateLoadingTable($('loading-table'), code, NS.length + 1); } catch (_) {}
   $('loading-note').textContent = D.notes.join(' ');
 }
 
@@ -7048,15 +7100,16 @@ function _downloadLoadingPDF() {
 
   const doc = pdfDoc('portrait');
   const PAGE_W = 210, PAGE_H = 297, MARGIN = 15;
-  const W_NO = 10, W_LOC = 16, W_CAP = 22, W_TOT = 28;
-  const W_WORKER = PAGE_W - MARGIN * 2 - W_NO - W_LOC - W_CAP * NS.length - W_TOT;
-  const COL = [W_NO, W_LOC, W_WORKER, ...NS.map(() => W_CAP), W_TOT];
+  const W_NO = 10, W_LOC = 16, W_CAP = 20, W_TOT = 26;
+  const W_WORKER = PAGE_W - MARGIN * 2 - W_NO - W_LOC - W_CAP * (NS.length + 1) - W_TOT;
+  const COL = [W_NO, W_LOC, W_WORKER, ...NS.map(() => W_CAP), W_CAP, W_TOT];
   const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, MARGIN);
   const iTot = COL.length - 1;
   const CONTENT_R = MARGIN + COL.reduce((a, w) => a + w, 0), CENTER_X = PAGE_W / 2;
   const H1 = 7, H2 = 6, H3 = 8, HEAD_HT = H1 + H2 + H3;
   const HF = [232, 236, 252], TF = [222, 228, 250];
-  const capW = W_CAP * NS.length + W_TOT;
+  const capW = W_CAP * (NS.length + 1) + W_TOT;
+  const iCap = COL.length - 2;
 
   const drawHead = () => {
     let y = pdfTitle(doc, ['SALARY CLAIM FORM — LOADING SEEDLINGS', 'All nurseries (BNN, UNN 1, UNN 2)',
@@ -7069,6 +7122,7 @@ function _downloadLoadingPDF() {
     pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 7, nowrap: true, fill: HF });
     NS.forEach((g, i) => pdfCell(doc, X[3 + i], y + H1 + H2, COL[3 + i], H3,
       `${CLAIM_PILL_LABEL[g] || g} Capacity`, { bold: true, size: 7, fill: HF }));
+    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: 7, fill: HF });
     pdfCell(doc, X[iTot], y + H1 + H2, COL[iTot], H3, 'Total (RM)', { bold: true, size: 7, nowrap: true, fill: HF });
     return y + HEAD_HT;
   };
@@ -7076,8 +7130,31 @@ function _downloadLoadingPDF() {
   let y = drawHead();
   const ROW_H = 9, ROW_H_CAL = 11;
   const FOOT_H = ROW_H + 1;
-  const FOOT_RESERVE = FOOT_H + 2 * ROW_H + 6 + 12 + 3;
-  rows.forEach((r, i) => {
+  const FOOT_RESERVE = FOOT_H + (D.anyUnc ? 2 * ROW_H : 0) + 5 * NS.length + 12 + 3;
+  const SF = [237, 244, 240];
+  const capTxt = (v) => (v ? capFmt(v) : '—');
+  // Grouped by Location, each nursery ending in its Sub Total, as on screen.
+  const list = [];
+  NS.forEach(g => {
+    const mine = rows.filter(r => r.g === g);
+    if (!mine.length) return;
+    mine.forEach(r => list.push(r));
+    list.push({ subOf: g });
+  });
+  let i = -1;
+  list.forEach((r) => {
+    if (r.subOf) {
+      const S = D.sub[r.subOf];
+      if (y + ROW_H > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
+      pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], ROW_H,
+        `Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, { bold: true, size: 8.5, fill: SF });
+      NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], ROW_H, capTxt(S.caps[o]), { bold: true, size: 8.5, nowrap: true, fill: SF }));
+      pdfCell(doc, X[iCap], y, COL[iCap], ROW_H, capTxt(S.cap), { bold: true, size: 8.5, nowrap: true, fill: SF });
+      pdfCell(doc, X[iTot], y, COL[iTot], ROW_H, money(S.rm), { bold: true, size: 8.5, nowrap: true, fill: SF });
+      y += ROW_H;
+      return;
+    }
+    i++;
     const cal = calibrationText(r.capCal, r.rmCal);
     const rh = cal ? ROW_H_CAL : ROW_H;
     if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
@@ -7087,6 +7164,7 @@ function _downloadLoadingPDF() {
     pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 9, fill: z });
     NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, r.caps[o] ? capFmt(r.caps[o]) : '—',
       { size: 8.5, nowrap: true, fill: z }));
+    pdfCell(doc, X[iCap], y, COL[iCap], rh, capTxt(r.cap), { size: 8.5, nowrap: true, fill: z });
     pdfCell(doc, X[iTot], y, COL[iTot], rh, r.paid ? money(r.pay) : '—', { size: 8, nowrap: true, fill: z });
     y += rh;
   });
@@ -7094,13 +7172,17 @@ function _downloadLoadingPDF() {
   pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], FOOT_H, 'Grand Total', { bold: true, size: 9, fill: TF });
   NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], FOOT_H, D.capTot[o] ? capFmt(D.capTot[o]) : '—',
     { bold: true, size: 8.5, nowrap: true, fill: TF }));
+  pdfCell(doc, X[iCap], y, COL[iCap], FOOT_H, capTxt(D.capGrand), { bold: true, size: 8.5, nowrap: true, fill: TF });
   pdfCell(doc, X[iTot], y, COL[iTot], FOOT_H, money(D.rmTotal), { bold: true, size: 8.5, nowrap: true, fill: TF });
   y += FOOT_H;
-  // Grand Total + Not claimed = Total loaded, the cards on the screen.
-  [['+ Not claimed (no worker ticked)', D.unc, D.gap], ['= Total loaded', D.capBy, D.wd]].forEach(([lab, caps, rm]) => {
+  // Only where something was loaded with nobody ticked, as on screen.
+  const uncTot = cap2(NS.reduce((x, o) => x + (D.unc[o] || 0), 0));
+  (D.anyUnc ? [['+ Not claimed (no worker ticked)', D.unc, uncTot, D.gap], ['= Total loaded', D.capBy, D.capAllSum, D.wd]] : [])
+  .forEach(([lab, caps, all, rm]) => {
     pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], ROW_H, lab, { bold: true, size: 8.5, fill: HF });
     NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], ROW_H, caps[o] ? capFmt(caps[o]) : '—',
       { size: 8.5, nowrap: true, fill: HF }));
+    pdfCell(doc, X[iCap], y, COL[iCap], ROW_H, capTxt(all), { size: 8.5, nowrap: true, fill: HF });
     pdfCell(doc, X[iTot], y, COL[iTot], ROW_H, rm == null ? '—' : money(rm), { size: 8.5, nowrap: true, fill: HF });
     y += ROW_H;
   });
