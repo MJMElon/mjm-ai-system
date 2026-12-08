@@ -9915,10 +9915,11 @@ that priced. The Total card is still every DO loaded. **Not claimed / Total
 loaded are drawn only where something was loaded with nobody ticked**
 (`D.anyUnc`). Screen and PDF alike.
 
-**The Worker Activity printout colours each nursery** (the office: *"separate
-the title colour of BNN / UNN1 / UNN2"*): `LS_PDF_TONE` in the plot
-maintenance script, BNN blue, UNN1 amber, UNN2 green, the band a stronger tint
-and the names under it a lighter one of the same hue. The screen is unchanged.
+**The Worker Activity printout tells the nursery sections apart by taking
+turns**: the sheet's own green (`HEAD_FILL`), then a lighter green
+(`LS_PDF_LIGHT`), then the green again, band and names alike. Blue / amber /
+green was tried for a day and the office asked for the green back. The screen
+is unchanged.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
