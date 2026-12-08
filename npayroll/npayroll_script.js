@@ -6434,7 +6434,7 @@ const REP_ICONS = {
 function REP_ICON_BTN(how, key) {
   const i = REP_ICONS[how];
   return `<button type="button" class="btn rep-ic${how === 'save' ? ' rep-ic-dl' : ''}" data-how="${how}"
-    title="${i.label}" aria-label="${i.label}" onclick="runReport('${key}', '${how}')"><svg viewBox="0 0 24 24"
+    title="${i.label}" aria-label="${i.label}" onclick="${how === 'save' ? `openReportDownload('${key}')` : `runReport('${key}', '${how}')`}"><svg viewBox="0 0 24 24"
     width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
     stroke-linejoin="round" aria-hidden="true">${i.svg}</svg><span class="sr-only">${i.label}</span></button>`;
 }
@@ -6464,6 +6464,73 @@ function renderReport() {
         </div></td>
       </tr>`; }).join('')
       : `<tr><td colspan="4" class="empty">No report is open to this login.</td></tr>`}</tbody>`;
+}
+
+/* DOWNLOAD ASKS WHICH NURSERIES (the office: *"Download button click, able to
+   select different nursery and download selected"*). A row with a picker
+   opens a window of ticks, the row's own choice ticked; Download saves one
+   file per tick through runReport, the same builder as the single press, so
+   a nursery downloaded here is the file it would be on its own. A row with
+   no picker (Loading Seedlings: one form for all three; Seed Planting: the
+   Pre Nursery) downloads straight away, there being nothing to choose. */
+function openReportDownload(key) {
+  const r = REPORTS.find(x => x.key === key);
+  if (!r) return;
+  if (!r.select) return runReport(key, 'save');
+  const opts = _pickerOptions(r.select, r.keepAll);
+  if (opts.length < 2) return runReport(key, 'save');
+  const pick = $('rep-scope-' + key), cur = pick ? pick.value : (opts[0] || {}).v;
+  let bg = $('rep-dl-modal');
+  if (!bg) {
+    bg = document.createElement('div');
+    bg.className = 'modal-bg'; bg.id = 'rep-dl-modal';
+    bg.addEventListener('click', e => { if (e.target === bg) closeModal('rep-dl-modal'); });
+    document.body.appendChild(bg);
+  }
+  bg.dataset.report = key;
+  bg.innerHTML = `<div class="modal" style="max-width:420px;">
+    <div class="modal-top"><div class="modal-title">Download — ${esc(r.label)}</div>
+      <button class="modal-x" onclick="closeModal('rep-dl-modal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="rep-dl-tools"><button type="button" class="btn" onclick="repDlAll(true)">Tick all</button>
+        <button type="button" class="btn" onclick="repDlAll(false)">Clear</button></div>
+      <div class="rep-dl-list">${opts.map(o => `<label class="rep-dl-opt"><input type="checkbox"
+        class="rep-dl-tick" value="${esc(o.v)}" onchange="repDlCount()"${o.v === cur ? ' checked' : ''}>
+        <span>${esc(o.t)}</span></label>`).join('')}</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('rep-dl-modal')">Cancel</button>
+      <button class="btn btn-primary" id="rep-dl-go" onclick="repDlGo()">Download</button>
+    </div></div>`;
+  bg.classList.add('open');
+  repDlCount();
+}
+function repDlAll(on) {
+  document.querySelectorAll('#rep-dl-modal .rep-dl-tick').forEach(c => { c.checked = on; });
+  repDlCount();
+}
+function repDlCount() {
+  const n = document.querySelectorAll('#rep-dl-modal .rep-dl-tick:checked').length, go = $('rep-dl-go');
+  if (!go) return;
+  go.disabled = !n;
+  go.textContent = n > 1 ? `Download ${n} files` : 'Download';
+}
+async function repDlGo() {
+  const bg = $('rep-dl-modal'), key = bg && bg.dataset.report;
+  const r = REPORTS.find(x => x.key === key);
+  if (!r) return;
+  const picked = [...bg.querySelectorAll('.rep-dl-tick:checked')].map(c => c.value);
+  if (!picked.length) return;
+  closeModal('rep-dl-modal');
+  const pick = $('rep-scope-' + key), was = pick ? pick.value : null;
+  try {
+    for (const v of picked) {
+      if (pick) pick.value = v;
+      await runReport(key, 'save');
+    }
+  } finally {
+    if (pick && was !== null) { pick.value = was; renderReportStatus(key); }
+  }
 }
 
 /* One press: set the sheet's own picker to what the Report row says, hand

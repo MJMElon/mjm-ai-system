@@ -316,6 +316,41 @@ async function boot(browser, db) {
     Array.isArray(sc) && /_UNN2_/.test(sc[2] || ''), true);
   check('…and the sheet is left on the nursery it was on', Array.isArray(sc) && sc[1] === sc[0], true);
 
+  /* DOWNLOAD ASKS WHICH NURSERIES (the office: *"Download button click, able
+     to select different nursery and download selected"*). */
+  const pk = await ev(async () => {
+    document.getElementById('rep-scope-maint').value = 'BNN';
+    document.querySelector('.rep-row[data-report="maint"] button[data-how="save"]').click();
+    const bg = document.getElementById('rep-dl-modal');
+    if (!bg || !bg.classList.contains('open')) return 'no picker opened';
+    const ticks = [...bg.querySelectorAll('.rep-dl-tick')];
+    const opts = ticks.map(t => t.value), on = ticks.filter(t => t.checked).map(t => t.value);
+    ticks.forEach(t => { t.checked = t.value === 'UNN1' || t.value === 'UNN2'; });
+    repDlCount();
+    const label = document.getElementById('rep-dl-go').textContent;
+    window.__PDFS.length = 0;
+    const asked = [], realRun = window.runReport;
+    window.runReport = async (k, h) => { asked.push(k + ':' + h + ':' + document.getElementById('rep-scope-maint').value); return realRun(k, h); };
+    try { await repDlGo(); } finally { window.runReport = realRun; }
+    return { opts, on, label, asked, saved: window.__PDFS.map(d => d.saved),
+             open: bg.classList.contains('open'), scope: document.getElementById('rep-scope-maint').value };
+  });
+  console.log('    download picker:', JSON.stringify(pk));
+  check('Download on a row with nurseries opens a tick list of them, the row choice ticked',
+    pk && Array.isArray(pk.opts) && pk.opts.length > 1 && pk.on.join() === 'BNN', true);
+  check('the button says how many files', pk && pk.label, 'Download 2 files');
+  check('ticking UNN 1 and UNN 2 runs the download for exactly those two', pk && pk.asked,
+    ['maint:save:UNN1', 'maint:save:UNN2']);
+  check('…and the one with workers is saved under its own name',
+    pk && Array.isArray(pk.saved) && pk.saved.some(x => /_UNN2_/.test(x || '')), true);
+  check('the window closes and the row keeps its own choice', pk && [pk.open, pk.scope], [false, 'BNN']);
+  check('a row with no nurseries to choose (Seed Planting) downloads at once', await ev(async () => {
+    window.__PDFS.length = 0;
+    await openReportDownload('seedplant');
+    const bg = document.getElementById('rep-dl-modal');
+    return [window.__PDFS.length, !!(bg && bg.classList.contains('open'))];
+  }), [1, false]);
+
   console.log('\n6. Settings');
   check('re-opening a month no longer says it takes the verifications back', await ev(() =>
     /takes\s+back the verifications/.test(document.querySelector('.lock-why').textContent)), false);

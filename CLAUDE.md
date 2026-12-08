@@ -14796,3 +14796,12 @@ or a popup blocker eats it; `pdfOut` points that tab at the form, closes it if
 no form was made, and downloads instead if the tab was blocked.
 `.rep-actions` does not wrap. Section 5 of
 `tests/nursery_payroll_has_a_side_bar.cjs`.
+
+**Download asks which nurseries** (*"Download button click, able to select
+different nursery and download selected"*): on a Report row with a picker
+(Work Maintenance, Transplanting, Monthly Payroll) the Download icon opens a
+tick list of that sheet's options, the row's own choice ticked, with Tick all
+and Clear; Download saves one file per tick through `runReport`, the same
+builder as a single press, and puts the row's choice back
+(`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
+Seedlings, Seed Planting) downloads at once. View and Print are unchanged.

@@ -1096,3 +1096,10 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
   padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted, #6b7785); cursor: pointer; margin-bottom: -1px; }
 .rate-tab:hover { color: var(--ink, #1b4332); }
 .rate-tab.active { color: var(--ink, #1b4332); border-bottom-color: var(--ink, #1b4332); }
+
+/* Report: Download asks which nurseries. */
+.rep-dl-tools { display:flex; gap:8px; margin-bottom:10px; }
+.rep-dl-list { display:flex; flex-direction:column; gap:6px; }
+.rep-dl-opt { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line, #e2e8f0);
+  border-radius:8px; cursor:pointer; font-size:var(--fs-sm, 13px); }
+.rep-dl-opt input { width:16px; height:16px; }
