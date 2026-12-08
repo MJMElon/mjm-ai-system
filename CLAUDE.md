@@ -9890,7 +9890,11 @@ DO. The PDF still prints only the workers ticked that month.
 **The heading is frozen on screen** (*"Freeze this title"*): `_freezeLoadingHead`
 turns the sheet's wrapper into a scroll box capped at the window
 (`.tbl-wrap.ls-freeze`) and pins every heading cell at the measured height of
-the rows above it. Only this sheet; `_renderPayrollBody` takes the class off.
+the rows above it. Only this sheet; `_renderPayrollBody` takes the class off. The **left columns are frozen too** (*"I cant see the left"*): Date,
+Customer and DO Number on a desk, Date alone under 700px wide. The box is as
+tall as the window under the page header (measured, and again on resize), the
+Total row is pinned to its foot, and the title and each section label stay in
+the visible part of their band rather than scrolling off with it.
 
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed

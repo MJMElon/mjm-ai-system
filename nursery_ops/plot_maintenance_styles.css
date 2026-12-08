@@ -2453,6 +2453,20 @@ th.wk-th.sp-title{text-align:left !important;}
 /* Loading Seedlings: the heading is frozen (_freezeLoadingHead). The wrapper
    scrolls both ways inside the window, and each heading cell is pinned at
    the top the script measured for its row. */
-#tab-payroll .tbl-wrap.ls-freeze{overflow:auto;max-height:calc(100vh - 150px);padding-top:0;}
+#tab-payroll .tbl-wrap.ls-freeze{overflow:auto;max-height:calc(100vh - 90px);padding:0;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table{border-collapse:separate;border-spacing:0;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table thead th{position:sticky;z-index:4;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table .ls-fz{position:sticky;z-index:3;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table thead th.ls-fz{z-index:6;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table tbody td.ls-fz{background:#fff;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table tbody tr:nth-child(even) td.ls-fz{background:var(--bg-row-alt);}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table .ls-fz-last{box-shadow:inset -1px 0 0 var(--border-strong,#c9d8cf), 4px 0 6px -4px rgba(0,0,0,.18);}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table tfoot td{position:sticky;bottom:0;z-index:3;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table tfoot td.ls-fz{z-index:5;}
+/* The section label (BNN 9) rides along the band beside the frozen columns
+   rather than scrolling off with the band's left edge. */
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table th.ls-grp .ls-grp-btn{position:sticky;left:calc(var(--ls-fzw, 0px) + 8px);}
+/* The title stays centred over what is on screen, not over the whole band. */
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table th.wk-th{text-align:left;padding-left:0;padding-right:0;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table .ls-title{position:sticky;left:0;display:inline-block;
+  width:var(--ls-visw, auto);text-align:center;}
