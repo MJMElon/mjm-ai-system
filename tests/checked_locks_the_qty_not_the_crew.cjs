@@ -60,9 +60,16 @@ const ok = (cond, what) => {
   const body = slice('function togglePayrollTick(recId, worker) {',
                      '\n}', 'togglePayrollTick');
   const env = {
+    /* A ROW NEEDS ITS WORK DATE BEFORE IT TAKES A TICK, which the sheet
+       draws and `togglePayrollTick` asks first: no date, no tick. It is
+       nothing to do with Checked — it refuses an open row just the same —
+       and row 3 below is what says so. A fixture with no `tarikh` on it
+       was refused at that line, so every press here wrote nothing and the
+       Checked checks read as a lock that is not there. */
     records: [
-      { id: 1, checked: false, plot: 'B1', jenis: 'Membaja' },
-      { id: 2, checked: true,  plot: 'B1', jenis: 'Membaja' },
+      { id: 1, checked: false, plot: 'B1', jenis: 'Membaja', tarikh: '2026-09-04' },
+      { id: 2, checked: true,  plot: 'B1', jenis: 'Membaja', tarikh: '2026-09-06' },
+      { id: 3, checked: false, plot: 'B1', jenis: 'Membaja', tarikh: '-' },
     ],
     payrollData: {},
     _payrollView: 'manuring',
@@ -127,6 +134,15 @@ const ok = (cond, what) => {
 
   ok(env.renders === 3 && env.persists === 3,
      'every press redraws and saves, the checked row included');
+
+  /* AND THE ONE THING THAT DOES REFUSE A PRESS IS THE MISSING WORK DATE,
+     checked or not: a row with no day is not done, and not done is nought
+     (`recQty` answers 0 for it), so a name on it would be a share of
+     nothing. Driven here so the refusal above cannot be read as Checked. */
+  const before = JSON.stringify(env.payrollData[k] || {});
+  fn(3, 'Haerul');
+  ok(JSON.stringify(env.payrollData[k] || {}) === before && env.alerts === 0,
+     'a row with NO work date takes no tick, and says nothing about it');
 
   /* A cell drawn before the row was checked used to be the trap: the refusal
      had to live in the function and not only in the markup. There is no
@@ -278,15 +294,26 @@ const ok = (cond, what) => {
   /* The maintenance tick cell carries NO lock class and NO conditional
      handler: a greyed cell over a gate that allows the press is the worst
      kind of wrong, because it looks configured. */
+  /* IT IS A TERNARY NOW, the undated row drawing a dead cell of its own,
+     so the slice starts at the map and takes both branches. Pinned to the
+     old single-branch spelling it found nothing and said the handler was
+     missing — a check failing over a change it was never about. */
   let cell = '';
   try {
-    cell = slice("${wk.map(w => `<td class=\"check-td${cells[w] ? ' ticked' : ''}",
-                  '</td>`).join(\'\')}', 'the maintenance tick cell');
+    cell = slice('${wk.map(w => undated', "</td>`).join('')}", 'the maintenance tick cell');
   } catch (e) { cell = '[the cell could not be found: ' + e.message + ']'; }
   ok(!/\blocked\b/.test(cell),
      'the maintenance tick cell is drawn with no lock state');
   ok(cell.includes('onclick="togglePayrollTick(') && !cell.includes('_deny'),
      '...and its handler is the toggle, unconditionally');
+  /* AND THE ONE CELL THAT IS DEAD SAYS WHY. A row with no work date takes
+     no tick (section 1 drives the refusal), so its cell carries no handler
+     at all and a title saying what to do — never a greyed cell that still
+     presses, nor a live one that quietly does nothing. */
+  const undatedCell = cell.slice(0, cell.indexOf('onclick=') < 0 ? cell.length : cell.indexOf('onclick='));
+  ok(/no-date/.test(undatedCell) && /key the date/i.test(undatedCell)
+     && !/onclick/.test(undatedCell),
+     'a row with no work date draws a dead cell that says why');
 
   ok(!SRC.includes('_denyPayrollLocked'),
      'the refusal is gone from the page, not merely unreachable');
