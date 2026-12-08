@@ -329,7 +329,7 @@ if (F.rot && F.grid) {
   // The balance hover is the same share, so it adds to 100 in each month, not to the part.
   ok(Math.abs(a.sum - 100) < 0.05, 'the first month balance is a share of what the round put in: adds up to 100', a);
   ok(Math.abs(b.sum - 100) < 0.05, 'the second month balance is a share of what the round put in: adds up to 100', b);
-  ok(a.pct === 103 && b.pct === 102, 'the cell is sold over this month\'s sales target: 5,500 of 5,310 = 103, 3,800 of 3,690 = 102', [a.pct, b.pct]);
+  ok(a.pct === 93 && b.pct === 92, 'the cell is sold over the transplant qty (the same as its hover): 93, 92', [a.pct, b.pct]);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

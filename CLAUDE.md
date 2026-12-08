@@ -14811,6 +14811,15 @@ and the Loading Seedlings Incentive).
   DATED: a save is filed from the month on screen and an earlier month keeps
   its rule. Tenure is keyed because `joined_on` is empty on the register.
 - **It is NOT in the Grand Total, the Monthly Payroll or the PDF yet.**
+- **The DO table carries a Location before Qty (Palms)**: the nurseries the
+  DO's plots are in. **The unit price is the AL `price_per_unit` read
+  straight off the order**, never worked back out of a value; value is qty
+  × that price.
+- **A small remark under it says this is NOT the total sales** (only what
+  the BNN, UNN 1 and UNN 2 gangs loaded) and gives the month's total sales:
+  every DO delivered that month that is not cancelled and not a CAL- DO,
+  Pre Nursery included, at its `total_qty`, and its RM at AL prices (a DO
+  with no AL price is counted in palms and named, not in the RM).
 
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
@@ -14843,3 +14852,12 @@ or a popup blocker eats it; `pdfOut` points that tab at the form, closes it if
 no form was made, and downloads instead if the tab was blocked.
 `.rep-actions` does not wrap. Section 5 of
 `tests/nursery_payroll_has_a_side_bar.cjs`.
+
+**Download asks which nurseries** (*"Download button click, able to select
+different nursery and download selected"*): on a Report row with a picker
+(Work Maintenance, Transplanting, Monthly Payroll) the Download icon opens a
+tick list of that sheet's options, the row's own choice ticked, with Tick all
+and Clear; Download saves one file per tick through `runReport`, the same
+builder as a single press, and puts the row's choice back
+(`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
+Seedlings, Seed Planting) downloads at once. View and Print are unchanged.
