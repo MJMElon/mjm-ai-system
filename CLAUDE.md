@@ -14704,3 +14704,35 @@ nobody accounted for shows (4,647 of 4,648 reads 99.98%).
 **The grace period is called ACCEPTED WINDOW on screen** (on its hover, and it is NOT in the legend: the office took it off;
 the code still says grace). Hovering the box lifts it but keeps it at
 z-index 1, under the month cells, or it covered the sales % drawn in them.
+
+## Rates is three tabs, and the Loading Seedlings incentive is a % of the DO value
+
+Nursery Payroll → Settings → **Rates** (it read Piece Rate) is three tabs
+(`switchRateTab`): **Piece Rate** (Main Nursery and Pre Nursery; the
+Machinery group is gone, and a row saved under a code no tab knows is shown
+as *Not grouped yet* rather than hidden), **Daily & Monthly Rate** (group
+codes `Daily` / `Monthly`, a fixed RM per day or per month per job, typed),
+and **Incentive** (the Culling Monitoring prices, moved off Main Nursery,
+and the Loading Seedlings Incentive).
+
+- **A piece rate's job is PICKED off the Operation job list, never typed**
+  (`operationJobs()`: the Work Maintenance jobs, the four transplanting jobs,
+  the Pre Nursery jobs, the jobs added on Work Maintenance), and its Used For
+  follows the pick, so both sides stay linked. A saved row matching nothing
+  keeps its own wording (`__keep`).
+- **Loading Seedlings — Incentive is under the Loading Seedlings claim**
+  (`renderLoadingIncentivePay`): every DO of the month BNN, UNN 1 and UNN 2
+  loaded (`doLoaderQty`, the claim's own figure), its AL's
+  `price_per_unit`, the value, then each person in charge (the groups
+  dragged onto Loading Seedlings Incentive on Work Maintenance) paid value ×
+  their %. A DO whose AL has no price is out of the value and counted.
+- **The % is per person**: keyed, else the tenure table's off the years
+  keyed beside the name and the role (0-2 FC 0.15 / AFC 0.08, 3-5 0.25 /
+  0.13, >5 0.35 / 0.18, editable). One `nops_maint_config` row,
+  `loading_incentive_rule`, `{versions:[{from:'YYYY-MM', tiers, people}]}`,
+  DATED: a save is filed from the month on screen and an earlier month keeps
+  its rule. Tenure is keyed because `joined_on` is empty on the register.
+- **It is NOT in the Grand Total, the Monthly Payroll or the PDF yet.**
+
+`tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
+database.
