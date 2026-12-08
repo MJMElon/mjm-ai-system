@@ -718,7 +718,14 @@
             // transplant, and lpRotLegendHtml says which colour is which.
             const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
-            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target${opt.editable ? ` <button type="button" class="lp-tgt-edit" data-tgt-plot="${String(r.plot).replace(/"/g, '&quot;')}">Edit</button>` : ''}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
+            /* Target editing (the office: 一按铅笔 整排target都unlock 可以随意drag). The pencil
+               is left of the label; while this plot is in edit mode its target cells can be
+               dragged onto another month, and a click opens the percentages for it. */
+            const esc = v => String(v).replace(/"/g, '&quot;');
+            const editOn = !!opt.editable && opt.editPlot === r.plot;
+            const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
+            const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
                 /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
@@ -740,7 +747,9 @@
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
+                const movable = editOn && tgtHere.has(x.ym);
+                const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
