@@ -220,16 +220,33 @@ async function boot(browser) {
   };
 
   try {
-  console.log('\n1. Three tabs, in the office own order');
+  /* THE OFFICE'S THREE, AND AN **All** IN FRONT OF THEM. The three parts
+     this file is named for are still the three parts; a fourth tab showing
+     Pending and Approved together was added later, first in the bar.
+
+     So nothing here is asked BY POSITION any more. It was — `tb[0].on` for
+     "opens on Pending" and `tb[2].text` for Rejected — and the day All went
+     in, both read the tab next door: the first check reported a real fault
+     (nothing lit at all) and the second reported Approved as a missing
+     Rejected tab, which is a check failing over a change it was never
+     about. Each tab is now found by its own id. */
+  console.log('\n1. The office three tabs, All in front of them, one lit');
   const tb = await tabs();
-  check('there are three', Array.isArray(tb) ? tb.map((x) => x.id) : String(tb),
-        ['recsec-btn-pending', 'recsec-btn-approved', 'recsec-btn-rejected']);
-  check('and the page opens on Pending', (tb[0] || {}).on, true);
-  /* Guarded: on the previous page there IS no third tab, and a section
-     that dies here leaves the twenty under it unasked. */
+  const ids = Array.isArray(tb) ? tb.map((x) => x.id) : String(tb);
+  const one = (id) => (Array.isArray(tb) ? tb.find((x) => x.id === id) : null) || {};
+  check('the office three are there, in their order', ids,
+        ['recsec-btn-all', 'recsec-btn-pending', 'recsec-btn-approved', 'recsec-btn-rejected']);
+  /* WHICH TAB IS LIT, asked of the tab rather than of a position. The page
+     opens on Pending — `_recSection` says so and its comment says why — and
+     for a week it opened with NO tab lit, because the markup carried the
+     `active` class and the All button was put in front of it without being
+     given one. `_recTabCounts` reads it off `_recSection` now. */
+  check('exactly one tab is lit', (Array.isArray(tb) ? tb.filter((x) => x.on) : []).map((x) => x.id),
+        ['recsec-btn-pending']);
+  check('…and the page opens on Pending', one('recsec-btn-pending').on, true);
   check('Rejected kept its own tab and its own badge',
-        /^Rejected/.test(((tb[2] || {}).text) || ''), true);
-  } catch (e) { fail++; console.log('  FAIL 1. three tabs -- ' + String(e.message).split('\n')[0]); }
+        /^Rejected/.test(one('recsec-btn-rejected').text || ''), true);
+  } catch (e) { fail++; console.log('  FAIL 1. the tabs -- ' + String(e.message).split('\n')[0]); }
 
   try {
   console.log('\n2. Pending: every ticked row nobody has approved');
@@ -681,7 +698,18 @@ async function boot(browser) {
   /* ── 9. WHICH COLUMNS EACH TAB DRAWS ─────────────────────────────────
      "pending部分 图二都不需要": Pending shows no Track Record, Remark, Audit
      or Nelos Case. "done repair in approved也是removed": Done Repair is on
-     neither. And Track Record must hold its picture and distance in full. */
+     neither. And Track Record must hold its picture and distance in full.
+
+     IT SEEDS AGAIN FIRST, and that is the whole of what was wrong with it.
+     The section above empties the month to read the two empty sentences, so
+     this one ran over a table with no DATA row in it — and the span counts
+     passed anyway, because the empty-state row is one cell with a colspan of
+     exactly 7 on Pending and 11 on Approved. Three checks about which
+     columns are drawn, all green over a table that draws none of them, and
+     the only honest one was the Track cell saying it could not find one.
+     `rows` is asserted non-empty for the same reason. */
+  await seed();
+  await page.waitForTimeout(250);
   const heads = () => page.evaluate(() => [...document.querySelectorAll('#recview-list .rec-table:not(.rej-table) thead th')]
     .filter((th) => th.offsetWidth > 0).map((th) => th.textContent.trim()));
   const overflow = () => page.evaluate(() => {
@@ -690,15 +718,23 @@ async function boot(browser) {
       .map((td) => td.className + ':' + td.textContent.trim().slice(0, 20));
     const rows = [...t.querySelectorAll('tbody tr')].filter((tr) => tr.offsetWidth > 0)
       .map((tr) => [...tr.cells].filter((c) => c.offsetWidth > 0).reduce((n, c) => n + c.colSpan, 0));
-    return { bad, spans: [...new Set(rows)] };
+    /* The DATA rows, which is what a column check is about: a plot group
+       head and the empty-state sentence are both one wide cell. */
+    const data = [...t.querySelectorAll('tbody tr')].filter((tr) => tr.offsetWidth > 0
+      && !tr.classList.contains('plot-group-row') && tr.cells.length > 1).length;
+    return { bad, data, spans: [...new Set(rows)] };
   });
   await open('pending');
   check('Pending draws seven columns, none of the five', (await heads()).length + ' ' + (await heads()).some((h) => /Track|Remark|Audit|Nelos|Repair/i.test(h)), '7 false');
-  check('every Pending row spans exactly those seven', JSON.stringify((await overflow()).spans), '[7]');
+  const po = await overflow();
+  check('Pending has rows to ask about', po.data > 0, true);
+  check('every Pending row spans exactly those seven', JSON.stringify(po.spans), '[7]');
   await open('approved');
   const ah = await heads();
   check('Approved draws eleven columns and no Done Repair', ah.length + ' ' + ah.some((h) => /Repair/i.test(h)), '11 false');
-  check('every Approved row spans those eleven', JSON.stringify((await overflow()).spans), '[11]');
+  const ao = await overflow();
+  check('Approved has rows to ask about', ao.data > 0, true);
+  check('every Approved row spans those eleven', JSON.stringify(ao.spans), '[11]');
   /* THE TRACK CELL. It answers with the ABSENCE rather than passing over
      it: this read used to filter an overflow list for `rc-track` and take an
      empty list as a pass, which is also what a page drawing NO Track cell

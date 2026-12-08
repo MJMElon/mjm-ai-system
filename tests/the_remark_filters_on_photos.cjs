@@ -128,9 +128,19 @@ async function boot(browser) {
   });
   await ev(() => document.getElementById('recsec-btn-approved').click());
   await page.waitForTimeout(150);
+  /* WHAT THE CELL SAYS, not the text in it. A row WITH photos draws the
+     first picture itself — the office asked for that — so its cell carries
+     no text at all, and this read used to take the words off it and compare
+     them with "Photo provided". The picture IS that answer, so the thumb is
+     read as those words; the two red answers are words and are read as
+     they are. */
   const plots = () => ev(() => [...document.querySelectorAll('#rec-body tr')]
     .filter((tr) => tr.querySelector('.rc-remark'))
-    .map((tr) => (tr.querySelector('.rc-remark').textContent || '').trim()));
+    .map((tr) => {
+      const td = tr.querySelector('.rc-remark');
+      if (td.querySelector('.proof-thumb img')) return 'Photo provided';
+      return (td.textContent || '').trim();
+    }));
 
   console.log('\nThe funnel is on the Remark heading');
   check('there is a filter button on Remark', await ev(() => !!document.querySelector('th #rec-proof-btn')), true);
@@ -152,8 +162,10 @@ async function boot(browser) {
   check('All brings them all back', (await plots()).length, 3);
   check('…and the funnel is off', await ev(() => document.getElementById('rec-proof-btn').classList.contains('on')), false);
 
-  console.log('\nThe menu offers exactly the office four');
-  check('All, Photo provided, No photo, -', await ev(() =>
+  /* FIVE, since Photo removed joined them. The heading said four and the
+     list said five for as long as that answer has existed. */
+  console.log('\nThe menu offers exactly the five answers');
+  check('All, Photo provided, No photo, Photo removed, -', await ev(() =>
     [...document.querySelectorAll('#rec-proof-menu button')].map((b) => b.textContent.trim())),
     ['All', 'Photo provided', 'No photo', 'Photo removed', '-']);
 
