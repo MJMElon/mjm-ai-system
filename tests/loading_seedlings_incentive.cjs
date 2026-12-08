@@ -216,7 +216,13 @@ async function bootPage(browser, perms, admin) {
     const box = () => document.getElementById('li-section');
     for (let i = 0; i < 60 && !(box() && /1,000/.test(box().textContent)); i++) await new Promise(r => setTimeout(r, 100));
     const out = { text: box() ? box().textContent.replace(/\s+/g, ' ') : null };
-    out.people = box() ? [...box().querySelectorAll('.li-ptbl td.li-name')].map(td => td.textContent) : [];
+    out.people = box() ? [...box().querySelectorAll('.li-ptbl tbody td.li-name')].map(td => td.textContent) : [];
+    /* The office: name on the left, Qty over its figures, no Group, and a total. */
+    const pt = box() && box().querySelector('.li-ptbl');
+    out.heads = pt ? [...pt.querySelectorAll('thead th')].map(th => th.textContent.trim()) : [];
+    out.align = pt ? [...pt.querySelectorAll('thead th')].map(th => getComputedStyle(th).textAlign) : [];
+    out.nameAlign = pt && pt.querySelector('tbody td.li-name') ? getComputedStyle(pt.querySelector('tbody td.li-name')).textAlign : null;
+    out.foot = pt && pt.tFoot ? pt.tFoot.textContent.replace(/\s+/g, ' ').trim() : null;
     switchPayrollView('pd');
     await new Promise(r => setTimeout(r, 100));
     out.offPd = box() ? box().innerHTML : null;
@@ -237,6 +243,10 @@ async function bootPage(browser, perms, admin) {
   check('the section is drawn under Loading Seedlings', !!(r.text && /Loading Seedlings Incentive/.test(r.text)), true);
   check('its qty is BNN + UNN 1 + UNN 2 for the month (500 + 300 + 200)', /1,000/.test(r.text || ''), true);
   check('the people are the dragged group, read off the register', r.people, ['Esther']);
+  check('the person table has no Group column', r.heads, ['Person in charge', 'Qty']);
+  check('...the name heading is on the left and Qty on the right', r.align, ['left', 'right']);
+  check('...and so are the names', r.nameAlign, 'left');
+  check('...with a total under them', r.foot, 'Total 1,000');
   check('it is not under another sheet', r.offPd, '');
   check('Settings has a Loading Seedlings Incentive row', !!(r.row && /Loading Seedlings Incentive/.test(r.row)), true);
   check('a drop adds the group to the draft', r.draft, ['OTHERS|Admin', 'BNN|Field Conductor']);
