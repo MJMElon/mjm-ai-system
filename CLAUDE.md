@@ -9895,6 +9895,15 @@ Customer and DO Number on a desk, Date alone under 700px wide. The box is as
 tall as the window under the page header (measured, and again on resize), the
 Total row is pinned to its foot, and the title and each section label stay in
 the visible part of their band rather than scrolling off with it.
+**The box ends at the window foot** (`_lsSizeBox`, again on every page
+scroll): from its top on screen, or from under the ribbon once it has
+reached it, to the bottom of the window, never under 300px, so the headings,
+the total and the sideways scrollbar are on screen together. It was the
+window less the ribbon wherever it started, so its foot sat below the
+window. **A scroll down over it moves the PAGE first** (`_lsPageFirst`,
+wheel and touch, a sideways swipe left to the table) until the table
+reaches the ribbon, then the rows. The scrollbar is drawn as a real 12px
+bar. `tests/loading_seedlings_keeps_its_foot_on_screen.cjs`.
 
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
