@@ -188,7 +188,7 @@ const SNAP = {
   check('and its Grand Total is the loading money (a capacity per nursery, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '50.00']);
   const loadGlance = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-glance .pt-label')].map(e => e.textContent));
-  check('its own glance card stands', loadGlance, ['Loading Seedlings']);
+  check('its glance is a card per nursery and a Total', loadGlance, ['BNN', 'UNN 1', 'UNN 2', 'Total']);
 
   console.log('\nBoth claim forms print the same split');
   const run = (fn) => page.evaluate(async (name) => {

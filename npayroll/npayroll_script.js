@@ -645,7 +645,7 @@ function refreshPayrollTab() {
      here too rather than waiting for renderLoading(). */
   try {
     Object.keys(LOCK_SHEETS).forEach(s => renderVerifyBar(s));
-    renderVerifyBar('maint', 'vb-loading');
+    renderLoadingVerifyLine(monthValue());
   } catch (_) {}
   if (s === 'maint')    renderMaint();
   if (s === 'transpl')  renderEntries('transplanting');
@@ -4666,17 +4666,20 @@ function decorateLoadingTable(tbl, code, nCap) {
     tag(c[3], ['job-title', 'jg-start']);
   }
   if (hr[1]) tag(hr[1].cells[0], ['job-rate', 'jg-start']);
-  if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]));
+  /* Every nursery column and the Total open with a line (the office: *"create a
+     line to differentiate them, refer work maintenance table"*). */
+  const grp = (k) => (k === nCap ? ['jg-start', 'jg-tot'] : ['jg-start']);
+  if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', ...grp(k)]));
   Array.from(tbl.tBodies[0] ? tbl.tBodies[0].rows : []).forEach(tr => {
     const c = tr.cells;
     if (c.length < 4 + nCap) return;
     c[0].classList.add('stk-no');
-    for (let k = 0; k <= nCap; k++) tag(c[3 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+    for (let k = 0; k <= nCap; k++) tag(c[3 + k], grp(k));
   });
   if (tbl.tFoot && tbl.tFoot.rows[0]) {
     const c = tbl.tFoot.rows[0].cells;
     if (c[0]) c[0].classList.add('stk-foot');
-    for (let k = 0; k <= nCap; k++) tag(c[1 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+    for (let k = 0; k <= nCap; k++) tag(c[1 + k], grp(k));
   }
   tidyTable(tbl);
 }
@@ -4989,33 +4992,102 @@ function loadingCapSplit(g, ym) {
   return out;
 }
 
-function renderLoadingGlance(cap, wd) {
+/* The upper cards: one per nursery and a Total (the office: *"show the BNN,
+   UNN1 and UNN2 and also Total"*). A nursery card is what that nursery's
+   gang loaded -- the same figure the Work Maintenance sheet of that nursery
+   carries -- so the three add up to the Total. */
+function renderLoadingGlance(D) {
   const box = document.getElementById('loading-glance');
   if (!box) return;
-  const t = loadingJob();
-  box.innerHTML = `<div class="pt-card cat-card cat-4">
-      <div class="pt-label">${esc(t.label)}</div>
+  const card = (label, cap, wd, cls) => `<div class="pt-card cat-card ${cls}">
+      <div class="pt-label">${esc(label)}</div>
       <div class="pt-val">${capFmt(cap)}</div>
       <div class="pt-wd">Total Workdone (RM) : ${wd == null ? '&mdash;' : money(wd)}</div>
     </div>`;
+  box.innerHTML = D.NS.map(g => card(CLAIM_PILL_LABEL[g] || g, D.capBy[g] || 0, D.wdBy[g], 'cat-4')).join('')
+    + card('Total', D.capAllSum, D.wd, 'cat-4 pt-total');
 }
 
-/* Each nursery's verification, read off Work Maintenance (Loading Seedlings
-   is one of its jobs, so it is verified with it). */
+/* ONE Verify & lock and ONE Unlock for the whole sheet (the office: *"the
+   button should only 1 will do"*). Loading Seedlings is one of the Work
+   Maintenance jobs, so it is verified under each nursery's 'maint' scope;
+   the one button verifies every nursery still open, and Unlock takes back
+   every one that is verified. The confirm says it closes Work Maintenance
+   for those nurseries too, because it does. */
+function loadingVerifyState(ym) {
+  const NS = CLAIM_NURSERIES;
+  const vs = NS.map(g => ({ g, why: MJMPayrollLock.lockReason(ym, 'maint', g) }));
+  return { vs, open: vs.filter(v => !v.why), done: vs.filter(v => v.why && v.why.kind !== 'month'),
+           month: vs.some(v => v.why && v.why.kind === 'month') };
+}
 function renderLoadingVerifyLine(ym) {
   const el = $('vb-loading');
   if (!el) return;
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
-  const parts = CLAIM_NURSERIES.map(g => {
-    const why = MJMPayrollLock.lockReason(ym, 'maint', g);
-    const lab = esc(CLAIM_PILL_LABEL[g] || g);
-    if (!why) return `<span>${lab}: open</span>`;
-    if (why.kind === 'month') return `<span>${lab}: 🔒 month locked</span>`;
-    return `<span>${lab}: ✔ verified${why.by ? ' by ' + esc(whoName(why.by)) : ''}</span>`;
+  const st = loadingVerifyState(ym);
+  const what = `Loading Seedlings · all nurseries · ${monthLabel(ym)}`;
+  if (st.month) {
+    el.className = 'verify-bar verify-locked';
+    el.innerHTML = `<span>🔒 ${esc(monthLabel(ym))} is locked — every payroll sheet for this month is closed.</span>`
+                 + `<span class="vb-spacer"></span><span>Re-open it under System Setting.</span>`;
+    return;
+  }
+  if (!st.open.length) {
+    const last = st.done.map(v => v.why).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0] || {};
+    el.className = 'verify-bar verify-done';
+    el.innerHTML = `<span>✔ Verified — ${esc(what)}</span><span class="vb-spacer"></span>`
+                 + `<span class="vb-who">${esc(whoName(last.by))}</span><span>${esc(fmtStamp(last.at))}</span>`
+                 + (may('maint', 'unverify')
+                     ? `<button class="btn btn-sm" style="margin-left:10px;" onclick="unverifyLoadingAll()">\u21ba Unlock</button>` : '');
+    return;
+  }
+  const part = st.done.length
+    ? ` · verified: ${st.done.map(v => esc(CLAIM_PILL_LABEL[v.g] || v.g)).join(', ')}` : '';
+  el.className = 'verify-bar verify-open';
+  el.innerHTML = `<span>Open — ${esc(what)}${part}</span><span class="vb-spacer"></span>`
+               + (may('maint', 'verify')
+                   ? `<button class="btn btn-primary btn-sm" onclick="verifyLoadingAll()">✔ Verify &amp; lock</button>`
+                   : `<span>Verifying needs the Verify tick on this sheet in Module Assess Control.</span>`);
+}
+async function verifyLoadingAll() {
+  if (!mayDo('maint', 'verify',
+      'You do not have permission to verify this sheet. Ask an admin to grant it in Module Assess Control.')) return;
+  if (!MJMPayrollLock.ready()) { alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.'); return; }
+  const ym = monthValue();
+  const open = loadingVerifyState(ym).open.map(v => v.g);
+  if (!open.length) { refreshPayrollTab(); return; }
+  const names = open.map(g => CLAIM_PILL_LABEL[g] || g).join(', ');
+  if (!confirm(`Verify Loading Seedlings for ${names}, ${monthLabel(ym)}?\n\n`
+             + 'Loading Seedlings is one of the Work Maintenance jobs, so this verifies Work Maintenance '
+             + `for ${names} as well. It locks straight away; somebody with the Unlock tick can take it back.`)) return;
+  for (const g of open) {
+    const snapshot = buildMaintSnapshot(maintLiveView(g, ym, maintMonthLabel(ym)));
+    const error = await MJMPayrollLock.verify(_supabase, ym, 'maint', g, userEmail || null, snapshot);
+    if (error) { alert(`Could not verify ${CLAIM_PILL_LABEL[g] || g}: ` + error.message); break; }
+  }
+  refreshPayrollTab();
+  if (typeof renderLockCalendar === 'function' && $('tab-locks')) renderLockCalendar();
+}
+async function unverifyLoadingAll() {
+  if (!mayDo('maint', 'unverify',
+      'You do not have permission to unlock this sheet. Ask an admin to grant it in Module Assess Control.')) return;
+  if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.'); return; }
+  const ym = monthValue();
+  const seen = new Set(), vs = [];
+  CLAIM_NURSERIES.forEach(g => {
+    const v = MJMPayrollLock.verificationOf(ym, 'maint', g);
+    const k = v ? String(v.scope || '') : null;
+    if (v && !seen.has(k)) { seen.add(k); vs.push(v); }
   });
-  el.className = 'verify-bar';
-  el.innerHTML = parts.join('<span class="vb-spacer" style="flex:0 0 18px;"></span>')
-    + '<span class="vb-spacer"></span><span style="opacity:.75;">Verified per nursery on Work Maintenance</span>';
+  if (!vs.length) { refreshPayrollTab(); return; }
+  if (!confirm(`Unlock Loading Seedlings for every nursery, ${monthLabel(ym)}?\n\n`
+             + 'This also re-opens Work Maintenance for those nurseries, and they will have to be verified again.')) return;
+  for (const v of vs) {
+    const error = await MJMPayrollLock.unverify(_supabase, ym, 'maint', v.scope || '');
+    if (error) { alert('Could not unlock: ' + error.message); break; }
+  }
+  refreshPayrollTab();
+  if (typeof renderLockCalendar === 'function' && $('tab-locks')) renderLockCalendar();
 }
 
 /* Everything the claim shows, worked out once for the screen AND the
@@ -5035,6 +5107,7 @@ function _loadingClaimData(ym, monthTxt) {
   const rows = [], notes = [], rates = {};
   let capAllSum = 0, wdSum = 0, wdKnown = true, rmTotal = 0, noMonth = 0;
   const capTot = {}; NS.forEach(g => { capTot[g] = 0; });
+  const capBy = {}, wdBy = {};
   NS.forEach(g => {
     const frozen = maintSnapshotFor(g, ym);
     const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
@@ -5044,8 +5117,9 @@ function _loadingClaimData(ym, monthTxt) {
     rates[g] = rate;
     const capAll = view.capAll(code);
     capAllSum += capAll;
-    if (rate == null) wdKnown = false;
-    else wdSum += Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100;
+    capBy[g] = capAll;
+    if (rate == null) { wdKnown = false; wdBy[g] = null; }
+    else { wdBy[g] = Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100; wdSum += wdBy[g]; }
     view.wk.forEach(w => {
       const paidCap = view.capOf(w, code);
       const sp = split[w] || {};
@@ -5083,7 +5157,7 @@ function _loadingClaimData(ym, monthTxt) {
     ? maintRateTxt(t, rates[NS[0]])
     : NS.map(g => `${CLAIM_PILL_LABEL[g] || g} ${maintRateTxt(t, rates[g])}`).join(' · ');
   const gap = wdKnown ? Math.round((wdSum - rmTotal) * 100) / 100 : 0;
-  return { t, code, NS, rows, notes, capTot, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
+  return { t, code, NS, rows, notes, capTot, capBy, wdBy, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
 }
 
 function renderLoading() {
@@ -5102,7 +5176,7 @@ function renderLoading() {
 
   const D = loadingClaimData(ym);
   const { t, code, NS, rows } = D;
-  renderLoadingGlance(D.capAllSum, D.wd);
+  renderLoadingGlance(D);
 
   if (!rows.length) {
     $('loading-table').innerHTML = `<tbody><tr><td class="empty">
@@ -5124,8 +5198,8 @@ function renderLoading() {
         <th colspan="${NS.length + 1}">${esc(t.label)}</th>
       </tr>
       <tr><th colspan="${NS.length + 1}">${esc(D.rateText)}${gapTxt}</th></tr>
-      <tr>${NS.map(g => `<th style="width:120px;">${esc(CLAIM_PILL_LABEL[g] || g)} Capacity</th>`).join('')}
-          <th style="width:140px;">Total (RM)</th></tr>
+      <tr>${NS.map(g => `<th>Capacity<br>(${esc(CLAIM_PILL_LABEL[g] || g)})</th>`).join('')}
+          <th>Total<br>(RM)</th></tr>
     </thead>`;
 
   const body = rows.map((r, i) => withMaintScope(r.g, () => `
