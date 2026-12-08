@@ -446,7 +446,13 @@
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
-                if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
+                // A cycle with a progression window: its sales are the batches in the window, so they are
+                // early or late against the window's head (the office: 卖出去的batch和progression window里的batch一样，所以早一个月).
+                const lateJ = i > 0 ? parts[i].findIndex((A, j) => parts[i - 1][j] !== undefined && tDisp[parts[i - 1][j]] !== undefined && A > tDisp[parts[i - 1][j]]) : -1;
+                const winS = lateJ >= 0 ? lpShiftYM(parts[i - 1][lateJ], P.colMonths + 10) : null;
+                if (cy.first) salesLag[cy.first] = winS
+                    ? { lag: mDiff(winS, cy.first), from: winS, dueS: winS, dueE: winS }
+                    : { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
                 due[i] = parts[i].map((A, j) => {
                     const prevA = i > 0 ? parts[i - 1][j] : null;
                     if (!prevA) return null;
@@ -798,7 +804,7 @@
             pRuns.forEach(q => {
                 const ttl = `progression window - ${ymP(q.s)} - ${ymP(q.e)}`;
                 const sBatches = (q.estSB || []).map(x => `<li>Batch ${x.batch}: ${fmt(x.qty)}</li>`).join('') || '<li>no batch sells in this window yet</li>';
-                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary>Estimated sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary>Estimated sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
             });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):

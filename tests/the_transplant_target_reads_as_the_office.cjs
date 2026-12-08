@@ -187,7 +187,7 @@ if (F.rot) {
     ok(pmo(p26, '2026-11').colPlan === 1653 && pmo(p26, '2026-12').trPlan === 1837, 'B2 fixed targets: sales 90% in Nov 2026 (Jan + 10), transplant 100% in Dec 2026 (Feb + 10)', [pmo(p26, '2026-11').colPlan, pmo(p26, '2026-12').trPlan]);
     if (F.grid) {
       const pg = F.grid(p26, { year: '2026', todayYM: '2026-12' });
-      ok(/lp-rot-pbox/.test(pg) && /progression window - Nov 2026 - Jan 2027/.test(pg), 'the grid draws one progression window box on the target row, titled with its months', (pg.match(/progression window - [^"&<]*/) || [''])[0]);
+      ok(/lp-rot-pbox/.test(pg) && /progression window - Nov 2026 - Jan 2027/.test(pg) && !/lp-rot-pbox[^>]*title=/.test(pg), 'the grid draws one progression window box on the target row, titled with its months, with no hover', (pg.match(/progression window - [^"&<]*/) || [''])[0]);
     }
   }
 } else ok(false, 'lpRotation is shipped');
