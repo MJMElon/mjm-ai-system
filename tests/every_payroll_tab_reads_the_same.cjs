@@ -272,7 +272,8 @@ const SNAP = {
   check('its heading is the neutral one, its cells white, and the teal is the dot on heading and card',
         [load.head, load.cell, load.dot, load.card],
         ['rgb(248, 250, 251)', 'rgb(255, 255, 255)', 'rgb(13, 148, 136)', 'rgb(13, 148, 136)']);
-  check('its Grand Total carries the figures alone, a capacity per nursery and the money', load.foot, ['Grand Total', '—', '—', '—', '0.00']);
+  check('its Grand Total carries the figures alone, a capacity per nursery and the money', load.foot, ['Grand Total', '—', '—', '—', '0.00',
+    '+ Not claimed (no worker ticked)', '—', '—', '—', '0.00', '= Total loaded (the cards above)', '—', '—', '—', '0.00']);
 
   console.log('\nA table nobody has written yet is tidied the moment it is drawn');
   const fresh = await page.evaluate(async () => {

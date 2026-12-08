@@ -9888,6 +9888,15 @@ No nursery code sits under a name any more.
 whatever is folded on screen, and a worker column wide enough that the band
 fits.
 
+**The claim's foot reconciles with the cards** (the office: *"grand total和上
+面的total是不一样的"*): `Grand Total` (what the workers are paid) `+ Not
+claimed (no worker ticked)` `= Total loaded`, and Total loaded is the four
+cards figure for figure. A nursery card is everything loaded off that
+nursery's PLOTS (`capBy`: the column's Grand Total plus `unc`, the loading
+`loadingCapSplit` found nobody on a list ticked for), priced at that
+nursery's rate. The Not claimed RM is the card total less the Grand Total, so
+an adjustment lands there too. On the PDF as well.
+
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
 whose plots are in that nursery (`loadingSeedlingsRows`); a DO another gang

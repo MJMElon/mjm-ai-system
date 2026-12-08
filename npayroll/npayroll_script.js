@@ -4676,11 +4676,11 @@ function decorateLoadingTable(tbl, code, nCap) {
     c[0].classList.add('stk-no');
     for (let k = 0; k <= nCap; k++) tag(c[3 + k], grp(k));
   });
-  if (tbl.tFoot && tbl.tFoot.rows[0]) {
-    const c = tbl.tFoot.rows[0].cells;
+  Array.from(tbl.tFoot ? tbl.tFoot.rows : []).forEach(tr => {
+    const c = tr.cells;
     if (c[0]) c[0].classList.add('stk-foot');
     for (let k = 0; k <= nCap; k++) tag(c[1 + k], grp(k));
-  }
+  });
   tidyTable(tbl);
 }
 
@@ -4973,16 +4973,22 @@ function loadingCapSplit(g, ym) {
   const code = 'loading_seedlings';
   const wkLoad = maintJobNames(g, ym, code);
   const out = {};
+  /* What this gang loaded and NOBODY on its list is ticked for, under the
+     nursery of the plot: it is in the capacity loaded and on no worker's
+     line, which is the whole difference between the cards and the Grand
+     Total. Kept apart from the workers under a key no name can be. */
+  const unc = {};
+  Object.defineProperty(out, '__unc', { value: unc, enumerable: false });
   (maint.doRecords || []).forEach(do_ => {
     if (!_doIsLoadingWork(do_)) return;
     if (String(do_.delivery_date || '').slice(0, 7) !== ym) return;
     const cells = (do_.worked_by_by_nursery || {})[g] || [];
     const ticked = wkLoad.filter(w => cells.includes(w));
-    if (!ticked.length) return;
     maintDoLines(do_).forEach(line => {
       const q = MJMMaintPlots.doLoaderQty(do_, g, [line]);
       if (!q) return;
       const at = CLAIM_NURSERIES.includes(line.nursery) ? line.nursery : g;
+      if (!ticked.length) { unc[at] = (unc[at] || 0) + q; return; }
       ticked.forEach(w => {
         const r = out[w] || (out[w] = {});
         r[at] = (r[at] || 0) + q / ticked.length;
@@ -5107,19 +5113,17 @@ function _loadingClaimData(ym, monthTxt) {
   const rows = [], notes = [], rates = {};
   let capAllSum = 0, wdSum = 0, wdKnown = true, rmTotal = 0, noMonth = 0;
   const capTot = {}; NS.forEach(g => { capTot[g] = 0; });
+  const unc = {}; NS.forEach(g => { unc[g] = 0; });
   const capBy = {}, wdBy = {};
   NS.forEach(g => {
     const frozen = maintSnapshotFor(g, ym);
     const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
     const why = (!frozen && (maint.why || {})[code]) || {};
     const split = loadingCapSplit(g, ym);
+    Object.keys(split.__unc || {}).forEach(o => { unc[o] = (unc[o] || 0) + split.__unc[o]; });
     const rate = view.rateOf(code);
     rates[g] = rate;
-    const capAll = view.capAll(code);
-    capAllSum += capAll;
-    capBy[g] = capAll;
-    if (rate == null) { wdKnown = false; wdBy[g] = null; }
-    else { wdBy[g] = Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100; wdSum += wdBy[g]; }
+
     /* THE NAMES ARE THE LOADING SEEDLINGS SHEET'S (the office: *"工人名字要从
        Operation那边的Loading Seedlings那边得来 … 不要show Inactive的worker"*):
        that nursery's loading crew as Worker Activity lists it, an inactive
@@ -5168,8 +5172,23 @@ function _loadingClaimData(ym, monthTxt) {
   const rateText = rateVals.length === 1
     ? maintRateTxt(t, rates[NS[0]])
     : NS.map(g => `${CLAIM_PILL_LABEL[g] || g} ${maintRateTxt(t, rates[g])}`).join(' · ');
+  /* THE CARDS ARE THE COLUMNS (the office: *"grand total和上面的total是不一样
+     的，怎样能够有一个row / column能够看到其实会是一样的"*). A nursery card is
+     everything loaded off that nursery's plots: the column's Grand Total
+     plus what nobody on a list was ticked for. So the foot reads Grand Total
+     + Not claimed = Total loaded, and Total loaded is the cards, figure for
+     figure. */
+  NS.forEach(o => {
+    unc[o] = cap2(unc[o] || 0);
+    capBy[o] = cap2(capTot[o] + unc[o]);
+    capAllSum += capBy[o];
+    const r = rates[o];
+    // A nursery with nothing loaded needs no rate to be worth RM 0.
+    wdBy[o] = !capBy[o] ? 0 : (r == null ? null : Math.round(capBy[o] * Math.round(r * 100000) / 1000) / 100);
+    if (wdBy[o] == null) wdKnown = false; else wdSum += wdBy[o];
+  });
   const gap = wdKnown ? Math.round((wdSum - rmTotal) * 100) / 100 : 0;
-  return { t, code, NS, rows, notes, capTot, capBy, wdBy, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
+  return { t, code, NS, rows, notes, capTot, unc, capBy, wdBy, rmTotal, capAllSum, wd: wdKnown ? wdSum : null, gap, rateText };
 }
 
 function renderLoading() {
@@ -5224,11 +5243,22 @@ function renderLoading() {
       ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
     </tr>`)).join('');
 
+  const cf = (v) => (v ? capFmt(v) : '—');
   const foot = `
     <tfoot><tr>
       <td colspan="3">Grand Total</td>
-      ${NS.map(o => `<td>${D.capTot[o] ? capFmt(D.capTot[o]) : '—'}</td>`).join('')}
+      ${NS.map(o => `<td>${cf(D.capTot[o])}</td>`).join('')}
       <td>${money(D.rmTotal)}</td>
+    </tr>
+    <tr class="ls-recon">
+      <td colspan="3">+ Not claimed (no worker ticked)</td>
+      ${NS.map(o => `<td>${cf(D.unc[o])}</td>`).join('')}
+      <td>${D.wd == null ? '—' : money(D.gap)}</td>
+    </tr>
+    <tr class="ls-recon ls-recon-total">
+      <td colspan="3">= Total loaded (the cards above)</td>
+      ${NS.map(o => `<td>${cf(D.capBy[o])}</td>`).join('')}
+      <td>${D.wd == null ? '—' : money(D.wd)}</td>
     </tr></tfoot>`;
 
   $('loading-table').innerHTML = head + `<tbody>${body}</tbody>` + foot;
@@ -6953,7 +6983,7 @@ function _downloadMaintPDF() {
   /* What has to fit under the last row before the page runs out: Grand
      Total, the verified line, and the footer note (drawn 12mm below where
      it's given, so that much has to still be on the page after it). */
-  const FOOT_RESERVE = FOOT_H + 6 + 12 + 3;
+  const FOOT_RESERVE = FOOT_H + 2 * ROW_H + 6 + 12 + 3;
   wk.forEach((w, i) => {
     const rh = calTxtOf(w) ? ROW_H_CAL : ROW_H;
     if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
@@ -7033,7 +7063,7 @@ function _downloadLoadingPDF() {
   let y = drawHead();
   const ROW_H = 9, ROW_H_CAL = 11;
   const FOOT_H = ROW_H + 1;
-  const FOOT_RESERVE = FOOT_H + 6 + 12 + 3;
+  const FOOT_RESERVE = FOOT_H + 2 * ROW_H + 6 + 12 + 3;
   rows.forEach((r, i) => {
     const cal = calibrationText(r.capCal, r.rmCal);
     const rh = cal ? ROW_H_CAL : ROW_H;
@@ -7053,6 +7083,14 @@ function _downloadLoadingPDF() {
     { bold: true, size: 8.5, nowrap: true, fill: TF }));
   pdfCell(doc, X[iTot], y, COL[iTot], FOOT_H, money(D.rmTotal), { bold: true, size: 8.5, nowrap: true, fill: TF });
   y += FOOT_H;
+  // Grand Total + Not claimed = Total loaded, the cards on the screen.
+  [['+ Not claimed (no worker ticked)', D.unc, D.gap], ['= Total loaded', D.capBy, D.wd]].forEach(([lab, caps, rm]) => {
+    pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], ROW_H, lab, { bold: true, size: 8.5, fill: HF });
+    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], ROW_H, caps[o] ? capFmt(caps[o]) : '—',
+      { size: 8.5, nowrap: true, fill: HF }));
+    pdfCell(doc, X[iTot], y, COL[iTot], ROW_H, rm == null ? '—' : money(rm), { size: 8.5, nowrap: true, fill: HF });
+    y += ROW_H;
+  });
   // Verified per nursery, with Work Maintenance -- one line each, named.
   NS.forEach(g => {
     let line = 'not yet verified';

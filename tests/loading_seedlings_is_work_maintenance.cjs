@@ -225,6 +225,26 @@ async function boot(browser) {
   check('500 under BNN, 200 under UNN 1 (the plot it came off), and one RM 35', two,
         ['BNN', WORKER, '500', '200', '—', '35.00']);
 
+  console.log('\nGrand Total + Not claimed = Total loaded, which is the cards');
+  const rec = await page.evaluate(() => {
+    // A DO off a BNN plot that nobody was ticked for.
+    window.__DB.shared_do_records.push({ do_number: 'DO-9003', delivery_date: monthValue() + '-15', status: 'Delivered', remark: '',
+      plot_1: 'B2', qty_1: 300, batch_1: '101', worked_by_by_nursery: {} });
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    const foot = [...document.querySelectorAll('#loading-table tfoot tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()));
+    const cards = [...document.querySelectorAll('#loading-glance .pt-val')].map(e => e.textContent.trim());
+    window.__DB.shared_do_records.pop();
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    return { foot, cards };
+  });
+  check('the Grand Total is what the workers are paid', rec.foot[0], ['Grand Total', '500', '—', '—', 'RM 25.00'.replace('RM ', '')]);
+  check('the 300 nobody was ticked for is on the Not claimed row, under BNN', rec.foot[1],
+        ['+ Not claimed (no worker ticked)', '300', '—', '—', '15.00']);
+  check('Total loaded adds them, and is the BNN card', [rec.foot[2], rec.cards[0], rec.cards[3]],
+        [['= Total loaded (the cards above)', '800', '—', '—', '40.00'], '800', '800']);
+
   console.log('\nCapacity adjusted here is the SAME adjustment Work Maintenance reads');
   await page.evaluate((who) => {
     calibrateStep('maint', 'maint', 'BNN', who, 'cap:loading_seedlings', 500, 1);
