@@ -295,16 +295,19 @@ const recText = (page) => page.evaluate(() =>
       tabs: [...document.querySelectorAll('#recview-list > .subtabs-bar .subtab-btn')]
               .map((b) => (b.textContent || '').replace(/\s+/g, ' ').trim())
     }));
-    /* THREE SECTIONS NOW, and the emoji have gone. The office split
-       Approved into Pending and Approved — *"approved 分成 pending &
-       approved"* — and the module's one design pass took the emoji off
-       every tab and title. Neither moved a key: `recsec-approved` is still
-       the pane, which is why `approvedOpen` is true on the Pending tab —
-       Pending and Approved share it, so what says which one is open is the
-       BUTTON. A count is drawn only where there is something to count, the
-       same rule the Rejected badge follows, so Pending is bare here. */
-    check('the list has three sections, named on their own tabs',
-          secs.tabs, ['Pending', 'Approved', 'Rejected 1']);
+    /* THREE SECTIONS AND AN **All** IN FRONT OF THEM, and the emoji have
+       gone. The office split Approved into Pending and Approved — *"approved
+       分成 pending & approved"* — and a fourth tab showing the first two
+       together was added later, first in the bar. The module's one design
+       pass took the emoji off every tab and title.
+
+       None of it moved a key: `recsec-approved` is still the pane, which is
+       why `approvedOpen` is true on the Pending tab — Pending and Approved
+       share it, so what says which one is open is the BUTTON. A count is
+       drawn only where there is something to count, the same rule the
+       Rejected badge follows, so All and Pending are bare here. */
+    check('the list has three sections and All, named on their own tabs',
+          secs.tabs, ['All', 'Pending', 'Approved', 'Rejected 1']);
     checkTrue('…and opens on Pending', secs.pendingOn);
     checkFalse('…with the sent-back one behind its tab, not stacked below',
                secs.rejectedOpen);

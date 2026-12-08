@@ -11950,6 +11950,21 @@ function _recTabCounts(filtered, loose) {
   const approved = filtered.filter(_recApproved).length;
   set('rec-count-approved', approved);
   set('rec-count-pending', filtered.length - approved + (loose || []).length);
+  /* WHICH TAB IS LIT IS READ OFF `_recSection`, never written into the
+     markup. It WAS in the markup, and the two drifted the day a fourth tab
+     was added in front of them: the All button was inserted and the `active`
+     class came off Pending without being given to anybody, so the page
+     opened on four tabs with NONE of them lit, over a list that really was
+     showing Pending. A tab bar where nothing is lit is worse than one lit
+     wrongly — there is no answer at all to which list is on screen, and the
+     person has to press a tab to find out where they already were.
+
+     Done HERE because this function is already the paint read off the data
+     (the two badges), it runs on every draw including the first, and a
+     fifth tab added later picks this up by itself. */
+  document.querySelectorAll('.rec-tabs .subtab-btn').forEach((b) => {
+    b.classList.toggle('active', b.id === 'recsec-btn-' + _recSection);
+  });
 }
 
 /* The amber mark on a Pending row that somebody has already done. Nothing

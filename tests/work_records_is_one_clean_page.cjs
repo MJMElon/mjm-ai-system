@@ -320,6 +320,7 @@ async function boot(browser) {
     const rows = [...document.querySelectorAll('#rec-body tr')].filter(tr => !tr.classList.contains('plot-group-row'));
     const of = (tr) => [...tr.cells[tr.cells.length-1].querySelectorAll('button')].map(b => ({
       label: b.getAttribute('aria-label'), title: !!b.title, svg: !!b.querySelector('svg'),
+      cls: b.className, text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
       click: b.getAttribute('onclick'), w: Math.round(b.getBoundingClientRect().width),
       colour: getComputedStyle(b).color }));
     return { open: of(rows[1]), checked: of(rows[0]),
@@ -332,7 +333,21 @@ async function boot(browser) {
         ['toggleChecked()', 'editRec()', 'deleteRec()']);
   check('…one size', Array.isArray(acts.open) ? [...new Set(acts.open.map(a => a.w))] : acts.open, [30]);
   check('…green, grey and red', acts.open.map(a => a.colour), ['rgb(13, 92, 55)', 'rgb(86, 99, 92)', 'rgb(192, 57, 43)']);
-  check('a checked row offers Uncheck and nothing else', acts.checked.map(a => a.label), ['Uncheck']);
+  /* A CHECKED ROW OFFERS ONE THING, AND IT IS THE SHARED CHIP. It was an
+     `Uncheck` icon button of this table's own, and the office put a stop to
+     that: *"我要和work record一样"* over five sheets wearing five looks, so
+     every one of them goes through `_checkedChipHtml` now — the quiet green
+     ✓ CHECKED, its hover naming who and when, and pressing it unchecks the
+     row. So the thing to assert is no longer a LABEL (the chip carries
+     none, it carries the word): it is that the cell holds exactly one
+     control, that it is the shared chip and not a restatement of it, and
+     that it calls the same handler the icon did. */
+  check('a checked row offers one control, and it is the shared Checked chip',
+        acts.checked.map(a => a.cls), ['rec-checked-badge rec-checked-btn']);
+  check('…reading CHECKED, with the who-and-when hover',
+        acts.checked.map(a => /CHECKED/i.test(a.text) && a.title), [true]);
+  check('…and pressing it unchecks the row',
+        acts.checked.map(a => String(a.click).replace(/\(\d+\)/, '()')), ['toggleChecked()']);
   check('the buttons of every row sit on one line', acts.oneLine, true);
 
   } catch (e) { fail++; console.log('  FAIL '+'5. The actions are icons, and each one is the old button'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }

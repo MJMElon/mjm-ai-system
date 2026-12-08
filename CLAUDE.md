@@ -12817,6 +12817,37 @@ Done Repair is off both tabs; `r.repaired` is still stored and read by
 nothing on this table. Track Record is 136px so a picture and `1.63 km`
 fit. Section 9 of `the_records_list_is_three_parts.cjs`.
 
+**AND A FOURTH TAB WENT IN FRONT OF THEM AND LIT NOTHING.** An **All** tab
+showing Pending and Approved together was added later, first in the bar —
+and the `active` class lived in the MARKUP, on Pending, so inserting a
+button in front of it took the class off and gave it to nobody. For a week
+the list opened with **four tabs and none of them lit**, over rows that
+really were Pending. **That is worse than lighting the wrong one**: there
+is no answer at all to which list is on screen, and the only way to find
+out where you already were is to press a tab.
+
+**SO IT IS READ OFF `_recSection` AND NEVER WRITTEN INTO THE MARKUP.**
+`_recTabCounts` does it, because that function is already the paint read off
+the data (the two badges), it runs on every draw including the first, and a
+fifth tab picks it up by itself. `switchRecSection` still lights the button
+it was handed, so the press answers before the redraw.
+
+**And nothing in either test is asked by POSITION any more**, which is how
+this stayed quiet: `the_records_list_is_three_parts.cjs` asked `tb[0].on`
+for *opens on Pending* and `tb[2].text` for Rejected, so the day All went in
+the first reported the real fault and the second reported Approved as a
+missing Rejected tab — a check failing over a change it was never about.
+Each tab is found by its own id now, and *exactly one tab is lit* is its own
+check. `maint_sent_back.cjs` reads the same bar and expects the four.
+
+**And its section 9 reseeds**, which is the other thing that was wrong with
+it: the section above empties the month to read the two empty sentences, so
+the column checks ran over a table with no DATA row — and passed, because
+the empty-state row is one cell whose colspan is exactly 7 on Pending and
+11 on Approved. Three green checks about columns that were not drawn, and
+the only honest one was the Track cell saying it could not find one.
+`data > 0` is asserted beside them for the same reason.
+
 **AND SEVERAL WALKS ON ONE ROW GO STRAIGHT DOWN** — *"不要跟我玩tetris 我要
 一行下来"*, over a cell holding seven. A job worked by several people is
 several records and several walks, all in the one cell, and they were

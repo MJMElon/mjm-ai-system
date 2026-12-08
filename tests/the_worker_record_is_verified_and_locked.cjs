@@ -417,9 +417,22 @@ const classOf = (s) => (s && typeof s === 'object') ? s.cls : String(s);
     check('the strip draws nothing', [s.cls, s.text], ['verify-bar', '']);
     check('the table is not greyed', await ev(page, () =>
       document.getElementById('payroll-table').classList.contains('wr-shut')), false);
+    /* THE TICK IS PUT ON A ROW THAT HAS A WORK DATE, and the row is written
+       here rather than taken from whatever the page seeded. It used to tick
+       record 3 of the page's own demo rows, which carries `tarikh: '-'` —
+       and `togglePayrollTick` refuses a dateless row on purpose (*"没有日期
+       的就是当作没做 没做=0"*), so the check failed over a rule working
+       exactly as the office asked, naming the lock. Same trap, and the same
+       record id, as `checked_locks_the_qty_not_the_crew` met. */
     check('and the ticks still work', await (async () => {
-      await ev(page, () => { try { togglePayrollTick(3, 'Awaludin'); } catch (_) {} });
-      return ev(page, () => !!(payrollData[payrollKey(getNursery(), getMonth(), 'pd')] || {})[3]);
+      await ev(page, () => {
+        records = [{ id: 9901, tarikh: '04-12-2026', jenis: 'Penyemburan racun kulat dan serangga',
+          racun: 'Round 1: Antracol 50gm + Bond 15mL', plot: 'N1', batch: '', qty: 100,
+          carlos: 0, gaia: 0, remark: '', _month: getMonth() }];
+        try { renderPayroll(); } catch (_) {}
+        try { togglePayrollTick(9901, 'Awaludin'); } catch (_) {}
+      });
+      return ev(page, () => !!(payrollData[payrollKey(getNursery(), getMonth(), 'pd')] || {})[9901]);
     })(), true);
     check('no page error', errs, []);
     await page.close();
