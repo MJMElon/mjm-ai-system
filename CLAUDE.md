@@ -9915,6 +9915,15 @@ that priced. The Total card is still every DO loaded. **Not claimed / Total
 loaded are drawn only where something was loaded with nobody ticked**
 (`D.anyUnc`). Screen and PDF alike.
 
+**The claim PDF is the Work Maintenance claim's form** (the office: *"refer
+the maintenance one, make it similar"*): landscape, 25mm margins, the four
+cards (BNN, UNN 1, UNN 2, Total, off `D.collect`) as a band under the title,
+the job and its rate over the capacity columns, **Subtotal (RM)** on the
+right in bold with its RM, grouped rows and Sub Totals as on screen. The
+verified line is ONE line for the three nurseries (*"just make 1 line
+description"*): nurseries in the same state share a clause, e.g. *BNN, UNN 1,
+UNN 2: not yet verified.*
+
 **The Worker Activity printout tells the nursery sections apart by taking
 turns**: the sheet's own green (`HEAD_FILL`), then a lighter green
 (`LS_PDF_LIGHT`), then the green again, band and names alike. Blue / amber /

@@ -193,7 +193,7 @@ const run = (page, fn) => page.evaluate(async (name) => {
   checkTrue('and Transplanting by its own',
             /const PAIR_W = \(PAGE_W - MARGIN \* 2 - W_NO - W_WORKER - W_SUB\) \/ TRANSPLANT_JOBS\.length;/.test(PAY));
   checkTrue('the bands divide by the count too',
-            (PAY.match(/const cardW = \(W - GAP \* \(N - 1\)\) \/ N/g) || []).length === 2);
+            (PAY.match(/const cardW = \(W - GAP \* \(N - 1\)\) \/ N/g) || []).length >= 2);  // the Loading Seedlings form has a band of cards too
   /* Four jobs has to give back exactly what was typed before, or this is a
      redesign wearing a bug fix's clothes. */
   const pairW = (297 - 50 - 11 - 47 - 29) / 4;
