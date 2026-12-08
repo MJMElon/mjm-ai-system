@@ -9890,7 +9890,11 @@ DO. The PDF still prints only the workers ticked that month.
 **The heading is frozen on screen** (*"Freeze this title"*): `_freezeLoadingHead`
 turns the sheet's wrapper into a scroll box capped at the window
 (`.tbl-wrap.ls-freeze`) and pins every heading cell at the measured height of
-the rows above it. Only this sheet; `_renderPayrollBody` takes the class off.
+the rows above it. Only this sheet; `_renderPayrollBody` takes the class off. The **left columns are frozen too** (*"I cant see the left"*): Date,
+Customer and DO Number on a desk, Date alone under 700px wide. The box is as
+tall as the window under the page header (measured, and again on resize), the
+Total row is pinned to its foot, and the title and each section label stay in
+the visible part of their band rather than scrolling off with it.
 
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
@@ -9925,9 +9929,10 @@ the maintenance one, make it similar"*): landscape, 25mm margins, the four
 cards (BNN, UNN 1, UNN 2, Total, off `D.collect`) as a band under the title,
 the job and its rate over the capacity columns, **Subtotal (RM)** on the
 right in bold with its RM, grouped rows and Sub Totals as on screen. The
-verified line is ONE line for the three nurseries (*"just make 1 line
-description"*): nurseries in the same state share a clause, e.g. *BNN, UNN 1,
-UNN 2: not yet verified.*
+verified line is the Work Maintenance claim's own (*"just use verified by
+Joyce Yii on ... will do"*): *Verified by X on <stamp>* off the newest of the
+three signatures, or *Not yet verified.*; a nursery still open is named in
+brackets only when some are verified and some are not.
 
 **The Worker Activity printout tells the nursery sections apart by taking
 turns**: the sheet's own green (`HEAD_FILL`), then a lighter green

@@ -408,21 +408,37 @@ const cellChips = (page, cell) => ev(page, (cell) => {
       const bar = document.getElementById('pn-subtab-pd').closest('.pn-sub');
       return [...bar.querySelectorAll('.pn-subtab')].map(b => b.textContent.trim());
     });
-    check('the card lists every sheet the side bar does',
-      (rows || []).map(r => r.job).sort(), (sheets || []).sort());
-    /* SEVEN take a drop. Seed Planting joined them when the office said the
-       Pre Nursery has no crew of its own and other positions take turns —
-       section 6 is that half. Culling Monitoring is the one left, and it
-       cannot join: a group carries no price. */
-    check('…and seven of them take a drop, which is the Team Board half',
-      (rows || []).filter(r => !r.elsewhere).length, 7);
-    check('…and the one that cannot says so instead',
-      (rows || []).filter(r => r.elsewhere).map(r => r.job),
-      ['Culling Monitoring']);
+    /* THE CARD IS NOT ONE ROW PER SIDE-BAR ENTRY, and the Pre Nursery is
+       why: its one entry carries TWO jobs, each with a crew of its own, so
+       it is two rows. And a job can be a SECTION under another sheet rather
+       than an entry of its own — Loading Seedlings Incentive is — so the
+       card carries rows the side bar has no button for. What must hold is
+       that nothing on the side bar is MISSING, which is the silence this
+       list exists to end; the extras are named rather than waved through. */
+    const COVERED_BY = { 'Seed Planting & Hyplug': ['Seed Planting', 'Soil Filling to Hyplug'] };
+    const wantRows = (sheets || []).flatMap(x => COVERED_BY[x] || [x]);
+    const gotRows = (rows || []).map(r => r.job);
+    check('every sheet on the side bar has its row on the card',
+      wantRows.filter(x => !gotRows.includes(x)).sort(), []);
+    check('…and anything else on it is a section rather than an entry',
+      gotRows.filter(x => !wantRows.includes(x)).sort(), ['Loading Seedlings Incentive']);
+    /* The ones that take a drop are the Team Board half. Seed Planting
+       joined them when the office said the Pre Nursery has no crew of its
+       own and other positions take turns — section 6 is that half. */
+    check('…and all but the two set elsewhere take a drop',
+      (rows || []).filter(r => !r.elsewhere).length, gotRows.length - 2);
+    /* TWO cannot: Culling Monitoring pays named people at their own rates
+       and a group carries no price, and Night Watchman picks nobody at all
+       — its names are whoever checked in. */
+    check('…and the two that cannot say so instead',
+      (rows || []).filter(r => r.elsewhere).map(r => r.job).sort(),
+      ['Culling Monitoring', 'Night Watchman']);
     check('a row set elsewhere is ONE cell, like every other row',
-      (rows || []).filter(r => r.elsewhere).map(r => r.cells), [1]);
+      (rows || []).filter(r => r.elsewhere).map(r => r.cells), [1, 1]);
     check('Culling Monitoring presets nothing: empty until a group is dragged on',
-      (rows || []).filter(r => r.elsewhere).map(r => r.says.trim()), ['']);
+      (rows || []).filter(r => r.elsewhere && /Culling/.test(r.job)).map(r => r.says.trim()), ['']);
+    check('…while Night Watchman says where its names come from',
+      (rows || []).filter(r => /Night Watchman/.test(r.job)).map(r => /checked in/.test(r.says)), [true]);
 
     /* THE DROP IS THE THING THAT MUST NOT WORK. A row that merely LOOKS
        different while still taking a group would write a crew nothing
@@ -485,15 +501,21 @@ const cellChips = (page, cell) => ev(page, (cell) => {
     /* THE SHEET LOADS ITS MONTH ASYNCHRONOUSLY, so the FIRST open has no
        dropdown yet — later ones read a cached month and answer at once. A
        check that did not wait would read the race rather than the rule. */
+    /* EACH JOB OWNS ITS PICKER AND IT IS SHUT UNTIL EDIT WORKERS IS
+       PRESSED, so the ids carry the job (`-seed`) and the band has to be
+       opened first. It was one picker above the sheet, shared and always
+       drawn. */
     const picker = async () => {
       await ev(page, () => { switchTab('payroll', null); switchPayrollView('seed_planting'); });
-      await page.waitForSelector('#sp-new-name', { timeout: 8000 }).catch(() => {});
+      await page.waitForSelector('#payroll-table', { timeout: 8000 }).catch(() => {});
+      await ev(page, () => { if (!_spNamesOpen.seed) toggleSeedPlantingNames('seed'); });
+      await page.waitForSelector('#sp-new-name-seed', { timeout: 8000 }).catch(() => {});
       return ev(page, () => {
-      const sel = document.getElementById('sp-new-name');
-      if (!sel) return 'no #sp-new-name';
+      const sel = document.getElementById('sp-new-name-seed');
+      if (!sel) return 'no #sp-new-name-seed';
       /* The dropdown is the groups; each group's people are the ticks
          drawn when it is picked, read here off what was drawn. */
-      return (typeof _spBands === 'undefined' ? [] : _spBands)
+      return (typeof _spBandsOf === 'undefined' ? [] : (_spBandsOf.seed || []))
         .map(g => g.label + ': ' + g.names.join(', '));
       });
     };
@@ -527,11 +549,11 @@ const cellChips = (page, cell) => ev(page, (cell) => {
     });
     check('eligible is not the same as on the sheet', await cols(), []);
     await ev(page, () => {
-      const sel = document.getElementById('sp-new-name');
-      sel.value = 'g0'; _spPickWorker('g0');
-      [...document.querySelectorAll('#sp-pick-list .sp-pick-tick')]
-        .forEach(x => { x.checked = x.value === 'Yuyak'; _spTick(x.value, x.checked); });
-      addSeedPlantingWorker();
+      const sel = document.getElementById('sp-new-name-seed');
+      sel.value = 'g0'; _spPickWorker('g0', 'seed');
+      [...document.querySelectorAll('#sp-pick-list-seed .sp-pick-tick')]
+        .forEach(x => { x.checked = x.value === 'Yuyak'; _spTick(x.value, x.checked, 'seed'); });
+      addSeedPlantingWorker('seed');
     });
     await page.waitForTimeout(300);
     check('…and the one picked IS', await cols(), ['Yuyak']);

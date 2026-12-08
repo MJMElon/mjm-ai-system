@@ -151,6 +151,12 @@ async function boot(browser) {
                              { timeout: 20000 });
   await page.click('.pn-tab[onclick*="\'record\'"]');
   await page.waitForSelector('#recview-list', { state: 'visible', timeout: 10000 });
+  /* THE LIST OPENS ON PENDING NOW -- the office asked the Records list split
+     into Pending and Approved -- and every row of this fixture is approved,
+     so the default tab reads "nothing is waiting". The ORDER is what this
+     file is about, and it is the same rule on either tab, so it switches to
+     the tab the rows are on rather than asserting against an empty one. */
+  await page.evaluate(() => { if (typeof switchRecSection === 'function') switchRecSection('all'); });
   await page.waitForTimeout(250);
   return page;
 }
@@ -162,7 +168,15 @@ async function boot(browser) {
 const table = (page) => page.evaluate(() =>
   [...document.querySelectorAll('#rec-body tr')].map((tr) => {
     const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-    if (tr.children.length <= 3) return txt(tr).toUpperCase();
+    /* THE PLOT, not the whole group line. It read "📍 PLOT B1 13 TASKS ·
+       0 DONE" and reads "PLOT B1 TASK : 13/13" now, and this file is about
+       the ORDER: a check pinned to the spelling of a line fails on a change
+       it was never about, which this codebase has a heading on. */
+    if (tr.children.length <= 3) {
+      const up = txt(tr).toUpperCase();
+      const m = up.match(/PLOT\s+([A-Z0-9-]+)/);
+      return m ? 'PLOT ' + m[1] : up;
+    }
     return txt(tr.children[1]) + ' ' + txt(tr.children[0]);
   }));
 
@@ -173,7 +187,7 @@ const table = (page) => page.evaluate(() =>
   {
     const page = await boot(browser);
     check('the whole table reads in order', await table(page), [
-      '📍 PLOT B1 13 TASKS · 0 DONE',
+      'PLOT B1',
       'P & D Spraying 04 Sep 2026',
       'P & D Spraying 04 Sep 2026',
       'P & D Spraying 13 Sep 2026',
@@ -187,18 +201,18 @@ const table = (page) => page.evaluate(() =>
       'Interrow Spraying 05 Sep 2026',
       'Interrow Spraying 17 Sep 2026',
       'Interrow Spraying 24 Sep 2026',
-      '📍 PLOT B2 2 TASKS · 0 DONE',
+      'PLOT B2',
       'P & D Spraying 30 Sep 2026',
       'Interrow Spraying 01 Sep 2026',
       // B3-R behind B3, B4-R where B4 would be, and B10 after both — not
       // between B1 and B2, and not stranded at the end of the table.
-      '📍 PLOT B3 1 TASK · 0 DONE',
+      'PLOT B3',
       'Weeding 08 Sep 2026',
-      '📍 PLOT B3-R 1 TASK · 0 DONE',
+      'PLOT B3-R',
       'Manuring 07 Sep 2026',
-      '📍 PLOT B4-R 1 TASK · 0 DONE',
+      'PLOT B4-R',
       'Manuring 07 Sep 2026',
-      '📍 PLOT B10 1 TASK · 0 DONE',
+      'PLOT B10',
       'Weeding 08 Sep 2026'
     ]);
 
@@ -249,11 +263,11 @@ const table = (page) => page.evaluate(() =>
     });
     await page.waitForTimeout(150);
     check('one job, its days in order', await table(page), [
-      '📍 PLOT B1 3 TASKS · 0 DONE',
+      'PLOT B1',
       'Interrow Spraying 05 Sep 2026',
       'Interrow Spraying 17 Sep 2026',
       'Interrow Spraying 24 Sep 2026',
-      '📍 PLOT B2 1 TASK · 0 DONE',
+      'PLOT B2',
       'Interrow Spraying 01 Sep 2026'
     ]);
     check('the plot filter offers them in order too', await page.evaluate(() =>

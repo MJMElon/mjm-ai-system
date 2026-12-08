@@ -3397,7 +3397,7 @@ function renderLoadingSeedlingsPayroll() {
   const groups = _loadingGroups(wk, n);
   const span = groups.reduce((a, gr) => a + (gr.open ? gr.cols.length : 1), 0);
   let h = `<thead>
-    <tr><th class="wk-th" colspan="${5 + span + 1}">${t('tab.loadingSeedlings')}</th></tr>
+    <tr><th class="wk-th" colspan="${5 + span + 1}"><span class="ls-title">${t('tab.loadingSeedlings')}</span></th></tr>
     <tr>
       ${[[t('pay.date'), 92], [t('pay.customer'), 140], [t('pay.doNumber'), 96], [t('pay.doNursery'), 80], [t('pay.qtyLoaded'), 108]]
         .map(([x, w]) => payTh(x, w).replace('<th ', '<th rowspan="2" ')).join('')}
@@ -3467,13 +3467,45 @@ function _freezeLoadingHead(tbl) {
   const wrap = tbl && tbl.closest('.tbl-wrap');
   if (!wrap || !tbl.tHead) return;
   wrap.classList.add('ls-freeze');
+  /* AND THE LEFT COLUMNS STAY TOO (the office: *"When I scroll I cant see the
+     left"*): Date, Customer and DO Number on a desk, the Date alone on a
+     phone, where three columns would be most of the screen. The box is as
+     tall as the window under the page header, and the total row is pinned
+     to its foot, so the sideways scrollbar and the total are always on
+     screen once the table is. */
   const pin = () => {
     let top = 0;
-    Array.from(tbl.tHead.rows).forEach(tr => {
+    const hr = Array.from(tbl.tHead.rows);
+    hr.forEach(tr => {
       Array.from(tr.cells).forEach(th => { th.style.top = top + 'px'; });
       top += tr.getBoundingClientRect().height;
     });
+    const head = Math.round((document.querySelector('.mjm-ribbon, #mjm-ribbon') || { offsetHeight: 65 }).offsetHeight || 65);
+    wrap.style.maxHeight = Math.max(320, window.innerHeight - head - 24) + 'px';
+    tbl.querySelectorAll('.ls-fz').forEach(c => { c.classList.remove('ls-fz', 'ls-fz-last'); c.style.left = ''; });
+    const n = window.innerWidth < 700 ? 1 : 3;
+    const row2 = hr[1] ? Array.from(hr[1].cells).slice(0, n) : [];
+    const lefts = []; let x = 0;
+    row2.forEach(th => { lefts.push(x); x += th.getBoundingClientRect().width; });
+    const fz = (c, i) => { c.classList.add('ls-fz'); c.style.left = lefts[i] + 'px'; if (i === lefts.length - 1) c.classList.add('ls-fz-last'); };
+    row2.forEach(fz);
+    tbl.style.setProperty('--ls-fzw', x + 'px');
+    tbl.style.setProperty('--ls-visw', Math.max(120, wrap.clientWidth) + 'px');
+    Array.from(tbl.tBodies[0] ? tbl.tBodies[0].rows : []).forEach(tr => {
+      if (tr.cells.length < lefts.length + 2) return;           // the "no DOs" line
+      Array.from(tr.cells).slice(0, lefts.length).forEach(fz);
+    });
+    const f = tbl.tFoot && tbl.tFoot.rows[0];
+    if (f && f.cells[0]) { f.cells[0].classList.add('ls-fz', 'ls-fz-last'); f.cells[0].style.left = '0px'; }
   };
+  if (!_freezeLoadingHead._resize) {
+    _freezeLoadingHead._resize = true;
+    window.addEventListener('resize', () => {
+      const t = document.getElementById('payroll-table');
+      const w = t && t.closest('.tbl-wrap.ls-freeze');
+      if (w) _freezeLoadingHead(t);
+    });
+  }
   pin();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(pin).catch(() => {});
 }
@@ -15931,11 +15963,23 @@ function _jcJobs() {
    IT IS DERIVED, never a second hand-written list: whatever Worker
    Activity has and `MJMJobCrew.JOBS` does not. A job added to one and
    not the other turns up here by itself rather than going quiet again. */
+/* IT IS `payrollViewKeys()`, NEVER THE BARE CONST, and that is the whole of
+   what makes this derived at all. Mata Malam was added to the side bar
+   through `payrollViewKeys()` — the const is only the first eight — so the
+   card went quiet about a sheet that is on Worker Activity, which is the
+   silence this list exists to end and which cost somebody a question once
+   already. A ninth sheet added the same way turns up here by itself. */
 function _jcElsewhere() {
   const own = (window.MJMJobCrew && MJMJobCrew.JOBS) || [];
-  return PAYROLL_VIEW_KEYS.filter(j => !own.includes(j));
+  return payrollViewKeys().filter(j => !own.includes(j));
 }
-const JC_SET_ELSEWHERE = {};
+/* Where a sheet's crew IS set, where it is not set here. Mata Malam's is
+   nobody's to set: that sheet is a record of who checked in, read off the
+   check-ins themselves, with no tick, no total and nothing paid on it. */
+const JC_SET_ELSEWHERE = {
+  mata_malam: 'Nobody is picked for this one. The names are whoever checked in, '
+            + 'read off Mata Malam itself.'
+};
 
 /* ── CULLING MONITORING IS EDITED HERE TOO, through the SAME draft ───────
    The office, over that row: *"culling monitoring也要在这里改"*. A group

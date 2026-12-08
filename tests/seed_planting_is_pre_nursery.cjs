@@ -160,38 +160,53 @@ async function boot(browser, opts) {
   return { page, errs, dialogs };
 }
 
-/* THE SHEET IS TWO JOBS STACKED NOW, which is what the office asked for --
-   *"不要分开 放一起 分上下两部分就好"*. So the head belongs to the SECTION
-   and cannot be a <thead>, there being two of them, and this reader walks
-   the tbody splitting on the job band.
+/* THE SHEET IS TWO JOBS, ONE TABLE EACH, which is the office asking for
+   *"我要向transplanting的format"* on top of *"不要分开 放一起 分上下两部分
+   就好"*. So a job is a `<thead>` carrying its title row and its column
+   headings, a `<tbody>` of its rows, and a `<tfoot>` with its own total —
+   and the second job is a card of its own, `#sp-hy-table`, under the first.
+   It was ONE table banded with `tr.sp-job-row` / `tr.sp-head` /
+   `tr.sp-sub-row` in the tbody, and this reader still read it that way.
 
    `sheetOf` hands back the FIRST section flat, so every check below says
    exactly what it said when the sheet had one job on it; `sections` is
-   there for the ones that are about both. */
-const sheetOf = (page) => page.evaluate(() => {
-  const tbl = document.getElementById('payroll-table');
-  const cells = (tr) => [...tr.children].map(td => {
+   there for the ones that are about both.
+
+   TWO THINGS THE BANDS ADDED. A band is padded to the width of the sheet
+   with one `td.sp-fill`, which is not a cell anybody reads, and the names
+   box is a row inside the tbody (`tr.sp-names-row`) once Edit workers is
+   pressed. Both are dropped here rather than in every check. */
+const SP_TABLES = ['payroll-table', 'sp-hy-table'];
+const sheetOf = (page) => page.evaluate((ids) => {
+  const cells = (tr) => [...tr.children].filter(td => !td.classList.contains('sp-fill')).map(td => {
     const i = td.querySelector('input'); return i ? (i.value || '_') : td.textContent.trim().replace(/\s+/g, ' '); });
   const sections = [];
-  let cur = null;
-  [...tbl.querySelectorAll('tbody tr')].forEach(tr => {
-    if (tr.classList.contains('sp-job-row')) {
-      const nm = tr.querySelector('.sp-job-name');
-      cur = { band: (nm || tr).textContent.trim(), off: tr.classList.contains('sp-job-off'), head: [], body: [], foot: [] }; sections.push(cur); return;
-    }
-    if (!cur) { cur = { band: '', head: [], body: [], foot: [] }; sections.push(cur); }
-    if (tr.classList.contains('sp-head')) { cur.head = [...tr.children].map(th => th.textContent.trim()); return; }
-    if (tr.classList.contains('sp-sub-row')) { cur.foot = cells(tr); return; }
-    cur.body.push(cells(tr));
+  ids.forEach((id) => {
+    const tbl = document.getElementById(id);
+    const title = tbl && tbl.querySelector('thead th.sp-title');
+    if (!title) return;
+    const nm = title.querySelector('.sp-job-name');
+    const head = tbl.querySelector('thead tr.sp-head');
+    const foot = tbl.querySelector('tfoot tr');
+    sections.push({
+      band: (nm || title).textContent.trim(),
+      /* A job switched OFF draws no headings and an Add button in its
+         title, which is what the band used to say with `sp-job-off`. */
+      off: !!title.querySelector('[data-sp-add]'),
+      head: head ? [...head.children].filter(th => !th.classList.contains('sp-fill')).map(th => th.textContent.trim()) : [],
+      body: [...tbl.querySelectorAll('tbody tr')].filter(tr => !tr.classList.contains('sp-names-row')).map(cells),
+      foot: foot ? cells(foot) : []
+    });
   });
   const first = sections[0] || { band: '', head: [], body: [], foot: [] };
+  const namesTxt = [...document.querySelectorAll('tr.sp-names-row')].map(r => r.textContent).join(' ');
   return {
     sections,
     band: first.band, head: first.head, body: first.body, foot: first.foot,
     line: document.getElementById('payroll-form-line').textContent,
-    bars: document.getElementById('payroll-names').textContent.replace(/\s+/g, ' ')
+    bars: (document.getElementById('payroll-names').textContent + ' ' + namesTxt).replace(/\s+/g, ' ')
   };
-});
+}, SP_TABLES);
 
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
@@ -212,8 +227,8 @@ const sheetOf = (page) => page.evaluate(() => {
     return [...sub.children].map(el => el.classList.contains('pn-subgroup')
       ? '#' + el.textContent.trim() : el.id.replace('pn-subtab-', ''));
   });
-  check('Worker Activity is one list of eight jobs with no group heading', nav,
-    ['cull_incentive', 'interrow', 'loading_seedlings', 'manuring', 'pd',
+  check('Worker Activity is one list of jobs with no group heading', nav,
+    ['cull_incentive', 'interrow', 'loading_seedlings', 'manuring', 'mata_malam', 'pd',
      'seed_planting', 'transplanting', 'weeding']);
   check('Seed Planting is the button lit', await page.evaluate(() =>
     document.getElementById('pn-subtab-seed_planting').classList.contains('active')
@@ -252,10 +267,19 @@ const sheetOf = (page) => page.evaluate(() => {
      soil filling being a sheet of its own there -- must FAIL this by name
      rather than taking the harness down on `sections[1]` being undefined. */
   const sec2 = () => sh.sections[1] || { band: '', head: [], body: [], foot: [] };
-  check('…and the soil filling is the section under it, same batches, same columns',
-    [sh.sections.length, sec2().band, sec2().body.map(r => r[1]),
-     sec2().head.length === sh.head.length && sh.head.length > 0],
-    [2, 'Soil Filling to Hyplug', ['278', '279'], true]);
+  /* EACH BAND CARRIES ITS OWN WORKERS NOW (`spOwnColumns`), which is the
+     Edit-workers-per-job layout the office asked for: a name picked for the
+     sowing is not a column on the soil filling. The bands were one width
+     with one set of columns before. What still has to hold is that the
+     second job is the same BATCHES, and that the shorter band is padded out
+     to the sheet's width rather than ending short — `td.sp-fill`. */
+  check('…and the soil filling is the section under it, over the same batches',
+    [sh.sections.length, sec2().band, sec2().body.map(r => r[1])],
+    [2, 'Soil Filling to Hyplug', ['278', '279']]);
+  check('…with its OWN worker columns, and padded out to the sheet width',
+    [sec2().head.length < sh.head.length,
+     await page.evaluate(() => !!document.querySelector('#sp-hy-table td.sp-fill, #sp-hy-table th.sp-fill'))],
+    [true, true]);
   check('…and its own quantity heading, since it is holes and not seeds',
     [sh.head[2], sec2().head[2]], ['Qty planted', 'Qty to fill']);
 
@@ -275,13 +299,13 @@ const sheetOf = (page) => page.evaluate(() => {
   check('one upsert, keyed on the batch AND the job',
     await page.evaluate(() => window.__WRITES.map(x => [x.row.batch_name, x.row.job, x.row.month, x.row.planted_date, x.row.qty_planted, x.row.workers, x.opt && x.opt.onConflict])),
     [['279', 'seed', 'Oct 2026', '2026-10-20', 800, { Siti: 500, 'Old Name': 200, Rina: 100 }, 'batch_name,job']]);
-  /* THE BAND AND THE HEAD ARE ROWS IN THE TBODY NOW, so a body row is no
-     longer an nth-child away. Asked by the classes the renderer sets, which
-     is what makes this read the same whichever section it is about. */
+  /* THE BAND, THE HEAD AND THE TOTAL ARE THE THEAD AND THE TFOOT NOW, so a
+     tbody row is a row of the sheet and nothing else — except the names box,
+     which is a row of the tbody once Edit workers is pressed. The filler is
+     dropped for the same reason `sheetOf` drops it: it is not a cell. */
   const bodyRows = () => page.evaluate(() => [...document.querySelectorAll('#payroll-table tbody tr')]
-    .filter(tr => !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
-               && !tr.classList.contains('sp-sub-row'))
-    .map(tr => [...tr.children].map(td => {
+    .filter(tr => !tr.classList.contains('sp-names-row'))
+    .map(tr => [...tr.children].filter(td => !td.classList.contains('sp-fill')).map(td => {
       const i = td.querySelector('input'); return i ? (i.value || '_') : td.textContent.trim().replace(/\s+/g, ' '); })));
   check('…and the row redraws as adding up',
     ((await bodyRows())[1] || []).slice(-2)[0], '✓ 800');
@@ -297,10 +321,13 @@ const sheetOf = (page) => page.evaluate(() => {
              /* A checked row reads like Transplanting: the figures, no box. */
              boxes: !document.querySelector('#sp-seed-0-0.sp-in')
                     && !!document.querySelector('td#sp-seed-0-0.sp-cell-ro'),
-             cell: (([...document.querySelectorAll('#payroll-table tbody tr')]
-                     .filter(tr => !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
-                                && !tr.classList.contains('sp-sub-row'))[0] || {}).lastElementChild
-                     || { textContent: '' }).textContent.trim() };
+             cell: (() => {
+               const tr = [...document.querySelectorAll('#payroll-table tbody tr')]
+                 .filter(x => !x.classList.contains('sp-names-row'))[0];
+               if (!tr) return '';
+               const td = [...tr.children].filter(x => !x.classList.contains('sp-fill')).slice(-1)[0];
+               return td ? td.textContent.trim() : '';
+             })() };
   });
   check('Check writes the tick on the batch with its figures', [chk.batch, chk.at, chk.by, chk.workers],
     ['278', true, 'Elon Ting', { Siti: 2000, Rina: 1000 }]);
@@ -320,16 +347,27 @@ const sheetOf = (page) => page.evaluate(() => {
     await page.evaluate(() => (window.__WRITES.slice(-1)[0] || { row: {} }).row.checked_at)], [true, null]);
 
   // ── 5. The names, from a dropdown ──
-  const bar = await page.evaluate(() => [...document.querySelectorAll('#payroll-names .sp-chip')].map(c => c.firstChild.textContent));
-  check('the month list is drawn above the table', bar.slice(0, 2), ['Siti', 'Rina']);
+  /* EACH JOB OWNS ITS WORKERS AND THEY ARE SHUT UNTIL EDIT IS PRESSED.
+     They were one list above the sheet, shared by both jobs and always on
+     screen; they are a row inside the job's own band now, drawn only while
+     `_spNamesOpen[job]`, and every handler takes the job. So this section
+     opens the Seed Planting band first and then says what it always said. */
+  const JOB = 'seed';
+  const nameChips = () => page.evaluate(() =>
+    [...document.querySelectorAll('tr.sp-names-row .sp-chip')].map(c => c.firstChild.textContent));
+  check('the workers are shut until Edit workers is pressed', await nameChips(), []);
+  await page.evaluate((j) => toggleSeedPlantingNames(j), JOB);
+  await page.waitForTimeout(300);
+  const bar = await nameChips();
+  check('the month list is drawn on the job it belongs to', bar.slice(0, 2), ['Siti', 'Rina']);
   /* The dropdown is the POSITIONS; picking one draws its people as ticks
      -- *"选了后 就出现namelist去tick它"*. */
-  const opts = await page.evaluate(() => typeof _spBands === 'undefined' ? ['no _spBands'] :
-    _spBands.map(b => b.label + ': ' + b.names.join(',')));
+  const opts = await page.evaluate((j) => typeof _spBandsOf === 'undefined' ? ['no _spBandsOf'] :
+    (_spBandsOf[j] || []).map(b => b.label + ': ' + b.names.join(',')), JOB);
   check('Add worker is a dropdown of the active register by section, without names already on the list',
     opts, ['PN: Ani', 'UNN1: Nur Aina', 'Last month: Ana,Budi']);
   check('the dropdown offers the groups, never the people',
-    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name option')].map(o => o.value)),
+    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name-seed option')].map(o => o.value)),
     ['', 'g0', 'g1', 'g2', '__other']);
   /* NO STANDING ADD BUTTON -- *"add worker add batch 不用 直到选的时候 按
      confirm就直接下去"*. Confirm shows only once something is picked. */
@@ -338,41 +376,41 @@ const sheetOf = (page) => page.evaluate(() => {
   check('no Add worker / Add batch buttons left',
     await page.evaluate(() => [...document.querySelectorAll('#payroll-names button')].map(b => b.textContent.trim())
       .filter(x => /^\+?\s*Add (worker|batch)/i.test(x))), []);
-  check('Confirm is hidden before a position is picked', await shown('sp-name-confirm'), false);
-  await page.evaluate(() => { const s = document.getElementById('sp-new-name'); s.value = 'g1'; _spPickWorker('g1'); });
-  check('…and shows once one is', await shown('sp-name-confirm'), true);
+  check('Confirm is hidden before a position is picked', await shown('sp-name-confirm-seed'), false);
+  await page.evaluate(() => { const s = document.getElementById('sp-new-name-seed'); s.value = 'g1'; _spPickWorker('g1', 'seed'); });
+  check('…and shows once one is', await shown('sp-name-confirm-seed'), true);
   check('picking a group draws its people as ticks',
-    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list-seed .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
   /* FLEXI -- *"选了BNN worker然后就不能选UNN1 worker了 我要flexi的"*: a
      second group opens beside the first, and the dropdown stops offering
      the ones already open. */
-  await page.evaluate(() => { _spPickWorker('g0'); });
+  await page.evaluate(() => { _spPickWorker('g0', 'seed'); });
   check('a second group opens beside the first',
-    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-head')].map(h => h.firstChild.textContent.trim())),
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list-seed .sp-pick-head')].map(h => h.firstChild.textContent.trim())),
     ['UNN1', 'PN']);
   check('…and the dropdown offers only what is not open yet',
-    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name option')].map(o => o.value)),
+    await page.evaluate(() => [...document.querySelectorAll('#sp-new-name-seed option')].map(o => o.value)),
     ['', 'g2', '__other']);
-  if (process.env.SHOT) await page.locator('#payroll-names').screenshot({ path: process.env.SHOT });
-  await page.evaluate(() => { _spCloseGroup('PN'); });
+  if (process.env.SHOT) await page.locator('#payroll-table').screenshot({ path: process.env.SHOT });
+  await page.evaluate(() => { _spCloseGroup('PN', 'seed'); });
   check('× closes a group again',
-    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
-  await page.evaluate(() => { addSeedPlantingWorker(); });
+    await page.evaluate(() => [...document.querySelectorAll('#sp-pick-list-seed .sp-pick-tick')].map(x => x.value)), ['Nur Aina']);
+  await page.evaluate(() => { addSeedPlantingWorker('seed'); });
   check('Add with nothing ticked adds nobody and says so', /Tick at least one/.test(dialogs.pop() || ''), true);
-  await page.evaluate(() => { const x = document.querySelector('#sp-pick-list .sp-pick-tick'); x.checked = true; _spTick(x.value, true); addSeedPlantingWorker(); });
+  await page.evaluate(() => { const x = document.querySelector('#sp-pick-list-seed .sp-pick-tick'); x.checked = true; _spTick(x.value, true, 'seed'); addSeedPlantingWorker('seed'); });
   await page.waitForTimeout(200);
   check('picking one adds it and saves the month',
     await page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.job, x.row.names, x.opt && x.opt.onConflict])),
     [['Oct 2026', 'seed', ['Siti', 'Rina', 'Nur Aina'], 'month,job']]);
   await page.evaluate(() => {
-    const s = document.getElementById('sp-new-name'); s.value = '__other'; _spPickWorker('__other');
-    document.getElementById('sp-new-name-other').value = '  Pak   Long ';
-    addSeedPlantingWorker();
+    const s = document.getElementById('sp-new-name-seed'); s.value = '__other'; _spPickWorker('__other', 'seed');
+    document.getElementById('sp-new-name-other-seed').value = '  Pak   Long ';
+    addSeedPlantingWorker('seed');
   });
   await page.waitForTimeout(200);
   check('Other opens a box for a name on no list, tidied', await page.evaluate(() => _spCache['Oct 2026'].names),
     ['Siti', 'Rina', 'Nur Aina', 'Pak Long']);
-  try { await page.evaluate(() => removeSeedPlantingWorker(0)); } catch (e) {}
+  try { await page.evaluate(() => removeSeedPlantingWorker(0, 'seed')); } catch (e) {}
   check('a name with figures is not removed', /Siti has figures on 2 row/.test(dialogs.pop() || ''), true);
 
   // ── 6. 277, sown on 28 Sep, added to October from a dropdown ──
@@ -452,41 +490,45 @@ const sheetOf = (page) => page.evaluate(() => {
 
   // ── 8. Before the SQL is run: the rows show, the boxes take nothing ──
   const b = await boot(browser, { logs: LOGS, saved: [], names: [], noTable: true });
-  const nt = await b.page.evaluate(() => ({
-    rows: [...document.querySelectorAll('#payroll-table tbody tr')].filter(tr =>
-            !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
-         && !tr.classList.contains('sp-sub-row')).length,
-    disabled: [...document.querySelectorAll('#payroll-table input.sp-in')].every(i => i.disabled),
+  /* THE TWO JOBS ARE TWO TABLES, so the batches are counted over BOTH --
+     two rows each, which is what the one banded table used to show as four
+     rows of its own tbody. */
+  const nt = await b.page.evaluate((ids) => ({
+    rows: ids.reduce((n, id) => n + [...document.querySelectorAll('#' + id + ' tbody tr')]
+            .filter(tr => !tr.classList.contains('sp-names-row')).length, 0),
+    disabled: [...document.querySelectorAll('#payroll-table input.sp-in, #sp-hy-table input.sp-in')].every(i => i.disabled),
     hint: document.getElementById('payroll-hint').textContent,
     warn: document.getElementById('payroll-hint').classList.contains('pay-hint-warn')
-  }));
+  }), SP_TABLES);
   check('with no tables the batches still show, every box shut, and the file to run named',
     [nt.rows, nt.disabled, /RUN_ME_seed_planting_workers\.sql/.test(nt.hint), nt.warn], [4, true, true, true]);
   check('no page errors there either', b.errs, []);
 
   // ── 9. A new month starts empty and offers last month in one press ──
   const c = await boot(browser, { logs: LOGS, saved: [], names: [{ month: 'Sep 2026', names: ['Ana', 'Budi'] }], noTable: false });
-  const empty = await c.page.evaluate(() => ({
-    cols: [...document.querySelectorAll('#payroll-table tbody tr.sp-head')][0]
-            ? [...document.querySelectorAll('#payroll-table tbody tr.sp-head')[0].children].map(th => th.textContent.trim()) : [],
-    rows: [...document.querySelectorAll('#payroll-table tbody tr')].filter(tr =>
-            !tr.classList.contains('sp-job-row') && !tr.classList.contains('sp-head')
-         && !tr.classList.contains('sp-sub-row')).length,
+  const empty = await c.page.evaluate((ids) => ({
+    cols: (document.querySelector('#payroll-table thead tr.sp-head')
+            ? [...document.querySelector('#payroll-table thead tr.sp-head').children]
+                .filter(th => !th.classList.contains('sp-fill')).map(th => th.textContent.trim()) : []),
+    rows: ids.reduce((n, id) => n + [...document.querySelectorAll('#' + id + ' tbody tr')]
+            .filter(tr => !tr.classList.contains('sp-names-row')).length, 0),
     offer: [...document.querySelectorAll('#payroll-names button[onclick*="useLastMonth"]')].map(b => b.textContent.trim()).find(x => /last month/i.test(x)) || ''
-  }));
+  }), SP_TABLES);
   /* Four rows, not two: the same two batches under each of the two jobs. */
   check('no names yet: the batches still show, with no worker columns', [empty.rows, empty.cols],
     [4, ['Planted date', 'Batch', 'Qty planted', 'Keyed by workers', 'Checked']]);
   /* The one-press button came off at the office request (删掉); last
      month is a group in the dropdown now, picked and ticked. */
   check('no Use last month button any more', empty.offer, '');
+  await c.page.evaluate(() => toggleSeedPlantingNames('seed'));
+  await c.page.waitForTimeout(200);
   await c.page.evaluate(() => {
-    const i = _spBands.findIndex(b => /last month/i.test(b.label));
-    _spPickWorker('g' + i);
+    const i = (_spBandsOf.seed || []).findIndex(b => /last month/i.test(b.label));
+    _spPickWorker('g' + i, 'seed');
   });
   await c.page.evaluate(() => {
-    document.querySelectorAll('#sp-pick-list .sp-pick-tick').forEach(x => { x.checked = true; _spTick(x.value, true); });
-    addSeedPlantingWorker();
+    document.querySelectorAll('#sp-pick-list-seed .sp-pick-tick').forEach(x => { x.checked = true; _spTick(x.value, true, 'seed'); });
+    addSeedPlantingWorker('seed');
   });
   await c.page.waitForTimeout(200);
   check('last month is a group, picked and ticked in one Add', await c.page.evaluate(() => window.__NAMES.map(x => [x.row.month, x.row.job, x.row.names])),
@@ -504,10 +546,10 @@ const sheetOf = (page) => page.evaluate(() => {
     await d.page.evaluate(() => document.getElementById('payroll-hint').textContent.trim()), '');
     /* "design很丑 而且planted date batch这些字眼都不在中间". */
     const look = await d.page.evaluate(() => ({
-      off: [...document.querySelectorAll('tr.sp-head th')].map(th => {
+      off: [...document.querySelectorAll('tr.sp-head th')].filter(th => !th.classList.contains('sp-fill')).map(th => {
         const r = th.getBoundingClientRect(), w = (th.firstElementChild || th).getBoundingClientRect();
         return Math.abs((r.left + r.width / 2) - (w.left + w.width / 2)); }).filter(x => x > 2).length,
-      bands: [...new Set([...document.querySelectorAll('tr.sp-job-row td')].map(td => getComputedStyle(td).backgroundColor))].length,
+      bands: [...new Set([...document.querySelectorAll('th.sp-title')].map(th => getComputedStyle(th).backgroundColor))].length,
       batchTint: [...document.querySelectorAll('#payroll-table td.plot-td')].length
     }));
     check('every heading sits in the middle of its column, both job bands are one colour, no plot tint on the batch',
