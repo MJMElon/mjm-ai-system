@@ -1209,6 +1209,19 @@ function openRateForJob(key) {
   $('rf-rate').focus();
 }
 
+/* THE UNIT IS SHOWN WITH ITS FIRST LETTER UP, and what is STORED is left
+   exactly as it was keyed — *"seedling plot plot 第一个字母大写"*. The column
+   carried `Polybag`, `Seedling`, `seedling` and `plot` one under the other,
+   which reads as four different kinds of thing rather than one column. It is
+   the SHOWING and nothing else: the claim prints the office's own spelling
+   (`pnJobRate` hands back the stored unit), and rewriting the rows would be
+   this file deciding how somebody else spelled their own job. A row keyed
+   lowercase next month reads right without anybody tidying it. */
+function unitTxt(u) {
+  const s = String(u == null ? '' : u).trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
+}
+
 /* ════ CULLING MONITORING ON PIECE RATE ════
    The two Culling Monitoring prices are the 11th and 12th rows of the MN
    list, and they are edited HERE. The price is still dated: a save writes
@@ -1241,7 +1254,7 @@ function _cullRateRows(n) {
     return `<tr data-cull="${k.kind}">
         <td style="color:var(--text-faint);width:44px;">${n + i + 1}</td>
         <td class="l" style="font-weight:700;color:var(--text-head);">${esc(k.job)}</td>
-        <td>plot</td>
+        <td>${esc(unitTxt('plot'))}</td>
         <td class="money">${money}</td>
         <td>Culling Monitoring</td>
         <td><span class="pill pill-on">Active</span></td>
@@ -1320,7 +1333,7 @@ function renderRates() {
       <tr>
         <td style="color:var(--text-faint);width:44px;">${i + 1}</td>
         <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.job_desc)}</td>
-        <td>${esc(r.unit || '—')}</td>
+        <td>${esc(unitTxt(r.unit))}</td>
         <td class="money">${rateTxt(r.rate)}</td>
         <td>${esc(CAT_LABEL[r.category || ''] || r.category)}${
           r.category === 'maintenance'
