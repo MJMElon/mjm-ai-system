@@ -8518,9 +8518,30 @@ function liClaim(ym) {
     const qty = LI_NURS.reduce((s, g) => s + (Number(MJMMaintPlots.doLoaderQty(d, g, lines)) || 0), 0);
     if (!qty) return;
     const al = String(d.al_number || '').trim().toUpperCase();
+    /* The unit price is the AL's own price_per_unit, read straight off the
+       order -- never worked back out of a value. Value = qty x that price. */
     const price = Object.prototype.hasOwnProperty.call(li.prices, al) ? li.prices[al] : null;
+    /* Location: the nurseries the DO's plots are in, in the claim's order. */
+    const nurs = [...new Set(lines.filter(l => l.qty > 0 && l.nursery).map(l => l.nursery))];
+    const location = ['PN', ...LI_NURS].filter(n => nurs.includes(n)).concat(nurs.filter(n => !['PN', ...LI_NURS].includes(n)))
+      .map(n => String(n).replace(/^UNN(\d)$/, 'UNN $1')).join(', ');
     dos.push({ date: d.delivery_date, do: d.do_number || '', customer: li.customers[al] || d.remark || '',
-               al: d.al_number || '', qty, price, value: price == null ? null : qty * price });
+               al: d.al_number || '', location, qty, price, value: price == null ? null : qty * price });
+  });
+  /* Total sales: every DO delivered this month that is a sale (not
+     cancelled, not a CAL- calibration DO), whoever loaded it, PN included,
+     at its full total_qty. The incentive table above is only what the three
+     gangs loaded, so the two are named apart. */
+  let salesQty = 0, salesValue = 0, salesNoPrice = 0;
+  (maint.doRecords || []).forEach(d => {
+    if (!_doIsLoadingWork(d)) return;
+    if (String(d.delivery_date || '').slice(0, 7) !== ym) return;
+    const q = Number(d.total_qty) || maintDoLines(d).reduce((s, l) => s + (Number(l.qty) || 0), 0);
+    if (!q) return;
+    salesQty += q;
+    const al = String(d.al_number || '').trim().toUpperCase();
+    const pr = Object.prototype.hasOwnProperty.call(li.prices, al) ? li.prices[al] : null;
+    if (pr == null) salesNoPrice++; else salesValue += q * pr;
   });
   dos.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.do).localeCompare(String(b.do)));
   const qty = dos.reduce((s, x) => s + x.qty, 0);
@@ -8531,7 +8552,7 @@ function liClaim(ym) {
     return { name: w.full_name, role: w.role || '', section: w.section || '', years: (rule.people[w.full_name] || {}).years,
              pct: p.pct, pctFrom: p.from, amount: p.pct == null ? null : value * p.pct / 100 };
   });
-  return { ym, rule, dos, qty, value, noPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
+  return { ym, rule, dos, qty, value, noPrice, salesQty, salesValue, salesNoPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
 }
 function _liPct(v) { return v == null ? '—' : (Number(v).toLocaleString('en-MY', { maximumFractionDigits: 3 }) + '%'); }
 
@@ -8544,10 +8565,10 @@ async function renderLoadingIncentivePay() {
   const fig = v => Number(v || 0).toLocaleString('en-MY');
   const doRows = C.dos.length ? C.dos.map((x, i) => `<tr>
       <td>${i + 1}</td><td>${esc(fmtDay(x.date))}</td><td>${esc(x.do)}</td>
-      <td class="l">${esc(x.customer)}</td><td class="num">${fig(x.qty)}</td>
+      <td class="l">${esc(x.customer)}</td><td>${esc(x.location || '—')}</td><td class="num">${fig(x.qty)}</td>
       <td class="num" ${x.price == null ? 'title="No price on this AL"' : ''}>${x.price == null ? '—' : moneyFig(x.price)}</td>
       <td class="num">${x.value == null ? '—' : moneyFig(x.value)}</td></tr>`).join('')
-    : `<tr><td colspan="7" class="empty">No DO loaded by BNN, UNN 1 or UNN 2 this month.</td></tr>`;
+    : `<tr><td colspan="8" class="empty">No DO loaded by BNN, UNN 1 or UNN 2 this month.</td></tr>`;
   const pRows = C.people.length ? C.people.map((p, i) => `<tr>
       <td>${i + 1}</td><td class="l">${esc(p.name)}</td><td>${esc(p.role)}</td><td>${esc(p.section)}</td>
       <td class="num">${p.years == null || p.years === '' ? '—' : esc(String(p.years))}</td>
@@ -8559,11 +8580,13 @@ async function renderLoadingIncentivePay() {
     ${li.error ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
     ${C.noPrice ? `<div class="warn">${C.noPrice} DO${C.noPrice === 1 ? ' has' : 's have'} no price on its AL, so ${C.noPrice === 1 ? 'it is' : 'they are'} not in the value.</div>` : ''}
     <div class="card"><div class="tbl-wrap"><table id="li-do-table">
-      <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Qty (Palms)</th>
+      <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Location</th><th>Qty (Palms)</th>
         <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
       <tbody>${doRows}</tbody>
-      <tfoot><tr><td colspan="4">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
+      <tfoot><tr><td colspan="5">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
     </table></div></div>
+    <p class="foot-note" id="li-sales-note">This is only what the BNN, UNN 1 and UNN 2 gangs loaded, not the total sales.
+      Total sales this month: <b>${fig(C.salesQty)}</b> palms${C.salesValue ? `, RM ${moneyFig(C.salesValue)}` : ''}${C.salesNoPrice ? ` (${C.salesNoPrice} DO${C.salesNoPrice === 1 ? '' : 's'} with no AL price not in the RM)` : ''}.</p>
     <div class="card" style="margin-top:12px;"><div class="tbl-wrap"><table id="li-pay-table">
       <thead><tr><th>No.</th><th class="l">Person in Charge</th><th>Role</th><th>Location</th>
         <th>Tenure (Years)</th><th>Incentive (%)</th><th>Incentive (RM)</th></tr></thead>
