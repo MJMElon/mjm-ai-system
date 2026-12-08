@@ -195,13 +195,13 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {}, hover: true });
-    ok(/Batch 228: 2,693 \/ 3,074&#10;Batch 229: 5,019 \/ 9,047&#10;Balance: 4,409 \(sales on going\)/.test(h), 'the hover reads one line a batch and the balance', cellOf(h, '2026-08'));
+    ok(/Batch&#9;Sold&#9;Transplant&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;3,074&#9;&#10;229&#9;5,019&#9;9,047&#9;&#10;—&#10;Total&#9;7,712&#9;12,121&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {}, hover: true }) : '';
-  ok(/Balance: 3,062 \(culled 25.26%\), 7,712 \(sold 63.63%\)/.test(h2), 'culled, off Plots & cycles: "Balance: 3,062 (culled 25.26%), 7,712 (sold 63.63%)", a share of what went in', cellOf(h2, '2026-08'));
+  ok(/Where they went&#10;\{s\}Sold&#9;7,712&#9;63\.63%&#10;\{c\}Culled&#9;3,062&#9;25\.26%/.test(h2), 'culled, off Plots & cycles: where they went, sold 7,712 (63.63%) and culled 3,062 (25.26%), a share of what went in', cellOf(h2, '2026-08'));
   // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
   // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
   {
@@ -216,7 +216,7 @@ if (F.rot) {
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
     const tip2 = cellOf(g2, '2026-08');
-    ok(/Balance: 171 \(culled 7\.27%\), 1,919 \(sold 81\.59%\), 262 \(transferred 11\.14%\)/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
+    ok(/\{s\}Sold&#9;1,919&#9;81\.59%&#10;\{c\}Culled&#9;171&#9;7\.27%&#10;\{x\}Transferred to -R&#9;262&#9;11\.14%&#10;—&#10;Total&#9;2,352&#9;100\.00%/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
   }
   // The transfer is filed under the -R plot it went to and read off the remark onto B1.
   if (F.hist) {
@@ -258,7 +258,7 @@ if (F.rot) {
   const g = F.grid(F.rot(m, 'BNN', 2026, [{ plot: 'B5', day: '2026-04-02', batch: '226', qty: 411 }], { B5: 6788 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
   const c = cellOf(g, '2026-04');
   const sT = (c.match(/class="ln s[^"]*" title="([^"]*)"/) || [])[1] || '', tT = (c.match(/class="ln t[^"]*" title="([^"]*)"/) || [])[1] || '';
-  ok(/Batch 226/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
+  ok(/&#10;226&#9;411/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
   ok(tT === 'Transplanted:&#10;Batch 231: 6,018', 'the transplant line hover is "Transplanted:" then one line a batch', tT);
   ok(!/B5 · 2026-04/.test(c), 'no plot and month line', c);
 }
@@ -305,7 +305,7 @@ if (F.rot && F.grid) {
   const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B8', batches: bs, cycles: [{ batches: bs }] }] }] };
   const sa = [['2025-11-03', '301', 5500], ['2026-06-04', '302', 3800]].map(([day, batch, qty]) => ({ plot: 'B8', day, batch, qty }));
   const sumOf = (y, ym) => { const rows = F.rot(m, 'BNN', y, sa, { B8: 10000 }, '2026-12', {}); const g = F.grid(rows, { year: y, todayYM: '2026-12', set: {}, hover: true });
-    const bal = (g.match(/Balance: [^&"]*/) || [''])[0]; const mo = rows[0].months.find(x => x.ym === ym) || {};
+    const bal = (g.match(/Where they went(&#10;\{[^"]*?%)+/) || [''])[0].replace(/&#9;[0-9,]+&#9;/g, ' '); const mo = rows[0].months.find(x => x.ym === ym) || {};
     return { bal, sum: (bal.match(/[0-9.]+%/g) || []).reduce((a, x) => a + parseFloat(x), 0), pct: mo.colPct }; };
   // a sale dated after the 3rd culling counts in the culled month (Oct 2025, May 2026)
   const a = sumOf(2025, '2025-10'), b = sumOf(2026, '2026-05');

@@ -2438,3 +2438,14 @@ th.wk-th.sp-title{text-align:left !important;}
 .li-ptbl td.li-qty{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
 .li-ptbl td.li-grp{color:var(--text-faint);}
 .li-ptbl td.li-none{text-align:center;color:var(--text-faint);padding:1.2rem;}
+
+/* Loading Seedlings: one section per nursery, each foldable (renderLoadingSeedlingsPayroll). */
+#payroll-table th.ls-grp { background: #eef5f0 !important; text-align: left !important; padding: 6px 10px !important;
+  border-left: 2px solid #b9d3c2 !important; border-bottom: 1px solid #d6e4da !important; }
+#payroll-table .ls-grp-btn { all: unset; cursor: pointer; font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  color: var(--green-text, #1b4332); display: inline-flex; align-items: center; gap: 6px; pointer-events: auto !important; opacity: 1 !important; }
+#payroll-table .ls-grp-n { font-size: 10px; font-weight: 700; background: #fff; border: 1px solid #b9d3c2;
+  border-radius: 999px; padding: 0 6px; color: #4a6b57; }
+#payroll-table td.ls-shut, #payroll-table th.ls-shut-h { background: #f6f8f7; color: #4a6b57; font-weight: 700;
+  text-align: center; border-left: 2px solid #b9d3c2; }
+#payroll-table .ls-first { border-left: 2px solid #b9d3c2 !important; }

@@ -24,6 +24,12 @@ const codec = slice('const T6_DOC_SEP', 'let t6_plotData');
 ok(!!code, 'the filled packing list code is in the page');
 ok(/id="t8-filled-input"[^>]*\bmultiple\b/.test(SRC), 'its picker takes several files');
 ok(SRC.indexOf('id="t8-filled-zone"') > SRC.indexOf('id="t8-dropzone"'), 'it sits under the AI scan box');
+/* *"upload的东西直接进去该格子里 不然完全不知道谁是谁"*. The chips hung UNDER
+   the dashed box, hard left, between it and the green AI scan box above, so
+   by the look of them they belonged to neither. No closing div between the
+   two ids is exactly "the list is inside the box". */
+const zoneToList = slice('id="t8-filled-zone"', 'id="t8-filled-list"');
+ok(!!zoneToList && !/<\/div>/.test(zoneToList), 'the files are drawn INSIDE the box, not hanging under it');
 ok(/'Seed_Audit_Action', 'Seed_Audit_PackingList'\]/.test(SRC), 'the row belongs to the Seed Audit tab');
 ok(/loadFilledPackingList\(batchId\)/.test(SRC), 'opening the tab loads it');
 const REP = fs.readFileSync(path.join(__dirname, '..', 'operation', 'operation_reports.html'), 'utf8');
@@ -34,8 +40,8 @@ if (!code || !codec) { console.log(`\n${failed} failure(s)`); process.exit(1); }
   const browser = await chromium.launch();
   const pg = await browser.newPage();
   await pg.setContent(`<div id="tab-8"><input id="f-batchno"><input id="f-brand" value="AA"><input id="f-datereceived" value="2026-11-10">
-    <div id="t8-filled-wrap" class="hidden"><div id="t8-filled-zone"><input type="file" id="t8-filled-input" multiple><p id="t8-filled-hint"></p></div>
-    <div id="t8-filled-list"></div></div><button id="save-t8-btn">Save</button><div id="rowsbox"><div class="t8-bag-row" id="r1"><input class="t8-bag-no" value="14525"><input class="t8-supplier-qty" value="250"><input class="t8-received-qty" value="250"></div></div><textarea id="t8-batch-remark"></textarea></div>`);
+    <div id="t8-filled-wrap" class="hidden"><div id="t8-filled-zone"><input type="file" id="t8-filled-input" multiple><p id="t8-filled-hint"></p>
+    <div id="t8-filled-list"></div></div></div><button id="save-t8-btn">Save</button><div id="rowsbox"><div class="t8-bag-row" id="r1"><input class="t8-bag-no" value="14525"><input class="t8-supplier-qty" value="250"><input class="t8-received-qty" value="250"></div></div><textarea id="t8-batch-remark"></textarea></div>`);
   await pg.addScriptTag({ content: `
     window.rows = []; window.toasts = []; window.uploads = 0; window.viewed = null; window.ops = [];
     function showToast(m, t) { toasts.push({ m, t }); }
@@ -59,7 +65,9 @@ if (!code || !codec) { console.log(`\n${failed} failure(s)`); process.exit(1); }
     function setEditMetaUI() {}
     ${save || ''}
     window.save = typeof saveSeedAudit === 'function' ? saveSeedAudit : null;
-    window.api = { load: loadFilledPackingList, up: uploadFilledPackingList, rm: removeFilledPackingList, open: openFilledPackingList, docs: () => t8FilledDocs };
+    window.api = { load: loadFilledPackingList, up: uploadFilledPackingList, rm: removeFilledPackingList, open: openFilledPackingList, docs: () => t8FilledDocs, render: renderFilledPackingList };
+    window.picked = 0;
+    document.getElementById('t8-filled-input').click = () => { window.picked++; };
     window.f = (n, t) => new File(['x'], n, { type: t || 'image/jpeg' });
     window.setBatch = v => { document.getElementById('f-batchno').value = v; };
     window.shown = id => !document.getElementById(id).classList.contains('hidden');
@@ -88,6 +96,23 @@ if (!code || !codec) { console.log(`\n${failed} failure(s)`); process.exit(1); }
   ok(r.docs.length === 2 && r.docs[0].name === 'page 1.jpg', 'both files are on the record, names kept (a space included)');
   ok(r.t.t === 'success' && r.chips === 2, 'it says so and draws both');
 
+  /* 不然完全不知道谁是谁 — the chip has to be IN the box it was dropped on. */
+  ok(await pg.evaluate(() => document.getElementById('t8-filled-zone')
+      .contains(document.querySelector('.t8-filled-open'))), 'the file sits inside the box, not under it');
+  /* And then the box must not swallow it: the whole box opens the picker. */
+  await pg.evaluate(() => { window.picked = 0; window.viewed = null; document.querySelector('.t8-filled-open').click(); });
+  r = await pg.evaluate(() => ({ picked, viewed }));
+  ok(r.picked === 0 && r.viewed && r.viewed.n === 'page 1.jpg', 'pressing a file opens it and does NOT open the picker');
+  /* The cross is pressed with the confirm answering NO, so the guard is
+     driven without moving the list the checks below are counting. */
+  await pg.evaluate(() => { window.confirm = () => false; window.picked = 0;
+    document.querySelector('.t8-filled-x').click(); });
+  await pg.waitForTimeout(20);
+  r = await pg.evaluate(() => { window.confirm = () => true; return { picked, n: api.docs().length }; });
+  ok(r.picked === 0 && r.n === 2, '…and nor does pressing its cross');
+  await pg.evaluate(() => { window.picked = 0; document.getElementById('t8-filled-hint').click(); });
+  ok(await pg.evaluate(() => picked === 1), '…while the box itself still opens it');
+
   await pg.evaluate(async () => { await save(); });
   r = await pg.evaluate(() => ({ audits: rows.filter(x => x.transaction_type === 'Seed_Audit').length, t: toasts.pop() }));
   ok(r.audits === 1 && r.t.t === 'success', 'with it attached, Save goes through too');
@@ -115,6 +140,16 @@ if (!code || !codec) { console.log(`\n${failed} failure(s)`); process.exit(1); }
   await pg.evaluate(() => { api.load('281'); });
   await pg.waitForTimeout(50);
   ok(await pg.evaluate(() => document.querySelectorAll('.t8-filled-x').length === 0 && document.querySelectorAll('.t8-filled-open').length === 3), 'and draws no cross, while the files still open');
+
+  /* THE ONE SCREEN WHERE THE CHIPS CANNOT BE IN THE BOX: a batch before 281
+     holding files has the box hidden and the files shown all the same — a
+     record is never hidden, only the prompt. One node, moved out to the wrap. */
+  await pg.evaluate(() => { setBatch('280'); api.render(); });
+  r = await pg.evaluate(() => ({ wrap: shown('t8-filled-wrap'), zone: shown('t8-filled-zone'),
+    chips: document.querySelectorAll('.t8-filled-open').length,
+    inZone: document.getElementById('t8-filled-zone').contains(document.querySelector('.t8-filled-open')) }));
+  ok(r.wrap && !r.zone && r.chips === 3 && !r.inZone,
+     'batch 280 holding files: the box is hidden and the files are still shown -> ' + JSON.stringify(r));
 
   await browser.close();
   console.log(failed ? `\n${failed} failure(s)` : '\nall good');

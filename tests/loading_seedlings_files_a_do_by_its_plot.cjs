@@ -34,8 +34,9 @@ vm.runInContext(`
   function jobWorkers(n) { return { BNN: ['Yuyak', 'Ali'], UNN2: ['Anton', 'Budi'], UNN1: ['Repi'] }[n] || []; }
   function dropEmptyLeavers(list) { return list; }
   function esc(v) { return String(v); }
+  var LS_GANG_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2'], LS_SHUT_KEY = 'x', LS_LOADING_GANGS = ['BNN', 'UNN1', 'UNN2'];
   ${['_doIsLoadingWork', '_doLines', '_doPlotNurseries', '_loadingRowOrder', 'loadingSeedlingsRows',
-     '_loadingShare', '_loadingShareText', 'loadingSheetWorkers', '_loadingColHead', '_loadingColHtml'].map(lift).join('\n')}
+     '_loadingShare', '_loadingShareText', 'loadingSheetWorkers', '_loadingColHead', '_loadingColHtml', '_loadingShut', '_loadingGroups'].map(lift).join('\n')}
 `, ctx);
 const DOS = [
   { id: 1, do_number: 'DO-B7', delivery_date: '2026-11-02', total_qty: 100, plot_1: 'B7', worked_by_by_nursery: { BNN: ['Yuyak', 'Ali'] } },
@@ -53,13 +54,16 @@ is(rows('UNN2').map(r => r.d.do_number).sort(), ['DO-EA032901', 'DO-HJBX2401', '
    'the DOs off UNN 2 plots are on the UNN 2 tab, whoever loaded them');
 
 console.log('\n-- 2. The gang that loaded it comes with it');
-is(cols('UNN2').map(c => c.g + ':' + c.w), ['UNN2:Anton', 'UNN2:Budi', 'BNN:Yuyak', 'BNN:Ali'],
-   'the BNN workers ticked on a UNN 2 DO are columns on the UNN 2 tab');
-is((() => { try { const h = vm.runInContext(`_loadingColHtml({ g: 'BNN', w: 'Yuyak' }, 'UNN2')`, ctx); return /nowrap[^>]*>Yuyak<\/span><span[^>]*font-size:10px[^>]*>BNN<\/span>$/.test(h); } catch (e) { return e.message; } })(), true,
-  'a visiting worker reads the name on one line, the short code BNN small under it');
+is(cols('UNN2').map(c => c.g + ':' + c.w), ['UNN2:Anton', 'UNN2:Budi', 'BNN:Yuyak', 'BNN:Ali', 'UNN1:Repi'],
+   'every nursery crew is a column on the UNN 2 tab, this nursery first, ticked or not');
+is((() => { try { const h = vm.runInContext(`_loadingColHtml({ g: 'BNN', w: 'Yuyak' }, 'UNN2')`, ctx); return /nowrap[^>]*>Yuyak<\/span>$/.test(h); } catch (e) { return e.message; } })(), true,
+  'a worker heading is the name alone -- the nursery is the section above it');
+is((() => { try { return vm.runInContext(`_loadingGroups(${JSON.stringify([{g:'BNN',w:'Yuyak'},{g:'UNN2',w:'Anton'},{g:'BNN',w:'Ali'},{g:'UNN1',w:'Budi'}])}, 'UNN2').map(x => x.g + ':' + x.cols.map(c => c.w).join('+'))`, ctx); } catch (e) { return e.message; } })(),
+   ['UNN2:Anton', 'BNN:Yuyak+Ali', 'UNN1:Budi'], 'one section per nursery, this nursery first, then BNN, UNN 1, UNN 2');
 is((() => { try { return vm.runInContext(`_loadingColHead({ g: 'BNN', w: 'Yuyak' }, 'UNN2')`, ctx); } catch (e) { return e.message; } })(), 'Yuyak (BNN)',
    'a visiting worker says which gang');
-is(cols('BNN').map(c => c.g + ':' + c.w), ['BNN:Yuyak', 'BNN:Ali'], 'the BNN tab has only the BNN crew');
+is(cols('BNN').map(c => c.g + ':' + c.w), ['BNN:Yuyak', 'BNN:Ali', 'UNN1:Repi', 'UNN2:Anton', 'UNN2:Budi'],
+   'the BNN tab offers every crew too, BNN first (the office: show all the workers)');
 
 console.log('\n-- 3. The shares are the claim own (doLoaderQty): nobody pay moves');
 {

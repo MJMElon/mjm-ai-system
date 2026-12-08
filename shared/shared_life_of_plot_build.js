@@ -237,9 +237,6 @@
         const full = P.trCycleWithin != null && P.trCycleWithin !== '' ? Number(P.trCycleWithin) || 0 : 5;
         if (hide > 0 && raw < hide && !P.trShowSmall) return { show: false, pct: Math.max(1, Math.round(raw)), raw, small: true };
         if (fixed != null) return { show: true, pct: fixed, raw };
-        // A cycle's own share (rawPct) is already split to whole numbers that add to exactly 100
-        // (lpCycleTrPct): snapping one month to 100 on its own makes the cycle read 103.
-        if (rawPct != null) return { show: true, pct: Math.round(raw), raw };
         if (full > 0 && raw >= 100 - full) return { show: true, pct: 100, raw };
         if (step > 0) return { show: true, pct: Math.min(100, Math.max(step, Math.round(raw / step) * step)), raw };
         return { show: true, pct: Math.floor(raw), raw };
@@ -698,32 +695,39 @@
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
-                const tipAS = []
-                    .concat(bl.map(b => `Batch ${b.batch}: ${fmt(b.sold)} / ${fmt(b.total)}`))
-                    .concat(bl.length ? [(() => {
-                        /* Culled: the culling and the sales, each a share of what went in.
-                           Still selling: the balance and sales on going. */
-                        const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                        if (!bl.every(b => b.culled)) return `Balance: ${fmt(bal)} (sales on going)`;
-                        /* The culled figure and rate are the Plots & cycles card own: its
-                           3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
-                        const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
-                        const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what THIS ROUND put in (the office: 17%, not 4% of the part)
-                        // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
-                        const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
-                        return `Balance: ${fmt(c3)} (culled ${pc(c3)}%), ${fmt(sd)} (sold ${pc(sd)}%)` + (xf > 0 ? `, ${fmt(xf)} (transferred ${pc(xf)}%)` : '');
-                    })()] : [])
-                    .concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : [])
-                    .join('&#10;');
+                /* THE ACTUAL HOVER IS A SMALL TABLE (the office laid it out: batch,
+                   sold / put in, a total that is the cell own figure, then where the
+                   seedlings went). Plain text with &#9; between cells and &#10;
+                   between lines, so a caller still reading the title gets words;
+                   lpRtipHtml draws it as a table. A "—" line is the rule over the
+                   total; {s} {c} {x} are the coloured dots. */
+                const tipAS = bl.length ? (() => {
+                    const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
+                    const L = ['Batch&#9;Sold&#9;Transplant&#9;{span}Sold percentage']
+                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
+                    if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
+                    /* The culled figure and rate are the Plots & cycles card own: its
+                       3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
+                    const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
+                    const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what THIS ROUND put in (the office: 17%, not 4% of the part)
+                    // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
+                    const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
+                    return L.concat(['', 'Where they went', `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
+                        .concat(xf > 0 ? [`{x}Transferred to -R&#9;${fmt(xf)}&#9;${pc(xf)}%`] : [])
+                        // and a total under them (the office: "最底下加一个 total 100%"), worked out, never written as 100
+                        .concat(['—', `Total&#9;${fmt(sd + c3 + xf)}&#9;${pc(sd + c3 + xf)}%`]).join('&#10;');
+                })() : '';
+                const tipASx = [tipAS].concat(x.colOlder ? [`${fmt(x.colOlder)} of an earlier round (${(x.colOlderB || []).join(', ')}), not counted`] : []).filter(Boolean).join('&#10;');
                 // "transplanted: / batch xxx: xxxx": one line a batch that went in.
                 const tipAT = x.tr > 0 ? [`Transplanted${x.trHide ? ' (small month, not shown)' : ''}:`].concat((x.trB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // A month that sold only the round before is not drawn (the office:
                 // "只需要show plan和cumulative的").
                 // ONE colour for sales, never light to dark (the office: "sales我也不要
                 // 浅到深 固定一个颜色就好").
-                const sl = x.colMine > 0 ? `<span class="ln s s1" title="${tipAS}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
+                const sl = x.colMine > 0 ? `<span class="ln s s1" title="${tipASx}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
                 const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1" title="${tipAT}">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
-                const tipA = !sl && !tl ? [x.col > 0 ? tipAS : '', tipAT].filter(Boolean).join('&#10;') : '';
+                const tipA = !sl && !tl ? [x.col > 0 ? tipASx : '', tipAT].filter(Boolean).join('&#10;') : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';
@@ -897,7 +901,58 @@
 .lp-rot-grid [data-rtip]:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(60,30,60,.22), 0 1px 0 rgba(255,255,255,.7) inset; position:relative; z-index:3; }
 .lp-rot-grid [data-rtip]:active { transform:translateY(0); box-shadow:0 1px 3px rgba(60,30,60,.25); }
 .lp-rot-grid [data-rtip].on { box-shadow:0 0 0 2px #7a4a82; }
-#lp-rtip { position:fixed; z-index:9000; max-width:340px; background:#2b2116; color:#fbf5fc; font-size:13.5px; font-weight:600; line-height:1.5; padding:9px 12px; border-radius:10px; white-space:pre-wrap; box-shadow:0 10px 24px rgba(0,0,0,.28); display:none; }`;
+#lp-rtip { position:fixed; z-index:9000; max-width:340px; background:#2b2116; color:#fbf5fc; font-size:13.5px; font-weight:600; line-height:1.5; padding:9px 12px; border-radius:10px; white-space:pre-wrap; box-shadow:0 10px 24px rgba(0,0,0,.28); display:none; }
+#lp-rtip table { border-collapse:collapse; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#lp-rtip td { padding:1px 0 1px 10px; }
+#lp-rtip td:first-child { padding-left:0; }
+#lp-rtip td.n { text-align:right; }
+#lp-rtip tr.hd td { color:#cdb9cf; font-weight:600; font-size:12px; }
+#lp-rtip tr.tot td { border-top:1px solid rgba(251,245,252,.45); padding-top:4px; font-weight:800; }
+#lp-rtip table.grid td { border:1px solid rgba(251,245,252,.3); padding:3px 9px; }
+#lp-rtip table.grid tr.tot td { border-top:2px solid rgba(251,245,252,.6); padding-top:3px; }
+#lp-rtip table.grid tr.hd td { text-align:center; }
+#lp-rtip table.grid td.span { text-align:center; vertical-align:middle; white-space:normal; max-width:84px; line-height:1.25; }
+#lp-rtip .gap { height:8px; }
+#lp-rtip .h { color:#cdb9cf; font-size:12px; }
+#lp-rtip .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
+#lp-rtip .rd.s { background:#DDA04B; } #lp-rtip .rd.c { background:#a8a29e; } #lp-rtip .rd.x { background:#6fb1e6; }`;
+    /* A tip text into HTML: lines holding a tab are table rows (cells split on the
+       tab, figures right-aligned), a "—" line puts a rule over the next row, an
+       empty line is a gap, anything else a plain line. Every cell is escaped. */
+    function lpRtipHtml(t) {
+        const e = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const dot = v => v.replace(/^\{([scx])\}/, (m, k) => `<i class="rd ${k}"></i>`);
+        let out = '', rows = [], rule = false, head = true, grid = false;
+        // The batch table is a GRID (the office: "这里做成格子 对齐"): every cell lined.
+        // A heading cell marked {span} is MERGED down over the rows under it until the
+        // total row (the office: "85%那个column上三个merge起来 里面写 sold percentage"):
+        // those rows' own cell in that column is dropped.
+        const flush = () => {
+            if (rows.length) {
+                const h = rows[0], si = h.th ? h.c.findIndex(v => v.startsWith('{span}')) : -1;
+                let n = 0; if (si >= 0) { while (n < rows.length && !rows[n].tot) n++; h.c[si] = h.c[si].slice(6); }
+                out += `<table${grid ? ' class="grid"' : ''}>` + rows.map((r, ri) => `<tr class="${r.tot ? 'tot' : ''}${r.th ? ' hd' : ''}">` + r.c.map((v, i) => {
+                    if (si >= 0 && i === si && ri > 0 && ri < n) return '';
+                    const span = si >= 0 && i === si && ri === 0 && n > 1 ? ` rowspan="${n}"` : '';
+                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v))}</td>`;
+                }).join('') + '</tr>').join('') + '</table>';
+            }
+            rows = []; head = true; grid = false;
+        };
+        String(t || '').split('\n').forEach(ln => {
+            if (ln.includes('\t')) {
+                const c = ln.split('\t');
+                const th = head && /^Batch$/.test(c[0]); if (th) grid = true;
+                rows.push({ c, th, tot: rule });
+                rule = false; head = false; return;
+            }
+            if (ln === '—') { rule = true; return; }
+            flush();
+            out += ln === '' ? '<div class="gap"></div>' : `<div class="${/^Where they went$/.test(ln) ? 'h' : ''}">${e(ln)}</div>`;
+        });
+        flush();
+        return out;
+    }
     let _lpRtipOn = null;
     function lpRotBindTips() {
         if (typeof document === 'undefined' || document._lpRtipBound) return;
@@ -908,7 +963,7 @@
             const el = e.target && e.target.closest ? e.target.closest('.lp-rot-grid [data-rtip]') : null;
             if (!el || el === _lpRtipOn) { close(); return; }
             close();
-            const b = box(); b.textContent = el.getAttribute('data-rtip'); b.style.display = 'block';
+            const b = box(); b.innerHTML = lpRtipHtml(el.getAttribute('data-rtip')); b.style.display = 'block';
             const r = el.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight;
             let x = Math.min(Math.max(8, r.left), innerWidth - w - 8), y = r.bottom + 6;
             if (y + ht > innerHeight - 8) y = Math.max(8, r.top - ht - 6);

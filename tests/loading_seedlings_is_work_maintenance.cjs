@@ -42,7 +42,9 @@ const WORKER = 'Siti Binti Abu';
 /* B1 is BNN's own plot by shared_maint_plots.js's BASE list — no
    shared_plots/nops_maint_custom_plots fixture needed to resolve it. */
 const DB = {
-  mjmnpayroll_workers: [{ id: 1, full_name: WORKER, section: 'BNN', status: 'active' }],
+  mjmnpayroll_workers: [{ id: 1, full_name: WORKER, section: 'BNN', status: 'active' },
+    /* Inactive, nothing loaded: the office asked for no line for such a name. */
+    { id: 2, full_name: 'revi', section: 'BNN', role: 'General Worker', active: false, updated_at: '2026-12-25T00:00:00Z' }],
   mjmnpayroll_piece_rates: [
     { id: 1, job_desc: 'Loading Seedlings', rate: 0.05, unit: 'Bag',
       category: 'maintenance', group_code: 'MN', active: true }
@@ -181,31 +183,76 @@ async function boot(browser) {
   check('priced at capacity × rate', read.pay, 25);
 
   console.log('\nThe screen itself');
-  checkTrue('a nursery picker is drawn on this tab (round buttons)',
-            await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length > 0));
-  checkTrue('BNN / UNN1 / UNN2 are the three circles, same as Work Maintenance',
-            await page.evaluate(() =>
-              [...document.querySelectorAll('#loading-nursery-pills .npill')].map(b => b.dataset.code).join(',') ===
-              [...document.querySelectorAll('#maint-nursery-pills .npill')].map(b => b.dataset.code).join(',')));
+  /* ONE SHEET FOR THE THREE NURSERIES (the office: "不要分Nursery，No 后就有
+     一个Location ... 过后就3个nursery的title"): no nursery circles on this tab,
+     a Location column after No., and a capacity column per nursery. */
+  checkTrue('no nursery picker on this tab -- it is all three nurseries',
+            await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length === 0));
+  check('an inactive worker with no loading is not a line on the claim',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table tbody tr')].some(tr => /\brevi\b/.test(tr.textContent))), false);
+  check('the head is No. / Location / Worker, a capacity per nursery, a Total Capacity and one Total (RM)',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')].map(th => th.textContent.trim())),
+        ['Capacity(BNN)', 'Capacity(UNN 1)', 'Capacity(UNN 2)', 'TotalCapacity', 'Total(RM)']);
+  /* The office: the three nursery columns the same size, a line between them. */
+  const capCols = await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')]
+    .map(th => ({ w: Math.round(th.getBoundingClientRect().width), line: getComputedStyle(th).borderLeftStyle })));
+  checkTrue('the three nursery columns are one width', new Set(capCols.slice(0, 3).map(c => c.w)).size === 1);
+  checkTrue('every nursery column and the Total open with a line', capCols.every(c => c.line === 'solid'));
+  check('the first head row starts No., Location, Worker',
+        await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:first-child th')].slice(0, 3).map(th => th.textContent.trim())),
+        ['No.', 'Location', 'Worker']);
   checkTrue('a download button is on the bar', await page.evaluate(() => typeof window.downloadLoadingPDF === 'function'));
-  checkTrue('the claim table shows the worker and the capacity',
-            await page.evaluate(() => document.getElementById('loading-table').textContent.includes('Siti Binti Abu')
-                               && document.getElementById('loading-table').textContent.includes('500')));
+  check('Siti (BNN) reads 500 under BNN and nothing under the other two, and RM 25 in all',
+        await page.evaluate((who) => {
+          const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+          return tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+        }, WORKER),
+        ['BNN', WORKER, '500', '—', '—', '500', '25.00']);
 
-  console.log('\nThe two circle rows are ONE select, not two');
-  /* Clicking a pill on the Loading tab has to move Work Maintenance's own
-     picker too — there is one verify/lock scope for this sheet, and two
-     screens quietly looking at two different nurseries for "the same"
-     sheet is exactly the fault this codebase keeps finding. */
-  await page.evaluate(() => document.querySelector('#loading-nursery-pills .npill[data-code="UNN1"]').click());
-  await page.waitForTimeout(100);
-  check('picking UNN1 on the Loading tab moves #maint-nursery too',
-        await page.evaluate(() => document.getElementById('maint-nursery').value), 'UNN1');
-  checkTrue('and Work Maintenance’s own pill row shows UNN1 as picked',
-        await page.evaluate(() => document.querySelector('#maint-nursery-pills .npill.on').dataset.code === 'UNN1'));
-  // Back to BNN for the rest of the checks.
-  await page.evaluate(() => document.querySelector('#loading-nursery-pills .npill[data-code="BNN"]').click());
-  await page.waitForTimeout(100);
+  console.log('\nA worker who loaded in two nurseries reads under both, with one total');
+  const two = await page.evaluate((who) => {
+    window.__DB.shared_do_records.push({ do_number: 'DO-9002', delivery_date: monthValue() + '-14', status: 'Delivered', remark: '',
+      plot_1: 'U1', qty_1: 200, batch_1: '102', worked_by_by_nursery: { BNN: [who] } });
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+    const out = tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+    const sub = [...(document.querySelector('#loading-table tr.ls-sub[data-gang="BNN"]') || { cells: [] }).cells].map(td => td.textContent.trim());
+    const card = (document.querySelector('#loading-glance .pt-val') || {}).textContent;
+    window.__DB.shared_do_records.pop();
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    return { out, sub, card };
+  }, WORKER);
+  check('500 under BNN, 200 under UNN 1 (the plot it came off), 700 in all, and one RM 35', two.out,
+        ['BNN', WORKER, '500', '200', '—', '700', '35.00']);
+  /* The office: "BNN的Collection是2K多" -- what the BNN gang really loaded,
+     off any plot, is its Sub Total and its card, not the BNN column. */
+  check('the BNN Sub Total carries both columns and the 700 the gang loaded', two.sub,
+        ['Sub Total (BNN)', '500', '200', '—', '700', '35.00']);
+  check('the BNN card is what the BNN gang loaded, 700 -- not the BNN column', two.card, '700');
+
+  console.log('\nGrand Total + Not claimed = Total loaded, which is the cards');
+  const rec = await page.evaluate(() => {
+    // A DO off a BNN plot that nobody was ticked for.
+    window.__DB.shared_do_records.push({ do_number: 'DO-9003', delivery_date: monthValue() + '-15', status: 'Delivered', remark: '',
+      plot_1: 'B2', qty_1: 300, batch_1: '101', worked_by_by_nursery: {} });
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    const foot = [...document.querySelectorAll('#loading-table tfoot tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()));
+    const cards = [...document.querySelectorAll('#loading-glance .pt-val')].map(e => e.textContent.trim());
+    window.__DB.shared_do_records.pop();
+    maint.doRecords = window.__DB.shared_do_records.slice();
+    renderLoading();
+    return { foot, cards };
+  });
+  check('the Grand Total is what the workers are paid', rec.foot[0], ['Grand Total', '500', '—', '—', '500', '25.00']);
+  check('the 300 nobody was ticked for is on the Not claimed row, under BNN', rec.foot[1],
+        ['+ Not claimed (no worker ticked)', '300', '—', '—', '300', '15.00']);
+  check('Total loaded adds them, and is the BNN card', [rec.foot[2], rec.cards[0], rec.cards[3]],
+        [['= Total loaded', '800', '—', '—', '800', '40.00'], '800', '800']);
+  check('with every DO ticked there is no Not claimed row at all',
+        await page.evaluate(() => document.querySelectorAll('#loading-table tfoot tr').length), 1);
 
   console.log('\nCapacity adjusted here is the SAME adjustment Work Maintenance reads');
   await page.evaluate((who) => {

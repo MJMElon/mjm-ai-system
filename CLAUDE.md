@@ -4708,6 +4708,43 @@ check used 44, which is one row past it, and passed over the broken page
 exactly as green as over the fixed one. The test sweeps that window rather
 than trusting the arithmetic.
 
+### AN UPLOADED FILE BELONGS INSIDE THE BOX IT WAS DROPPED ON
+
+The office, over the filled packing list on Seed Audit: *"upload的东西直接
+进去该格子里 不然完全不知道谁是谁"*.
+
+**THE FILE WAS DRAWN OUTSIDE THE BOX IT CAME FROM.** `#t8-filled-list` was a
+SIBLING of `#t8-filled-zone`, so the chip hung under the amber dashed box,
+hard left, in the gap between it and the GREEN AI-scan box above it — two
+dashed boxes and a file aligned to neither. Which one it belonged to was not
+answerable from the screen, and the one thing a file chip has to say is which
+upload it came out of.
+
+Three things in it, and the second is the one a later hand will undo:
+
+- **IT IS THE SAME NODE, MOVED, never a second list.** A pre-281 batch that
+  holds files has the box HIDDEN and the files shown all the same (a record is
+  never hidden, only the prompt — `_t8FilledApplies`), so there is one screen
+  where the chips cannot be inside it. `renderFilledPackingList` appends the
+  one `#t8-filled-list` to the zone or to the wrap; a second list drawn in the
+  wrap would be a second place for a file to be missing from.
+- **THE BOX OPENS THE PICKER, so a chip inside it had to be guarded.** The
+  whole zone carries `click → input.click()`, so once the chips moved in,
+  pressing one opened the page AND the picker over the top of it, and pressing
+  a cross took the file off and then asked for another. The handler ignores a
+  click that landed inside `#t8-filled-list`. **A drop is NOT guarded** and
+  must not be: dropping onto a chip is dropping onto the box.
+- **The chips are centred in the box and the margin is toggled**, so an empty
+  list leaves no gap under the hint.
+
+**The Tab 3 census zone is deliberately NOT changed.** Its zone is a 45px cell
+in a three-column grid with its own `Census` label and one card per plot per
+day, so its list has nothing to be confused with and could not fit inside it
+anyway.
+
+**Nothing to run in the database.** `tests/the_filled_packing_list_is_kept
+.cjs` is 32 checks and **4 fail on the previous page**.
+
 ## A lock in the stylesheet is a paint, not a gate
 
 The office verified a Seed Audit report and said *"verified 了我还是可以
@@ -9812,6 +9849,77 @@ loaded, so October reads UNN1 10,400 / UNN2 11,341 where their own payroll
 PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
+**A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
+between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
+by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
+the claim. Where the plot's own gang is ticked it still keeps the line.
+
+**The payroll's Loading Seedlings claim is ONE sheet for the three
+nurseries** (the office: *"不要分Nursery，No 后就有一个Location"*): No. /
+Location / Worker, a capacity column per nursery, one Total (RM). Location is
+the worker's own nursery, whose Work Maintenance claim pays them and whose
+verification and adjustments the row is filed under (`withMaintScope`,
+`lockAllowsAt`). The capacity is shown under the nursery the DO's PLOT is in
+(`loadingCapSplit`, the same doLoaderQty arithmetic the pay uses); a
+calibration has no plot and sits in the worker's own column, so the columns
+add up to what is paid. `loadingClaimData` feeds the screen AND the PDF. No
+money moved, and verification is still per nursery on Work Maintenance.
+The upper cards are **BNN, UNN 1, UNN 2 and Total** (`renderLoadingGlance(D)`;
+a nursery card is what its gang loaded, its Work Maintenance figure). The sheet
+has **ONE Verify & lock and ONE Unlock** (`renderLoadingVerifyLine`,
+`verifyLoadingAll`, `unverifyLoadingAll`): Verify locks every nursery still
+open under its 'maint' scope (so Work Maintenance for it too, which the confirm
+says), Unlock takes back every one verified. The headings are `Capacity` over
+`(BNN)`, one width each, and every nursery column and the Total open with a
+line (`jg-start`), the way each job does on Work Maintenance.
+The claim's NAMES are the Loading Seedlings sheet's: that nursery's loading
+crew (`maintJobNames(g, ym, 'loading_seedlings')`), an inactive worker left
+out unless they have loading or an adjustment that month (the sheet's own
+dropEmptyLeavers rule). A crew list that cannot be read narrows nothing.
+
+**On Worker Activity the Loading Seedlings sheet is one SECTION per nursery**
+(`_loadingGroups`): this nursery first, then BNN / UNN1 / UNN2, each under a
+heading that folds it (`toggleLoadingGang`, kept per machine in
+`mjm_loading_sections_shut`). A folded section is one narrow column counting
+its ticks on each row; the shares are still worked out over every worker.
+No nursery code sits under a name any more.
+**Every nursery's crew is offered on every tab** (`loadingSheetWorkers`,
+`LS_LOADING_GANGS`; the office: *"要Show out全部的Worker"*): the whole BNN,
+UNN1 and UNN2 loading lists, ticked or not, so any gang can be ticked on any
+DO. The PDF still prints only the workers ticked that month.
+**The PDF has the same sections** (`loadingLayout` returns `groups` and
+`grpH`): a band naming each nursery over its names, every section printed
+whatever is folded on screen, and a worker column wide enough that the band
+fits.
+
+**The claim's foot reconciles with the cards** (the office: *"grand total和上
+面的total是不一样的"*): `Grand Total` (what the workers are paid) `+ Not
+claimed (no worker ticked)` `= Total loaded`, and Total loaded is the four
+cards figure for figure. A nursery card is everything loaded off that
+nursery's PLOTS (`capBy`: the column's Grand Total plus `unc`, the loading
+`loadingCapSplit` found nobody on a list ticked for), priced at that
+nursery's rate. The Not claimed RM is the card total less the Grand Total, so
+an adjustment lands there too. On the PDF as well.
+
+**AND THEN THE CARDS WENT BACK TO THE GANG, with a Sub Total per nursery**
+(the office: *"我要一个Sub Total就是By nursery的 … Grand Total 28,939 … BNN的
+Collection是2K多 … Ribbon放BNN真正的Collection"*). Nov 2026 is why: off BNN
+PLOTS 1,574 was loaded, but the BNN GANG loaded **2,223** (it also loads off
+UNN plots), and the office means the second. So the claim rows are GROUPED BY
+LOCATION, each nursery ends in a light green **Sub Total** row (`ls-sub`,
+`D.sub[g]`), a **Total Capacity** column sits before Total (RM) on every row,
+and the **Grand Total**'s Total Capacity is the month (28,939). A nursery card
+is `D.collect[g]`: that Sub Total's Total Capacity plus what that gang loaded
+with nobody on its list ticked (`gangUnc`), and its RM the Sub Total money plus
+that priced. The Total card is still every DO loaded. **Not claimed / Total
+loaded are drawn only where something was loaded with nobody ticked**
+(`D.anyUnc`). Screen and PDF alike.
+
+**The Worker Activity printout tells the nursery sections apart by taking
+turns**: the sheet's own green (`HEAD_FILL`), then a lighter green
+(`LS_PDF_LIGHT`), then the green again, band and names alike. Blue / amber /
+green was tried for a day and the office asked for the green back. The screen
+is unchanged.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
@@ -9828,6 +9936,22 @@ A4 page per nursery, fitted to width and height** (`loadingLayout`,
 `loadingOrient`): every DO a row and every worker a column of one table, the
 rows sharing the page's height and the type shrinking with them, in whichever
 orientation fits it larger.
+**The headings are the office's words, the bracket on the second line**:
+Date, Customer Name, DO Number, Location, Qty (Palms), the workers, Capacity
+per worker (Palms) (`loadingHeads`, `ls.pdf.*` in both languages). **ONE
+font size for the whole table** (`loadingLayout` returns `size`): each column
+is measured for the widest thing in it at that size, so a customer is on one
+line and every figure, the totals included, sits inside its cell; spare width
+goes to the text columns, never to Capacity per worker. **At most 50 rows a
+page** (`LOADING_PER_PAGE`); the rest go overleaf under the same title and
+headings, and the size is worked out for the fullest page. **The rows share the
+page**: a page of 50 fills it to the foot (a row no taller than 9 mm,
+`LOADING_ROW_MAX`) and page 2 keeps page 1's spacing. A heading is one line
+and its bracket the next, never wrapped word by word; DO Number is left
+aligned; Location is as wide as Qty; every worker column is one width. **A
+worker nobody ticked that month is not on the paper** (the screen keeps the
+column, being where a tick is made); no share moves. The PDF tick
+(`drawTick`, every sheet) is a FILLED check shape (`TICK_SHAPE`, `doc.lines`).
 
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
 
@@ -14533,3 +14657,19 @@ outlined-text look above is gone. In a grace box the bar is one month wide
 (`--n` on the box), centred.
 
 **The grace period box is LIGHT BLUE** (border #6fb1e6, fill #eaf4fd; the office: *grace period换成浅蓝色*), it was the transplant green. The bars inside keep their own colours.
+
+**The Actual sales click card is a small table** (the office laid it out): a row a
+batch, Sold / Transplant, a rule, then **Total** carrying the cell own %, then **Where
+they went** (Sold, Culled, Transferred to -R, each with a coloured dot, figure and
+%) once every batch is 3rd culled, else one line *Balance N (sales on going)*. The
+tip text keeps &#9; between cells and &#10; between lines; `lpRtipHtml` draws it.
+The batch table is a GRID, every cell lined (*这里做成格子 对齐*), with Transplant a
+column of its own (no slash), and the column the Total % sits in is ONE merged
+cell over the heading and the batch rows reading *Sold percentage* (a `{span}`
+heading cell in the tip text). Where they went ends in a **Total** row: the three
+added and worked out over the transplant, never written as 100, so a seedling
+nobody accounted for shows (4,647 of 4,648 reads 99.98%).
+
+**The grace period is called ACCEPTED WINDOW on screen** (on its hover, and it is NOT in the legend: the office took it off;
+the code still says grace). Hovering the box lifts it but keeps it at
+z-index 1, under the month cells, or it covered the sales % drawn in them.

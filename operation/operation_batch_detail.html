@@ -949,8 +949,16 @@
                                         <input type="file" id="t8-filled-input" class="hidden" accept="image/*,application/pdf" multiple>
                                         <p class="text-[12px] font-black text-[#c07820] uppercase tracking-widest mb-1">📄 Upload Filled Packing List</p>
                                         <p id="t8-filled-hint" class="text-[10px] text-[#8a7a68]">The packing list after the count, signed and with remarks. Photo or PDF, more than one page at a time.</p>
+                                        <!-- THE FILES SIT INSIDE THE BOX THEY WERE DROPPED ON.
+                                             *"upload的东西直接进去该格子里 不然完全不知道谁是谁"*.
+                                             They hung UNDER it, hard left, between two dashed
+                                             boxes — the green AI scan above and this one — so
+                                             a chip belonged to neither by the look of it.
+                                             `renderFilledPackingList` moves this one node out
+                                             to the wrap on the one screen where the box is
+                                             hidden and files exist all the same. -->
+                                        <div id="t8-filled-list" class="flex flex-wrap gap-2 justify-center"></div>
                                     </div>
-                                    <div id="t8-filled-list" class="mt-2 flex flex-wrap gap-2"></div>
                                 </div>
 
                                 <!-- Column headers -->
@@ -10862,7 +10870,15 @@
             if (wrap) wrap.classList.toggle('hidden', !applies && !t8FilledDocs.length);
             const zone = document.getElementById('t8-filled-zone');
             if (zone) zone.classList.toggle('hidden', !applies);
+            /* THE CHIPS LIVE INSIDE THE BOX, and this is the one case they
+               cannot: a batch before 281 that holds files has the box hidden
+               and the files shown all the same (a record is never hidden,
+               only the prompt). ONE node, moved — a second list drawn in the
+               wrap would be a second place for a file to be missing from. */
+            const host = (zone && !zone.classList.contains('hidden')) ? zone : wrap;
+            if (host && box.parentElement !== host) host.appendChild(box);
             const locked = _t8Locked();
+            box.classList.toggle('mt-3', t8FilledDocs.length > 0);
             box.innerHTML = t8FilledDocs.map((d, k) => {
                 const isPdf = /\.pdf(\?|#|$)/i.test(d.base64);
                 const nm = d.name || ('page ' + (k + 1));
@@ -10955,7 +10971,14 @@
             const input = document.getElementById('t8-filled-input');
             if (!zone || !input || zone.dataset.wired === '1') return;
             zone.dataset.wired = '1';
-            zone.addEventListener('click', () => input.click());
+            /* A FILE INSIDE THE BOX IS ITS OWN BUTTON. The whole box opens
+               the picker, so once the chips moved in, pressing one would open
+               the page AND the picker over the top of it — and pressing a
+               cross would take the file off and then ask for another. */
+            zone.addEventListener('click', (e) => {
+                if (e.target && e.target.closest && e.target.closest('#t8-filled-list')) return;
+                input.click();
+            });
             input.addEventListener('change', () => { if (input.files && input.files.length) uploadFilledPackingList(input.files); });
             ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => {
                 e.preventDefault(); e.stopPropagation();

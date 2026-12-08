@@ -148,7 +148,7 @@ const SNAP = {
     const v = { snapshot: snap, verified_by: 'u1', verified_at: '2026-11-01T08:00:00Z' };
     window.MJMPayrollLock = {
       ready: () => true,
-      verificationOf: () => v,
+      verificationOf: (ym, sheet, scope) => (scope === 'UNN2' ? v : null),   // the one nursery verified
       isSheetLocked: () => true,
       isMonthLocked: () => false,
       lockOf: () => null,
@@ -184,11 +184,25 @@ const SNAP = {
   const loadHead = await page.evaluate(() => document.querySelector('#loading-table thead').textContent);
   checkTrue('its head names the job', loadHead.includes('Loading Seedlings'));
   const loadFoot = await page.evaluate(() =>
-    [...document.querySelectorAll('#loading-table tfoot td')].map(td => td.textContent.trim()));
-  check('and its Grand Total is the loading money', loadFoot, ['Grand Total', '500', '50.00']);
+    [...document.querySelectorAll('#loading-table tfoot tr:first-child td')].map(td => td.textContent.trim()));
+  check('and its Grand Total is the loading money (a capacity per nursery, the Total Capacity, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '500', '50.00']);
+  /* A nursery card is what that gang loaded: its Sub Total's Total Capacity
+     (nothing here was loaded with nobody ticked). The Total card is the
+     Grand Total's Total Capacity. */
+  const recon = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#loading-glance .pt-val')].map(e => e.textContent.trim());
+    const subs = {};
+    document.querySelectorAll('#loading-table tr.ls-sub').forEach(tr => {
+      subs[tr.dataset.gang] = tr.cells[tr.cells.length - 2].textContent.trim();
+    });
+    const g = document.querySelector('#loading-table tfoot tr');
+    return { cards, subs, grand: g ? g.cells[g.cells.length - 2].textContent.trim() : null };
+  });
+  check('each nursery card reads its Sub Total, and the Total card the Grand Total',
+        recon.cards, ['BNN', 'UNN1', 'UNN2'].map(k => recon.subs[k] || '—').concat(recon.grand));
   const loadGlance = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-glance .pt-label')].map(e => e.textContent));
-  check('its own glance card stands', loadGlance, ['Loading Seedlings']);
+  check('its glance is a card per nursery and a Total', loadGlance, ['BNN', 'UNN 1', 'UNN 2', 'Total']);
 
   console.log('\nBoth claim forms print the same split');
   const run = (fn) => page.evaluate(async (name) => {
