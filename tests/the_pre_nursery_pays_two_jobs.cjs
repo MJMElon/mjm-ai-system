@@ -219,7 +219,7 @@ const RECS = [
      needs its own rule, or a head reads as an ordinary body row. */
   check('the job band and its head are styled on BOTH screens',
     [/tbody tr\.pn-job-row td\.pn-job/.test(SRC.css),
-     /tr\.sp-job-row td\.sp-job/.test(SRC.maintCss),
+     /th\.wk-th\.sp-title/.test(SRC.maintCss),
      /tr\.sp-head th/.test(SRC.maintCss)], [true, true, true]);
 
   check('the SQL is handed over, and it moves the key',
@@ -232,29 +232,45 @@ const RECS = [
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const { page, errs } = await bootMaint(browser);
 
-  /* The band and the head are rows in the tbody, there being two of each,
-     so the reader splits on the band rather than counting children. */
-  const sheet = () => page.evaluate(() => {
-    const tbl = document.getElementById('payroll-table');
-    const cells = (tr) => [...tr.children].map(td => {
+  /* A JOB IS A TABLE NOW — *"我要向transplanting的format"* — so its title
+     row and its column headings are the `<thead>`, its rows the `<tbody>`
+     and its own total the `<tfoot>`, and the soil filling is a card of its
+     own under the first (`#sp-hy-table`). It was ONE table banded in the
+     tbody with `sp-job-row` / `sp-head` / `sp-sub-row`, which is what this
+     reader walked. The filler that pads the shorter band out to the sheet's
+     width is dropped: it is not a cell anybody reads. */
+  const SP_TABLES = ['payroll-table', 'sp-hy-table'];
+  const sheet = () => page.evaluate((ids) => {
+    const cells = (tr) => [...tr.children].filter(td => !td.classList.contains('sp-fill')).map(td => {
       const i = td.querySelector('input'); return i ? (i.value || '_') : td.textContent.trim().replace(/\s+/g, ' '); });
     const secs = [];
-    let cur = null;
-    [...tbl.querySelectorAll('tbody tr')].forEach(tr => {
-      if (tr.classList.contains('sp-job-row')) { cur = { band: (tr.querySelector('.sp-job-name') || tr).textContent.trim(), head: [], body: [], foot: [] }; secs.push(cur); return; }
-      if (!cur) return;
-      if (tr.classList.contains('sp-head')) { cur.head = [...tr.children].map(th => th.textContent.trim()); return; }
-      if (tr.classList.contains('sp-sub-row')) { cur.foot = cells(tr); return; }
-      cur.body.push(cells(tr));
+    ids.forEach((id) => {
+      const tbl = document.getElementById(id);
+      const title = tbl && tbl.querySelector('thead th.sp-title');
+      if (!title) return;
+      const head = tbl.querySelector('thead tr.sp-head');
+      const foot = tbl.querySelector('tfoot tr');
+      secs.push({
+        band: (title.querySelector('.sp-job-name') || title).textContent.trim(),
+        head: head ? [...head.children].filter(th => !th.classList.contains('sp-fill')).map(th => th.textContent.trim()) : [],
+        body: [...tbl.querySelectorAll('tbody tr')].filter(tr => !tr.classList.contains('sp-names-row')).map(cells),
+        foot: foot ? cells(foot) : []
+      });
     });
     return { secs,
       title: (document.getElementById('payroll-form-line') || {}).textContent || '',
-      top: (tbl.querySelector('thead .wk-th') || {}).textContent || '',
+      /* The two tables are two cards in the ONE Worker Activity view. */
+      views: new Set(ids.map(id => { const t = document.getElementById(id);
+        return t ? (t.closest('[id^="tab-"]') || {}).id || '?' : null; }).filter(Boolean)).size,
       hint: (document.getElementById('payroll-hint') || {}).textContent || '' };
-  });
+  }, SP_TABLES);
 
   let s3 = await sheet();
-  check('ONE sheet, headed Pre Nursery', [/Pre Nursery/.test(s3.top), /Pre Nursery/.test(s3.title)], [true, true]);
+  /* ONE SHEET is one VIEW now rather than one table: the office asked for
+     the transplanting layout, which is a card per job, and what must not
+     come back is a second side-bar entry for the soil filling. */
+  check('ONE sheet, headed Pre Nursery, both jobs in the one view',
+    [/Pre Nursery/.test(s3.title), s3.views], [true, 1]);
   check('…with TWO sections, each naming its own job',
     s3.secs.map(x => x.band), ['Seed Planting', 'Soil Filling to Hyplug']);
   check('…over the SAME batch rows off the same ledger',
@@ -265,16 +281,17 @@ const RECS = [
   check('…and each half carries its OWN figures, not the other half’s',
     s3.secs.map(x => x.body.map(r => [r[1], r[3]])),
     [[['277', '2000'], ['278', '_']], [['277', '900'], ['278', '_']]]);
-  /* Stacked sections whose columns do not line up are two tables sharing a
-     scrollbar, which is what the office asked to be rid of. */
-  /* A page with no sections at all -- which is what the previous one draws,
-     having two sheets rather than one -- must FAIL these by name and not
-     take the harness down on `secs[0]` being undefined. */
+  /* EACH JOB CARRIES ITS OWN WORKERS. They were one shared list across both
+     bands; the office asked for Edit workers per job, so a name picked for
+     the sowing is not a column on the soil filling, and the shorter band is
+     padded out to the sheet's width instead (`td.sp-fill`). */
+  /* A page with no sections at all must FAIL these by name and not take the
+     harness down on `secs[0]` being undefined. */
   const sec = (i) => s3.secs[i] || { band: '', head: [], body: [], foot: [] };
-  check('…and the COLUMNS line up, off the one shared name list',
-    [sec(0).head.slice(3, 5), sec(1).head.slice(3, 5),
-     sec(0).head.length === sec(1).head.length && sec(0).head.length > 0],
-    [['Siti', 'Ani'], ['Siti', 'Ani'], true]);
+  check('…and each half carries its OWN worker columns, padded to one width',
+    [sec(0).head.slice(3, 5), sec(1).head.slice(3, 4),
+     await page.evaluate(() => !!document.querySelector('#sp-hy-table .sp-fill'))],
+    [['Siti', 'Ani'], ['Siti'], true]);
   check('…while the quantity heading says what each job is counting',
     [sec(0).head[2], sec(1).head[2]], ['Qty planted', 'Qty to fill']);
   check('…and each closes with its OWN total, naming the job',
@@ -282,15 +299,17 @@ const RECS = [
     ['Seed Planting — Total (Capacity)', 'Soil Filling to Hyplug — Total (Capacity)']);
 
   // Keying in the lower half writes the job on the row.
+  /* The lower half's own first column, which is its own worker and not the
+     upper half's second one: the two lists are no longer the same list. */
   try {
-    await page.fill('#sp-hyplug-1-1', '750', { timeout: 4000 });
-    await page.dispatchEvent('#sp-hyplug-1-1', 'change');
+    await page.fill('#sp-hyplug-1-0', '750', { timeout: 4000 });
+    await page.dispatchEvent('#sp-hyplug-1-0', 'change');
   } catch (e) { /* no such box: the check below says so by name */ }
   await page.waitForTimeout(900);
   check('a figure keyed in the lower half is saved AS HYPLUG, on (batch, job)',
     await page.evaluate(() => (window.__WRITES || []).map(w =>
       [w.row.batch_name, w.row.job, w.row.workers, w.opt && w.opt.onConflict])),
-    [['278', 'hyplug', { Ani: 750 }, 'batch_name,job']]);
+    [['278', 'hyplug', { Siti: 750 }, 'batch_name,job']]);
 
   /* THE TWO CHECKS ARE INDEPENDENT. They are different work, agreed by
      different people on different days, and the claim prices them apart. */
@@ -302,22 +321,23 @@ const RECS = [
       [w.row.batch_name, w.row.job, !!w.row.checked_at])),
     [['277', 'hyplug', true]]);
 
-  /* A NAME WITH FIGURES IN EITHER HALF STAYS ON THE SHARED LIST. Taken off
-     from the half that has none, its figures would come back in the other
-     one as a column nobody can place. */
+  /* A NAME WITH FIGURES ON THAT JOB IS NOT TAKEN OFF THAT JOB'S LIST -- its
+     figures would be left in a column nobody can place. It was one SHARED
+     list and a name in use on either half held it on both; each job owns
+     its own list now, and `removeSeedPlantingWorker` says so in its own
+     words, so the rule is asked of the job the name is being taken off. */
   const said = await page.evaluate(() => {
     const st = _spCache[getMonth()];
     if (!st || !st.names) return ['no sheet', false];
     const was = window.alert; let msg = '';
     window.alert = (m) => { msg = String(m); };
-    // "Ani" has no sowing against her at all, and a morning of filling.
-    const i = st.names.indexOf('Ani');
-    removeSeedPlantingWorker(i);
+    // "Siti" has 2,000 of sowing against her on 277.
+    removeSeedPlantingWorker(st.names.indexOf('Siti'), 'seed');
     window.alert = was;
-    return [msg, st.names.includes('Ani')];
+    return [msg, st.names.includes('Siti')];
   });
-  check('a name used in the OTHER half cannot be taken off the shared list',
-    [/Ani/.test(said[0]), said[1]], [true, true]);
+  check('a name carrying figures on that job is not taken off its list',
+    [/Siti/.test(said[0]), said[1]], [true, true]);
 
   check('no page errors', errs, []);
   await page.close();

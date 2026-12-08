@@ -265,7 +265,9 @@ const drag = (page, label, row) => ev(page, ({ label, row }) => {
         document.querySelectorAll('#sm-nav .pn-sub .pn-subgroup').length), 0);
 
     const en = await subnav(page);
-    check('all eight jobs are still in the list', en.length, 8);
+    /* NINE: Mata Malam joined the side bar through `payrollViewKeys()`,
+       which is where a sheet is added now rather than the bare const. */
+    check('every job is still in the list', en.length, 9);
     check('and they are in alphabetical order', en,
       en.slice().sort((a, b) => a.localeCompare(b, 'en')));
 

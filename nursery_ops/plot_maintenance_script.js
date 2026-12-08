@@ -15896,11 +15896,23 @@ function _jcJobs() {
    IT IS DERIVED, never a second hand-written list: whatever Worker
    Activity has and `MJMJobCrew.JOBS` does not. A job added to one and
    not the other turns up here by itself rather than going quiet again. */
+/* IT IS `payrollViewKeys()`, NEVER THE BARE CONST, and that is the whole of
+   what makes this derived at all. Mata Malam was added to the side bar
+   through `payrollViewKeys()` — the const is only the first eight — so the
+   card went quiet about a sheet that is on Worker Activity, which is the
+   silence this list exists to end and which cost somebody a question once
+   already. A ninth sheet added the same way turns up here by itself. */
 function _jcElsewhere() {
   const own = (window.MJMJobCrew && MJMJobCrew.JOBS) || [];
-  return PAYROLL_VIEW_KEYS.filter(j => !own.includes(j));
+  return payrollViewKeys().filter(j => !own.includes(j));
 }
-const JC_SET_ELSEWHERE = {};
+/* Where a sheet's crew IS set, where it is not set here. Mata Malam's is
+   nobody's to set: that sheet is a record of who checked in, read off the
+   check-ins themselves, with no tick, no total and nothing paid on it. */
+const JC_SET_ELSEWHERE = {
+  mata_malam: 'Nobody is picked for this one. The names are whoever checked in, '
+            + 'read off Mata Malam itself.'
+};
 
 /* ── CULLING MONITORING IS EDITED HERE TOO, through the SAME draft ───────
    The office, over that row: *"culling monitoring也要在这里改"*. A group

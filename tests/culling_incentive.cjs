@@ -270,9 +270,21 @@ const payOf = (page, sec) => page.evaluate((s) =>
     [['B1', true, 13, false], ['B2', false, 19, false], ['B3', true, 14, false], ['B4', false, null, false],
      ['B5', false, null, false], ['B6', false, 20, false], ['B7', true, 10, false]]);
   let txt = await tableText(mp);
-  check('it shows plot, dates, duration and who gets it — and no money',
+  if (process.env.DUMP) console.log('\n--- TABLE ---\n' + txt.slice(0, 1800) + '\n--- END ---\n');
+  /* WHO EARNS IT IS A COLUMN EACH NOW, with a tick on every plot that
+     earned it — *"culling monitoring: one column per person who earns it"*.
+     It was a comma list in the plot's own row, which is what this read. */
+  const earners = (page) => page.evaluate(() => {
+    const tbl = document.getElementById('payroll-table');
+    const head = tbl ? [...tbl.querySelectorAll('thead th')].map(x => x.textContent.trim()) : [];
+    const i = head.indexOf('Duration (days)');
+    const j = head.indexOf('Checked');
+    return (i < 0 || j < 0 ? head : head.slice(i + 1, j)).filter(x => x);
+  });
+  check('it shows plot, dates, duration and a column per person — and no money',
     [/Saringan started/.test(txt), /Transplanting ended/.test(txt), /Duration/.test(txt),
-     /B1.*Rousell Wayne, Florence, Lalu Aenal/.test(txt), /RM/.test(txt)], [true, true, true, true, false]);
+     await earners(mp), /RM/.test(txt)],
+    [true, true, true, ['Rousell Wayne', 'Florence', 'Lalu Aenal'], false]);
   check('the plots that do not earn it are listed under, saying why',
     [/NOT earning it/.test(txt), /B2.*Over 15 days/.test(txt), /B4.*Transplanting not closed/.test(txt),
      /B5.*No Saringan in PALMS/.test(txt)], [true, true, true, true]);
@@ -282,9 +294,21 @@ const payOf = (page, sec) => page.evaluate((s) =>
   await mp.evaluate(() => pickNursery('UNN2'));
   await mp.waitForFunction(() => /N7/.test(document.getElementById('payroll-table').textContent));
   txt = await tableText(mp);
-  check('UNN 2 is its own list, and its own Field Conductor', /N7.*Rousell Wayne, Florence, Azhar/.test(txt), true);
-  await mp.evaluate(() => pickNursery('PN'));
-  check('PN says the incentive is not paid there', /paid on BNN, UNN 1 and UNN 2/.test(await tableText(mp)), true);
+  check('UNN 2 is its own list, and its own Field Conductor',
+    [/N7/.test(txt), await earners(mp)], [true, ['Rousell Wayne', 'Florence', 'Azhar']]);
+  /* PN IS NOT OFFERED AT ALL on this sheet, which says the same thing one
+     step earlier and is what the page now does: the circles follow the job
+     (`syncJobNurseries`), so a nursery outside its scope is hidden and
+     `pickNursery` snaps back. The sheet's own "paid on BNN, UNN 1 and
+     UNN 2" line is still there for a nursery reached another way, and is
+     no longer reachable by pressing. */
+  check('PN is not offered on this sheet — the incentive is not paid there',
+    await mp.evaluate(() => {
+      const on = [...document.querySelectorAll('#nursery-circles .nursery-circle')]
+        .filter(b => b.style.display !== 'none').map(b => b.dataset.n);
+      return [on, (window.MJMCullIncentive || {}).NURSERIES];
+    }),
+    [['BNN', 'UNN1', 'UNN2'], ['BNN', 'UNN1', 'UNN2']]);
   await mp.evaluate(() => pickNursery('BNN'));
 
   console.log('— the Check');
@@ -496,12 +520,17 @@ const payOf = (page, sec) => page.evaluate((s) =>
              bars: b.querySelectorAll('.cm-pay-top').length,
              notes: b.querySelectorAll('.cm-set-note').length };
   });
-  check('it names every person the rule pays, and the price of each block',
+  /* THE PRICES LEFT THIS CARD. The office asked them onto Piece Rate --
+     *"怎么还有这两个数目"* -- so the card names WHO is paid and the target,
+     and the two RM figures are rows of the Nursery Payroll Piece Rate list
+     (Culling Incentive - Admin / - FC). A figure here as well would be two
+     places to key one price. */
+  check('it names every person the rule pays, and no money at all',
     [/Rousell Wayne/.test(cm.txt), /Florence/.test(cm.txt), /Lalu Aenal/.test(cm.txt),
      /Akbar/.test(cm.txt), /Azhar/.test(cm.txt),
      /ADMIN/i.test(cm.txt), /FIELD CONDUCTOR/i.test(cm.txt),
-     /RM 20\.00/.test(cm.txt), /RM 50\.00/.test(cm.txt)],
-    [true, true, true, true, true, true, true, true, true]);
+     /RM/.test(cm.txt)],
+    [true, true, true, true, true, true, true, false]);
   /* THE TARGET IS A BAR OF ITS OWN, like the two prices. It was keyed
      inside a sentence of prose -- "A plot that went from Saringan Anak
      Bibit to the end of Transplanting in [15] days or fewer earns this.
@@ -596,9 +625,9 @@ const payOf = (page, sec) => page.evaluate((s) =>
   /* NO PICKERS AND NO ADD/REMOVE -- *"而且为什么可以drop down? 已经跟着底下的
      逻辑了"*. Who is paid follows the groups on Worker List for Each Job, so
      this card's Edit is the prices and the target only. */
-  check('Edit on this card is the prices only: names shown, no pickers, no add, no remove',
+  check('Edit on this card is the TARGET only: names shown, no price, no pickers, no add, no remove',
     [ed.hadEdit, ed.rates, ed.picks, ed.nurseryPicks, ed.removes, ed.adds],
-    [true, ['20', '50'], 0, 0, 0, 0]);
+    [true, [], 0, 0, 0, 0]);
   check('\u2026and Edit is in the CORNER, not at the foot, and goes while editing',
     [ed.hadEdit, ed.editAtFoot, ed.cornerWhileEditing], [true, false, '']);
   check('\u2026and the target is keyed in its own bar, not inside a sentence',
@@ -779,12 +808,16 @@ const payOf = (page, sec) => page.evaluate((s) =>
     await sp.evaluate(() => {
       const b = document.getElementById('cm-set-body');
       const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      /* The keyed PRICES are read into the rule and priced off it; they
+         are shown on Piece Rate and no longer on this card, so what says
+         the read happened here is the target and the names. */
       return [MJMCullIncentive.ruleSource(),
-              /RM 25\.00/.test(txt), /RM 55\.00/.test(txt), /12 days or fewer/.test(txt),
+              MJMCullIncentive.rateOn('admin', getMonth && getMonth()) != null,
+              /RM/.test(txt), /12 days or fewer/.test(txt),
               /Lalu Aenal Mashuri/.test(txt),
               MJMCullIncentive.RULE.everyPlot.length, MJMCullIncentive.RULE.ownNursery.length];
     }),
-    ['office', true, true, true, true, 1, 1]);
+    ['office', true, false, true, true, 1, 1]);
   check('…so there IS an Edit button, in the corner, and no banner over a rule they keyed',
     await sp.evaluate(() => {
       const b = document.getElementById('cm-set-body');
