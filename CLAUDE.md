@@ -14649,3 +14649,7 @@ cell over the heading and the batch rows reading *Sold percentage* (a `{span}`
 heading cell in the tip text). Where they went ends in a **Total** row: the three
 added and worked out over the transplant, never written as 100, so a seedling
 nobody accounted for shows (4,647 of 4,648 reads 99.98%).
+
+**The grace period is called ACCEPTED WINDOW on screen** (on its hover, and it is NOT in the legend: the office took it off;
+the code still says grace). Hovering the box lifts it but keeps it at
+z-index 1, under the month cells, or it covered the sales % drawn in them.

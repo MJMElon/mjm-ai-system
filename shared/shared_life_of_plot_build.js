@@ -721,7 +721,7 @@
                 const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const gr = x.trGrace, grCls = gr ? ' grace' + (gr.s === x.ym ? ' gs' : '') + (gr.e === x.ym ? ' ge' : '') : '';
-                const tipG = gr ? `Transplant target window ${gr.s} to ${gr.e}: the plot was transplanted late, so the target stays fixed and the months up to the late batch own date are a grace period` : '';
+                const tipG = gr ? `Transplant target window ${gr.s} to ${gr.e}: the plot was transplanted late, so the target stays fixed and the months up to the late batch own date are the accepted window` : '';
                 const tipT2 = [tipT, tipG].filter(Boolean).join(' / ');
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
                 /* A GRACE WINDOW IS ONE BOX over all its months, with the transplant
@@ -855,6 +855,10 @@
 .lp-rot-gbox .gto.e { right:4px; }
 .lp-rot-gbox .gto.s { left:4px; }
 .lp-rot-gbox.cut { padding-bottom:13px; }
+/* The box LIFTS on hover like every figure, but stays UNDER the month cells drawn over
+   it: lifted to z-index 3 it covered the sales % sitting in those cells (the office:
+   "鼠标滑动到悬停grace period是90%消失"). */
+.lp-rot-grid .lp-rot-gbox[data-rtip]:hover { z-index:1; }
 .lp-rot-gbox .ln b { display:inline-block; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .lp-rot-cc.tgt.grace { position:relative; z-index:2; border-color:transparent; background:transparent; justify-content:flex-start; pointer-events:none; }
 .lp-rot-cc.tgt.grace .ln { pointer-events:auto; }
@@ -900,7 +904,7 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw gr"></span>Grace period</span></div>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
     }
     /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
        Each plot is one bar: what it sold (or took in) in the year divided by
