@@ -5149,10 +5149,18 @@ function downloadPayrollPDF(opts) {
     const pageHead = (first) => {
       if (!first) newPage();
       y = titleBlock(label, '', L.top, L.left, L.width);
-      [0, 1, 2, 3, 4].forEach(i => loadingHeadCell(xs[i], y, widths[i], HEAD_H, heads[i], S));
-      wk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, c.w, c.g === n ? '' : c.g, S));
-      loadingHeadCell(xs[iPer], y, widths[iPer], HEAD_H, heads[5], S);
-      y += HEAD_H;
+      const GH = L.grpH;
+      [0, 1, 2, 3, 4].forEach(i => loadingHeadCell(xs[i], y, widths[i], GH + HEAD_H, heads[i], S));
+      // A band per nursery section, the names under it (no code under a name).
+      let gi = 0;
+      L.groups.forEach(gr => {
+        const gx = xs[5 + gi], gw = gr.cols.reduce((a, c, j) => a + widths[5 + gi + j], 0);
+        cell(gx, y, gw, GH, gr.g, { bold: true, size: S, nowrap: true, fill: HEAD_FILL });
+        gi += gr.cols.length;
+      });
+      wk.forEach((c, i) => vHeaderCell(xs[5 + i], y + GH, widths[5 + i], HEAD_H, c.w, '', S));
+      loadingHeadCell(xs[iPer], y, widths[iPer], GH + HEAD_H, heads[5], S);
+      y += GH + HEAD_H;
       doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
       doc.text(t('pay.autoNote'), MID, PH - 5, { align: 'center' });
       doc.setTextColor(0, 0, 0);
@@ -5268,8 +5276,13 @@ function downloadPayrollPDF(opts) {
     // *"如果没有Tick的工人不必show"*). The screen keeps every column, since
     // that is where a tick is made. Shares do not move: a worker with no
     // tick is in nobody's division.
-    const wk = loadingSheetWorkers(nn, m).filter(c =>
+    const ticked = loadingSheetWorkers(nn, m).filter(c =>
       rows.some(r => ((r.d.worked_by_by_nursery || {})[c.g] || []).includes(c.w)));
+    // ONE SECTION PER NURSERY, as on the screen (the office: *"PDF 也要分
+    // nursery section"*): the columns grouped this nursery first, every
+    // section printed whatever is folded on screen, under a band naming it.
+    const groups = _loadingGroups(ticked, nn).map(gr => ({ g: gr.g, cols: gr.cols }));
+    const wk = [].concat(...groups.map(gr => gr.cols));
     const PT = 0.3528, PAD = 3.6;   // 1.8 mm either side of the widest entry
     // Width of a string at 1 pt, so a column at size S is S * unit + PAD.
     const unit = (str, bold) => {
@@ -5301,10 +5314,12 @@ function downloadPayrollPDF(opts) {
     u[3] = u[4] = Math.max(u[3], u[4]);
     // A worker column: the name written up it (two lines for a visitor),
     // and its total written across it.
-    const wu = wk.map((c, i) => Math.max(unit(capFmt(totals[i]), true), PT * (c.g === nn ? 1.4 : 2.5)));
+    const wu = wk.map((c, i) => Math.max(unit(capFmt(totals[i]), true), PT * 1.4));
     // Every worker column is ONE width -- the widest of them -- so the
-    // ticks stand in an even row.
-    const wMax = wu.reduce((mx, v) => Math.max(mx, v), 0);
+    // ticks stand in an even row; wide enough, too, that every section's
+    // name fits across the columns it spans.
+    let wMax = wu.reduce((mx, v) => Math.max(mx, v), 0);
+    groups.forEach(gr => { wMax = Math.max(wMax, (unit(gr.g, true) + PAD / 8) / gr.cols.length); });
     wu.forEach((v, i) => { wu[i] = wMax; });
     const totalLabel = unit(t('pay.totalCap'), true);
     const sumU = u.reduce((a, v) => a + v, 0) + wu.reduce((a, v) => a + v, 0);
@@ -5319,7 +5334,7 @@ function downloadPayrollPDF(opts) {
     // size is worked out for the fullest page, not for the whole month.
     const nRows = Math.max(1, Math.min(LOADING_PER_PAGE, rows.length));
     let S = Math.min(8, sW);
-    let widths, headH, rowH;
+    let widths, headH, rowH, grpH = 0;
     for (;;) {
       const lh = S * PT * 1.15;
       const cols = u.map(v => S * v + PAD);
@@ -5336,14 +5351,16 @@ function downloadPayrollPDF(opts) {
       const meas = (str) => S * unit(str, true);
       const hLines = heads.map((h, i) => loadingHeadLines(h, (i === 5 ? cols[5] : cols[i]) - 1.8, meas).length);
       headH = Math.max(Math.max(...hLines) * lh + 2, wk.length ? S * longest + 4 : 0);
+      // The band naming each nursery section sits above the names.
+      grpH = wk.length ? lh + 2 : 0;
       // The rows SHARE the height left, so a full page of 50 fills the page
       // (never taller than LOADING_ROW_MAX), and a second page keeps the
       // first page's spacing because it is drawn with this same rowH.
-      rowH = Math.min(LOADING_ROW_MAX, (avail - headH) / (nRows + 1));
+      rowH = Math.min(LOADING_ROW_MAX, (avail - headH - grpH) / (nRows + 1));
       if (lh + 0.8 <= rowH || S <= 2.5) break;
       S = Math.max(2.5, S - 0.1);
     }
-    return { rows, wk, widths, left: M, width, top, headH, rowH, totH: rowH, size: S, k: S / 8 };
+    return { rows, wk, groups, widths, left: M, width, top, headH, grpH, rowH, totH: rowH, size: S, k: S / 8 };
   }
   function loadingOrient(nn) {
     const P = loadingLayout(nn, 'portrait'), Lx = loadingLayout(nn, 'landscape');

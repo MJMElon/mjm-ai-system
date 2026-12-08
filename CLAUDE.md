@@ -9846,6 +9846,10 @@ heading that folds it (`toggleLoadingGang`, kept per machine in
 `mjm_loading_sections_shut`). A folded section is one narrow column counting
 its ticks on each row; the shares are still worked out over every worker.
 No nursery code sits under a name any more.
+**The PDF has the same sections** (`loadingLayout` returns `groups` and
+`grpH`): a band naming each nursery over its names, every section printed
+whatever is folded on screen, and a worker column wide enough that the band
+fits.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
