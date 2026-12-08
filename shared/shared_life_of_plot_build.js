@@ -755,7 +755,7 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Sold&#9;Transplant&#9;']
+                    const L = ['Batch&#9;Sold&#9;Transplant&#9;{span}Sold percentage']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
                         .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
@@ -976,6 +976,7 @@
 #lp-rtip table.grid td { border:1px solid rgba(251,245,252,.3); padding:3px 9px; }
 #lp-rtip table.grid tr.tot td { border-top:2px solid rgba(251,245,252,.6); padding-top:3px; }
 #lp-rtip table.grid tr.hd td { text-align:center; }
+#lp-rtip table.grid td.span { text-align:center; vertical-align:middle; white-space:normal; max-width:84px; line-height:1.25; }
 #lp-rtip .gap { height:8px; }
 #lp-rtip .h { color:#cdb9cf; font-size:12px; }
 #lp-rtip .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
@@ -988,12 +989,26 @@
         const dot = v => v.replace(/^\{([scx])\}/, (m, k) => `<i class="rd ${k}"></i>`);
         let out = '', rows = [], rule = false, head = true, grid = false;
         // The batch table is a GRID (the office: "这里做成格子 对齐"): every cell lined.
-        const flush = () => { if (rows.length) out += `<table${grid ? ' class="grid"' : ''}>${rows.join('')}</table>`; rows = []; head = true; grid = false; };
+        // A heading cell marked {span} is MERGED down over the rows under it until the
+        // total row (the office: "85%那个column上三个merge起来 里面写 sold percentage"):
+        // those rows' own cell in that column is dropped.
+        const flush = () => {
+            if (rows.length) {
+                const h = rows[0], si = h.th ? h.c.findIndex(v => v.startsWith('{span}')) : -1;
+                let n = 0; if (si >= 0) { while (n < rows.length && !rows[n].tot) n++; h.c[si] = h.c[si].slice(6); }
+                out += `<table${grid ? ' class="grid"' : ''}>` + rows.map((r, ri) => `<tr class="${r.tot ? 'tot' : ''}${r.th ? ' hd' : ''}">` + r.c.map((v, i) => {
+                    if (si >= 0 && i === si && ri > 0 && ri < n) return '';
+                    const span = si >= 0 && i === si && ri === 0 && n > 1 ? ` rowspan="${n}"` : '';
+                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v))}</td>`;
+                }).join('') + '</tr>').join('') + '</table>';
+            }
+            rows = []; head = true; grid = false;
+        };
         String(t || '').split('\n').forEach(ln => {
             if (ln.includes('\t')) {
                 const c = ln.split('\t');
                 const th = head && /^Batch$/.test(c[0]); if (th) grid = true;
-                rows.push(`<tr class="${rule ? 'tot' : ''}${th ? ' hd' : ''}">${c.map((v, i) => `<td${i ? ' class="n"' : ''}>${dot(e(v))}</td>`).join('')}</tr>`);
+                rows.push({ c, th, tot: rule });
                 rule = false; head = false; return;
             }
             if (ln === '—') { rule = true; return; }
