@@ -518,7 +518,9 @@
                     // A transfer counts in the month the batch was CULLED, whatever day it
                     // was keyed (the office: "transfer的batch就放在culled的那个月").
                     const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
-                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
+                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total,
+                        /* This month's sales target for this batch: what it put in over the sales-source months, times the sales % (the office: 5,634 transplanted, target 5,071). */
+                        target: Math.round((Number(x.total) || 0) * P.colPct / 100), colPct: P.colPct }); });
                 /* THE PART OF ITS CYCLE THIS ROUND IS (the office: a plot sold in two parts,
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
@@ -537,7 +539,7 @@
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
                     // sales target shows (colPlanB, the office: 103 / 551). With no sales target this
                     // month it falls back to what the round put in.
-                    colPct: cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null,
+                    /* Sold % = the table's own sold over the table's own sales target (the office chose 71%). */ colPct: (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nd = colBatches.reduce((a, b) => a + (Number(b.target) || 0), 0); if (nd > 0 && ns > 0) return Math.round(ns / nd * 100); return null; })() ?? cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null,
                     colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
@@ -757,9 +759,9 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Sold&#9;Transplant&#9;{span}Sold percentage']
-                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPlanB && x.colPlanB.length ? Math.floor(sd / x.colPlanB.reduce((a, b) => a + (Number(b.qty) || 0), 0) * 100) + '%' : (x.colPct != null ? x.colPct + '%' : '')}`]);
+                    const L = [`Batch&#9;Actual sales&#9;Sales target (${(bl[0] || {}).colPct}% of transplanted qty)&#9;{span}Sold percentage`]
+                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.target)}&#9;`))
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(bl.reduce((a, b) => a + b.target, 0))}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
@@ -767,7 +769,7 @@
                     const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what THIS ROUND put in (the office: 17%, not 4% of the part)
                     // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                     const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
-                    return L.concat(['', 'Where they went', `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
+                    return L.concat(['', `Where they went (transplanted amount - ${fmt(tot)})`, `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
                         .concat(xf > 0 ? [`{x}Transferred to -R&#9;${fmt(xf)}&#9;${pc(xf)}%`] : [])
                         // and a total under them (the office: "最底下加一个 total 100%"), worked out, never written as 100
                         .concat(['—', `Total&#9;${fmt(sd + c3 + xf)}&#9;${pc(sd + c3 + xf)}%`]).join('&#10;');
@@ -802,9 +804,9 @@
             // The progression window: its own row under the actual row, text only (no figures in it).
             // One box over the window's months on the TARGET row only (the actual row is not touched).
             pRuns.forEach(q => {
-                const ttl = `progression window - ${ymP(q.s)} - ${ymP(q.e)}`;
+                const ttl = `<span class="pw-w">progression window</span><span class="pw-ws">Window</span> - ${ymP(q.s)} - ${ymP(q.e)}`;
                 const sBatches = (q.estSB || []).map(x => `<li>Batch ${x.batch}: ${fmt(x.qty)}</li>`).join('') || '<li>no batch sells in this window yet</li>';
-                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary>Estimated sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> transplant: ${fmt(q.estT || 0)}</span></div></div>`;
             });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
@@ -860,9 +862,17 @@
 /* The Site Audit grid is narrower per month than Life of Plot, so a box in a
    narrow run takes smaller type rather than wrapping its lines into the next row. */
 .lp-rot-pbox { container-type:inline-size; }
+/* A narrow run (Site Audit, a phone) cannot hold the long wording in 62px, so the
+   same box reads with the short words and smaller type rather than spilling out. */
+.lp-rot-pbox .pw-ws { display:none; }
 @container (max-width: 210px) {
   .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:10px; }
   .lp-rot-pbox .pw-t { line-height:1.15; gap:0; }
+}
+@container (max-width: 150px) {
+  .lp-rot-pbox .pw-w { display:none; }
+  .lp-rot-pbox .pw-ws { display:inline; }
+  .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:9px; }
 }
 .lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
 .lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
@@ -1036,7 +1046,7 @@
             }
             if (ln === '—') { rule = true; return; }
             flush();
-            out += ln === '' ? '<div class="gap"></div>' : `<div class="${/^Where they went$/.test(ln) ? 'h' : ''}">${e(ln)}</div>`;
+            out += ln === '' ? '<div class="gap"></div>' : `<div class="${/^Where they went( \(|$)/.test(ln) ? 'h' : ''}">${e(ln)}</div>`;
         });
         flush();
         return out;
