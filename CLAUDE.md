@@ -14704,3 +14704,64 @@ nobody accounted for shows (4,647 of 4,648 reads 99.98%).
 **The grace period is called ACCEPTED WINDOW on screen** (on its hover, and it is NOT in the legend: the office took it off;
 the code still says grace). Hovering the box lifts it but keeps it at
 z-index 1, under the month cells, or it covered the sales % drawn in them.
+
+## Rates is three tabs, and the Loading Seedlings incentive is a % of the DO value
+
+Nursery Payroll → Settings → **Rates** (it read Piece Rate) is three tabs
+(`switchRateTab`): **Piece Rate** (Main Nursery and Pre Nursery; the
+Machinery group is gone, and a row saved under a code no tab knows is shown
+as *Not grouped yet* rather than hidden), **Daily & Monthly Rate** (group
+codes `Daily` / `Monthly`, a fixed RM per day or per month per job, typed),
+and **Incentive** (the Culling Monitoring prices, moved off Main Nursery,
+and the Loading Seedlings Incentive).
+
+- **A piece rate's job is PICKED off the Operation job list, never typed**
+  (`operationJobs()`: the Work Maintenance jobs, the four transplanting jobs,
+  the Pre Nursery jobs, the jobs added on Work Maintenance), and its Used For
+  follows the pick, so both sides stay linked. A saved row matching nothing
+  keeps its own wording (`__keep`).
+- **Loading Seedlings — Incentive is under the Loading Seedlings claim**
+  (`renderLoadingIncentivePay`): every DO of the month BNN, UNN 1 and UNN 2
+  loaded (`doLoaderQty`, the claim's own figure), its AL's
+  `price_per_unit`, the value, then each person in charge (the groups
+  dragged onto Loading Seedlings Incentive on Work Maintenance) paid value ×
+  their %. A DO whose AL has no price is out of the value and counted.
+- **The % is per person**: keyed, else the tenure table's off the years
+  keyed beside the name and the role (0-2 FC 0.15 / AFC 0.08, 3-5 0.25 /
+  0.13, >5 0.35 / 0.18, editable). One `nops_maint_config` row,
+  `loading_incentive_rule`, `{versions:[{from:'YYYY-MM', tiers, people}]}`,
+  DATED: a save is filed from the month on screen and an earlier month keeps
+  its rule. Tenure is keyed because `joined_on` is empty on the register.
+- **It is NOT in the Grand Total, the Monthly Payroll or the PDF yet.**
+
+`tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
+database.
+## The Loading Seedlings claim form is one nursery to a page
+
+The office: *"一个nursery show 一页，到Sub total for that nursery。结尾的verify
+Details，就和UNN2的一起。Title Row size 要一样。Title的Font size也要一样。"*
+`_downloadLoadingPDF` starts each nursery after the first on a page of its
+own (title and cards again) and ends it at its Sub Total; the Grand Total, the
+Not claimed lines and the verified line follow the LAST nursery (UNN 2) on its
+page, never a page by themselves. The table head is three rows of one height
+(7mm each) and every title in it one size (`HS`, 7.5), the rate row included.
+**Only the LAST nursery's page keeps room for the Grand Total and the
+verified line**; the others keep a 12mm margin (`PAGE_FLOOR`). Keeping 30mm on
+every page is what pushed BNN's Sub Total onto a page of its own (*"为什么BNN的
+Subtotal在第二页"*). A nursery whose rows still do not fit is drawn with
+shorter rows, down to `SQUEEZE_MIN` (0.68) of a row, so it ends at its own Sub
+Total; only past that does it break at the page edge with the head again.
+`tests/loading_claim_one_nursery_a_page.cjs` (BNN with twelve workers; 7 of 11
+fail on the previous code). Nothing to run in the database.
+
+## Nursery Payroll Report: View, Print, Download are three icons
+
+Every row of the Report page carries three square icon buttons (`REP_ICON_BTN`):
+**View** (an eye) opens the form in a new tab, **Print** (a printer) prints it,
+**Download** (an arrow, the green one) saves it. Each keeps its word as a
+tooltip, `aria-label` and hidden text. All three go through `runReport`, so
+they are one builder. View opens its tab INSIDE the click, before any await,
+or a popup blocker eats it; `pdfOut` points that tab at the form, closes it if
+no form was made, and downloads instead if the tab was blocked.
+`.rep-actions` does not wrap. Section 5 of
+`tests/nursery_payroll_has_a_side_bar.cjs`.

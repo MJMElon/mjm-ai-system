@@ -157,7 +157,7 @@ async function boot(browser, db) {
     if (!n) return 'no side bar';
     return [...n.querySelectorAll('.side-btn, .side-head')].map(b => b.textContent.trim());
   }), ['Overview', 'Dashboard', 'Payroll Record', 'Work Maintenance', 'Seed Planting', 'Transplanting',
-       'Loading Seedlings', 'Monthly Payroll', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Piece Rate']);
+       'Loading Seedlings', 'Monthly Payroll', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Rates']);
   check('Settings has no menu bar of its own any more', await ev(() =>
     [!!document.querySelector('nav.settings-menu'),
      !!document.querySelector('.side-foot #settings-tab-lock'),
@@ -264,6 +264,29 @@ async function boot(browser, db) {
     switchTab('report');
     return [...document.querySelectorAll('#report-table .rep-row')].map(r => r.dataset.report);
   }), ['maint', 'loading', 'seedplant', 'transpl', 'monthly']);
+  /* VIEW, PRINT, DOWNLOAD ARE THREE ICONS on every row (the office: *"Nursery
+     Report, 用 Icon做view / print / download"*, *"3粒button"*). */
+  check('every row carries three icon buttons: View, Print, Download', await ev(() =>
+    [...document.querySelectorAll('#report-table .rep-row')].every(r => {
+      const b = [...r.querySelectorAll('.rep-actions button')];
+      return b.length === 3 && b.every(x => x.querySelector('svg') && x.getAttribute('aria-label'))
+        && b.map(x => x.getAttribute('aria-label')).join() === 'View,Print,Download';
+    })), true);
+  check('no button carries a word on its face', await ev(() =>
+    [...document.querySelectorAll('#report-table .rep-actions button')]
+      .every(x => [...x.childNodes].every(n => n.nodeType !== 3 || !n.textContent.trim()))), true);
+  const vw = await ev(async () => {
+    window.__PDFS.length = 0;
+    const opened = [];
+    const fake = { closed: false, location: { href: '' }, close() { this.closed = true; } };
+    const real = window.open;
+    window.open = (u) => { opened.push(u); return fake; };
+    try { await runReport('seedplant', 'view'); } finally { window.open = real; }
+    const d = window.__PDFS[window.__PDFS.length - 1];
+    return [opened.length, !!fake.location.href, fake.closed, d && d.saved, _pdfHow];
+  });
+  check('View opens the form in a tab of its own, saves nothing and leaves the mode on save',
+    vw, [1, true, false, null, 'save']);
   const pr = await ev(async () => {
     window.__PDFS.length = 0;
     await runReport('seedplant', 'print');

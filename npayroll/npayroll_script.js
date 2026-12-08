@@ -1129,10 +1129,52 @@ const CAT_LABEL = { transplanting:'Transplanting', seedlings:'Seedlings Collecti
    transplanting job, so both are kept. */
 const RATE_GROUPS = [
   { code:'MN',        name:'MN — Main Nursery' },
-  { code:'PN',        name:'PN — Pre Nursery'  },
-  { code:'Machinery', name:'Machinery'         }
+  { code:'PN',        name:'PN — Pre Nursery'  }
 ];
-const RATE_GROUP_NAME = Object.fromEntries(RATE_GROUPS.map(g => [g.code, g.name]));
+/* DAILY AND MONTHLY RATES are rows of the same table filed under their own
+   group_code (the office: "I need a Daily rate as well"). Keyed by hand:
+   they are jobs Nursery Operation has no list of. No claim reads them yet. */
+const TIME_GROUPS = [
+  { code:'Daily',   name:'Daily Rate',   unit:'Day'   },
+  { code:'Monthly', name:'Monthly Rate', unit:'Month' }
+];
+const RATE_GROUP_NAME = Object.fromEntries(RATE_GROUPS.concat(TIME_GROUPS).map(g => [g.code, g.name]));
+const isTimeGroup = (code) => TIME_GROUPS.some(g => g.code === code);
+
+/* NURSERY OPERATION'S OWN JOB LIST, which is what a piece rate is picked
+   from (the office: "the job title is from the Operation one. Cannot amend
+   but select manually, so both side able to link"). The label is written as
+   the rate's job_desc and the category as its Used For, so the matching the
+   claims already do (maintRateCode, transplantRate, pnJobRate, the added
+   jobs' own key) finds it by construction. */
+function operationJobs() {
+  const out = [];
+  MAINT_TYPES.forEach(t => out.push({ v: 'maintenance|' + t.code, label: t.label, category: 'maintenance', group: 'Work Maintenance' }));
+  TRANSPLANT_JOBS.forEach(j => out.push({ v: 'transplanting|' + j.key, label: j.label, category: 'transplanting', group: 'Transplanting' }));
+  PN_JOBS.forEach(j => out.push({ v: j.category + '|' + j.job, label: j.label, category: j.category, group: 'Pre Nursery' }));
+  (maintCustomJobs || []).forEach(j => out.push({ v: j.key + '|' + j.key, label: j.label, category: j.key, group: 'Added on Work Maintenance' }));
+  return out;
+}
+/* Which Operation job a saved row is: its Used For first, then its words,
+   by the rule each claim reads it with. */
+function operationJobOf(r) {
+  if (!r) return null;
+  const jobs = operationJobs(), cat = r.category || '';
+  if (cat === 'maintenance') { const c = maintRateCode(r.job_desc); return jobs.find(j => j.v === 'maintenance|' + c) || null; }
+  if (cat === 'transplanting') {
+    const d = _tpNorm(r.job_desc);
+    const hit = TRANSPLANT_JOBS.find(j => [j.jenis, j.label].concat(j.aka || []).map(_tpNorm).includes(d))
+      || TRANSPLANT_JOBS.find(j => (j.mark || []).some(m => d.includes(m)));
+    return hit ? jobs.find(j => j.v === 'transplanting|' + hit.key) : null;
+  }
+  return jobs.find(j => j.category === cat) || null;
+}
+let _rateTab = 'piece';
+function switchRateTab(t) {
+  _rateTab = t;
+  document.querySelectorAll('.rate-tab').forEach(b => b.classList.toggle('active', b.dataset.rtab === t));
+  renderRates();
+}
 /* False until the group_code column exists — see loadRates. */
 let _rateGroupCol = true;
 
@@ -1320,55 +1362,56 @@ async function cullRateRemove(kind) {
 }
 
 function renderRates() {
-  const codes = RATE_GROUPS.map(g => g.code);
-  const ungrouped = rates.filter(r => !codes.includes(r.group_code));
-  // "Not grouped yet" is shown only when something is actually sitting in it,
-  // so a tidy list never carries an empty fourth block.
-  const blocks = RATE_GROUPS.concat(
-    ungrouped.length ? [{ code:'', name:'Not grouped yet' }] : []);
+  document.querySelectorAll('.rate-tab').forEach(b => b.classList.toggle('active', b.dataset.rtab === _rateTab));
+  const inc = $('rate-incentive');
+  if (inc) inc.classList.toggle('hidden', _rateTab !== 'incentive');
+  $('rate-groups').classList.toggle('hidden', _rateTab === 'incentive');
+  if (_rateTab === 'incentive') { $('rate-groups').innerHTML = ''; renderIncentiveRates(); return; }
+  const time = _rateTab === 'time';
+  const known = RATE_GROUPS.concat(TIME_GROUPS).map(g => g.code);
+  /* A row under a code no tab knows (the old Machinery group) is shown on the
+     Piece Rate tab as "Not grouped yet", so nothing saved is out of sight. */
+  const ungrouped = rates.filter(r => !known.includes(r.group_code));
+  const blocks = time ? TIME_GROUPS
+    : RATE_GROUPS.concat(ungrouped.length ? [{ code:'', name:'Not grouped yet' }] : []);
+  const rateHead = time ? 'Rate (RM)' : 'Piece Rate';
 
-  $('rate-groups').innerHTML = _pendingHtml() + blocks.map(g => {
+  $('rate-groups').innerHTML = (time ? '' : _pendingHtml()) + blocks.map(g => {
     const list = g.code ? rates.filter(r => r.group_code === g.code) : ungrouped;
+    const cols = time ? 6 : 7;
     const rows = list.length ? list.map((r, i) => `
       <tr>
         <td style="color:var(--text-faint);width:44px;">${i + 1}</td>
         <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.job_desc)}</td>
         <td>${esc(unitTxt(r.unit))}</td>
         <td class="money">${rateTxt(r.rate)}</td>
-        <td>${esc(CAT_LABEL[r.category || ''] || r.category)}${
+        ${time ? '' : `<td>${esc(CAT_LABEL[r.category || ''] || r.category)}${
           r.category === 'maintenance'
             ? (maintRateIsLinked(r)
-                ? `<div style="color:var(--green,#16a34a);font-weight:700;font-size:10.5px;margin-top:2px;"
-                        title="Matched by its job description to ${esc((MAINT_TYPES.find(t => t.code === maintRateCode(r.job_desc)) || {}).label || '')} and used ahead of Nursery Operation's own rate for ${maintRateGroupOf(r.group_code) === 'PN' ? 'Pre Nursery' : 'Batu Niah / Ulu Niah 1 / Ulu Niah 2'}.">
-                     ✓ linked — prices the claim</div>`
-                : `<div style="color:var(--danger,#c0392b);font-weight:700;font-size:10.5px;margin-top:2px;"
-                        title="Either its job description does not clearly name one of the four jobs, two rows in the same group name the same one, or it is filed under Machinery/ungrouped — none of which this is matched by. Falls back to nops_maint_piece_rates, set at Nursery Operation → Work Maintenance → Setting → Piece Rate.">
-                     ⚠ not linked — check job wording and group</div>`)
-            : ''}</td>
+                ? `<div style="color:var(--green,#16a34a);font-weight:700;font-size:10.5px;margin-top:2px;">✓ linked — prices the claim</div>`
+                : `<div style="color:var(--danger,#c0392b);font-weight:700;font-size:10.5px;margin-top:2px;">⚠ not linked — pick the job again</div>`)
+            : ''}</td>`}
         <td><span class="pill ${r.active === false ? 'pill-off' : 'pill-on'}">${r.active === false ? 'Inactive' : 'Active'}</span></td>
         <td class="r" style="white-space:nowrap;">
           <button class="btn btn-sm" onclick="openRate(${r.id})">Edit</button>
           ${may('rates','remove') ? `<button class="btn btn-sm btn-danger" onclick="removeRate(${r.id})">Remove</button>` : ''}
         </td>
       </tr>`).join('')
-      : `<tr><td colspan="7" class="empty">No job in this group yet.${
-          g.code ? ` <button class="btn btn-sm wsec-add-inline" onclick="openRate(null,'${g.code}')"
-                            >+ Add to ${esc(g.code)}</button>` : ''}</td></tr>`;
-
+      : `<tr><td colspan="${cols}" class="empty">No job in this group yet.${
+          g.code ? ` <button class="btn btn-sm wsec-add-inline" onclick="openRate(null,'${g.code}')">+ Add to ${esc(g.name)}</button>` : ''}</td></tr>`;
     return `
       <div class="wsec">
         <div class="wsec-head">
           <span class="wsec-name">${esc(g.name)}</span>
-          <span class="wsec-count">${list.length + (g.code === 'MN' ? 2 : 0)} job${list.length + (g.code === 'MN' ? 2 : 0) === 1 ? '' : 's'}</span>
-          ${g.code ? `<button class="btn btn-sm wsec-add" onclick="openRate(null,'${g.code}')"
-                              title="Add a job to ${esc(g.name)}">+ Add Job</button>` : ''}
+          <span class="wsec-count">${list.length} job${list.length === 1 ? '' : 's'}</span>
+          ${g.code ? `<button class="btn btn-sm wsec-add" onclick="openRate(null,'${g.code}')">+ Add ${time ? 'Rate' : 'Job'}</button>` : ''}
         </div>
         <div class="wsec-body"><div class="tbl-wrap"><table>
           <thead><tr>
             <th style="width:44px;">No.</th><th class="l">Job Description</th><th style="width:110px;">Unit</th>
-            <th style="width:130px;">Piece Rate</th><th style="width:170px;">Used For</th>
+            <th style="width:130px;">${rateHead}</th>${time ? '' : '<th style="width:170px;">Used For</th>'}
             <th style="width:100px;">Status</th><th style="width:150px;"></th>
-          </tr></thead><tbody>${rows}${g.code === 'MN' ? _cullRateRows(list.length) : ''}</tbody>
+          </tr></thead><tbody>${rows}</tbody>
         </table></div></div>
       </div>`;
   }).join('');
@@ -1385,22 +1428,44 @@ function openRate(id, group) {
   const r = id ? rates.find(x => x.id === id) : null;
   editRateId = r ? r.id : null;
   rateGroup  = (r && r.group_code) || group || RATE_GROUPS[0].code;
-  const label = RATE_GROUP_NAME[rateGroup] || rateGroup;
-  $('rate-modal-title').textContent = `${r ? 'Edit' : 'Add'} Job — ${label}`;
+  const time = isTimeGroup(rateGroup);
+  const label = RATE_GROUP_NAME[rateGroup] || rateGroup || 'Not grouped yet';
+  $('rate-modal-title').textContent = `${r ? 'Edit' : 'Add'} ${time ? 'Rate' : 'Job'} — ${label}`;
   $('rf-group-hint').textContent = _rateGroupCol
     ? `Filed under ${label}.`
     : `Grouping is off until shared/fix_npayroll_rate_groups.sql is run.`;
   $('rf-group-row').classList.add('hidden');
   $('rf-move-btn').classList.toggle('hidden', !r || !_rateGroupCol);
-  $('rf-group').innerHTML = RATE_GROUPS.map(g => `<option value="${g.code}">${esc(g.name)}</option>`).join('');
+  const groups = time ? TIME_GROUPS : RATE_GROUPS;
+  $('rf-group').innerHTML = groups.map(g => `<option value="${g.code}">${esc(g.name)}</option>`).join('');
   $('rf-group').value  = rateGroup;
-  $('rf-job').value    = r?.job_desc || '';
-  $('rf-unit').value   = r?.unit || '';
+  /* Piece rate: the job is PICKED. Daily / monthly: typed. */
+  $('rf-pick-row').classList.toggle('hidden', time);
+  $('rf-job-row').classList.toggle('hidden', !time);
+  $('rf-cat-row').classList.add('hidden');   // Used For follows the job picked; a daily or monthly rate has none
+  $('rf-rate-label').textContent = time ? 'Rate (RM) *' : 'Piece Rate (RM) *';
+  if (!time) {
+    const jobs = operationJobs(), cur = operationJobOf(r);
+    const groupsOf = [...new Set(jobs.map(j => j.group))];
+    $('rf-pick').innerHTML = `<option value="">Pick the job…</option>`
+      + (r && !cur ? `<option value="__keep" selected>${esc(r.job_desc)} (as saved — pick the job to link it)</option>` : '')
+      + groupsOf.map(gn => `<optgroup label="${esc(gn)}">${jobs.filter(j => j.group === gn)
+          .map(j => `<option value="${esc(j.v)}"${cur && cur.v === j.v ? ' selected' : ''}>${esc(j.label)}</option>`).join('')}</optgroup>`).join('');
+  }
+  $('rf-job').value    = time ? (r?.job_desc || '') : '';
+  $('rf-unit').value   = r?.unit || (time ? (TIME_GROUPS.find(g => g.code === rateGroup) || {}).unit : '') || '';
   $('rf-rate').value   = (r && r.rate != null) ? r.rate : '';
   $('rf-cat').value    = r?.category || '';
   $('rf-active').value = (r && r.active === false) ? '0' : '1';
   $('rate-modal').classList.add('open');
-  $('rf-job').focus();
+  (time ? $('rf-job') : $('rf-pick')).focus();
+}
+function onRatePick() {
+  const j = operationJobs().find(x => x.v === $('rf-pick').value);
+  if (j && !$('rf-unit').value) {
+    const unit = j.category === 'maintenance' ? 'Bag' : (PN_JOBS.find(p => p.category === j.category) || {}).unit || '';
+    $('rf-unit').value = unit ? unit.charAt(0).toUpperCase() + unit.slice(1) : '';
+  }
 }
 
 function onRateGroupChange() {
@@ -1416,15 +1481,31 @@ function showRateGroupSelect() {
 }
 
 async function saveRate() {
-  const job = $('rf-job').value.trim();
-  if (!job) { alert('Enter the job description.'); return; }
+  const time = isTimeGroup(rateGroup);
+  let job, category;
+  if (time) {
+    job = $('rf-job').value.trim();
+    if (!job) { alert('Enter the job description.'); return; }
+    category = null;
+  } else {
+    const pick = $('rf-pick').value;
+    if (!pick) { alert('Pick the job from the list.'); return; }
+    if (pick === '__keep') {
+      const r = rates.find(x => x.id === editRateId) || {};
+      job = r.job_desc; category = r.category || null;
+    } else {
+      const j = operationJobs().find(x => x.v === pick);
+      if (!j) { alert('Pick the job from the list.'); return; }
+      job = j.label; category = j.category;
+    }
+  }
   const raw = ($('rf-rate').value ?? '').trim();
-  if (raw === '') { alert('Enter the piece rate.'); return; }
+  if (raw === '') { alert('Enter the rate.'); return; }
   const row = {
     job_desc: job,
     unit:     $('rf-unit').value.trim() || null,
     rate:     Math.max(0, parseFloat(raw) || 0),
-    category: $('rf-cat').value || null,
+    category: category,
     active:   $('rf-active').value === '1',
     updated_at: new Date().toISOString(),
     updated_by: userEmail || null
@@ -5251,6 +5332,7 @@ function renderLoading() {
   const D = loadingClaimData(ym);
   const { t, code, NS, rows } = D;
   renderLoadingGlance(D);
+  try { renderLoadingIncentivePay(); } catch (e) { console.warn('[payroll] loading incentive:', e); }
 
   if (!rows.length) {
     $('loading-table').innerHTML = `<tbody><tr><td class="empty">
@@ -6338,6 +6420,25 @@ function renderReportStatus(key) {
   if (r && cell) cell.innerHTML = _reportStatus(r, pick ? pick.value : '');
 }
 
+/* VIEW, PRINT AND DOWNLOAD ARE ICONS (the office: *"Nursery Report, 用 Icon
+   做view / print / download"*). Each carries its word as a tooltip, an
+   aria-label and hidden text, so a screen reader or a test still reads it.
+   View opens the form in a new tab to look at; Print prints it; Download
+   saves it. All three are the same builder (runReport), so they cannot
+   disagree. */
+const REP_ICONS = {
+  view:  { label: 'View',     svg: '<path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/>' },
+  print: { label: 'Print',    svg: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>' },
+  save:  { label: 'Download', svg: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>' }
+};
+function REP_ICON_BTN(how, key) {
+  const i = REP_ICONS[how];
+  return `<button type="button" class="btn rep-ic${how === 'save' ? ' rep-ic-dl' : ''}" data-how="${how}"
+    title="${i.label}" aria-label="${i.label}" onclick="runReport('${key}', '${how}')"><svg viewBox="0 0 24 24"
+    width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true">${i.svg}</svg><span class="sr-only">${i.label}</span></button>`;
+}
+
 function renderReport() {
   const tbl = $('report-table');
   if (!tbl) return;
@@ -6346,7 +6447,7 @@ function renderReport() {
   const list = REPORTS.filter(r => may(r.page, 'export'));
   tbl.innerHTML = `
     <thead><tr><th class="l">Report</th><th class="l">Nursery / section</th>
-      <th class="l">Status</th><th style="width:220px;"></th></tr></thead>
+      <th class="l">Status</th><th style="width:150px;"></th></tr></thead>
     <tbody>${list.length ? list.map(r => {
       const opts = r.select ? _pickerOptions(r.select, r.keepAll) : [];
       const cur = r.select && $(r.select) ? $(r.select).value : '';
@@ -6359,8 +6460,7 @@ function renderReport() {
         <td class="l">${scope}</td>
         <td class="l" id="rep-status-${r.key}">${_reportStatus(r, r.select ? (opts.some(o => o.v === cur) ? cur : (opts[0] || {}).v) : '')}</td>
         <td><div class="rep-actions">
-          <button type="button" class="btn btn-sm" onclick="runReport('${r.key}', 'print')">&#128424; Print</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick="runReport('${r.key}', 'save')">&#8681; Download</button>
+          ${REP_ICON_BTN('view', r.key)}${REP_ICON_BTN('print', r.key)}${REP_ICON_BTN('save', r.key)}
         </div></td>
       </tr>`; }).join('')
       : `<tr><td colspan="4" class="empty">No report is open to this login.</td></tr>`}</tbody>`;
@@ -6376,7 +6476,10 @@ async function runReport(key, how) {
   const sel = r.select ? $(r.select) : null;
   const was = sel ? sel.value : null;
   if (sel && pick) sel.value = pick.value;
-  _pdfHow = how === 'print' ? 'print' : 'save';
+  /* View opens its tab NOW, inside the click and before any await, or a
+     popup blocker eats it; pdfOut then points it at the form. */
+  _pdfViewWin = how === 'view' ? window.open('', '_blank') : null;
+  _pdfHow = how === 'print' ? 'print' : (how === 'view' ? 'view' : 'save');
   try {
     if (r.before) await r.before();
     await r.run();
@@ -6384,6 +6487,9 @@ async function runReport(key, how) {
     pdfFailed(r.label, e);
   } finally {
     _pdfHow = 'save';
+    // A form that was never produced (nothing that month) leaves no blank tab.
+    if (_pdfViewWin && !_pdfViewUsed) { try { _pdfViewWin.close(); } catch (_) {} }
+    _pdfViewWin = null; _pdfViewUsed = false;
     if (sel && was !== null) sel.value = was;
   }
 }
@@ -6418,9 +6524,16 @@ function pdfGuard(what, fn) {
    because a new tab is what a popup blocker eats. `how` defaults to what
    the Report page asked for (_pdfHow), so a builder never has to know
    which of the two buttons was pressed. */
-let _pdfHow = 'save';
+let _pdfHow = 'save', _pdfViewWin = null, _pdfViewUsed = false;
 function pdfOut(doc, file, how) {
-  if ((how || _pdfHow) !== 'print') { doc.save(file); return; }
+  const h = how || _pdfHow;
+  if (h === 'view') {
+    const url = doc.output('bloburl');
+    if (_pdfViewWin && !_pdfViewWin.closed) { _pdfViewWin.location.href = url; _pdfViewUsed = true; return; }
+    if (window.open(url, '_blank')) return;
+    doc.save(file); return;      // the tab was blocked: a download beats nothing
+  }
+  if (h !== 'print') { doc.save(file); return; }
   doc.autoPrint();
   const url = doc.output('bloburl');
   const old = document.getElementById('payroll-print-frame');
@@ -7110,7 +7223,12 @@ function _downloadLoadingPDF() {
   const iCap = COL.length - 2, iTot = COL.length - 1;
   const CONTENT_R = MARGIN + COL.reduce((a, w) => a + w, 0), CENTER_X = PAGE_W / 2;
   const HF = [232, 236, 252], TF = [222, 228, 250], SF = [237, 240, 251];
-  const H1 = 7, H2 = 6, H3 = 6, HEAD_HT = H1 + H2 + H3;
+  /* EVERY TITLE ROW ONE HEIGHT AND EVERY TITLE ONE SIZE (the office:
+     *"Title Row size 要一样。Title的Font size也要一样"*). The three rows were
+     7, 6 and 6 tall with six different sizes in them (9 down to 6, some
+     shrinking to fit), so the head read as three forms stacked. HS is the
+     one size; a label still shrinks only if it cannot fit its cell. */
+  const H1 = 7, H2 = 7, H3 = 7, HEAD_HT = H1 + H2 + H3, HS = 7.5;
   const capTxt = (v) => (v ? capFmt(v) : '—');
 
   const fitLine = (str, maxW, size, minSize) => {
@@ -7147,26 +7265,32 @@ function _downloadLoadingPDF() {
                             `Month ${monthLabelFull(month)}`],
                       { centerX: CENTER_X, lineLeft: MARGIN, lineRight: CONTENT_R });
     y = drawCapRibbon(y);
-    pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: 8.5, fill: HF });
+    pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: HS, fill: HF });
     const capW = W_CAP * (NS.length + 1);
-    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: 7, fill: HF });
-    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 6.5, nowrap: true, fill: HF });
+    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: HS, fill: HF });
+    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { bold: true, size: HS, nowrap: true, fill: HF });
     NS.forEach((g, i) => pdfCell(doc, X[3 + i], y + H1 + H2, COL[3 + i], H3,
-      `Capacity (${CLAIM_PILL_LABEL[g] || g})`, { bold: true, size: 6, nowrap: true, fill: HF }));
-    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: 6, nowrap: true, fill: HF });
-    pdfCell(doc, X[iTot], y, COL[iTot], HEAD_HT, 'Subtotal (RM)', { bold: true, size: 7.5, fill: HF });
+      `Capacity (${CLAIM_PILL_LABEL[g] || g})`, { bold: true, size: HS, nowrap: true, fill: HF }));
+    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: HS, nowrap: true, fill: HF });
+    pdfCell(doc, X[iTot], y, COL[iTot], HEAD_HT, 'Subtotal (RM)', { bold: true, size: HS, nowrap: true, fill: HF });
     return y + HEAD_HT;
   };
 
   let y = drawHead();
   const ROW_H = 8, ROW_H_CAL = 9.5, FOOT_H = ROW_H + 1;
   const FOOT_RESERVE = FOOT_H + (D.anyUnc ? 2 * ROW_H : 0) + 6 + 12 + 3;
+  /* ONE NURSERY, ONE PAGE (the office: *"一个nursery show 一页，到Sub total
+     for that nursery"*). Each nursery after the first starts a page of its
+     own, with the title and the cards again, and ends at its Sub Total; the
+     Grand Total and the verified line go on the LAST nursery's page (*"结尾
+     的verify Details，就和UNN2的一起"*), never on a page by themselves. */
   const list = [];
   NS.forEach(g => {
     const mine = rows.filter(r => r.g === g);
     if (!mine.length) return;
+    if (list.length) list.push({ pageBreak: true });
     mine.forEach(r => list.push(r));
     list.push({ subOf: g });
   });
@@ -7177,23 +7301,45 @@ function _downloadLoadingPDF() {
     pdfCell(doc, X[iTot], y, COL[iTot], h, rm == null ? '—' : money(rm), { bold: true, size: 8.5, nowrap: true, fill });
     y += h;
   };
-  let i = -1;
+  /* WHAT THE FOOT OF A PAGE KEEPS, PER NURSERY (the office: *"为什么BNN的
+     Subtotal在第二页，放在同一页"*). Every page used to keep room for the
+     Grand Total, the Not claimed lines and the verified line, which only
+     the LAST nursery's page carries -- so BNN's Sub Total was pushed onto a
+     page of its own by room kept for something that is not on BNN's page.
+     A nursery that is not the last keeps a bottom margin only. And a
+     nursery whose rows still do not fit is drawn a little SHORTER (down to
+     SQUEEZE_MIN of a row) so it ends at its own Sub Total on its own page;
+     only past that does it break at the page edge with the head again. */
+  const PAGE_FLOOR = 12, SQUEEZE_MIN = 0.68;
+  const lastG = list.filter(r => r.subOf).map(r => r.subOf).pop();
+  let floor = PAGE_H - FOOT_RESERVE, k = 1;
+  const startGroup = (g) => {
+    floor = PAGE_H - (g === lastG ? FOOT_RESERVE : PAGE_FLOOR);
+    const need = rows.filter(r => r.g === g)
+      .reduce((s, r) => s + (calibrationText(r.capCal, r.rmCal) ? ROW_H_CAL : ROW_H), 0) + ROW_H;
+    k = need > floor - y ? Math.max(SQUEEZE_MIN, (floor - y) / need) : 1;
+  };
+  let i = -1, gOn = null;
   list.forEach((r) => {
+    if (r.pageBreak) { doc.addPage(); y = drawHead(); return; }
+    const g = r.subOf || r.g;
+    if (g !== gOn) { gOn = g; startGroup(g); }
     if (r.subOf) {
-      if (y + ROW_H > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
+      const h = ROW_H * k;
+      if (y + h > floor + 0.01) { doc.addPage(); y = drawHead(); }
       const S = D.sub[r.subOf];
-      lineRow(`Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, S.caps, S.cap, S.rm, SF, ROW_H);
+      lineRow(`Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, S.caps, S.cap, S.rm, SF, h);
       return;
     }
     i++;
     const cal = calibrationText(r.capCal, r.rmCal);
-    const rh = cal ? ROW_H_CAL : ROW_H;
-    if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
+    const rh = (cal ? ROW_H_CAL : ROW_H) * k;
+    if (y + rh > floor + 0.01) { doc.addPage(); y = drawHead(); }
     const z = i % 2 ? [250, 250, 253] : null;
     pdfCell(doc, X[0], y, COL[0], rh, String(i + 1), { size: 8, nowrap: true, fill: z });
     pdfCell(doc, X[1], y, COL[1], rh, CLAIM_PILL_LABEL[r.g] || r.g, { size: 8, nowrap: true, fill: z });
     pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 8, fill: z });
-    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, capFmt(r.caps[o] || 0), { size: 7.5, nowrap: true, fill: z }));
+    NS.forEach((o, k2) => pdfCell(doc, X[3 + k2], y, COL[3 + k2], rh, capFmt(r.caps[o] || 0), { size: 7.5, nowrap: true, fill: z }));
     pdfCell(doc, X[iCap], y, COL[iCap], rh, capFmt(r.cap || 0), { size: 7.5, nowrap: true, fill: z });
     pdfCell(doc, X[iTot], y, COL[iTot], rh, money(r.paid ? r.pay : 0), { bold: true, size: 8, nowrap: true, fill: z });
     y += rh;
@@ -7856,7 +8002,7 @@ async function loadMaint() {
        table has grown past half of that — an unpaged read would one day
        quietly drop whole months off this claim. */
     PlotMovement.fetchAll(() => _supabase.from('shared_do_records')
-      .select('id, do_number, delivery_date, total_qty, remark, status, plot_1, plot_2, plot_3, plot_4, plot_5, qty_1, qty_2, qty_3, qty_4, qty_5, worked_by_by_nursery')
+      .select('id, do_number, delivery_date, total_qty, remark, status, plot_1, plot_2, plot_3, plot_4, plot_5, qty_1, qty_2, qty_3, qty_4, qty_5, worked_by_by_nursery, al_number')
       .not('status', 'in', '("Cancelled")')
       .order('id', { ascending: true })).then(r => r, () => ({ data: [] })),
     /* What the field actually recorded. Verified only — a record nobody has
@@ -8204,4 +8350,234 @@ function renderCustomJobClaims(sheet, keep, scopeTxt) {
         : `<div class="card cj-claim-empty">Nothing of ${esc(job.label)} has been Checked for ${esc(monthTxt)} yet.</div>`;
       return `<div class="cj-claim" data-cj="${esc(job.key)}">${head}${table}${rate ? '' : `<p class="foot-note cj-norate">No piece rate yet for ${esc(job.label)} — set it on Settings → Piece Rate, where it is waiting under Pending. Until then this work is listed and not paid.</p>`}</div>`;
     }).join('');
+}
+
+/* ════════════ LOADING SEEDLINGS — INCENTIVE ════════════
+   The office: "make another part below for Loading Seedlings - Incentive,
+   pull the data of DO number and include the unit price per seedling", and
+   the pay is a PERCENTAGE: "based on percentage, I need to key in their
+   percentage in Settings, every person different. Based on tenure (years):
+   0-2 FC 0.15% Assistant FC 0.08%; 3-5 FC 0.25%, Assistant FC 0.13%;
+   >5 FC 0.35%, Assistant FC 0.18%".
+
+   So: every DO of the month the three main nurseries loaded, its quantity
+   (doLoaderQty, the figure the claim above pays), the AL's own price per
+   seedling, and the value. Each person in charge is the Team Board groups
+   dragged onto Loading Seedlings Incentive (Work Maintenance, Settings,
+   Worker List for Each Job) and is paid the month's value times their own
+   percentage. The percentage is keyed per person on Settings, Rates,
+   Incentive; where none is keyed it is the tenure table's, off the years
+   keyed beside the name and the role. DATED: a save is filed from the month
+   on screen, so a month already paid keeps the rule it had.
+
+   It is shown here and is NOT added to the Grand Total above or to the
+   Monthly Payroll. Nothing to run in the database: one nops_maint_config
+   row, loading_incentive_rule. */
+const LI_RULE_KEY = 'loading_incentive_rule';
+const LI_NURS = ['BNN', 'UNN1', 'UNN2'];
+const LI_TIERS = [ { k: 't02', label: '0 – 2 years', lo: 0, hi: 2 },
+                   { k: 't35', label: '3 – 5 years', lo: 3, hi: 5 },
+                   { k: 't5',  label: 'More than 5 years', lo: 5.0001, hi: Infinity } ];
+const LI_TIER_DEFAULT = { t02: { fc: 0.15, afc: 0.08 }, t35: { fc: 0.25, afc: 0.13 }, t5: { fc: 0.35, afc: 0.18 } };
+let li = { groups: [], versions: [], prices: {}, customers: {}, loaded: false, error: '' };
+let liDraft = null;
+
+async function loadLoadingIncentive() {
+  try {
+    const cfg = await _supabase.from('nops_maint_config').select('key, txt_value')
+      .in('key', ['loading_incentive_groups', LI_RULE_KEY]);
+    if (cfg.error) throw cfg.error;
+    const rows = cfg.data || [];
+    const g = rows.find(r => r.key === 'loading_incentive_groups');
+    li.groups = g && g.txt_value ? String(g.txt_value).split(',').map(x => x.trim()).filter(Boolean) : [];
+    const rr = rows.find(r => r.key === LI_RULE_KEY);
+    let parsed = {};
+    try { parsed = JSON.parse(String((rr && rr.txt_value) || '{}')); } catch (_) { parsed = {}; }
+    li.versions = Array.isArray(parsed.versions) ? parsed.versions : [];
+    const al = await PlotMovement.fetchAll(() => _supabase.from('shared_al_orders')
+      .select('al_number, price_per_unit, customer_name').order('id', { ascending: true }));
+    li.prices = {}; li.customers = {};
+    ((al && al.data) || []).forEach(a => {
+      const k = String(a.al_number || '').trim().toUpperCase();
+      if (!k) return;
+      li.prices[k] = a.price_per_unit == null ? null : Number(a.price_per_unit);
+      li.customers[k] = a.customer_name || '';
+    });
+    li.loaded = true; li.error = '';
+  } catch (e) {
+    li.loaded = true; li.error = (e && e.message) || String(e);
+  }
+}
+
+/* The rule in force for a month: the newest version filed on or before it. */
+function liRuleOn(ym) {
+  const v = (li.versions || []).filter(x => x && x.from && x.from <= ym)
+    .sort((a, b) => String(b.from).localeCompare(String(a.from)))[0];
+  return { tiers: Object.assign({}, LI_TIER_DEFAULT, (v && v.tiers) || {}), people: (v && v.people) || {}, from: v ? v.from : null };
+}
+function liRoleKind(role) {
+  const r = String(role || '').toLowerCase();
+  if (/assistant/.test(r)) return 'afc';
+  if (/field\s*conductor|^fc$/.test(r)) return 'fc';
+  return '';
+}
+function liTierOf(years) {
+  const y = Number(years);
+  if (!(y >= 0) || String(years).trim() === '') return null;
+  return LI_TIERS.find(t => y >= t.lo && y <= t.hi) || LI_TIERS[LI_TIERS.length - 1];
+}
+/* A person's percentage: keyed, else the tenure table's, else none. */
+function liPctOf(name, role, rule) {
+  const p = rule.people[name] || {};
+  if (p.pct != null && String(p.pct).trim() !== '' && Number(p.pct) >= 0) return { pct: Number(p.pct), from: 'keyed' };
+  const t = liTierOf(p.years), kind = liRoleKind(role);
+  if (t && kind && rule.tiers[t.k] && rule.tiers[t.k][kind] != null) return { pct: Number(rule.tiers[t.k][kind]), from: t.label };
+  return { pct: null, from: '' };
+}
+/* The people in charge: the dragged groups, off the register, today. */
+function liPeople() {
+  if (!window.MJMJobCrew || !workers || !workers.length) return [];
+  return MJMJobCrew.crewRows(workers, li.groups, { isGeneral: (w, named) => isGeneralWorker(w, named),
+    sectionKey: registerNurseryKey });
+}
+/* Pure-ish: the month's DOs, their value, and each person's incentive. */
+function liClaim(ym) {
+  const rule = liRuleOn(ym);
+  const dos = [];
+  (maint.doRecords || []).forEach(d => {
+    if (!_doIsLoadingWork(d)) return;
+    if (String(d.delivery_date || '').slice(0, 7) !== ym) return;
+    const lines = maintDoLines(d);
+    const qty = LI_NURS.reduce((s, g) => s + (Number(MJMMaintPlots.doLoaderQty(d, g, lines)) || 0), 0);
+    if (!qty) return;
+    const al = String(d.al_number || '').trim().toUpperCase();
+    const price = Object.prototype.hasOwnProperty.call(li.prices, al) ? li.prices[al] : null;
+    dos.push({ date: d.delivery_date, do: d.do_number || '', customer: li.customers[al] || d.remark || '',
+               al: d.al_number || '', qty, price, value: price == null ? null : qty * price });
+  });
+  dos.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.do).localeCompare(String(b.do)));
+  const qty = dos.reduce((s, x) => s + x.qty, 0);
+  const value = dos.reduce((s, x) => s + (x.value || 0), 0);
+  const noPrice = dos.filter(x => x.price == null).length;
+  const people = liPeople().map(w => {
+    const p = liPctOf(w.full_name, w.role, rule);
+    return { name: w.full_name, role: w.role || '', section: w.section || '', years: (rule.people[w.full_name] || {}).years,
+             pct: p.pct, pctFrom: p.from, amount: p.pct == null ? null : value * p.pct / 100 };
+  });
+  return { ym, rule, dos, qty, value, noPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
+}
+function _liPct(v) { return v == null ? '—' : (Number(v).toLocaleString('en-MY', { maximumFractionDigits: 3 }) + '%'); }
+
+async function renderLoadingIncentivePay() {
+  const box = $('loading-incentive');
+  if (!box) return;
+  if (!li.loaded) { box.innerHTML = `<div class="card"><div class="empty">Loading the incentive…</div></div>`; await loadLoadingIncentive(); }
+  const ym = monthValue();
+  const C = liClaim(ym);
+  const fig = v => Number(v || 0).toLocaleString('en-MY');
+  const doRows = C.dos.length ? C.dos.map((x, i) => `<tr>
+      <td>${i + 1}</td><td>${esc(fmtDay(x.date))}</td><td>${esc(x.do)}</td>
+      <td class="l">${esc(x.customer)}</td><td class="num">${fig(x.qty)}</td>
+      <td class="num" ${x.price == null ? 'title="No price on this AL"' : ''}>${x.price == null ? '—' : moneyFig(x.price)}</td>
+      <td class="num">${x.value == null ? '—' : moneyFig(x.value)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty">No DO loaded by BNN, UNN 1 or UNN 2 this month.</td></tr>`;
+  const pRows = C.people.length ? C.people.map((p, i) => `<tr>
+      <td>${i + 1}</td><td class="l">${esc(p.name)}</td><td>${esc(p.role)}</td><td>${esc(p.section)}</td>
+      <td class="num">${p.years == null || p.years === '' ? '—' : esc(String(p.years))}</td>
+      <td class="num">${_liPct(p.pct)}</td>
+      <td class="num">${p.amount == null ? '<span style="color:var(--danger,#c0392b)">set % in Settings</span>' : moneyFig(p.amount)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty">No person in charge. Drag a group onto Loading Seedlings Incentive on Work Maintenance, Settings, Worker List for Each Job.</td></tr>`;
+  box.innerHTML = `
+    <div class="sec-label" style="margin-top:22px;">Loading Seedlings — Incentive</div>
+    ${li.error ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
+    ${C.noPrice ? `<div class="warn">${C.noPrice} DO${C.noPrice === 1 ? ' has' : 's have'} no price on its AL, so ${C.noPrice === 1 ? 'it is' : 'they are'} not in the value.</div>` : ''}
+    <div class="card"><div class="tbl-wrap"><table id="li-do-table">
+      <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Qty (Palms)</th>
+        <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
+      <tbody>${doRows}</tbody>
+      <tfoot><tr><td colspan="4">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
+    </table></div></div>
+    <div class="card" style="margin-top:12px;"><div class="tbl-wrap"><table id="li-pay-table">
+      <thead><tr><th>No.</th><th class="l">Person in Charge</th><th>Role</th><th>Location</th>
+        <th>Tenure (Years)</th><th>Incentive (%)</th><th>Incentive (RM)</th></tr></thead>
+      <tbody>${pRows}</tbody>
+      <tfoot><tr><td colspan="6">Total Incentive</td><td class="num">${moneyFig(C.total)}</td></tr></tfoot>
+    </table></div></div>
+    <p class="foot-note">Incentive = the month's DO value × the person's %. Shown here only: it is not in the
+      Grand Total above or in the Monthly Payroll. The % is set on Settings, Rates, Incentive.</p>`;
+}
+
+/* ── Settings, Rates, Incentive ── */
+function renderIncentiveRates() {
+  const box = $('rate-incentive');
+  if (!box) return;
+  if (!li.loaded) { box.innerHTML = `<div class="empty">Loading…</div>`; loadLoadingIncentive().then(renderIncentiveRates); return; }
+  const ym = monthValue();
+  const rule = liDraft || liRuleOn(ym);
+  const editing = !!liDraft;
+  const can = may('rates', 'manage');
+  const people = liPeople();
+  const inp = (val, attr) => `<input type="number" min="0" step="0.001" value="${val == null ? '' : esc(String(val))}" style="width:90px;text-align:right;" ${attr}>`;
+  const tierRows = LI_TIERS.map(t => `<tr><td class="l">${esc(t.label)}</td>
+      <td class="num">${editing ? inp(rule.tiers[t.k].fc, `oninput="liTier('${t.k}','fc',this.value)"`) : _liPct(rule.tiers[t.k].fc)}</td>
+      <td class="num">${editing ? inp(rule.tiers[t.k].afc, `oninput="liTier('${t.k}','afc',this.value)"`) : _liPct(rule.tiers[t.k].afc)}</td></tr>`).join('');
+  const pRows = people.length ? people.map((w, i) => {
+    const p = rule.people[w.full_name] || {};
+    const eff = liPctOf(w.full_name, w.role, rule);
+    const nm = esc(JSON.stringify(w.full_name)).replace(/"/g, '&quot;');
+    return `<tr><td>${i + 1}</td><td class="l">${esc(w.full_name)}</td><td>${esc(w.role || '')}</td><td>${esc(w.section || '')}</td>
+      <td class="num">${editing ? inp(p.years, `step="1" oninput='liPerson(${nm},"years",this.value)'`) : (p.years == null || p.years === '' ? '—' : esc(String(p.years)))}</td>
+      <td class="num">${editing ? inp(p.pct, `placeholder="${eff.from && eff.from !== 'keyed' ? esc(String(eff.pct)) : ''}" oninput='liPerson(${nm},"pct",this.value)'`) : _liPct(eff.pct)}</td>
+      <td>${esc(eff.from === 'keyed' ? 'Keyed' : (eff.from ? 'Tenure ' + eff.from : 'Not set'))}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty">No person in charge yet. Drag a group onto Loading Seedlings Incentive on Work Maintenance, Settings, Worker List for Each Job.</td></tr>`;
+  box.innerHTML = `
+    <div class="wsec"><div class="wsec-head"><span class="wsec-name">Culling Monitoring</span></div>
+      <div class="wsec-body"><div class="tbl-wrap"><table>
+        <thead><tr><th style="width:44px;">No.</th><th class="l">Job Description</th><th style="width:110px;">Unit</th>
+          <th style="width:130px;">Rate (RM)</th><th style="width:170px;">Used For</th><th style="width:100px;">Status</th><th style="width:150px;"></th></tr></thead>
+        <tbody>${_cullRateRows(0)}</tbody></table></div></div></div>
+    <div class="wsec"><div class="wsec-head"><span class="wsec-name">Loading Seedlings Incentive</span>
+      <span class="wsec-count">% of the DO value · from ${esc(rule.from || ym)}</span>
+      ${can ? (editing
+        ? `<button class="btn btn-sm" onclick="liCancel()">Cancel</button> <button class="btn btn-sm btn-primary" onclick="liSave()">Save</button>`
+        : `<button class="btn btn-sm wsec-add" onclick="liEdit()">Edit</button>`) : ''}</div>
+      <div class="wsec-body">
+        <div class="tbl-wrap"><table id="li-tier-table">
+          <thead><tr><th class="l">Tenure</th><th>Field Conductor (%)</th><th>Assistant FC (%)</th></tr></thead>
+          <tbody>${tierRows}</tbody></table></div>
+        <div class="tbl-wrap" style="margin-top:12px;"><table id="li-people-table">
+          <thead><tr><th style="width:44px;">No.</th><th class="l">Person in Charge</th><th>Role</th><th>Location</th>
+            <th>Tenure (Years)</th><th>Incentive (%)</th><th>From</th></tr></thead>
+          <tbody>${pRows}</tbody></table></div>
+        <p class="foot-note">A % keyed against a person wins; with none keyed it is the tenure table's, off the years and the role.
+          Saved from ${esc(ym)}: months before keep the rule they had.</p>
+      </div></div>`;
+}
+function liEdit() {
+  if (!mayDo('rates', 'manage', 'You do not have permission to set rates.')) return;
+  const r = liRuleOn(monthValue());
+  liDraft = { tiers: JSON.parse(JSON.stringify(r.tiers)), people: JSON.parse(JSON.stringify(r.people)), from: monthValue() };
+  renderIncentiveRates();
+}
+function liCancel() { liDraft = null; renderIncentiveRates(); }
+function liTier(k, kind, v) { if (liDraft) liDraft.tiers[k][kind] = v === '' ? null : Number(v); }
+function liPerson(name, field, v) {
+  if (!liDraft) return;
+  const p = liDraft.people[name] = liDraft.people[name] || {};
+  if (v === '') delete p[field]; else p[field] = Number(v);
+}
+async function liSave() {
+  if (!liDraft) return;
+  if (!mayDo('rates', 'manage', 'You do not have permission to set rates.')) return;
+  const ym = monthValue();
+  const versions = (li.versions || []).filter(v => v && v.from !== ym);
+  versions.push({ from: ym, tiers: liDraft.tiers, people: liDraft.people });
+  const row = { key: LI_RULE_KEY, txt_value: JSON.stringify({ versions }),
+    note: 'Loading Seedlings Incentive: tenure % table and per-person %, dated by month (Nursery Payroll, Settings, Rates, Incentive).',
+    updated_by: (typeof userEmail !== 'undefined' && userEmail) || null, updated_at: new Date().toISOString() };
+  const r = await _supabase.from('nops_maint_config').upsert(row, { onConflict: 'key' }).then(x => x, e => ({ error: e }));
+  if (r.error) { alert('The incentive was NOT saved.\n\n' + ((r.error && r.error.message) || r.error)); return; }
+  li.versions = versions;
+  liDraft = null;
+  renderIncentiveRates();
 }

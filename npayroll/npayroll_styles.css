@@ -740,7 +740,13 @@ body:not([data-tab="payroll"]) .side-nav .side-sub.active { background: transpar
 .ap-open { color: var(--amber-tx); font-weight: 700; }
 .ap-done { color: var(--green); font-weight: 700; }
 .ap-lock { color: var(--red); font-weight: 700; }
-.rep-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.rep-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: nowrap; width: max-content; margin-left: auto; }
+/* View / Print / Download on the Report page: square icon buttons. */
+.rep-ic { height: var(--h-ctl); width: var(--h-ctl); min-width: var(--h-ctl); padding: 0; }
+.rep-ic-dl { background: var(--ink); border-color: var(--ink); color: #fff; }
+.rep-ic-dl:hover { background: var(--ink-dark); border-color: var(--ink-dark); }
+.rep-ic .sr-only, .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 
 /* ── CLAIM TABLES GROUPED BY JOB ───────────────────────────────────────
@@ -1083,3 +1089,10 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
            border-top: 1px solid var(--ink-mid); border-bottom: 1px solid var(--ink-mid); }
 #loading-table tbody tr.ls-sub:hover td { background: var(--ink-light) !important; }
 #loading-table tbody tr.ls-sub td:first-child { text-align: left; }
+
+/* Settings, Rates: Piece Rate | Daily & Monthly Rate | Incentive */
+.rate-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line, #e3e7ea); margin: 4px 0 14px; flex-wrap: wrap; }
+.rate-tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent;
+  padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted, #6b7785); cursor: pointer; margin-bottom: -1px; }
+.rate-tab:hover { color: var(--ink, #1b4332); }
+.rate-tab.active { color: var(--ink, #1b4332); border-bottom-color: var(--ink, #1b4332); }
