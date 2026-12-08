@@ -14736,3 +14736,15 @@ and the Loading Seedlings Incentive).
 
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
+## The Loading Seedlings claim form is one nursery to a page
+
+The office: *"一个nursery show 一页，到Sub total for that nursery。结尾的verify
+Details，就和UNN2的一起。Title Row size 要一样。Title的Font size也要一样。"*
+`_downloadLoadingPDF` starts each nursery after the first on a page of its
+own (title and cards again) and ends it at its Sub Total; the Grand Total, the
+Not claimed lines and the verified line follow the LAST nursery (UNN 2) on its
+page, never a page by themselves. The table head is three rows of one height
+(7mm each) and every title in it one size (`HS`, 7.5), the rate row included.
+A nursery longer than a page still breaks at the page edge with the head again.
+`tests/loading_claim_one_nursery_a_page.cjs` (8 of 10 fail on the previous
+code). Nothing to run in the database.

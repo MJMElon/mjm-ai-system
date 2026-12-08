@@ -446,7 +446,13 @@
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
-                if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
+                // A cycle with a progression window: its sales are the batches in the window, so they are
+                // early or late against the window's head (the office: 卖出去的batch和progression window里的batch一样，所以早一个月).
+                const lateJ = i > 0 ? parts[i].findIndex((A, j) => parts[i - 1][j] !== undefined && tDisp[parts[i - 1][j]] !== undefined && A > tDisp[parts[i - 1][j]]) : -1;
+                const winS = lateJ >= 0 ? lpShiftYM(parts[i - 1][lateJ], P.colMonths + 10) : null;
+                if (cy.first) salesLag[cy.first] = winS
+                    ? { lag: mDiff(winS, cy.first), from: winS, dueS: winS, dueE: winS }
+                    : { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
                 due[i] = parts[i].map((A, j) => {
                     const prevA = i > 0 ? parts[i - 1][j] : null;
                     if (!prevA) return null;
@@ -476,9 +482,12 @@
                     const inW = m => m >= ps && m <= pe;
                     // Estimated sales: the sold share of what is due to sell inside the window;
                     // estimated transplant: what is due to go into the plot inside the window.
-                    const estS = Math.round(Object.keys(tm).filter(pm => inW(sOfPm(pm))).reduce((a, pm) => a + (tm[pm] || 0), 0) * P.colPct / 100);
-                    const estT = Object.keys(tm).filter(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths))).reduce((a, pm) => a + (tm[pm] || 0), 0);
-                    const w = { s: ps, e: pe, batch: A, estS, estT };
+                    // Per batch, so the window can say which batches its estimate is made of.
+                    const perBatch = (inFn, rate) => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(Object.keys(fills[b]).filter(inFn).reduce((a, pm) => a + (fills[b][pm] || 0), 0) * rate) })).filter(x => x.qty > 0);
+                    const estSB = perBatch(pm => inW(sOfPm(pm)), P.colPct / 100);
+                    const estTB = perBatch(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths)), 1);
+                    const estS = estSB.reduce((a, x) => a + x.qty, 0), estT = estTB.reduce((a, x) => a + x.qty, 0);
+                    const w = { s: ps, e: pe, batch: A, estS, estT, estSB, estTB };
                     for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = w;
                 });
             });
@@ -509,7 +518,9 @@
                     // A transfer counts in the month the batch was CULLED, whatever day it
                     // was keyed (the office: "transfer的batch就放在culled的那个月").
                     const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
-                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total }); });
+                    return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total,
+                        /* This month's sales target for this batch: what it put in over the sales-source months, times the sales % (the office: 5,634 transplanted, target 5,071). */
+                        target: Math.round((Number(x.total) || 0) * P.colPct / 100), colPct: P.colPct }); });
                 /* THE PART OF ITS CYCLE THIS ROUND IS (the office: a plot sold in two parts,
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
@@ -528,7 +539,7 @@
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
                     // sales target shows (colPlanB, the office: 103 / 551). With no sales target this
                     // month it falls back to what the round put in.
-                    colPct: cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null,
+                    /* Sold % = the table's own sold over the table's own sales target (the office chose 71%). */ colPct: (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nd = colBatches.reduce((a, b) => a + (Number(b.target) || 0), 0); if (nd > 0 && ns > 0) return Math.round(ns / nd * 100); return null; })() ?? cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null,
                     colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
@@ -711,7 +722,7 @@
                 if (!x.prog) return;
                 const last = pRuns[pRuns.length - 1];
                 if (last && last.s === x.prog.s && last.mi + last.n === mi) last.n++;
-                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, mi, n: 1 });
+                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, estSB: x.prog.estSB || [], mi, n: 1 });
             });
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
@@ -748,9 +759,9 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Sold&#9;Transplant&#9;{span}Sold percentage']
+                    const L = ['Batch&#9;Actual sales&#9;Transplant qty&#9;{span}Sold percentage']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPlanB && x.colPlanB.length ? Math.floor(sd / x.colPlanB.reduce((a, b) => a + (Number(b.qty) || 0), 0) * 100) + '%' : (x.colPct != null ? x.colPct + '%' : '')}`]);
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
@@ -793,8 +804,9 @@
             // The progression window: its own row under the actual row, text only (no figures in it).
             // One box over the window's months on the TARGET row only (the actual row is not touched).
             pRuns.forEach(q => {
-                const ttl = `progression window - ${ymP(q.s)} - ${ymP(q.e)}`;
-                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}&#10;Estimated sales: ${fmt(q.estS || 0)}&#10;Estimated transplant: ${fmt(q.estT || 0)}"><div class="pw-t"><b>${ttl}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+                const ttl = `<span class="pw-w">progression window</span><span class="pw-ws">Window</span> - ${ymP(q.s)} - ${ymP(q.e)}`;
+                const sBatches = (q.estSB || []).map(x => `<li>Batch ${x.batch}: ${fmt(x.qty)}</li>`).join('') || '<li>no batch sells in this window yet</li>';
+                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> transplant: ${fmt(q.estT || 0)}</span></div></div>`;
             });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
@@ -827,7 +839,7 @@
 .lp-rot-cc .ln.s1 { background:#DDA04B; color:#3F2A08; }
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
-.lp-rot-legend .sw { display:inline-block; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:14px; text-align:center; }
+.lp-rot-legend .sw { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:1; text-align:center; }
 .lp-rot-legend .sw.ts { border:2px dashed #a8896a; background:rgba(221,160,75,.3); color:#111; }
 .lp-rot-legend .sw.tt { border:2px dashed #a8896a; background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
@@ -845,10 +857,34 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:5; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:3px 6px; display:flex; align-items:center; pointer-events:none; overflow:hidden; }
-.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:10px; color:#2f78b5; line-height:1.2; text-align:left; }
-.lp-rot-pbox .pw-t b { font-weight:800; }
-.lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
+.lp-rot-pbox { position:relative; z-index:5; box-sizing:border-box; height:var(--lp-tgt-h); margin-top:10px; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:2px 5px; display:flex; align-items:center; pointer-events:none; overflow:visible; }
+.lp-rot-pbox .pw-det { pointer-events:auto; }
+/* The Site Audit grid is narrower per month than Life of Plot, so a box in a
+   narrow run takes smaller type rather than wrapping its lines into the next row. */
+.lp-rot-pbox { container-type:inline-size; }
+/* A narrow run (Site Audit, a phone) cannot hold the long wording in 62px, so the
+   same box reads with the short words and smaller type rather than spilling out. */
+.lp-rot-pbox .pw-ws { display:none; }
+/* The title's words sit inside the bold blue title, so they take its face, weight and
+   colour (the office: progression window 的 font 和 style 要和后面的日期一样). */
+.lp-rot-pbox .pw-t b span { color:inherit; font-weight:inherit; font-size:inherit; }
+@container (max-width: 210px) {
+  .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:10px; }
+  .lp-rot-pbox .pw-t { line-height:1.15; gap:0; }
+}
+@container (max-width: 150px) {
+  .lp-rot-pbox .pw-w { display:none; }
+  .lp-rot-pbox .pw-ws { display:inline; }
+  .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:9px; }
+}
+.lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
+.lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
+.lp-rot-pbox .pw-det summary::after { content:none; }
+.lp-rot-pbox .pw-det[open] ul { position:absolute; z-index:9; top:100%; left:0; margin:3px 0 0; padding:6px 10px; list-style:none; background:#fff; border:1px solid #6fb1e6; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.12); color:#2d1b33; font-size:11px; font-weight:600; min-width:170px; }
+.lp-rot-pbox .pw-det ul li { padding:1px 0; }
+.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:12px; color:#2f78b5; line-height:1.2; text-align:left; }
+.lp-rot-pbox .pw-t b { font-weight:800; font-size:12px; }
+.lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { color:#2d1b33; font-weight:600; font-size:11.5px; }
 .lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
 .lp-rot-pwtext .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.3; text-align:left; }
 .lp-rot-pwtext .pw-t b { font-weight:800; }
@@ -860,7 +896,9 @@
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
-.lp-rot-cc.tgt { height:54px; min-height:54px; gap:4px; }
+.lp-rot-cc.tgt { box-sizing:border-box; height:var(--lp-tgt-h); min-height:var(--lp-tgt-h); gap:4px; }
+/* One height for the target cells AND the progression-window box, so the box sits exactly on the target row. */
+.lp-rot-grid { --lp-tgt-h:62px; }
 .lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
 /* The BAR sits at the top of its half and the tag hangs under it, so every sales
    bar is on one line across the row and every transplant bar on another, tag or
@@ -974,7 +1012,10 @@
 #lp-rtip table.grid td { border:1px solid rgba(251,245,252,.3); padding:3px 9px; }
 #lp-rtip table.grid tr.tot td { border-top:2px solid rgba(251,245,252,.6); padding-top:3px; }
 #lp-rtip table.grid tr.hd td { text-align:center; }
-#lp-rtip table.grid td.span { text-align:center; vertical-align:middle; white-space:normal; max-width:84px; line-height:1.25; }
+/* The batch grid is wider than the usual hover; the box grows to hold it rather than
+   letting its right-hand column run out of the frame. */
+#lp-rtip:has(table.grid) { max-width:none; }
+#lp-rtip table.grid td.span { text-align:center; vertical-align:middle; white-space:normal; min-width:98px; line-height:1.25; }
 #lp-rtip .gap { height:8px; }
 #lp-rtip .h { color:#cdb9cf; font-size:12px; }
 #lp-rtip .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
@@ -997,7 +1038,7 @@
                 out += `<table${grid ? ' class="grid"' : ''}>` + rows.map((r, ri) => `<tr class="${r.tot ? 'tot' : ''}${r.th ? ' hd' : ''}">` + r.c.map((v, i) => {
                     if (si >= 0 && i === si && ri > 0 && ri < n) return '';
                     const span = si >= 0 && i === si && ri === 0 && n > 1 ? ` rowspan="${n}"` : '';
-                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v))}</td>`;
+                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v)).replace(/\{br\}/g, '<br>')}</td>`;
                 }).join('') + '</tr>').join('') + '</table>';
             }
             rows = []; head = true; grid = false;
@@ -1011,7 +1052,7 @@
             }
             if (ln === '—') { rule = true; return; }
             flush();
-            out += ln === '' ? '<div class="gap"></div>' : `<div class="${/^Where they went$/.test(ln) ? 'h' : ''}">${e(ln)}</div>`;
+            out += ln === '' ? '<div class="gap"></div>' : `<div class="${/^Where they went( \(|$)/.test(ln) ? 'h' : ''}">${e(ln)}</div>`;
         });
         flush();
         return out;
@@ -1033,7 +1074,11 @@
             b.style.left = x + 'px'; b.style.top = y + 'px';
             el.classList.add('on'); _lpRtipOn = el;
         });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        /* An open "Estimated sales" list shuts on a press anywhere else, or Esc (the
+           office: 如果我按别的地方它不会缩回去). A press inside it is left alone. */
+        const closeWindows = e => document.querySelectorAll('.lp-rot-pbox .pw-det[open]').forEach(d => { if (!e || !d.contains(e.target)) d.removeAttribute('open'); });
+        document.addEventListener('click', closeWindows);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); closeWindows(null); } });
         document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose

@@ -187,7 +187,7 @@ if (F.rot) {
     ok(pmo(p26, '2026-11').colPlan === 1653 && pmo(p26, '2026-12').trPlan === 1837, 'B2 fixed targets: sales 90% in Nov 2026 (Jan + 10), transplant 100% in Dec 2026 (Feb + 10)', [pmo(p26, '2026-11').colPlan, pmo(p26, '2026-12').trPlan]);
     if (F.grid) {
       const pg = F.grid(p26, { year: '2026', todayYM: '2026-12' });
-      ok(/lp-rot-pbox/.test(pg) && /progression window - Nov 2026 - Jan 2027/.test(pg), 'the grid draws one progression window box on the target row, titled with its months', (pg.match(/progression window - [^"&<]*/) || [''])[0]);
+      ok(/lp-rot-pbox/.test(pg) && /Window<\/span> - Nov 2026 - Jan 2027/.test(pg) && !/lp-rot-pbox[^>]*title=/.test(pg), 'the grid draws one progression window box on the target row, titled with its months, with no hover', (pg.match(/Window<\/span> - [^"&<]*/) || [''])[0]);
     }
   }
 } else ok(false, 'lpRotation is shipped');
@@ -211,7 +211,7 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {}, hover: true });
-    ok(/Batch&#9;Sold&#9;Transplant&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;3,074&#9;&#10;229&#9;5,019&#9;9,047&#9;&#10;—&#10;Total&#9;7,712&#9;12,121&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
+    ok(/Batch&#9;Actual sales&#9;Transplant qty&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;3,074&#9;&#10;229&#9;5,019&#9;9,047&#9;&#10;—&#10;Total&#9;7,712&#9;12,121&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
@@ -321,7 +321,7 @@ if (F.rot && F.grid) {
   const m = { groups: [{ key: 'BNN', plots: [{ plot: 'B8', batches: bs, cycles: [{ batches: bs }] }] }] };
   const sa = [['2025-11-03', '301', 5500], ['2026-06-04', '302', 3800]].map(([day, batch, qty]) => ({ plot: 'B8', day, batch, qty }));
   const sumOf = (y, ym) => { const rows = F.rot(m, 'BNN', y, sa, { B8: 10000 }, '2026-12', {}); const g = F.grid(rows, { year: y, todayYM: '2026-12', set: {}, hover: true });
-    const bal = (g.match(/Where they went(&#10;\{[^"]*?%)+/) || [''])[0].replace(/&#9;[0-9,]+&#9;/g, ' '); const mo = rows[0].months.find(x => x.ym === ym) || {};
+    const bal = (g.match(/Where they went[^&]*(&#10;\{[^"]*?%)+/) || [''])[0].replace(/&#9;[0-9,]+&#9;/g, ' '); const mo = rows[0].months.find(x => x.ym === ym) || {};
     return { bal, sum: (bal.match(/[0-9.]+%/g) || []).reduce((a, x) => a + parseFloat(x), 0), pct: mo.colPct }; };
   // a sale dated after the 3rd culling counts in the culled month (Oct 2025, May 2026)
   const a = sumOf(2025, '2025-10'), b = sumOf(2026, '2026-05');
