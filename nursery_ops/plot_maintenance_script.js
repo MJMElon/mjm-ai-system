@@ -5135,7 +5135,7 @@ function downloadPayrollPDF(opts) {
         const txt = loadingRowText(row, shares);
         cell(xs[0], y, widths[0], RH, txt[0], o(z));
         cell(xs[1], y, widths[1], RH, txt[1], o(z, { align: 'left' }));
-        cell(xs[2], y, widths[2], RH, txt[2], o(z));
+        cell(xs[2], y, widths[2], RH, txt[2], o(z, { align: 'left' }));
         cell(xs[3], y, widths[3], RH, txt[3], o(z));
         cell(xs[4], y, widths[4], RH, txt[4], o(z));
         wk.forEach((c, i) => {
@@ -5155,7 +5155,7 @@ function downloadPayrollPDF(opts) {
     cell(xs[iPer], y, widths[iPer], TH, capFmt(grand), tot);
   }
 
-  const LOADING_PER_PAGE = 50;
+  const LOADING_PER_PAGE = 50, LOADING_ROW_MAX = 9;
 
   /* The headings of the printed loading sheet, the office's own words:
      Date / Customer Name / DO Number / Location / Qty (Palms) / Capacity per
@@ -5191,7 +5191,7 @@ function downloadPayrollPDF(opts) {
     });
     if (cur) out.push(cur);
     if (h.sub) out.push(h.sub);
-    return out;
+    return out;  // (main is measured whole in loadingLayout, so it stays one line)
   }
   function loadingHeadCell(x, y, w, h, head, S) {
     doc.setFillColor(HEAD_FILL[0], HEAD_FILL[1], HEAD_FILL[2]);
@@ -5230,8 +5230,9 @@ function downloadPayrollPDF(opts) {
     };
     const heads = loadingHeads();
     const u = heads.map(h => {
-      let mx = 0;
-      String(h.main).split(/\s+/).forEach(wd => { mx = Math.max(mx, unit(wd, true)); });
+      // The heading is ONE line and its bracket the next -- never wrapped
+      // word by word (Capacity / per / worker read as four lines).
+      let mx = unit(h.main, true);
       if (h.sub) mx = Math.max(mx, unit(h.sub, true));
       return mx;
     });
@@ -5247,9 +5248,15 @@ function downloadPayrollPDF(opts) {
     });
     u[4] = Math.max(u[4], unit(capTotal ? capTotal.toLocaleString('en-MY') : '—', true));
     u[5] = Math.max(u[5], unit(capFmt(totals.reduce((a, v) => a + v, 0)), true));
+    // Location is as wide as Qty, so the two read as a pair.
+    u[3] = u[4] = Math.max(u[3], u[4]);
     // A worker column: the name written up it (two lines for a visitor),
     // and its total written across it.
     const wu = wk.map((c, i) => Math.max(unit(capFmt(totals[i]), true), PT * (c.g === nn ? 1.4 : 2.5)));
+    // Every worker column is ONE width -- the widest of them -- so the
+    // ticks stand in an even row.
+    const wMax = wu.reduce((mx, v) => Math.max(mx, v), 0);
+    wu.forEach((v, i) => { wu[i] = wMax; });
     const totalLabel = unit(t('pay.totalCap'), true);
     const sumU = u.reduce((a, v) => a + v, 0) + wu.reduce((a, v) => a + v, 0);
     const nCols = u.length + wk.length;
@@ -5264,7 +5271,6 @@ function downloadPayrollPDF(opts) {
     let widths, headH, rowH;
     for (;;) {
       const lh = S * PT * 1.15;
-      rowH = lh + Math.min(1.6, S * 0.2);
       const cols = u.map(v => S * v + PAD);
       const wcols = wu.map(v => S * v + PAD);
       const used = cols.reduce((a, v) => a + v, 0) + wcols.reduce((a, v) => a + v, 0);
@@ -5279,7 +5285,11 @@ function downloadPayrollPDF(opts) {
       const meas = (str) => S * unit(str, true);
       const hLines = heads.map((h, i) => loadingHeadLines(h, (i === 5 ? cols[5] : cols[i]) - 1.8, meas).length);
       headH = Math.max(Math.max(...hLines) * lh + 2, wk.length ? S * longest + 4 : 0);
-      if (headH + (nRows + 1) * rowH <= avail || S <= 2.5) break;
+      // The rows SHARE the height left, so a full page of 50 fills the page
+      // (never taller than LOADING_ROW_MAX), and a second page keeps the
+      // first page's spacing because it is drawn with this same rowH.
+      rowH = Math.min(LOADING_ROW_MAX, (avail - headH) / (nRows + 1));
+      if (lh + 0.8 <= rowH || S <= 2.5) break;
       S = Math.max(2.5, S - 0.1);
     }
     return { rows, wk, widths, left: M, width, top, headH, rowH, totH: rowH, size: S, k: S / 8 };
