@@ -455,7 +455,9 @@
                 parts[i].forEach((A, j) => {
                     const D = due[i][j];
                     if (D) trLag[A] = { lag: A < D.s ? mDiff(D.s, A) : A > D.e ? mDiff(D.e, A) : 0, from: D.from, dueS: D.s, dueE: D.e };
-                    tDisp[A] = tEnd[A] = lpShiftYM(A, P.trMonths);
+                    // Every target is FIXED: the previous target + trMonths (the office: "永远是fix的 +10 +10").
+                    // Lateness never moves it; a late batch gets the progression window instead.
+                    tDisp[A] = tEnd[A] = D ? lpShiftYM(D.s, P.trMonths) : lpShiftYM(A, P.trMonths);
                 });
             });
             /* THE PROGRESSION WINDOW (the office, Dec 2026, B2): a batch transplanted late keeps its
@@ -475,7 +477,10 @@
             });
             const srcOf = {};
             Object.keys(tm).forEach(pm => { (srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] = srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] || []).push(pm); });
-            const salesSrc = ym => colMonthsOf(lpShiftYM(ym, -P.colMonths));
+            // A sales target sits one month before its transplant target (the fixed chain): the batch
+            // that was due in transplant month T has its sales target at T - 1.
+            const salesOfSrc = pm => lpShiftYM(tDisp[pm] || lpShiftYM(pm, P.trMonths), -1);
+            const salesSrc = ym => Object.keys(tm).filter(pm => !cyPct.intoS[pm] && salesOfSrc(pm) === ym).reduce((a, pm) => a.concat(colMonthsOf(pm)), []);
             const srcs = ym => (srcOf[ym] || []).slice().sort();
             const months = [];
             for (let m = 1; m <= 12; m++) {
@@ -523,7 +528,7 @@
                     colPlanB: (sl => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(sl.reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(salesSrc(ym)),
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
-                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
+                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(Object.keys(tm).find(pm => salesOfSrc(pm) === ym) || lpShiftYM(ym, -P.colMonths)),
                     tr: t(ym), trPlan: trPlanOf(ym), prog: prog[ym] || null,
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
@@ -828,7 +833,7 @@
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
 .lp-rot-pbox { position:relative; z-index:1; border:2px dashed #6fb1e6; background:#eaf4fd; border-radius:8px; pointer-events:none; }
 .lp-rot-pbox .pw-l { position:absolute; left:4px; top:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; }
-.lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border-color:transparent; }
+.lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border:0; }
 .lp-rot-cc.tgt.pw .ln { pointer-events:auto; }
 .lp-rot-legend .sw.pw { border:2px dashed #6fb1e6; background:#eaf4fd; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }

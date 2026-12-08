@@ -168,7 +168,7 @@ if (F.rot) {
   const model = { groups: [{ key: 'BNN', plots: [{ plot: 'B1', batches: c1.concat(c2, c3), cycles: [{ batches: c1 }, { batches: c2 }, { batches: c3 }] }] }] };
   const y26 = F.rot(model, 'BNN', 2026, [], { B1: 5000 }, '2026-12', { trMonths: 10, colMonths: 9 });
   const mo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
-  ok(mo(y26, '2026-11').trPlan === 5000 && !(mo(y26, '2026-01').trPlan > 0), 'the Jan 2026 batch target shows at its own actual + 10 months (Nov 2026)', mo(y26, '2026-11'));
+  ok(mo(y26, '2026-10').trPlan === 5000 && !(mo(y26, '2026-11').trPlan > 0), 'the late Jan 2026 batch keeps its fixed target: the previous target (Dec 2025) + 10 = Oct 2026', mo(y26, '2026-10'));
   ok(!y26[0].months.some(x => x.trGrace), 'no month carries a grace window', y26[0].months.filter(x => x.trGrace));
   if (F.grid) {
     const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
@@ -184,7 +184,7 @@ if (F.rot) {
     const pmo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
     ok(!pmo(p26, '2026-10').prog && pmo(p26, '2026-11').prog && pmo(p26, '2026-11').prog.s === '2026-11' && pmo(p26, '2026-11').prog.e === '2027-01', 'the progression window opens Nov 2026 (Jan 2026 + 10) and runs to Jan 2027 (Mar 2026 + 10)', pmo(p26, '2026-11').prog);
     ok(pmo(p26, '2026-12').prog && pmo(p27, '2027-01').prog && !pmo(p27, '2027-02').prog, 'the window carries into 2027 through Jan and stops there', pmo(p27, '2027-01').prog);
-    ok(pmo(p26, '2026-12').colPlan === 1653 && pmo(p27, '2027-01').trPlan === 1837, 'the B2 figures do not move: sales target Dec 1,653, transplant target Jan 1,837', [pmo(p26, '2026-12').colPlan, pmo(p27, '2027-01').trPlan]);
+    ok(pmo(p26, '2026-11').colPlan === 1653 && pmo(p26, '2026-12').trPlan === 1837, 'B2 fixed targets: sales 90% in Nov 2026 (Jan + 10), transplant 100% in Dec 2026 (Feb + 10)', [pmo(p26, '2026-11').colPlan, pmo(p26, '2026-12').trPlan]);
     if (F.grid) {
       const pg = F.grid(p26, { year: '2026', todayYM: '2026-12' });
       ok(/lp-rot-pbox/.test(pg) && /Progression window Nov 2026 to Jan 2027/.test(pg), 'the grid draws one progression window box, titled with its months', (pg.match(/title="Progression window[^"]*"/) || [''])[0]);
