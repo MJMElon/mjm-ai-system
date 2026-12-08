@@ -855,7 +855,7 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:5; box-sizing:border-box; height:66px; margin-top:10px; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:2px 5px; display:flex; align-items:center; pointer-events:none; overflow:visible; }
+.lp-rot-pbox { position:relative; z-index:5; box-sizing:border-box; height:var(--lp-tgt-h); margin-top:10px; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:2px 5px; display:flex; align-items:center; pointer-events:none; overflow:visible; }
 .lp-rot-pbox .pw-det { pointer-events:auto; }
 .lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
 .lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
@@ -863,9 +863,9 @@
 .lp-rot-pbox .pw-det[open] summary::after { content:' \\25B4'; }
 .lp-rot-pbox .pw-det[open] ul { position:absolute; z-index:9; top:100%; left:0; margin:3px 0 0; padding:6px 10px; list-style:none; background:#fff; border:1px solid #6fb1e6; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.12); color:#2d1b33; font-size:11px; font-weight:600; min-width:170px; }
 .lp-rot-pbox .pw-det ul li { padding:1px 0; }
-.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:0; font-size:9.5px; color:#2f78b5; line-height:1.15; text-align:left; }
-.lp-rot-pbox .pw-t b { font-weight:800; }
-.lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
+.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:12px; color:#2f78b5; line-height:1.2; text-align:left; }
+.lp-rot-pbox .pw-t b { font-weight:800; font-size:12px; }
+.lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { color:#2d1b33; font-weight:600; font-size:11.5px; }
 .lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
 .lp-rot-pwtext .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.3; text-align:left; }
 .lp-rot-pwtext .pw-t b { font-weight:800; }
@@ -877,7 +877,9 @@
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
-.lp-rot-cc.tgt { height:54px; min-height:54px; gap:4px; }
+.lp-rot-cc.tgt { box-sizing:border-box; height:var(--lp-tgt-h); min-height:var(--lp-tgt-h); gap:4px; }
+/* One height for the target cells AND the progression-window box, so the box sits exactly on the target row. */
+.lp-rot-grid { --lp-tgt-h:62px; }
 .lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
 /* The BAR sits at the top of its half and the tag hangs under it, so every sales
    bar is on one line across the row and every transplant bar on another, tag or
@@ -1050,7 +1052,11 @@
             b.style.left = x + 'px'; b.style.top = y + 'px';
             el.classList.add('on'); _lpRtipOn = el;
         });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        /* An open "Estimated sales" list shuts on a press anywhere else, or Esc (the
+           office: 如果我按别的地方它不会缩回去). A press inside it is left alone. */
+        const closeWindows = e => document.querySelectorAll('.lp-rot-pbox .pw-det[open]').forEach(d => { if (!e || !d.contains(e.target)) d.removeAttribute('open'); });
+        document.addEventListener('click', closeWindows);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); closeWindows(null); } });
         document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose
