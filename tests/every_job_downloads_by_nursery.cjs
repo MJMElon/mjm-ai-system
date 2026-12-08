@@ -226,7 +226,7 @@ const server = http.createServer((req, res) => {
     _doRecordsCache[k1] = [{ id: 1, do_number: 'DO-AAA101', delivery_date: '2026-10-03', remark: 'Ladang Sejahtera',
       status: 'Issued', plot_1: b, qty_1: 300, total_qty: 300, worked_by_by_nursery: { BNN: ['Ali', 'Budi'] } }];
     _doRecordsCache[k2] = [{ id: 2, do_number: 'DO-BBB201', delivery_date: '2026-10-04', remark: 'Kebun Maju',
-      status: 'Issued', plot_1: u, qty_1: 700, total_qty: 700, worked_by_by_nursery: { UNN1: ['Worker 1'] } }];
+      status: 'Issued', plot_1: u, qty_1: 700, total_qty: 700, worked_by_by_nursery: { UNN1: Array.from({ length: 14 }, (_, i) => 'Worker ' + (i + 1)) } }];
     switchPayrollView('loading_seedlings');
     openWrDownload();
     const title = document.getElementById('wr-dl-title').textContent;
@@ -245,7 +245,8 @@ const server = http.createServer((req, res) => {
     ['DO-AAA101', 'DO-BBB201', 'Ladang Sejahtera', 'Kebun Maju', '300', '700'].map(v => lsText.includes(v)),
     [true, true, true, true, true, true]);
   check('…a share is divided among the ticked (300 / 2)', ls && ls.lines.includes('150'), true);
-  check('…BNN (4 workers) portrait, UNN 1 (14) landscape', ls && ls.orients, ['portrait', 'landscape']);
+  check('…a worker nobody ticked is not on the paper (Citra, Dedi)', ls && ['Ali', 'Citra', 'Dedi'].map(w => ls.lines.includes(w)), [true, false, false]);
+  check('…BNN (2 ticked) portrait, UNN 1 (14 ticked) landscape', ls && ls.orients, ['portrait', 'landscape']);
   check('…one A4 page per nursery, fitted (the office: "1 nursery per page")', ls && ls.orients && ls.orients.length, 2);
 
   // ── 5. Culling Monitoring downloads ──

@@ -5220,7 +5220,12 @@ function downloadPayrollPDF(opts) {
     const pw = orient === 'landscape' ? 297 : 210, ph = orient === 'landscape' ? 210 : 297;
     const M = 10, width = pw - 2 * M;
     const rows = loadingSeedlingsRows(nn, m) || [];
-    const wk = loadingSheetWorkers(nn, m);
+    // ON PAPER ONLY THE WORKERS SOMEBODY TICKED this month (the office:
+    // *"如果没有Tick的工人不必show"*). The screen keeps every column, since
+    // that is where a tick is made. Shares do not move: a worker with no
+    // tick is in nobody's division.
+    const wk = loadingSheetWorkers(nn, m).filter(c =>
+      rows.some(r => ((r.d.worked_by_by_nursery || {})[c.g] || []).includes(c.w)));
     const PT = 0.3528, PAD = 3.6;   // 1.8 mm either side of the widest entry
     // Width of a string at 1 pt, so a column at size S is S * unit + PAD.
     const unit = (str, bold) => {

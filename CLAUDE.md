@@ -9840,7 +9840,9 @@ headings, and the size is worked out for the fullest page. **The rows share the
 page**: a page of 50 fills it to the foot (a row no taller than 9 mm,
 `LOADING_ROW_MAX`) and page 2 keeps page 1's spacing. A heading is one line
 and its bracket the next, never wrapped word by word; DO Number is left
-aligned; Location is as wide as Qty; every worker column is one width. The PDF tick
+aligned; Location is as wide as Qty; every worker column is one width. **A
+worker nobody ticked that month is not on the paper** (the screen keeps the
+column, being where a tick is made); no share moves. The PDF tick
 (`drawTick`, every sheet) is a FILLED check shape (`TICK_SHAPE`, `doc.lines`).
 
 ## Nursery Payroll is a SIDE BAR, and the paper comes off the Report
