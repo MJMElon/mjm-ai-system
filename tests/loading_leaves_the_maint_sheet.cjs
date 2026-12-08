@@ -148,7 +148,7 @@ const SNAP = {
     const v = { snapshot: snap, verified_by: 'u1', verified_at: '2026-11-01T08:00:00Z' };
     window.MJMPayrollLock = {
       ready: () => true,
-      verificationOf: () => v,
+      verificationOf: (ym, sheet, scope) => (scope === 'UNN2' ? v : null),   // the one nursery verified
       isSheetLocked: () => true,
       isMonthLocked: () => false,
       lockOf: () => null,
@@ -185,7 +185,7 @@ const SNAP = {
   checkTrue('its head names the job', loadHead.includes('Loading Seedlings'));
   const loadFoot = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-table tfoot td')].map(td => td.textContent.trim()));
-  check('and its Grand Total is the loading money', loadFoot, ['Grand Total', '500', '50.00']);
+  check('and its Grand Total is the loading money (a capacity per nursery, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '50.00']);
   const loadGlance = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-glance .pt-label')].map(e => e.textContent));
   check('its own glance card stands', loadGlance, ['Loading Seedlings']);
