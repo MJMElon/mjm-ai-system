@@ -262,6 +262,19 @@
         table.lp-rec tr.tot td { font-weight:900; color:#3d2610; border-top:2px solid #d1b7d4; background:#efdff1; }
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
         .lp-tdays div{line-height:1.6}
+        .lp-tgt-edit { margin-left:6px; font-size:10px; padding:1px 7px; border:1px solid #8a7a68; border-radius:6px; background:#fff; color:#5b4a3a; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:700; }
+        #lp-tgt { position:fixed; inset:0; background:rgba(40,30,20,.35); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+        #lp-tgt[hidden] { display:none; }
+        #lp-tgt-body { background:#fff; border-radius:10px; padding:16px; max-width:480px; width:100%; max-height:80vh; overflow:auto; color:#2d1b33; }
+        #lp-tgt-body table { width:100%; border-collapse:collapse; font-size:13px; }
+        #lp-tgt-body td { padding:6px 8px; border-bottom:1px solid #eee; text-align:left; }
+        #lp-tgt-body input[type=month] { font-size:13px; padding:4px 6px; }
+        #lp-tgt-body .muted { color:#6b5a48; font-size:12px; }
+        #lp-tgt-body .keyed { color:#b35c00; font-weight:700; }
+        #lp-tgt-body .lp-tgt-foot { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+        #lp-tgt-body .lp-tgt-foot button { font-size:13px; padding:6px 12px; border-radius:6px; border:1px solid #8a7a68; background:#fff; cursor:pointer; }
+        #lp-tgt-body .lp-tgt-foot [data-tgt-save] { background:#1b4332; color:#fff; border-color:#1b4332; }
+        #lp-tgt-body .lp-tgt-foot button:disabled { opacity:.6; cursor:default; }
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -368,7 +381,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=102"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=103"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -422,7 +435,7 @@
     const LP_FULL_WITHIN = 5;
     /* Round target to every is preset OFF too ("只要一个cycle加起来等于100%"):
        the target is the plain split of the cycle, adding to exactly 100. */
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, tgtMonth: {}, tgtPct: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -440,6 +453,10 @@
             maxCap: Object.fromEntries(Object.entries(o.maxCap || {}).map(([k, n]) => [k, Math.round(Number(n))]).filter(([k, n]) => k && Number.isFinite(n) && n > 0)),
             // The day each was keyed: a bigger cycle after it replaces it (lpMaxCapOf).
             maxCapAt: Object.fromEntries(Object.entries(o.maxCapAt || {}).filter(([k, d]) => k && /^\d{4}-\d{2}-\d{2}$/.test(String(d)))),
+            // Transplant target months keyed by hand: plot key, then the transplant month it belongs to.
+            tgtMonth: Object.fromEntries(Object.entries(o.tgtMonth || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a, v]) => /^\d{4}-\d{2}$/.test(a) && /^\d{4}-\d{2}$/.test(String(v))))]).filter(([pk, m]) => pk && Object.keys(m).length)),
+            // Percentages keyed by hand per batch: plot key, transplant month, then { tr, sales } 0-100.
+            tgtPct: Object.fromEntries(Object.entries(o.tgtPct || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a]) => /^\d{4}-\d{2}$/.test(a)).map(([a, x]) => [a, Object.fromEntries(['tr', 'sales'].filter(f => x && x[f] != null && x[f] !== '' && Number.isFinite(Number(x[f])) && Number(x[f]) >= 0 && Number(x[f]) <= 100).map(f => [f, Math.round(Number(x[f]))]))]).filter(([a, x]) => Object.keys(x).length))]).filter(([pk, m]) => pk && Object.keys(m).length)),
             stages: Object.assign({}, o.stages || {}),
         };
         LP_EST_C2 = LP_SET.est2; LP_EST_C3 = LP_SET.est3; LP_SOON_MONTHS = LP_SET.soonMonth - 1;
@@ -1235,6 +1252,98 @@
         (caps || []).forEach(r => { if (Number(r.qty) > 0) (ROT.caps[lpNurKey(r.nursery)] = ROT.caps[lpNurKey(r.nursery)] || {})[lpPlotKey(r.plot)] = Number(r.qty); });
         ROT.done = true;
     }
+    /* EDIT THE TARGET MONTHS OF ONE PLOT (the office: edit 该plot的target sales and target transplant).
+       A transplant target month keyed here replaces the chain for that transplant month, and every
+       target after it follows. The sales target stays one month before its transplant target. */
+    let LP_TGT_ROWS = [], LP_TGT_PLOT = null;
+    const LP_TGT_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const lpTgtLabel = ym => LP_TGT_MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+    function lpTgtItems(plot) {
+        const row = LP_TGT_ROWS.find(r => r.plot === plot);
+        const seen = new Set();
+        return (row && row.tgtEdit || []).filter(x => !seen.has(x.a) && seen.add(x.a)).sort((x, y) => x.a.localeCompare(y.a));
+    }
+    function lpTgtOpen(plot) {
+        if (!lpMayEditSettings()) return;
+        const items = lpTgtItems(plot);
+        if (!items.length) return;
+        LP_TGT_PLOT = plot;
+        const keyedOf = (x, f) => f === 'tr' ? x.trKeyed : x.salesKeyed;
+        const pctIn = (f, x, v, auto) => `<input type="number" min="0" max="100" step="1" data-tgt-pct="${f}" data-tgt-a="${x.a}" value="${keyedOf(x, f) ? v : ''}" placeholder="${v != null ? v : ''}" style="width:64px">% <span class="muted" style="font-size:11px">${keyedOf(x, f) ? '' : 'automatic'}</span>`;
+        const rowsHtml = items.map(x => `<tr><td>Transplanted ${lpTgtLabel(x.a)}</td><td><input type="month" data-tgt-a="${x.a}" value="${x.cur}" data-cur="${x.cur}" data-auto="${x.auto}"></td><td class="muted">automatic ${lpTgtLabel(x.auto)}${x.keyed ? ' <span class="keyed">keyed</span>' : ''}</td></tr><tr><td class="muted" style="padding-top:0">Transplant target %</td><td colspan="2" style="padding-top:0">${pctIn('tr', x, x.tr, x.trAuto)}</td></tr><tr><td class="muted" style="padding-top:0">Sales target %</td><td colspan="2" style="padding-top:0">${pctIn('sales', x, x.sales, x.salesAuto)}</td></tr>`).join('');
+        document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 4px;font-size:15px">Target · ${plot}</h3><p style="margin:0 0 10px;font-size:12px;color:#6b5a48">Change the month a transplant target falls in, or its percentage. A month change moves the later targets of this plot; a percentage change applies to this batch only. Empty puts it back to automatic.</p><table><tbody>${rowsHtml}</tbody></table><p class="lp-tgt-msg" style="min-height:16px;font-size:12px;color:#b35c00;margin:8px 0 0"></p><div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Cancel</button><button type="button" data-tgt-save>Save</button></div>`;
+        document.getElementById('lp-tgt').hidden = false;
+    }
+    function lpTgtClose() { document.getElementById('lp-tgt').hidden = true; LP_TGT_PLOT = null; }
+    async function lpTgtSave(resetAll) {
+        const box = document.getElementById('lp-tgt-body');
+        const say = t => { const m = box.querySelector('.lp-tgt-msg'); if (m) m.textContent = t; };
+        if (!lpMayEditSettings()) { say('Only an Operation admin can change targets.'); return; }
+        const pk = lpPlotKey(LP_TGT_PLOT), items = lpTgtItems(LP_TGT_PLOT);
+        const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
+        const curP = JSON.parse(JSON.stringify(LP_SET.tgtPct || {})), mp = Object.assign({}, curP[pk] || {});
+        let bad = false, why = 'Pick a month for each row, and a percentage from 0 to 100, or leave it empty for automatic.';
+        box.querySelectorAll('[data-tgt-a]').forEach(inp => {
+            if (inp.dataset.tgtPct) return;
+            const a = inp.dataset.tgtA, it = items.find(x => x.a === a) || {};
+            const v = resetAll ? '' : String(inp.value || '').trim();
+            if (!v || v === it.auto) { delete m[a]; return; }
+            if (!/^\d{4}-\d{2}$/.test(v)) { bad = true; return; }
+            if (v !== it.cur) m[a] = v;
+        });
+        // Percentages: keyed only where they differ from the automatic figure; empty or equal drops the key.
+        box.querySelectorAll('[data-tgt-pct]').forEach(inp => {
+            const f = inp.dataset.tgtPct, a = inp.dataset.tgtA;
+            const raw = resetAll ? '' : String(inp.value || '').trim();
+            const rec = Object.assign({}, mp[a] || {});
+            if (!raw) delete rec[f];
+            else if (/^\d+$/.test(raw) && +raw <= 100) rec[f] = +raw;
+            else { bad = true; return; }
+            if (Object.keys(rec).length) mp[a] = rec; else delete mp[a];
+        });
+        if (bad) { say(why); return; }
+        // A cycle is always 100 for transplant and colPct for sales. A keyed set that cannot
+        // be met is refused: more than the total, or every month of the cycle keyed and not the total.
+        const colP = Number(LP_SET.colPct) || 90, byCy = {};
+        items.forEach(x => { (byCy[x.cy] = byCy[x.cy] || []).push(x); });
+        for (const list of Object.values(byCy)) {
+            for (const f of ['tr', 'sales']) {
+                const total = f === 'tr' ? 100 : colP;
+                const keyed = list.filter(x => mp[x.a] && mp[x.a][f] != null);
+                const sum = keyed.reduce((a, x) => a + mp[x.a][f], 0);
+                if (sum > total || (keyed.length === list.length && sum !== total)) {
+                    say(`${f === 'tr' ? 'Transplant target' : 'Sales target'} of this cycle must add to ${total}% (now ${sum}%). Change the other months, or leave one empty to share the rest.`);
+                    return;
+                }
+            }
+        }
+        const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
+        const np = Object.assign({}, curP); if (Object.keys(mp).length) np[pk] = mp; else delete np[pk];
+        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt; v.tgtPct = np;
+        const btn = box.querySelector('[data-tgt-save]'); if (btn) btn.disabled = true;
+        say('Saving…');
+        try {
+            const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
+            const { error } = await _supabase.from('nops_maint_config').upsert({ key: LP_SET_KEY, txt_value: JSON.stringify(v), note: 'Life of Plot Settings', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+            if (error) throw error;
+            lpApplySet(v);
+            lpTgtClose();
+            renderRotation();
+        } catch (e) {
+            say('Not saved: ' + ((e && e.message) || e));
+            if (btn) btn.disabled = false;
+        }
+    }
+    document.addEventListener('click', e => {
+        const t = e.target;
+        const open = t.closest && t.closest('[data-tgt-plot]');
+        if (open) { lpTgtOpen(open.dataset.tgtPlot); return; }
+        if (t.closest && t.closest('[data-tgt-cancel]')) { lpTgtClose(); return; }
+        if (t.closest && t.closest('[data-tgt-save]')) { lpTgtSave(false); return; }
+        if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(true); return; }
+        if (t.id === 'lp-tgt') lpTgtClose();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('lp-tgt').hidden) lpTgtClose(); });
     async function renderRotation() {
         if (!MODEL) return;
         if (!ROT_P || !ROT || !ROT.done) {
@@ -1272,7 +1381,8 @@
             const ry = y === ROT_YEAR ? rows : lpRotation(MODEL, NUR, y, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}, LP_SET.maxCapAt), todayYM, LP_SET);
             ry.forEach((r, i) => { if (all[i]) all[i].months.push(...r.months); });
         });
-        const h = lpRotationGridHtml(all, { year: ROT_YEAR, todayYM, set: LP_SET });
+        LP_TGT_ROWS = rows;
+        const h = lpRotationGridHtml(all, { year: ROT_YEAR, todayYM, set: LP_SET, editable: lpMayEditSettings() });
         document.getElementById('lp-cyc-charts').innerHTML = lpCycleChartsHtml(rows, ROT_YEAR, lab);
         const grid = document.getElementById('lp-rot-all');
         const nM = all.length ? all[0].months.length : 12;
@@ -1522,5 +1632,6 @@
         }
     })();
 </script>
+<div id="lp-tgt" hidden><div id="lp-tgt-body"></div></div>
 </body>
 </html>
