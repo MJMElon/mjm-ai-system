@@ -759,7 +759,7 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = [`Batch&#9;Actual sales&#9;Sales target (${(bl[0] || {}).colPct}% of transplanted qty)&#9;{span}Sold percentage`]
+                    const L = [`Batch&#9;Actual sales&#9;Sales target{br}${(bl[0] || {}).colPct}% of transplant qty&#9;{span}Sold percentage`]
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.target)}&#9;`))
                         .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(bl.reduce((a, b) => a + b.target, 0))}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
@@ -1032,7 +1032,7 @@
                 out += `<table${grid ? ' class="grid"' : ''}>` + rows.map((r, ri) => `<tr class="${r.tot ? 'tot' : ''}${r.th ? ' hd' : ''}">` + r.c.map((v, i) => {
                     if (si >= 0 && i === si && ri > 0 && ri < n) return '';
                     const span = si >= 0 && i === si && ri === 0 && n > 1 ? ` rowspan="${n}"` : '';
-                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v))}</td>`;
+                    return `<td class="${i ? 'n' : ''}${span || (si >= 0 && i === si) ? ' span' : ''}"${span}>${dot(e(v)).replace(/\{br\}/g, '<br>')}</td>`;
                 }).join('') + '</tr>').join('') + '</table>';
             }
             rows = []; head = true; grid = false;
