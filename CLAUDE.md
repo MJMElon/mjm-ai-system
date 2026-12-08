@@ -9883,6 +9883,10 @@ heading that folds it (`toggleLoadingGang`, kept per machine in
 `mjm_loading_sections_shut`). A folded section is one narrow column counting
 its ticks on each row; the shares are still worked out over every worker.
 No nursery code sits under a name any more.
+**Every nursery's crew is offered on every tab** (`loadingSheetWorkers`,
+`LS_LOADING_GANGS`; the office: *"要Show out全部的Worker"*): the whole BNN,
+UNN1 and UNN2 loading lists, ticked or not, so any gang can be ticked on any
+DO. The PDF still prints only the workers ticked that month.
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
 whatever is folded on screen, and a worker column wide enough that the band

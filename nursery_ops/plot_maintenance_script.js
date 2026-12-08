@@ -6200,14 +6200,24 @@ function maintSheetWorkers(n, m, type) {
    gang ticked on a DO of this tab (they loaded this nursery's seedlings, so
    their tick and their share are here). Each is {g, w}: the gang key the tick
    is stored under, and the name. */
+/* EVERY NURSERY'S CREW, not only the visitors somebody ticked (the office:
+   *"要Show out全部的Worker，然后printed的就是只有show tick的而已"*): any gang
+   may load off this nursery's plots, so each of BNN / UNN1 / UNN2 offers its
+   whole loading list here to be ticked. The PDF still prints only the
+   workers ticked this month (loadingLayout). */
+const LS_LOADING_GANGS = ['BNN', 'UNN1', 'UNN2'];
 function loadingSheetWorkers(n, m) {
   const rows = loadingSeedlingsRows(n, m) || [];
-  const on = new Set();
-  rows.forEach(({ d }) => {
-    (((d || {}).worked_by_by_nursery || {})[n] || []).forEach(w => on.add(_wkKey(w)));
+  const cols = [];
+  [n].concat(LS_LOADING_GANGS.filter(g => g !== n)).forEach(g => {
+    const on = new Set();
+    rows.forEach(({ d }) => {
+      (((d || {}).worked_by_by_nursery || {})[g] || []).forEach(w => on.add(_wkKey(w)));
+    });
+    let list = [];
+    try { list = jobWorkers(g, 'loading_seedlings') || []; } catch (_) {}
+    dropEmptyLeavers(list, w => on.has(_wkKey(w))).forEach(w => cols.push({ g, w }));
   });
-  const cols = dropEmptyLeavers(jobWorkers(n, 'loading_seedlings'), w => on.has(_wkKey(w)))
-    .map(w => ({ g: n, w }));
   const seen = new Set(cols.map(c => c.g + '|' + c.w));
   rows.forEach(({ d, gangs }) => {
     Object.keys(gangs || {}).forEach(g => {
