@@ -476,9 +476,12 @@
                     const inW = m => m >= ps && m <= pe;
                     // Estimated sales: the sold share of what is due to sell inside the window;
                     // estimated transplant: what is due to go into the plot inside the window.
-                    const estS = Math.round(Object.keys(tm).filter(pm => inW(sOfPm(pm))).reduce((a, pm) => a + (tm[pm] || 0), 0) * P.colPct / 100);
-                    const estT = Object.keys(tm).filter(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths))).reduce((a, pm) => a + (tm[pm] || 0), 0);
-                    const w = { s: ps, e: pe, batch: A, estS, estT };
+                    // Per batch, so the window can say which batches its estimate is made of.
+                    const perBatch = (inFn, rate) => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(Object.keys(fills[b]).filter(inFn).reduce((a, pm) => a + (fills[b][pm] || 0), 0) * rate) })).filter(x => x.qty > 0);
+                    const estSB = perBatch(pm => inW(sOfPm(pm)), P.colPct / 100);
+                    const estTB = perBatch(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths)), 1);
+                    const estS = estSB.reduce((a, x) => a + x.qty, 0), estT = estTB.reduce((a, x) => a + x.qty, 0);
+                    const w = { s: ps, e: pe, batch: A, estS, estT, estSB, estTB };
                     for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = w;
                 });
             });
@@ -711,7 +714,7 @@
                 if (!x.prog) return;
                 const last = pRuns[pRuns.length - 1];
                 if (last && last.s === x.prog.s && last.mi + last.n === mi) last.n++;
-                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, mi, n: 1 });
+                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, estSB: x.prog.estSB || [], mi, n: 1 });
             });
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
@@ -794,7 +797,8 @@
             // One box over the window's months on the TARGET row only (the actual row is not touched).
             pRuns.forEach(q => {
                 const ttl = `progression window - ${ymP(q.s)} - ${ymP(q.e)}`;
-                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}&#10;Estimated sales: ${fmt(q.estS || 0)}&#10;Estimated transplant: ${fmt(q.estT || 0)}"><div class="pw-t"><b>${ttl}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+                const sBatches = (q.estSB || []).map(x => `<li>Batch ${x.batch}: ${fmt(x.qty)}</li>`).join('') || '<li>no batch sells in this window yet</li>';
+                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary>Estimated sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
             });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
@@ -845,8 +849,15 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:5; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:3px 6px; display:flex; align-items:center; pointer-events:none; overflow:hidden; }
-.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:10px; color:#2f78b5; line-height:1.2; text-align:left; }
+.lp-rot-pbox { position:relative; z-index:5; box-sizing:border-box; height:66px; margin-top:10px; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:2px 5px; display:flex; align-items:center; pointer-events:none; overflow:visible; }
+.lp-rot-pbox .pw-det { pointer-events:auto; }
+.lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
+.lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
+.lp-rot-pbox .pw-det summary::after { content:' \\25BE'; color:#2f78b5; font-size:9px; }
+.lp-rot-pbox .pw-det[open] summary::after { content:' \\25B4'; }
+.lp-rot-pbox .pw-det[open] ul { position:absolute; z-index:9; top:100%; left:0; margin:3px 0 0; padding:6px 10px; list-style:none; background:#fff; border:1px solid #6fb1e6; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.12); color:#2d1b33; font-size:11px; font-weight:600; min-width:170px; }
+.lp-rot-pbox .pw-det ul li { padding:1px 0; }
+.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:0; font-size:9.5px; color:#2f78b5; line-height:1.15; text-align:left; }
 .lp-rot-pbox .pw-t b { font-weight:800; }
 .lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
 .lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
