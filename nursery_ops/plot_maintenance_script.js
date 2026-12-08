@@ -4625,27 +4625,41 @@ function downloadPayrollPDF(opts) {
     });
   }
 
-  /* A tick, drawn rather than typed so it renders in every viewer. */
+  /* A tick, drawn rather than typed so it renders in every viewer -- a
+     FILLED check shape (vector art), thick at the elbow and pointed at both
+     ends, rather than two thin strokes. It is the outline below, in a unit
+     box, scaled into the cell and filled green. */
+  const TICK_SHAPE = [[0, 0.56], [0.14, 0.42], [0.38, 0.64], [0.86, 0.12], [1, 0.26], [0.38, 0.9]];
   function drawTick(x, y, w, h) {
-    const cx = x + w / 2, cy = y + h / 2, s = Math.min(w, h) * 0.42;
+    const s = Math.min(w, h) * 0.62, ox = x + (w - s) / 2, oy = y + (h - s) / 2;
+    const pts = TICK_SHAPE.map(([a, b]) => [ox + a * s, oy + b * s]);
+    if (typeof doc.lines === 'function') {
+      const rel = pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]);
+      doc.setFillColor(13, 122, 71); doc.setDrawColor(13, 122, 71); doc.setLineWidth(0.1);
+      doc.lines(rel, pts[0][0], pts[0][1], [1, 1], 'FD', true);
+      doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2);
+      return;
+    }
     doc.setDrawColor(13, 122, 71); doc.setLineWidth(0.7);
-    doc.line(cx - s * 0.55, cy + s * 0.05, cx - s * 0.1, cy + s * 0.42);
-    doc.line(cx - s * 0.1,  cy + s * 0.42, cx + s * 0.6, cy - s * 0.38);
+    doc.line(pts[0][0], pts[0][1], pts[5][0], pts[5][1]);
+    doc.line(pts[5][0], pts[5][1], pts[4][0], pts[4][1]);
     doc.setLineWidth(0.2);
   }
 
   /* A worker-name header, set vertically. A 9 mm column cannot carry a name
      across it, so the text runs bottom-to-top and stays full size. */
-  function vHeaderCell(x, y, w, h, text, sub) {
+  function vHeaderCell(x, y, w, h, text, sub, fixed) {
     doc.setFillColor(HEAD_FILL[0], HEAD_FILL[1], HEAD_FILL[2]);
     doc.rect(x, y, w, h, 'F');
     doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2);
     doc.rect(x, y, w, h);
     const str = String(text ?? ''); if (!str) return;
     doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 0, 0);
-    let size = 8.5;
-    for (;;) { doc.setFontSize(size); if (doc.getTextWidth(str) <= h - 4 || size <= 5) break; size -= 0.25; }
-    if (sub && size > w / 0.3528 / 2.6) size = Math.max(4, w / 0.3528 / 2.6);
+    let size = fixed || 8.5;
+    if (!fixed) {
+      for (;;) { doc.setFontSize(size); if (doc.getTextWidth(str) <= h - 4 || size <= 5) break; size -= 0.25; }
+      if (sub && size > w / 0.3528 / 2.6) size = Math.max(4, w / 0.3528 / 2.6);
+    }
     doc.setFontSize(size);
     const tw = doc.getTextWidth(str);
     // angle 90 runs the baseline upward from the anchor, so start low and
@@ -5079,99 +5093,196 @@ function downloadPayrollPDF(opts) {
   function drawLoadingSheet() {
     const L = loadingLayout(n, ORIENT);
     const label = t('tab.loadingSeedlings');
-    const rows = L.rows, wk = L.wk, k = L.k;
-    let y = titleBlock(label, '', L.top, L.left, L.width);
+    const rows = L.rows, wk = L.wk, S = L.size;
     const widths = L.widths;
     const xs = []; let x = L.left;
     widths.forEach(w => { xs.push(x); x += w; });
     const iPer = widths.length - 1;
-    const fs = (v) => Math.max(4, v * k);
     const HEAD_H = L.headH, RH = L.rowH;
-    cell(xs[0], y, widths[0], HEAD_H, t('pay.date'), { bold: true, size: fs(8), fill: HEAD_FILL });
-    cell(xs[1], y, widths[1], HEAD_H, t('pay.customer'), { bold: true, size: fs(8), fill: HEAD_FILL });
-    cell(xs[2], y, widths[2], HEAD_H, t('pay.doNumber'), { bold: true, size: fs(7.5), fill: HEAD_FILL });
-    cell(xs[3], y, widths[3], HEAD_H, t('pay.doNursery'), { bold: true, size: fs(7), fill: HEAD_FILL });
-    cell(xs[4], y, widths[4], HEAD_H, t('pay.qtyLoaded'), { bold: true, size: fs(7), fill: HEAD_FILL });
-    wk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, c.w, c.g === n ? '' : c.g));
-    cell(xs[iPer], y, widths[iPer], HEAD_H, t('pay.perWorker'), { bold: true, size: fs(7), fill: HEAD_FILL });
-    y += HEAD_H;
+    // ONE size for every heading, figure and name in the table -- the
+    // columns are measured for it, so nothing has to shrink to fit.
+    const heads = loadingHeads();
+    let y;
+    const pageHead = (first) => {
+      if (!first) newPage();
+      y = titleBlock(label, '', L.top, L.left, L.width);
+      [0, 1, 2, 3, 4].forEach(i => loadingHeadCell(xs[i], y, widths[i], HEAD_H, heads[i], S));
+      wk.forEach((c, i) => vHeaderCell(xs[5 + i], y, widths[5 + i], HEAD_H, c.w, c.g === n ? '' : c.g, S));
+      loadingHeadCell(xs[iPer], y, widths[iPer], HEAD_H, heads[5], S);
+      y += HEAD_H;
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
+      doc.text(t('pay.autoNote'), MID, PH - 5, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
+    };
+    pageHead(true);
     const totals = wk.map(() => 0);
     let capTotal = 0;
+    const o = (z, extra) => Object.assign({ size: S, nowrap: true, fill: z }, extra || {});
     if (!rows.length) {
-      cell(L.left, y, L.width, 14, t('pay.noDOs'), { size: 9 });
+      cell(L.left, y, L.width, 14, t('pay.noDOs'), { size: S });
       y += 14;
     } else {
       rows.forEach((row, ri) => {
+        // At most LOADING_PER_PAGE rows a page; the rest go overleaf
+        // under the same title and headings.
+        if (ri && ri % LOADING_PER_PAGE === 0) pageHead(false);
         const { d, qty } = row;
         const by = d.worked_by_by_nursery || {};
         const shares = wk.map(c => _loadingShare(row, c, wk));
         shares.forEach((v, i) => { totals[i] += v; });
         capTotal += qty;
         const z = ri % 2 ? ZEBRA : null;
-        cell(xs[0], y, widths[0], RH, d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
-             { size: fs(7.5), nowrap: true, fill: z });
-        cell(xs[1], y, widths[1], RH, d.remark || '—', { size: fs(7), nowrap: RH < 6, fill: z, align: 'left' });
-        cell(xs[2], y, widths[2], RH, d.do_number || '—', { size: fs(7.5), nowrap: true, fill: z });
-        cell(xs[3], y, widths[3], RH, _doPlotNurseries(d).join(' / ') || '—', { size: fs(7), nowrap: true, fill: z });
-        cell(xs[4], y, widths[4], RH, qty.toLocaleString('en-MY'), { size: fs(8), nowrap: true, fill: z });
+        const txt = loadingRowText(row, shares);
+        cell(xs[0], y, widths[0], RH, txt[0], o(z));
+        cell(xs[1], y, widths[1], RH, txt[1], o(z, { align: 'left' }));
+        cell(xs[2], y, widths[2], RH, txt[2], o(z));
+        cell(xs[3], y, widths[3], RH, txt[3], o(z));
+        cell(xs[4], y, widths[4], RH, txt[4], o(z));
         wk.forEach((c, i) => {
           cell(xs[5 + i], y, widths[5 + i], RH, '', { fill: z });
           if ((by[c.g] || []).includes(c.w)) drawTick(xs[5 + i], y, widths[5 + i], RH);
         });
-        cell(xs[iPer], y, widths[iPer], RH, _loadingShareText(shares), { size: fs(8), bold: true, nowrap: true, fill: z });
+        cell(xs[iPer], y, widths[iPer], RH, txt[5], o(z, { bold: true }));
         y += RH;
       });
     }
     const grand = totals.reduce((sm, v) => sm + v, 0);
     const TH = L.totH;
-    cell(xs[0], y, widths[0] + widths[1] + widths[2] + widths[3], TH, t('pay.totalCap'), { bold: true, size: fs(8.5), nowrap: true, fill: TOTAL_FILL });
-    cell(xs[4], y, widths[4], TH, capTotal ? capTotal.toLocaleString('en-MY') : '—', { bold: true, size: fs(8), nowrap: true, fill: TOTAL_FILL });
-    wk.forEach((c, i) => cell(xs[5 + i], y, widths[5 + i], TH, capFmt(totals[i]),
-         { bold: true, size: fs(7.5), nowrap: true, fill: TOTAL_FILL }));
-    cell(xs[iPer], y, widths[iPer], TH, capFmt(grand), { bold: true, size: fs(8), nowrap: true, fill: TOTAL_FILL });
-    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
-    doc.text(t('pay.autoNote'), MID, PH - 5, { align: 'center' });
-    doc.setTextColor(0, 0, 0);
+    const tot = { bold: true, size: S, nowrap: true, fill: TOTAL_FILL };
+    cell(xs[0], y, widths[0] + widths[1] + widths[2] + widths[3], TH, t('pay.totalCap'), tot);
+    cell(xs[4], y, widths[4], TH, capTotal ? capTotal.toLocaleString('en-MY') : '—', tot);
+    wk.forEach((c, i) => cell(xs[5 + i], y, widths[5 + i], TH, capFmt(totals[i]), tot));
+    cell(xs[iPer], y, widths[iPer], TH, capFmt(grand), tot);
+  }
+
+  const LOADING_PER_PAGE = 50;
+
+  /* The headings of the printed loading sheet, the office's own words:
+     Date / Customer Name / DO Number / Location / Qty (Palms) / Capacity per
+     worker (Palms). Whatever is in brackets goes on the SECOND line. */
+  function loadingHeads() {
+    return [
+      { main: t('ls.pdf.date') }, { main: t('ls.pdf.customer') }, { main: t('ls.pdf.do') },
+      { main: t('ls.pdf.location') }, { main: t('ls.pdf.qty'), sub: t('ls.pdf.palms') },
+      { main: t('ls.pdf.perWorker'), sub: t('ls.pdf.palms') }
+    ];
+  }
+  /* The text of one row, column by column (worker ticks aside) -- read by
+     the drawing AND by the layout, so a column is measured for exactly what
+     goes into it. */
+  function loadingRowText(row, shares) {
+    const d = row.d;
+    return [
+      d.delivery_date ? _tarikhDisplay(String(d.delivery_date).slice(0, 10)) : '—',
+      d.remark || '—',
+      d.do_number || '—',
+      _doPlotNurseries(d).join(' / ') || '—',
+      Number(row.qty || 0).toLocaleString('en-MY'),
+      _loadingShareText(shares)
+    ];
+  }
+  /* A heading's lines at a width: the words wrapped, the bracket last. */
+  function loadingHeadLines(h, w, meas) {
+    const out = [];
+    let cur = '';
+    String(h.main || '').split(/\s+/).filter(Boolean).forEach(wd => {
+      const tryS = cur ? cur + ' ' + wd : wd;
+      if (cur && meas(tryS) > w) { out.push(cur); cur = wd; } else cur = tryS;
+    });
+    if (cur) out.push(cur);
+    if (h.sub) out.push(h.sub);
+    return out;
+  }
+  function loadingHeadCell(x, y, w, h, head, S) {
+    doc.setFillColor(HEAD_FILL[0], HEAD_FILL[1], HEAD_FILL[2]);
+    doc.rect(x, y, w, h, 'F');
+    doc.setDrawColor(90, 90, 90); doc.setLineWidth(0.2);
+    doc.rect(x, y, w, h);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(S); doc.setTextColor(0, 0, 0);
+    const lines = loadingHeadLines(head, w - 1.8, (str) => doc.getTextWidth(str));
+    const lh = S * 0.3528 * 1.15;
+    let ty = y + (h - lines.length * lh) / 2 + lh * 0.78;
+    lines.forEach(ln => { doc.text(ln, x + w / 2, ty, { align: 'center' }); ty += lh; });
   }
 
   /* The loading sheet's geometry on one A4 page of the given shape: a 10 mm
-     margin, the title block, the table filling what is left. `k` is how far
-     the type has to shrink (1 = full size). Pure arithmetic on the page, so
-     loadingOrient can ask it of both shapes. */
+     margin, the title block, the table filling what is left.
+
+     ONE FONT SIZE for the whole table (`size`): every column is measured
+     for the widest thing that goes in it at that size -- the customer on one
+     line, every figure inside its cell, the totals included -- and the size
+     is the largest (8 pt at most) at which the table fits the page across
+     AND down. Width left over goes to the text columns, never to Capacity
+     per worker, which the office asked to keep small. Pure arithmetic, so
+     loadingOrient can ask it of both shapes; before the first page there is
+     no doc to measure on, so a Helvetica estimate stands in. */
   function loadingLayout(nn, orient) {
     const pw = orient === 'landscape' ? 297 : 210, ph = orient === 'landscape' ? 210 : 297;
     const M = 10, width = pw - 2 * M;
     const rows = loadingSeedlingsRows(nn, m) || [];
     const wk = loadingSheetWorkers(nn, m);
-    const BASE = [18, 30, 22, 14, 14];  // Date, Customer, DO, Nursery, Qty
-    const W_PER = 18, WK_MIN = 8;
-    const need = BASE.reduce((a, v) => a + v, 0) + W_PER + wk.length * WK_MIN;
-    const kW = Math.min(1, width / need);
-    const fixed = [...BASE.map(v => v * kW), W_PER * kW];
-    const fixedSum = fixed.reduce((a, v) => a + v, 0);
-    let wkW = wk.length ? Math.min(22, (width - fixedSum) / wk.length) : 0;
-    const spare = width - fixedSum - wkW * wk.length;
-    const widths = [fixed[0], fixed[1] + spare, fixed[2], fixed[3], fixed[4], ...wk.map(() => wkW), fixed[5]];
-    // The tallest header a name needs, written along the column.
-    // Asked before the first page exists (loadingOrient), so the name is
-    // measured on the page when there is one and estimated when there is not
-    // (8.5 pt bold Helvetica averages about 1.75 mm a character).
-    const tw = (str) => {
-      if (doc) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); return doc.getTextWidth(str); }
-      return str.length * 1.75;
+    const PT = 0.3528, PAD = 3.6;   // 1.8 mm either side of the widest entry
+    // Width of a string at 1 pt, so a column at size S is S * unit + PAD.
+    const unit = (str, bold) => {
+      str = String(str ?? '');
+      if (doc) { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10); return doc.getTextWidth(str) / 10; }
+      return str.length * PT * (bold ? 0.58 : 0.54);
     };
-    const longest = wk.reduce((mx, c) => Math.max(mx, tw(String(c.w))), 0);
+    const heads = loadingHeads();
+    const u = heads.map(h => {
+      let mx = 0;
+      String(h.main).split(/\s+/).forEach(wd => { mx = Math.max(mx, unit(wd, true)); });
+      if (h.sub) mx = Math.max(mx, unit(h.sub, true));
+      return mx;
+    });
+    const totals = wk.map(() => 0);
+    let capTotal = 0;
+    rows.forEach(row => {
+      const shares = wk.map(c => _loadingShare(row, c, wk));
+      shares.forEach((v, i) => { totals[i] += v; });
+      capTotal += row.qty || 0;
+      const txt = loadingRowText(row, shares);
+      [0, 1, 2, 3, 4].forEach(i => { u[i] = Math.max(u[i], unit(txt[i], false)); });
+      u[5] = Math.max(u[5], unit(txt[5], true));
+    });
+    u[4] = Math.max(u[4], unit(capTotal ? capTotal.toLocaleString('en-MY') : '—', true));
+    u[5] = Math.max(u[5], unit(capFmt(totals.reduce((a, v) => a + v, 0)), true));
+    // A worker column: the name written up it (two lines for a visitor),
+    // and its total written across it.
+    const wu = wk.map((c, i) => Math.max(unit(capFmt(totals[i]), true), PT * (c.g === nn ? 1.4 : 2.5)));
+    const totalLabel = unit(t('pay.totalCap'), true);
+    const sumU = u.reduce((a, v) => a + v, 0) + wu.reduce((a, v) => a + v, 0);
+    const nCols = u.length + wk.length;
+    const sW = (width - nCols * PAD) / Math.max(sumU, 0.001);
+    const longest = wk.reduce((mx, c) => Math.max(mx, unit(c.w, true)), 0);
     const top = M, TITLE = 36, NOTE = 8;
     const avail = ph - top - TITLE - NOTE - M;
-    let headH = Math.max(16, Math.min(40, longest + 6));
-    const nRows = Math.max(1, rows.length);
-    const fullH = headH + nRows * ROW_H + (ROW_H + 1);
-    const kH = Math.min(1, avail / fullH);
-    headH = Math.max(12, headH * Math.max(kH, 0.6));
-    const rowH = Math.min(ROW_H, (avail - headH - Math.min(ROW_H + 1, (avail - headH) / (nRows + 1))) / nRows);
-    const totH = Math.min(ROW_H + 1, rowH + 1);
-    const k = Math.min(kW, rowH / ROW_H, 1);
-    return { rows, wk, widths, left: M, width, top, headH, rowH, totH, k, kH, kW };
+    // A page carries at most LOADING_PER_PAGE rows (the office: 50), so the
+    // size is worked out for the fullest page, not for the whole month.
+    const nRows = Math.max(1, Math.min(LOADING_PER_PAGE, rows.length));
+    let S = Math.min(8, sW);
+    let widths, headH, rowH;
+    for (;;) {
+      const lh = S * PT * 1.15;
+      rowH = lh + Math.min(1.6, S * 0.2);
+      const cols = u.map(v => S * v + PAD);
+      const wcols = wu.map(v => S * v + PAD);
+      const used = cols.reduce((a, v) => a + v, 0) + wcols.reduce((a, v) => a + v, 0);
+      const spare = Math.max(0, width - used);
+      const grow = [0, 1, 2, 3, 4];
+      const base = grow.reduce((a, i) => a + cols[i], 0);
+      grow.forEach(i => { cols[i] += spare * cols[i] / base; });
+      // The "Total Capacity" label spans the first four columns.
+      const span = cols[0] + cols[1] + cols[2] + cols[3];
+      if (span < S * totalLabel + PAD) cols[1] += S * totalLabel + PAD - span;
+      widths = [cols[0], cols[1], cols[2], cols[3], cols[4], ...wcols, cols[5]];
+      const meas = (str) => S * unit(str, true);
+      const hLines = heads.map((h, i) => loadingHeadLines(h, (i === 5 ? cols[5] : cols[i]) - 1.8, meas).length);
+      headH = Math.max(Math.max(...hLines) * lh + 2, wk.length ? S * longest + 4 : 0);
+      if (headH + (nRows + 1) * rowH <= avail || S <= 2.5) break;
+      S = Math.max(2.5, S - 0.1);
+    }
+    return { rows, wk, widths, left: M, width, top, headH, rowH, totH: rowH, size: S, k: S / 8 };
   }
   function loadingOrient(nn) {
     const P = loadingLayout(nn, 'portrait'), Lx = loadingLayout(nn, 'landscape');
@@ -6248,6 +6359,8 @@ const I18N = {
     'pay.form':'Worker Record', 'pay.month':'Month', 'pay.date':'Date', 'pay.plot':'Plot',
     'pay.plotCap':'Plot Capacity (seedlings)', 'pay.perWorker':'Capacity per Worker (seedlings)',
     'pay.totalCap':'Total (Capacity)', 'pay.rate':'Piece Rate (RM)', 'pay.totalRM':'Total (RM)',
+    'ls.pdf.date':'Date', 'ls.pdf.customer':'Customer Name', 'ls.pdf.do':'DO Number', 'ls.pdf.location':'Location',
+    'ls.pdf.qty':'Qty', 'ls.pdf.perWorker':'Capacity per worker', 'ls.pdf.palms':'(Palms)',
     'pay.customer':'Customer', 'pay.doNumber':'DO Number', 'pay.doNursery':'Nursery', 'pay.qtyLoaded':'Qty Loaded (seedlings)',
     'pay.work':'Work', 'pay.qtyTransplant':'Qty (seedlings)',
     'pay.batch':'Batch', 'pay.spPlantedDate':'Planted date', 'pay.qtyPlanted':'Qty planted', 'pay.spKeyed':'Keyed by workers',
@@ -6472,6 +6585,8 @@ const I18N = {
     'pay.form':'Rekod Pekerja', 'pay.month':'Bulan', 'pay.date':'Tarikh', 'pay.plot':'Plot',
     'pay.plotCap':'Kapasiti plot (bibit)', 'pay.perWorker':'Kapasiti Kerja Setiap Orang (bibit)',
     'pay.totalCap':'Jumlah (Kapasiti)', 'pay.rate':'Kadar Sekeping (RM)', 'pay.totalRM':'Jumlah (RM)',
+    'ls.pdf.date':'Tarikh', 'ls.pdf.customer':'Nama Pelanggan', 'ls.pdf.do':'Nombor DO', 'ls.pdf.location':'Lokasi',
+    'ls.pdf.qty':'Kuantiti', 'ls.pdf.perWorker':'Kapasiti setiap pekerja', 'ls.pdf.palms':'(Pokok)',
     'pay.customer':'Pelanggan', 'pay.doNumber':'Nombor DO', 'pay.doNursery':'Tapak Semaian', 'pay.qtyLoaded':'Kuantiti Dimuat (bibit)',
     'pay.work':'Kerja', 'pay.qtyTransplant':'Kuantiti (bibit)',
     'pay.batch':'Batch', 'pay.spPlantedDate':'Tarikh tanam', 'pay.qtyPlanted':'Kuantiti ditanam', 'pay.spKeyed':'Diisi pekerja',
