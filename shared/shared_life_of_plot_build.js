@@ -791,12 +791,10 @@
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
             // The progression window: its own row under the actual row, text only (no figures in it).
+            // One box over the window's months on the TARGET row only (the actual row is not touched).
             pRuns.forEach(q => {
-                const ttl = `Progression window ${ymP(q.s)} to ${ymP(q.e)}`;
-                // One frame per month of the window, round the target cell of that month.
-                for (let k = 0; k < q.n; k++) h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi + k}" title="${ttl}"></div>`;
-                // The window's text sits in the actual row beneath the frames, where the window is empty.
-                h += `<div class="lp-rot-pwtext" style="grid-area:${R + 1}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}"><div class="pw-t"><b>progression window - ${ymP(q.s)} - ${ymP(q.e)}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+                const ttl = `progression window - ${ymP(q.s)} - ${ymP(q.e)}`;
+                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}&#10;Estimated sales: ${fmt(q.estS || 0)}&#10;Estimated transplant: ${fmt(q.estT || 0)}"><div class="pw-t"><b>${ttl}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
             });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
@@ -847,7 +845,10 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:5; border:3px dashed #6fb1e6; border-radius:8px; pointer-events:none; }
+.lp-rot-pbox { position:relative; z-index:5; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:3px 6px; display:flex; align-items:center; pointer-events:none; overflow:hidden; }
+.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:10px; color:#2f78b5; line-height:1.2; text-align:left; }
+.lp-rot-pbox .pw-t b { font-weight:800; }
+.lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
 .lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
 .lp-rot-pwtext .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.3; text-align:left; }
 .lp-rot-pwtext .pw-t b { font-weight:800; }
