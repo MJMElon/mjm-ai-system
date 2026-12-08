@@ -5022,7 +5022,14 @@ function downloadPayrollPDF(opts) {
       cell(xs[iChk], y, widths[iChk], ROW_H + 1, '', { fill: TOTAL_FILL });
       y += ROW_H + 1;
       /* Held back is NAMED on the paper as on the screen: a claim short of
-         work reads exactly like a quiet month. */
+         work reads exactly like a quiet month. THE SENTENCE BESIDE IT CAME
+         OFF at the office's own request (不要这些字), screen and paper
+         together — the LABEL and the FIGURE are what say it, and
+         `pay.tpHeld` is now read by nothing. The empty cell is what carries
+         the amber fill to the right edge of the row; the figure is the one
+         thing that says the band is about the rows nobody has Checked, so
+         `worker_record_pdf_follows_the_tab.cjs` holds that figure and the
+         absence of the words together. */
       if (heldRows) {
         const HELD = [255, 251, 235];
         cell(xs[0], y, widths[0] + widths[1] + widths[2], ROW_H + 4, t('pay.tpHeldLabel'), { bold: true, size: 8.5, fill: HELD });

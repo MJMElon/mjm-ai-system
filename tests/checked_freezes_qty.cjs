@@ -141,13 +141,35 @@ async function boot(browser) {
 }
 
 /* What each row's quantity cell reads, and whether it is marked held. */
-const cells = (page) => page.evaluate(() =>
-  [...document.querySelectorAll('#rec-body tr')]
+/* WHICH STATE EACH QUANTITY CELL IS IN, and the tab it is read on.
+
+   TWO THINGS HAD MOVED UNDER THIS READER and between them it answered []
+   on every call, so four checks were saying nothing at all while the
+   `row()` checks beside them went on proving the rule.
+
+   The list is THREE TABS AND ALL now and it opens on PENDING, where every
+   row in this fixture is absent: they carry no `_src` and no field record,
+   so `_recByHand` reads them as added by hand and `_recApproved` puts them
+   on Approved — which the office asked for. ALL is pressed rather than
+   Approved, because what this file is about is the four rows side by side
+   and that stays true however `_recApproved` reads them later.
+
+   And the PADLOCK went: `_qtyCell` says in its own words that the row is
+   already tinted and badged Checked, so the emoji was a third copy of the
+   same fact in the one column people read down for the number. A held
+   figure and a live one differ by the 🔗 and by `.qty-frozen`, so the state
+   is read off the cell rather than off an emoji that is no longer drawn. */
+const cells = (page) => page.evaluate(() => {
+  document.getElementById('recsec-btn-all')?.click();
+  return [...document.querySelectorAll('#rec-body tr')]
     .filter((tr) => tr.children.length > 3)
     .map((tr) => {
       const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-      return txt(tr.children[3]) + ' ' + txt(tr.children[5]);
-    }).sort());
+      const q = tr.children[5], sp = q.querySelector('span[title]');
+      const state = !sp ? 'keyed' : (/qty-frozen/.test(sp.className) ? 'held' : 'link');
+      return txt(tr.children[3]) + ' ' + state + ' ' + txt(q);
+    }).sort();
+});
 
 const row = (page, id) => page.evaluate((i) => {
   const r = records.find((x) => x.id === i);
@@ -179,10 +201,10 @@ const sellFrom = (page) => page.evaluate(async () => {
   {
     const page = await boot(browser);
     check('every unsettled row reads the ledger', await cells(page), [
-      'N1 🔗 5,690',
-      'N2 🔗 3,000',
-      'N3 777',            // keyed by the office
-      'N4 🔒 2,500'        // checked before this existed — frozen on load
+      'N1 link 🔗 5,690',
+      'N2 link 🔗 3,000',
+      'N3 keyed 777',          // keyed by the office
+      'N4 held 2,500'          // checked before this existed — frozen on load
     ]);
 
     /* The row that was already checked had nothing written down, so it was
@@ -206,7 +228,7 @@ const sellFrom = (page) => page.evaluate(async () => {
     check('the batch names too', n1.batchFrozen, '240');
     check('it is checked', n1.checked, 1);
     check('…and the cell says held', await cells(page), [
-      'N1 🔒 5,690', 'N2 🔗 3,000', 'N3 777', 'N4 🔒 2,500'
+      'N1 held 5,690', 'N2 link 🔗 3,000', 'N3 keyed 777', 'N4 held 2,500'
     ]);
 
     /* THE POINT. A 2nd culling lands on both plots afterwards. */
@@ -214,7 +236,7 @@ const sellFrom = (page) => page.evaluate(async () => {
     check('THE CHECKED ROW DOES NOT MOVE', (await row(page, 801)).shown, 5690);
     check('…and the one nobody settled does', (await row(page, 802)).shown, 2500);
     check('on the screen as well', await cells(page), [
-      'N1 🔒 5,690', 'N2 🔗 2,500', 'N3 777', 'N4 🔒 2,500'
+      'N1 held 5,690', 'N2 link 🔗 2,500', 'N3 keyed 777', 'N4 held 2,500'
     ]);
     await page.close();
   }
@@ -235,7 +257,7 @@ const sellFrom = (page) => page.evaluate(async () => {
     check('it is unchecked', n1.checked, 0);
     check('IT READS THE LEDGER AGAIN', n1.shown, 4690);
     check('and the cell is live again', await cells(page), [
-      'N1 🔗 4,690', 'N2 🔗 2,500', 'N3 777', 'N4 🔒 2,500'
+      'N1 link 🔗 4,690', 'N2 link 🔗 2,500', 'N3 keyed 777', 'N4 held 2,500'
     ]);
     await page.close();
   }

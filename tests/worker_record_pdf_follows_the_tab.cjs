@@ -125,12 +125,17 @@ function check(name, got, want) {
     [/NOT DONE/.test(text), got.lines.includes('Nobody did it'),
      got.lines.includes('4,400')],
     [true, true, false]);
-  /* The held-back line counts the ONE genuinely unchecked row and not the
-     not-done one beside it. Two would be the paper sending somebody to
-     tick a row that can never pay anybody. */
-  check('…and the held count does not take it in',
-    [/1 row\(s\) are not Checked/.test(text), /2 row\(s\) are not Checked/.test(text)],
-    [true, false]);
+  /* THE HELD-BACK ROW CARRIES ITS FIGURE AND NOT A SENTENCE, which the
+     office asked for in three words — 不要这些字 — screen and paper alike
+     (`pay.tpHeld` is read by nothing now). So what says the held band is
+     about the ONE genuinely unchecked row is its FIGURE: the not-done row's
+     4,400 is in neither total, which the check above asserts, and the held
+     capacity beside the label is the unchecked row's own 1,000. The words
+     are asserted ABSENT as hard as the figure is asserted present, because
+     putting them back is how this comes round again. */
+  check('…and the held row is the one unchecked row, with no sentence beside it',
+    [got.lines.includes('Held back'), got.lines.includes('1,000'),
+     /row\(s\) are not Checked/.test(text)], [true, true, false]);
   check('…and it is said under the sheet, in its own words',
     [/Not done/.test(text), /recorded as NOT DONE/.test(text)], [true, true]);
 
