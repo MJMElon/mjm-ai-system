@@ -107,7 +107,7 @@ async function boot(browser) {
       addPage() { this.page++; }
       getTextWidth(t) { return String(t).length * (this._s || 9) * 0.5; }
       splitTextToSize(t) { return [String(t)]; }
-      text(t, x, y) { guard('text', [x, y]); }
+      text(t, x, y) { guard('text', [x, y]); (this.texts = this.texts || []).push(String(t)); }
       save(name) { this.saved = name; }
     } };
     function makeQuery(table) {
@@ -226,6 +226,31 @@ async function boot(browser) {
   check('a save is filed from the month on screen', saved && saved.pct, 0.4);
   const old = await page.evaluate(() => liRuleOn('2021-01').people['Lalu']);
   check('an earlier month keeps the rule it had', old && old.pct, undefined);
+  /* THE INCENTIVE IS ITS OWN SECTION AND ITS OWN PAPER (the office: *"I want a
+     title same with this"*, *"Print button must separate the Salary Claim and
+     Incentive"*). */
+  const bar = await page.evaluate(() => { const b = document.querySelector('#li-bar .bar-title');
+    return b ? [b.textContent.trim(), b.closest('.bar') && b.closest('.bar').querySelector('.bar-sub').textContent] : null; });
+  check('the incentive carries a title like the Salary Claim one', bar && bar[0], 'Loading Seedlings — Incentive');
+  check('with the nurseries and the month under it', !!(bar && /BNN, UNN 1 and UNN 2 · \w+ \d{4}/.test(bar[1])), true);
+  const rep = await page.evaluate(async () => {
+    switchTab('report');
+    const rows = [...document.querySelectorAll('#report-table .rep-row')].map(r => r.dataset.report);
+    const before = window.__PDFS.length;
+    await runReport('loading', 'save');
+    const claim = window.__PDFS.slice(before).map(d => d.saved).filter(Boolean);
+    const mid = window.__PDFS.length;
+    await runReport('loadinc', 'save');
+    const inc = window.__PDFS.slice(mid).map(d => ({ saved: d.saved, texts: d.texts || [] })).filter(d => d.saved);
+    return { rows, claim, inc };
+  });
+  check('the Report has the Salary Claim and the Incentive as two rows',
+    rep.rows.includes('loading') && rep.rows.includes('loadinc'), true);
+  check('the Salary Claim prints on its own', rep.claim.length === 1 && !/Incentive/.test(rep.claim[0]), true);
+  check('the Incentive prints on its own file', rep.inc.length === 1 && /Loading_Seedlings_Incentive_/.test(rep.inc[0].saved), true);
+  const t = rep.inc[0] ? rep.inc[0].texts : [];
+  check('the incentive paper carries its DOs and its people',
+    ['LOADING SEEDLINGS — INCENTIVE', 'DO-9001', 'Lalu', '4,000.00'].every(x => t.includes(x)), true);
   check('no page errors', errs, []);
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
