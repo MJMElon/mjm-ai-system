@@ -262,8 +262,9 @@
         table.lp-rec tr.tot td { font-weight:900; color:#3d2610; border-top:2px solid #d1b7d4; background:#efdff1; }
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
         .lp-tdays div{line-height:1.6}
-        .lp-tgt-pencil { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; margin-right:5px; padding:0; border:1px solid #8a7a68; border-radius:6px; background:#fff; color:#5b4a3a; cursor:pointer; vertical-align:middle; }
-        .lp-tgt-pencil.on { background:#5b4a3a; color:#fff; }
+        .lp-tgt-pencil { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-right:4px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; vertical-align:-2px; }
+        .lp-tgt-pencil:hover { color:#5b4a3a; background:rgba(91,74,58,.08); }
+        .lp-tgt-pencil.on { color:#5b4a3a; background:rgba(148,192,0,.35); }
         .lp-rot-cc.tgt.tgt-edit { cursor:pointer; }
         .lp-rot-cc.tgt.tgt-can { cursor:grab; outline:2px solid #94c000; outline-offset:-2px; }
         .lp-rot-cc.tgt.tgt-can:active { cursor:grabbing; }
@@ -386,7 +387,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=104"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=105"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';

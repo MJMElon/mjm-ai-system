@@ -724,7 +724,7 @@
             const esc = v => String(v).replace(/"/g, '&quot;');
             const editOn = !!opt.editable && opt.editPlot === r.plot;
             const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
-            const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
+            const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
