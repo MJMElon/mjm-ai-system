@@ -465,6 +465,7 @@
                sales month (the previous actual + colMonths, + 10) and closes ten months after the late
                actual. Sales and transplanting inside it are normal; earlier is flagged by the lag tag. */
             const prog = {};
+            const sOfPm = pm => lpShiftYM(tDisp[pm] || lpShiftYM(pm, P.trMonths), -1);
             cyc.forEach((cy, i) => {
                 if (i === 0) return;
                 parts[i].forEach((A, j) => {
@@ -472,7 +473,13 @@
                     if (!D || A <= D.s) return;
                     const prevA = parts[i - 1][j];
                     const ps = lpShiftYM(prevA, P.colMonths + 10), pe = lpShiftYM(A, P.trMonths);
-                    for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = { s: ps, e: pe, batch: A };
+                    const inW = m => m >= ps && m <= pe;
+                    // Estimated sales: the sold share of what is due to sell inside the window;
+                    // estimated transplant: what is due to go into the plot inside the window.
+                    const estS = Math.round(Object.keys(tm).filter(pm => inW(sOfPm(pm))).reduce((a, pm) => a + (tm[pm] || 0), 0) * P.colPct / 100);
+                    const estT = Object.keys(tm).filter(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths))).reduce((a, pm) => a + (tm[pm] || 0), 0);
+                    const w = { s: ps, e: pe, batch: A, estS, estT };
+                    for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = w;
                 });
             });
             const srcOf = {};
@@ -680,10 +687,12 @@
         }).join('');
         /* Each plot is two rows, the office: Target (sales target over transplant
            target) and Actual (sales so far this round over transplanted). */
+        let nextRow = 2;
+        const RS = rows.map(r => { const at = nextRow; nextRow += 2 + (r.months.some(x => x.prog) ? 1 : 0); return at; });
         rows.forEach((r, ri) => {
             /* Every second plot a shade darker, as the reports do, but only a touch
                (the office: "B1 浅 B2深 但是色差一点点就好"). */
-            const z = ri % 2 ? ' dk' : '', R = 2 + 2 * ri;
+            const z = ri % 2 ? ' dk' : '', R = RS[ri];
             // Spanned by COUNT, never to -1: Life of Plot lays several years in one
             // strip, past the twelve explicit columns, and -1 stops at the twelfth
             // (the office: "浅紫色怎么一半一半的").
@@ -702,10 +711,9 @@
                 if (!x.prog) return;
                 const last = pRuns[pRuns.length - 1];
                 if (last && last.s === x.prog.s && last.mi + last.n === mi) last.n++;
-                else pRuns.push({ s: x.prog.s, e: x.prog.e, mi, n: 1 });
+                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, mi, n: 1 });
             });
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
-            pRuns.forEach(q => { bands += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="Progression window ${ymP(q.s)} to ${ymP(q.e)}: the plot was transplanted late, so its cycle runs on through this window. Sales and transplanting inside it are normal; earlier is flagged on the figure."><span class="pw-l">Progression window</span></div>`; });
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
@@ -728,7 +736,7 @@
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${x.prog ? ' pw' : ''}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${x.prog ? ' pw' : ''}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS && !x.prog ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.prog ? '' : tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -782,6 +790,8 @@
                 ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}><span class="slot top">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}</span><span class="slot bot">${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</span></div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
+            // The progression window: its own row under the actual row, text only (no figures in it).
+            pRuns.forEach(q => { h += `<div class="lp-rot-pbox" style="grid-area:${R + 2}/${3 + q.mi}/span 1/span ${q.n}" title="Progression window ${ymP(q.s)} to ${ymP(q.e)}"><div class="pw-t"><b>progression window - ${ymP(q.s)} - ${ymP(q.e)}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`; });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
            a figure that has more to say LIFTS under the mouse so it reads as a
@@ -831,7 +841,10 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:1; border:2px dashed #6fb1e6; background:#eaf4fd; border-radius:8px; pointer-events:none; }
+.lp-rot-pbox { position:relative; z-index:1; border:2px dashed #6fb1e6; background:#eaf4fd; border-radius:8px; display:flex; align-items:center; padding:6px 10px; min-height:58px; }
+.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.35; }
+.lp-rot-pbox .pw-t b { font-weight:800; }
+.lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
 .lp-rot-pbox .pw-l { position:absolute; left:4px; top:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; }
 .lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border:0; }
 .lp-rot-cc.tgt.pw .ln { pointer-events:auto; }
