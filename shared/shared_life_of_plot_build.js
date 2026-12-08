@@ -520,7 +520,7 @@
                     const xf = cd && cd.slice(0, 7) <= ym ? Object.keys(m.xferByMonth || {}).reduce((a, k) => a + (Number(m.xferByMonth[k]) || 0), 0) : 0;
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total,
                         /* This month's sales target for this batch: what it put in over the sales-source months, times the sales % (the office: 5,634 transplanted, target 5,071). */
-                        target: Math.round((Number(x.total) || 0) * P.colPct / 100), colPct: P.colPct }); });
+                        tr: salesSrc(ym).reduce((a, sm) => a + ((fills[x.batch] || {})[sm] || 0), 0), target: Math.round(salesSrc(ym).reduce((a, sm) => a + ((fills[x.batch] || {})[sm] || 0), 0) * P.colPct / 100), colPct: P.colPct }); });
                 /* THE PART OF ITS CYCLE THIS ROUND IS (the office: a plot sold in two parts,
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
@@ -760,8 +760,8 @@
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
                     const L = ['Batch&#9;Actual sales&#9;Transplant qty&#9;{span}Sold percentage']
-                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
+                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.tr)}&#9;`))
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(bl.reduce((a, b) => a + b.tr, 0))}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
