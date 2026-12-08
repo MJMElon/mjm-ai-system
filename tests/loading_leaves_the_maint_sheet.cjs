@@ -184,8 +184,18 @@ const SNAP = {
   const loadHead = await page.evaluate(() => document.querySelector('#loading-table thead').textContent);
   checkTrue('its head names the job', loadHead.includes('Loading Seedlings'));
   const loadFoot = await page.evaluate(() =>
-    [...document.querySelectorAll('#loading-table tfoot td')].map(td => td.textContent.trim()));
+    [...document.querySelectorAll('#loading-table tfoot tr:first-child td')].map(td => td.textContent.trim()));
   check('and its Grand Total is the loading money (a capacity per nursery, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '50.00']);
+  /* Grand Total + Not claimed = Total loaded, and Total loaded IS the cards. */
+  const recon = await page.evaluate(() => {
+    const rowOf = (i) => [...document.querySelectorAll('#loading-table tfoot tr')][i];
+    const nums = (tr) => tr ? [...tr.cells].slice(1).map(td => td.textContent.trim()) : null;
+    const cards = [...document.querySelectorAll('#loading-glance .pt-val')].map(e => e.textContent.trim());
+    const rms = [...document.querySelectorAll('#loading-glance .pt-wd')].map(e => e.textContent.split(':').pop().trim().replace(/^RM\s*/, ''));
+    return { total: nums(rowOf(2)), cards, rms };
+  });
+  check('the Total loaded row reads what the cards read, nursery by nursery and in RM',
+        recon.total, [...recon.cards.slice(0, 3), recon.rms[3]]);
   const loadGlance = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-glance .pt-label')].map(e => e.textContent));
   check('its glance is a card per nursery and a Total', loadGlance, ['BNN', 'UNN 1', 'UNN 2', 'Total']);

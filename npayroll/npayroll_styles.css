@@ -1072,3 +1072,8 @@ table.inset-last tbody tr > td:last-child,
 table.inset-last tbody tr > th:last-child,
 table.inset-last tfoot tr > td:last-child { padding-right: 34px; }
 table.inset-last tbody tr > td:last-child .pen { right: 16px; }
+
+/* Loading Seedlings: Grand Total + Not claimed = Total loaded (the cards).
+   Every foot row stays the one green band; the two below read lighter. */
+#loading-table tfoot tr.ls-recon td { font-weight: 600; border-top: 1px solid rgba(255,255,255,.18); }
+#loading-table tfoot tr.ls-recon-total td { font-weight: 800; }
