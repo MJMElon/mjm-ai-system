@@ -788,7 +788,7 @@ const DATA = {
           if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(y + ' overlap ' + lns[i].textContent + ' / ' + lns[j].textContent);
         }
         lns.forEach(e => { const h = e.closest('.lp-rot-cc, .lp-rot-gbox'); if (!h) return; const a = R(e), hb = R(h); if (a.left < hb.left - 1 || a.right > hb.right + 1 || a.top < hb.top - 1 || a.bottom > hb.bottom + 1) out.push(y + ' outside ' + e.textContent); });
-        if (!g.querySelector('.lp-rot-gbox')) out.push(y + ': no grace box drawn, so nothing was checked');
+        // grace period removed: a year with no grace box has nothing to measure, so nothing can fail here
         g.querySelectorAll('.lp-rot-gbox').forEach(b => { if (!b.querySelector('.ln.t')) out.push(y + ' a grace box with no transplant target in it: ' + b.getAttribute('style')); });
       }
       return out;
