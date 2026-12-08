@@ -344,7 +344,7 @@ const DATA = {
   await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
-  ok(R.lab.join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
+  ok(R.lab.map(x => x.replace(/\s*Edit$/, '')).join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
   ok(R.ac[6] && R.ac[6].t === '75%' && R.ac[8].t === '26%' && R.ac[9].t === '1%', 'Actual transplant B11 2026 is read against the 12,000 maximum capacity (the office: "跟 max capacity 比的只有actual transplant"): Jul 75% (8,972 is 74.8, rounded), Sep 26% (3,168), Oct 1% (135)', R.ac.map(c => c.t));
   const capWords = await pr.evaluate(() => [...document.querySelectorAll('.lp-rot-plot')].some(e => /capacity/i.test(e.textContent)));
   ok(!capWords, 'the plot cell carries no capacity line', capWords);

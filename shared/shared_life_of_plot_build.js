@@ -281,7 +281,7 @@
        while the total is within trCycleWithin % of the plot maximum capacity.
        Further off, the plot is two areas and the month stays a share of the
        capacity. Answers {ym: pct} and {ym: true} for the months on their own total. */
-    function lpCycleTrPct(p, cap, P) {
+    function lpCycleTrPct(p, cap, P, ovr) {
         /* A month under trHideUnder % of its cycle is nothing ("这个1%等同于没有"):
            it is not shown, and the months left share the 100 between them. */
         /* col: the SALES target of each month, the same split asked of colPct
@@ -332,6 +332,24 @@
                     const big = keep.reduce((a, b) => u[b] > u[a] ? b : a, keep[0]);
                     keep.forEach(ym => { tgt[ym] = u[ym] * step + (ym === big ? 100 - units * step : 0); });
                 } else keep.forEach(ym => { tgt[ym] = tr[ym]; });
+                /* A PERCENTAGE KEPT BY HAND (the office: "一个cycle里面始终是100"). A month
+                   keyed keeps its figure; the months not keyed share what is left of the
+                   cycle, split the way the cycle splits. Transplant adds to 100, sales to
+                   colPct. Nothing is changed when the keyed figures cannot be met (the page
+                   refuses to save them). The merges below only move a figure, so the sum holds. */
+                const ov = ovr || {};
+                const fixed = (f, total) => {
+                    const kf = keep.filter(ym => ov[ym] && ov[ym][f] != null);
+                    if (!kf.length) return null;
+                    const sumF = kf.reduce((a, ym) => a + Number(ov[ym][f]), 0);
+                    const free = keep.filter(ym => !kf.includes(ym));
+                    if (sumF > total || (!free.length && sumF !== total)) return null;
+                    const fr = free.length ? split(free, amt, total - sumF) : {};
+                    const out = {}; keep.forEach(ym => { out[ym] = kf.includes(ym) ? Number(ov[ym][f]) : fr[ym]; }); return out;
+                };
+                const fT = fixed('tr', 100), fS = fixed('sales', colP);
+                if (fT) keep.forEach(ym => { pct[ym] = fT[ym]; tgt[ym] = fT[ym]; });
+                if (fS) keep.forEach(ym => { col[ym] = fS[ym]; });
                 /* A SMALL TRANSPLANT NEXT TO A BIG ONE IS ONE TARGET (the office, over
                    B11: 8,972 in Jul, 3,168 in Sep, 135 in Oct -- "如果他们距离在4个月以
                    内 / 如果被分开的数量少于6% 他们在下一次的transplanting target要被合在
@@ -410,7 +428,11 @@
                 f[ym] = (f[ym] || 0) + b.tByMonth[ym];
             }));
             const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
-            const cyPct = lpCycleTrPct(p, cap, P);
+            const pOvr = ((P.tgtPct || {})[k]) || {};
+            const cyPct = lpCycleTrPct(p, cap, P, pOvr);
+            const cyAuto = Object.keys(pOvr).length ? lpCycleTrPct(p, cap, P, null) : cyPct;
+            // Percentages keyed by hand for ONE batch (plot, transplant month). Only that
+            // month's own figures change; no other batch or month is moved (the office: 只改这一批).
             // The months whose transplant makes up the target of month pm: pm itself,
             // and any small month folded into it; none where pm was folded away.
             const tgtMonths = pm => cyPct.into[pm] ? [] : [pm].concat(Object.keys(cyPct.into).filter(m => cyPct.into[m] === pm));
@@ -442,7 +464,7 @@
                 return { start: s0, first, soldY, trMonths };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
-            const tDisp = {}, tEnd = {};
+            const tDisp = {}, tEnd = {}, autoT = {}, tgtEdit = [];
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
@@ -456,8 +478,15 @@
                     const D = due[i][j];
                     if (D) trLag[A] = { lag: A < D.s ? mDiff(D.s, A) : A > D.e ? mDiff(D.e, A) : 0, from: D.from, dueS: D.s, dueE: D.e };
                     // Every target is FIXED: the previous target + trMonths (the office: "永远是fix的 +10 +10").
-                    // Lateness never moves it.
-                    tDisp[A] = tEnd[A] = D ? lpShiftYM(D.s, P.trMonths) : lpShiftYM(A, P.trMonths);
+                    // Lateness never moves it. A target edited by hand (P.tgtMonth, keyed per plot and
+                    // transplant month) replaces the chain for that batch, and the later targets follow it.
+                    autoT[A] = D ? lpShiftYM(D.s, P.trMonths) : lpShiftYM(A, P.trMonths);
+                    const own = ((P.tgtMonth || {})[k] || {})[A];
+                    tDisp[A] = tEnd[A] = own || autoT[A];
+                    const po = pOvr[A] || {};
+                    tgtEdit.push({ a: A, cur: tDisp[A], auto: autoT[A], keyed: !!own,
+                        cy: i, tr: cyPct.pct[A] != null ? cyPct.pct[A] : null, trAuto: cyAuto.pct[A] != null ? cyAuto.pct[A] : null, trKeyed: po.tr != null,
+                        sales: cyPct.col[A] != null ? cyPct.col[A] : null, salesAuto: cyAuto.col[A] != null ? cyAuto.col[A] : null, salesKeyed: po.sales != null });
                 });
             });
             const srcOf = {};
@@ -534,7 +563,7 @@
             const y = String(year);
             const cycTr = cyc.filter(cy => cy.start.slice(0, 4) === y).length;
             const cycSales = cyc.filter(cy => cy.soldY.has(y)).length;
-            return { plot: p.plot, key: k, cap, months, cycTr, cycSales };
+            return { plot: p.plot, key: k, cap, months, cycTr, cycSales, tgtEdit };
         });
     }
     function lpYears(model) {
@@ -689,7 +718,7 @@
             // transplant, and lpRotLegendHtml says which colour is which.
             const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
-            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target${opt.editable ? ` <button type="button" class="lp-tgt-edit" data-tgt-plot="${String(r.plot).replace(/"/g, '&quot;')}">Edit</button>` : ''}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
                 /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
