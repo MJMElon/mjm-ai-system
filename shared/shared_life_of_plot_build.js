@@ -859,8 +859,7 @@
 .lp-rot-pbox .pw-det { pointer-events:auto; }
 .lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
 .lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
-.lp-rot-pbox .pw-det summary::after { content:' \\25BE'; color:#2f78b5; font-size:9px; }
-.lp-rot-pbox .pw-det[open] summary::after { content:' \\25B4'; }
+.lp-rot-pbox .pw-det summary::after { content:none; }
 .lp-rot-pbox .pw-det[open] ul { position:absolute; z-index:9; top:100%; left:0; margin:3px 0 0; padding:6px 10px; list-style:none; background:#fff; border:1px solid #6fb1e6; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.12); color:#2d1b33; font-size:11px; font-weight:600; min-width:170px; }
 .lp-rot-pbox .pw-det ul li { padding:1px 0; }
 .lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:12px; color:#2f78b5; line-height:1.2; text-align:left; }
