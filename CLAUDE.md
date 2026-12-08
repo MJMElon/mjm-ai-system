@@ -14821,6 +14821,14 @@ and the Loading Seedlings Incentive).
   Pre Nursery included, at its `total_qty`, and its RM at AL prices (a DO
   with no AL price is counted in palms and named, not in the RM).
 
+**It is a section of its own, titled like the claim** (`#li-bar`, a `.bar`
+with *Loading Seedlings — Incentive* and *BNN, UNN 1 and UNN 2 · <month>*),
+**and its own paper**: the Report page has a row `loadinc` beside the Salary
+Claim row `loading`, so either is viewed, printed or saved alone
+(`downloadLoadingIncentivePDF`: the DO table, the total-sales remark and the
+person table, off the same `liClaim` as the screen). Its status reads the
+Work Maintenance verification, like the claim's.
+
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
 ## The Loading Seedlings claim form is one nursery to a page

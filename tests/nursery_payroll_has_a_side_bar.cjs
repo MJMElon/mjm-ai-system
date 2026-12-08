@@ -263,7 +263,7 @@ async function boot(browser, db) {
   check('every form of the month is a row', await ev(() => {
     switchTab('report');
     return [...document.querySelectorAll('#report-table .rep-row')].map(r => r.dataset.report);
-  }), ['maint', 'loading', 'seedplant', 'transpl', 'monthly']);
+  }), ['maint', 'loading', 'loadinc', 'seedplant', 'transpl', 'monthly']);
   /* VIEW, PRINT, DOWNLOAD ARE THREE ICONS on every row (the office: *"Nursery
      Report, 用 Icon做view / print / download"*, *"3粒button"*). */
   check('every row carries three icon buttons: View, Print, Download', await ev(() =>

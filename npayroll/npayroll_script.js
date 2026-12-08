@@ -6386,6 +6386,12 @@ const REPORTS = [
     run: () => downloadMaintPDF() },
   { key: 'loading',   page: 'maint',     label: 'Loading Seedlings — Salary Claim Form', where: 'All nurseries',
     run: () => downloadLoadingPDF() },
+  /* THE INCENTIVE IS ITS OWN PAPER (the office: *"Print button must separate
+     the Salary Claim and Incentive"*): a row of its own, so the claim and the
+     incentive are printed, viewed and saved apart. */
+  { key: 'loadinc',   page: 'maint',     label: 'Loading Seedlings — Incentive', where: 'BNN, UNN 1 and UNN 2',
+    before: async () => { if (!li.loaded) await loadLoadingIncentive(); },
+    run: () => downloadLoadingIncentivePDF() },
   { key: 'seedplant', page: 'seedplant', label: 'Seed Planting — Salary Claim Form', where: 'Pre Nursery',
     before: _ensureSeedPlanting,
     run: () => pdfGuard('Seed Planting salary claim form', () => _seedPlantingPDF(_pdfHow)) },
@@ -6403,7 +6409,7 @@ function _reportStatus(r, scope) {
   const ym = monthValue();
   // Loading Seedlings is one claim over the three nurseries, each verified
   // with its own Work Maintenance.
-  if (r.key === 'loading') {
+  if (r.key === 'loading' || r.key === 'loadinc') {
     const done = CLAIM_NURSERIES.filter(g => MJMPayrollLock.verificationOf(ym, 'maint', g));
     if (done.length === CLAIM_NURSERIES.length) return `<span class="ap-done">✔ Verified (all nurseries)</span>`;
     if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
@@ -8619,6 +8625,60 @@ function liClaim(ym) {
   });
   return { ym, rule, dos, qty, value, noPrice, salesQty, salesValue, salesNoPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
 }
+/* The incentive on paper: the DO table and the person table, as on the
+   screen, off the same liClaim, so the paper cannot disagree with it. */
+function downloadLoadingIncentivePDF() {
+  return pdfGuard('Loading Seedlings incentive form', _downloadLoadingIncentivePDF);
+}
+function _downloadLoadingIncentivePDF() {
+  if (!mayDo('maint', 'export',
+      'You do not have permission to download the incentive form.')) return;
+  const ym = monthValue(), C = liClaim(ym);
+  const doc = pdfDoc('portrait');
+  const fig = v => Number(v || 0).toLocaleString('en-MY');
+  const L = 15, R = 195, FLOOR = 282, H = 6.5;
+  const HF = [237, 244, 240], TF = [220, 232, 225];
+  let y = pdfTitle(doc, ['LOADING SEEDLINGS — INCENTIVE', monthLabelFull(ym), 'BNN, UNN 1 and UNN 2'],
+    { centerX: 105, lineLeft: L, lineRight: R });
+  const table = (heads, widths, rows, foot) => {
+    const xs = []; let x = L; widths.forEach(w => { xs.push(x); x += w; });
+    const head = () => { heads.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H + 1, t, { bold: true, size: 7.5, fill: HF })); y += H + 1; };
+    head();
+    rows.forEach(r => {
+      if (y + H > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; head(); }
+      r.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { size: 8 }));
+      y += H;
+    });
+    if (foot) {
+      if (y + H > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; head(); }
+      foot.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { bold: true, size: 8, fill: TF }));
+      y += H;
+    }
+  };
+  table(['No.', 'Date', 'DO Number', 'Customer', 'Location', 'Qty (Palms)', 'Unit Price (RM)', 'Value (RM)'],
+    [10, 20, 26, 44, 22, 20, 20, 18],
+    C.dos.length ? C.dos.map((x, i) => [i + 1, fmtDay(x.date), x.do, x.customer, x.location || '—', fig(x.qty),
+      x.price == null ? '—' : moneyFig(x.price), x.value == null ? '—' : moneyFig(x.value)])
+      : [['', '', '', 'No DO loaded by BNN, UNN 1 or UNN 2 this month.', '', '', '', '']],
+    ['', '', '', 'Total', '', fig(C.qty), '', moneyFig(C.value)]);
+  y += 4;
+  if (y + 12 > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; }
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
+  const note = 'This is only what the BNN, UNN 1 and UNN 2 gangs loaded, not the total sales. Total sales this month: '
+    + fig(C.salesQty) + ' palms' + (C.salesValue ? ', RM ' + moneyFig(C.salesValue) : '')
+    + (C.salesNoPrice ? ' (' + C.salesNoPrice + ' DO' + (C.salesNoPrice === 1 ? '' : 's') + ' with no AL price not in the RM)' : '') + '.';
+  doc.splitTextToSize(note, R - L).forEach(l => { doc.text(l, L, y); y += 3.8; });
+  doc.setTextColor(0, 0, 0);
+  y += 5;
+  table(['No.', 'Person in Charge', 'Role', 'Location', 'Tenure (Years)', 'Incentive (%)', 'Incentive (RM)'],
+    [10, 46, 34, 22, 22, 22, 24],
+    C.people.length ? C.people.map((p, i) => [i + 1, p.name, p.role, p.section,
+      p.years == null || p.years === '' ? '—' : String(p.years), _liPct(p.pct),
+      p.amount == null ? '—' : moneyFig(p.amount)])
+      : [['', 'No person in charge.', '', '', '', '', '']],
+    ['', 'Total', '', '', '', '', moneyFig(C.total)]);
+  pdfOut(doc, 'Loading_Seedlings_Incentive_' + ym + '.pdf');
+}
 function _liPct(v) { return v == null ? '—' : (Number(v).toLocaleString('en-MY', { maximumFractionDigits: 3 }) + '%'); }
 
 async function renderLoadingIncentivePay() {
@@ -8641,7 +8701,12 @@ async function renderLoadingIncentivePay() {
       <td class="num">${p.amount == null ? '<span style="color:var(--danger,#c0392b)">set % in Settings</span>' : moneyFig(p.amount)}</td></tr>`).join('')
     : `<tr><td colspan="7" class="empty">No person in charge. Drag a group onto Loading Seedlings Incentive on Work Maintenance, Settings, Worker List for Each Job.</td></tr>`;
   box.innerHTML = `
-    <div class="sec-label" style="margin-top:22px;">Loading Seedlings — Incentive</div>
+    <div class="bar" id="li-bar" style="margin-top:28px;">
+      <div>
+        <div class="bar-title">Loading Seedlings — Incentive</div>
+        <div class="bar-sub">BNN, UNN 1 and UNN 2 · ${esc(monthLabelFull(ym))}</div>
+      </div>
+    </div>
     ${li.error ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
     ${C.noPrice ? `<div class="warn">${C.noPrice} DO${C.noPrice === 1 ? ' has' : 's have'} no price on its AL, so ${C.noPrice === 1 ? 'it is' : 'they are'} not in the value.</div>` : ''}
     <div class="card"><div class="tbl-wrap"><table id="li-do-table">
