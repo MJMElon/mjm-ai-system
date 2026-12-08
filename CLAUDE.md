@@ -14812,13 +14812,9 @@ and the Loading Seedlings Incentive).
   its rule. Tenure is keyed because `joined_on` is empty on the register.
 - **It is NOT in the Grand Total, the Monthly Payroll or the PDF yet.**
 - **The DO table carries a Location before Qty (Palms)**: the nurseries the
-  DO's plots are in. **The unit price keeps the voucher off and NOT the
-  points** (the office, twice). A Sales Web order writes its AL
-  `price_per_unit` as order TOTAL / qty, and that total is after both; so
-  where the shop order (`salesweb_customer_orders`, same `order_number`)
-  carries `points_discount_rm`, the price is (total + points) / the AL
-  `quantity_ordered`. Any other AL reads its keyed price. Value is qty ×
-  that price.
+  DO's plots are in. **The unit price is the AL `price_per_unit` read
+  straight off the order**, never worked back out of a value; value is qty
+  × that price.
 - **A small remark under it says this is NOT the total sales** (only what
   the BNN, UNN 1 and UNN 2 gangs loaded) and gives the month's total sales:
   every DO delivered that month that is not cancelled and not a CAL- DO,

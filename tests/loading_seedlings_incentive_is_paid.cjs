@@ -66,13 +66,7 @@ const DB = {
         tiers: { t02: { fc: 0.15, afc: 0.08 }, t35: { fc: 0.25, afc: 0.13 }, t5: { fc: 0.35, afc: 0.18 } },
         people: { 'Lalu': { years: 4 }, 'Amri 2': { pct: 0.5 } } }] }) },
   ],
-  /* A shop order: 500 at RM 8.40, a RM 200 voucher (kept off) and RM 400 of
-     points (put back). Its AL was written as total / qty = 3,400 / 500 = 6.80;
-     the incentive reads (3,400 + 400) / 500 = 7.60. */
-  shared_al_orders: [{ al_number: 'AL-1', price_per_unit: 6.8, customer_name: 'Kebun Ali', quantity_ordered: 500 },
-                     { al_number: 'AL-2', price_per_unit: 5, customer_name: 'Kebun Ah', quantity_ordered: 100 }],
-  salesweb_customer_orders: [{ order_number: 'AL-1', total: 3400, points_discount_rm: 400 },
-                             { order_number: 'AL-2', total: 999, points_discount_rm: 0 }],
+  shared_al_orders: [{ al_number: 'AL-1', price_per_unit: 8, customer_name: 'Kebun Ali' }],
   shared_do_records: [
     { do_number: 'DO-9001', al_number: 'AL-1', delivery_date: `${YM}-12`, status: 'Delivered', remark: '',
       plot_1: 'B1', qty_1: 500, batch_1: '101', worked_by_by_nursery: { BNN: [WORKER] } },
@@ -198,16 +192,16 @@ async function boot(browser) {
   check('every DO of the month is listed, with its DO number', r.dos.map(x => x[2]), ['DO-9001', 'DO-9002']);
   check('Location sits before Qty (Palms)', r.head.slice(4, 6), ['Location', 'Qty (Palms)']);
   check('the Location is the nursery of the plot', r.dos[0][4], 'BNN');
-  check('the unit price keeps the voucher off and puts the points back', r.dos[0][6], '7.60');
-  check('the value is qty x price', r.dos[0][7], '3,800.00');
+  check('the unit price is the AL price', r.dos[0][6], '8.00');
+  check('the value is qty x price', r.dos[0][7], '4,000.00');
   check('a DO with no AL price shows no price and is named', [r.dos[1][6], r.warn], ['—', '1']);
   check('the remark says this is not the total sales', /not the total sales/.test(r.note), true);
-  check('total sales counts every DO of the month', /Total sales this month: 900 palms, RM 6,080.00/.test(r.note.replace(/\s+/g, ' ')), true);
-  check('the total value', r.doFoot.slice(-1)[0], '3,800.00');
+  check('total sales counts every DO of the month', /Total sales this month: 900 palms, RM 6,400.00/.test(r.note.replace(/\s+/g, ' ')), true);
+  check('the total value', r.doFoot.slice(-1)[0], '4,000.00');
   const byName = Object.fromEntries(r.pay.map(x => [x[1], x]));
-  check('an FC with 4 years takes the 3-5 year FC rate', byName['Lalu'] && [byName['Lalu'][5], byName['Lalu'][6]], ['0.25%', '9.50']);
-  check('a keyed % wins over the tenure table', byName['Amri 2'] && [byName['Amri 2'][5], byName['Amri 2'][6]], ['0.5%', '19.00']);
-  check('the total incentive', r.payFoot.slice(-1)[0], '28.50');
+  check('an FC with 4 years takes the 3-5 year FC rate', byName['Lalu'] && [byName['Lalu'][5], byName['Lalu'][6]], ['0.25%', '10.00']);
+  check('a keyed % wins over the tenure table', byName['Amri 2'] && [byName['Amri 2'][5], byName['Amri 2'][6]], ['0.5%', '20.00']);
+  check('the total incentive', r.payFoot.slice(-1)[0], '30.00');
 
   await page.evaluate(() => { openSettings('rate'); });
   await page.waitForTimeout(200);
