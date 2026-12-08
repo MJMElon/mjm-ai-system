@@ -9887,6 +9887,11 @@ No nursery code sits under a name any more.
 `LS_LOADING_GANGS`; the office: *"要Show out全部的Worker"*): the whole BNN,
 UNN1 and UNN2 loading lists, ticked or not, so any gang can be ticked on any
 DO. The PDF still prints only the workers ticked that month.
+**The heading is frozen on screen** (*"Freeze this title"*): `_freezeLoadingHead`
+turns the sheet's wrapper into a scroll box capped at the window
+(`.tbl-wrap.ls-freeze`) and pins every heading cell at the measured height of
+the rows above it. Only this sheet; `_renderPayrollBody` takes the class off.
+
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
 whatever is folded on screen, and a worker column wide enough that the band
@@ -9914,6 +9919,15 @@ with nobody on its list ticked (`gangUnc`), and its RM the Sub Total money plus
 that priced. The Total card is still every DO loaded. **Not claimed / Total
 loaded are drawn only where something was loaded with nobody ticked**
 (`D.anyUnc`). Screen and PDF alike.
+
+**The claim PDF is the Work Maintenance claim's form** (the office: *"refer
+the maintenance one, make it similar"*): landscape, 25mm margins, the four
+cards (BNN, UNN 1, UNN 2, Total, off `D.collect`) as a band under the title,
+the job and its rate over the capacity columns, **Subtotal (RM)** on the
+right in bold with its RM, grouped rows and Sub Totals as on screen. The
+verified line is ONE line for the three nurseries (*"just make 1 line
+description"*): nurseries in the same state share a clause, e.g. *BNN, UNN 1,
+UNN 2: not yet verified.*
 
 **The Worker Activity printout tells the nursery sections apart by taking
 turns**: the sheet's own green (`HEAD_FILL`), then a lighter green

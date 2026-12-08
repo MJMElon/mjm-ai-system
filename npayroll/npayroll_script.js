@@ -7079,8 +7079,8 @@ function _downloadMaintPDF() {
   pdfOut(doc, `Salary_Claim_Work_Maintenance_${n}_${monthTxt.replace(/\s+/g, '_')}.pdf`);
 }
 
-/* Loading Seedlings' own claim form — one job, so a portrait page is
-   plenty, unlike the five-job landscape sheet above. It reads the SAME
+/* Loading Seedlings' own claim form — the same landscape form as the
+   Work Maintenance sheet above. It reads the SAME
    view (live or a verified snapshot) and writes the SAME 'maint' sheet
    into pdfVerifiedNote, because printing this is printing one column of
    that sheet, not a different claim. */
@@ -7091,49 +7091,78 @@ function _downloadLoadingPDF() {
   if (!mayDo('maint', 'export',
       'You do not have permission to download the salary claim form.')) return;
   const month = monthValue(), monthTxt = maintMonthLabel(month);
-  /* The SAME sheet as the screen: one claim for the three nurseries, a
-     Location column, the capacity under the nursery its DO came from, and
-     one Total (RM) a worker. */
+  /* The SAME sheet as the screen, in the SAME FORM as the Work Maintenance
+     claim (the office: *"refer the maintenance one, make it similar"*):
+     landscape, 25mm margins, a band of cards under the title, the job and its
+     rate over the capacity columns, a Subtotal (RM) column on the right and
+     money printed with its RM. Rows are grouped by Location, each nursery
+     ending in its Sub Total, as on screen. */
   const D = loadingClaimData(month);
   const { t, NS, rows } = D;
   if (!rows.length) { alert('No worker on the Loading Seedlings list this month.'); return; }
 
-  const doc = pdfDoc('portrait');
-  const PAGE_W = 210, PAGE_H = 297, MARGIN = 15;
-  const W_NO = 10, W_LOC = 16, W_CAP = 20, W_TOT = 26;
-  const W_WORKER = PAGE_W - MARGIN * 2 - W_NO - W_LOC - W_CAP * (NS.length + 1) - W_TOT;
-  const COL = [W_NO, W_LOC, W_WORKER, ...NS.map(() => W_CAP), W_CAP, W_TOT];
+  const doc = pdfDoc('landscape');
+  const PAGE_W = 297, PAGE_H = 210, MARGIN = 25;
+  const W_NO = 11, W_LOC = 18, W_WORKER = 56, W_SUB = 29;
+  const W_CAP = (PAGE_W - MARGIN * 2 - W_NO - W_LOC - W_WORKER - W_SUB) / (NS.length + 1);
+  const COL = [W_NO, W_LOC, W_WORKER, ...NS.map(() => W_CAP), W_CAP, W_SUB];
   const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, MARGIN);
-  const iTot = COL.length - 1;
+  const iCap = COL.length - 2, iTot = COL.length - 1;
   const CONTENT_R = MARGIN + COL.reduce((a, w) => a + w, 0), CENTER_X = PAGE_W / 2;
-  const H1 = 7, H2 = 6, H3 = 8, HEAD_HT = H1 + H2 + H3;
-  const HF = [232, 236, 252], TF = [222, 228, 250];
-  const capW = W_CAP * (NS.length + 1) + W_TOT;
-  const iCap = COL.length - 2;
+  const HF = [232, 236, 252], TF = [222, 228, 250], SF = [237, 240, 251];
+  const H1 = 7, H2 = 6, H3 = 6, HEAD_HT = H1 + H2 + H3;
+  const capTxt = (v) => (v ? capFmt(v) : '—');
 
+  const fitLine = (str, maxW, size, minSize) => {
+    for (;;) { doc.setFontSize(size); if (doc.getTextWidth(str) <= maxW || size <= minSize) break; size -= 0.25; }
+    return size;
+  };
+  // The cards the screen opens with: what each gang loaded, and the Total.
+  const wdAll = NS.some(g => D.collectWd[g] == null) ? null
+    : Math.round(NS.reduce((x, g) => x + D.collectWd[g], 0) * 100) / 100;
+  const cards = NS.map(g => [CLAIM_PILL_LABEL[g] || g, D.collect[g] || 0, D.collectWd[g]])
+    .concat([['Total', D.capAllSum, wdAll]]);
+  const drawCapRibbon = (y) => {
+    const W = CONTENT_R - MARGIN, GAP = 3, N = cards.length;
+    const cardW = (W - GAP * (N - 1)) / N, cardH = 18, padX = 3, maxW = cardW - padX * 2;
+    cards.forEach(([label, cap, wd], i) => {
+      const x = MARGIN + i * (cardW + GAP);
+      doc.setDrawColor(190, 195, 230); doc.setLineWidth(0.25);
+      doc.setFillColor(255, 255, 255); doc.rect(x, y, cardW, cardH, 'FD');
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(110, 110, 130);
+      fitLine(String(label).toUpperCase(), maxW, 6.5, 4.5);
+      doc.text(String(label).toUpperCase(), x + padX, y + 5);
+      doc.setTextColor(67, 56, 202);
+      fitLine(capFmt(cap), maxW, 10.5, 7);
+      doc.text(capFmt(cap), x + padX, y + 11.5);
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(49, 46, 129);
+      const wdTxt = `Total Workdone (RM) : ${wd == null ? '—' : money(wd)}`;
+      fitLine(wdTxt, maxW, 6.5, 4);
+      doc.text(wdTxt, x + padX, y + 15.5);
+    });
+    return y + cardH + 3;
+  };
   const drawHead = () => {
     let y = pdfTitle(doc, ['SALARY CLAIM FORM — LOADING SEEDLINGS', 'All nurseries (BNN, UNN 1, UNN 2)',
                             `Month ${monthLabelFull(month)}`],
                       { centerX: CENTER_X, lineLeft: MARGIN, lineRight: CONTENT_R });
+    y = drawCapRibbon(y);
     pdfCell(doc, X[0], y, COL[0], HEAD_HT, 'No.', { bold: true, size: 8, nowrap: true, fill: HF });
-    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: 7.5, nowrap: true, fill: HF });
+    pdfCell(doc, X[1], y, COL[1], HEAD_HT, 'Location', { bold: true, size: 8, nowrap: true, fill: HF });
     pdfCell(doc, X[2], y, COL[2], HEAD_HT, 'Worker', { bold: true, size: 8.5, fill: HF });
-    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: 9, fill: HF });
-    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 7, nowrap: true, fill: HF });
+    const capW = W_CAP * (NS.length + 1);
+    pdfCell(doc, X[3], y, capW, H1, t.label, { bold: true, size: 7, fill: HF });
+    pdfCell(doc, X[3], y + H1, capW, H2, D.rateText, { size: 6.5, nowrap: true, fill: HF });
     NS.forEach((g, i) => pdfCell(doc, X[3 + i], y + H1 + H2, COL[3 + i], H3,
-      `${CLAIM_PILL_LABEL[g] || g} Capacity`, { bold: true, size: 7, fill: HF }));
-    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: 7, fill: HF });
-    pdfCell(doc, X[iTot], y + H1 + H2, COL[iTot], H3, 'Total (RM)', { bold: true, size: 7, nowrap: true, fill: HF });
+      `Capacity (${CLAIM_PILL_LABEL[g] || g})`, { bold: true, size: 6, nowrap: true, fill: HF }));
+    pdfCell(doc, X[iCap], y + H1 + H2, COL[iCap], H3, 'Total Capacity', { bold: true, size: 6, nowrap: true, fill: HF });
+    pdfCell(doc, X[iTot], y, COL[iTot], HEAD_HT, 'Subtotal (RM)', { bold: true, size: 7.5, fill: HF });
     return y + HEAD_HT;
   };
 
   let y = drawHead();
-  const ROW_H = 9, ROW_H_CAL = 11;
-  const FOOT_H = ROW_H + 1;
-  const FOOT_RESERVE = FOOT_H + (D.anyUnc ? 2 * ROW_H : 0) + 5 * NS.length + 12 + 3;
-  const SF = [237, 244, 240];
-  const capTxt = (v) => (v ? capFmt(v) : '—');
-  // Grouped by Location, each nursery ending in its Sub Total, as on screen.
+  const ROW_H = 8, ROW_H_CAL = 9.5, FOOT_H = ROW_H + 1;
+  const FOOT_RESERVE = FOOT_H + (D.anyUnc ? 2 * ROW_H : 0) + 6 + 12 + 3;
   const list = [];
   NS.forEach(g => {
     const mine = rows.filter(r => r.g === g);
@@ -7141,17 +7170,19 @@ function _downloadLoadingPDF() {
     mine.forEach(r => list.push(r));
     list.push({ subOf: g });
   });
+  const lineRow = (lab, caps, all, rm, fill, h) => {
+    pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], h, lab, { bold: true, size: 8.5, fill });
+    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], h, capTxt(caps[o]), { bold: true, size: 8, nowrap: true, fill }));
+    pdfCell(doc, X[iCap], y, COL[iCap], h, capTxt(all), { bold: true, size: 8, nowrap: true, fill });
+    pdfCell(doc, X[iTot], y, COL[iTot], h, rm == null ? '—' : money(rm), { bold: true, size: 8.5, nowrap: true, fill });
+    y += h;
+  };
   let i = -1;
   list.forEach((r) => {
     if (r.subOf) {
-      const S = D.sub[r.subOf];
       if (y + ROW_H > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
-      pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], ROW_H,
-        `Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, { bold: true, size: 8.5, fill: SF });
-      NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], ROW_H, capTxt(S.caps[o]), { bold: true, size: 8.5, nowrap: true, fill: SF }));
-      pdfCell(doc, X[iCap], y, COL[iCap], ROW_H, capTxt(S.cap), { bold: true, size: 8.5, nowrap: true, fill: SF });
-      pdfCell(doc, X[iTot], y, COL[iTot], ROW_H, money(S.rm), { bold: true, size: 8.5, nowrap: true, fill: SF });
-      y += ROW_H;
+      const S = D.sub[r.subOf];
+      lineRow(`Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, S.caps, S.cap, S.rm, SF, ROW_H);
       return;
     }
     i++;
@@ -7159,44 +7190,41 @@ function _downloadLoadingPDF() {
     const rh = cal ? ROW_H_CAL : ROW_H;
     if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
     const z = i % 2 ? [250, 250, 253] : null;
-    pdfCell(doc, X[0], y, COL[0], rh, String(i + 1), { size: 8.5, nowrap: true, fill: z });
+    pdfCell(doc, X[0], y, COL[0], rh, String(i + 1), { size: 8, nowrap: true, fill: z });
     pdfCell(doc, X[1], y, COL[1], rh, CLAIM_PILL_LABEL[r.g] || r.g, { size: 8, nowrap: true, fill: z });
-    pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 9, fill: z });
-    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, r.caps[o] ? capFmt(r.caps[o]) : '—',
-      { size: 8.5, nowrap: true, fill: z }));
-    pdfCell(doc, X[iCap], y, COL[iCap], rh, capTxt(r.cap), { size: 8.5, nowrap: true, fill: z });
-    pdfCell(doc, X[iTot], y, COL[iTot], rh, r.paid ? money(r.pay) : '—', { size: 8, nowrap: true, fill: z });
+    pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 8, fill: z });
+    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, capFmt(r.caps[o] || 0), { size: 7.5, nowrap: true, fill: z }));
+    pdfCell(doc, X[iCap], y, COL[iCap], rh, capFmt(r.cap || 0), { size: 7.5, nowrap: true, fill: z });
+    pdfCell(doc, X[iTot], y, COL[iTot], rh, money(r.paid ? r.pay : 0), { bold: true, size: 8, nowrap: true, fill: z });
     y += rh;
   });
 
-  pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], FOOT_H, 'Grand Total', { bold: true, size: 9, fill: TF });
-  NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], FOOT_H, D.capTot[o] ? capFmt(D.capTot[o]) : '—',
-    { bold: true, size: 8.5, nowrap: true, fill: TF }));
-  pdfCell(doc, X[iCap], y, COL[iCap], FOOT_H, capTxt(D.capGrand), { bold: true, size: 8.5, nowrap: true, fill: TF });
-  pdfCell(doc, X[iTot], y, COL[iTot], FOOT_H, money(D.rmTotal), { bold: true, size: 8.5, nowrap: true, fill: TF });
-  y += FOOT_H;
+  lineRow('Grand Total', D.capTot, D.capGrand, D.rmTotal, TF, FOOT_H);
   // Only where something was loaded with nobody ticked, as on screen.
-  const uncTot = cap2(NS.reduce((x, o) => x + (D.unc[o] || 0), 0));
-  (D.anyUnc ? [['+ Not claimed (no worker ticked)', D.unc, uncTot, D.gap], ['= Total loaded', D.capBy, D.capAllSum, D.wd]] : [])
-  .forEach(([lab, caps, all, rm]) => {
-    pdfCell(doc, X[0], y, COL[0] + COL[1] + COL[2], ROW_H, lab, { bold: true, size: 8.5, fill: HF });
-    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], ROW_H, caps[o] ? capFmt(caps[o]) : '—',
-      { size: 8.5, nowrap: true, fill: HF }));
-    pdfCell(doc, X[iCap], y, COL[iCap], ROW_H, capTxt(all), { size: 8.5, nowrap: true, fill: HF });
-    pdfCell(doc, X[iTot], y, COL[iTot], ROW_H, rm == null ? '—' : money(rm), { size: 8.5, nowrap: true, fill: HF });
-    y += ROW_H;
-  });
-  // Verified per nursery, with Work Maintenance -- one line each, named.
+  if (D.anyUnc) {
+    const uncTot = cap2(NS.reduce((x, o) => x + (D.unc[o] || 0), 0));
+    lineRow('+ Not claimed (no worker ticked)', D.unc, uncTot, D.wd == null ? null : D.gap, HF, ROW_H);
+    lineRow('= Total loaded', D.capBy, D.capAllSum, D.wd, HF, ROW_H);
+  }
+  /* VERIFIED IS ONE LINE for the three nurseries (the office: *"just make 1
+     line description for BNN, UNN1 & UNN2"*): nurseries in the same state
+     share a clause, so three unverified read "BNN, UNN 1, UNN 2: not yet
+     verified." */
+  const states = [];
   NS.forEach(g => {
     let line = 'not yet verified';
     try {
       const v = MJMPayrollLock.ready() && MJMPayrollLock.verificationOf(month, 'maint', g);
       if (v) line = `verified by ${whoName(v.verified_by)} on ${fmtStamp(v.verified_at)}`;
     } catch (_) {}
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(60, 60, 60);
-    doc.text(`${CLAIM_PILL_LABEL[g] || g}: ${line}`, CONTENT_R, y + 5, { align: 'right' });
-    y += 5;
+    const hit = states.find(s => s.line === line);
+    if (hit) hit.gs.push(CLAIM_PILL_LABEL[g] || g); else states.push({ line, gs: [CLAIM_PILL_LABEL[g] || g] });
   });
+  const verTxt = states.map(s => `${s.gs.join(', ')}: ${s.line}`).join(' · ') + '.';
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 60, 60);
+  fitLine(verTxt, CONTENT_R - MARGIN, 9, 6);
+  doc.text(verTxt, CONTENT_R, y + 6, { align: 'right' });
+  y += 6;
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
   pdfOut(doc, `Salary_Claim_Loading_Seedlings_All_Nurseries_${monthTxt.replace(/\s+/g, '_')}.pdf`);
 }

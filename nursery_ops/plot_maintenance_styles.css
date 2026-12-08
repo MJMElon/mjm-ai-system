@@ -2449,3 +2449,10 @@ th.wk-th.sp-title{text-align:left !important;}
 #payroll-table td.ls-shut, #payroll-table th.ls-shut-h { background: #f6f8f7; color: #4a6b57; font-weight: 700;
   text-align: center; border-left: 2px solid #b9d3c2; }
 #payroll-table .ls-first { border-left: 2px solid #b9d3c2 !important; }
+
+/* Loading Seedlings: the heading is frozen (_freezeLoadingHead). The wrapper
+   scrolls both ways inside the window, and each heading cell is pinned at
+   the top the script measured for its row. */
+#tab-payroll .tbl-wrap.ls-freeze{overflow:auto;max-height:calc(100vh - 150px);padding-top:0;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table{border-collapse:separate;border-spacing:0;}
+#tab-payroll .tbl-wrap.ls-freeze #payroll-table thead th{position:sticky;z-index:4;}
