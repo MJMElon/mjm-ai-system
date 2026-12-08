@@ -7069,6 +7069,7 @@ function _seedPlantingPDF(how) {
     y += 6;
   });
   /* Both jobs' rows, so a checker who agreed one of them is named. */
+  y = drawCustomJobClaims(doc, y, 'seedplant', null, 'Pre Nursery', MARGIN, CONTENT_R);
   y = pdfCheckedNote(doc, y, paid.reduce((a, j) => a.concat(j.claim.rows), []), CONTENT_R);
   y = pdfVerifiedNote(doc, y, 'seedplant', '', CONTENT_R);
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
@@ -7254,6 +7255,7 @@ function _downloadMaintPDF() {
   pdfCell(doc, X[I_TOTAL], y, COL[I_TOTAL], FOOT_H, money(sheetGrand),
           { bold: true, size: 9, nowrap: true, fill: TF });
   y += FOOT_H;
+  y = drawCustomJobClaims(doc, y, 'maint', l => !n || l.row.nursery === n, n || 'All Sections', MARGIN, CONTENT_R);
   y = pdfVerifiedNote(doc, y, 'maint', n, CONTENT_R);
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
   pdfOut(doc, `Salary_Claim_Work_Maintenance_${n}_${monthTxt.replace(/\s+/g, '_')}.pdf`);
@@ -7419,6 +7421,7 @@ function _downloadLoadingPDF() {
     lineRow('+ Not claimed (no worker ticked)', D.unc, uncTot, D.wd == null ? null : D.gap, HF, ROW_H);
     lineRow('= Total loaded', D.capBy, D.capAllSum, D.wd, HF, ROW_H);
   }
+  y = drawCustomJobClaims(doc, y, 'seedling', () => true, 'All Sections', MARGIN, CONTENT_R);
   /* VERIFIED IS ONE LINE, the Work Maintenance claim's own wording (the
      office: *"just use verified by Joyce Yii on ... will do"*). One Verify &
      lock signs the three nurseries together, so the newest signature is the
@@ -7705,6 +7708,8 @@ async function _downloadTransplantPDF() {
 
   y = drawTransplantPlots(doc, y, plotRows, secTxt, monthTxt);
   y = drawCullIncentive(doc, y, cullRows, cullIncentivePay(cullRows, sec));
+  y = drawCustomJobClaims(doc, y, 'transpl', l => !sec || inSection(sec, _tpSection(l.row.nursery) || l.section),
+                          secTxt, MARGIN, CONTENT_R);
 
   /* The checkers of BOTH halves of this form. The transplanting rows and the
      Culling Monitoring plots are checked on two different screens and may be
@@ -8371,6 +8376,74 @@ function customJobLines(sheet) {
   });
   return out;
 }
+/* One worker a line, added up over the checked rows: the screen table and
+   the claim form both read this, so the paper cannot disagree with it. */
+function customJobTotals(ls) {
+  const per = new Map();
+  ls.forEach(l => {
+    const k = l.known ? l.known.full_name : l.worker;
+    const e = per.get(k) || { name: k, known: !!l.known, section: l.section, qty: 0, amount: 0 };
+    e.qty += l.share; e.amount += l.amount || 0;
+    per.set(k, e);
+  });
+  const rows = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return { rows, totQ: rows.reduce((a, r) => a + r.qty, 0), totA: rows.reduce((a, r) => a + r.amount, 0) };
+}
+/* THE SAME TABLES ON THE CLAIM FORM. They were drawn on the screen only, so
+   a Seedling incentive Checked and paid on the screen was missing from the
+   paper that gets signed. Only a job with a Checked row is printed: a blank
+   table on a signed form is a page of nothing. */
+function drawCustomJobClaims(doc, y, sheet, keep, scopeTxt, L, R) {
+  const lines = customJobLines(sheet).filter(l => !keep || keep(l));
+  const jobs = (maintCustomJobs || []).filter(j => customJobSheet(j) === sheet);
+  if (!jobs.length || !lines.length) return y;
+  const PH = doc.internal.pageSize.getHeight();
+  const RH = 8, H = 9, HF = [232, 236, 252], TF = [222, 228, 250];
+  const BOTTOM = PH - ((RH + 1) + 6 + 6 + 4 + 3);
+  const Wt = R - L, COL = [14, Wt - 14 - 36 - 26 - 36, 36, 26, 36];
+  const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, L);
+  const monthTxt = monthLabelFull(monthValue());
+  jobs.forEach(job => {
+    const ls = lines.filter(l => l.job.key === job.key);
+    if (!ls.length) return;
+    const rate = customJobRate(job);
+    const { rows, totQ, totA } = customJobTotals(ls);
+    const title = `${String(job.label || '').toUpperCase()} — ${scopeTxt || 'All Sections'} · ${monthTxt}`;
+    const heading = () => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0, 0, 0);
+      doc.text(title, L, y + 6);
+      y += 9;
+      ['No.', 'Worker', 'Qty', 'Rate (RM)', 'Amount (RM)'].forEach((t, i) => pdfCell(doc, X[i], y, COL[i], H, t,
+        { bold: true, size: 7.5, nowrap: true, fill: HF }));
+      y += H;
+    };
+    if (y + 4 + 9 + H + RH * Math.min(rows.length, 3) > BOTTOM) { doc.addPage(); y = 25; } else y += 4;
+    heading();
+    rows.forEach((r, i) => {
+      if (y + RH > BOTTOM) { doc.addPage(); y = 25; heading(); }
+      const z = i % 2 ? [250, 250, 253] : null;
+      pdfCell(doc, X[0], y, COL[0], RH, String(i + 1), { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[1], y, COL[1], RH, r.known ? r.name : r.name + ' (NOT ON REGISTER)', { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[2], y, COL[2], RH, capFmt(r.qty), { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[3], y, COL[3], RH, rate ? String(rate.rate) : '—', { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[4], y, COL[4], RH, rate ? money(r.amount) : '—', { size: 8.5, nowrap: true, fill: z });
+      y += RH;
+    });
+    if (y + RH + 1 > BOTTOM) { doc.addPage(); y = 25; heading(); }
+    pdfCell(doc, X[0], y, COL[0] + COL[1], RH + 1, 'TOTAL', { bold: true, size: 8.5, fill: TF });
+    pdfCell(doc, X[2], y, COL[2], RH + 1, capFmt(totQ), { bold: true, size: 8.5, nowrap: true, fill: TF });
+    pdfCell(doc, X[3], y, COL[3], RH + 1, '', { fill: TF });
+    pdfCell(doc, X[4], y, COL[4], RH + 1, rate ? money(totA) : '—', { bold: true, size: 9, nowrap: true, fill: TF });
+    y += RH + 1;
+    if (!rate) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(180, 83, 9);
+      doc.text(`No piece rate yet for ${job.label}: listed and not paid.`, L, y + 5);
+      y += 6;
+    }
+    doc.setTextColor(0, 0, 0);
+  });
+  return y;
+}
 /* The section under a sheet: one table per job with a checked row. */
 function renderCustomJobClaims(sheet, keep, scopeTxt) {
   const pane = document.getElementById('sub-' + sheet);
@@ -8394,15 +8467,7 @@ function renderCustomJobClaims(sheet, keep, scopeTxt) {
     + jobs.map(job => {
       const ls = lines.filter(l => l.job.key === job.key);
       const rate = customJobRate(job);
-      const per = new Map();
-      ls.forEach(l => {
-        const k = l.known ? l.known.full_name : l.worker;
-        const e = per.get(k) || { name: k, known: !!l.known, section: l.section, qty: 0, amount: 0 };
-        e.qty += l.share; e.amount += l.amount || 0;
-        per.set(k, e);
-      });
-      const rows = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
-      const totQ = rows.reduce((a, r) => a + r.qty, 0), totA = rows.reduce((a, r) => a + r.amount, 0);
+      const { rows, totQ, totA } = customJobTotals(ls);
       const view = job.sidebar === false ? job.under : job.key;
       const head = `<div class="cj-claim-bar">
           <div class="sec-label cj-claim-head">${esc(job.label)} — Checked — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
