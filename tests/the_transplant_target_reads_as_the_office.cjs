@@ -217,7 +217,7 @@ if (F.rot) {
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
   const rows2 = F.rot(model, 'BNN', 2026, sales, { B11: 12121 }, '2026-12', {});
   const h2 = F.grid ? F.grid(rows2, { year: 2026, todayYM: '2026-12', set: {}, hover: true }) : '';
-  ok(/Where they went \(transplanted amount - [0-9,]+\)&#10;\{s\}Sold&#9;7,712&#9;63\.63%&#10;\{c\}Culled&#9;3,062&#9;25\.26%/.test(h2), 'culled, off Plots & cycles: where they went, sold 7,712 (63.63%) and culled 3,062 (25.26%), a share of what went in', cellOf(h2, '2026-08'));
+  ok(/Where they went&#10;\{s\}Sold&#9;7,712&#9;63\.63%&#10;\{c\}Culled&#9;3,062&#9;25\.26%/.test(h2), 'culled, off Plots & cycles: where they went, sold 7,712 (63.63%) and culled 3,062 (25.26%), a share of what went in', cellOf(h2, '2026-08'));
   // B1, the office card: 234 culled 1 Jun, 237 and 241 on 2 Aug 2026 -- July is
   // still selling, and from August the rate is the card own 171 / 2,352 = 7.27%.
   {

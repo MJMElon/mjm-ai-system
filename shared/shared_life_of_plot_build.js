@@ -769,7 +769,7 @@
                     const pc = v => ta > 0 ? (v / ta * 100).toFixed(2) : '0.00';  // a share of what THIS ROUND put in (the office: 17%, not 4% of the part)
                     // What went to a -R plot at the 3rd culling (the office: "transfer也要写").
                     const xf = bl.reduce((a, b) => a + (b.xfer || 0), 0);
-                    return L.concat(['', `Where they went (transplanted amount - ${fmt(tot)})`, `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
+                    return L.concat(['', 'Where they went', `{s}Sold&#9;${fmt(sd)}&#9;${pc(sd)}%`, `{c}Culled&#9;${fmt(c3)}&#9;${pc(c3)}%`])
                         .concat(xf > 0 ? [`{x}Transferred to -R&#9;${fmt(xf)}&#9;${pc(xf)}%`] : [])
                         // and a total under them (the office: "最底下加一个 total 100%"), worked out, never written as 100
                         .concat(['—', `Total&#9;${fmt(sd + c3 + xf)}&#9;${pc(sd + c3 + xf)}%`]).join('&#10;');
@@ -865,6 +865,9 @@
 /* A narrow run (Site Audit, a phone) cannot hold the long wording in 62px, so the
    same box reads with the short words and smaller type rather than spilling out. */
 .lp-rot-pbox .pw-ws { display:none; }
+/* The title's words sit inside the bold blue title, so they take its face, weight and
+   colour (the office: progression window 的 font 和 style 要和后面的日期一样). */
+.lp-rot-pbox .pw-t b span { color:inherit; font-weight:inherit; font-size:inherit; }
 @container (max-width: 210px) {
   .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:10px; }
   .lp-rot-pbox .pw-t { line-height:1.15; gap:0; }
