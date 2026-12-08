@@ -211,7 +211,7 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {}, hover: true });
-    ok(/Batch&#9;Actual sales&#9;Sales target\{br\}\(90% of transplant qty\)&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;2,767&#9;&#10;229&#9;5,019&#9;8,142&#9;&#10;—&#10;Total&#9;7,712&#9;10,909&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
+    ok(/Batch&#9;Actual sales&#9;Transplant qty&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;3,074&#9;&#10;229&#9;5,019&#9;9,047&#9;&#10;—&#10;Total&#9;7,712&#9;12,121&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
