@@ -458,6 +458,21 @@
                     tDisp[A] = tEnd[A] = lpShiftYM(A, P.trMonths);
                 });
             });
+            /* THE PROGRESSION WINDOW (the office, Dec 2026, B2): a batch transplanted late keeps its
+               target, but its cycle runs a month behind. The window opens ten months after the ORIGINAL
+               sales month (the previous actual + colMonths, + 10) and closes ten months after the late
+               actual. Sales and transplanting inside it are normal; earlier is flagged by the lag tag. */
+            const prog = {};
+            cyc.forEach((cy, i) => {
+                if (i === 0) return;
+                parts[i].forEach((A, j) => {
+                    const D = due[i][j];
+                    if (!D || A <= D.s) return;
+                    const prevA = parts[i - 1][j];
+                    const ps = lpShiftYM(prevA, P.colMonths + 10), pe = lpShiftYM(A, P.trMonths);
+                    for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = { s: ps, e: pe, batch: A };
+                });
+            });
             const srcOf = {};
             Object.keys(tm).forEach(pm => { (srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] = srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] || []).push(pm); });
             const salesSrc = ym => colMonthsOf(lpShiftYM(ym, -P.colMonths));
@@ -509,7 +524,7 @@
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: trPlanOf(ym),
+                    tr: t(ym), trPlan: trPlanOf(ym), prog: prog[ym] || null,
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
@@ -677,6 +692,15 @@
             // No icon (the office: "把icon removed"): the colour says sales or
             // transplant, and lpRotLegendHtml says which colour is which.
             const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
+            const pRuns = [];
+            r.months.forEach((x, mi) => {
+                if (!x.prog) return;
+                const last = pRuns[pRuns.length - 1];
+                if (last && last.s === x.prog.s && last.mi + last.n === mi) last.n++;
+                else pRuns.push({ s: x.prog.s, e: x.prog.e, mi, n: 1 });
+            });
+            const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
+            pRuns.forEach(q => { bands += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}" title="Progression window ${ymP(q.s)} to ${ymP(q.e)}: the plot was transplanted late, so its cycle runs on through this window. Sales and transplanting inside it are normal; earlier is flagged on the figure."><span class="pw-l">Progression window</span></div>`; });
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
@@ -699,7 +723,7 @@
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${x.prog ? ' pw' : ''}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -802,6 +826,11 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
+.lp-rot-pbox { position:relative; z-index:1; border:2px dashed #6fb1e6; background:#eaf4fd; border-radius:8px; pointer-events:none; }
+.lp-rot-pbox .pw-l { position:absolute; left:4px; top:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; }
+.lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border-color:transparent; }
+.lp-rot-cc.tgt.pw .ln { pointer-events:auto; }
+.lp-rot-legend .sw.pw { border:2px dashed #6fb1e6; background:#eaf4fd; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
@@ -843,7 +872,7 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw pw"></span>Progression window</span></div>`;
     }
     /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
        Each plot is one bar: what it sold (or took in) in the year divided by

@@ -174,6 +174,22 @@ if (F.rot) {
     const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
     ok(!/lp-rot-gbox/.test(gh), 'the grid draws no grace box', '');
   }
+  // THE PROGRESSION WINDOW (the office, Dec 2026, B2): 225 transplanted Apr 2025 (original sales Jan 2026),
+  // 242 transplanted Mar 2026, a month late. The window opens Jan 2026 + 10 = Nov 2026 and closes Mar 2026 + 10 = Jan 2027.
+  {
+    const pb1 = [B('225', '2025-04-06', { '2025-04': 2970 })], pb2 = [B('242', '2026-03-08', { '2026-03': 1837 })];
+    const pm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: pb1.concat(pb2), cycles: [{ batches: pb1 }, { batches: pb2 }] }] }] };
+    const o = { trMonths: 10, colMonths: 9, colPct: 90 };
+    const p26 = F.rot(pm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', o), p27 = F.rot(pm, 'BNN', 2027, [], { B2: 5000 }, '2026-12', o);
+    const pmo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
+    ok(!pmo(p26, '2026-10').prog && pmo(p26, '2026-11').prog && pmo(p26, '2026-11').prog.s === '2026-11' && pmo(p26, '2026-11').prog.e === '2027-01', 'the progression window opens Nov 2026 (Jan 2026 + 10) and runs to Jan 2027 (Mar 2026 + 10)', pmo(p26, '2026-11').prog);
+    ok(pmo(p26, '2026-12').prog && pmo(p27, '2027-01').prog && !pmo(p27, '2027-02').prog, 'the window carries into 2027 through Jan and stops there', pmo(p27, '2027-01').prog);
+    ok(pmo(p26, '2026-12').colPlan === 1653 && pmo(p27, '2027-01').trPlan === 1837, 'the B2 figures do not move: sales target Dec 1,653, transplant target Jan 1,837', [pmo(p26, '2026-12').colPlan, pmo(p27, '2027-01').trPlan]);
+    if (F.grid) {
+      const pg = F.grid(p26, { year: '2026', todayYM: '2026-12' });
+      ok(/lp-rot-pbox/.test(pg) && /Progression window Nov 2026 to Jan 2027/.test(pg), 'the grid draws one progression window box, titled with its months', (pg.match(/title="Progression window[^"]*"/) || [''])[0]);
+    }
+  }
 } else ok(false, 'lpRotation is shipped');
 // "要用batch来看": B11's 228 + 229 (May 2025) are still the round being sold in
 // Jul and Aug 2026, fourteen months on, and their sales add up.
