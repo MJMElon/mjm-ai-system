@@ -688,7 +688,7 @@
         /* Each plot is two rows, the office: Target (sales target over transplant
            target) and Actual (sales so far this round over transplanted). */
         let nextRow = 2;
-        const RS = rows.map(r => { const at = nextRow; nextRow += 2 + (r.months.some(x => x.prog) ? 1 : 0); return at; });
+        const RS = rows.map(r => { const at = nextRow; nextRow += 2; return at; });
         rows.forEach((r, ri) => {
             /* Every second plot a shade darker, as the reports do, but only a touch
                (the office: "B1 浅 B2深 但是色差一点点就好"). */
@@ -791,7 +791,13 @@
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
             // The progression window: its own row under the actual row, text only (no figures in it).
-            pRuns.forEach(q => { h += `<div class="lp-rot-pbox" style="grid-area:${R + 2}/${3 + q.mi}/span 1/span ${q.n}" title="Progression window ${ymP(q.s)} to ${ymP(q.e)}"><div class="pw-t"><b>progression window - ${ymP(q.s)} - ${ymP(q.e)}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`; });
+            pRuns.forEach(q => {
+                const ttl = `Progression window ${ymP(q.s)} to ${ymP(q.e)}`;
+                // One frame per month of the window, round the target cell of that month.
+                for (let k = 0; k < q.n; k++) h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi + k}" title="${ttl}"></div>`;
+                // The window's text sits in the actual row beneath the frames, where the window is empty.
+                h += `<div class="lp-rot-pwtext" style="grid-area:${R + 1}/${3 + q.mi}/span 1/span ${q.n}" title="${ttl}"><div class="pw-t"><b>progression window - ${ymP(q.s)} - ${ymP(q.e)}</b><span>Estimated sales: ${fmt(q.estS || 0)}</span><span>Estimated transplant: ${fmt(q.estT || 0)}</span></div></div>`;
+            });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
            a figure that has more to say LIFTS under the mouse so it reads as a
@@ -841,10 +847,11 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:1; border:2px dashed #6fb1e6; background:#eaf4fd; border-radius:8px; display:flex; align-items:center; padding:6px 10px; min-height:58px; }
-.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.35; }
-.lp-rot-pbox .pw-t b { font-weight:800; }
-.lp-rot-pbox .pw-t span { color:#2d1b33; font-weight:600; }
+.lp-rot-pbox { position:relative; z-index:5; border:3px dashed #6fb1e6; border-radius:8px; pointer-events:none; }
+.lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
+.lp-rot-pwtext .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.3; text-align:left; }
+.lp-rot-pwtext .pw-t b { font-weight:800; }
+.lp-rot-pwtext .pw-t span { color:#2d1b33; font-weight:600; }
 .lp-rot-pbox .pw-l { position:absolute; left:4px; top:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; }
 .lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border:0; }
 .lp-rot-cc.tgt.pw .ln { pointer-events:auto; }
