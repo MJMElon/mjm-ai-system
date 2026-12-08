@@ -211,7 +211,7 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {}, hover: true });
-    ok(/Batch&#9;Actual sales&#9;Transplant qty&#9;\{span\}Sold percentage&#10;228&#9;2,693&#9;3,074&#9;&#10;229&#9;5,019&#9;9,047&#9;&#10;—&#10;Total&#9;7,712&#9;12,121&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
+    ok(/Batch&#9;Transplant qty&#9;Actual sales&#9;\{span\}Sold percentage&#10;228&#9;3,074&#9;2,693&#9;&#10;229&#9;9,047&#9;5,019&#9;&#10;—&#10;Total&#9;12,121&#9;7,712&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
@@ -274,7 +274,7 @@ if (F.rot) {
   const g = F.grid(F.rot(m, 'BNN', 2026, [{ plot: 'B5', day: '2026-04-02', batch: '226', qty: 411 }], { B5: 6788 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
   const c = cellOf(g, '2026-04');
   const sT = (c.match(/class="ln s[^"]*" title="([^"]*)"/) || [])[1] || '', tT = (c.match(/class="ln t[^"]*" title="([^"]*)"/) || [])[1] || '';
-  ok(/&#10;226&#9;411/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
+  ok(/&#10;226&#9;560&#9;411/.test(sT) && !/Transplanted/.test(sT), 'the sales line hover is the sales only', sT);
   ok(tT === 'Transplanted:&#10;Batch 231: 6,018', 'the transplant line hover is "Transplanted:" then one line a batch', tT);
   ok(!/B5 · 2026-04/.test(c), 'no plot and month line', c);
 }

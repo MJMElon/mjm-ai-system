@@ -761,9 +761,9 @@
                    total; {s} {c} {x} are the coloured dots. */
                 const tipAS = bl.length ? (() => {
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
-                    const L = ['Batch&#9;Actual sales&#9;Transplant qty&#9;{span}Sold percentage']
-                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.tr)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(bl.reduce((a, b) => a + b.tr, 0))}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
+                    const L = ['Batch&#9;Transplant qty&#9;Actual sales&#9;{span}Sold percentage']
+                        .concat(bl.map(b => `${b.batch}&#9;${fmt(b.tr)}&#9;${fmt(b.sold)}&#9;`))
+                        .concat(['—', `Total&#9;${fmt(bl.reduce((a, b) => a + b.tr, 0))}&#9;${fmt(sd)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
