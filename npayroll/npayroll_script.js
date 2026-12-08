@@ -7206,21 +7206,22 @@ function _downloadLoadingPDF() {
     lineRow('+ Not claimed (no worker ticked)', D.unc, uncTot, D.wd == null ? null : D.gap, HF, ROW_H);
     lineRow('= Total loaded', D.capBy, D.capAllSum, D.wd, HF, ROW_H);
   }
-  /* VERIFIED IS ONE LINE for the three nurseries (the office: *"just make 1
-     line description for BNN, UNN1 & UNN2"*): nurseries in the same state
-     share a clause, so three unverified read "BNN, UNN 1, UNN 2: not yet
-     verified." */
-  const states = [];
+  /* VERIFIED IS ONE LINE, the Work Maintenance claim's own wording (the
+     office: *"just use verified by Joyce Yii on ... will do"*). One Verify &
+     lock signs the three nurseries together, so the newest signature is the
+     line; a nursery still open is named only where some are and some are not. */
+  const sigs = [], open = [];
   NS.forEach(g => {
-    let line = 'not yet verified';
-    try {
-      const v = MJMPayrollLock.ready() && MJMPayrollLock.verificationOf(month, 'maint', g);
-      if (v) line = `verified by ${whoName(v.verified_by)} on ${fmtStamp(v.verified_at)}`;
-    } catch (_) {}
-    const hit = states.find(s => s.line === line);
-    if (hit) hit.gs.push(CLAIM_PILL_LABEL[g] || g); else states.push({ line, gs: [CLAIM_PILL_LABEL[g] || g] });
+    let v = null;
+    try { v = MJMPayrollLock.ready() && MJMPayrollLock.verificationOf(month, 'maint', g); } catch (_) {}
+    if (v) sigs.push(v); else open.push(CLAIM_PILL_LABEL[g] || g);
   });
-  const verTxt = states.map(s => `${s.gs.join(', ')}: ${s.line}`).join(' · ') + '.';
+  sigs.sort((p, q) => String(q.verified_at || '').localeCompare(String(p.verified_at || '')));
+  let verTxt = 'Not yet verified.';
+  if (sigs.length) {
+    verTxt = `Verified by ${whoName(sigs[0].verified_by)} on ${fmtStamp(sigs[0].verified_at)}`;
+    verTxt += open.length ? ` (${open.join(', ')} not yet verified).` : '';
+  }
   doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 60, 60);
   fitLine(verTxt, CONTENT_R - MARGIN, 9, 6);
   doc.text(verTxt, CONTENT_R, y + 6, { align: 'right' });
