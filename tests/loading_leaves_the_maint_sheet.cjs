@@ -185,17 +185,21 @@ const SNAP = {
   checkTrue('its head names the job', loadHead.includes('Loading Seedlings'));
   const loadFoot = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-table tfoot tr:first-child td')].map(td => td.textContent.trim()));
-  check('and its Grand Total is the loading money (a capacity per nursery, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '50.00']);
-  /* Grand Total + Not claimed = Total loaded, and Total loaded IS the cards. */
+  check('and its Grand Total is the loading money (a capacity per nursery, the Total Capacity, then RM)', loadFoot.filter(x => x !== '—'), ['Grand Total', '500', '500', '50.00']);
+  /* A nursery card is what that gang loaded: its Sub Total's Total Capacity
+     (nothing here was loaded with nobody ticked). The Total card is the
+     Grand Total's Total Capacity. */
   const recon = await page.evaluate(() => {
-    const rowOf = (i) => [...document.querySelectorAll('#loading-table tfoot tr')][i];
-    const nums = (tr) => tr ? [...tr.cells].slice(1).map(td => td.textContent.trim()) : null;
     const cards = [...document.querySelectorAll('#loading-glance .pt-val')].map(e => e.textContent.trim());
-    const rms = [...document.querySelectorAll('#loading-glance .pt-wd')].map(e => e.textContent.split(':').pop().trim().replace(/^RM\s*/, ''));
-    return { total: nums(rowOf(2)), cards, rms };
+    const subs = {};
+    document.querySelectorAll('#loading-table tr.ls-sub').forEach(tr => {
+      subs[tr.dataset.gang] = tr.cells[tr.cells.length - 2].textContent.trim();
+    });
+    const g = document.querySelector('#loading-table tfoot tr');
+    return { cards, subs, grand: g ? g.cells[g.cells.length - 2].textContent.trim() : null };
   });
-  check('the Total loaded row reads what the cards read, nursery by nursery and in RM',
-        recon.total, [...recon.cards.slice(0, 3), recon.rms[3]]);
+  check('each nursery card reads its Sub Total, and the Total card the Grand Total',
+        recon.cards, ['BNN', 'UNN1', 'UNN2'].map(k => recon.subs[k] || '—').concat(recon.grand));
   const loadGlance = await page.evaluate(() =>
     [...document.querySelectorAll('#loading-glance .pt-label')].map(e => e.textContent));
   check('its glance is a card per nursery and a Total', loadGlance, ['BNN', 'UNN 1', 'UNN 2', 'Total']);

@@ -9901,6 +9901,25 @@ nursery's PLOTS (`capBy`: the column's Grand Total plus `unc`, the loading
 nursery's rate. The Not claimed RM is the card total less the Grand Total, so
 an adjustment lands there too. On the PDF as well.
 
+**AND THEN THE CARDS WENT BACK TO THE GANG, with a Sub Total per nursery**
+(the office: *"我要一个Sub Total就是By nursery的 … Grand Total 28,939 … BNN的
+Collection是2K多 … Ribbon放BNN真正的Collection"*). Nov 2026 is why: off BNN
+PLOTS 1,574 was loaded, but the BNN GANG loaded **2,223** (it also loads off
+UNN plots), and the office means the second. So the claim rows are GROUPED BY
+LOCATION, each nursery ends in a light green **Sub Total** row (`ls-sub`,
+`D.sub[g]`), a **Total Capacity** column sits before Total (RM) on every row,
+and the **Grand Total**'s Total Capacity is the month (28,939). A nursery card
+is `D.collect[g]`: that Sub Total's Total Capacity plus what that gang loaded
+with nobody on its list ticked (`gangUnc`), and its RM the Sub Total money plus
+that priced. The Total card is still every DO loaded. **Not claimed / Total
+loaded are drawn only where something was loaded with nobody ticked**
+(`D.anyUnc`). Screen and PDF alike.
+
+**The Worker Activity printout colours each nursery** (the office: *"separate
+the title colour of BNN / UNN1 / UNN2"*): `LS_PDF_TONE` in the plot
+maintenance script, BNN blue, UNN1 amber, UNN2 green, the band a stronger tint
+and the names under it a lighter one of the same hue. The screen is unchanged.
+
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
 whose plots are in that nursery (`loadingSeedlingsRows`); a DO another gang
