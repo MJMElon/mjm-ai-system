@@ -446,13 +446,7 @@
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
-                // A cycle with a progression window: its sales are the batches in the window, so they are
-                // early or late against the window's head (the office: 卖出去的batch和progression window里的batch一样，所以早一个月).
-                const lateJ = i > 0 ? parts[i].findIndex((A, j) => parts[i - 1][j] !== undefined && tDisp[parts[i - 1][j]] !== undefined && A > tDisp[parts[i - 1][j]]) : -1;
-                const winS = lateJ >= 0 ? lpShiftYM(parts[i - 1][lateJ], P.colMonths + 10) : null;
-                if (cy.first) salesLag[cy.first] = winS
-                    ? { lag: mDiff(winS, cy.first), from: winS, dueS: winS, dueE: winS }
-                    : { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
+                if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
                 due[i] = parts[i].map((A, j) => {
                     const prevA = i > 0 ? parts[i - 1][j] : null;
                     if (!prevA) return null;
@@ -462,33 +456,8 @@
                     const D = due[i][j];
                     if (D) trLag[A] = { lag: A < D.s ? mDiff(D.s, A) : A > D.e ? mDiff(D.e, A) : 0, from: D.from, dueS: D.s, dueE: D.e };
                     // Every target is FIXED: the previous target + trMonths (the office: "永远是fix的 +10 +10").
-                    // Lateness never moves it; a late batch gets the progression window instead.
+                    // Lateness never moves it.
                     tDisp[A] = tEnd[A] = D ? lpShiftYM(D.s, P.trMonths) : lpShiftYM(A, P.trMonths);
-                });
-            });
-            /* THE PROGRESSION WINDOW (the office, Dec 2026, B2): a batch transplanted late keeps its
-               target, but its cycle runs a month behind. The window opens ten months after the ORIGINAL
-               sales month (the previous actual + colMonths, + 10) and closes ten months after the late
-               actual. Sales and transplanting inside it are normal; earlier is flagged by the lag tag. */
-            const prog = {};
-            const sOfPm = pm => lpShiftYM(tDisp[pm] || lpShiftYM(pm, P.trMonths), -1);
-            cyc.forEach((cy, i) => {
-                if (i === 0) return;
-                parts[i].forEach((A, j) => {
-                    const D = due[i][j];
-                    if (!D || A <= D.s) return;
-                    const prevA = parts[i - 1][j];
-                    const ps = lpShiftYM(prevA, P.colMonths + 10), pe = lpShiftYM(A, P.trMonths);
-                    const inW = m => m >= ps && m <= pe;
-                    // Estimated sales: the sold share of what is due to sell inside the window;
-                    // estimated transplant: what is due to go into the plot inside the window.
-                    // Per batch, so the window can say which batches its estimate is made of.
-                    const perBatch = (inFn, rate) => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(Object.keys(fills[b]).filter(inFn).reduce((a, pm) => a + (fills[b][pm] || 0), 0) * rate) })).filter(x => x.qty > 0);
-                    const estSB = perBatch(pm => inW(sOfPm(pm)), P.colPct / 100);
-                    const estTB = perBatch(pm => inW(tDisp[pm] || lpShiftYM(pm, P.trMonths)), 1);
-                    const estS = estSB.reduce((a, x) => a + x.qty, 0), estT = estTB.reduce((a, x) => a + x.qty, 0);
-                    const w = { s: ps, e: pe, batch: A, estS, estT, estSB, estTB };
-                    for (let m = ps; m <= pe; m = lpShiftYM(m, 1)) if (!prog[m]) prog[m] = w;
                 });
             });
             const srcOf = {};
@@ -549,7 +518,7 @@
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
                     colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(Object.keys(tm).find(pm => salesOfSrc(pm) === ym) || lpShiftYM(ym, -P.colMonths)),
-                    tr: t(ym), trPlan: trPlanOf(ym), prog: prog[ym] || null,
+                    tr: t(ym), trPlan: trPlanOf(ym),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
@@ -719,13 +688,6 @@
             // No icon (the office: "把icon removed"): the colour says sales or
             // transplant, and lpRotLegendHtml says which colour is which.
             const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
-            const pRuns = [];
-            r.months.forEach((x, mi) => {
-                if (!x.prog) return;
-                const last = pRuns[pRuns.length - 1];
-                if (last && last.s === x.prog.s && last.mi + last.n === mi) last.n++;
-                else pRuns.push({ s: x.prog.s, e: x.prog.e, estS: x.prog.estS, estT: x.prog.estT, estSB: x.prog.estSB || [], mi, n: 1 });
-            });
             const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
@@ -749,7 +711,7 @@
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${x.prog ? ' pw' : ''}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS && !x.prog ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${x.prog ? '' : tLine}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}"${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -803,13 +765,6 @@
                 ac += `<div class="lp-rot-cc act${fut}${z}${sl && tl ? ' two' : ''}"${ga(R + 1, 3 + mi)}${tipA ? ` title="${tipA}"` : ''}><span class="slot top">${sl}${sLag ? `<span class="lags">${sLag}</span>` : ''}</span><span class="slot bot">${tl}${tLag ? `<span class="lags">${tLag}</span>` : ''}</span></div>`;
             });
             h += `<div class="lp-rot-plot two lp-rot-stk a${z}" style="grid-area:${R}/1/span 2/span 2"><b>${r.plot}</b></div>` + tg + ac;
-            // The progression window: its own row under the actual row, text only (no figures in it).
-            // One box over the window's months on the TARGET row only (the actual row is not touched).
-            pRuns.forEach(q => {
-                const ttl = `<span class="pw-w">progression window</span><span class="pw-ws">Window</span> - ${ymP(q.s)} - ${ymP(q.e)}`;
-                const sBatches = (q.estSB || []).map(x => `<li>Batch ${x.batch}: ${fmt(x.qty)}</li>`).join('') || '<li>no batch sells in this window yet</li>';
-                h += `<div class="lp-rot-pbox" style="grid-area:${R}/${3 + q.mi}/span 1/span ${q.n}"><div class="pw-t"><b>${ttl}</b><details class="pw-det"><summary><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> sales: ${fmt(q.estS || 0)}</summary><ul>${sBatches}</ul></details><span><span class="pw-w">Estimated</span><span class="pw-ws">Est.</span> transplant: ${fmt(q.estT || 0)}</span></div></div>`;
-            });
         });
         /* NO HOVER on the grid (the office: "hover出现的太慢了", "我不要hover了"):
            a figure that has more to say LIFTS under the mouse so it reads as a
@@ -859,47 +814,11 @@
    half, transplant always in the bottom, each half tall enough for a figure
    and its early/late tag, whether or not anything is in it. */
 .lp-rot-cc { height:78px; min-height:78px; justify-content:stretch; gap:3px; padding:4px; }
-.lp-rot-pbox { position:relative; z-index:5; box-sizing:border-box; height:var(--lp-tgt-h); margin-top:10px; border:3px dashed #6fb1e6; background:rgba(110,177,230,0.08); border-radius:8px; padding:2px 5px; display:flex; align-items:center; pointer-events:none; overflow:visible; }
-.lp-rot-pbox .pw-det { pointer-events:auto; }
-/* The Site Audit grid is narrower per month than Life of Plot, so a box in a
-   narrow run takes smaller type rather than wrapping its lines into the next row. */
-.lp-rot-pbox { container-type:inline-size; }
-/* A narrow run (Site Audit, a phone) cannot hold the long wording in 62px, so the
-   same box reads with the short words and smaller type rather than spilling out. */
-.lp-rot-pbox .pw-ws { display:none; }
-/* The title's words sit inside the bold blue title, so they take its face, weight and
-   colour (the office: progression window 的 font 和 style 要和后面的日期一样). */
-.lp-rot-pbox .pw-t b span { color:inherit; font-weight:inherit; font-size:inherit; }
-@container (max-width: 210px) {
-  .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:10px; }
-  .lp-rot-pbox .pw-t { line-height:1.15; gap:0; }
-}
-@container (max-width: 150px) {
-  .lp-rot-pbox .pw-w { display:none; }
-  .lp-rot-pbox .pw-ws { display:inline; }
-  .lp-rot-pbox .pw-t b, .lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { font-size:9px; }
-}
-.lp-rot-pbox .pw-det summary { cursor:pointer; list-style:none; }
-.lp-rot-pbox .pw-det summary::-webkit-details-marker { display:none; }
-.lp-rot-pbox .pw-det summary::after { content:none; }
-.lp-rot-pbox .pw-det[open] ul { position:absolute; z-index:9; top:100%; left:0; margin:3px 0 0; padding:6px 10px; list-style:none; background:#fff; border:1px solid #6fb1e6; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.12); color:#2d1b33; font-size:11px; font-weight:600; min-width:170px; }
-.lp-rot-pbox .pw-det ul li { padding:1px 0; }
-.lp-rot-pbox .pw-t { display:flex; flex-direction:column; gap:1px; font-size:12px; color:#2f78b5; line-height:1.2; text-align:left; }
-.lp-rot-pbox .pw-t b { font-weight:800; font-size:12px; }
-.lp-rot-pbox .pw-t span, .lp-rot-pbox .pw-det summary { color:#2d1b33; font-weight:600; font-size:11.5px; }
-.lp-rot-pwtext { position:relative; z-index:4; padding:4px 6px; pointer-events:none; background:rgba(110,177,230,0.08); border-radius:6px; }
-.lp-rot-pwtext .pw-t { display:flex; flex-direction:column; gap:2px; font-size:11px; color:#2f78b5; line-height:1.3; text-align:left; }
-.lp-rot-pwtext .pw-t b { font-weight:800; }
-.lp-rot-pwtext .pw-t span { color:#2d1b33; font-weight:600; }
-.lp-rot-pbox .pw-l { position:absolute; left:4px; top:2px; font-size:9.5px; font-weight:700; color:#2f78b5; white-space:nowrap; }
-.lp-rot-cc.tgt.pw { position:relative; z-index:2; background:transparent; border:0; }
-.lp-rot-cc.tgt.pw .ln { pointer-events:auto; }
-.lp-rot-legend .sw.pw { border:2px dashed #6fb1e6; background:#eaf4fd; }
 .lp-rot-cc.tgt { justify-content:center; height:40px; min-height:40px; }
 /* Every target cell is tall enough for BOTH figures, so a row stays one height
    (the office: 框框太小). */
 .lp-rot-cc.tgt { box-sizing:border-box; height:var(--lp-tgt-h); min-height:var(--lp-tgt-h); gap:4px; }
-/* One height for the target cells AND the progression-window box, so the box sits exactly on the target row. */
+/* One height for the target cells. */
 .lp-rot-grid { --lp-tgt-h:62px; }
 .lp-rot-cc .slot { flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
 /* The BAR sits at the top of its half and the tag hangs under it, so every sales
@@ -938,7 +857,7 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw pw"></span>Progression window</span></div>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
     }
     /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
        Each plot is one bar: what it sold (or took in) in the year divided by
@@ -1076,11 +995,7 @@
             b.style.left = x + 'px'; b.style.top = y + 'px';
             el.classList.add('on'); _lpRtipOn = el;
         });
-        /* An open "Estimated sales" list shuts on a press anywhere else, or Esc (the
-           office: 如果我按别的地方它不会缩回去). A press inside it is left alone. */
-        const closeWindows = e => document.querySelectorAll('.lp-rot-pbox .pw-det[open]').forEach(d => { if (!e || !d.contains(e.target)) d.removeAttribute('open'); });
-        document.addEventListener('click', closeWindows);
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); closeWindows(null); } });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
         document.addEventListener('scroll', close, true);
     }
     /* A TEST DO is no sale (the office: "detect 到testing的就ignore"): a DO whose

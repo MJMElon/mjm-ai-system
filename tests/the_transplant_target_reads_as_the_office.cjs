@@ -174,20 +174,18 @@ if (F.rot) {
     const gh = F.grid(y26, { year: '2026', todayYM: '2026-12' });
     ok(!/lp-rot-gbox/.test(gh), 'the grid draws no grace box', '');
   }
-  // THE PROGRESSION WINDOW (the office, Dec 2026, B2): 225 transplanted Apr 2025 (original sales Jan 2026),
-  // 242 transplanted Mar 2026, a month late. The window opens Jan 2026 + 10 = Nov 2026 and closes Mar 2026 + 10 = Jan 2027.
+  // THE PROGRESSION WINDOW IS REMOVED (the office): the same B2 shape, and nothing draws or carries a window.
   {
     const pb1 = [B('225', '2025-04-06', { '2025-04': 2970 })], pb2 = [B('242', '2026-03-08', { '2026-03': 1837 })];
     const pm = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: pb1.concat(pb2), cycles: [{ batches: pb1 }, { batches: pb2 }] }] }] };
     const o = { trMonths: 10, colMonths: 9, colPct: 90 };
-    const p26 = F.rot(pm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', o), p27 = F.rot(pm, 'BNN', 2027, [], { B2: 5000 }, '2026-12', o);
+    const p26 = F.rot(pm, 'BNN', 2026, [], { B2: 5000 }, '2026-12', o);
     const pmo = (rows, ym) => rows[0].months.find(x => x.ym === ym) || {};
-    ok(!pmo(p26, '2026-10').prog && pmo(p26, '2026-11').prog && pmo(p26, '2026-11').prog.s === '2026-11' && pmo(p26, '2026-11').prog.e === '2027-01', 'the progression window opens Nov 2026 (Jan 2026 + 10) and runs to Jan 2027 (Mar 2026 + 10)', pmo(p26, '2026-11').prog);
-    ok(pmo(p26, '2026-12').prog && pmo(p27, '2027-01').prog && !pmo(p27, '2027-02').prog, 'the window carries into 2027 through Jan and stops there', pmo(p27, '2027-01').prog);
+    ok(p26[0].months.every(x => !('prog' in x)) && !/lp-rot-pbox|pw-det|progression window/.test(JSON.stringify(p26)), 'the progression window is gone: no month carries one', '');
     ok(pmo(p26, '2026-11').colPlan === 1653 && pmo(p26, '2026-12').trPlan === 1837, 'B2 fixed targets: sales 90% in Nov 2026 (Jan + 10), transplant 100% in Dec 2026 (Feb + 10)', [pmo(p26, '2026-11').colPlan, pmo(p26, '2026-12').trPlan]);
     if (F.grid) {
       const pg = F.grid(p26, { year: '2026', todayYM: '2026-12' });
-      ok(/lp-rot-pbox/.test(pg) && /Window<\/span> - Nov 2026 - Jan 2027/.test(pg) && !/lp-rot-pbox[^>]*title=/.test(pg), 'the grid draws one progression window box on the target row, titled with its months, with no hover', (pg.match(/Window<\/span> - [^"&<]*/) || [''])[0]);
+      ok(!/lp-rot-pbox|pw-det|Progression window/.test(pg), 'the grid draws no progression window box', '');
     }
   }
 } else ok(false, 'lpRotation is shipped');
