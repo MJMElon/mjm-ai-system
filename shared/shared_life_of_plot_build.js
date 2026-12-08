@@ -1012,6 +1012,9 @@
 #lp-rtip table.grid td { border:1px solid rgba(251,245,252,.3); padding:3px 9px; }
 #lp-rtip table.grid tr.tot td { border-top:2px solid rgba(251,245,252,.6); padding-top:3px; }
 #lp-rtip table.grid tr.hd td { text-align:center; }
+/* The batch grid is wider than the usual hover; the box grows to hold it rather than
+   letting its right-hand column run out of the frame. */
+#lp-rtip:has(table.grid) { max-width:none; }
 #lp-rtip table.grid td.span { text-align:center; vertical-align:middle; white-space:normal; min-width:98px; line-height:1.25; }
 #lp-rtip .gap { height:8px; }
 #lp-rtip .h { color:#cdb9cf; font-size:12px; }
