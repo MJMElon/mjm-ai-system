@@ -3965,6 +3965,41 @@ and the sweep is what stops a fifth message. Its section 2 had been asserting
 the page — so those checks had been red on `main` and were saying nothing;
 they ask the current rule now.
 
+###### AND IT WAS EIGHT MORE SUITES, every one of them pinned to something the office had taken off
+
+That last sentence turned out to be about a FAMILY rather than one file.
+A sweep of all 44 suites that drive `nursery_ops_maintenance.html` found
+**eight red files carrying about eighteen red checks, every one of them red
+on `main` before the sweep began** — so none was a page that had broken, and
+**not one was a rule nobody is holding**: in each case the rule is asserted
+either by the data checks in the same file, which were green all along, or by
+a suite written for the current shape. What each was pinned to:
+
+| | |
+|---|---|
+| `a_batch_3rd_culled_is_off_the_plot` (3), `a_batch_with_nothing_standing_is_not_on_the_plot` (2) | **a 🔗 and `.qty-linked` on the BATCH cell.** The marks were SWAPPED on the office's instruction and then every line came off a figure; `.qty-linked` is applied by nothing at all. |
+| `interrow_keeps_cull2` (4) | the same mark, plus a reader that found a linked cell BY `.qty-linked`, so it answered "none" on every row and seven checks were saying nothing; plus the two sentences in the record dialog's hint, which the office took off in two words — *"太多废话"*. `refreshLinkedQty` works every one of them out and `void`s them, saying so in its own comment. |
+| `checked_freezes_qty` (4) | the **🔒** on a held figure, which `_qtyCell` says in its own words it does not draw, AND a reader on the PENDING tab, where every row of its fixture is absent — they carry no `_src`, so `_recByHand` reads them as added by hand and `_recApproved` files them under Approved. It answered `[]` four times. |
+| `maint_hand_keyed_cells` (2) | a fixture batch of `BATCH-B1`. **The batch is TICKED, never typed**, so the dialog writes the batch KEY back; on a plot the ledger has no movement for, every ticked batch is an "extra" and the cell is rebuilt from the keys, which is the shipped rule keeping an old record's batch rather than losing it. A real batch IS its own key, so this cost nothing on real data and everything on an invented name. |
+| `a_replant_plot_takes_its_rounds` (2 + a crash) | the **Include / Exclude culled balance** radios, taken off 2 Dec. `_drawExclBal` hides the box and returns, with the drawing left unreachable behind it so the decision has one line to change. |
+| `worker_record_pdf_follows_the_tab` (1) | the *"{n} row(s) are not Checked"* sentence beside **Held back** on the claim form, taken off 25 Nov at the office's request — *不要这些字* — screen and paper together. `pay.tpHeld` is read by nothing now. |
+| `maintenance_access_has_four_sections` | **nothing at all. It was 56 green the moment a second server was up on 8779** — see the trap under *Testing without the database*, which this cost an interim report to find out. |
+
+**WHAT EVERY ONE OF THE SEVEN REAL ONES HAS IN COMMON is the trap this file
+already names**: a check pinned to the exact spelling of a line fails on a
+change that altered nothing it was about. So each was rewritten to ask what
+the cell or the box IS — the name and not the mark, the figure and not the
+sentence, the state and not the emoji — and **the removals are asserted as
+ABSENCES as hard as the content is asserted present**, because a later hand
+drawing the words back is how every one of these comes round again.
+
+**AND THE PDF's OWN COMMENT WAS THE OTHER HALF OF ONE OF THEM.** It still
+read *"Held back is NAMED on the paper as on the screen"* over a cell drawing
+`''`, where the screen's copy of the same comment had been corrected when the
+sentence came off. A comment asserting a rule the code no longer has is the
+trap this file keeps meeting, and it is what made that red look like a
+regression for a quarter of an hour.
+
 ## A worker is the register ROW, not the name on it
 
 The Worker Record keys its ticks by NAME, because a column header is a name:
@@ -8341,6 +8376,18 @@ Two things that will cost an hour each if nobody tells you:
 - **`page.goto()` with an identical hash is a no-op.** Use `reload()`.
 - **`innerText` returns CSS-transformed text**, so `includes('This Week')`
   fails against `THIS WEEK`.
+- **SOME SUITES WANT A SECOND SERVER ON 8779, and the symptom of not having
+  one is a page that looks broken.** Every browser suite here needs
+  `python3 -m http.server 8777` from the repository root, and
+  `maintenance_access_has_four_sections.cjs` and
+  `module_assess_control_layout.cjs` reach a User Access page on **8779** as
+  well — both say so in their own headers. Their `goto` carries a
+  `.catch(() => {})`, so a refused navigation is SWALLOWED: the page is
+  blank, the first click waits the full 30 seconds and the run dies with a
+  `TimeoutError` naming a selector that is perfectly present in the shipped
+  file. **That is what a missing server reads like, and it is not a red
+  check** — both suites are green (56 and 44) the moment 8779 is up. Read a
+  suite's header before concluding anything from its crash.
 
 ## A month is a LABEL on one screen and a KEY on the next
 
@@ -14764,6 +14811,15 @@ and the Loading Seedlings Incentive).
   DATED: a save is filed from the month on screen and an earlier month keeps
   its rule. Tenure is keyed because `joined_on` is empty on the register.
 - **It is NOT in the Grand Total, the Monthly Payroll or the PDF yet.**
+- **The DO table carries a Location before Qty (Palms)**: the nurseries the
+  DO's plots are in. **The unit price is the AL `price_per_unit` read
+  straight off the order**, never worked back out of a value; value is qty
+  × that price.
+- **A small remark under it says this is NOT the total sales** (only what
+  the BNN, UNN 1 and UNN 2 gangs loaded) and gives the month's total sales:
+  every DO delivered that month that is not cancelled and not a CAL- DO,
+  Pre Nursery included, at its `total_qty`, and its RM at AL prices (a DO
+  with no AL price is counted in palms and named, not in the RM).
 
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
@@ -14796,3 +14852,12 @@ or a popup blocker eats it; `pdfOut` points that tab at the form, closes it if
 no form was made, and downloads instead if the tab was blocked.
 `.rep-actions` does not wrap. Section 5 of
 `tests/nursery_payroll_has_a_side_bar.cjs`.
+
+**Download asks which nurseries** (*"Download button click, able to select
+different nursery and download selected"*): on a Report row with a picker
+(Work Maintenance, Transplanting, Monthly Payroll) the Download icon opens a
+tick list of that sheet's options, the row's own choice ticked, with Tick all
+and Clear; Download saves one file per tick through `runReport`, the same
+builder as a single press, and puts the row's choice back
+(`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
+Seedlings, Seed Planting) downloads at once. View and Print are unchanged.

@@ -153,10 +153,23 @@ async function planTwoRows(page) {
    the fixture record, because the record really does carry one and half the
    point of these checks is that it stays there and goes nowhere. */
 const JENIS = 'Penyemburan racun kulat dan serangga';
+/* A BATCH IS A NUMBER, and this fixture used to invent "BATCH-B1".
+
+   THE BATCH IS TICKED, NEVER TYPED -- #rf-batch is a hidden input behind a
+   tick list -- so what the record dialog writes back is the batch KEY
+   (`batchKey`: the trailing digits), not the text it was handed. On a plot
+   the ledger has no movement for, EVERY ticked batch is an "extra" and the
+   whole cell is rewritten from the keys, which is the shipped rule keeping
+   an old record's batch rather than silently losing it. For a real batch
+   that costs nothing, because its name IS its key; for the invented
+   "BATCH-B1" it came back as "1", so this file was asserting a spelling
+   the form can no longer preserve and had nothing to do with what it is
+   about. The numbers are the ones its own ledger fixture below uses. */
+const BATCH_OF = { B1: '260', B2: '261' };
 function fieldRow(id, plot, month, qty) {
   const ym = new Date(Date.parse(month + ' 1')).toISOString().slice(0, 7);
   return { id, work_date: ym + '-03', plot_name: plot, work_type: 'spray_pd',
-           jenis: JENIS, chemical: 'Antracol', batch_name: 'BATCH-' + plot,
+           jenis: JENIS, chemical: 'Antracol', batch_name: BATCH_OF[plot] || '260',
            week_no: 1, schedule_month: month, qty, worked_by: 'Awalludin',
            reported_by: 'Awalludin', verified_at: ym + '-04T01:00:00Z',
            gps_points: 0, gps_distance_m: null };
@@ -202,7 +215,7 @@ const editRow = (page, plot, vals) => page.evaluate(([p, v]) => {
        Report's answer, and this plot has no ledger behind it in this
        fixture, so the cell is empty and reads as a dash. */
     check('the field filled B1 date and batch', await cell(page, 'B1'),
-          { tarikh: ym + '-03', batch: 'BATCH-B1', qty: null });
+          { tarikh: ym + '-03', batch: '260', qty: null });
     check('…and left the QUANTITY alone, on both rows',
           [(await cell(page, 'B1')).qty, (await cell(page, 'B2')).qty],
           [null, null]);
@@ -269,7 +282,7 @@ const editRow = (page, plot, vals) => page.evaluate(([p, v]) => {
     await pull(page);
     const ym = new Date(Date.parse(month + ' 1')).toISOString().slice(0, 7);
     check('B1 has the field\u2019s answer', await cell(page, 'B1'),
-          { tarikh: ym + '-03', batch: 'BATCH-B1', qty: null });
+          { tarikh: ym + '-03', batch: '260', qty: null });
 
     // The record is re-filed under another round, so it no longer pairs here.
     await page.evaluate(() => {
@@ -278,7 +291,7 @@ const editRow = (page, plot, vals) => page.evaluate(([p, v]) => {
     });
     await pull(page);
     check('THE ROW KEEPS WHAT IT HAD', await cell(page, 'B1'),
-          { tarikh: ym + '-03', batch: 'BATCH-B1', qty: null });
+          { tarikh: ym + '-03', batch: '260', qty: null });
     await page.close();
   }
 
@@ -299,13 +312,13 @@ const editRow = (page, plot, vals) => page.evaluate(([p, v]) => {
 
     await editRow(page, 'B1', { tarikh: ym + '-27', qty: '4755' });
     check('the office corrects both', await cell(page, 'B1'),
-          { tarikh: ym + '-27', batch: 'BATCH-B1', qty: 4755 });
+          { tarikh: ym + '-27', batch: '260', qty: 4755 });
 
     /* Every page load runs this. It used to put the field\u2019s day back on
        every single one of them. */
     for (let i = 0; i < 5; i++) await pull(page);
     check('FIVE SYNCS LATER IT IS STILL THE OFFICE\u2019S', await cell(page, 'B1'),
-          { tarikh: ym + '-27', batch: 'BATCH-B1', qty: 4755 });
+          { tarikh: ym + '-27', batch: '260', qty: 4755 });
 
     check('and the field record still says what it always said',
           await page.evaluate(() => window.__DB.nops_maint_field_records

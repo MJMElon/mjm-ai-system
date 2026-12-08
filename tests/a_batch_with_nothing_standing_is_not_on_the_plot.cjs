@@ -310,8 +310,14 @@ async function boot(browser) {
 
   console.log('\n6  and the real page draws it');
   const c = await cell(901, 'batch'), q = await cell(901, 'qty');
+  /* WHAT THIS IS ABOUT IS THE TWO NAMES, not the mark on them. It asked for
+     a 🔗 and a `qty-linked` class, and the office took both off the batch
+     cell: a cell wearing nothing is the report's own answer and
+     `batch-differs` is the row to check. `.qty-linked` is applied by nothing
+     at all now. The mark rule itself is held by
+     a_cell_with_no_mark_is_the_one_to_check.cjs. */
   check('the office own cell names two batches and not ten',
-        [c.text, c.cls], ['🔗 228, 234', 'qty-linked']);
+        [c.text, c.cls, /batch-differs/.test(c.cls)], ['228, 234', '', false]);
   check('…and the quantity beside it is the standing figure', q.text, '🔗 800');
   const e = await cell(902, 'batch');
   /* The hover has to SAY it, or the dash reads as no answer -- but this
@@ -325,7 +331,7 @@ async function boot(browser) {
   check('…and names what it used to hold', /260/.test(e.tip), true);
   const m = await cell(903, 'batch'), ir = await cell(904, 'batch');
   check('B8 reads empty on Manuring and standing on Interrow',
-        [m.text, ir.text], ['—', '🔗 250']);
+        [m.text, ir.text], ['—', '250']);
 
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

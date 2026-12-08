@@ -210,12 +210,21 @@ const table = (page) => page.evaluate(() =>
     ]);
 
     /* The number differs from the P & D row above it on the same plot, so the
-       cell has to say why or it reads as a fault. */
+       cell has to say why or it reads as a fault.
+
+       A LINKED CELL IS FOUND BY WHAT IT IS, never by `.qty-linked`. That
+       class is applied by nothing at all now — the office took the line off
+       every figure on this table (*"为什么号码底下还有dotted line？？"*) and
+       the CSS says so in its own words — so this read answered "none" on
+       every row and the seven checks under it were saying nothing. A linked
+       figure is the span carrying the hover; a figure somebody KEYED is bare
+       text and has no span, which is what tells the two apart, and a HELD
+       one wears .qty-frozen. */
     const tips = await page.evaluate(() =>
       [...document.querySelectorAll('#rec-body tr')]
         .filter((tr) => tr.children.length > 3)
         .map((tr) => {
-          const s = tr.children[5].querySelector('.qty-linked');
+          const s = tr.children[5].querySelector('span[title]:not(.qty-frozen)');
           return (tr.children[1].textContent || '').trim()
                + '::' + (s ? /2nd culling/i.test(s.getAttribute('title') || '') : 'none');
         }));
@@ -324,8 +333,13 @@ const table = (page) => page.evaluate(() =>
       [...document.querySelectorAll('#rec-body tr')]
         .filter((tr) => tr.children.length > 3)
         .map((tr) => (tr.children[4].textContent || '').replace(/\s+/g, ' ').trim()));
+    /* THE NAME AND NOT THE MARK. This asked for a 🔗 on the BATCH cell; the
+       office took it off — a cell wearing nothing is the report's own answer
+       and `batch-differs` is the row to go and check — so what is left to
+       hold is that no cell reads as a dash where the ledger knows the
+       answer, which is what this check is named after. */
     check('no dashes left where the ledger knows the answer',
-          cells, ['🔗 253', '🔗 253', '🔗 253', '🔗 253', '🔗 253', '🔗 253', '🔗 253']);
+          cells, ['253', '253', '253', '253', '253', '253', '253']);
 
     const keyed = await page.evaluate(() => {
       const r = { id: 1, plot: 'B5', jenis: 'Membaja', batch: 'KEYED BY HAND',
@@ -405,16 +419,25 @@ const table = (page) => page.evaluate(() =>
         .replace(/\s+/g, ' ').trim();
     }, date);
 
+    /* AND THE SENTENCES CAME OFF THE BOX, which the office asked for in two
+       words: *"太多废话"*. The hint is the figure and each batch with its own
+       figure, and nothing else — `refreshLinkedQty` works every one of these
+       sentences out and then `void`s them, saying so in its own comment. So
+       what is held here is the FIGURE, and the ABSENCE of the waffle as hard
+       as the figure, because a later hand drawing them back is exactly how
+       this comes round again. The rule itself is untouched and is asserted
+       figure for figure by the `ask()` checks above: 6,515 with 273 taken
+       off, and 6,788 on 02 Sep with the 273 named as dated later. */
     const after = await hint(null);
-    check('the row says the culling was taken off, and by how much',
-          /2nd culling taken off: 273 seedlings/.test(after), true);
+    check('the box carries the figure the culling was taken off, and no waffle',
+          [/6,515/.test(after), /2nd culling taken off/.test(after),
+           /Interrow spraying keeps/.test(after)], [true, false, false]);
     if (process.env.SHOT) await page.locator('#rec-modal .modal').screenshot({ path: process.env.SHOT });
     const before = await hint('2026-09-02');
-    check('and a work day BEFORE it says the culling is dated later',
-          [/A 2nd culling of 273 is dated 05 Sep 2026, after this work/.test(before),
-           /NOT in the figure above/.test(before),
-           /taken off/.test(before)],
-          [true, true, false]);
+    check('and a work day BEFORE it carries the higher figure, also bare',
+          [/6,788/.test(before), /dated 05 Sep 2026/.test(before),
+           /NOT in the figure above/.test(before), /taken off/.test(before)],
+          [true, false, false, false]);
     await page.close();
   }
 

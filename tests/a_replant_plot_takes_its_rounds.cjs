@@ -206,7 +206,24 @@ async function boot(browser) {
   check('a second run does not put back what the office unticked', [page.seed('UNN1', 'Nov 2026'), state.pd.W4['U6-R']],
         [false, { P: false, D: false }]);
 
-  console.log('\n3  the record dialog offers the choice, and the row keeps it');
+  /* 3  THE CHOICE IS NO LONGER OFFERED, AND A ROW THAT HAS IT KEEPS IT
+
+     This section drove the Include / Exclude culled-balance radios in the
+     record dialog. The office took the choice off (2 Dec 2026), and
+     `_drawExclBal` says so in its own words: it hides the box and returns,
+     with the drawing left behind it unreachable so the decision has one
+     line to change the day they want it back.
+
+     SO WHAT IS HELD IS THE REMOVAL AND THE PROMISE THAT CAME WITH IT.
+     The box is not drawn on the very row it used to be drawn on — U6 after
+     the transfer, with 600 standing as its culled balance by that work day
+     — and the page's own promise is that "a row that already carries
+     exclBal keeps it exactly as it was, so nothing existing moves": that is
+     the half somebody could break, and it is money, because PlotMovement
+     prices such a row at 2,000 rather than 2,600. The rule itself is
+     untouched and is asserted here through `recQty`, not through the
+     dialog. */
+  console.log('\n3  the choice is no longer offered, and a row that has it keeps it');
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   try {
@@ -215,20 +232,32 @@ async function boot(browser) {
     await open(901);
     const shown = await page.evaluate(() => {
       const b = document.getElementById('rf-bal');
-      return [b.style.display !== 'none', b.querySelectorAll('input[type=radio]').length,
-              (b.textContent || '').includes('600')];
+      return [b.style.display, b.querySelectorAll('input[type=radio]').length,
+              (b.textContent || '').trim()];
     });
-    check('U6 after the transfer: the choice is drawn, with the 600 named', shown, [true, 2, true]);
-    check('Include is the default', await page.evaluate(() =>
-      document.querySelectorAll('#rf-bal input')[0].checked), true);
-    await page.click('#rf-bal label:nth-of-type(2) input');
-    check('Exclude says what it left out', await page.evaluate(() =>
-      document.getElementById('rf-qty-link').textContent.includes('600')), true);
+    check('U6 after the transfer: no choice is drawn, on the row that used to carry it',
+          shown, ['none', 0, '']);
+    /* THE CULLED BALANCE IS REALLY THERE, which is what makes the absence
+       above an absence rather than a fixture that never had a choice to
+       offer: this plot has 600 transferred out by the work date. */
+    check('…and the 600 the choice was about is on the plot all the same',
+          await page.evaluate(() => {
+            const r = records.find((x) => x.id === 901);
+            const l = linkedPlotQty(r.plot, r.batch, r.tarikh,
+                                    PlotMovement.qtyOpts({ jenis: r.jenis }));
+            return l ? l.culledBal || 0 : 'no link';
+          }), 600);
+    /* NOTHING EXISTING MOVES. A row the office answered before the choice
+       came off keeps its answer through a save, and the capacity it is paid
+       on is still the excluded one. */
+    await page.evaluate(() => { records.find((x) => x.id === 901).exclBal = 1; });
+    await open(901);
     await page.evaluate(() => saveRec());
-    check('the row keeps the choice', await page.evaluate(() => records.find(r => r.id === 901).exclBal), 1);
-    check('and its capacity is 2,000', await page.evaluate(() => recQty(records.find(r => r.id === 901)).value), 2000);
+    check('a row that already carries the answer keeps it through a save',
+          await page.evaluate(() => records.find(r => r.id === 901).exclBal), 1);
+    check('and its capacity is still 2,000', await page.evaluate(() => recQty(records.find(r => r.id === 901)).value), 2000);
     await open(902);
-    check('a row dated before the transfer offers no choice', await page.evaluate(() =>
+    check('a row dated before the transfer offers no choice either', await page.evaluate(() =>
       document.getElementById('rf-bal').style.display), 'none');
     // The -R plot is doing the PARENT's round, so its row carries the parent's number.
     const rows = await page.evaluate(() => {

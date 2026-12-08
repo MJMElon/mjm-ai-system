@@ -72,6 +72,9 @@ const DB = {
       plot_1: 'B1', qty_1: 500, batch_1: '101', worked_by_by_nursery: { BNN: [WORKER] } },
     { do_number: 'DO-9002', al_number: 'AL-X', delivery_date: `${YM}-13`, status: 'Delivered', remark: '',
       plot_1: 'B1', qty_1: 100, batch_1: '101', worked_by_by_nursery: { BNN: [WORKER] } },
+    // A Pre Nursery DO: not on the incentive, but it IS a sale.
+    { do_number: 'DO-9003', al_number: 'AL-1', delivery_date: `${YM}-14`, status: 'Delivered', remark: '',
+      plot_1: 'P01', qty_1: 300, total_qty: 300, batch_1: '101' },
   ],
 };
 
@@ -181,13 +184,19 @@ async function boot(browser) {
     const foot = id => [...(document.querySelector('#' + id + ' tfoot tr') || { cells: [] }).cells].map(c => c.textContent.trim());
     return { box: !!document.querySelector('#loading-primary #loading-incentive #li-do-table'),
       dos: cells('li-do-table'), doFoot: foot('li-do-table'), pay: cells('li-pay-table'), payFoot: foot('li-pay-table'),
+      note: (document.getElementById('li-sales-note') || {}).textContent || '',
+      head: [...document.querySelectorAll('#li-do-table thead th')].map(t => t.textContent.trim()),
       warn: (document.getElementById('loading-incentive').textContent.match(/(\d+) DO has no price/) || [])[1] };
   });
   check('the incentive sits under the Loading Seedlings claim', r.box, true);
   check('every DO of the month is listed, with its DO number', r.dos.map(x => x[2]), ['DO-9001', 'DO-9002']);
-  check('the unit price is the AL price', r.dos[0][5], '8.00');
-  check('the value is qty x price', r.dos[0][6], '4,000.00');
-  check('a DO with no AL price shows no price and is named', [r.dos[1][5], r.warn], ['—', '1']);
+  check('Location sits before Qty (Palms)', r.head.slice(4, 6), ['Location', 'Qty (Palms)']);
+  check('the Location is the nursery of the plot', r.dos[0][4], 'BNN');
+  check('the unit price is the AL price', r.dos[0][6], '8.00');
+  check('the value is qty x price', r.dos[0][7], '4,000.00');
+  check('a DO with no AL price shows no price and is named', [r.dos[1][6], r.warn], ['—', '1']);
+  check('the remark says this is not the total sales', /not the total sales/.test(r.note), true);
+  check('total sales counts every DO of the month', /Total sales this month: 900 palms, RM 6,400.00/.test(r.note.replace(/\s+/g, ' ')), true);
   check('the total value', r.doFoot.slice(-1)[0], '4,000.00');
   const byName = Object.fromEntries(r.pay.map(x => [x[1], x]));
   check('an FC with 4 years takes the 3-5 year FC rate', byName['Lalu'] && [byName['Lalu'][5], byName['Lalu'][6]], ['0.25%', '10.00']);

@@ -362,24 +362,36 @@ async function boot(browser) {
           [b14q.text, /234, 262/.test(b14q.tip), /not counted/i.test(b14q.tip)],
           ['🔗 0', true, true]);
 
+    /* THE MARKS ARE SWAPPED, AND THESE THREE WERE PINNED TO THE OLD ONES.
+
+       This block asked for a 🔗 and a `qty-linked` class on the BATCH cell.
+       The office took both off — a cell wearing nothing is the report's own
+       answer, and `batch-differs` is the row to go and check — and said it
+       twice (*"打的batch不等于如果不打自动link的batch 那就不要虚线"*, then
+       *"为什么号码底下还有dotted line？？"*). `.qty-linked` is applied by
+       nothing at all now; the CSS says so in its own words. So all three are
+       asked about WHAT THE CELL IS, never its spelling, which is the rule
+       the comment below already stated for the check beside them. The
+       current rule itself is held by a_cell_with_no_mark_is_the_one_to_check
+       .cjs, which drives every state side by side. */
     const agree = await cell(902, 'batch'), differ = await cell(903, 'batch');
-    check('a keyed batch that matches the report carries the mark',
-          [agree.text, agree.cls], ['🔗 241', 'qty-linked']);
-    /* WHAT THIS CHECK IS ABOUT is that the row left to check does not wear
-       the REPORT's mark — the office reads down this column for the ones
-       without the 🔗. It used to be written as "no class at all", which was
-       true of that build and is not what it was protecting: the office then
-       asked for a line on a cell they had typed into
-       (a_keyed_cell_wears_a_mark.cjs), and this failed on a change that
-       altered nothing it was about. */
+    check('a keyed batch that matches the report is the report’s own answer',
+          [agree.text, agree.cls, /batch-differs/.test(agree.cls)],
+          ['241', '', false]);
+    /* WHAT THIS CHECK IS ABOUT is that the row left to check is the one
+       MARKED — the office reads down this column for the odd one out, and it
+       is the odd one out that wears the line. It was written as "no class at
+       all", which was true of that build and is not what it was protecting:
+       the office then asked for a mark on a cell they had typed into, so it
+       failed on a change that altered nothing it was about. */
     check('…and the one that does not is the row left to check',
-          [differ.text, /🔗/.test(differ.text), differ.cls === 'qty-linked'],
-          ['240, 241', false, false]);
-    check('the mark says it is keyed AND agreed, not that it was filled in',
-          /nothing to check/i.test(agree.tip), true);
+          [differ.text, differ.cls], ['240, 241', 'batch-differs']);
+    check('the hover says it was keyed AND agreed, not that it was filled in',
+          [/matches the batch report/i.test(agree.tip),
+           /every batch standing/i.test(agree.tip)], [true, false]);
     const claim = await cell(904, 'batch');
     check('an unflown 3rd culling leaves the batch linked as it always was',
-          [claim.text, claim.cls], ['🔗 243', 'qty-linked']);
+          [claim.text, claim.cls], ['243', '']);
 
     /* AND THE ROWS STOP BEING GENERATED. The schedule keeps its ticks — a
        -R plot that takes a second transfer draws its rows again by itself —
