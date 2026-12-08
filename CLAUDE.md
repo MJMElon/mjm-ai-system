@@ -9887,6 +9887,15 @@ No nursery code sits under a name any more.
 `LS_LOADING_GANGS`; the office: *"要Show out全部的Worker"*): the whole BNN,
 UNN1 and UNN2 loading lists, ticked or not, so any gang can be ticked on any
 DO. The PDF still prints only the workers ticked that month.
+**The heading is frozen on screen** (*"Freeze this title"*): `_freezeLoadingHead`
+turns the sheet's wrapper into a scroll box capped at the window
+(`.tbl-wrap.ls-freeze`) and pins every heading cell at the measured height of
+the rows above it. Only this sheet; `_renderPayrollBody` takes the class off. The **left columns are frozen too** (*"I cant see the left"*): Date,
+Customer and DO Number on a desk, Date alone under 700px wide. The box is as
+tall as the window under the page header (measured, and again on resize), the
+Total row is pinned to its foot, and the title and each section label stay in
+the visible part of their band rather than scrolling off with it.
+
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
 whatever is folded on screen, and a worker column wide enough that the band
@@ -9900,6 +9909,35 @@ nursery's PLOTS (`capBy`: the column's Grand Total plus `unc`, the loading
 `loadingCapSplit` found nobody on a list ticked for), priced at that
 nursery's rate. The Not claimed RM is the card total less the Grand Total, so
 an adjustment lands there too. On the PDF as well.
+
+**AND THEN THE CARDS WENT BACK TO THE GANG, with a Sub Total per nursery**
+(the office: *"我要一个Sub Total就是By nursery的 … Grand Total 28,939 … BNN的
+Collection是2K多 … Ribbon放BNN真正的Collection"*). Nov 2026 is why: off BNN
+PLOTS 1,574 was loaded, but the BNN GANG loaded **2,223** (it also loads off
+UNN plots), and the office means the second. So the claim rows are GROUPED BY
+LOCATION, each nursery ends in a light green **Sub Total** row (`ls-sub`,
+`D.sub[g]`), a **Total Capacity** column sits before Total (RM) on every row,
+and the **Grand Total**'s Total Capacity is the month (28,939). A nursery card
+is `D.collect[g]`: that Sub Total's Total Capacity plus what that gang loaded
+with nobody on its list ticked (`gangUnc`), and its RM the Sub Total money plus
+that priced. The Total card is still every DO loaded. **Not claimed / Total
+loaded are drawn only where something was loaded with nobody ticked**
+(`D.anyUnc`). Screen and PDF alike.
+
+**The claim PDF is the Work Maintenance claim's form** (the office: *"refer
+the maintenance one, make it similar"*): landscape, 25mm margins, the four
+cards (BNN, UNN 1, UNN 2, Total, off `D.collect`) as a band under the title,
+the job and its rate over the capacity columns, **Subtotal (RM)** on the
+right in bold with its RM, grouped rows and Sub Totals as on screen. The
+verified line is ONE line for the three nurseries (*"just make 1 line
+description"*): nurseries in the same state share a clause, e.g. *BNN, UNN 1,
+UNN 2: not yet verified.*
+
+**The Worker Activity printout tells the nursery sections apart by taking
+turns**: the sheet's own green (`HEAD_FILL`), then a lighter green
+(`LS_PDF_LIGHT`), then the green again, band and names alike. Blue / amber /
+green was tried for a day and the office asked for the green back. The screen
+is unchanged.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
@@ -14644,6 +14682,12 @@ they went** (Sold, Culled, Transferred to -R, each with a coloured dot, figure a
 %) once every batch is 3rd culled, else one line *Balance N (sales on going)*. The
 tip text keeps &#9; between cells and &#10; between lines; `lpRtipHtml` draws it.
 The batch table is a GRID, every cell lined (*这里做成格子 对齐*), with Transplant a
-column of its own (no slash). Where they went ends in a **Total** row: the three
+column of its own (no slash), and the column the Total % sits in is ONE merged
+cell over the heading and the batch rows reading *Sold percentage* (a `{span}`
+heading cell in the tip text). Where they went ends in a **Total** row: the three
 added and worked out over the transplant, never written as 100, so a seedling
 nobody accounted for shows (4,647 of 4,648 reads 99.98%).
+
+**The grace period is called ACCEPTED WINDOW on screen** (on its hover, and it is NOT in the legend: the office took it off;
+the code still says grace). Hovering the box lifts it but keeps it at
+z-index 1, under the month cells, or it covered the sales % drawn in them.

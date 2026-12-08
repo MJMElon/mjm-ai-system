@@ -1077,3 +1077,9 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
    Every foot row stays the one green band; the two below read lighter. */
 #loading-table tfoot tr.ls-recon td { font-weight: 600; border-top: 1px solid rgba(255,255,255,.18); }
 #loading-table tfoot tr.ls-recon-total td { font-weight: 800; }
+/* A nursery's Sub Total on the Loading Seedlings claim: the light green the
+   Pre Nursery subtotal wears, so the dark Grand Total band stays the one foot. */
+#loading-table tbody tr.ls-sub td { background: var(--ink-light); font-weight: 700; color: var(--ink-deep);
+           border-top: 1px solid var(--ink-mid); border-bottom: 1px solid var(--ink-mid); }
+#loading-table tbody tr.ls-sub:hover td { background: var(--ink-light) !important; }
+#loading-table tbody tr.ls-sub td:first-child { text-align: left; }
