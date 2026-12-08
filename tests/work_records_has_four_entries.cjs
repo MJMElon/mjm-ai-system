@@ -256,7 +256,9 @@ async function boot(browser) {
     window.__DB.mata_malam_logs = [
       L('2026-12-01', '6pm', 'Gate', 'Siti'), L('2026-12-01', '6pm', 'Store', 'Siti'),
       L('2026-12-01', '9pm', 'Gate', 'Siti'), L('2026-12-01', '9pm', 'Store', 'Siti'),
-      L('2026-12-02', '6pm', 'Gate', 'Ali'), L('2026-12-02', '6pm', 'Store', 'Ali')
+      L('2026-12-02', '6pm', 'Gate', 'Ali'), L('2026-12-02', '6pm', 'Store', 'Ali'),
+      L('2026-12-04', '6pm', 'Gate', 'Budi'), L('2026-12-04', '6pm', 'Store', 'Budi'),
+      L('2026-12-04', '9pm', 'Gate', 'Budi'), L('2026-12-04', '9pm', 'Store', 'Budi')
     ];
     window.__DB.mata_malam_night_checks = [{ location: 'BNN', shift_date: '2026-12-01',
       verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-02T01:00:00Z' },
@@ -289,7 +291,10 @@ async function boot(browser) {
   check('a night he has not is not on Approved', D.approved.dates.includes('2026-12-02'), false);
   check('it is on Pending', D.pending.dates.includes('2026-12-02'), true);
   check('and a verified night is not on Pending', D.pending.dates.includes('2026-12-01'), false);
-  check('the guard days count only the approved nights', D.approved.guards, [['Siti', '1']]);
+  check('a night with every time done and nobody verifying is approved by itself, and says so',
+        !!D.approved.rows.find((r) => r[0] === '2026-12-04') && /Auto · every time done/.test(D.approved.rows.find((r) => r[0] === '2026-12-04').join('|')), true);
+  check('and it is not on Pending', D.pending.dates.includes('2026-12-04'), false);
+  check('the guard days count only the approved nights, the automatic one included', D.approved.guards.slice().sort(), [['Budi', '1'], ['Siti', '1']]);
   check('a night the FC rejected is on Rejected, with his remark',
         D.rejected.dates.includes('2026-12-03') && /Rejected · Amri/.test(D.rejected.rows.map((r) => r.join('|')).join()) && /Nobody came/.test(D.rejected.rows.map((r) => r.join('|')).join()), true);
   check('and it is on neither Pending nor Approved', [D.pending.dates.includes('2026-12-03'), D.approved.dates.includes('2026-12-03')], [false, false]);
@@ -320,7 +325,7 @@ async function boot(browser) {
     const after = read();
     await new Promise((r) => setTimeout(r, 700));
     const w = window.__WRITES.filter((x) => x.table === 'nops_maint_payroll').pop();
-    document.getElementById('mm-add-name').value = 'Budi';
+    document.getElementById('mm-add-name').value = 'Rahman';
     mmAddGuard();
     const added = read();
     return { entry: true, before, after, added, lit, label, dlHidden: !dl || dl.style.display === 'none', strip,
@@ -330,19 +335,20 @@ async function boot(browser) {
   check('it is lit when pressed', A.lit, true);
   check('it is named for the work, Night Watchman, not the app', A.label, 'Night Watchman');
   check('a column per guard who checked in this month, UNN 2 style rotation',
-        A.before && A.before.head, ['Date', 'Time', 'Location', 'Ali', 'Siti']);
-  check('a row per VERIFIED night, ticked from who checked in',
-        A.before && A.before.rows, [['2026-12-01', '18:00, 21:00', 'Gate, Store', '', '✓']]);
-  check('the foot counts the nights each guard worked', A.before && A.before.foot, ['Days worked', '0', '1']);
-  check('a tick adds a guard and keeps the one already there', A.after && A.after.rows[0].slice(3), ['✓', '✓']);
+        A.before && A.before.head, ['Date', 'Time', 'Location', 'Ali', 'Budi', 'Siti']);
+  check('a row per APPROVED night (verified, or every time done), ticked from who checked in',
+        A.before && A.before.rows, [['2026-12-01', '18:00, 21:00', 'Gate, Store', '', '', '✓'],
+          ['2026-12-04', '18:00, 21:00', 'Gate, Store', '', '✓', '']]);
+  check('the foot counts the nights each guard worked', A.before && A.before.foot, ['Days worked', '0', '1', '1']);
+  check('a tick adds a guard and keeps the one already there', A.after && A.after.rows[0].slice(3), ['✓', '', '✓']);
   check('and it is saved as the whole night', A.write, ['mata_malam', { '2026-12-01': { Siti: 1, Ali: 1 } }]);
-  check('Add guard puts another column on', A.added && A.added.head.includes('Budi'), true);
+  check('Add guard puts another column on', A.added && A.added.head.includes('Rahman'), true);
   check('no download and no verify strip on it', [A.dlHidden, A.strip.trim()], [true, '']);
   if (SHOT) await page.screenshot({ path: path.join(SHOT, 'watchman_activity.png') });
   await page.evaluate(() => { const b = document.querySelector('[onclick^="switchTab(\'record\'"]'); if (b) b.click(); if (typeof switchRecordView === 'function') switchRecordView('watchman'); });
-  if (SHOT) { await page.screenshot({ path: path.join(SHOT, 'watchman_approved.png') });
+  if (SHOT) { await page.waitForTimeout(800); await page.screenshot({ path: path.join(SHOT, 'watchman_approved.png') });
     await page.evaluate(() => window.wmSection('pending'));
-    await page.screenshot({ path: path.join(SHOT, 'watchman_pending.png') });
+    await page.waitForTimeout(800); await page.screenshot({ path: path.join(SHOT, 'watchman_pending.png') });
     await page.evaluate(() => window.wmSection('approved')); }
 
   /* ── 3. Watering ────────────────────────────────────────────────── */
