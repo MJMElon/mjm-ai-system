@@ -4666,17 +4666,20 @@ function decorateLoadingTable(tbl, code, nCap) {
     tag(c[3], ['job-title', 'jg-start']);
   }
   if (hr[1]) tag(hr[1].cells[0], ['job-rate', 'jg-start']);
-  if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]));
+  /* Every nursery column and the Total open with a line (the office: *"create a
+     line to differentiate them, refer work maintenance table"*). */
+  const grp = (k) => (k === nCap ? ['jg-start', 'jg-tot'] : ['jg-start']);
+  if (hr[2]) Array.from(hr[2].cells).forEach((th, k) => tag(th, ['sub-h', ...grp(k)]));
   Array.from(tbl.tBodies[0] ? tbl.tBodies[0].rows : []).forEach(tr => {
     const c = tr.cells;
     if (c.length < 4 + nCap) return;
     c[0].classList.add('stk-no');
-    for (let k = 0; k <= nCap; k++) tag(c[3 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+    for (let k = 0; k <= nCap; k++) tag(c[3 + k], grp(k));
   });
   if (tbl.tFoot && tbl.tFoot.rows[0]) {
     const c = tbl.tFoot.rows[0].cells;
     if (c[0]) c[0].classList.add('stk-foot');
-    for (let k = 0; k <= nCap; k++) tag(c[1 + k], [k === 0 ? 'jg-start' : (k === nCap ? 'jg-tot' : 'jg-mid')]);
+    for (let k = 0; k <= nCap; k++) tag(c[1 + k], grp(k));
   }
   tidyTable(tbl);
 }
@@ -5195,8 +5198,8 @@ function renderLoading() {
         <th colspan="${NS.length + 1}">${esc(t.label)}</th>
       </tr>
       <tr><th colspan="${NS.length + 1}">${esc(D.rateText)}${gapTxt}</th></tr>
-      <tr>${NS.map(g => `<th style="width:120px;">${esc(CLAIM_PILL_LABEL[g] || g)} Capacity</th>`).join('')}
-          <th style="width:140px;">Total (RM)</th></tr>
+      <tr>${NS.map(g => `<th>Capacity<br>(${esc(CLAIM_PILL_LABEL[g] || g)})</th>`).join('')}
+          <th>Total<br>(RM)</th></tr>
     </thead>`;
 
   const body = rows.map((r, i) => withMaintScope(r.g, () => `

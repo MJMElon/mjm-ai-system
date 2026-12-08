@@ -188,7 +188,12 @@ async function boot(browser) {
             await page.evaluate(() => document.querySelectorAll('#loading-nursery-pills .npill').length === 0));
   check('the head is No. / Location / Worker, a capacity per nursery and one Total (RM)',
         await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')].map(th => th.textContent.trim())),
-        ['BNN Capacity', 'UNN 1 Capacity', 'UNN 2 Capacity', 'Total (RM)']);
+        ['Capacity(BNN)', 'Capacity(UNN 1)', 'Capacity(UNN 2)', 'Total(RM)']);
+  /* The office: the three nursery columns the same size, a line between them. */
+  const capCols = await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:last-child th')]
+    .map(th => ({ w: Math.round(th.getBoundingClientRect().width), line: getComputedStyle(th).borderLeftStyle })));
+  checkTrue('the three nursery columns are one width', new Set(capCols.slice(0, 3).map(c => c.w)).size === 1);
+  checkTrue('every nursery column and the Total open with a line', capCols.every(c => c.line === 'solid'));
   check('the first head row starts No., Location, Worker',
         await page.evaluate(() => [...document.querySelectorAll('#loading-table thead tr:first-child th')].slice(0, 3).map(th => th.textContent.trim())),
         ['No.', 'Location', 'Worker']);

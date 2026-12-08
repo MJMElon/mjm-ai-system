@@ -9827,6 +9827,14 @@ verification and adjustments the row is filed under (`withMaintScope`,
 calibration has no plot and sits in the worker's own column, so the columns
 add up to what is paid. `loadingClaimData` feeds the screen AND the PDF. No
 money moved, and verification is still per nursery on Work Maintenance.
+The upper cards are **BNN, UNN 1, UNN 2 and Total** (`renderLoadingGlance(D)`;
+a nursery card is what its gang loaded, its Work Maintenance figure). The sheet
+has **ONE Verify & lock and ONE Unlock** (`renderLoadingVerifyLine`,
+`verifyLoadingAll`, `unverifyLoadingAll`): Verify locks every nursery still
+open under its 'maint' scope (so Work Maintenance for it too, which the confirm
+says), Unlock takes back every one verified. The headings are `Capacity` over
+`(BNN)`, one width each, and every nursery column and the Total open with a
+line (`jg-start`), the way each job does on Work Maintenance.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
