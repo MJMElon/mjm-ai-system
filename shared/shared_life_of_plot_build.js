@@ -838,7 +838,6 @@
 .lp-rot-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 14px; margin-left:auto; font-size:11px; font-weight:700; color:#6b5a48; }
 .lp-rot-legend .it { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .lp-rot-legend .sw { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; width:22px; height:14px; border-radius:4px; font-size:9px; font-weight:800; line-height:1; text-align:center; }
-.lp-rot-legend .it.pwk { cursor:help; }
 .lp-rot-legend .sw.ts { border:2px dashed #a8896a; background:rgba(221,160,75,.3); color:#111; }
 .lp-rot-legend .sw.tt { border:2px dashed #a8896a; background:rgba(148,192,0,.3); color:#111; }
 .lp-rot-legend .sw.as { background:#DDA04B; color:#3F2A08; }
@@ -924,7 +923,7 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it pwk" title="Progression window: a batch transplanted late. Its sales and transplant targets are not moved; they are estimated inside this window, from the month its sales target fell due (+10 months) to its late transplant (+10 months). The Estimated sales figure lists the batches."><span class="sw pw"></span>Progression window</span></div>`;
+        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}<span class="it"><span class="sw pw"></span>Progression window</span></div>`;
     }
     /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
        Each plot is one bar: what it sold (or took in) in the year divided by
