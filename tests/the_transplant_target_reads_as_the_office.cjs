@@ -309,11 +309,11 @@ if (F.rot && F.grid) {
     return { bal, sum: (bal.match(/[0-9.]+%/g) || []).reduce((a, x) => a + parseFloat(x), 0), pct: mo.colPct }; };
   // a sale dated after the 3rd culling counts in the culled month (Oct 2025, May 2026)
   const a = sumOf(2025, '2025-10'), b = sumOf(2026, '2026-05');
-  // The office, Dec 2026: the sales % is over what THIS ROUND put in, never the part of the cycle.
+  // The office (the sold percentage, 103 / 551): the sales % is sold over THIS MONTH'S SALES TARGET (its planned quantity).
   // The balance hover is the same share, so it adds to 100 in each month, not to the part.
   ok(Math.abs(a.sum - 100) < 0.05, 'the first month balance is a share of what the round put in: adds up to 100', a);
   ok(Math.abs(b.sum - 100) < 0.05, 'the second month balance is a share of what the round put in: adds up to 100', b);
-  ok(a.pct === 93 && b.pct === 92, 'the cell is the sold share of what the round put in: 5,500 of 5,900 = 93, 3,800 of 4,100 = 92', [a.pct, b.pct]);
+  ok(a.pct === 103 && b.pct === 102, 'the cell is sold over this month\'s sales target: 5,500 of 5,310 = 103, 3,800 of 3,690 = 102', [a.pct, b.pct]);
 }
 console.log(fail ? `\n${fail} FAILED (${pass} ok)` : `\nall good (${pass} ok)`);
 process.exit(fail ? 1 : 0);

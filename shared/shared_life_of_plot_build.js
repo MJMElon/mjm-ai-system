@@ -470,7 +470,12 @@
                 // From Plots & cycles (the office: "你要去plot and cycle那边拿资料"): each
                 // batch transplanted after calibration and its 3rd culling there.
                 const pb = {}; (p.batches || []).forEach(b => { pb[lpBatchKey(b.batch)] = b; });
-                const colBatches = (rd.batches || []).map(x => { const m = pb[x.batch] || {};
+                // A batch of the round counts in this month's sold percentage only once it is part of
+                // the sales (it is in this month's sales target, or it has sold something so far). A
+                // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
+                const srcSet = new Set(Object.keys(fills).filter(b => salesSrc(ym).some(sm => (fills[b][sm] || 0) > 0)));
+                const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
+                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
@@ -493,7 +498,10 @@
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
-                    colPct: cum > 0 ? ((rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0))) : null,
+                    // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
+                    // sales target shows (colPlanB, the office: 103 / 551). With no sales target this
+                    // month it falls back to what the round put in.
+                    colPct: cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null,
                     colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
@@ -705,7 +713,7 @@
                     const tot = bl.reduce((a, b) => a + b.total, 0), sd = bl.reduce((a, b) => a + b.sold, 0), bal = Math.max(0, tot - sd);
                     const L = ['Batch&#9;Sold&#9;Transplant&#9;{span}Sold percentage']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.sold)}&#9;${fmt(b.total)}&#9;`))
-                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
+                        .concat(['—', `Total&#9;${fmt(sd)}&#9;${fmt(tot)}&#9;${x.colPlanB && x.colPlanB.length ? Math.floor(sd / x.colPlanB.reduce((a, b) => a + (Number(b.qty) || 0), 0) * 100) + '%' : (x.colPct != null ? x.colPct + '%' : '')}`]);
                     if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
