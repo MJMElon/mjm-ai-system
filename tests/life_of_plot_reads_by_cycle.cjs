@@ -132,14 +132,14 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Pusingan Jualan & Transplant|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
-  const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Pusingan/.test(b.textContent)).map(b => {
+  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Sales and Transplant Cycles|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
+  const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Cycles/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
     const byTop = {}; words.forEach(([w, top]) => (byTop[top] = byTop[top] || []).push(w));
     return Object.keys(byTop).sort((a, b) => a - b).map(k => byTop[k].join(' ')); }));
   ok(lines2[0] && lines2[0].length === 1 || (lines2[0] && lines2[0][1] === 'by year'), 'Transplant record / by year: the line breaks before "by", never between by and year', lines2[0]);
-  ok(lines2[1] && lines2[1].length === 1 || (lines2[1] && lines2[1][1] === '& Transplant'), 'Pusingan Jualan / & Transplant', lines2[1]);
+  ok(lines2[1] && lines2[1].length === 1 || (lines2[1] && lines2[1][0] === 'Sales and Transplant' && lines2[1][1] === 'Cycles'), 'Sales and Transplant Cycles wraps as Sales and Transplant / Cycles', lines2[1]);
   await page.click('#lp-side button[data-view="record"]');
   await page.waitForTimeout(200);
   const rec = await page.evaluate(() => {
@@ -293,7 +293,7 @@ const DATA = {
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
-  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Pusingan Jualan & Transplant/.test(rot.sub), 'the side bar opens Pusingan Jualan & Transplant; the heading stays Life of Plot', rot);
+  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Sales and Transplant Cycles/.test(rot.sub), 'the side bar opens Sales and Transplant Cycles; the heading stays Life of Plot', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   // No hover on the grid ("我不要hover了"): a figure with more to say LIFTS under the
