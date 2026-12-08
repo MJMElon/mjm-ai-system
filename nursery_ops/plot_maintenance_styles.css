@@ -2453,7 +2453,14 @@ th.wk-th.sp-title{text-align:left !important;}
 /* Loading Seedlings: the heading is frozen (_freezeLoadingHead). The wrapper
    scrolls both ways inside the window, and each heading cell is pinned at
    the top the script measured for its row. */
-#tab-payroll .tbl-wrap.ls-freeze{overflow:auto;max-height:calc(100vh - 90px);padding:0;}
+#tab-payroll .tbl-wrap.ls-freeze{overflow:auto;max-height:calc(100vh - 90px);padding:0;overscroll-behavior-x:contain;
+  scrollbar-width:auto;scrollbar-color:#9db8a6 #eef3f0;}
+/* The sideways scrollbar is a real bar, not an overlay that fades away,
+   because it is how the office reaches the workers off the right edge. */
+#tab-payroll .tbl-wrap.ls-freeze::-webkit-scrollbar{height:12px;width:12px;}
+#tab-payroll .tbl-wrap.ls-freeze::-webkit-scrollbar-track{background:#eef3f0;}
+#tab-payroll .tbl-wrap.ls-freeze::-webkit-scrollbar-thumb{background:#9db8a6;border-radius:6px;border:2px solid #eef3f0;}
+#tab-payroll .tbl-wrap.ls-freeze::-webkit-scrollbar-corner{background:#eef3f0;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table{border-collapse:separate;border-spacing:0;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table thead th{position:sticky;z-index:4;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table .ls-fz{position:sticky;z-index:3;}
