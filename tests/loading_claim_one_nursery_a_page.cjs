@@ -106,14 +106,18 @@ const checkTrue = (name, got) => check(name, !!got, true);
     const NS = ['BNN', 'UNN1', 'UNN2'];
     const z = () => ({ BNN: 0, UNN1: 0, UNN2: 0 });
     const rows = [];
-    NS.forEach((g, k) => [1, 2].forEach(i => {
+    /* BNN carries TWELVE workers: with room kept on every page for the
+       Grand Total and the verified line, its Sub Total went onto a page of
+       its own (*"为什么BNN的Subtotal在第二页，放在同一页"*). */
+    const COUNT = { BNN: 12, UNN1: 2, UNN2: 2 };
+    NS.forEach((g, k) => Array.from({ length: COUNT[g] }, (_, j) => j + 1).forEach(i => {
       const caps = z(); caps[g] = 100 * (k + 1);
       rows.push({ g, w: `${g} Worker ${i}`, caps, cap: caps[g], worked: caps[g], pay: caps[g] / 10,
                   paid: true, capCal: null, rmCal: null });
     }));
     const sub = {};
     NS.forEach((g, k) => { const caps = z(); caps[g] = 200 * (k + 1);
-      sub[g] = { caps, cap: caps[g], rm: caps[g] / 10, n: 2 }; });
+      sub[g] = { caps, cap: caps[g], rm: caps[g] / 10, n: COUNT[g] }; });
     const D = { t: { label: 'Loading Seedlings', code: 'loading_seedlings' }, code: 'loading_seedlings', NS, rows,
       notes: [], capTot: { BNN: 200, UNN1: 400, UNN2: 600 }, capGrand: 1200, unc: z(), anyUnc: false,
       capBy: { BNN: 200, UNN1: 400, UNN2: 600 }, wdBy: {}, rmTotal: 120, capAllSum: 1200, wd: 120, gap: 0,
@@ -123,7 +127,7 @@ const checkTrue = (name, got) => check(name, !!got, true);
     try { await window.downloadLoadingPDF(); }
     catch (e) { return { err: String(e && e.message || e) }; }
     const d = window.__PDFS[window.__PDFS.length - 1];
-    return d ? { pages: d.page, lines: d.lines } : { err: 'no PDF made' };
+    return d ? { pages: d.page, lines: d.lines, rects: d.rects } : { err: 'no PDF made' };
   });
 
   if (out.err) { check('the form is produced', out.err, null); }
@@ -138,6 +142,9 @@ const checkTrue = (name, got) => check(name, !!got, true);
   check('UNN 2 ends at its Sub Total on page 3', pageOf('Sub Total (UNN 2)'), 3);
   check('each nursery’s workers are on its own page',
         ['BNN', 'UNN1', 'UNN2'].map(g => pagesOf(new RegExp('^' + g + ' Worker'))), [[1], [2], [3]]);
+
+  check('no table row runs past the foot of a page (A4 landscape is 210 tall)',
+        (out.rects || []).filter(r => r.y + r.h > 210 - 5).length, 0);
 
   console.log('\nThe verify details go with UNN 2');
   check('the Grand Total is on the UNN 2 page', pageOf('Grand Total'), 3);

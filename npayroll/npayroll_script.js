@@ -6338,6 +6338,25 @@ function renderReportStatus(key) {
   if (r && cell) cell.innerHTML = _reportStatus(r, pick ? pick.value : '');
 }
 
+/* VIEW, PRINT AND DOWNLOAD ARE ICONS (the office: *"Nursery Report, 用 Icon
+   做view / print / download"*). Each carries its word as a tooltip, an
+   aria-label and hidden text, so a screen reader or a test still reads it.
+   View opens the form in a new tab to look at; Print prints it; Download
+   saves it. All three are the same builder (runReport), so they cannot
+   disagree. */
+const REP_ICONS = {
+  view:  { label: 'View',     svg: '<path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/>' },
+  print: { label: 'Print',    svg: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>' },
+  save:  { label: 'Download', svg: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>' }
+};
+function REP_ICON_BTN(how, key) {
+  const i = REP_ICONS[how];
+  return `<button type="button" class="btn rep-ic${how === 'save' ? ' rep-ic-dl' : ''}" data-how="${how}"
+    title="${i.label}" aria-label="${i.label}" onclick="runReport('${key}', '${how}')"><svg viewBox="0 0 24 24"
+    width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true">${i.svg}</svg><span class="sr-only">${i.label}</span></button>`;
+}
+
 function renderReport() {
   const tbl = $('report-table');
   if (!tbl) return;
@@ -6346,7 +6365,7 @@ function renderReport() {
   const list = REPORTS.filter(r => may(r.page, 'export'));
   tbl.innerHTML = `
     <thead><tr><th class="l">Report</th><th class="l">Nursery / section</th>
-      <th class="l">Status</th><th style="width:220px;"></th></tr></thead>
+      <th class="l">Status</th><th style="width:150px;"></th></tr></thead>
     <tbody>${list.length ? list.map(r => {
       const opts = r.select ? _pickerOptions(r.select, r.keepAll) : [];
       const cur = r.select && $(r.select) ? $(r.select).value : '';
@@ -6359,8 +6378,7 @@ function renderReport() {
         <td class="l">${scope}</td>
         <td class="l" id="rep-status-${r.key}">${_reportStatus(r, r.select ? (opts.some(o => o.v === cur) ? cur : (opts[0] || {}).v) : '')}</td>
         <td><div class="rep-actions">
-          <button type="button" class="btn btn-sm" onclick="runReport('${r.key}', 'print')">&#128424; Print</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick="runReport('${r.key}', 'save')">&#8681; Download</button>
+          ${REP_ICON_BTN('view', r.key)}${REP_ICON_BTN('print', r.key)}${REP_ICON_BTN('save', r.key)}
         </div></td>
       </tr>`; }).join('')
       : `<tr><td colspan="4" class="empty">No report is open to this login.</td></tr>`}</tbody>`;
@@ -6376,7 +6394,10 @@ async function runReport(key, how) {
   const sel = r.select ? $(r.select) : null;
   const was = sel ? sel.value : null;
   if (sel && pick) sel.value = pick.value;
-  _pdfHow = how === 'print' ? 'print' : 'save';
+  /* View opens its tab NOW, inside the click and before any await, or a
+     popup blocker eats it; pdfOut then points it at the form. */
+  _pdfViewWin = how === 'view' ? window.open('', '_blank') : null;
+  _pdfHow = how === 'print' ? 'print' : (how === 'view' ? 'view' : 'save');
   try {
     if (r.before) await r.before();
     await r.run();
@@ -6384,6 +6405,9 @@ async function runReport(key, how) {
     pdfFailed(r.label, e);
   } finally {
     _pdfHow = 'save';
+    // A form that was never produced (nothing that month) leaves no blank tab.
+    if (_pdfViewWin && !_pdfViewUsed) { try { _pdfViewWin.close(); } catch (_) {} }
+    _pdfViewWin = null; _pdfViewUsed = false;
     if (sel && was !== null) sel.value = was;
   }
 }
@@ -6418,9 +6442,16 @@ function pdfGuard(what, fn) {
    because a new tab is what a popup blocker eats. `how` defaults to what
    the Report page asked for (_pdfHow), so a builder never has to know
    which of the two buttons was pressed. */
-let _pdfHow = 'save';
+let _pdfHow = 'save', _pdfViewWin = null, _pdfViewUsed = false;
 function pdfOut(doc, file, how) {
-  if ((how || _pdfHow) !== 'print') { doc.save(file); return; }
+  const h = how || _pdfHow;
+  if (h === 'view') {
+    const url = doc.output('bloburl');
+    if (_pdfViewWin && !_pdfViewWin.closed) { _pdfViewWin.location.href = url; _pdfViewUsed = true; return; }
+    if (window.open(url, '_blank')) return;
+    doc.save(file); return;      // the tab was blocked: a download beats nothing
+  }
+  if (h !== 'print') { doc.save(file); return; }
   doc.autoPrint();
   const url = doc.output('bloburl');
   const old = document.getElementById('payroll-print-frame');
@@ -7188,24 +7219,45 @@ function _downloadLoadingPDF() {
     pdfCell(doc, X[iTot], y, COL[iTot], h, rm == null ? '—' : money(rm), { bold: true, size: 8.5, nowrap: true, fill });
     y += h;
   };
-  let i = -1;
+  /* WHAT THE FOOT OF A PAGE KEEPS, PER NURSERY (the office: *"为什么BNN的
+     Subtotal在第二页，放在同一页"*). Every page used to keep room for the
+     Grand Total, the Not claimed lines and the verified line, which only
+     the LAST nursery's page carries -- so BNN's Sub Total was pushed onto a
+     page of its own by room kept for something that is not on BNN's page.
+     A nursery that is not the last keeps a bottom margin only. And a
+     nursery whose rows still do not fit is drawn a little SHORTER (down to
+     SQUEEZE_MIN of a row) so it ends at its own Sub Total on its own page;
+     only past that does it break at the page edge with the head again. */
+  const PAGE_FLOOR = 12, SQUEEZE_MIN = 0.68;
+  const lastG = list.filter(r => r.subOf).map(r => r.subOf).pop();
+  let floor = PAGE_H - FOOT_RESERVE, k = 1;
+  const startGroup = (g) => {
+    floor = PAGE_H - (g === lastG ? FOOT_RESERVE : PAGE_FLOOR);
+    const need = rows.filter(r => r.g === g)
+      .reduce((s, r) => s + (calibrationText(r.capCal, r.rmCal) ? ROW_H_CAL : ROW_H), 0) + ROW_H;
+    k = need > floor - y ? Math.max(SQUEEZE_MIN, (floor - y) / need) : 1;
+  };
+  let i = -1, gOn = null;
   list.forEach((r) => {
     if (r.pageBreak) { doc.addPage(); y = drawHead(); return; }
+    const g = r.subOf || r.g;
+    if (g !== gOn) { gOn = g; startGroup(g); }
     if (r.subOf) {
-      if (y + ROW_H > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
+      const h = ROW_H * k;
+      if (y + h > floor + 0.01) { doc.addPage(); y = drawHead(); }
       const S = D.sub[r.subOf];
-      lineRow(`Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, S.caps, S.cap, S.rm, SF, ROW_H);
+      lineRow(`Sub Total (${CLAIM_PILL_LABEL[r.subOf] || r.subOf})`, S.caps, S.cap, S.rm, SF, h);
       return;
     }
     i++;
     const cal = calibrationText(r.capCal, r.rmCal);
-    const rh = cal ? ROW_H_CAL : ROW_H;
-    if (y + rh > PAGE_H - FOOT_RESERVE) { doc.addPage(); y = drawHead(); }
+    const rh = (cal ? ROW_H_CAL : ROW_H) * k;
+    if (y + rh > floor + 0.01) { doc.addPage(); y = drawHead(); }
     const z = i % 2 ? [250, 250, 253] : null;
     pdfCell(doc, X[0], y, COL[0], rh, String(i + 1), { size: 8, nowrap: true, fill: z });
     pdfCell(doc, X[1], y, COL[1], rh, CLAIM_PILL_LABEL[r.g] || r.g, { size: 8, nowrap: true, fill: z });
     pdfWorkerCell(doc, X[2], y, COL[2], rh, r.w, cal, { size: 8, fill: z });
-    NS.forEach((o, k) => pdfCell(doc, X[3 + k], y, COL[3 + k], rh, capFmt(r.caps[o] || 0), { size: 7.5, nowrap: true, fill: z }));
+    NS.forEach((o, k2) => pdfCell(doc, X[3 + k2], y, COL[3 + k2], rh, capFmt(r.caps[o] || 0), { size: 7.5, nowrap: true, fill: z }));
     pdfCell(doc, X[iCap], y, COL[iCap], rh, capFmt(r.cap || 0), { size: 7.5, nowrap: true, fill: z });
     pdfCell(doc, X[iTot], y, COL[iTot], rh, money(r.paid ? r.pay : 0), { bold: true, size: 8, nowrap: true, fill: z });
     y += rh;

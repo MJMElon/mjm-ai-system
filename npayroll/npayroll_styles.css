@@ -740,7 +740,13 @@ body:not([data-tab="payroll"]) .side-nav .side-sub.active { background: transpar
 .ap-open { color: var(--amber-tx); font-weight: 700; }
 .ap-done { color: var(--green); font-weight: 700; }
 .ap-lock { color: var(--red); font-weight: 700; }
-.rep-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.rep-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: nowrap; width: max-content; margin-left: auto; }
+/* View / Print / Download on the Report page: square icon buttons. */
+.rep-ic { height: var(--h-ctl); width: var(--h-ctl); min-width: var(--h-ctl); padding: 0; }
+.rep-ic-dl { background: var(--ink); border-color: var(--ink); color: #fff; }
+.rep-ic-dl:hover { background: var(--ink-dark); border-color: var(--ink-dark); }
+.rep-ic .sr-only, .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 
 /* ── CLAIM TABLES GROUPED BY JOB ───────────────────────────────────────

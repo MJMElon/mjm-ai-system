@@ -14714,6 +14714,23 @@ own (title and cards again) and ends it at its Sub Total; the Grand Total, the
 Not claimed lines and the verified line follow the LAST nursery (UNN 2) on its
 page, never a page by themselves. The table head is three rows of one height
 (7mm each) and every title in it one size (`HS`, 7.5), the rate row included.
-A nursery longer than a page still breaks at the page edge with the head again.
-`tests/loading_claim_one_nursery_a_page.cjs` (8 of 10 fail on the previous
-code). Nothing to run in the database.
+**Only the LAST nursery's page keeps room for the Grand Total and the
+verified line**; the others keep a 12mm margin (`PAGE_FLOOR`). Keeping 30mm on
+every page is what pushed BNN's Sub Total onto a page of its own (*"为什么BNN的
+Subtotal在第二页"*). A nursery whose rows still do not fit is drawn with
+shorter rows, down to `SQUEEZE_MIN` (0.68) of a row, so it ends at its own Sub
+Total; only past that does it break at the page edge with the head again.
+`tests/loading_claim_one_nursery_a_page.cjs` (BNN with twelve workers; 7 of 11
+fail on the previous code). Nothing to run in the database.
+
+## Nursery Payroll Report: View, Print, Download are three icons
+
+Every row of the Report page carries three square icon buttons (`REP_ICON_BTN`):
+**View** (an eye) opens the form in a new tab, **Print** (a printer) prints it,
+**Download** (an arrow, the green one) saves it. Each keeps its word as a
+tooltip, `aria-label` and hidden text. All three go through `runReport`, so
+they are one builder. View opens its tab INSIDE the click, before any await,
+or a popup blocker eats it; `pdfOut` points that tab at the form, closes it if
+no form was made, and downloads instead if the tab was blocked.
+`.rep-actions` does not wrap. Section 5 of
+`tests/nursery_payroll_has_a_side_bar.cjs`.
