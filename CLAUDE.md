@@ -14665,6 +14665,9 @@ charge"*.
   `jcLiRemove`), saved by the same Save as ONE `nops_maint_config` row,
   `loading_incentive_groups`. Who is in a group is read off the register on
   every draw. Each person in charge is listed against the month total.
+- **The person table is two columns** (the office): Person in charge on
+  the left, Qty on the right over its figures, no Group column, and a
+  Total row (each person's qty added up).
 - **Nothing is priced or claimed yet**; the payroll does not read it.
   Nothing to run in the database. `tests/loading_seedlings_incentive.cjs`.
 
