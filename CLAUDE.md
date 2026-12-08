@@ -9887,6 +9887,11 @@ No nursery code sits under a name any more.
 `LS_LOADING_GANGS`; the office: *"要Show out全部的Worker"*): the whole BNN,
 UNN1 and UNN2 loading lists, ticked or not, so any gang can be ticked on any
 DO. The PDF still prints only the workers ticked that month.
+**The heading is frozen on screen** (*"Freeze this title"*): `_freezeLoadingHead`
+turns the sheet's wrapper into a scroll box capped at the window
+(`.tbl-wrap.ls-freeze`) and pins every heading cell at the measured height of
+the rows above it. Only this sheet; `_renderPayrollBody` takes the class off.
+
 **The PDF has the same sections** (`loadingLayout` returns `groups` and
 `grpH`): a band naming each nursery over its names, every section printed
 whatever is folded on screen, and a worker column wide enough that the band

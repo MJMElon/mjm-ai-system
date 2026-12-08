@@ -1280,6 +1280,7 @@ function renderPayroll() {
 function _renderPayrollBody() {
   const tbl = document.getElementById('payroll-table');
   if (!tbl) return;
+  { const w = tbl.closest('.tbl-wrap'); if (w) w.classList.remove('ls-freeze'); }
   /* A MAIN NURSERY JOB NEVER DRAWS UNDER THE PRE NURSERY. The circles already
      follow the side bar when a job is picked, but a sheet drawn while the
      nursery on the row is still Pre Nursery read "Pre Nursery — Nov 2026"
@@ -3453,6 +3454,28 @@ function renderLoadingSeedlingsPayroll() {
       <td>${capFmt(grand)}</td></tr>
   </tfoot>`;
   tbl.innerHTML = h;
+  _freezeLoadingHead(tbl);
+}
+
+/* THE HEADING STAYS PUT (the office: *"Freeze this title"*). The wrapper
+   already scrolls sideways, which makes it the scroll box for sticky too, so
+   it also scrolls DOWN, capped at the window, and every heading cell is
+   pinned at the height of the rows above it -- measured, because the name
+   row is as tall as the longest name. Only this sheet: the class comes off
+   on every other one (_renderPayrollBody). */
+function _freezeLoadingHead(tbl) {
+  const wrap = tbl && tbl.closest('.tbl-wrap');
+  if (!wrap || !tbl.tHead) return;
+  wrap.classList.add('ls-freeze');
+  const pin = () => {
+    let top = 0;
+    Array.from(tbl.tHead.rows).forEach(tr => {
+      Array.from(tr.cells).forEach(th => { th.style.top = top + 'px'; });
+      top += tr.getBoundingClientRect().height;
+    });
+  };
+  pin();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pin).catch(() => {});
 }
 
 /* The sections of the Loading Seedlings sheet: this nursery first, then the
