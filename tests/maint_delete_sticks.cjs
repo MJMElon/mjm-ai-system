@@ -172,12 +172,20 @@ const ticked = (page, plot) => page.evaluate((p) => {
     });
     await page.waitForTimeout(150);
 
+    /* ASKED OF WHAT THE SENTENCE SAYS, never of its exact words. These three
+       were pinned to the spelling — *bring it straight back*, *will be
+       cleared* — and the wording was rewritten (*so the schedule does not
+       rebuild it*, *is cleared as well*) without one thing about the
+       behaviour moving: the row goes and the tick goes with it, which is
+       what the two checks under this still drive. A check that fails over a
+       change it was never about is a check nobody can read their own red
+       out of. */
     checkTrue('the confirm says the job is on the schedule',
               /on .* SCHEDULE/i.test(asked[0] || ''));
     checkTrue('…and that the row would otherwise come straight back',
-              /bring it straight back/i.test(asked[0] || ''));
+              /(come back|comes back|rebuild it|straight back)/i.test(asked[0] || ''));
     checkTrue('…and that the tick goes with it',
-              /tick on plot B1 will be cleared/i.test(asked[0] || ''));
+              /tick on plot B1[^.]*clear/i.test(asked[0] || ''));
     checkTrue('…and what else that means — the FC’s board is built from it',
               /week board/i.test(asked[0] || ''));
 
@@ -266,7 +274,12 @@ const ticked = (page, plot) => page.evaluate((p) => {
       openRecModal();
       const set = (id, v) => { const el = document.getElementById(id);
                                el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
-      set('rf-tarikh', ''); set('rf-jenis', 'Merumput');
+      /* IT CARRIES A WORK DATE, and that is not decoration: a row with no
+         date is work nobody did, so its quantity reads 0 whatever was keyed
+         (*"没有日期的就是当作没做 没做=0"*). This used to key an empty date
+         and then ask for 4,755 back, which is the page obeying the office
+         and the check calling it a fault. */
+      set('rf-tarikh', '2026-11-04'); set('rf-jenis', 'Merumput');
       set('rf-racun', 'Keyed by hand'); set('rf-plot', 'B3');
       set('rf-batch', '268'); set('rf-qty', '4755');
       saveRec();
@@ -335,6 +348,9 @@ const ticked = (page, plot) => page.evaluate((p) => {
       const row = [...document.querySelectorAll('#rec-body tr')]
         .find((tr) => tr.children.length > 3 && /Antracol/.test(tr.textContent));
       row.querySelector('.btn:not(.btn-danger):not(.btn-check)').click();
+      /* The date as well, for the reason the section above gives: a row
+         with none reads 0 however much was keyed into it. */
+      document.getElementById('rf-tarikh').value = '2026-11-04';
       document.getElementById('rf-batch').value = '268';
       document.getElementById('rf-qty').value = '4755';
       saveRec();
@@ -391,14 +407,22 @@ const ticked = (page, plot) => page.evaluate((p) => {
     await openTab('approved');
     await page.waitForTimeout(120);
     checkTrue('it checks', await isChecked());
-    checkTrue('…AND IT OFFERS UNCHECK, not a dead end',
-              (await btns()).includes('Uncheck'));
+    /* THE WAY BACK IS THE CHIP ITSELF, which is what stops it being a dead
+       end. It was an `Uncheck` icon button of this table's own; the office
+       asked for one look across the five sheets — *"我要和work record一样"* —
+       so a checked row now wears the shared green ✓ CHECKED, and pressing
+       THAT is what unchecks. The check asks for one control that undoes it,
+       rather than for the word, and the press below finds it the same way —
+       looking for /Uncheck/ found nothing and took the harness down on a
+       `.click` of undefined, with everything under it unasked. */
+    checkTrue('…AND THE CHIP IS THE WAY BACK, not a dead end',
+              (await btns()).length === 1 && /CHECKED/i.test((await btns())[0]));
 
     asked.length = 0;
     await page.evaluate(() => {
       const r = [...document.querySelectorAll('#rec-body tr')]
         .find((tr) => tr.children.length > 3 && /Antracol/.test(tr.textContent));
-      [...r.querySelectorAll('.btn')].find((b) => /Uncheck/.test(b.textContent)).click();
+      r.querySelector('.rec-checked-badge').click();
     });
     await page.waitForTimeout(120);
     checkTrue('it asks first, saying what unchecking undoes',
