@@ -5120,7 +5120,19 @@ function _loadingClaimData(ym, monthTxt) {
     capBy[g] = capAll;
     if (rate == null) { wdKnown = false; wdBy[g] = null; }
     else { wdBy[g] = Math.round(cap2(capAll) * Math.round(rate * 100000) / 1000) / 100; wdSum += wdBy[g]; }
-    view.wk.forEach(w => {
+    /* THE NAMES ARE THE LOADING SEEDLINGS SHEET'S (the office: *"工人名字要从
+       Operation那边的Loading Seedlings那边得来 … 不要show Inactive的worker"*):
+       that nursery's loading crew as Worker Activity lists it, an inactive
+       worker left out unless they have loading this month -- the same
+       dropEmptyLeavers rule the sheet draws its columns by, so a leaver with
+       work is still paid and one with none is not a line. */
+    const crew = maintJobNames(g, ym, code);
+    const gone = new Set((workers || []).filter(x => x.active === false).map(x => String(x.full_name).trim()));
+    view.wk.filter(w => {
+      if (view.capOf(w, code) || adjOf('maint', g, w, code)) return true;
+      // A crew list that could not be read (no register) narrows nothing.
+      return (!crew.length || crew.includes(w)) && !gone.has(String(w).trim());
+    }).forEach(w => {
       const paidCap = view.capOf(w, code);
       const sp = split[w] || {};
       const caps = {};

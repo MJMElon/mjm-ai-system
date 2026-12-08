@@ -3387,23 +3387,36 @@ function renderLoadingSeedlingsPayroll() {
   const rows = loadingSeedlingsRows(n, m);
   const payTh = (txt, w, cls) =>
     `<th class="${cls || ''}" style="min-width:${w}px;"><div class="th-wrap" style="max-width:${w}px;">${txt}</div></th>`;
+  /* ONE SECTION PER NURSERY (the office: *"Label BNN / UNN1 / UNN2 before the
+     worker name … make it 1 section 1 section"*): the columns are grouped by
+     the gang a tick is stored under, this nursery first, under a heading
+     that folds the section away. A folded section is one narrow column that
+     counts its ticks on each row; nothing it holds stops counting -- the
+     shares are worked out over every worker whatever is on screen. */
+  const groups = _loadingGroups(wk, n);
+  const span = groups.reduce((a, gr) => a + (gr.open ? gr.cols.length : 1), 0);
   let h = `<thead>
-    <tr><th class="wk-th" colspan="${5 + wk.length + 1}">${t('tab.loadingSeedlings')}</th></tr>
+    <tr><th class="wk-th" colspan="${5 + span + 1}">${t('tab.loadingSeedlings')}</th></tr>
     <tr>
-      ${payTh(t('pay.date'), 92)}
-      ${payTh(t('pay.customer'), 140)}
-      ${payTh(t('pay.doNumber'), 96)}
-      ${payTh(t('pay.doNursery'), 80)}
-      ${payTh(t('pay.qtyLoaded'), 108)}
-      ${wk.map(c => payTh(_loadingColHtml(c, n), 108).replace('max-width:108px', 'max-width:none')).join('')}
-      ${payTh(t('pay.perWorker'), 112)}
+      ${[[t('pay.date'), 92], [t('pay.customer'), 140], [t('pay.doNumber'), 96], [t('pay.doNursery'), 80], [t('pay.qtyLoaded'), 108]]
+        .map(([x, w]) => payTh(x, w).replace('<th ', '<th rowspan="2" ')).join('')}
+      ${groups.map(gr => `<th class="ls-grp${gr.open ? '' : ' ls-grp-shut'}" colspan="${gr.open ? gr.cols.length : 1}">
+          <button type="button" class="ls-grp-btn" onclick="toggleLoadingGang('${gr.g}')" aria-expanded="${gr.open}"
+            title="${gr.open ? 'Collapse' : 'Expand'} ${esc(gr.g)}">${gr.open ? '&#9662;' : '&#9656;'} ${esc(gr.g)}
+            <span class="ls-grp-n">${gr.cols.length}</span></button></th>`).join('')}
+      ${payTh(t('pay.perWorker'), 112).replace('<th ', '<th rowspan="2" ')}
+    </tr>
+    <tr>
+      ${groups.map(gr => gr.open
+        ? gr.cols.map(c => payTh(_loadingColHtml(c, n), 108).replace('max-width:108px', 'max-width:none').replace('class="', 'class="ls-g-' + gr.g + (c === gr.cols[0] ? ' ls-first' : '') + ' ')).join('')
+        : `<th class="ls-shut-h" style="min-width:56px;">&mdash;</th>`).join('')}
     </tr></thead><tbody>`;
 
   const totals = wk.map(() => 0);
   let capTotal = 0;
 
   if (!rows.length) {
-    h += `<tr><td colspan="${5 + wk.length + 1}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.noDOs')}</td></tr>`;
+    h += `<tr><td colspan="${5 + span + 1}" style="padding:1.6rem;text-align:center;color:var(--text-faint);">${t('pay.noDOs')}</td></tr>`;
   } else {
     rows.forEach(row => {
       const { d, qty } = row;
@@ -3412,13 +3425,18 @@ function renderLoadingSeedlingsPayroll() {
       shares.forEach((v, i) => { totals[i] += v; });
       const shareTxt = _loadingShareText(shares);
       capTotal += qty;
+      const cell = (c, i) => `<td class="check-td${i === 0 ? ' ls-first' : ''}${(by[c.g] || []).includes(c.w) ? ' ticked' : ''}" onclick="toggleDoWorkerTick(${d.id},'${c.g}','${String(c.w).replace(/'/g, "\\'")}')" title="${esc(_loadingColHead(c, n))}"></td>`;
       h += `<tr>
         <td style="font-weight:600;white-space:nowrap;">${d.delivery_date ? new Date(d.delivery_date).toLocaleDateString('en-MY') : '—'}</td>
         <td class="plot-td">${esc(d.remark || '—')}</td>
         <td>${esc(d.do_number || '—')}</td>
         <td class="do-nursery" style="white-space:nowrap;">${esc(_doPlotNurseries(d).join(' / ') || '—')}</td>
         <td>${qty.toLocaleString()}</td>
-        ${wk.map(c => `<td class="check-td${(by[c.g] || []).includes(c.w) ? ' ticked' : ''}" onclick="toggleDoWorkerTick(${d.id},'${c.g}','${String(c.w).replace(/'/g, "\\'")}')" title="${esc(_loadingColHead(c, n))}"></td>`).join('')}
+        ${groups.map(gr => {
+          if (gr.open) return gr.cols.map(cell).join('');
+          const on = gr.cols.filter(c => (by[c.g] || []).includes(c.w)).length;
+          return `<td class="ls-shut" title="${esc(gr.g)}: ${on} ticked">${on || ''}</td>`;
+        }).join('')}
         <td style="font-weight:700;">${shareTxt}</td>
       </tr>`;
     });
@@ -3429,10 +3447,35 @@ function renderLoadingSeedlingsPayroll() {
     <tr class="jumlah-tr">
       <td class="th-left" colspan="4">${t('pay.totalCap')}</td>
       <td>${capTotal ? capTotal.toLocaleString() : '—'}</td>
-      ${totals.map(v => `<td>${capFmt(v)}</td>`).join('')}
+      ${groups.map(gr => gr.open
+        ? gr.cols.map((c, i) => `<td${i === 0 ? ' class="ls-first"' : ''}>${capFmt(totals[wk.indexOf(c)])}</td>`).join('')
+        : `<td class="ls-first">${capFmt(gr.cols.reduce((a, c) => a + totals[wk.indexOf(c)], 0))}</td>`).join('')}
       <td>${capFmt(grand)}</td></tr>
   </tfoot>`;
   tbl.innerHTML = h;
+}
+
+/* The sections of the Loading Seedlings sheet: this nursery first, then the
+   others in the fixed order, each {g, cols, open}. Folding is kept per
+   machine, because it is how somebody likes to read the sheet. */
+const LS_GANG_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2'];
+const LS_SHUT_KEY = 'mjm_loading_sections_shut';
+function _loadingShut() {
+  try { return new Set(JSON.parse(localStorage.getItem(LS_SHUT_KEY) || '[]')); } catch (_) { return new Set(); }
+}
+function _loadingGroups(wk, n) {
+  const shut = _loadingShut();
+  const order = [n].concat(LS_GANG_ORDER.filter(g => g !== n));
+  const by = {};
+  wk.forEach(c => { (by[c.g] || (by[c.g] = [])).push(c); });
+  const gs = order.filter(g => by[g]).concat(Object.keys(by).filter(g => !order.includes(g)));
+  return gs.map(g => ({ g, cols: by[g], open: !shut.has(g) }));
+}
+function toggleLoadingGang(g) {
+  const shut = _loadingShut();
+  if (shut.has(g)) shut.delete(g); else shut.add(g);
+  try { localStorage.setItem(LS_SHUT_KEY, JSON.stringify([...shut])); } catch (_) {}
+  renderLoadingSeedlingsPayroll();
 }
 
 /* ── Seed Planting (Pre Nursery) ─────────────────────────────────────────
@@ -6173,9 +6216,9 @@ function _loadingColHead(c, n) {
   return c.g === n ? c.w : `${c.w} (${c.g})`;
 }
 function _loadingColHtml(c, n) {
-  const name = `<span class="ls-name" style="white-space:nowrap;">${esc(c.w)}</span>`;
-  return c.g === n ? name
-    : `${name}<span class="ls-gang" style="display:block;font-size:10px;font-weight:600;opacity:.6;letter-spacing:.02em;">${esc(c.g)}</span>`;
+  /* The nursery is the SECTION heading above the name now (the office: *"名字
+     下面有nursery的全部remove，换成上面的那样"*), so the cell is the name alone. */
+  return `<span class="ls-name" style="white-space:nowrap;">${esc(c.w)}</span>`;
 }
 
 /* A JOB THE OFFICE ADDED. Work is a figure or a tick on one of its rows. */

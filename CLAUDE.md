@@ -9835,6 +9835,17 @@ open under its 'maint' scope (so Work Maintenance for it too, which the confirm
 says), Unlock takes back every one verified. The headings are `Capacity` over
 `(BNN)`, one width each, and every nursery column and the Total open with a
 line (`jg-start`), the way each job does on Work Maintenance.
+The claim's NAMES are the Loading Seedlings sheet's: that nursery's loading
+crew (`maintJobNames(g, ym, 'loading_seedlings')`), an inactive worker left
+out unless they have loading or an adjustment that month (the sheet's own
+dropEmptyLeavers rule). A crew list that cannot be read narrows nothing.
+
+**On Worker Activity the Loading Seedlings sheet is one SECTION per nursery**
+(`_loadingGroups`): this nursery first, then BNN / UNN1 / UNN2, each under a
+heading that folds it (`toggleLoadingGang`, kept per machine in
+`mjm_loading_sections_shut`). A folded section is one narrow column counting
+its ticks on each row; the shares are still worked out over every worker.
+No nursery code sits under a name any more.
 
 **AND THEN THE SHEET WENT BACK TO THE PLOT, and the office asked for it**
 (Dec 2026: *"BNN = BNN DO only"*). A Loading Seedlings TAB lists the DOs
