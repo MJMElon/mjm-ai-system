@@ -70,8 +70,8 @@ const transplPdf = PAY.slice(PAY.indexOf('async function _downloadTransplantPDF'
                              PAY.indexOf('/* THE PLOT SUMMARY, ON THE CLAIM FORM'));
 checkTrue('the Transplanting claim takes the full month',
           /const monthTxt = monthLabelFull\(monthValue\(\)\)/.test(transplPdf));
-checkTrue('so do the Monthly Payroll and the Work Maintenance claim',
-          (PAY.match(/pdfTitle\(doc, \['MONTHLY PAYROLL'[^;]*monthLabelFull/s) ? 1 : 0)
+checkTrue('so do the Payroll Summary and the Work Maintenance claim',
+          (PAY.match(/pdfTitle\(doc, \['PAYROLL SUMMARY'[^;]*monthLabelFull/s) ? 1 : 0)
           + (PAY.match(/SALARY CLAIM FORM — WORK MAINTENANCE[^;]*monthLabelFull/s) ? 1 : 0) === 2);
 /* monthLabel() itself must NOT change: the maintenance module STORES its
    month in that shape, so making it full would be a change of key. */

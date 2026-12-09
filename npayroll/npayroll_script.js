@@ -6339,19 +6339,25 @@ const summarySectionName = s => {
 };
 /* A heading on two lines: an added job is its name over its description;
    any other is split at the space nearest its middle. */
-function summaryHeadHtml(c) {
+/* The lines of a heading, for the screen and the PDF alike: { lines, desc }. */
+function summaryHeadLines(c) {
   const j = String(c.k || '').indexOf('cj:') === 0
     ? (typeof maintCustomJobs !== 'undefined' ? maintCustomJobs : []).find(x => x && 'cj:' + x.key === c.k) : null;
   const desc = j && String(j.desc || '').trim();
-  if (desc) return `${esc(c.label)}<br><span class="sum-desc">${esc(desc)}</span>`;
+  if (desc) return { lines: [String(c.label), desc], desc: true };
   const w = String(c.label || '').split(' ');
-  if (w.length < 2) return esc(c.label);
+  if (w.length < 2) return { lines: [String(c.label || '')], desc: false };
   let best = 1, diff = Infinity;
   for (let i = 1; i < w.length; i++) {
     const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length);
     if (d < diff) { diff = d; best = i; }
   }
-  return `${esc(w.slice(0, best).join(' '))}<br>${esc(w.slice(best).join(' '))}`;
+  return { lines: [w.slice(0, best).join(' '), w.slice(best).join(' ')], desc: false };
+}
+function summaryHeadHtml(c) {
+  const h = summaryHeadLines(c);
+  if (h.desc) return `${esc(h.lines[0])}<br><span class="sum-desc">${esc(h.lines[1])}</span>`;
+  return h.lines.map(esc).join('<br>');
 }
 /* Each part of the summary opens and closes on its heading. Kept per page
    load only. */
@@ -7156,6 +7162,28 @@ function pdfCell(doc, x, y, w, h, text, o) {
   o = Object.assign({ bold: false, size: 9, fill: null, nowrap: false }, o || {});
   if (o.fill) { doc.setFillColor(o.fill[0], o.fill[1], o.fill[2]); doc.rect(x, y, w, h, 'F'); }
   doc.setDrawColor(80, 80, 80); doc.setLineWidth(0.2); doc.rect(x, y, w, h);
+  /* An array is the lines as given: the screen's two-line heading. With
+     o.sub the lines after the first are the description, smaller and plain. */
+  if (Array.isArray(text)) {
+    const ls = text.map(t => String(t ?? '')).filter(Boolean); if (!ls.length) return;
+    let size = o.size;
+    const sub = k => (o.sub && k > 0 ? 0.85 : 1);
+    for (;;) {
+      const fits = ls.every((l, k) => { doc.setFont('helvetica', o.bold && !(o.sub && k) ? 'bold' : 'normal');
+        doc.setFontSize(size * sub(k)); return doc.getTextWidth(l) <= w - 1.6; });
+      const hh = ls.reduce((a, l, k) => a + size * sub(k) * 0.3528 * 1.15, 0);
+      if ((fits && hh <= h - 1.2) || size <= 4) break;
+      size -= 0.25;
+    }
+    doc.setTextColor(0, 0, 0);
+    const lhs = ls.map((l, k) => size * sub(k) * 0.3528 * 1.15);
+    let ty = y + (h - lhs.reduce((a, b) => a + b, 0)) / 2;
+    ls.forEach((l, k) => {
+      doc.setFont('helvetica', o.bold && !(o.sub && k) ? 'bold' : 'normal'); doc.setFontSize(size * sub(k));
+      doc.text(l, x + w / 2, ty + lhs[k] * 0.78, { align: 'center' }); ty += lhs[k];
+    });
+    return;
+  }
   const str = String(text ?? ''); if (!str) return;
   doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setTextColor(0, 0, 0);
   let size = o.size, lines;
@@ -8491,7 +8519,7 @@ function _downloadMonthlyPDF() {
   const all = summaryColumns(list);
   const sumOf = (rs, k) => rs.reduce((s, r) => s + ((r.cols || {})[k] || 0), 0);
   const groups = summaryGroups(list);
-  const title = () => pdfTitle(doc, ['PAYROLL SUMMARY', sec ? (SECTION_NAME[sec] || sec) : 'All Sections',
+  const title = () => pdfTitle(doc, ['PAYROLL SUMMARY', sec ? summarySectionName(sec) : 'All Sections',
     `Month ${monthLabelFull(monthValue())}`], { centerX: W / 2, lineLeft: L, lineRight: R });
   let y = title();
   const RH = 7.5, HH = 12;
@@ -8501,12 +8529,21 @@ function _downloadMonthlyPDF() {
     const mw = (R - L - fixedW.reduce((a, b) => a + b, 0)) / Math.max(1, n);
     const C = fixedW.concat(Array(n).fill(mw));
     const X = []; C.reduce((x, w, k) => { X[k] = x; return x + w; }, L);
+    /* The title sits OUTSIDE the table, as on the screen: the section
+       name, with its workers and money to the right. */
     const head = () => {
-      if (label) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0, 0, 0); doc.text(label, L, y + 4); y += 6; }
-      heads.forEach((t, k) => pdfCell(doc, X[k], y, C[k], HH, t, { bold: true, size: 7.5, fill: HF }));
+      if (label) {
+        doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+        doc.text(label[0], L, y + 4.5);
+        if (label[1]) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 90, 90);
+          doc.text(label[1], R, y + 4.5, { align: 'right' }); doc.setTextColor(0, 0, 0); }
+        y += 7.5;
+      }
+      heads.forEach((t, k) => { const h = Array.isArray(t) ? t : null;
+        pdfCell(doc, X[k], y, C[k], HH, h ? h : t, { bold: true, size: 7.5, fill: HF, sub: !!(h && h.desc) }); });
       y += HH;
     };
-    if (y + (label ? 6 : 0) + HH + RH * 2 > FLOOR) { doc.addPage(); y = 20; }
+    if (y + (label ? 7.5 : 0) + HH + RH * 2 > FLOOR) { doc.addPage(); y = 20; }
     head();
     rows.forEach((cells, r) => {
       if (y + RH > FLOOR) { doc.addPage(); y = 20; head(); }
@@ -8519,18 +8556,20 @@ function _downloadMonthlyPDF() {
     y += RH + 1 + 6;
   };
   const fig = v => v ? money(v) : '—';
+  const hd = c => { const h = summaryHeadLines(c); const a = h.lines.slice(); a.desc = h.desc; return a; };
+  const meta = rs => `${rs.length} worker${rs.length === 1 ? '' : 's'} · ${money(rs.reduce((s, r) => s + r.all, 0))}`;
   const used = all.filter(c => sumOf(list, c.k));
-  table(['Nursery', 'Workers'].concat(used.map(c => c.label), ['Total (RM)']), [48, 18],
+  table(['Section', 'Workers'].concat(used.map(hd), [['Total', '(RM)']]), [48, 18],
     groups.map(g => [summarySectionName(g.section), String(g.rows.length)]
       .concat(used.map(c => fig(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))])),
-    ['GRAND TOTAL', ''].concat(used.map(c => money(sumOf(list, c.k))), [money(list.reduce((s, r) => s + r.all, 0))]),
-    'By nursery');
+    [`GRAND TOTAL — ${monthLabelFull(monthValue())}`, ''].concat(used.map(c => money(sumOf(list, c.k))), [money(list.reduce((s, r) => s + r.all, 0))]),
+    ['By nursery', meta(list)]);
   groups.forEach(g => {
     const cols = all.filter(c => sumOf(g.rows, c.k));
-    table(['No.', 'Worker Name'].concat(cols.map(c => c.label), ['Total (RM)']), [10, 56],
+    table(['No.', 'Worker'].concat(cols.map(hd), [['Total', '(RM)']]), [10, 56],
       g.rows.map((r, i) => [String(i + 1), r.name].concat(cols.map(c => fig((r.cols || {})[c.k])), [money(r.all)])),
-      ['', 'Subtotal'].concat(cols.map(c => money(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))]),
-      `${summarySectionName(g.section)} · ${g.rows.length} worker${g.rows.length === 1 ? '' : 's'}`);
+      ['', `Subtotal — ${summarySectionName(g.section)}`].concat(cols.map(c => money(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))]),
+      [summarySectionName(g.section), meta(g.rows)]);
   });
   pdfFooterNote(doc, y, null, R);
   pdfOut(doc, `Payroll_Summary_${sec || 'All'}_${monthLabel(monthValue()).replace(/\s+/g, '_')}.pdf`);
