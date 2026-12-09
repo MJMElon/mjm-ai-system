@@ -5546,7 +5546,7 @@ function _loadingClaimData(ym, monthTxt) {
       rmTotal += pay;
       const capCal = capCalibrationOf('maint', g, w, [code], (c) => view.capWorked(w, c));
       const rmCal = calibrationOf('maint', g, w, [code], (c) => view.rmOf(w, c));
-      rows.push({ g, w, caps, cap: capRow, worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
+      rows.push({ g, w, caps, cap: capRow, capWorked: view.capWorked(w, code), worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
     });
     if (!frozen) {
       if (why.stray && why.stray.size) {
@@ -5656,7 +5656,12 @@ function renderLoading() {
       <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.w)}${
         calibrationLine(r.capCal, 'cap')}${calibrationLine(r.rmCal)}</td>
       ${NS.map(o => `<td>${r.caps[o] ? capFmt(r.caps[o]) : '—'}</td>`).join('')}
-      <td>${cf(r.cap)}</td>
+      ${/* THE SAME − / + AS WORK MAINTENANCE (the office: *"Create + - button
+         for capacity adjustment as well, like maintenance record"*). It is
+         the very capCell, writing the same cap: row on the same 'maint'
+         sheet, so a hundredth stepped here moves Work Maintenance too and
+         the money beside it follows. */
+        capCell('maint', 'maint', r.g, r.w, code, r.capWorked)}
       ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
     </tr>`)).join('') + `
     <tr class="ls-sub" data-gang="${esc(g)}">

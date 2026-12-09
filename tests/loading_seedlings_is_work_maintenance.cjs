@@ -205,7 +205,7 @@ async function boot(browser) {
   check('Siti (BNN) reads 500 under BNN and nothing under the other two, and RM 25 in all',
         await page.evaluate((who) => {
           const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
-          return tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+          return tr ? [...tr.cells].slice(1).map(td => { const c = td.cloneNode(true); c.querySelectorAll('.cal-step').forEach(x => x.remove()); return c.textContent.replace('✎', '').trim(); }) : null;
         }, WORKER),
         ['BNN', WORKER, '500', '—', '—', '500', '25.00']);
 
@@ -216,13 +216,14 @@ async function boot(browser) {
     maint.doRecords = window.__DB.shared_do_records.slice();
     renderLoading();
     const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
-    const out = tr ? [...tr.cells].slice(1).map(td => td.textContent.replace('✎', '').trim()) : null;
+    const out = tr ? [...tr.cells].slice(1).map(td => { const c = td.cloneNode(true); c.querySelectorAll('.cal-step').forEach(x => x.remove()); return c.textContent.replace('✎', '').trim(); }) : null;
+    const step = tr ? tr.querySelectorAll('.cal-step .cal-btn').length : 0;
     const sub = [...(document.querySelector('#loading-table tr.ls-sub[data-gang="BNN"]') || { cells: [] }).cells].map(td => td.textContent.trim());
     const card = (document.querySelector('#loading-glance .pt-val') || {}).textContent;
     window.__DB.shared_do_records.pop();
     maint.doRecords = window.__DB.shared_do_records.slice();
     renderLoading();
-    return { out, sub, card };
+    return { out, sub, card, step };
   }, WORKER);
   check('500 under BNN, 200 under UNN 1 (the plot it came off), 700 in all, and one RM 35', two.out,
         ['BNN', WORKER, '500', '200', '—', '700', '35.00']);
@@ -231,6 +232,8 @@ async function boot(browser) {
   check('the BNN Sub Total carries both columns and the 700 the gang loaded', two.sub,
         ['Sub Total (BNN)', '500', '200', '—', '700', '35.00']);
   check('the BNN card is what the BNN gang loaded, 700 -- not the BNN column', two.card, '700');
+  /* The office: "Create + - button for capacity adjustment as well, like maintenance record". */
+  check('the Total Capacity carries the same minus and plus as Work Maintenance', two.step, 2);
 
   console.log('\nGrand Total + Not claimed = Total loaded, which is the cards');
   const rec = await page.evaluate(() => {

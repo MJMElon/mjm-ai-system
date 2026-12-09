@@ -9961,6 +9961,11 @@ between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 lo
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
 the claim. Where the plot's own gang is ticked it still keeps the line.
 
+**Its Total Capacity carries the Work Maintenance − / + stepper**
+(*like maintenance record*): the same `capCell`, writing the same `cap:`
+row on the `maint` sheet, so a hundredth stepped there moves Work
+Maintenance too, and the worker's own nursery column absorbs it.
+
 **The payroll's Loading Seedlings claim is ONE sheet for the three
 nurseries** (the office: *"不要分Nursery，No 后就有一个Location"*): No. /
 Location / Worker, a capacity column per nursery, one Total (RM). Location is
