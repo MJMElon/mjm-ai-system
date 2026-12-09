@@ -546,7 +546,7 @@
                     colPlanB: (sl => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(sl.reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(salesSrc(ym)),
                     trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
-                    colTarget: (sm => cyPct.col[sm] == null ? null : { pct: cyPct.hid[sm] ? Math.max(1, Math.round(cyPct.col[sm])) : cyPct.col[sm], show: !cyPct.hid[sm] || !!P.trShowSmall })(Object.keys(tm).find(pm => salesOfSrc(pm) === ym) || lpShiftYM(ym, -P.colMonths)),
+                    colTarget: (() => { /* Every batch whose sales land in this column adds up (the office: 23% + 67% = 90%). */ const pms = Object.keys(tm).filter(pm => salesOfSrc(pm) === ym && cyPct.col[pm] != null); const src = pms.length ? pms : [lpShiftYM(ym, -P.colMonths)], vals = src.filter(sm => cyPct.col[sm] != null); if (!vals.length) return null; const raw = vals.reduce((a, sm) => a + cyPct.col[sm], 0), allHid = vals.every(sm => cyPct.hid[sm]); return { pct: allHid ? Math.max(1, Math.round(raw)) : raw, show: !allHid || !!P.trShowSmall }; })(),
                     tr: t(ym), trPlan: trPlanOf(ym),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
@@ -747,7 +747,7 @@
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
-                const movable = editOn && tgtHere.has(x.ym);
+                const movable = editOn && (tgtHere.has(x.ym) || tgtHere.has(lpShiftYM(x.ym, 1)));
                 const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
                 tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what

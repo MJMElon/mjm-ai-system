@@ -387,7 +387,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=105"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=106"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1355,11 +1355,15 @@
     /* Drag a target to another month of the same plot (in edit mode only). Dropping on a month
        moves every batch whose target sits in the month it was dragged from. */
     const lpTgtDropOf = t => (t && t.closest ? t.closest('[data-tgt-drop]') : null);
+    /* The drag starts on the cell, so the slot pressed (top = sales, bottom = transplant) is noted on mousedown. */
+    let LP_TGT_PRESS = 'tr';
+    document.addEventListener('mousedown', e => { LP_TGT_PRESS = (e.target && e.target.closest && e.target.closest('.lp-rot-cc.tgt .ln.s')) ? 'sales' : 'tr'; }, true);
     const lpTgtClearOver = () => document.querySelectorAll('.lp-rot-cc.tgt-over').forEach(c => c.classList.remove('tgt-over'));
     document.addEventListener('dragstart', e => {
         const c = e.target && e.target.closest ? e.target.closest('[data-tgt-drop][draggable="true"]') : null;
         if (!c || LP_TGT_EDIT !== c.dataset.tgtPlot) { e.preventDefault(); return; }
-        LP_TGT_DRAG = { plot: c.dataset.tgtPlot, from: c.dataset.tgtYm };
+        // The top slot is the SALES target of this column: it is the batch transplanted the month after.
+        LP_TGT_DRAG = { plot: c.dataset.tgtPlot, from: c.dataset.tgtYm, kind: LP_TGT_PRESS };
         if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.tgtYm); } catch (_) {} }
     });
     document.addEventListener('dragover', e => {
@@ -1373,7 +1377,9 @@
         LP_TGT_DRAG = null; lpTgtClearOver();
         if (!c || !d || c.dataset.tgtPlot !== d.plot) return;
         e.preventDefault();
-        if (c.dataset.tgtYm !== d.from) lpTgtMove(d.plot, d.from, c.dataset.tgtYm);
+        const shiftYM = (ym, by) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by; return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); };
+        if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) lpTgtMove(d.plot, shiftYM(d.from, 1), shiftYM(c.dataset.tgtYm, 1)); }
+        else if (c.dataset.tgtYm !== d.from) lpTgtMove(d.plot, d.from, c.dataset.tgtYm);
     });
     document.addEventListener('dragend', () => { LP_TGT_DRAG = null; lpTgtClearOver(); });
     async function lpTgtMove(plot, from, to) {
@@ -1492,6 +1498,9 @@
         const colW = () => ROT_COLW + ROT_GAP;
         wrap.addEventListener('pointerdown', e => {
             if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            // In edit mode the Target row of the plot being edited is for dragging, so a press on it
+            // is not a grid scroll (scrolling would cancel the native drag). Other rows still scroll.
+            if (e.target.closest && e.target.closest('[data-tgt-drop]')) return;
             dragging = { x: e.clientX, left: wrap.scrollLeft };
             moved = false; wrap.dataset.dragged = '';
         });
