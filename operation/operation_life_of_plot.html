@@ -466,7 +466,7 @@
             // The day each was keyed: a bigger cycle after it replaces it (lpMaxCapOf).
             maxCapAt: Object.fromEntries(Object.entries(o.maxCapAt || {}).filter(([k, d]) => k && /^\d{4}-\d{2}-\d{2}$/.test(String(d)))),
             // Transplant target months keyed by hand: plot key, then the transplant month it belongs to.
-            tgtMonth: Object.fromEntries(Object.entries(o.tgtMonth || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a, v]) => /^\d{4}-\d{2}$/.test(a) && /^\d{4}-\d{2}$/.test(String(v))))]).filter(([pk, m]) => pk && Object.keys(m).length)),
+            tgtMonth: Object.fromEntries(Object.entries(o.tgtMonth || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a, v]) => /^\d{4}-\d{2}(\|.+)?$/.test(a) && /^\d{4}-\d{2}$/.test(String(v))))]).filter(([pk, m]) => pk && Object.keys(m).length)),
             // Percentages keyed by hand per batch: plot key, transplant month, then { tr, sales } 0-100.
             tgtPct: Object.fromEntries(Object.entries(o.tgtPct || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a]) => /^\d{4}-\d{2}$/.test(a)).map(([a, x]) => [a, Object.fromEntries(['tr', 'sales'].filter(f => x && x[f] != null && x[f] !== '' && Number.isFinite(Number(x[f])) && Number(x[f]) >= 0 && Number(x[f]) <= 100).map(f => [f, Math.round(Number(x[f]))]))]).filter(([a, x]) => Object.keys(x).length))]).filter(([pk, m]) => pk && Object.keys(m).length)),
             stages: Object.assign({}, o.stages || {}),
