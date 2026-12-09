@@ -263,6 +263,8 @@
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
         .lp-tdays div{line-height:1.6}
         .lp-tgt-pencil { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:-22px; margin-right:4px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; vertical-align:-2px; }
+        .lp-rot-cc.tgt.tgt-split { flex-direction:column; justify-content:stretch; }
+        .lp-rot-cc.tgt.tgt-split > .tgt-top, .lp-rot-cc.tgt.tgt-split > .tgt-bot { flex:1 1 0; min-height:0; display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:2px; overflow:hidden; }
         .tgt-chip.sales { border-color:#DDA04B; }
         .tgt-chips { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:2px; max-width:100%; }
         .tgt-chip { display:inline-block; font-size:9px; font-weight:700; line-height:1.25; padding:0 3px; margin:0; white-space:nowrap; border-radius:4px; background:#fff; border:1px solid #94c000; color:#2d1b33; cursor:grab; white-space:nowrap; }
@@ -397,7 +399,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=118"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=121"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1302,23 +1304,20 @@
         if (!items.length) return;
         LP_TGT_PLOT = plot;
         const salesFrom = lpShiftYM(ym, -1);
-        // One row a batch: each can be dragged on its own. Two batches on the same month show their
-        // percentages added together in the total row and on the grid.
+        // Each batch on its own line: "Batch xxx - xx%". Drag the transplant or the sales handle to another month.
         const rowsHtml = items.map(x => {
-            const qty = x.batches.reduce((a, b) => a + b.qty, 0);
+            const names = x.batches.map(b => b.batch).join(', ');
+            const moved = x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : '';
             return `<tr>` +
                 `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="tr" data-from="${esc(ym)}" title="Drag the transplant target to another month">&#8942;&#8942;</td>` +
-                `<td>${esc(lpTgtLabel(x.grp))}${x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : ''}</td>` +
-                `<td>${esc(x.batches.map(b => b.batch).join(', '))}</td>` +
-                `<td class="num">${qty.toLocaleString('en-US')}</td>` +
-                `<td class="num">${x.tr != null ? x.tr + '%' : ''}</td>` +
+                `<td>Batch ${esc(names)} - ${x.tr != null ? x.tr + '%' : ''}${moved}</td>` +
                 `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="sales" data-from="${esc(salesFrom)}" title="Drag the sales target to another month">&#8942;&#8942;</td>` +
-                `<td class="num">${x.sales != null ? x.sales + '%' : ''}</td></tr>`;
+                `<td>Sales ${x.sales != null ? x.sales + '%' : ''}</td></tr>`;
         }).join('');
-        const sum = f => items.reduce((a, x) => a + (Number(x[f]) || 0), 0);
-        const totalHtml = `<tr class="tot"><td></td><td>${esc(lpTgtLabel(ym))}</td><td></td><td class="num">${sum('batches') ? items.reduce((a, x) => a + x.batches.reduce((q, b) => q + b.qty, 0), 0).toLocaleString('en-US') : ''}</td><td class="num">${sum('tr')}%</td><td></td><td class="num">${sum('sales')}%</td></tr>`;
+        const sumPct = f => items.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+        const totalHtml = `<tr class="tot"><td></td><td>Total ${sumPct('tr')}%</td><td></td><td>Sales ${sumPct('sales')}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
-            `<table><thead><tr><td></td><td>Transplanted</td><td>Batch</td><td class="num">Qty</td><td class="num">Transplant %</td><td></td><td class="num">Sales %</td></tr></thead><tbody>${rowsHtml}${totalHtml}</tbody></table>` +
+            `<table><tbody>${rowsHtml}${totalHtml}</tbody></table>` +
             `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
@@ -1392,7 +1391,8 @@
         const pen = t.closest && t.closest('[data-tgt-pencil]');
         if (pen) { const p = pen.dataset.tgtPencil; LP_TGT_EDIT = LP_TGT_EDIT === p ? null : p; renderRotation(); return; }
         const cell = t.closest && t.closest('[data-tgt-drop]');
-        if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot) { lpTgtOpen(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
+        // Only the sales figure opens the window; the transplant figure does nothing.
+        if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot && t.closest && t.closest('.ln.s')) { lpTgtOpen(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
         if (t.closest && t.closest('[data-tgt-cancel]')) { lpTgtClose(); return; }
         if (t.closest && t.closest('[data-tgt-save]')) { lpTgtSave(false); return; }
         if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(true); return; }

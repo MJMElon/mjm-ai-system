@@ -774,8 +774,7 @@
                 /* Each line carries its OWN hover (the office: "我鼠标放在jualan部分就
                    show jualan的资料"): the sales line the sales, the transplant line the
                    transplant. The cell itself carries one only when no line is drawn. */
-                // Same as the transplant hover: the total alone (the office: "和transplant一样").
-                const tipTS = x.colPlan > 0 ? `Sales target${sPct != null ? ' ' + sPct + '%' : ''}: ${fmt(x.colPlan)}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}` : '';
+                const tipTS = x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // The transplant target is the total alone (the office: "transplant
                 // target: xxxx (total 号码就好)").
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
@@ -784,11 +783,10 @@
                 const tipT2 = tipT;
                 const tLine0 = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
                 // In edit mode each batch is its own draggable chip (the office: 格子里要把两个批次分开, 我才能拖动各个批次).
-                const sChips = editOn && (x.salesPieces || []).length && tS ? `${x.salesPieces.map(q => `<span class="tgt-chip sales" draggable="true" data-tgt-batch="${esc(q.key)}" data-tgt-kind="sales" data-from="${x.ym}" title="Sales of batch ${esc(q.batch)}${q.pct != null ? ' (' + q.pct + '%)' : ''} - drag to move its sales">${esc(q.batch)} ${q.pct != null ? q.pct + '%' : ''}</span>`).join('')}` : '';
-                const tLine = editOn && (x.trPieces || []).length && tT ? `${x.trPieces.map(q => `<span class="tgt-chip" draggable="true" data-tgt-batch="${esc(q.key)}" data-tgt-kind="tr" data-from="${x.ym}" title="Batch ${esc(q.batch)}: ${fmt(q.qty)}${q.pct != null ? ' (' + q.pct + '%)' : ''} - drag to move this batch">${esc(q.batch)} ${q.pct != null ? q.pct + '%' : ''}</span>`).join('')}` : tLine0;
+                // split the cell into two parts, sales on top and transplant below; otherwise the chips share one part.
                 const movable = editOn && (tgtHere.has(x.ym) || tgtHere.has(lpShiftYM(x.ym, 1)));
                 const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${editOn ? `<span class="tgt-chips">${sChips}${tLine}</span>` : `${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine}`}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
