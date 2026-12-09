@@ -91,17 +91,18 @@ async function openPage(data, errs) {
   // Open the transplant window by pressing the transplant figure.
   await page.evaluate(() => { document.querySelector('.lp-rot-cc.tgt[data-tgt-plot="B11"] .ln.t').click(); });
   await page.waitForTimeout(200);
-  const opened = await page.evaluate(() => !document.getElementById('lp-tgt').hidden && /Transplanted /.test(document.getElementById('lp-tgt-body').textContent));
+  const opened = await page.evaluate(() => !document.getElementById('lp-tgt').hidden && !!document.querySelector('#lp-tgt-body [data-tgt-keep]') && /Split to/.test(document.getElementById('lp-tgt-body').textContent));
   ok(opened, 'pressing the transplant figure opens the window for its month, with no batch rows', opened);
   ok(await page.evaluate(() => !/Batch \d/.test(document.getElementById('lp-tgt-body').textContent)), 'the window names no batches');
-  const grp = await page.evaluate(() => { const b = document.querySelector('[data-tgt-split]'); return b ? b.dataset.tgtSplit : null; });
-  await page.evaluate(() => { document.querySelector('[data-tgt-split-pct]').value = '25'; document.querySelector('[data-tgt-split]').click(); });
+  const grp = await page.evaluate(() => { const b = document.querySelector('[data-tgt-keep]'); return b ? b.dataset.tgtGrp : null; });
+  // Keep 75% of the month: the other 25% is split off as a part that stays in this month until dragged.
+  await page.evaluate(() => { const i = document.querySelector('[data-tgt-keep]'); i.value = '75'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForTimeout(400);
   const wrote = await page.evaluate(() => { const w = (window.__writes || []).slice(-1)[0]; return w ? JSON.parse(w.row.txt_value).tgtSplit : null; });
-  ok(wrote && wrote.B11 && wrote.B11[grp] && wrote.B11[grp][0].pct === 25, 'splitting 25% saves a part for its transplant month', { grp, wrote });
-  const put = await page.evaluate(() => !!document.querySelector('[data-tgt-merge]'));
-  ok(put, 'the part appears in the window with Put back', put);
-  await page.evaluate(() => { document.querySelector('[data-tgt-merge]').click(); });
+  ok(wrote && wrote.B11 && wrote.B11[grp] && wrote.B11[grp][0].pct === 25, 'keeping 75% splits 25% off for its transplant month', { grp, wrote });
+  const put = await page.evaluate(() => !!document.querySelector('[data-tgt-batch="parts"]'));
+  ok(put, 'the split part appears as its own draggable row', put);
+  await page.evaluate(() => { const i = document.querySelector('[data-tgt-keep]'); i.value = '100'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => { const w = (window.__writes || []).slice(-1)[0]; return JSON.parse(w.row.txt_value).tgtSplit; });
   // A month that shows only a split part drags that part straight from the cell.
@@ -121,7 +122,7 @@ async function openPage(data, errs) {
   });
   const moved = await page.evaluate(() => { const w = (window.__writes || []).slice(-1)[0]; const v = w ? JSON.parse(w.row.txt_value).tgtSplit : null; return v && v.B11 && v.B11['2026-07'] ? v.B11['2026-07'][0].to : null; });
   ok(partOnly.to && moved === partOnly.to, 'a month holding only the split part drags that part to another month', { partOnly, moved, cells });
-  ok(!after || !after.B11 || !after.B11[grp], 'Put back removes the part again', after);
+  ok(!after || !after.B11 || !after.B11[grp], 'keeping 100% puts the part back', after);
   // Moving a transplant month must not move its sales: the batches' sales months are pinned in the same save.
   const salesPin = await page.evaluate(async () => {
     const all = lpTgtItems('B11').filter(x => x.part == null);

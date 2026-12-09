@@ -1334,23 +1334,24 @@
         const pctOf = list => list.reduce((a, x) => a + (Number(x.tr) || 0), 0);
         const fmtPct = n => Math.round(n * 10) / 10;
         const groups = [...new Set(items.map(x => x.grp))].sort();
-        let html = '';
+        const totalQty = qtyOf(items), totalPct = fmtPct(pctOf(items));
+        let rows = '';
         groups.forEach(A => {
             const rem = items.filter(x => x.grp === A && x.part == null);
-            const partIdx = [...new Set(items.filter(x => x.grp === A && x.part != null).map(x => x.part))].sort((a, b) => a - b);
-            const head = `<tr class="tot"><td></td><td><b>Transplanted ${esc(lpTgtLabel(A))}</b></td></tr>`;
-            html += head;
-            if (rem.length) html += `<tr><td class="drag-h" draggable="true" data-tgt-batch="tr" data-tgt-kind="tr" data-from="${esc(ym)}" data-tgt-grp="${esc(A)}" data-tgt-part="" title="Drag this part of the month to another month">&#8942;&#8942;</td>` +
-                `<td>${esc(lpTgtLabel(ym))} - ${fmtPct(pctOf(rem))}% · ${qtyOf(rem).toLocaleString('en-MY')}</td></tr>`;
-            partIdx.forEach(i => {
-                const ps = items.filter(x => x.grp === A && x.part === i);
-                html += `<tr><td class="drag-h" draggable="true" data-tgt-batch="tr" data-tgt-kind="tr" data-from="${esc(ym)}" data-tgt-grp="${esc(A)}" data-tgt-part="${i}" title="Drag this part to another month, or to ${esc(lpTgtLabel(A))} to put it back">&#8942;&#8942;</td>` +
-                    `<td>Split off ${esc(lpTgtLabel(A))} - ${fmtPct(pctOf(ps))}% · ${qtyOf(ps).toLocaleString('en-MY')} <button type="button" data-tgt-merge="${esc(A)}" data-part="${i}">Put back</button></td></tr>`;
-            });
-            html += `<tr><td></td><td><input type="number" min="1" max="99" data-tgt-split-pct style="width:64px"> % <button type="button" data-tgt-split="${esc(A)}">Split off</button></td></tr>`;
+            const parts = items.filter(x => x.grp === A && x.part != null);
+            const keep = rem.length ? Math.round(pctOf(rem)) : 0;
+            const moves = parts.map(x => ({ grp: A, part: x.part }));
+            // Row 1: what stays in this month. Its percentage is typed; dragging it moves the remainder alone.
+            if (rem.length) rows += `<tr><td class="drag-h" draggable="true" data-tgt-batch="tr" data-tgt-kind="tr" data-from="${esc(ym)}" data-tgt-grp="${esc(A)}" data-tgt-part="" title="Drag this part of the month to another month">&#8942;&#8942;</td>` +
+                `<td><input type="number" min="1" max="100" value="${keep}" data-tgt-keep data-tgt-grp="${esc(A)}" style="width:64px"> % · ${qtyOf(rem).toLocaleString('en-MY')}</td></tr>`;
+            // Row 2: the part split off this month. Its percentage is what is left of the first row; dragging it moves the part alone.
+            if (parts.length) rows += `<tr><td class="drag-h" draggable="true" data-tgt-batch="parts" data-tgt-kind="tr" data-from="${esc(ym)}" data-tgt-moves="${esc(JSON.stringify(moves))}" title="Drag this part to another month">&#8942;&#8942;</td>` +
+                `<td>${fmtPct(pctOf(parts))} % · ${qtyOf(parts).toLocaleString('en-MY')}</td></tr>`;
         });
-        document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))} · transplant</h3>` +
-            `<table><tbody>${html}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
+        document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 6px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))} · transplant</h3>` +
+            `<div style="font-size:14px;margin-bottom:10px"><b>${totalQty.toLocaleString('en-MY')}</b> <span class="muted">${totalPct}%</span></div>` +
+            `<div class="muted" style="font-size:12px;margin-bottom:4px">Split to</div>` +
+            `<table><tbody>${rows}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
             `<div class="lp-tgt-foot"><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
@@ -1380,15 +1381,6 @@
         if (!pins || !Object.keys(pins).length) return v;
         const cs = JSON.parse(JSON.stringify(v.tgtSales || {})), ms = Object.assign({}, cs[pk] || {});
         Object.assign(ms, pins); cs[pk] = ms; v.tgtSales = cs; return v;
-    }
-    function lpTgtSay(t) { const m = document.querySelector('#lp-tgt-body .lp-tgt-msg'); if (m) m.textContent = t; }
-    async function lpTgtAddSplit(plot, A, pct) {
-        const parts = lpTgtParts(lpPlotKey(plot), A).map(x => ({ to: x.to, pct: x.pct }));
-        const used = parts.reduce((a, x) => a + x.pct, 0);
-        if (!(Number.isInteger(pct) && pct >= 1 && pct <= 99 && used + pct < 100)) { lpTgtSay('Enter a whole percentage from 1 to 99, and leave some of the month in place (the parts must add to less than 100%).'); return; }
-        // A new part starts in the month whose window is open, so it stays on screen to be dragged on.
-        parts.push({ to: LP_TGT_YM || A, pct });
-        await lpTgtWriteSplit(plot, { [A]: parts });
     }
     async function lpTgtPartMove(plot, A, i, to) {
         const parts = lpTgtParts(lpPlotKey(plot), A).map(x => ({ to: x.to, pct: x.pct }));
@@ -1477,8 +1469,6 @@
         const t = e.target;
         if (t.closest && t.closest('[data-tgt-back]')) { const b = t.closest('[data-tgt-back]'); const plot = LP_TGT_PLOT, ym = LP_TGT_YM; lpTgtClose(); lpSalesMove(plot, ym, b.dataset.auto, b.dataset.tgtBack); return; }
         if (t.closest && t.closest('[data-tgt-undo]')) { lpTgtUndo(); return; }
-        if (t.closest && t.closest('[data-tgt-merge]')) { const b = t.closest('[data-tgt-merge]'); lpTgtPartMove(LP_TGT_PLOT, b.dataset.tgtMerge, +b.dataset.part, b.dataset.tgtMerge); return; }
-        if (t.closest && t.closest('[data-tgt-split]')) { const b = t.closest('[data-tgt-split]'); const inp = b.parentNode.querySelector('[data-tgt-split-pct]'); lpTgtAddSplit(LP_TGT_PLOT, b.dataset.tgtSplit, Math.round(Number(inp && inp.value))); return; }
         const pen = t.closest && t.closest('[data-tgt-pencil]');
         if (pen) { const p = pen.dataset.tgtPencil; LP_TGT_EDIT = LP_TGT_EDIT === p ? null : p; renderRotation(); return; }
         const cell = t.closest && t.closest('[data-tgt-drop]');
@@ -1504,8 +1494,33 @@
     let LP_TGT_PRESS = 'tr';
     document.addEventListener('mousedown', e => { LP_TGT_PRESS = (e.target && e.target.closest && e.target.closest('.lp-rot-cc.tgt .ln.s')) ? 'sales' : 'tr'; }, true);
     const lpTgtClearOver = () => document.querySelectorAll('.lp-rot-cc.tgt-over').forEach(c => c.classList.remove('tgt-over'));
+    /* Typing the first percentage of the window keeps that share in this month and splits the rest off
+       into a part that stays in this month until it is dragged elsewhere. Parts already sent to other
+       months are not touched. Percentages are of the batch's own transplanted quantity. */
+    document.addEventListener('change', async e => {
+        const inp = e.target && e.target.closest ? e.target.closest('[data-tgt-keep]') : null;
+        if (!inp || !LP_TGT_PLOT) return;
+        const plot = LP_TGT_PLOT, ym = LP_TGT_YM, A = inp.dataset.tgtGrp, pk = lpPlotKey(plot);
+        const keep = Number(String(inp.value).trim());
+        const others = lpTgtParts(pk, A).filter(x => x.to !== ym);
+        const O = others.reduce((a, x) => a + (Number(x.pct) || 0), 0);
+        const say = t => { const m = document.querySelector('#lp-tgt-body .lp-tgt-msg'); if (m) m.textContent = t; };
+        if (!(Number.isInteger(keep) && keep >= 1 && keep <= 100)) { say('Enter a whole percentage from 1 to 100.'); lpTgtOpenTr(plot, ym); return; }
+        const P = 100 - O - keep;
+        if (P < 0) { say('The parts sent to other months already take ' + O + '%, so this month can keep at most ' + (100 - O) + '%.'); lpTgtOpenTr(plot, ym); return; }
+        const list = others.map(x => ({ to: x.to, pct: x.pct }));
+        if (P > 0) list.push({ to: ym, pct: P });
+        const pins = lpTgtSalesPins(plot, lpTgtItems(plot).filter(x => x.grp === A));
+        await lpTgtWriteSplit(plot, { [A]: list }, pins);
+    });
     document.addEventListener('dragstart', e => {
         const bt = e.target && e.target.closest ? e.target.closest('[data-tgt-batch]') : null;
+        if (bt && bt.dataset.tgtMoves !== undefined) {
+            LP_TGT_DRAG = { plot: LP_TGT_PLOT, from: bt.dataset.from, kind: 'tr', moves: JSON.parse(bt.dataset.tgtMoves || '[]') };
+            if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', bt.dataset.from); } catch (_) {} }
+            document.getElementById('lp-tgt').classList.add('lp-tgt-away');
+            return;
+        }
         if (bt) {
             const cellOf = bt.closest ? bt.closest('[data-tgt-drop]') : null;
             const part = bt.dataset.tgtPart;
