@@ -1410,15 +1410,12 @@
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
         const curP = JSON.parse(JSON.stringify(LP_SET.tgtPct || {})), mp = Object.assign({}, curP[pk] || {});
         let bad = false, why = 'Pick a month for each row, and a percentage from 0 to 100, or leave it empty for automatic.';
+        // Reset returns every batch group this window shows to automatic: its transplant month, its
+        // splits and its percentages. Month keys are the group (A), not the piece (A|...), so both are cleared.
+        const resetGrps = resetAll ? new Set(items.filter(x => x.cur === LP_TGT_YM || x.scur === LP_TGT_YM).map(x => x.grp)) : new Set();
         if (resetAll) {
-            // Reset clears every keyed figure this window shows: the month moves and the percentages both go back to automatic.
-            items.filter(x => x.cur === LP_TGT_YM).forEach(x => delete m[x.a]);
-            items.filter(x => x.scur === LP_TGT_YM || x.cur === LP_TGT_YM).forEach(x => {
-                const rec = Object.assign({}, mp[x.a] || {});
-                if (x.scur === LP_TGT_YM) delete rec.sales;
-                if (x.cur === LP_TGT_YM) delete rec.tr;
-                if (Object.keys(rec).length) mp[x.a] = rec; else delete mp[x.a];
-            });
+            Object.keys(m).forEach(k => { if ([...resetGrps].some(g => k === g || k.indexOf(g + '|') === 0)) delete m[k]; });
+            items.filter(x => resetGrps.has(x.grp)).forEach(x => { delete mp[x.a]; delete mp[x.grp]; });
         }
         box.querySelectorAll('[data-tgt-a]').forEach(inp => {
             if (inp.dataset.tgtPct) return;
@@ -1457,7 +1454,14 @@
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const np = Object.assign({}, curP); if (Object.keys(mp).length) np[pk] = mp; else delete np[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt; v.tgtPct = np;
-        if (resetAll) { const sm = JSON.parse(JSON.stringify(LP_SET.tgtSales || {})); if (sm[pk]) { items.filter(x => x.scur === LP_TGT_YM).forEach(x => delete sm[pk][x.a]); if (!Object.keys(sm[pk]).length) delete sm[pk]; } v.tgtSales = sm; }
+        if (resetAll) {
+            const sm = JSON.parse(JSON.stringify(LP_SET.tgtSales || {}));
+            if (sm[pk]) { items.filter(x => resetGrps.has(x.grp)).forEach(x => delete sm[pk][x.a]); if (!Object.keys(sm[pk]).length) delete sm[pk]; }
+            v.tgtSales = sm;
+            const sp = JSON.parse(JSON.stringify(LP_SET.tgtSplit || {}));
+            if (sp[pk]) { resetGrps.forEach(g => delete sp[pk][g]); if (!Object.keys(sp[pk]).length) delete sp[pk]; }
+            v.tgtSplit = sp;
+        }
         lpTgtRemember();
         const btn = box.querySelector('[data-tgt-save]'); if (btn) btn.disabled = true;
         say('Saving…');
