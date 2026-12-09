@@ -93,6 +93,9 @@ const run = (to) => page.evaluate(async (to) => {
   return { rows: (window._seedPlantedRows || []).map(g => ({ date: g.date, batch: String(g.batch),
              planted: g.planted, damaged: g.damaged, trays: Object.keys(g.trays).sort() })),
            title: (document.querySelector('#report-output h3') || {}).textContent || '',
+           boards: (typeof _ptSeedRows !== 'undefined' ? _ptSeedRows : []).map(b => b.batch + '|' + b.plot + '|' + b.planted),
+           rowBtn: [...document.querySelectorAll('#seed-planted-table tbody button')].map(b => b.textContent.trim()),
+           allBtn: [...document.querySelectorAll('#report-output button')].some(b => /Papan Tanda/.test(b.textContent)),
            text: document.getElementById('report-output').textContent };
 }, to);
 
@@ -113,6 +116,9 @@ is(jul.rows.map(r => r.batch), ['268'], 'July lists 268');
 is(jul.rows[0] && [jul.rows[0].date, jul.rows[0].planted, jul.rows[0].damaged, jul.rows[0].trays], ['2026-07-03', 10591, 118, ['P5', 'P6']],
    '268: one row for the day, both trays, planted added up, damage beside it');
 is(/10,591/.test(jul.text), true, 'the total on screen reads 10,591');
+is(jul.boards, ['268|P5|2026-07-03', '268|P6|2026-07-03'], 'a papan tanda per tray for the day shown, and none for June');
+is(jul.rowBtn, ['⬇ 2'], 'the row carries the papan tanda button with its board count');
+is(jul.allBtn, true, 'the heading carries Papan Tanda · all');
 
 await browser.close();
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');
