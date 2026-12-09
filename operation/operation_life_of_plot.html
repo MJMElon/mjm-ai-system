@@ -1315,7 +1315,7 @@
         const sumPct = items.reduce((a, x) => a + (Number(x.sales) || 0), 0);
         const totalHtml = `<tr class="tot"><td></td><td>Sales total ${sumPct}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
-            `<table><tbody>${rowsHtml}${totalHtml}</tbody></table>` +
+            `<table><tbody>${rowsHtml}${totalHtml}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
             `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
@@ -1410,7 +1410,16 @@
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
         const curP = JSON.parse(JSON.stringify(LP_SET.tgtPct || {})), mp = Object.assign({}, curP[pk] || {});
         let bad = false, why = 'Pick a month for each row, and a percentage from 0 to 100, or leave it empty for automatic.';
-        if (resetAll) items.filter(x => x.cur === LP_TGT_YM).forEach(x => delete m[x.a]);
+        if (resetAll) {
+            // Reset clears every keyed figure this window shows: the month moves and the percentages both go back to automatic.
+            items.filter(x => x.cur === LP_TGT_YM).forEach(x => delete m[x.a]);
+            items.filter(x => x.scur === LP_TGT_YM || x.cur === LP_TGT_YM).forEach(x => {
+                const rec = Object.assign({}, mp[x.a] || {});
+                if (x.scur === LP_TGT_YM) delete rec.sales;
+                if (x.cur === LP_TGT_YM) delete rec.tr;
+                if (Object.keys(rec).length) mp[x.a] = rec; else delete mp[x.a];
+            });
+        }
         box.querySelectorAll('[data-tgt-a]').forEach(inp => {
             if (inp.dataset.tgtPct) return;
             const a = inp.dataset.tgtA, it = items.find(x => x.a === a) || {};
