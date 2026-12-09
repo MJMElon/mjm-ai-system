@@ -14831,6 +14831,28 @@ Work Maintenance verification, like the claim's.
 
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
+**The incentive has its OWN LOCK and is laid out summary first** (Dec 2026):
+- **No total-sales remark** any more, on screen or on paper (the office took
+  it off); `liClaim` no longer works total sales out.
+- **`loadinc` in `LOCK_SHEETS`**, one sheet for BNN, UNN 1 and UNN 2, no
+  scope, its Verify / Unlock ticks the Work Maintenance page's (`page:'maint'`,
+  read through `lockPage(sheet)` in `renderVerifyBar` / `verifySheet` /
+  `unverifySheet`). It is apart from the Salary Claim, which is still signed
+  on each nursery's Work Maintenance. **Verifying freezes it**:
+  `liSnapshotOf` writes the DOs and the people into the verification, and
+  `liView` shows that snapshot for a verified month, so a later AL price or %
+  does not move a signed incentive. It is a row on the Approval page and the
+  Report row reads its own verification.
+- **The screen**: title bar, its lock bar (`#vb-loadinc`), the **Summary
+  Claim** (the person table) and then the DO value table FOLDED in a
+  `<details id="li-do-details">` whose summary line gives the DO count, palms
+  and RM; it opens on a click and stays open across redraws (`_liDosOpen`).
+- **The paper**: page one is the title, the Summary Claim and *Verified by X
+  on <stamp>* (`pdfVerifiedNote(.., 'loadinc', '')`); the DO list starts on
+  page two, **35 rows a page** (`LI_PDF_ROWS`), the heading repeated.
+`tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
+database: `mjmnpayroll_verifications.sheet` is plain TEXT.
+
 ## The Loading Seedlings claim form is one nursery to a page
 
 The office: *"一个nursery show 一页，到Sub total for that nursery。结尾的verify
