@@ -165,39 +165,49 @@ function check(name, got, want) {
     tp.source_qty = 1000; rates[0].rate = 0.1;
     li.loaded = true; li.groups = []; maint.doRecords = [];
     sp.workers = { Ali: 1000 };
-    sign('monthly', '');
-    r.moClean = S(() => sheetDrift('monthly', '', ym));
-    r.moBefore = S(() => monthlyView('').map(x => [x.name, x.total]));
+    /* The Payroll Summary is linked to the Payroll Records and is never
+       verified on its own: no Verify strip, and a live change shows at once. */
+    r.moBefore = S(() => monthlyView('').map(x => [x.name, x.all]));
     tp.source_qty = 3000;
-    r.moShown = S(() => monthlyView('').map(x => [x.name, x.total]));
-    r.moDrift = S(() => sheetDrift('monthly', '', ym));
-    r.moNotice = notice('monthly');
+    r.moShown = S(() => monthlyView('').map(x => [x.name, x.all]));
+    r.moNoBar = !document.getElementById('vb-monthly');
+    r.moNoLock = S(() => !('monthly' in LOCK_SHEETS));
 
     /* ── Operation Payroll Summary: a column per Payroll Record, a table per nursery ── */
     workers.push({ id: 'Cici', full_name: 'Cici', section: 'UNN2', role: 'General Worker', active: true });
-    delete store['monthly|'];
     tp.source_qty = 1000;
     $('monthly-section').value = '';
     S(() => renderMonthly());
     r.title = (document.querySelector('#sub-monthly .bar-title') || {}).textContent;
-    r.side = !!([...document.querySelectorAll('.side-btn')].find(b => b.textContent.trim() === 'Operation Payroll Summary'));
+    r.side = !!([...document.querySelectorAll('.side-btn')].find(b => b.textContent.trim() === 'Payroll Summary'));
+    const heads = [...document.querySelectorAll('#sub-monthly .sum-sec')];
+    r.secTitles = heads.map(h => h.querySelector('.sum-title').textContent.trim());
+    r.titleOutside = heads.every(h => !h.querySelector('.sum-card .sum-title') && !!h.querySelector('.sum-head + .sum-card'));
+    const bnnHead = heads.find(h => h.dataset.key === 'BNN');
+    if (bnnHead) bnnHead.querySelector('.sum-head').click();
+    const bnnAfter = [...document.querySelectorAll('#sub-monthly .sum-sec')].find(h => h.dataset.key === 'BNN');
+    r.collapse = bnnAfter ? [bnnAfter.classList.contains('shut'), bnnAfter.querySelector('.sum-card').hidden] : null;
+    if (bnnAfter) bnnAfter.querySelector('.sum-head').click();
+    r.twoLine = [...document.querySelectorAll('#monthly-table thead th')].map(th => th.querySelectorAll('br').length);
     const t = document.getElementById('monthly-table');
-    r.overHead = t ? [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()) : null;
+    r.overHead = t ? [...t.querySelectorAll('thead th')].map(th => th.innerHTML.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()) : null;
     r.groups = [...document.querySelectorAll('#monthly-groups .sum-table')].map(tb => ({
       sec: tb.dataset.section,
-      head: [...tb.querySelectorAll('thead th')].map(th => th.textContent.trim()),
+      head: [...tb.querySelectorAll('thead th')].map(th => th.innerHTML.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()),
       rows: [...tb.querySelectorAll('tbody tr')].map(tr => tr.children[1].textContent.trim()) }));
     try {
       const keep = maintCustomJobs;
-      maintCustomJobs = [{ key: 'cj_mwwvr3o7', label: 'Weeding Polybag' }];
-      r.cjHead = summaryColumns([{ cols: { 'cj:cj_mwwvr3o7': 5 } }]).map(c => c.label).pop();
+      maintCustomJobs = [{ key: 'cj_mwwvr3o7', label: 'Seedling incentive', desc: 'Transfer seedlings to big polybag' }];
+      const c = summaryColumns([{ cols: { 'cj:cj_mwwvr3o7': 5 } }]).pop();
+      const div = document.createElement('div'); div.innerHTML = summaryHeadHtml(c);
+      r.cjHead = [c.label, div.querySelector('.sum-desc') ? div.querySelector('.sum-desc').textContent : null];
       maintCustomJobs = keep;
     } catch (e) { r.cjHead = 'threw: ' + e.message; }
     const before = window.__PDFS.length;
     S(() => _downloadMonthlyPDF());
     const d = window.__PDFS[before];
-    r.pdf = d ? { saved: /^Operation_Payroll_Summary_/.test(d.saved || ''), title: d.lines.some(l => l.t === 'OPERATION PAYROLL SUMMARY'),
-                  bnn: d.lines.some(l => /Batu Niah Nursery \(BNN\) · 2 workers/.test(l.t)) } : null;
+    r.pdf = d ? { saved: /^Payroll_Summary_/.test(d.saved || ''), title: d.lines.some(l => l.t === 'PAYROLL SUMMARY'),
+                  bnn: d.lines.some(l => /Main Nursery — BNN · 2 workers/.test(l.t)), noVerify: !d.lines.some(l => /Verified by|Not yet verified/.test(l.t)) } : null;
     return r;
   });
   console.log('\nThe pieces are there');
@@ -216,21 +226,24 @@ function check(name, got, want) {
   check('the strip says so', /changed since this was verified/.test((out.tpNotice || {}).text || ''), true);
   check('Re-verify is offered', (out.tpNotice || {}).re, true);
   console.log('\nMonthly Payroll');
-  check('nothing changed: no drift', out.moClean, []);
-  check('the signed rows stand', out.moShown, out.moBefore);
-  check('the change is named', Array.isArray(out.moDrift) && out.moDrift.length === 2, true);
-  check('the strip says so', /changed since this was verified/.test((out.moNotice || {}).text || ''), true);
-  check('Re-verify is offered', (out.moNotice || {}).re, true);
-  console.log('\nOperation Payroll Summary');
-  check('it is called Operation Payroll Summary', [out.title, out.side], ['Operation Payroll Summary', true]);
+  check('it has no Verify of its own', [out.moNoBar, out.moNoLock], [true, true]);
+  check('it is always live: a change in a Payroll Record shows at once',
+    JSON.stringify(out.moShown) !== JSON.stringify(out.moBefore), true);
+  console.log('\nPayroll Summary');
+  check('it is called Payroll Summary', [out.title, out.side], ['Payroll Summary', true]);
+  check('the sections follow the Worker System: location, then section', out.secTitles,
+    ['By nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2']);
+  check('each title sits OUTSIDE its table', out.titleOutside, true);
+  check('a section collapses on its title', out.collapse, [true, true]);
+  check('a two-word heading is on two lines', out.twoLine, [0, 0, 1, 0, 0]);
   check('the overview carries every column with money', out.overHead,
-    ['Nursery', 'Workers', 'Seed Planting', 'Transplanting', 'Total']);
+    ['Section', 'Workers', 'Seed Planting', 'Transplanting', 'Total']);
   check('one table per nursery, only the columns it has money in, every active worker',
     out.groups, [
       { sec: 'BNN', head: ['No.', 'Worker', 'Seed Planting', 'Transplanting', 'Total'], rows: ['Abu', 'Ali'] },
       { sec: 'UNN2', head: ['No.', 'Worker', 'Total'], rows: ['Cici'] }]);
-  check('an added job is headed by its name, never its key (a snapshot keeps no label)', out.cjHead, 'Weeding Polybag');
-  check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true });
+  check('an added job is headed by its name, with its description under it', out.cjHead, ['Seedling incentive', 'Transfer seedlings to big polybag']);
+  check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true, noVerify: true });
   if (errs.length) console.log('\npage errors:\n  ' + errs.join('\n  '));
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();

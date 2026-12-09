@@ -1111,4 +1111,17 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
 .drift-notice .drift-sub { margin: 2px 0 6px; color: #8a6420; }
 .drift-notice ul { margin: 4px 0 8px 18px; padding: 0; }
 .drift-notice li { margin: 1px 0; }
-.sum-card { margin-top: 14px; }
+/* Payroll Summary: each part titled OUTSIDE its table, and it opens and
+   closes on that title. */
+.sum-sec { margin-top: 18px; }
+.sum-sec:first-child { margin-top: 4px; }
+.sum-head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0;
+  padding: 0 .2rem .45rem; cursor: pointer; text-align: left; font: inherit; color: var(--text-head); }
+.sum-head .sum-title { font-size: var(--fs-sm); font-weight: 700; }
+.sum-head .sum-meta { margin-left: auto; font-size: var(--fs-xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.sum-caret { flex: 0 0 auto; transition: transform .15s; transform: rotate(90deg); color: var(--text-faint); }
+.sum-sec.shut .sum-caret { transform: rotate(0deg); }
+.sum-head:hover .sum-title { color: var(--ink); }
+.sum-card { margin-top: 0; }
+#monthly-table thead th, .sum-table thead th { white-space: normal; line-height: 1.3; vertical-align: bottom; }
+.sum-desc { font-weight: 500; color: var(--text-faint); text-transform: none; letter-spacing: 0; }
