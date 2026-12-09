@@ -4238,6 +4238,127 @@ function buildMaintSnapshot(view) {
   return { workers: view.wk.slice(), cap, rm, earned, capAll, rate, capSum, rmSum, grand: view.grand };
 }
 
+/* ── A SIGNED CLAIM DOES NOT MOVE, AND IT SAYS WHEN OPERATION HAS ──────────
+
+   The office: *"如果我已经Verify meaning locked了 ... 如果Operation这里有任何改动，
+   那边应该要Show一个notification就是有改变，然后需要我重新verify ... 不应该直接
+   更改我已经lock的Data"*.
+
+   The PAY was already frozen at Verify (buildMaintSnapshot). Two things were
+   not: the Loading Seedlings claim still split each worker's capacity across
+   the nursery columns, and worked out its cards and Not claimed, off the LIVE
+   DOs (loadingCapSplit) -- so a gang ticked on a DO after the sign-off moved a
+   signed sheet. And nothing said Operation had changed at all, so a locked
+   claim and a corrected one could only be told apart by opening both.
+
+   maintSnapshotOf() is what Verify now stores: the same snapshot plus the
+   loading split as it stood (loadSplit), so the whole signed sheet reads off
+   the verification. maintDrift() asks the live data the same questions and
+   lists every figure that differs -- shown on the claim, never written into
+   it. Only Unlock + Verify (or Re-verify, which is the two in one press) takes
+   the new figures. A snapshot from before loadSplit existed still freezes the
+   pay and keeps the split live, exactly as before.
+
+   It waits for the batch ledger: the maintenance capacities are linked off it,
+   and a live view drawn before it lands reads every job at nought, which would
+   report the whole sheet as changed. */
+function maintSnapshotOf(g, ym) {
+  const keepWhy = maint.why, keepField = maint.fromField;
+  try {
+    const s = buildMaintSnapshot(maintLiveView(g, ym, maintMonthLabel(ym)));
+    const sp = loadingCapSplit(g, ym);
+    s.loadSplit = { workers: JSON.parse(JSON.stringify(sp)), unc: Object.assign({}, sp.__unc || {}) };
+    return s;
+  } finally { maint.why = keepWhy; maint.fromField = keepField; }
+}
+/* The frozen split, in the shape loadingCapSplit hands back. */
+function frozenLoadSplit(ls) {
+  const out = JSON.parse(JSON.stringify((ls && ls.workers) || {}));
+  Object.defineProperty(out, '__unc', { value: Object.assign({}, (ls && ls.unc) || {}), enumerable: false });
+  return out;
+}
+function maintDrift(g, ym) {
+  const frozen = maintSnapshotFor(g, ym);
+  if (!frozen) return [];
+  if (typeof PlotMovement === 'undefined' || !PlotMovement.ready()) return [];
+  const live = maintSnapshotOf(g, ym);
+  const out = [];
+  const near = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+  const f2 = v => (Number(v) || 0).toLocaleString('en-MY', { maximumFractionDigits: 2 });
+  const names = [...new Set([...(frozen.workers || []), ...(live.workers || [])])];
+  const capMoved = new Set(); // a worker whose loading total moved is named once, not again per column
+  MAINT_TYPES.forEach(t => {
+    names.forEach(w => {
+      const c0 = ((frozen.cap || {})[w] || {})[t.code], c1 = ((live.cap || {})[w] || {})[t.code];
+      const r0 = ((frozen.rm || {})[w] || {})[t.code], r1 = ((live.rm || {})[w] || {})[t.code];
+      if (!near(c0, c1)) { out.push(`${w} · ${t.label}: capacity ${f2(c0)} → ${f2(c1)}`); if (t.code === 'loading_seedlings') capMoved.add(w); }
+      else if (!near(r0, r1)) out.push(`${w} · ${t.label}: RM ${f2(r0)} → RM ${f2(r1)}`);
+    });
+  });
+  if (frozen.loadSplit) {
+    const a = frozen.loadSplit.workers || {}, b = live.loadSplit.workers || {};
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(w => !capMoved.has(w)).forEach(w => {
+      CLAIM_NURSERIES.forEach(o => {
+        const x = (a[w] || {})[o], y = (b[w] || {})[o];
+        if (!near(x, y)) out.push(`${w} · Loading Seedlings under ${CLAIM_PILL_LABEL[o] || o}: ${f2(x)} → ${f2(y)}`);
+      });
+    });
+    CLAIM_NURSERIES.forEach(o => {
+      const x = (frozen.loadSplit.unc || {})[o], y = (live.loadSplit.unc || {})[o];
+      if (!near(x, y)) out.push(`Loading Seedlings loaded with nobody ticked, ${CLAIM_PILL_LABEL[o] || o}: ${f2(x)} → ${f2(y)}`);
+    });
+  }
+  return [...new Set(out)];
+}
+/* The notice under a verify strip: drawn into a sibling of the strip, so the
+   strip itself keeps its one line. Empty when there is nothing to say. */
+function renderDriftNotice(bar, groups, reverifyCall) {
+  if (!bar) return;
+  const id = bar.id + '-drift';
+  let box = document.getElementById(id);
+  const lines = groups.filter(x => x.lines.length);
+  if (!lines.length) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = id; box.className = 'drift-notice';
+    bar.insertAdjacentElement('afterend', box);
+  }
+  const canRe = reverifyCall && may('maint', 'verify') && may('maint', 'unverify');
+  const MAX = 12;
+  const items = lines.flatMap(x => x.lines.map(l => (lines.length > 1 ? `${CLAIM_PILL_LABEL[x.g] || x.g} — ` : '') + l));
+  box.innerHTML = `<div class="drift-head">⚠ Operation has changed since this was verified</div>`
+    + `<div class="drift-sub">This claim still shows the figures that were verified. They update only when it is verified again.</div>`
+    + `<ul>${items.slice(0, MAX).map(l => `<li>${esc(l)}</li>`).join('')}`
+    + (items.length > MAX ? `<li>… and ${items.length - MAX} more</li>` : '') + `</ul>`
+    + (canRe ? `<button class="btn btn-primary btn-sm" onclick="${reverifyCall}">↻ Re-verify with the latest figures</button>`
+             : `<div class="drift-sub">Unlock it and Verify again to take the new figures.</div>`);
+}
+/* Unlock and Verify in one press, for the nurseries named. A verification
+   filed with no scope covers every nursery, so it is re-done per nursery. */
+async function reverifyMaint(gs) {
+  if (!mayDo('maint', 'unverify', 'You do not have permission to unlock this sheet.')) return;
+  if (!mayDo('maint', 'verify', 'You do not have permission to verify this sheet.')) return;
+  const ym = monthValue();
+  gs = (gs || []).filter(g => maintSnapshotFor(g, ym));
+  if (!gs.length) { refreshPayrollTab(); return; }
+  const names = gs.map(g => CLAIM_PILL_LABEL[g] || g).join(', ');
+  if (!confirm(`Re-verify Work Maintenance (Loading Seedlings included) for ${names}, ${monthLabel(ym)}?\n\n`
+             + 'The verified figures are replaced by the figures Operation has now, and it is signed again under your name.')) return;
+  const scopes = new Set();
+  gs.forEach(g => { const v = MJMPayrollLock.verificationOf(ym, 'maint', g); if (v) scopes.add(String(v.scope || '')); });
+  for (const sc of scopes) {
+    const e = await MJMPayrollLock.unverify(_supabase, ym, 'maint', sc);
+    if (e) { alert('Could not unlock: ' + e.message); refreshPayrollTab(); return; }
+  }
+  const redo = scopes.has('') ? CLAIM_NURSERIES : gs;
+  for (const g of redo) {
+    const e = await MJMPayrollLock.verify(_supabase, ym, 'maint', g, userEmail || null, maintSnapshotOf(g, ym));
+    if (e) { alert(`Could not verify ${CLAIM_PILL_LABEL[g] || g}: ` + e.message); break; }
+  }
+  refreshPayrollTab();
+  if (typeof renderLockCalendar === 'function' && $('tab-locks')) renderLockCalendar();
+}
+
 /* ── TOTAL WORKDONE ────────────────────────────────────────────────────────
 
    The whole of a job's capacity for this nursery and month, priced at its
@@ -5130,6 +5251,17 @@ function loadingVerifyState(ym) {
 function renderLoadingVerifyLine(ym) {
   const el = $('vb-loading');
   if (!el) return;
+  _renderLoadingVerifyLine(el, ym);
+  /* Operation changed under a verified nursery: say so under the strip. */
+  try {
+    const st = (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready() && !loadingVerifyState(ym).month)
+      ? loadingVerifyState(ym) : { done: [] };
+    const gs = st.done.map(v => v.g);
+    renderDriftNotice(el, gs.map(g => ({ g, lines: maintDrift(g, ym) })),
+      `reverifyMaint([${gs.map(g => `'${g}'`).join(',')}])`);
+  } catch (e) { console.warn('[payroll] drift:', e); }
+}
+function _renderLoadingVerifyLine(el, ym) {
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
   const st = loadingVerifyState(ym);
   const what = `Loading Seedlings · all nurseries · ${monthLabel(ym)}`;
@@ -5168,7 +5300,7 @@ async function verifyLoadingAll() {
              + 'Loading Seedlings is one of the Work Maintenance jobs, so this verifies Work Maintenance '
              + `for ${names} as well. It locks straight away; somebody with the Unlock tick can take it back.`)) return;
   for (const g of open) {
-    const snapshot = buildMaintSnapshot(maintLiveView(g, ym, maintMonthLabel(ym)));
+    const snapshot = maintSnapshotOf(g, ym);
     const error = await MJMPayrollLock.verify(_supabase, ym, 'maint', g, userEmail || null, snapshot);
     if (error) { alert(`Could not verify ${CLAIM_PILL_LABEL[g] || g}: ` + error.message); break; }
   }
@@ -5226,7 +5358,7 @@ function _loadingClaimData(ym, monthTxt) {
     const frozen = maintSnapshotFor(g, ym);
     const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
     const why = (!frozen && (maint.why || {})[code]) || {};
-    const split = loadingCapSplit(g, ym);
+    const split = (frozen && frozen.loadSplit) ? frozenLoadSplit(frozen.loadSplit) : loadingCapSplit(g, ym);
     Object.keys(split.__unc || {}).forEach(o => {
       unc[o] = (unc[o] || 0) + split.__unc[o];
       gangUnc[g] += split.__unc[o];
@@ -5559,6 +5691,17 @@ function fmtStamp(t) {
 function renderVerifyBar(sheet, targetId) {
   const el = $(targetId || ('vb-' + sheet));
   if (!el) return;
+  _renderVerifyBar(sheet, el);
+  if (sheet !== 'maint') return;
+  /* Operation changed under this verified nursery: say so under the strip. */
+  try {
+    const why = (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()) ? sheetLockReason('maint') : null;
+    const g = lockScope('maint');
+    renderDriftNotice(el, (why && why.kind !== 'month' && g) ? [{ g, lines: maintDrift(g, monthValue()) }] : [],
+      `reverifyMaint(['${g}'])`);
+  } catch (e) { console.warn('[payroll] drift:', e); }
+}
+function _renderVerifyBar(sheet, el) {
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
   const ym    = monthValue();
   const scope = lockScope(sheet);
@@ -5622,7 +5765,7 @@ async function verifySheet(sheet) {
      claim choosing to stop reading it. */
   if (sheet === 'loadinc' && !li.loaded) await loadLoadingIncentive();
   const snapshot = sheet === 'maint'
-    ? buildMaintSnapshot(maintLiveView(scope, ym, maintMonthLabel(ym)))
+    ? maintSnapshotOf(scope, ym)
     : sheet === 'loadinc' ? liSnapshotOf(liClaim(ym)) : null;
   const error = await MJMPayrollLock.verify(_supabase, ym, sheet, scope, userEmail || null, snapshot);
   if (error) { alert('Could not verify: ' + error.message); return; }
