@@ -263,6 +263,8 @@
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
         .lp-tdays div{line-height:1.6}
         .lp-tgt-pencil { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:-22px; margin-right:4px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; vertical-align:-2px; }
+        .lp-tgt-undo { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:6px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; }
+        .lp-tgt-undo:hover { color:#5b4a3a; background:rgba(91,74,58,.08); }
         .lp-tgt-pencil:hover { color:#5b4a3a; background:rgba(91,74,58,.08); }
         .lp-tgt-pencil.on { color:#5b4a3a; background:rgba(148,192,0,.35); }
         .lp-rot-cc.tgt.tgt-edit { cursor:pointer; }
@@ -390,7 +392,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=109"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=112"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1297,14 +1299,16 @@
         const rowsHtml = items.map(x => {
             const qty = x.batches.reduce((a, b) => a + b.qty, 0);
             const names = x.batches.map(b => `${esc(b.batch)} <span class="muted">${qty ? b.qty.toLocaleString('en-US') : ''}</span>`).join('<br>');
-            return `<tr><td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-from="${esc(ym)}" title="Drag onto a month in the Target row to move it">&#8942;&#8942;</td>` +
+            const salesFrom = lpShiftYM(ym, -1);
+            return `<tr><td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="tr" data-from="${esc(ym)}" title="Drag the transplant target to another month">&#8942;&#8942;</td>` +
                 `<td>${esc(lpTgtLabel(x.a))}${x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : ''}</td><td>${names || '<span class="muted">none</span>'}</td>` +
                 `<td class="num">${qty.toLocaleString('en-US')}</td>` +
                 `<td><input type="number" min="0" max="100" step="1" data-tgt-pct="tr" data-tgt-a="${esc(x.a)}" value="${x.trKeyed ? x.tr : ''}" placeholder="${x.tr != null ? x.tr : ''}" style="width:56px">%</td>` +
+                `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="sales" data-from="${esc(salesFrom)}" title="Drag the sales target to another month">&#8942;&#8942;</td>` +
                 `<td><input type="number" min="0" max="100" step="1" data-tgt-pct="sales" data-tgt-a="${esc(x.a)}" value="${x.salesKeyed ? x.sales : ''}" placeholder="${x.sales != null ? x.sales : ''}" style="width:56px">%</td></tr>`;
         }).join('');
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 4px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
-            `<table><thead><tr><td></td><td>Transplanted</td><td>Batch</td><td class="num">Qty</td><td>Transplant %</td><td>Sales %</td></tr></thead><tbody>${rowsHtml}</tbody></table>` +
+            `<table><thead><tr><td></td><td>Transplanted</td><td>Batch</td><td class="num">Qty</td><td>Transplant %</td><td></td><td>Sales %</td></tr></thead><tbody>${rowsHtml}</tbody></table>` +
             `<p class="lp-tgt-msg" style="min-height:16px;font-size:12px;color:#b35c00;margin:8px 0 0"></p>` +
             `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Cancel</button><button type="button" data-tgt-save>Save</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
@@ -1403,7 +1407,7 @@
     document.addEventListener('dragstart', e => {
         const bt = e.target && e.target.closest ? e.target.closest('[data-tgt-batch]') : null;
         if (bt) {
-            LP_TGT_DRAG = { plot: LP_TGT_PLOT, from: bt.dataset.from, batch: bt.dataset.tgtBatch, kind: 'tr' };
+            LP_TGT_DRAG = { plot: LP_TGT_PLOT, from: bt.dataset.from, batch: bt.dataset.tgtBatch, kind: bt.dataset.tgtKind || 'tr' };
             if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', bt.dataset.tgtBatch); } catch (_) {} }
             // Hide the window (not remove it) so the grid under it can take the drop.
             document.getElementById('lp-tgt').classList.add('lp-tgt-away');
@@ -1427,7 +1431,7 @@
         if (!c || !d || c.dataset.tgtPlot !== d.plot) return;
         e.preventDefault();
         const shiftYM = (ym, by) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by; return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); };
-        if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) lpTgtMove(d.plot, shiftYM(d.from, 1), shiftYM(c.dataset.tgtYm, 1)); }
+        if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpTgtMove(d.plot, shiftYM(d.from, 1), shiftYM(c.dataset.tgtYm, 1), d.batch); } }
         else if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpTgtMove(d.plot, d.from, c.dataset.tgtYm, d.batch); }
     });
     document.addEventListener('dragend', () => { LP_TGT_DRAG = null; lpTgtClearOver(); document.getElementById('lp-tgt').classList.remove('lp-tgt-away'); });

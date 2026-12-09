@@ -282,6 +282,8 @@
        Further off, the plot is two areas and the month stays a share of the
        capacity. Answers {ym: pct} and {ym: true} for the months on their own total. */
     function lpCycleTrPct(p, cap, P, ovr) {
+        // Small months neither hide nor fold into a neighbour: merging is done by dragging only.
+        P = Object.assign({}, P || {}, { trHideUnder: 0, trMergeUnder: 0 });
         /* A month under trHideUnder % of its cycle is nothing ("这个1%等同于没有"):
            it is not shown, and the months left share the 100 between them. */
         /* col: the SALES target of each month, the same split asked of colPct
@@ -396,6 +398,9 @@
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
         const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
+        // Small months are no longer hidden and no longer merge themselves into a neighbour: every
+        // month shows its own target, and two targets are merged only by dragging them together.
+        P.trHideUnder = 0; P.trMergeUnder = 0; P.trShowSmall = true;
         const g = model.groups.find(x => x.key === nursery);
         const S = {}, SB = {};
         (sales || []).forEach(r => {
@@ -726,7 +731,7 @@
             const editOn = !!opt.editable && opt.editPlot === r.plot;
             const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
             const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
-            const undo = editOn && opt.undoCount > 0 ? ` <button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change">Undo</button>` : '';
+            const undo = editOn && opt.undoCount > 0 ? `<button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change" aria-label="Undo the last target change"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
