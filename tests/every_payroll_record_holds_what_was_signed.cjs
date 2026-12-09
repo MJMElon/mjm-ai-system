@@ -204,10 +204,24 @@ function check(name, got, want) {
       maintCustomJobs = keep;
     } catch (e) { r.cjHead = 'threw: ' + e.message; }
     const before = window.__PDFS.length;
+    const keepJobs = maintCustomJobs;
     S(() => _downloadMonthlyPDF());
     const d = window.__PDFS[before];
-    r.pdf = d ? { saved: /^Payroll_Summary_/.test(d.saved || ''), title: d.lines.some(l => l.t === 'PAYROLL SUMMARY'),
-                  bnn: d.lines.some(l => /Main Nursery — BNN · 2 workers/.test(l.t)), noVerify: !d.lines.some(l => /Verified by|Not yet verified/.test(l.t)) } : null;
+    const has = t => !!d && d.lines.some(l => l.t === t);
+    r.pdf = d ? { saved: /^Payroll_Summary_/.test(d.saved || ''), title: has('PAYROLL SUMMARY'),
+                  bnn: has('Main Nursery — BNN'), titles: ['By nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2'].map(has),
+                  noOldLabel: !d.lines.some(l => /· \d+ workers?$/.test(l.t) && /Main Nursery/.test(l.t)),
+                  section: has('Section'), noNursery: !has('Nursery'), worker: has('Worker'),
+                  twoLine: has('Seed') && has('Planting') && has('Total') && has('(RM)'),
+                  subtotal: has('Subtotal — Main Nursery — BNN'),
+                  noVerify: !d.lines.some(l => /Verified by|Not yet verified/.test(l.t)) } : null;
+    /* An added job is its name over its description on paper too. */
+    try {
+      maintCustomJobs = [{ key: 'cj_mwwvr3o7', label: 'Seedling incentive', desc: 'Transfer seedlings to big polybag' }];
+      const h = summaryHeadLines({ k: 'cj:cj_mwwvr3o7', label: 'Seedling incentive' });
+      r.cjLines = h.lines;
+    } catch (e) { r.cjLines = 'threw: ' + e.message; }
+    maintCustomJobs = keepJobs;
     return r;
   });
   console.log('\nThe pieces are there');
@@ -243,7 +257,10 @@ function check(name, got, want) {
       { sec: 'BNN', head: ['No.', 'Worker', 'Seed Planting', 'Transplanting', 'Total'], rows: ['Abu', 'Ali'] },
       { sec: 'UNN2', head: ['No.', 'Worker', 'Total'], rows: ['Cici'] }]);
   check('an added job is headed by its name, with its description under it', out.cjHead, ['Seedling incentive', 'Transfer seedlings to big polybag']);
-  check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true, noVerify: true });
+  check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true,
+    titles: [true, true, true], noOldLabel: true, section: true, noNursery: true, worker: true,
+    twoLine: true, subtotal: true, noVerify: true });
+  check('the paper puts an added job over its description', out.cjLines, ['Seedling incentive', 'Transfer seedlings to big polybag']);
   if (errs.length) console.log('\npage errors:\n  ' + errs.join('\n  '));
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
