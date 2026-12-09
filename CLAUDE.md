@@ -9950,6 +9950,10 @@ drawn ABOVE its table with its workers and money to the right, the overview
 is headed Section, and every heading is the screen's own lines
 (`summaryHeadLines`, which `summaryHeadHtml` also reads; `pdfCell` takes an
 array of lines, and `sub` sets the description smaller and plain).
+**A name is looked up through `workerByName`**, which prefers the ACTIVE row
+with a section: Muhamad Azhar has a second register row, a signup the office
+rejected (inactive, no section), and whichever row came last used to win, so
+his money sat under "No section" on the summary.
 
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded

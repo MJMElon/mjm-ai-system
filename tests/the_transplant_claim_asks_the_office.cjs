@@ -239,6 +239,7 @@ console.log('\n── 4. held work is priced, so the claim can say what it is ho
     + 'const _tpSection = () => "UNN1";\n'
     + 'const transplantRate = () => ({ rate: 0.2, unit: "Bag" });\n'
     + stmt(CLAIM, 'const _tpNotDone = (rec) =>') + '\n'
+    + (CLAIM.includes('function workerByName(name)') ? lift(CLAIM, 'function workerByName(name)') + '\n' : '')
     + lift(CLAIM, 'function transplantFieldLines(src)')
     + '\n' + lift(CLAIM, 'function transplantHeldLines()')
     + '\n;globalThis.__held = (rows) => { transplantHeld = rows; return transplantHeldLines(); };'

@@ -11,7 +11,7 @@ function lift(name) {
   for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); }
   return '';
 }
-const names = ['customJobSheet', 'customJobRate', 'customJobLines', 'customJobTotals', 'drawCustomJobClaims'];
+const names = ['workerByName', 'customJobSheet', 'customJobRate', 'customJobLines', 'customJobTotals', 'drawCustomJobClaims'];
 const missing = names.filter(n => !lift(n));
 ok(!missing.length, 'the claim-form drawer and its helpers exist', missing);
 const texts = [];

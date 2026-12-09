@@ -2210,8 +2210,7 @@ function transplantFieldLines(src) {
          is the same person, paid under the name the register has now. The
          same reading as _tpRegName on the Worker Record sheet. */
       const _k = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
-      const known = workers.find(x => (x.full_name || '').trim().toLowerCase()
-                                   === String(w.name).trim().toLowerCase())
+      const known = workerByName(w.name)
         || workers.find(x => Array.isArray(x.previous_names)
                           && x.previous_names.some(p => _k(p) === _k(w.name)));
       out.push({
@@ -6137,7 +6136,15 @@ function monthlyRows(sec, opts) {
   // ITS section, so one person is not two rows. Loading Seedlings is one of
   // its jobs and is split out into a column of its own.
   const byName = new Map();
-  workers.forEach(w => { if (w.full_name) byName.set(w.full_name.trim().toLowerCase(), w); });
+  /* Two register rows can share a name (a duplicate signup the office
+     rejected beside the real row, Muhamad Azhar): the ACTIVE row wins, or
+     the name is filed under the rejected row's empty section. */
+  const liveRank = w => (w.active !== false ? 2 : 0) + (w.section ? 1 : 0);
+  workers.forEach(w => {
+    if (!w.full_name) return;
+    const k = w.full_name.trim().toLowerCase(), had = byName.get(k);
+    if (!had || liveRank(w) > liveRank(had)) byName.set(k, w);
+  });
 
   ['PN','BNN','UNN1','UNN2'].forEach(n => {
     const wk = maintClaimNames(n, month);
@@ -6293,6 +6300,18 @@ function summarySectionRank(s) {
   const li = loc ? locs.indexOf(loc) : -1;
   const within = SUMMARY_SECTION_ORDER.indexOf(s);
   return (li < 0 ? locs.length : li) * 100 + (within < 0 ? 50 : within);
+}
+/* The register row a name means. Two rows can share a name (a duplicate
+   signup the office rejected beside the real row, Muhamad Azhar), so the
+   ACTIVE row with a section wins over an inactive or unfiled one. */
+function workerByName(name) {
+  const k = String(name == null ? '' : name).trim().toLowerCase();
+  const rank = w => (w.active !== false ? 2 : 0) + (w.section ? 1 : 0);
+  let best = null;
+  (workers || []).forEach(w => {
+    if ((w.full_name || '').trim().toLowerCase() === k && (!best || rank(w) > rank(best))) best = w;
+  });
+  return best;
 }
 /* An added job is keyed cj_xxxx; the heading is the NAME the office gave it
    on Work Maintenance, never the key. */
@@ -8934,7 +8953,7 @@ function customJobLines(sheet) {
       const qty = Number(r.qty) || 0;
       names.forEach(w => {
         const share = job.split === 'each' ? Number(cells[w]) || 0 : (names.length ? qty / names.length : 0);
-        const known = workers.find(x => (x.full_name || '').trim().toLowerCase() === String(w).trim().toLowerCase());
+        const known = workerByName(w);
         const amount = rate ? Math.round(cap2(share) * Math.round(rate.rate * 100000) / 1000) / 100 : null;
         out.push({ job, row: r, worker: w, known, share, amount, rate,
                    section: (known && known.section) || r.nursery || '' });
