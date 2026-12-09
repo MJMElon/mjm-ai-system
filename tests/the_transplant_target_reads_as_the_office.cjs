@@ -252,7 +252,7 @@ if (F.rot) {
     const m2 = { groups: [{ key: 'BNN', plots: [{ plot: 'B2', batches: bs, cycles: [{ batches: bs }] }] }] };
     const g = F.grid(F.rot(m2, 'BNN', 2026, [], { B2: 3164 }, '2026-12', { colMonths: 9, colPct: 90 }), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
     const t1 = cellOf(g, '2026-01', 'tgt');
-    ok(/title="Sales target \d+%:&#10;Batch 225: 2,673"/.test(t1), 'the target hover reads "Sales target %:" then "Batch 225: 2,673", no plot and month line', t1);
+    ok(/title="Sales target \d+%: 2,673"/.test(t1), 'the sales hover reads the total only, like the transplant hover ("Sales target %: 2,673")', t1);
   }
 // "可以": a sale keyed after its batch was 3rd culled counts in the culled month
 // (B2 225: CAL-BNN DOs of Aug 2026, culled 11 Feb 2026).
