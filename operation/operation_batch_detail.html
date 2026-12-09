@@ -2237,6 +2237,11 @@
 
                                     <div id="t6-plot-rows-main" class="px-6 pb-4 space-y-3 mt-2"></div>
 
+                                    <!-- Returned seedlings that were CULLED, off a Return Note
+                                         (Seedling Sales Control, Customer Order Monitoring, Return
+                                         Note). Read only: a return is decided there, not here. -->
+                                    <div id="t6-returns-culled" class="px-6 pb-4 hidden"></div>
+
                                     <div id="t6-no-plots" class="px-6 pb-6 pt-2">
                                         <div class="border-2 border-dashed border-[#e8dcc8] rounded-xl p-8 text-center text-[#8a7a68]">
                                             <div class="text-3xl mb-2">🌱</div>
@@ -2295,6 +2300,12 @@
 
                                     <!-- One card per plot that has sent something. -->
                                     <div id="t6-transferdata-rows" class="px-6 pb-4 flex flex-col gap-3"></div>
+
+                                    <!-- Returned seedlings MOVED to a reserved (-R) plot, off a
+                                         Return Note. Read only, and NOT a Cull3_Transfer: this tab
+                                         replaces every Cull3_Transfer of the batch on each save, so
+                                         a return stored as one would be deleted by the next save. -->
+                                    <div id="t6-returns-moved" class="px-6 pb-4 hidden"></div>
 
                                     <div id="t6-transferdata-empty" class="px-6 pb-6 pt-2">
                                         <div class="border-2 border-dashed border-[#e8dcc8] rounded-xl p-8 text-center text-[#8a7a68]">
@@ -9705,6 +9716,72 @@
         //   3. only then delete the captured ids.
         // If the insert fails, nothing was deleted. If the delete fails, both
         // copies exist (visible + recoverable) rather than neither.
+        /* RETURN NOTES on this batch, shown read only on the 3rd Culling tab:
+           culled ones under 3rd Culling, moved ones under Transfer Data. They
+           are made and decided on Seedling Sales Control, Customer Order
+           Monitoring, Return Note (rules: shared/shared_return_notes.js), and
+           they are their own transaction types, so nothing this tab saves or
+           replaces can touch them. Matched on the batch NUMBER, because a
+           return is keyed off a DO line, which may spell it "232 (B13)". */
+        async function renderT6Returns(batchId) {
+            const culledEl = document.getElementById('t6-returns-culled');
+            const movedEl  = document.getElementById('t6-returns-moved');
+            if (!culledEl || !movedEl) return;
+            culledEl.classList.add('hidden'); movedEl.classList.add('hidden');
+            if (!batchId) return;
+            const bKey = (v) => {
+                const m = String(v || '').trim().split(/[\s(,\[]/)[0].replace(/[^0-9A-Za-z]+$/, '').match(/(\d+)$/);
+                return m ? (m[1].replace(/^0+/, '') || '0') : '';
+            };
+            const want = bKey(batchId);
+            if (!want) return;
+            let rows = [];
+            try {
+                const { data } = await _supabase.from('shared_inventory_logs')
+                    .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
+                    .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer'])
+                    .order('id', { ascending: true });
+                rows = (data || []).filter(r => bKey(r.batch_name) === want);
+            } catch (e) { return; }
+            const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const rnOf = (r) => ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || '';
+            const dayOf = (r) => ((r.remark || '').match(/Date:\s*(\d{4}-\d{2}-\d{2})/) || [])[1]
+                || String(r.transaction_date || r.created_at || '').slice(0, 10);
+            const fmt = (d) => { const x = new Date(String(d).slice(0, 10) + 'T00:00:00');
+                return isNaN(x) ? (d || '—') : x.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
+            const n = (q) => Math.abs(Number(q) || 0).toLocaleString('en-MY');
+            const doOf = {};
+            rows.filter(r => r.transaction_type === 'Return_In').forEach(r => {
+                const m = (r.remark || '').match(/DO:\s*([A-Za-z0-9-]+)/); if (m) doOf[rnOf(r)] = m[1];
+            });
+            const table = (title, sub, head, list) => `
+                <div class="rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] p-3">
+                  <div class="text-[11px] font-black text-[#3d2610] uppercase tracking-widest">${title}</div>
+                  <div class="text-[10px] text-[#8a7a68] mb-2">${sub}</div>
+                  <table class="w-full text-[11px]"><thead><tr class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">${head}</tr></thead>
+                  <tbody>${list}</tbody></table>
+                </div>`;
+            const culled = rows.filter(r => r.transaction_type === 'Return_Culled');
+            if (culled.length) {
+                culledEl.innerHTML = table('Returned seedlings culled',
+                    'Off a Return Note. Made on Seedling Sales Control, Customer Order Monitoring, Return Note.',
+                    '<th class="text-left py-1">Date</th><th class="text-left">Return Note</th><th class="text-left">DO</th><th class="text-left">From</th><th class="text-right">Culled</th>',
+                    culled.map(r => `<tr class="border-t border-[#efe6d6]"><td class="py-1">${esc(fmt(dayOf(r)))}</td><td>${esc(rnOf(r))}</td><td>${esc(doOf[rnOf(r)] || '—')}</td><td>${esc(r.plot_name)}</td><td class="text-right font-black text-[#a83020]">${n(r.quantity_change)}</td></tr>`).join('')
+                    + `<tr class="border-t-2 border-[#e8dcc8] font-black"><td colspan="4" class="py-1">Total</td><td class="text-right text-[#a83020]">${n(culled.reduce((a, r) => a + Math.abs(Number(r.quantity_change) || 0), 0))}</td></tr>`);
+                culledEl.classList.remove('hidden');
+            }
+            const moved = rows.filter(r => r.transaction_type === 'Return_Transfer');
+            if (moved.length) {
+                movedEl.innerHTML = table('Returned seedlings moved to a reserved plot',
+                    'Off a Return Note. Made on Seedling Sales Control, Customer Order Monitoring, Return Note.',
+                    '<th class="text-left py-1">Date</th><th class="text-left">Return Note</th><th class="text-left">DO</th><th class="text-left">From</th><th class="text-left">To plot</th><th class="text-right">Qty</th>',
+                    moved.map(r => {
+                        const f = ((r.remark || '').match(/From:\s*\[([^\]|]+)\|/) || [])[1] || '—';
+                        return `<tr class="border-t border-[#efe6d6]"><td class="py-1">${esc(fmt(dayOf(r)))}</td><td>${esc(rnOf(r))}</td><td>${esc(doOf[rnOf(r)] || '—')}</td><td>${esc(f)}</td><td class="font-black">${esc(r.plot_name)}</td><td class="text-right font-black text-[#0891b2]">${n(r.quantity_change)}</td></tr>`;
+                    }).join(''));
+                movedEl.classList.remove('hidden');
+            }
+        }
         async function safeReplaceLogs(batchId, types, logsToInsert) {
             const { data: oldRows, error: selErr } = await _supabase
                 .from('shared_inventory_logs')
@@ -13921,6 +13998,7 @@ Thank you.`;
 
             // Load saved transfers (Cull3_Transfer logs): plot_name = target
             // plot, quantity_change = qty, remark carries the source row.
+            renderT6Returns(batchId);
             let savedTransfers = [];
             if (batchId) {
                 const { data: trLogs } = await _supabase

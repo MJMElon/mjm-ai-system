@@ -192,7 +192,12 @@
               // A transfer plot (-R) is filled entirely by these. Without them
               // such a plot has no movement at all, and every quantity on it
               // reads as a dash.
-              'Cull3_Transfer', 'Stock_Calibration'])
+              'Cull3_Transfer', 'Stock_Calibration',
+              // A Return Note moved onto a -R plot: those seedlings are
+              // standing there now, exactly like a 3rd-culling transfer in.
+              // Read as one (see shared/shared_return_notes.js). The RETURN
+              // holding area it left is no plot on any schedule.
+              'Return_Transfer'])
           .order('id', { ascending: true })),
         // Sold comes from the customer DO system, exactly as the report does it.
         fetchAll(() => supabase.from('shared_do_records')
@@ -218,7 +223,7 @@
           plotKey:  plotKey(l.plot_name),
           batchKey: batchKey(l.batch_name),
           batch:    l.batch_name || '—',
-          type:     t === 'Cull3_Transfer' ? 'Cull3_Transfer_In' : t,
+          type:     (t === 'Cull3_Transfer' || t === 'Return_Transfer') ? 'Cull3_Transfer_In' : t,
           qty:      Number(l.quantity_change || 0),
           ms
         });
@@ -226,7 +231,7 @@
       // The other side of every transfer: plot_name above is where the
       // seedlings landed, and the remark says which plot they left.
       (logsRes.data || []).forEach(l => {
-        if (l.transaction_type !== 'Cull3_Transfer') return;
+        if (l.transaction_type !== 'Cull3_Transfer' && l.transaction_type !== 'Return_Transfer') return;
         const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
         if (!from) return;
         const ms = parseDate(logDate(l));
