@@ -1354,13 +1354,13 @@
             `<div class="lp-tgt-foot"><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
-    async function lpTgtWriteSplit(plot, A, parts) {
+    async function lpTgtWriteSplit(plot, changes, pins) {
         if (!lpMayEditSettings()) return;
         const pk = lpPlotKey(plot);
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtSplit || {})), m = Object.assign({}, cur[pk] || {});
-        if (parts.length) m[A] = parts; else delete m[A];
+        Object.keys(changes).forEach(A => { if (changes[A].length) m[A] = changes[A]; else delete m[A]; });
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
-        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtSplit = nt;
+        const v = lpTgtWithPins(JSON.parse(JSON.stringify(LP_SET)), pk, pins); v.tgtSplit = nt;
         lpTgtRemember();
         try {
             const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
@@ -1371,6 +1371,16 @@
             if (!document.getElementById('lp-tgt').hidden && LP_TGT_PLOT) lpTgtOpenTr(LP_TGT_PLOT, LP_TGT_YM);
         } catch (e) { LP_TGT_UNDO.pop(); alert('Not saved: ' + ((e && e.message) || e)); }
     }
+    /* A transplant move must not move its sales: a batch's sales month defaults to its transplant month
+       minus one, so before a transplant is moved each affected batch's current sales month is pinned. */
+    function lpTgtSalesPins(plot, items) {
+        const pins = {}; items.forEach(x => { if (!x.skeyed) pins[x.a] = x.scur; }); return pins;
+    }
+    function lpTgtWithPins(v, pk, pins) {
+        if (!pins || !Object.keys(pins).length) return v;
+        const cs = JSON.parse(JSON.stringify(v.tgtSales || {})), ms = Object.assign({}, cs[pk] || {});
+        Object.assign(ms, pins); cs[pk] = ms; v.tgtSales = cs; return v;
+    }
     function lpTgtSay(t) { const m = document.querySelector('#lp-tgt-body .lp-tgt-msg'); if (m) m.textContent = t; }
     async function lpTgtAddSplit(plot, A, pct) {
         const parts = lpTgtParts(lpPlotKey(plot), A).map(x => ({ to: x.to, pct: x.pct }));
@@ -1378,13 +1388,27 @@
         if (!(Number.isInteger(pct) && pct >= 1 && pct <= 99 && used + pct < 100)) { lpTgtSay('Enter a whole percentage from 1 to 99, and leave some of the month in place (the parts must add to less than 100%).'); return; }
         // A new part starts in the month whose window is open, so it stays on screen to be dragged on.
         parts.push({ to: LP_TGT_YM || A, pct });
-        await lpTgtWriteSplit(plot, A, parts);
+        await lpTgtWriteSplit(plot, { [A]: parts });
     }
     async function lpTgtPartMove(plot, A, i, to) {
         const parts = lpTgtParts(lpPlotKey(plot), A).map(x => ({ to: x.to, pct: x.pct }));
         if (!parts[i]) return;
+        const pins = lpTgtSalesPins(plot, lpTgtItems(plot).filter(x => x.grp === A && x.part === i));
         if (to === A) parts.splice(i, 1); else parts[i].to = to;
-        await lpTgtWriteSplit(plot, A, parts);
+        await lpTgtWriteSplit(plot, { [A]: parts }, pins);
+    }
+    /* Moves every split part shown in a month to another month in one write. moves = [{grp, part}]. */
+    async function lpTgtPartsMove(plot, moves, to) {
+        const pk = lpPlotKey(plot), changes = {};
+        moves.forEach(mv => { if (!changes[mv.grp]) changes[mv.grp] = lpTgtParts(pk, mv.grp).map(x => ({ to: x.to, pct: x.pct })); });
+        const pins = lpTgtSalesPins(plot, lpTgtItems(plot).filter(x => x.part != null && moves.some(mv => mv.grp === x.grp && mv.part === x.part)));
+        // Remove from the end so indexes stay valid; a part sent back to its own month is put back (removed).
+        moves.slice().sort((a, b) => b.part - a.part).forEach(mv => {
+            const list = changes[mv.grp];
+            if (!list[mv.part]) return;
+            if (to === mv.grp) list.splice(mv.part, 1); else list[mv.part].to = to;
+        });
+        await lpTgtWriteSplit(plot, changes, pins);
     }
     async function lpTgtSave(resetAll) {
         const box = document.getElementById('lp-tgt-body');
@@ -1494,7 +1518,12 @@
         const c = e.target && e.target.closest ? e.target.closest('[data-tgt-drop][draggable="true"]') : null;
         if (!c || LP_TGT_EDIT !== c.dataset.tgtPlot) { e.preventDefault(); return; }
         // The top slot is the SALES target of this column: it is the batch transplanted the month after.
-        LP_TGT_DRAG = { plot: c.dataset.tgtPlot, from: c.dataset.tgtYm, kind: LP_TGT_PRESS };
+        const ym = c.dataset.tgtYm, plot = c.dataset.tgtPlot;
+        const here = lpTgtItems(plot).filter(x => x.cur === ym);
+        const remainder = here.filter(x => x.part == null), parts = here.filter(x => x.part != null);
+        // A month that shows only split parts (the 23 split off from August) drags those parts as a whole.
+        const moves = !remainder.length && parts.length ? parts.map(x => ({ grp: x.grp, part: x.part })) : null;
+        LP_TGT_DRAG = { plot, from: ym, kind: LP_TGT_PRESS, moves };
         if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.tgtYm); } catch (_) {} }
     });
     document.addEventListener('dragover', e => {
@@ -1510,6 +1539,7 @@
         e.preventDefault();
         const shiftYM = (ym, by) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by; return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); };
         if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpSalesMove(d.plot, d.from, c.dataset.tgtYm, d.batch); } }
+        else if (d.moves) { if (c.dataset.tgtYm !== d.from) lpTgtPartsMove(d.plot, d.moves, c.dataset.tgtYm); }
         else if (d.part !== undefined) { if (d.batch) lpTgtClose(); if (c.dataset.tgtYm !== d.from) lpTgtPartMove(d.plot, d.grp, d.part, c.dataset.tgtYm); }
         else if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpTgtMove(d.plot, d.from, c.dataset.tgtYm); }
     });
@@ -1539,6 +1569,7 @@
         if (!lpMayEditSettings()) return;
         const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.cur === from && x.part == null);
         if (!items.length) return;
+        const pins = lpTgtSalesPins(plot, items);
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
         [...new Set(items.map(x => x.grp))].forEach(A => {
             Object.keys(m).filter(k => k.indexOf(A + '|') === 0).forEach(k => delete m[k]);
@@ -1546,7 +1577,7 @@
             if (to === auto) delete m[A]; else m[A] = to;
         });
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
-        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt;
+        const v = lpTgtWithPins(JSON.parse(JSON.stringify(LP_SET)), pk, pins); v.tgtMonth = nt;
         lpTgtRemember();
         try {
             const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;

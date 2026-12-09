@@ -104,7 +104,38 @@ async function openPage(data, errs) {
   await page.evaluate(() => { document.querySelector('[data-tgt-merge]').click(); });
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => { const w = (window.__writes || []).slice(-1)[0]; return JSON.parse(w.row.txt_value).tgtSplit; });
+  // A month that shows only a split part drags that part straight from the cell.
+  const cells = await page.evaluate(() => [...document.querySelectorAll('.lp-rot-cc.tgt[data-tgt-plot="B11"][data-tgt-drop]')].map(c => ({ ym: c.dataset.tgtYm, draggable: c.getAttribute('draggable'), t: !!c.querySelector('.ln.t') })));
+  const partOnly = await page.evaluate(async () => {
+    await lpTgtWriteSplit('B11', { '2026-07': [{ to: '2026-10', pct: 25 }] });
+    await new Promise(r => setTimeout(r, 300));
+    const src = document.querySelector('.lp-rot-cc.tgt[data-tgt-plot="B11"][data-tgt-ym="2026-10"]');
+    const dst = [...document.querySelectorAll('.lp-rot-cc.tgt[data-tgt-plot="B11"][data-tgt-drop]')].find(c => c.dataset.tgtYm !== '2026-10' && c.dataset.tgtYm !== '2027-05');
+    if (!src || !dst) return { src: !!src, dst: !!dst };
+    const dt = new DataTransfer();
+    src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    dst.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    dst.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    await new Promise(r => setTimeout(r, 400));
+    return { to: dst.dataset.tgtYm };
+  });
+  const moved = await page.evaluate(() => { const w = (window.__writes || []).slice(-1)[0]; const v = w ? JSON.parse(w.row.txt_value).tgtSplit : null; return v && v.B11 && v.B11['2026-07'] ? v.B11['2026-07'][0].to : null; });
+  ok(partOnly.to && moved === partOnly.to, 'a month holding only the split part drags that part to another month', { partOnly, moved, cells });
   ok(!after || !after.B11 || !after.B11[grp], 'Put back removes the part again', after);
+  // Moving a transplant month must not move its sales: the batches' sales months are pinned in the same save.
+  const salesPin = await page.evaluate(async () => {
+    const all = lpTgtItems('B11').filter(x => x.part == null);
+    if (!all.length) return { none: true };
+    const from = all[0].cur, to = from.slice(0, 4) + '-' + String((+from.slice(5, 7)) % 12 + 1).padStart(2, '0');
+    const items = all.filter(x => x.cur === from);
+    const before = Object.fromEntries(items.map(x => [x.a, x.scur]));
+    await lpTgtMove('B11', from, to);
+    await new Promise(r => setTimeout(r, 400));
+    const w = (window.__writes || []).slice(-1)[0];
+    const sales = w ? (JSON.parse(w.row.txt_value).tgtSales || {}).B11 || {} : {};
+    return { before, ok: Object.keys(before).every(a => sales[a] === before[a]) };
+  });
+  ok(!salesPin.none && salesPin.ok, 'moving a transplant month pins its sales months where they were', salesPin);
   ok(errs.length === 0, 'no page errors', errs);
   await browser.close(); server.close();
   console.log(fail ? '\n' + fail + ' FAILED, ' + pass + ' ok' : '\nall good (' + pass + ' ok)');
