@@ -4568,6 +4568,51 @@ one. **`seedAuditPhotoState` is a `const` at script scope and so is not on
 `window`**, which is as it should be: everything is read off the row the
 office is actually looking at.
 
+### The picture says which bag it is, and the next one is one press away
+
+*"当我view放大的时候 图片上面会写MJ23 然后我可以左右按上按下 按上就上一张
+MJ22"*. Opened full screen, twenty bags of seeds all look alike — **nothing
+in the picture said which bag it was**, and the only way to the next one was
+to close the lightbox, find the row and press View again, twenty times.
+
+So the lightbox carries the bag number at the top and an arrow each side,
+and `_seedPhotoSeq()` is the sequence it pages along.
+
+Five things in it, and three are rules this file already has:
+
+- **THE SEQUENCE IS THE BAGS THAT HAVE A PHOTO**, in the order the rows are
+  on screen, and a row with none is **SKIPPED rather than drawn empty**:
+  there is nothing to show for it, and a blank frame headed MJ24 reads as a
+  picture that went missing. The bag number is what makes that safe — a jump
+  from MJ23 to MJ25 cannot be mistaken for anything else. Section 4 of the
+  test is that one case, and it is the fixture that earns its place: a
+  sequence built out of the ROWS passes every other check in the file.
+- **IT DOES NOT WRAP.** A list that starts again reads as a list with more
+  in it, the same reason the maintenance week stepper and the Verification
+  Board both CLAMP.
+- **AN ARROW AT THE END IS DIMMED, not taken away** — a button that comes
+  and goes under the thumb is one nobody trusts — and with one photo there
+  are no arrows at all, there being nowhere to go.
+- **A STEP IS NOT A CLICK ON THE BACKDROP.** The whole sheet closes on a
+  click, so an arrow that did not `stopPropagation` would page and shut in
+  the same press.
+- **左右 AND 上下 BOTH**, which is how the office asked for it and is right:
+  a picture has no reading direction. Escape still closes.
+
+**It opens on the DOTTED picture and PAGING KEEPS whichever of the two is on
+screen.** That rule was always about OPENING, and somebody comparing seeds
+under dots across three bags should not have to press Hide AI dots on each.
+A bag with no clean frame falls back to the dotted one by itself, so paging
+onto one is a picture and never a blank.
+
+**Nothing to run in the database**, and no `?v=` to bump: the whole of it is
+inline in `operation_batch_detail.html`, which carries the three no-cache
+metas. `tests/the_bag_photo_names_its_bag.cjs` is 24 checks and **19 fail on
+the previous page**, each by NAME — every reader is guarded and answers a
+sentence where the element is not there, or the harness dies on the first
+missing one and the rest go unasked. `SHOT=/path.png` draws it, a check
+being unable to read a layout.
+
 ## The seed audit sheet prints, and it carries the damage
 
 The office asked for a Print button: bag numbers, the supplier figure, the
