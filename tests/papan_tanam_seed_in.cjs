@@ -133,6 +133,16 @@ await page.evaluate(() => {
   window.selectedNurseries = () => [];
   return runSeedInReport();
 });
+await page.waitForTimeout(1000);
+/* THE BUTTON MOVED to the Seed Planted Report (the office: move it from
+   Seed In to there), so Seed In draws none. */
+is(await page.evaluate(() => document.querySelectorAll('#report-output button[onclick^="papanTanam"]').length), 0,
+  'the Seed In Report carries no papan tanda button any more');
+await page.evaluate(() => {
+  ['f-from', 'f-to', 'f-breed'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  window.selectedNurseries = () => [];
+  return runSeedPlantedReport();
+});
 await page.waitForTimeout(1500);
 
 console.log('\n── 1. The report draws, and the boards come off it ──');
@@ -171,16 +181,18 @@ is(on('2026-03-31'), 'JUN 2026',
 
 console.log('\n── 4. A batch not yet sown has no board, and is not offered one ──');
 is(boards.filter(b => b.batch === '278').length, 0, '278 has no Planted row, so no board');
-const btns = await page.evaluate(() => [...document.querySelectorAll('#report-output tbody tr')]
+const btns = await page.evaluate(() => [...document.querySelectorAll('#seed-planted-table tbody tr')]
   .map(tr => {
     const cells = [...tr.children].map(td => td.textContent.replace(/\s+/g, ' ').trim());
-    const b = tr.querySelector('button[onclick^="papanTanam("]');
-    return { batch: cells[1] || '', btn: b ? b.textContent.trim() : '' };
+    const b = tr.querySelector('button[onclick^="papanTanamDay("]');
+    return { day: cells[0] || '', batch: cells[1] || '', btn: b ? b.textContent.trim() : '' };
   }).filter(x => /27[78]/.test(x.batch)));
-is(btns.find(x => /277/.test(x.batch)) && btns.find(x => /277/.test(x.batch)).btn, '⬇ 3',
-  "277's row offers its three boards, and says three");
-is(btns.find(x => /278/.test(x.batch)) && btns.find(x => /278/.test(x.batch)).btn, '',
-  'and 278 is offered nothing at all, rather than a button that answers nothing');
+is(btns.filter(x => /277/.test(x.batch)).map(x => x.btn).sort(), ['⬇ 1', '⬇ 2'],
+  "277's two planted days each offer that day's boards: 2 on the 29th, 1 on the 2nd");
+is(btns.some(x => /278/.test(x.batch)), false,
+  'and 278, never sown, is not on the Seed Planted Report at all');
+is(await page.evaluate(() => [...document.querySelectorAll('#report-output button')].some(b => /Papan Tanda/.test(b.textContent))), true,
+  'Papan Tanda · all is on the Seed Planted Report');
 
 console.log('\n── 5. It is the SAME board, drawn ──');
 const shot = await page.evaluate(async () => {

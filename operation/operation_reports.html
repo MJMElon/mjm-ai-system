@@ -2186,7 +2186,9 @@ async function runSeedInReport() {
   /* What the seed boards are drawn from — the rows AS SHOWN, after every
      filter, so a board can never be made for a batch the report is not
      showing. Same rule the transplant board follows. */
-  _ptSeedRows = _losSeedBoards(rows);
+  /* The papan tanda moved to the Seed Planted Report (the office: move the
+     button from Seed In to there), so Seed In draws no board. */
+  _ptSeedRows = [];
 
   loading.classList.add('hidden');
   out.classList.remove('hidden');
@@ -2523,25 +2525,6 @@ async function runCalibrationReport() {
   _losWireSticky();
 }
 
-/* THE BOARD BUTTON ON A BATCH, and only where there is a board to draw.
-
-   A batch whose seeds have been received and not yet sown into a tray has
-   no Planted row, so it has no tray, no quantity and no planting day — and
-   a button that answers "there is nothing to draw" is a button somebody
-   presses twice before believing it. The count is on it, because a batch
-   sown into four trays gives four signs and pressing it once should not be
-   a surprise. */
-function _losSeedBoardBtn(r) {
-  const n = _ptSeedRows.filter(b => String(b.batch) === String(r.batch)).length;
-  if (!n) return '';
-  const title = 'Papan tanda for the pre-nursery tray' + (n === 1 ? '' : 's')
-              + ' batch ' + r.batch + ' was sown into — ' + n + ' board' + (n === 1 ? '' : 's')
-              + ', one per tray per day, with the tray, the batch, the breed, how many went in, '
-              + 'the day they went in and the month they are due to move out.';
-  return `<button type="button" onclick="papanTanam('${_losEsc(String(r.batch).replace(/'/g, "\\'"))}', this)"
-    class="no-print ml-1.5 align-middle text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-lg border border-[#cfe3b4] bg-[#eef7e4] text-[#3f6b23] hover:bg-[#e3f0d4]"
-    title="${_losEsc(title)}">⬇ ${n}</button>`;
-}
 
 /* The D/O + FOC split under the received figure. Said only when it says
    something: a batch with no FOC seeds would otherwise carry a permanent
@@ -3020,7 +3003,6 @@ function _losSupplierHtml(rows) {
           <td>${fmtDate(r.seedsDate)}</td>
           <td class="font-black text-[#3d2610]">
             ${_losEsc(r.batch)}
-            ${_losSeedBoardBtn(r)}
           </td>
           <td>${_losEsc(r.breed)}</td>
           <td>
@@ -3050,9 +3032,6 @@ function _losSupplierHtml(rows) {
       <div class="flex items-center justify-between mb-4 border-b border-[#e8dcc8] pb-4 gap-4 flex-wrap">
         <h3 class="text-lg font-black uppercase tracking-widest text-[#3d2610]">Seed In Details</h3>
         <div class="flex items-center gap-4 flex-wrap">
-        ${_ptSeedRows.length ? `<button type="button" onclick="papanTanamAll(this)"
-          class="no-print text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-xl border border-[#cfe3b4] bg-[#eef7e4] text-[#3f6b23] hover:bg-[#e3f0d4]"
-          title="One signboard image per pre-nursery tray below, for the day the seeds went in. Each is the tray, the batch, the breed, how many were sown into it, the day it was sown and the month it is due to move out.">⬇ Papan Tanda · all ${fmtNum(_ptSeedRows.length)}</button>` : ''}
         <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest">${fmtNum(rows.length)} batch${rows.length === 1 ? '' : 'es'} · ${fmtNum(names.length)} licence${names.length === 1 ? '' : 's'}</div>
         </div>
       </div>
