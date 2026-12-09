@@ -9909,6 +9909,14 @@ doLoaderQty, the sheet (`loadingSeedlingsRows` + `_loadingShare`) and the claim 
 asserting every ticked worker gets DO / headcount, the shares add to the DO and nobody unticked is paid.
 It asks what a DO must come to, not what one rule gives; `PREV=<old shared_maint_plots.js>` shows the
 old rule failing on 117 of them. Run it after any change to loading pay.
+**A VERIFIED claim does not move, and says when Operation has** (*"不应该直接更改我已经lock的Data"*).
+Verify stores `maintSnapshotOf(g, ym)`: the pay snapshot plus the Loading Seedlings split per nursery
+(`loadSplit`), so the cards, the nursery columns and Not claimed read off the verification too (they
+were live). `maintDrift` compares the live data with it once the batch ledger is in, and
+`renderDriftNotice` puts an amber box under the Work Maintenance and Loading Seedlings strips naming
+each figure that moved, with **Re-verify** (`reverifyMaint`: Unlock + Verify in one press, needs both
+ticks). Nothing is written by the notice. A snapshot from before `loadSplit` keeps the split live.
+`tests/a_verified_claim_says_when_operation_changed.cjs`; nothing to run in the database.
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
