@@ -1114,7 +1114,7 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
 /* Payroll Summary: each part titled OUTSIDE its table, and it opens and
    closes on that title. */
 .sum-sec { margin-top: 18px; }
-.sum-sec:first-child { margin-top: 4px; }
+#monthly-overview > .sum-sec:first-child { margin-top: 4px; }  /* only the first part on the page; Pre Nursery takes the same 18px as BNN */
 .sum-head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0;
   padding: 0 .2rem .45rem; cursor: pointer; text-align: left; font: inherit; color: var(--text-head); }
 .sum-head .sum-title { font-size: var(--fs-sm); font-weight: 700; }
