@@ -2247,6 +2247,12 @@ async function runSeedPlantedReport() {
   const rows = Object.values(groups).sort((a, b) => String(b.date).localeCompare(String(a.date))
     || String(b.batch).localeCompare(String(a.batch), undefined, { numeric: true }));
   window._seedPlantedRows = rows;
+  /* THE PAPAN TANDA, the same board the Seed In Report draws: one per tray
+     per day, off the rows AS SHOWN, so a board is never made for a batch or
+     a day this report is not showing. */
+  const shownKey = new Set(rows.map(g => g.batch + '|' + g.date));
+  _ptSeedRows = _losSeedBoards(allRows.filter(r => !breed || r.breed === breed))
+    .filter(b => shownKey.has(b.batch + '|' + b.planted));
 
   const totPlanted = rows.reduce((s, x) => s + x.planted, 0);
   const totDamaged = rows.reduce((s, x) => s + x.damaged, 0);
@@ -2257,7 +2263,7 @@ async function runSeedPlantedReport() {
   const body = rows.map(g => `
     <tr>
       <td>${fmtDate(g.date)}</td>
-      <td class="font-black text-[#3d2610]">${_losEsc(g.batch)}</td>
+      <td class="font-black text-[#3d2610]">${_losEsc(g.batch)}${_seedPlantedBoardBtn(g)}</td>
       <td>${_losEsc(g.breed)}</td>
       <td>${_losEsc(g.supplier)}</td>
       <td class="text-left text-[11px]">${trayCell(g)}</td>
@@ -2271,7 +2277,12 @@ async function runSeedPlantedReport() {
     <div class="glass-panel p-6 rounded-[2rem]">
       <div class="flex items-center justify-between mb-4 border-b border-[#e8dcc8] pb-4 gap-4 flex-wrap">
         <h3 class="text-lg font-black uppercase tracking-widest text-[#3d2610]">Seed Planted Report</h3>
+        <div class="flex items-center gap-4 flex-wrap">
+        ${_ptSeedRows.length ? `<button type="button" onclick="papanTanamAll(this)"
+          class="no-print text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-xl border border-[#cfe3b4] bg-[#eef7e4] text-[#3f6b23] hover:bg-[#e3f0d4]"
+          title="One signboard image per pre-nursery tray below, for the day the seeds went in.">⬇ Papan Tanda · all ${fmtNum(_ptSeedRows.length)}</button>` : ''}
         <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest">${rangeLabel} · ${fmtNum(rows.length)} record${rows.length === 1 ? '' : 's'} · ${fmtNum(batches)} batch${batches === 1 ? '' : 'es'}</div>
+        </div>
       </div>
       <div class="los-wrap">
         <table class="report-table los-table" id="seed-planted-table">
@@ -5663,6 +5674,21 @@ const _ptSeedName = (r) =>
 async function papanTanam(batch, btn) {
   const list = _ptSeedRows.filter(r => String(r.batch) === String(batch));
   if (!list.length) { alert('No planting rows for batch ' + batch + ', so there is no board to draw.'); return; }
+  await _ptSaveMany(list, btn, _ptSeedName);
+}
+
+/* The Seed Planted Report's row is one batch on one day, so its button is
+   that day's boards only. */
+function _seedPlantedBoardBtn(g) {
+  const n = _ptSeedRows.filter(b => String(b.batch) === String(g.batch) && b.planted === g.date).length;
+  if (!n) return '';
+  return `<button type="button" onclick="papanTanamDay('${_losEsc(String(g.batch).replace(/'/g, "\\'"))}', '${_losEsc(g.date)}', this)"
+    class="no-print ml-1.5 align-middle text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-lg border border-[#cfe3b4] bg-[#eef7e4] text-[#3f6b23] hover:bg-[#e3f0d4]"
+    title="Papan tanda for batch ${_losEsc(g.batch)}, one per tray sown on ${_losEsc(fmtDate(g.date))}">⬇ ${n}</button>`;
+}
+async function papanTanamDay(batch, day, btn) {
+  const list = _ptSeedRows.filter(r => String(r.batch) === String(batch) && r.planted === day);
+  if (!list.length) return;
   await _ptSaveMany(list, btn, _ptSeedName);
 }
 
