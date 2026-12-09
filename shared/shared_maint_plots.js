@@ -277,8 +277,8 @@
      DO-0HVUL302, 700 seedlings off N16.
 
      The rule, per item line of the DO:
-     - the gang of the nursery the plot is in, if that gang is ticked;
-     - otherwise the gangs that ARE ticked, the line divided between them BY
+     - every gang that IS ticked, the plot nursery gang included, the line
+       divided between them BY
        HEADCOUNT, so a line is never paid twice and every person ticked on it
        is paid the same. It was divided equally between the GANGS, so 1,000
        loaded by 5 BNN and 6 UNN 2 workers read 100 a head and 83.33 a head
@@ -286,8 +286,11 @@
        = 90.91 each now;
      - otherwise (nobody ticked anywhere) the plot nursery, so an unticked
        DO still shows on its own sheet as a question to answer.
-     Where the plot nursery gang is ticked nothing moves -- where the
-     seedlings were is still who carried them, unless they say otherwise.
+     THE PLOT NURSERY GANG NO LONGER KEEPS THE LINE when others are ticked
+     beside it (Dec 2026, DO-HJBX2401: 1,200 off N17, 6 UNN 2 and 5 BNN
+     ticked, read 200 a head to UNN 2 and nought to BNN; the office: the
+     capacity per worker was wrong). Everybody ticked carried it, so it is
+     1,200 / 11 = 109.09 each. A DO only its own gang ticked moves nothing.
 
      ownerQty(d) is the plot side, [{nursery, qty}] per line, built by the
      caller with its own plot index, so the one rule serves both screens.
@@ -299,7 +302,6 @@
     let qty = 0;
     (lines || []).forEach(({ nursery: owner, qty: q }) => {
       if (!q) return;
-      if (owner && ticked.includes(owner)) { if (owner === nursery) qty += q; return; }
       if (ticked.length) { if (ticked.includes(nursery)) qty += q * by[nursery].length / heads; return; }
       if (owner === nursery) qty += q;
     });

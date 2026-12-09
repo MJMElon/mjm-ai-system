@@ -9896,6 +9896,13 @@ loaded, so October reads UNN1 10,400 / UNN2 11,341 where their own payroll
 PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
+**And the plot's OWN gang does not keep a line others were ticked on
+beside it** (Dec 2026, DO-HJBX2401: 1,200 off N17, 6 UNN 2 and 5 BNN ticked,
+read 200 a head to UNN 2 and nought to BNN; the office: capacity per worker
+was wrong). Every gang ticked on a DO shares each line by headcount, so it is
+1,200 / 11 = 109.09 each, on the sheet and the claim. A DO with only its own
+gang ticked moves nothing. `doLoaderQty`, and
+`tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs` section 2.
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
