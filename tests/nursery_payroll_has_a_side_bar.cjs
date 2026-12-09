@@ -157,7 +157,7 @@ async function boot(browser, db) {
     if (!n) return 'no side bar';
     return [...n.querySelectorAll('.side-btn, .side-head')].map(b => b.textContent.trim());
   }), ['Overview', 'Dashboard', 'Payroll Record', 'Work Maintenance', 'Seed Planting', 'Transplanting',
-       'Loading Seedlings', 'Operation Payroll Summary', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Rates']);
+       'Loading Seedlings', 'Payroll Summary', 'Sign-off & Output', 'Approval', 'Report', 'Settings', 'Lock Controls', 'Rates']);
   check('Settings has no menu bar of its own any more', await ev(() =>
     [!!document.querySelector('nav.settings-menu'),
      !!document.querySelector('.side-foot #settings-tab-lock'),
@@ -247,7 +247,9 @@ async function boot(browser, db) {
   if (typeof ap !== 'object' || !ap) { console.log('    approval page: ' + ap); }
   const apOk = (ap && typeof ap === 'object') ? ap : { rows: [], bnn: '', sub: '' };
   check('every sheet and nursery is a row', apOk.rows.map(r => r[0] + ':' + r[1]).filter(k =>
-    ['maint:BNN', 'maint:UNN1', 'maint:UNN2', 'seedplant:', 'monthly:'].includes(k)).length, 5);
+    ['maint:BNN', 'maint:UNN1', 'maint:UNN2', 'seedplant:'].includes(k)).length, 4);
+  check('the Payroll Summary is not on Approval: it is linked to the Payroll Records, not verified',
+    apOk.rows.some(r => r[0] === 'monthly'), false);
   check('the BNN Work Maintenance sheet reads verified, by whom', [
     (apOk.rows || []).find(r => r[0] === 'maint' && r[1] === 'BNN')?.[2],
     /esther/.test(apOk.bnn)], ['verified', true]); console.log('    bnn row:', apOk.bnn.replace(/\s+/g, ' '));
