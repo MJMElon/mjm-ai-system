@@ -774,8 +774,7 @@
                 /* Each line carries its OWN hover (the office: "我鼠标放在jualan部分就
                    show jualan的资料"): the sales line the sales, the transplant line the
                    transplant. The cell itself carries one only when no line is drawn. */
-                // Same as the transplant hover: the total alone (the office: "和transplant一样").
-                const tipTS = x.colPlan > 0 ? `Sales target${sPct != null ? ' ' + sPct + '%' : ''}: ${fmt(x.colPlan)}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}` : '';
+                const tipTS = x.colPlan > 0 ? [`Sales target${sPct != null ? ' ' + sPct + '%' : ''}${x.colTarget && !x.colTarget.show ? ' (small month, not shown)' : ''}:`].concat((x.colPlanB || []).map(b => `Batch ${b.batch}: ${fmt(b.qty)}`)).join('&#10;') : '';
                 // The transplant target is the total alone (the office: "transplant
                 // target: xxxx (total 号码就好)").
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';

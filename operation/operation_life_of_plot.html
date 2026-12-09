@@ -399,7 +399,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=120"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=121"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1391,7 +1391,8 @@
         const pen = t.closest && t.closest('[data-tgt-pencil]');
         if (pen) { const p = pen.dataset.tgtPencil; LP_TGT_EDIT = LP_TGT_EDIT === p ? null : p; renderRotation(); return; }
         const cell = t.closest && t.closest('[data-tgt-drop]');
-        if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot) { lpTgtOpen(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
+        // Only the sales figure opens the window; the transplant figure does nothing.
+        if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot && t.closest && t.closest('.ln.s')) { lpTgtOpen(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
         if (t.closest && t.closest('[data-tgt-cancel]')) { lpTgtClose(); return; }
         if (t.closest && t.closest('[data-tgt-save]')) { lpTgtSave(false); return; }
         if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(true); return; }
