@@ -187,6 +187,12 @@ function check(name, got, want) {
       sec: tb.dataset.section,
       head: [...tb.querySelectorAll('thead th')].map(th => th.textContent.trim()),
       rows: [...tb.querySelectorAll('tbody tr')].map(tr => tr.children[1].textContent.trim()) }));
+    try {
+      const keep = maintCustomJobs;
+      maintCustomJobs = [{ key: 'cj_mwwvr3o7', label: 'Weeding Polybag' }];
+      r.cjHead = summaryColumns([{ cols: { 'cj:cj_mwwvr3o7': 5 } }]).map(c => c.label).pop();
+      maintCustomJobs = keep;
+    } catch (e) { r.cjHead = 'threw: ' + e.message; }
     const before = window.__PDFS.length;
     S(() => _downloadMonthlyPDF());
     const d = window.__PDFS[before];
@@ -223,6 +229,7 @@ function check(name, got, want) {
     out.groups, [
       { sec: 'BNN', head: ['No.', 'Worker', 'Seed Planting', 'Transplanting', 'Total'], rows: ['Abu', 'Ali'] },
       { sec: 'UNN2', head: ['No.', 'Worker', 'Total'], rows: ['Cici'] }]);
+  check('an added job is headed by its name, never its key (a snapshot keeps no label)', out.cjHead, 'Weeding Polybag');
   check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true });
   if (errs.length) console.log('\npage errors:\n  ' + errs.join('\n  '));
   console.log(`\n${pass} passed, ${fail} failed`);

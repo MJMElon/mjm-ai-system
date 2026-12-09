@@ -6296,13 +6296,20 @@ function summarySectionRank(s) {
   const i = SUMMARY_SECTION_ORDER.indexOf(s || '');
   return i < 0 ? (s ? 50 : 99) : i;
 }
+/* An added job is keyed cj_xxxx; the heading is the NAME the office gave it
+   on Work Maintenance, never the key. */
+function summaryJobLabel(k) {
+  const key = String(k || '').replace(/^cj:/, '');
+  const j = (typeof maintCustomJobs !== 'undefined' ? maintCustomJobs : []).find(x => x && x.key === key);
+  return j && String(j.label || '').trim() ? String(j.label).trim() : 'Added job';
+}
 /* The columns a summary list shows: every Payroll Record, plus an added job
    or keyed sheet only where it carries money this month. */
 function summaryColumns(list) {
   const extra = Object.assign({}, (list && list.extra) || {});
   (list || []).forEach(r => Object.keys(r.cols || {}).forEach(k => {
     if (!SUMMARY_COLS.some(c => c.k === k) && !extra[k])
-      extra[k] = k === 'keyed' ? 'Seedlings Collection (keyed)' : k.replace(/^cj:/, '');
+      extra[k] = k === 'keyed' ? 'Seedlings Collection (keyed)' : summaryJobLabel(k);
   }));
   return SUMMARY_COLS.concat(Object.keys(extra).map(k => ({ k, label: extra[k] })));
 }
