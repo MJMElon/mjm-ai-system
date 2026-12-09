@@ -1,0 +1,238 @@
+/* EVERY PAYROLL RECORD HOLDS WHAT WAS SIGNED.
+
+   The office, once Work Maintenance and Loading Seedlings had learned it:
+   *"Nursery Reporting System 里面都需要有这个 … 全部的payroll Record"*. So
+   Seed Planting, Transplanting and the Monthly Payroll are verified, the
+   figures under them move, and each must go on showing what was signed,
+   name what moved, and offer Re-verify. The Loading Incentive (already
+   frozen) must say when it moved too.
+
+   Below is the harness of the Loading Seedlings test, unchanged.
+
+   ---- */
+/* A VERIFIED CLAIM DOES NOT MOVE, AND IT SAYS WHEN OPERATION HAS.
+
+   The office: *"如果我已经Verify meaning locked了loading seedlings - Salary
+   claim那边，如果Operation这里有任何改动，那边应该要Show一个notification就
+   是有改变，然后需要我重新verify ... 不应该直接更改我已经lock的Data。"*
+
+   Verify a nursery, then tick another gang on one of its DOs (Operation
+   changing after the sign-off). The Loading Seedlings claim must go on
+   showing the verified figures, the strip must say Operation has changed and
+   name the figures, and Re-verify must be offered.
+
+   Run with a static server on 8777 serving the repository root. */
+const { chromium } = require('playwright');
+let pass = 0, fail = 0;
+function check(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) { pass++; console.log('  ok   ' + name); }
+  else { fail++; console.log('  FAIL ' + name + '\n         got  ' + JSON.stringify(got) + '\n         want ' + JSON.stringify(want)); }
+}
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('dialog', (d) => { errs.push('ALERT: ' + d.message()); d.dismiss(); });
+
+  await page.addInitScript(() => {
+    window.__PDFS = [];
+    const fin = (v) => typeof v === 'number' && isFinite(v);
+    function guard(method, args) {
+      args.forEach((a, i) => {
+        if (!fin(a)) throw new Error('Invalid arguments passed to jsPDF.' + method
+                                   + ' (argument ' + (i + 1) + ' is ' + String(a) + ')');
+      });
+    }
+    window.jspdf = { jsPDF: class {
+      constructor() { this.page = 1; this.lines = []; this.rects = []; this.saved = null; window.__PDFS.push(this); }
+      setFont() {} setFontSize(n) { this._s = n; } setTextColor() {}
+      setFillColor() {} setDrawColor() {} setLineWidth() {}
+      rect(x, y, w, h) { guard('rect', [x, y, w, h]); this.rects.push({ x, y, w, h, page: this.page }); }
+      roundedRect(x, y, w, h, rx, ry) { guard('roundedRect', [x, y, w, h, rx, ry]); }
+      line(a, b, c, d) { guard('line', [a, b, c, d]); }
+      addPage() { this.page++; }
+      // About what helvetica measures, in mm.
+      getTextWidth(t) { return String(t).length * (this._s || 9) * 0.19; }
+      splitTextToSize(t) { return [String(t)]; }
+      text(t, x, y) { guard('text', [x, y]); this.lines.push({ t: String(t), x, y, page: this.page, s: this._s }); }
+      addImage(im, fmt, x, y, w, h) { guard('addImage', [x, y, w, h]); }
+      autoPrint() {} output() { return ''; }
+      save(name) { this.saved = name; }
+    } };
+    function makeQuery() {
+      const q = new Proxy({}, { get(_, p) {
+        if (p === 'then') return (a, b) => Promise.resolve({ data: [], error: null }).then(a, b);
+        if (p === 'maybeSingle' || p === 'single') return () => Promise.resolve({ data: null, error: null });
+        return () => q;
+      } });
+      return q;
+    }
+    const user = { id: 'u1', email: 'office@example.com' };
+    window.supabase = { createClient: () => ({
+      from: makeQuery, rpc: () => Promise.resolve({ data: [], error: null }),
+      auth: { getUser: async () => ({ data: { user }, error: null }),
+              getSession: async () => ({ data: { session: { user } }, error: null }),
+              onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+              signOut: async () => ({ error: null }) },
+      storage: { from: () => ({ upload: async () => ({ data: {}, error: null }),
+                                getPublicUrl: () => ({ data: { publicUrl: '' } }),
+                                remove: async () => ({ error: null }) }) },
+      channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+      removeChannel: () => {}
+    }) };
+  });
+  await page.route('**/shared_access.js', (r) => r.fulfill({
+    status: 200, contentType: 'application/javascript',
+    body: `window.MJMAccess = new Proxy({}, { get(t, k) {
+      if (k === 'user') return () => ({ id:'u1', email:'office@example.com', full_name:'Office' });
+      if (k === 'load') return async () => true;
+      if (k === 'perms' || k === 'permissions' || k === 'profile') return () => ({});
+      if (k === 'normalize') return (x) => x || {};
+      if (k === 'then') return undefined;
+      return () => true;
+    } });`
+  }));
+  for (const host of ['**/cdn.jsdelivr.net/**', '**/cdnjs.cloudflare.com/**',
+                      '**/fonts.googleapis.com/**', '**/fonts.gstatic.com/**']) {
+    await page.route(host, (r) => r.fulfill({ status: 200, body: '' }));
+  }
+  await page.route('**://*.supabase.co/**', (r) => r.fulfill({
+    status: 200, contentType: 'application/json', body: '[]' }));
+
+  await page.goto('http://localhost:8777/npayroll/npayroll_dashboard.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => typeof window.downloadLoadingPDF === 'function', { timeout: 20000 });
+  await page.waitForTimeout(1000);
+
+  const out = await page.evaluate(async () => {
+    const ym = monthValue();
+    const day = ym + '-05';
+    const S = (n) => { try { return n(); } catch (e) { return 'THREW ' + e.message; } };
+    const need = (n) => typeof window[n] === 'function' || (() => { try { return typeof eval(n) === 'function'; } catch (_) { return false; } })();
+    workers.length = 0;
+    ['Ali', 'Abu'].forEach(n => workers.push({ id: n, full_name: n, section: 'BNN', role: 'General Worker', active: true }));
+    rates.length = 0;
+    rates.push({ id: 1, job_desc: 'Transplanting', category: 'transplanting', rate: 0.1, unit: 'Bag', active: true });
+    rates.push({ id: 2, job_desc: 'Seed Planting', category: 'seed_planting', rate: 0.02, unit: 'Seed', active: true });
+    window.PlotMovement = Object.assign(window.PlotMovement || {}, { ready: () => true });
+    const store = {};
+    window.MJMPayrollLock = Object.assign(window.MJMPayrollLock || {}, {
+      ready: () => true,
+      verificationOf: (m, sheet, g) => store[sheet + '|' + (g || '')] || null,
+      lockReason: (m, sheet, g) => store[sheet + '|' + (g || '')] ? { kind: 'verified', by: 'office@example.com', at: '2026-12-01' } : null,
+      isSheetLocked: () => false, isMonthLockedStr: () => false, verificationsFor: () => []
+    });
+    const sign = (sheet, scope) => {
+      const snap = S(() => sheetSnapshotOf(sheet, scope, ym));
+      store[sheet + '|' + scope] = { snapshot: snap, scope, verified_by: 'office@example.com' };
+      return snap;
+    };
+    const notice = (sheet) => {
+      S(() => renderVerifyBar(sheet));
+      const box = document.getElementById('vb-' + sheet + '-drift');
+      return { text: box ? box.textContent : null,
+               re: !!(box && box.querySelector(`button[onclick="reverifySheet('${sheet}')"]`)) };
+    };
+    const r = {};
+    r.has = ['sheetSnapshotOf', 'sheetDrift', 'seedPlantView', 'monthlyView', 'withFrozenTranspl', 'reverifySheet'].map(need);
+
+    /* ── Seed Planting ── */
+    const sp = { batch_name: '280', job: 'seed', planted_date: day, workers: { Ali: 1000 }, checked_at: '2026-12-01' };
+    _seedPlant.month = maintMonthLabel(ym); _seedPlant.rows = [sp]; _seedPlant.err = '';
+    sign('seedplant', '');
+    r.spClean = S(() => sheetDrift('seedplant', '', ym));
+    sp.workers = { Ali: 1500 };                    // re-keyed on Work Maintenance after the sign-off
+    r.spShown = S(() => seedPlantView().people.map(p => [p.name, p.amount]));
+    r.spDrift = S(() => sheetDrift('seedplant', '', ym));
+    r.spNotice = notice('seedplant');
+
+    /* ── Transplanting ── */
+    const tp = { id: 9, work_type: 'transplanting', jenis: 'Transplanting', plot_name: 'B7', nursery_name: 'BNN',
+                 work_date: day, source_qty: 1000, workers: [{ name: 'Ali' }, { name: 'Abu' }], checked_at: '2026-12-01' };
+    transplantRowsAll = [tp]; transplantGateOff = false; transplantLoadedFor = ym;
+    $('transpl-section').value = '';
+    sign('transpl', '');
+    r.tpClean = S(() => sheetDrift('transpl', '', ym));
+    tp.source_qty = 2000;                          // the FC corrected the quantity
+    rates[0].rate = 0.2;                           // and the rate was raised
+    r.tpShown = S(() => withFrozenTranspl(() => transplantFieldLines().map(l => [l.worker_name, l.amount])));
+    r.tpLive = S(() => transplantFieldLines().map(l => [l.worker_name, l.amount]));
+    r.tpDrift = S(() => sheetDrift('transpl', '', ym));
+    r.tpNotice = notice('transpl');
+
+    /* ── Monthly Payroll (it reads the live transplanting) ── */
+    tp.source_qty = 1000; rates[0].rate = 0.1;
+    li.loaded = true; li.groups = []; maint.doRecords = [];
+    sp.workers = { Ali: 1000 };
+    sign('monthly', '');
+    r.moClean = S(() => sheetDrift('monthly', '', ym));
+    r.moBefore = S(() => monthlyView('').map(x => [x.name, x.total]));
+    tp.source_qty = 3000;
+    r.moShown = S(() => monthlyView('').map(x => [x.name, x.total]));
+    r.moDrift = S(() => sheetDrift('monthly', '', ym));
+    r.moNotice = notice('monthly');
+
+    /* ── Operation Payroll Summary: a column per Payroll Record, a table per nursery ── */
+    workers.push({ id: 'Cici', full_name: 'Cici', section: 'UNN2', role: 'General Worker', active: true });
+    delete store['monthly|'];
+    tp.source_qty = 1000;
+    $('monthly-section').value = '';
+    S(() => renderMonthly());
+    r.title = (document.querySelector('#sub-monthly .bar-title') || {}).textContent;
+    r.side = !!([...document.querySelectorAll('.side-btn')].find(b => b.textContent.trim() === 'Operation Payroll Summary'));
+    const t = document.getElementById('monthly-table');
+    r.overHead = t ? [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()) : null;
+    r.groups = [...document.querySelectorAll('#monthly-groups .sum-table')].map(tb => ({
+      sec: tb.dataset.section,
+      head: [...tb.querySelectorAll('thead th')].map(th => th.textContent.trim()),
+      rows: [...tb.querySelectorAll('tbody tr')].map(tr => tr.children[1].textContent.trim()) }));
+    try {
+      const keep = maintCustomJobs;
+      maintCustomJobs = [{ key: 'cj_mwwvr3o7', label: 'Weeding Polybag' }];
+      r.cjHead = summaryColumns([{ cols: { 'cj:cj_mwwvr3o7': 5 } }]).map(c => c.label).pop();
+      maintCustomJobs = keep;
+    } catch (e) { r.cjHead = 'threw: ' + e.message; }
+    const before = window.__PDFS.length;
+    S(() => _downloadMonthlyPDF());
+    const d = window.__PDFS[before];
+    r.pdf = d ? { saved: /^Operation_Payroll_Summary_/.test(d.saved || ''), title: d.lines.some(l => l.t === 'OPERATION PAYROLL SUMMARY'),
+                  bnn: d.lines.some(l => /Batu Niah Nursery \(BNN\) · 2 workers/.test(l.t)) } : null;
+    return r;
+  });
+  console.log('\nThe pieces are there');
+  check('snapshot, drift, frozen views and re-verify exist', out.has, [true, true, true, true, true, true]);
+  console.log('\nSeed Planting');
+  check('nothing changed: no drift', out.spClean, []);
+  check('the signed figure stands after a re-key', out.spShown, [['Ali', 20]]);
+  check('the change is named', out.spDrift, ['Ali: RM 20.00 → RM 30.00']);
+  check('the strip says so', /changed since this was verified/.test((out.spNotice || {}).text || ''), true);
+  check('Re-verify is offered', (out.spNotice || {}).re, true);
+  console.log('\nTransplanting');
+  check('nothing changed: no drift', out.tpClean, []);
+  check('the signed figures stand after a new quantity and a new rate', out.tpShown, [['Abu', 50], ['Ali', 50]]);
+  check('the live figures did move', out.tpLive, [['Abu', 200], ['Ali', 200]]);
+  check('the change is named per worker', out.tpDrift, ['Abu: RM 50.00 → RM 200.00', 'Ali: RM 50.00 → RM 200.00']);
+  check('the strip says so', /changed since this was verified/.test((out.tpNotice || {}).text || ''), true);
+  check('Re-verify is offered', (out.tpNotice || {}).re, true);
+  console.log('\nMonthly Payroll');
+  check('nothing changed: no drift', out.moClean, []);
+  check('the signed rows stand', out.moShown, out.moBefore);
+  check('the change is named', Array.isArray(out.moDrift) && out.moDrift.length === 2, true);
+  check('the strip says so', /changed since this was verified/.test((out.moNotice || {}).text || ''), true);
+  check('Re-verify is offered', (out.moNotice || {}).re, true);
+  console.log('\nOperation Payroll Summary');
+  check('it is called Operation Payroll Summary', [out.title, out.side], ['Operation Payroll Summary', true]);
+  check('the overview carries every column with money', out.overHead,
+    ['Nursery', 'Workers', 'Seed Planting', 'Transplanting', 'Total']);
+  check('one table per nursery, only the columns it has money in, every active worker',
+    out.groups, [
+      { sec: 'BNN', head: ['No.', 'Worker', 'Seed Planting', 'Transplanting', 'Total'], rows: ['Abu', 'Ali'] },
+      { sec: 'UNN2', head: ['No.', 'Worker', 'Total'], rows: ['Cici'] }]);
+  check('an added job is headed by its name, never its key (a snapshot keeps no label)', out.cjHead, 'Weeding Polybag');
+  check('the paper has the same shape', out.pdf, { saved: true, title: true, bnn: true });
+  if (errs.length) console.log('\npage errors:\n  ' + errs.join('\n  '));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await browser.close();
+  process.exit(fail ? 1 : 0);
+})();

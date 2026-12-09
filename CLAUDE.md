@@ -9917,6 +9917,27 @@ were live). `maintDrift` compares the live data with it once the batch ledger is
 each figure that moved, with **Re-verify** (`reverifyMaint`: Unlock + Verify in one press, needs both
 ticks). Nothing is written by the notice. A snapshot from before `loadSplit` keeps the split live.
 `tests/a_verified_claim_says_when_operation_changed.cjs`; nothing to run in the database.
+**EVERY PAYROLL RECORD HOLDS WHAT WAS SIGNED** (*"Nursery Reporting System 里面都需要有这个 … 全部的payroll Record"*).
+Seed Planting, Transplanting, the Operation Payroll Summary and the Loading Seedlings Incentive store a
+snapshot at Verify (`sheetSnapshotOf`) and draw from it while verified: Seed Planting keeps its records
+and rates (`seedPlantView`), Transplanting its records with each row's rate stamped as `_rate`
+(`withFrozenTranspl` swaps them in for the render and the PDF), the Summary its own rows
+(`monthlyView`). `snapshot.pay` (who is paid what) is compared with the live figures once they are in
+(`sheetLiveReady`, `sheetDrift`), and the same amber box with **Re-verify** (`reverifySheet`) appears
+under the sheet's strip. A Transplanting snapshot is worked out AS IF verified (`_tpAssume`), because
+verifying is what agrees a held row. Culling Monitoring and added jobs on Transplanting still read
+live (each has its own Checked freeze). A verification from before this carries no snapshot and reads
+live as it did. `tests/every_payroll_record_holds_what_was_signed.cjs`; nothing to run in the database.
+
+**MONTHLY PAYROLL IS NOW THE OPERATION PAYROLL SUMMARY** (the key stays `monthly`): every active worker,
+a column for every Payroll Record (Work Maintenance, Seed Planting, Soil Filling to Hyplug,
+Transplanting, Culling Monitoring, Loading Seedlings, Loading Seedlings Incentive, and each added job by
+its own name; `SUMMARY_COLS`, `monthlyRows(sec, { summary: true })` into `cols` / `all`). Laid out as
+the office asked "what reads clearest": a **By nursery** overview, then ONE TABLE PER NURSERY carrying
+only the columns that nursery has money in, so an incentive column shows only where somebody earns one.
+The PDF is the same shape, landscape. `maint` / `transpl` / `seedling` on each row keep their old
+meaning for the Dashboard trend, which cannot read the Pre Nursery or the incentive for other months.
+
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
