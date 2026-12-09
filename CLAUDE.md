@@ -9940,7 +9940,7 @@ meaning for the Dashboard trend, which cannot read the Pre Nursery or the incent
 **It is now just PAYROLL SUMMARY, and it has NO VERIFY** (*"这个Summary是link上面Payroll Record的"*):
 `monthly` left `LOCK_SHEETS`, the strip, the Approval row and the PDF's verified line; `monthlyView` is
 always live, each figure frozen only where its own Payroll Record is signed. A verification saved under
-`monthly` before is read by nothing. Each part (By nursery, then one per section) is titled OUTSIDE its
+`monthly` before is read by nothing. Each part (MJM Nursery, the overview, then one per section) is titled OUTSIDE its
 table and opens and closes on that title (`summarySecHtml`, `_sumShut`, per page load). The sections
 follow the Worker System (`summarySectionRank` / `summarySectionName` off shared_worker_locations.js):
 Pre Nursery — PN, Main Nursery — BNN / UNN1 / UNN2, Estate — UNE, Others. A heading is two lines

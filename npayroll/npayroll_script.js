@@ -6445,7 +6445,7 @@ function renderMonthly() {
       <td>${money(grand)}</td></tr></tfoot>`
     : `<tbody><tr><td class="empty">Nothing earned in ${esc(monthLabel(ym))} yet.</td></tr></tbody>`;
   const ov = $('monthly-overview');
-  if (ov) ov.innerHTML = summarySecHtml('__overview', 'By nursery',
+  if (ov) ov.innerHTML = summarySecHtml('__overview', 'MJM Nursery',
     `${list.length} worker${list.length === 1 ? '' : 's'} · ${money(grand)}`,
     `<div class="tbl-wrap"><table id="monthly-table">${overview}</table></div>`);
 
@@ -8582,7 +8582,7 @@ function _downloadMonthlyPDF() {
     groups.map(g => [summarySectionName(g.section), String(g.rows.length)]
       .concat(used.map(c => fig(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))])),
     [`GRAND TOTAL — ${monthLabelFull(monthValue())}`, ''].concat(used.map(c => money(sumOf(list, c.k))), [money(list.reduce((s, r) => s + r.all, 0))]),
-    ['By nursery', meta(list)]);
+    ['MJM Nursery', meta(list)]);
   groups.forEach(g => {
     const cols = all.filter(c => sumOf(g.rows, c.k));
     table(['No.', 'Worker'].concat(cols.map(hd), [['Total', '(RM)']]), [10, 56],

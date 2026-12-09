@@ -214,7 +214,7 @@ function check(name, got, want) {
     const d = window.__PDFS[before];
     const has = t => !!d && d.lines.some(l => l.t === t);
     r.pdf = d ? { saved: /^Payroll_Summary_/.test(d.saved || ''), title: has('PAYROLL SUMMARY'),
-                  bnn: has('Main Nursery — BNN'), titles: ['By nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2'].map(has),
+                  bnn: has('Main Nursery — BNN'), titles: ['MJM Nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2'].map(has),
                   noOldLabel: !d.lines.some(l => /· \d+ workers?$/.test(l.t) && /Main Nursery/.test(l.t)),
                   section: has('Section'), noNursery: !has('Nursery'), worker: has('Worker'),
                   twoLine: has('Seed') && has('Planting') && has('Total') && has('(RM)'),
@@ -251,7 +251,7 @@ function check(name, got, want) {
   console.log('\nPayroll Summary');
   check('it is called Payroll Summary', [out.title, out.side], ['Payroll Summary', true]);
   check('the sections follow the Worker System: location, then section', out.secTitles,
-    ['By nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2']);
+    ['MJM Nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2']);
   check('each title sits OUTSIDE its table', out.titleOutside, true);
   check('every gap between parts is the same as the one above BNN',
     (out.gaps || []).length > 1 && new Set(out.gaps).size === 1, true);
