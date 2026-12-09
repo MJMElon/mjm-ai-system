@@ -42,7 +42,7 @@
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
       ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
-      all: 'All', pending: 'Pending', approved: 'Approved', rejected: 'Rejected', rejectedBy: 'Rejected', verified: 'Verified',
+      all: 'All', pending: 'Pending', approved: 'Approved', rejected: 'Rejected', rejectedBy: 'Rejected', verified: 'Verified', autoOk: 'Auto · every time done',
       noneTab: 'Nothing here this month.',
       time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard', job: 'Night Watchman',
       complete: 'nights complete', none: 'No nights to report.',
@@ -56,7 +56,7 @@
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
       ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
-      all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', rejected: 'Ditolak', rejectedBy: 'Ditolak', verified: 'Disahkan',
+      all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', rejected: 'Ditolak', rejectedBy: 'Ditolak', verified: 'Disahkan', autoOk: 'Auto · semua masa siap',
       noneTab: 'Tiada apa-apa di sini bulan ini.',
       time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal', job: 'Jaga Malam',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
@@ -238,7 +238,11 @@
     rows.forEach(r => {
       r.check = checks.get(r.date) || null;
       r.rejected = !!(r.check && r.check.status === 'rejected');
-      r.approved = !r.rejected && (!!r.check || r.date < VERIFY_FROM);
+      // A night with every time done is approved BY ITSELF: the FC Portal
+      // raises only a night NOT completed (nightsToVerify in the FC Portal
+      // src/components/verify/watchman.js, change one, change the other).
+      r.auto = !r.check && (r.state === 'ok' || r.state === 'rain');
+      r.approved = !r.rejected && (!!r.check || r.auto || r.date < VERIFY_FROM);
     });
     return { plan, logs, rows };
   }
@@ -273,7 +277,7 @@
     const tab = (k, n) => `<button type="button" class="subtab-btn${section === k ? ' active' : ''}" data-wm-tab="${k}" onclick="wmSection('${k}')">${escH(L(k))}${n == null ? '' : ` <span class="rec-part-count">${n}</span>`}</button>`;
     const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all')}${tab('pending', nPend)}${tab('approved', nApp)}${tab('rejected', nRej)}</div>`;
     const who = r => {
-      if (!r.check) return '';
+      if (!r.check) return r.auto && r.date >= VERIFY_FROM ? `<span class="wm-ver wm-auto">${escH(L('autoOk'))}</span>` : '';
       const name = r.check.verified_name || r.check.verified_by || '';
       const day = String(r.check.verified_at || '').slice(0, 10);
       const head = r.rejected ? L('rejectedBy') : L('verified');

@@ -9941,10 +9941,78 @@ loaded, so October reads UNN1 10,400 / UNN2 11,341 where their own payroll
 PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
+**And the plot's OWN gang does not keep a line others were ticked on
+beside it** (Dec 2026, DO-HJBX2401: 1,200 off N17, 6 UNN 2 and 5 BNN ticked,
+read 200 a head to UNN 2 and nought to BNN; the office: capacity per worker
+was wrong). Every gang ticked on a DO shares each line by headcount, so it is
+1,200 / 11 = 109.09 each, on the sheet and the claim. A DO with only its own
+gang ticked moves nothing. `doLoaderQty`, and
+`tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs` section 2.
+**`tests/every_ticked_loader_gets_the_same_share.cjs` is the guard** (*"make sure no error like this in
+future"*): 400 made-up DOs (1 to 5 lines, any plots, any gangs and headcounts) through all three readers,
+doLoaderQty, the sheet (`loadingSeedlingsRows` + `_loadingShare`) and the claim (`loadingCapSplit`),
+asserting every ticked worker gets DO / headcount, the shares add to the DO and nobody unticked is paid.
+It asks what a DO must come to, not what one rule gives; `PREV=<old shared_maint_plots.js>` shows the
+old rule failing on 117 of them. Run it after any change to loading pay.
+**A VERIFIED claim does not move, and says when Operation has** (*"不应该直接更改我已经lock的Data"*).
+Verify stores `maintSnapshotOf(g, ym)`: the pay snapshot plus the Loading Seedlings split per nursery
+(`loadSplit`), so the cards, the nursery columns and Not claimed read off the verification too (they
+were live). `maintDrift` compares the live data with it once the batch ledger is in, and
+`renderDriftNotice` puts ONE amber line under the Work Maintenance and Loading Seedlings strips
+(*make it simple*): how many figures moved, the list on its hover only, with **Re-verify** (`reverifyMaint`: Unlock + Verify in one press, needs both
+ticks). Nothing is written by the notice. A snapshot from before `loadSplit` keeps the split live.
+`tests/a_verified_claim_says_when_operation_changed.cjs`; nothing to run in the database.
+**EVERY PAYROLL RECORD HOLDS WHAT WAS SIGNED** (*"Nursery Reporting System 里面都需要有这个 … 全部的payroll Record"*).
+Seed Planting, Transplanting, the Operation Payroll Summary and the Loading Seedlings Incentive store a
+snapshot at Verify (`sheetSnapshotOf`) and draw from it while verified: Seed Planting keeps its records
+and rates (`seedPlantView`), Transplanting its records with each row's rate stamped as `_rate`
+(`withFrozenTranspl` swaps them in for the render and the PDF), the Summary its own rows
+(`monthlyView`). `snapshot.pay` (who is paid what) is compared with the live figures once they are in
+(`sheetLiveReady`, `sheetDrift`), and the same amber box with **Re-verify** (`reverifySheet`) appears
+under the sheet's strip. A Transplanting snapshot is worked out AS IF verified (`_tpAssume`), because
+verifying is what agrees a held row. Culling Monitoring and added jobs on Transplanting still read
+live (each has its own Checked freeze). A verification from before this carries no snapshot and reads
+live as it did. `tests/every_payroll_record_holds_what_was_signed.cjs`; nothing to run in the database.
+
+**MONTHLY PAYROLL IS NOW THE OPERATION PAYROLL SUMMARY** (the key stays `monthly`): every active worker,
+a column for every Payroll Record (Work Maintenance, Seed Planting, Soil Filling to Hyplug,
+Transplanting, Culling Monitoring, Loading Seedlings, Loading Seedlings Incentive, and each added job by
+its own name; `SUMMARY_COLS`, `monthlyRows(sec, { summary: true })` into `cols` / `all`). Laid out as
+the office asked "what reads clearest": a **By nursery** overview, then ONE TABLE PER NURSERY carrying
+only the columns that nursery has money in, so an incentive column shows only where somebody earns one.
+The PDF is the same shape, landscape. `maint` / `transpl` / `seedling` on each row keep their old
+meaning for the Dashboard trend, which cannot read the Pre Nursery or the incentive for other months.
+**It is now just PAYROLL SUMMARY, and it has NO VERIFY** (*"这个Summary是link上面Payroll Record的"*):
+`monthly` left `LOCK_SHEETS`, the strip, the Approval row and the PDF's verified line; `monthlyView` is
+always live, each figure frozen only where its own Payroll Record is signed. A verification saved under
+`monthly` before is read by nothing. Each part (MJM Nursery, the overview, then one per section) is titled OUTSIDE its
+table and opens and closes on that title (`summarySecHtml`, `_sumShut`, per page load). The sections
+follow the Worker System (`summarySectionRank` / `summarySectionName` off shared_worker_locations.js):
+Pre Nursery — PN, Main Nursery — BNN / UNN1 / UNN2, Estate — UNE, Others. A heading is two lines
+(`summaryHeadHtml`): an added job is its name over its DESCRIPTION, any other split at its middle.
+**Every part is 18px under the one above it**, Pre Nursery included: the 4px first-on-page rule is `#monthly-overview > .sum-sec:first-child`, since a plain `.sum-sec:first-child` also caught the first GROUP. The test measures every gap.
+**The PDF is the same shape** (`_downloadMonthlyPDF`): each part's title is
+drawn ABOVE its table with its workers and money to the right, the overview
+is headed Section, and every heading is the screen's own lines
+(`summaryHeadLines`, which `summaryHeadHtml` also reads; `pdfCell` takes an
+array of lines, and `sub` sets the description smaller and plain).
+**A name is looked up through `workerByName`**, which prefers the ACTIVE row
+with a section: Muhamad Azhar has a second register row, a signup the office
+rejected (inactive, no section), and whichever row came last used to win, so
+his money sat under "No section" on the summary.
+
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
 the claim. Where the plot's own gang is ticked it still keeps the line.
+
+**Each nursery capacity column (BNN / UNN 1 / UNN 2) carries a − / +**,
+the Total none (*"calibrate at BNN / UNN1 / UNN2 capacity column"*).
+`loadColStep` moves TWO rows of `mjmnpayroll_earn_adjustments`: `cap:<job>`,
+the worker total the Work Maintenance stepper writes (so pay and that claim
+follow), and `capcol:<job>:<nursery>`, which column the hundredth sits in
+(`capColDelta`). A total calibration with no column still lands in the
+worker own nursery. Nothing to run in the database.
 
 **The payroll's Loading Seedlings claim is ONE sheet for the three
 nurseries** (the office: *"不要分Nursery，No 后就有一个Location"*): No. /
@@ -14866,8 +14934,38 @@ and the Loading Seedlings Incentive).
   Pre Nursery included, at its `total_qty`, and its RM at AL prices (a DO
   with no AL price is counted in palms and named, not in the RM).
 
+**It is a section of its own, titled like the claim** (`#li-bar`, a `.bar`
+with *Loading Seedlings — Incentive* and *BNN, UNN 1 and UNN 2 · <month>*),
+**and its own paper**: the Report page has a row `loadinc` beside the Salary
+Claim row `loading`, so either is viewed, printed or saved alone
+(`downloadLoadingIncentivePDF`: the DO table, the total-sales remark and the
+person table, off the same `liClaim` as the screen). Its status reads the
+Work Maintenance verification, like the claim's.
+
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
+**The incentive has its OWN LOCK and is laid out summary first** (Dec 2026):
+- **No total-sales remark** any more, on screen or on paper (the office took
+  it off); `liClaim` no longer works total sales out.
+- **`loadinc` in `LOCK_SHEETS`**, one sheet for BNN, UNN 1 and UNN 2, no
+  scope, its Verify / Unlock ticks the Work Maintenance page's (`page:'maint'`,
+  read through `lockPage(sheet)` in `renderVerifyBar` / `verifySheet` /
+  `unverifySheet`). It is apart from the Salary Claim, which is still signed
+  on each nursery's Work Maintenance. **Verifying freezes it**:
+  `liSnapshotOf` writes the DOs and the people into the verification, and
+  `liView` shows that snapshot for a verified month, so a later AL price or %
+  does not move a signed incentive. It is a row on the Approval page and the
+  Report row reads its own verification.
+- **The screen**: title bar, its lock bar (`#vb-loadinc`), the **Summary
+  Claim** (the person table) and then the DO value table FOLDED in a
+  `<details id="li-do-details">` whose summary line gives the DO count, palms
+  and RM; it opens on a click and stays open across redraws (`_liDosOpen`).
+- **The paper**: page one is the title, the Summary Claim and *Verified by X
+  on <stamp>* (`pdfVerifiedNote(.., 'loadinc', '')`); the DO list starts on
+  page two, **35 rows a page** (`LI_PDF_ROWS`), the heading repeated.
+`tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
+database: `mjmnpayroll_verifications.sheet` is plain TEXT.
+
 ## The Loading Seedlings claim form is one nursery to a page
 
 The office: *"一个nursery show 一页，到Sub total for that nursery。结尾的verify

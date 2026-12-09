@@ -107,7 +107,7 @@ async function boot(browser) {
       addPage() { this.page++; }
       getTextWidth(t) { return String(t).length * (this._s || 9) * 0.5; }
       splitTextToSize(t) { return [String(t)]; }
-      text(t, x, y) { guard('text', [x, y]); }
+      text(t, x, y) { guard('text', [x, y]); (this.texts = this.texts || []).push(String(t)); (this.tp = this.tp || []).push([this.page, String(t)]); }
       save(name) { this.saved = name; }
     } };
     function makeQuery(table) {
@@ -185,6 +185,11 @@ async function boot(browser) {
     return { box: !!document.querySelector('#loading-primary #loading-incentive #li-do-table'),
       dos: cells('li-do-table'), doFoot: foot('li-do-table'), pay: cells('li-pay-table'), payFoot: foot('li-pay-table'),
       note: (document.getElementById('li-sales-note') || {}).textContent || '',
+      all: document.getElementById('loading-incentive').textContent,
+      order: (() => { const a = document.getElementById('li-summary-label'), b = document.getElementById('li-pay-table'),
+        c = document.getElementById('li-do-details');
+        return !!(a && b && c && (a.compareDocumentPosition(b) & 4) && (b.compareDocumentPosition(c) & 4)); })(),
+      open: !!(document.getElementById('li-do-details') || {}).open,
       head: [...document.querySelectorAll('#li-do-table thead th')].map(t => t.textContent.trim()),
       warn: (document.getElementById('loading-incentive').textContent.match(/(\d+) DO has no price/) || [])[1] };
   });
@@ -195,8 +200,9 @@ async function boot(browser) {
   check('the unit price is the AL price', r.dos[0][6], '8.00');
   check('the value is qty x price', r.dos[0][7], '4,000.00');
   check('a DO with no AL price shows no price and is named', [r.dos[1][6], r.warn], ['—', '1']);
-  check('the remark says this is not the total sales', /not the total sales/.test(r.note), true);
-  check('total sales counts every DO of the month', /Total sales this month: 900 palms, RM 6,400.00/.test(r.note.replace(/\s+/g, ' ')), true);
+  check('the total sales remark is gone', [r.note, /total sales/i.test(r.all)], ['', false]);
+  check('the Summary Claim comes first, the DO value table after it', r.order, true);
+  check('the DO value table is folded until clicked', r.open, false);
   check('the total value', r.doFoot.slice(-1)[0], '4,000.00');
   const byName = Object.fromEntries(r.pay.map(x => [x[1], x]));
   check('an FC with 4 years takes the 3-5 year FC rate', byName['Lalu'] && [byName['Lalu'][5], byName['Lalu'][6]], ['0.25%', '10.00']);
@@ -226,6 +232,76 @@ async function boot(browser) {
   check('a save is filed from the month on screen', saved && saved.pct, 0.4);
   const old = await page.evaluate(() => liRuleOn('2021-01').people['Lalu']);
   check('an earlier month keeps the rule it had', old && old.pct, undefined);
+  /* THE INCENTIVE IS ITS OWN SECTION AND ITS OWN PAPER (the office: *"I want a
+     title same with this"*, *"Print button must separate the Salary Claim and
+     Incentive"*). */
+  const bar = await page.evaluate(() => { const b = document.querySelector('#li-bar .bar-title');
+    return b ? [b.textContent.trim(), b.closest('.bar') && b.closest('.bar').querySelector('.bar-sub').textContent] : null; });
+  check('the incentive carries a title like the Salary Claim one', bar && bar[0], 'Loading Seedlings — Incentive');
+  check('with the nurseries and the month under it', !!(bar && /BNN, UNN 1 and UNN 2 · \w+ \d{4}/.test(bar[1])), true);
+  const rep = await page.evaluate(async () => {
+    switchTab('report');
+    const rows = [...document.querySelectorAll('#report-table .rep-row')].map(r => r.dataset.report);
+    const before = window.__PDFS.length;
+    await runReport('loading', 'save');
+    const claim = window.__PDFS.slice(before).map(d => d.saved).filter(Boolean);
+    const mid = window.__PDFS.length;
+    await runReport('loadinc', 'save');
+    const inc = window.__PDFS.slice(mid).map(d => ({ saved: d.saved, texts: d.texts || [] })).filter(d => d.saved);
+    return { rows, claim, inc };
+  });
+  check('the Report has the Salary Claim and the Incentive as two rows',
+    rep.rows.includes('loading') && rep.rows.includes('loadinc'), true);
+  check('the Salary Claim prints on its own', rep.claim.length === 1 && !/Incentive/.test(rep.claim[0]), true);
+  check('the Incentive prints on its own file', rep.inc.length === 1 && /Loading_Seedlings_Incentive_/.test(rep.inc[0].saved), true);
+  const t = rep.inc[0] ? rep.inc[0].texts : [];
+  check('the incentive paper carries its DOs and its people',
+    ['LOADING SEEDLINGS — INCENTIVE', 'DO-9001', 'Lalu', '4,000.00'].every(x => t.includes(x)), true);
+  /* ITS OWN LOCK, apart from the Salary Claim (which is signed on each
+     nursery's Work Maintenance), and the paper says who verified it. */
+  const lock = await page.evaluate(async () => {
+    const out = { bar: !!document.querySelector('#loading-incentive #vb-loadinc'), sheet: LOCK_SHEETS.loadinc && LOCK_SHEETS.loadinc.page };
+    let wrote = null;
+    const dos = Array.from({ length: 50 }, (_, i) => ({ date: monthValue() + '-05', do: 'DOX-' + (i + 1), customer: 'C', location: 'BNN',
+      qty: 10, price: 1, value: 10 }));
+    MJMPayrollLock.ready = () => true;
+    MJMPayrollLock.verify = async (sb, ym, sheet, scope, who, snap) => { wrote = { sheet, scope, snap }; return null; };
+    window.confirm = () => true;
+    await verifySheet('loadinc');
+    out.wroteSheet = wrote && wrote.sheet;
+    out.snapDos = wrote && wrote.snap && wrote.snap.dos.map(d => d.do);
+    MJMPayrollLock.verificationOf = (ym, sheet, scope) => sheet === 'loadinc'
+      ? { verified_by: 'elon.mjm@gmail.com', verified_at: '2026-12-01T03:00:00Z',
+          snapshot: { v: 1, qty: 500, value: 500, total: 1, noPrice: 0, dos,
+                      people: [{ name: 'Frozen Person', role: 'FC', section: 'BNN', years: 4, pct: 0.2, amount: 1 }] } }
+      : null;
+    MJMPayrollLock.lockReason = (ym, sheet) => sheet === 'loadinc' ? { kind: 'sheet', by: 'elon.mjm@gmail.com', at: '2026-12-01T03:00:00Z' } : null;
+    renderLoading();
+    await new Promise(r => setTimeout(r, 100));
+    out.frozenName = /Frozen Person/.test(document.getElementById('li-pay-table').textContent);
+    out.barTxt = document.getElementById('vb-loadinc').textContent;
+    out.claimBar = document.getElementById('vb-loading').textContent;
+    const before = window.__PDFS.length;
+    await runReport('loadinc', 'save');
+    const d = window.__PDFS.slice(before).find(x => x.saved);
+    const per = {};
+    (d.tp || []).forEach(([pg, t]) => { if (/^DOX-\d+$/.test(t)) per[pg] = (per[pg] || 0) + 1; });
+    out.perPage = per;
+    out.verified = (d.texts || []).some(t => /^Verified by .+ on /.test(t));
+    switchTab('approval');
+    out.approval = /Loading Seedlings — Incentive/.test(document.getElementById('approval-table').textContent);
+    return out;
+  });
+  check('the incentive has its own lock bar', lock.bar, true);
+  check('its Verify / Unlock ticks are the Work Maintenance ones', lock.sheet, 'maint');
+  check('verifying writes the loadinc sheet, not the Salary Claim', lock.wroteSheet, 'loadinc');
+  check('and freezes the DOs it was signed over', lock.snapDos, ['DO-9001', 'DO-9002']);
+  check('a verified month shows the figures as signed', lock.frozenName, true);
+  check('the bar says it is verified', /Verified/.test(lock.barTxt), true);
+  check('the Salary Claim lock is untouched by it', /Verified/.test(lock.claimBar), false);
+  check('the DO list carries 35 rows a page, from page two', lock.perPage, { 2: 35, 3: 15 });
+  check('the paper says who verified it and when', lock.verified, true);
+  check('the Approval page lists the incentive', lock.approval, true);
   check('no page errors', errs, []);
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);

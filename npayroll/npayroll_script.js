@@ -968,7 +968,8 @@ function renderSeedPlanting(fromLoad) {
     renderPreNurseryGlance(null);
     return;
   }
-  const c = preNurseryClaim(_seedPlant.rows);
+  try { renderVerifyBar('seedplant'); } catch (_) {}
+  const c = seedPlantView();
   const fig = v => v ? Number(v).toLocaleString('en-MY') : '\u2014';
   renderPreNurseryGlance(c);
   /* A WORKER A ROW, A BATCH A COLUMN \u2014 the office asked for it back.
@@ -1802,6 +1803,85 @@ function capCell(sheet, page, section, name, code, worked) {
        + '</td>';
 }
 
+/* ── LOADING SEEDLINGS: CALIBRATED BY NURSERY COLUMN ─────────────────
+   The office: *"I want to do the calibrate at BNN / UNN1 / UNN2 capacity
+   column"*, not at the Total. Two rows move together on each press:
+   - cap:<job> is the worker total, the SAME row the Work Maintenance
+     stepper writes, so the money and that claim follow;
+   - capcol:<job>:<nursery> is which column the hundredth sits in, so it
+     shows under the column pressed rather than the worker own nursery.
+   Both live in mjmnpayroll_earn_adjustments and nothing walks that table
+   without a key, so nothing new to run. A total calibration made before
+   this has no column and still lands in the worker own nursery. */
+const capColCode = (code, o) => 'capcol:' + code + ':' + o;
+function capColDelta(section, name, code, o) {
+  const a = adjOf('maint', section, name, capColCode(code, o));
+  return a ? Number(a.amount || 0) : 0;
+}
+function loadColCapCell(r, code, o) {
+  const v = r.caps[o];
+  const canEdit = mayAdjust('maint') && withMaintScope(r.g, () => !sheetLocked('maint')) && !!r.capWorked;
+  const d = capColDelta(r.g, r.w, code, o);
+  const tip = d ? `Calibrated ${d > 0 ? '+' : ''}${d.toFixed(2)} in this column` : '';
+  const go = (dir) => `loadColStep('${_esc1(r.g)}','${_esc1(r.w)}','${_esc1(code)}','${_esc1(o)}',${Number(r.capWorked || 0)},${dir})`;
+  return `<td${tip ? ` title="${esc(tip)}"` : ''}>${v ? capFmt(v) : '—'}`
+    + (canEdit ? '<span class="cal-step">'
+      + `<button type="button" class="cal-btn" title="Take 0.01 off" onclick="event.stopPropagation();${go(-1)}">\u2212</button>`
+      + `<button type="button" class="cal-btn" title="Add 0.01" onclick="event.stopPropagation();${go(1)}">+</button>`
+      + '</span>' : '')
+    + '</td>';
+}
+function loadColStep(section, name, code, o, worked, dir) {
+  if (!mayAdjust('maint')) {
+    alert('You do not have permission to change what a job earned.\n\n'
+        + 'Ask an admin to grant Adjust Pay in Module Assess Control.');
+    return;
+  }
+  if (!lockAllowsAt('maint', section)) return;
+  const tCode = capCode(code), cCode = capColCode(code, o);
+  const t = adjOf('maint', section, name, tCode);
+  const back = _round2(worked);
+  const tNext = _round2((t ? Number(t.amount || 0) : back) + dir * 0.01);
+  const c = adjOf('maint', section, name, cCode);
+  const cNext = _round2((c ? Number(c.amount || 0) : 0) + dir * 0.01);
+  if (tNext < 0) return;
+  const row = (loadingClaimData(monthValue()).rows || []).find(x => x.g === section && x.w === name);
+  if (row && _round2((row.caps[o] || 0) + dir * 0.01) < 0) return;
+  const put = (wc, amount, keep, reason) => {
+    const key = _adjKey('maint', section, name, wc);
+    earnAdj = earnAdj.filter(x => _adjKey(x.sheet, x.section, x.worker_name, x.work_code) !== key);
+    if (!keep) earnAdj.push({ month: monthValue(), sheet: 'maint', section: section || '', worker_name: name,
+      work_code: wc, amount, reason, adjusted_by: userEmail || null, adjusted_at: new Date().toISOString() });
+  };
+  put(tCode, tNext, tNext === back, calReason(back, tCode));
+  put(cCode, cNext, cNext === 0, `Calibrated in the ${CLAIM_PILL_LABEL[o] || o} column`);
+  redrawClaim('maint');
+  const key = _adjKey('maint', section, name, cCode);
+  clearTimeout(_calTimers[key]);
+  _calTimers[key] = setTimeout(async function () {
+    try {
+      await _calSave('maint', 'maint', section, name, tCode, tNext, back);
+      let error;
+      if (cNext === 0) {
+        ({ error } = await _supabase.from('mjmnpayroll_earn_adjustments').delete()
+          .eq('month', monthValue()).eq('sheet', 'maint').eq('section', section || '')
+          .eq('worker_name', name).eq('work_code', cCode));
+      } else {
+        ({ error } = await _supabase.from('mjmnpayroll_earn_adjustments').upsert({
+          month: monthValue(), sheet: 'maint', section: section || '', worker_name: name, work_code: cCode,
+          amount: cNext, reason: `Calibrated in the ${CLAIM_PILL_LABEL[o] || o} column`,
+          adjusted_by: userEmail || null, adjusted_at: new Date().toISOString()
+        }, { onConflict: 'month,sheet,section,worker_name,work_code' }));
+      }
+      if (error) throw error;
+    } catch (e) {
+      alert('That calibration did not save, so it has been put back.\n\n' + (e.message || e));
+      await loadEarnAdj();
+      redrawClaim('maint');
+    }
+  }, 500);
+}
+
 /* What this worker's cents come to on this sheet: everything paid, less
    everything the sheet worked out. */
 function calibrationOf(sheet, section, name, codes, workedOf) {
@@ -2036,6 +2116,7 @@ async function loadTransplantField() {
   const got = await fetchTransplantRows(monthValue());
   transplantGateOff = got.gateOff;
   transplantRowsAll = got.rows;
+  transplantLoadedFor = monthValue();
   splitTransplantField();
   try { await loadCustomJobRowsForPayroll(); } catch (e) { console.warn('[payroll] added jobs:', e); }
 }
@@ -2085,6 +2166,7 @@ async function fetchTransplantRows(ym) {
    under. Best effort: no lock module, or one that has not loaded, is not a
    verification and the tick decides on its own. */
 function _tpVerifiedMonth(sec) {
+  if (typeof _tpAssume !== 'undefined' && _tpAssume && (!_tpAssume.scope || inSection(_tpAssume.scope, sec))) return true;
   try {
     return !!(typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()
       && MJMPayrollLock.verificationOf(monthValue(), 'transpl', sec));
@@ -2196,7 +2278,8 @@ function transplantFieldLines(src) {
     if (_tpNotDone(rec)) return;
     const crew = Array.isArray(rec.workers) ? rec.workers.filter(w => w && w.name) : [];
     if (!crew.length) return;
-    const rate = transplantRate(rec);
+    /* A verified month's record carries the rate it was signed at. */
+    const rate = rec._rate !== undefined ? rec._rate : transplantRate(rec);
     const cap  = Number(rec.source_qty || 0);
     crew.forEach(w => {
       const qty = job && job.split
@@ -2206,8 +2289,7 @@ function transplantFieldLines(src) {
          is the same person, paid under the name the register has now. The
          same reading as _tpRegName on the Worker Record sheet. */
       const _k = (x) => String(x == null ? '' : x).replace(/[^a-z0-9]/gi, '').toUpperCase();
-      const known = workers.find(x => (x.full_name || '').trim().toLowerCase()
-                                   === String(w.name).trim().toLowerCase())
+      const known = workerByName(w.name)
         || workers.find(x => Array.isArray(x.previous_names)
                           && x.previous_names.some(p => _k(p) === _k(w.name)));
       out.push({
@@ -3300,7 +3382,8 @@ function renderTransplGlance(secFilter) {
   }).join('');
 }
 
-function renderTransplantClaim() {
+function renderTransplantClaim() { return withFrozenTranspl(_renderTransplantClaim); }
+function _renderTransplantClaim() {
   const secFilter = $('transpl-section').value || '';
   // Before the cards, which read transplantField directly.
   splitTransplantField();
@@ -4238,6 +4321,273 @@ function buildMaintSnapshot(view) {
   return { workers: view.wk.slice(), cap, rm, earned, capAll, rate, capSum, rmSum, grand: view.grand };
 }
 
+/* ── A SIGNED CLAIM DOES NOT MOVE, AND IT SAYS WHEN OPERATION HAS ──────────
+
+   The office: *"如果我已经Verify meaning locked了 ... 如果Operation这里有任何改动，
+   那边应该要Show一个notification就是有改变，然后需要我重新verify ... 不应该直接
+   更改我已经lock的Data"*.
+
+   The PAY was already frozen at Verify (buildMaintSnapshot). Two things were
+   not: the Loading Seedlings claim still split each worker's capacity across
+   the nursery columns, and worked out its cards and Not claimed, off the LIVE
+   DOs (loadingCapSplit) -- so a gang ticked on a DO after the sign-off moved a
+   signed sheet. And nothing said Operation had changed at all, so a locked
+   claim and a corrected one could only be told apart by opening both.
+
+   maintSnapshotOf() is what Verify now stores: the same snapshot plus the
+   loading split as it stood (loadSplit), so the whole signed sheet reads off
+   the verification. maintDrift() asks the live data the same questions and
+   lists every figure that differs -- shown on the claim, never written into
+   it. Only Unlock + Verify (or Re-verify, which is the two in one press) takes
+   the new figures. A snapshot from before loadSplit existed still freezes the
+   pay and keeps the split live, exactly as before.
+
+   It waits for the batch ledger: the maintenance capacities are linked off it,
+   and a live view drawn before it lands reads every job at nought, which would
+   report the whole sheet as changed. */
+function maintSnapshotOf(g, ym) {
+  const keepWhy = maint.why, keepField = maint.fromField;
+  try {
+    const s = buildMaintSnapshot(maintLiveView(g, ym, maintMonthLabel(ym)));
+    const sp = loadingCapSplit(g, ym);
+    s.loadSplit = { workers: JSON.parse(JSON.stringify(sp)), unc: Object.assign({}, sp.__unc || {}) };
+    return s;
+  } finally { maint.why = keepWhy; maint.fromField = keepField; }
+}
+/* The frozen split, in the shape loadingCapSplit hands back. */
+function frozenLoadSplit(ls) {
+  const out = JSON.parse(JSON.stringify((ls && ls.workers) || {}));
+  Object.defineProperty(out, '__unc', { value: Object.assign({}, (ls && ls.unc) || {}), enumerable: false });
+  return out;
+}
+function maintDrift(g, ym) {
+  const frozen = maintSnapshotFor(g, ym);
+  if (!frozen) return [];
+  if (typeof PlotMovement === 'undefined' || !PlotMovement.ready()) return [];
+  const live = maintSnapshotOf(g, ym);
+  const out = [];
+  const near = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+  const f2 = v => (Number(v) || 0).toLocaleString('en-MY', { maximumFractionDigits: 2 });
+  const names = [...new Set([...(frozen.workers || []), ...(live.workers || [])])];
+  const capMoved = new Set(); // a worker whose loading total moved is named once, not again per column
+  MAINT_TYPES.forEach(t => {
+    names.forEach(w => {
+      const c0 = ((frozen.cap || {})[w] || {})[t.code], c1 = ((live.cap || {})[w] || {})[t.code];
+      const r0 = ((frozen.rm || {})[w] || {})[t.code], r1 = ((live.rm || {})[w] || {})[t.code];
+      if (!near(c0, c1)) { out.push(`${w} · ${t.label}: capacity ${f2(c0)} → ${f2(c1)}`); if (t.code === 'loading_seedlings') capMoved.add(w); }
+      else if (!near(r0, r1)) out.push(`${w} · ${t.label}: RM ${f2(r0)} → RM ${f2(r1)}`);
+    });
+  });
+  if (frozen.loadSplit) {
+    const a = frozen.loadSplit.workers || {}, b = live.loadSplit.workers || {};
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(w => !capMoved.has(w)).forEach(w => {
+      CLAIM_NURSERIES.forEach(o => {
+        const x = (a[w] || {})[o], y = (b[w] || {})[o];
+        if (!near(x, y)) out.push(`${w} · Loading Seedlings under ${CLAIM_PILL_LABEL[o] || o}: ${f2(x)} → ${f2(y)}`);
+      });
+    });
+    CLAIM_NURSERIES.forEach(o => {
+      const x = (frozen.loadSplit.unc || {})[o], y = (live.loadSplit.unc || {})[o];
+      if (!near(x, y)) out.push(`Loading Seedlings loaded with nobody ticked, ${CLAIM_PILL_LABEL[o] || o}: ${f2(x)} → ${f2(y)}`);
+    });
+  }
+  return [...new Set(out)];
+}
+/* The notice under a verify strip: drawn into a sibling of the strip, so the
+   strip itself keeps its one line. Empty when there is nothing to say. */
+function renderDriftNotice(bar, groups, reverifyCall, page) {
+  if (!bar) return;
+  const id = bar.id + '-drift';
+  let box = document.getElementById(id);
+  const lines = groups.filter(x => x.lines.length);
+  if (!lines.length) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = id; box.className = 'drift-notice';
+    bar.insertAdjacentElement('afterend', box);
+  }
+  const pg = page || 'maint';
+  const canRe = reverifyCall && may(pg, 'verify') && may(pg, 'unverify');
+  const items = lines.flatMap(x => x.lines.map(l => (lines.length > 1 ? `${CLAIM_PILL_LABEL[x.g] || x.g} — ` : '') + l));
+  /* One line and a button (the office: make it simple, just make people
+     aware). The figures that moved are on the hover, never a list. */
+  const n = items.length;
+  box.title = items.join('\n');
+  box.innerHTML = `<span class="drift-head">⚠ Operation has changed since this was verified</span>`
+    + `<span class="drift-sub"> · ${n} figure${n === 1 ? '' : 's'} moved. This claim still shows the verified figures.</span>`
+    + (canRe ? ` <button class="btn btn-primary btn-sm" onclick="${reverifyCall}">↻ Re-verify</button>`
+             : `<span class="drift-sub"> Unlock and Verify again to update.</span>`);
+}
+/* Unlock and Verify in one press, for the nurseries named. A verification
+   filed with no scope covers every nursery, so it is re-done per nursery. */
+async function reverifyMaint(gs) {
+  if (!mayDo('maint', 'unverify', 'You do not have permission to unlock this sheet.')) return;
+  if (!mayDo('maint', 'verify', 'You do not have permission to verify this sheet.')) return;
+  const ym = monthValue();
+  gs = (gs || []).filter(g => maintSnapshotFor(g, ym));
+  if (!gs.length) { refreshPayrollTab(); return; }
+  const names = gs.map(g => CLAIM_PILL_LABEL[g] || g).join(', ');
+  if (!confirm(`Re-verify Work Maintenance (Loading Seedlings included) for ${names}, ${monthLabel(ym)}?\n\n`
+             + 'The verified figures are replaced by the figures Operation has now, and it is signed again under your name.')) return;
+  const scopes = new Set();
+  gs.forEach(g => { const v = MJMPayrollLock.verificationOf(ym, 'maint', g); if (v) scopes.add(String(v.scope || '')); });
+  for (const sc of scopes) {
+    const e = await MJMPayrollLock.unverify(_supabase, ym, 'maint', sc);
+    if (e) { alert('Could not unlock: ' + e.message); refreshPayrollTab(); return; }
+  }
+  const redo = scopes.has('') ? CLAIM_NURSERIES : gs;
+  for (const g of redo) {
+    const e = await MJMPayrollLock.verify(_supabase, ym, 'maint', g, userEmail || null, maintSnapshotOf(g, ym));
+    if (e) { alert(`Could not verify ${CLAIM_PILL_LABEL[g] || g}: ` + e.message); break; }
+  }
+  refreshPayrollTab();
+  if (typeof renderLockCalendar === 'function' && $('tab-locks')) renderLockCalendar();
+}
+
+/* ── EVERY OTHER VERIFIED SHEET HOLDS ITS FIGURES TOO ─────────────────────
+   The office, after Work Maintenance and Loading Seedlings learned it:
+   *"Nursery Reporting System 里面都需要有这个 … 全部的payroll Record"*. So a
+   verified Seed Planting, Transplanting and Monthly Payroll shows what was
+   signed, the Loading Seedlings Incentive (already frozen) says when the
+   figures under it moved, and every one offers Re-verify.
+
+   WHAT IS FROZEN IS THE INPUT, never a second drawing. Seed Planting keeps
+   its records and its rates and is priced by the same preNurseryClaim;
+   Transplanting keeps its records with each row's rate stamped on it and is
+   drawn by the same renderTransplantClaim; the Monthly Payroll keeps its own
+   rows. A frozen screen built by a second renderer would be one more place
+   for the signed claim and the sheet to disagree.
+
+   `pay` beside it is who is paid what, which is all the drift compares: a
+   row edited in a way that pays nobody differently is not a change to a
+   claim. A verification from before this existed carries neither, so it
+   reads live and raises nothing, exactly as it did. */
+let _tpAssume = null;            // { scope } while a snapshot is worked out as if verified
+let transplantLoadedFor = '';    // the month whose transplanting records are in
+const _sen = v => Math.round((Number(v) || 0) * 100) / 100;
+function _verOf(sheet, scope, ym) {
+  try {
+    return (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready())
+      ? MJMPayrollLock.verificationOf(ym, sheet, scope) : null;
+  } catch (_) { return null; }
+}
+function _payMap(list) {
+  const out = {};
+  list.forEach(([k, v]) => { if (k) out[k] = _sen((out[k] || 0) + (Number(v) || 0)); });
+  return out;
+}
+/* Who the sheet pays what, live. */
+function sheetPay(sheet, scope, ym, ctx) {
+  if (sheet === 'seedplant')
+    return _payMap(preNurseryClaim((ctx && ctx.rows) || _seedPlant.rows || [], ctx && ctx.rateOf)
+      .people.map(p => [p.name, p.amount]));
+  if (sheet === 'transpl')
+    return _payMap(transplantFieldLines().filter(l => !scope || inSection(scope, l.section))
+      .map(l => [l.worker_name, l.amount]));
+  if (sheet === 'loadinc')
+    return _payMap(liClaim(ym).people.map(p => [p.name, p.amount]));
+  return {};
+}
+/* The live figures can only be compared once they are in. */
+function sheetLiveReady(sheet, ym) {
+  if (sheet === 'seedplant') return _seedPlant.month === maintMonthLabel(ym) && Array.isArray(_seedPlant.rows) && !_seedPlant.err;
+  if (sheet === 'transpl') return transplantLoadedFor === ym;
+  if (sheet === 'loadinc') return !!li.loaded;
+  return false;
+}
+/* What a verification of this sheet stores. Worked out AS IF already
+   verified, because verifying is itself what agrees a held transplanting
+   row -- a snapshot taken a moment before would be short of exactly those. */
+function sheetSnapshotOf(sheet, scope, ym) {
+  if (sheet === 'seedplant') {
+    const rates = {};
+    PN_JOBS.forEach(j => { rates[j.job] = Number(pnJobRate(j.job).rate) || 0; });
+    const rows = JSON.parse(JSON.stringify(_seedPlant.rows || []));
+    return { v: 1, rows, rates, pay: sheetPay('seedplant', '', ym, { rows, rateOf: j => rates[j] }) };
+  }
+  if (sheet === 'transpl') {
+    _tpAssume = { scope };
+    try {
+      const rows = transplantRowsAll.map(r => {
+        const x = transplantRate(r);
+        return Object.assign({}, r, { _rate: x ? { rate: Number(x.rate || 0), unit: x.unit || '', job_desc: x.job_desc || '' } : null });
+      });
+      return { v: 1, rows, gateOff: !!transplantGateOff, pay: sheetPay('transpl', scope, ym) };
+    } finally { _tpAssume = null; splitTransplantField(); }
+  }
+  if (sheet === 'loadinc') {
+    const s = liSnapshotOf(liClaim(ym));
+    s.pay = _payMap(s.people.map(p => [p.name, p.amount]));
+    return s;
+  }
+  return null;
+}
+/* "Name: RM a → RM b" for every person the two disagree about. */
+function payDrift(was, now) {
+  const fmt = v => (v == null ? '—' : money(v));
+  return [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])]
+    .sort((a, b) => a.localeCompare(b))
+    .filter(k => Math.abs((was[k] || 0) - (now[k] || 0)) >= 0.005)
+    .map(k => `${k}: ${fmt(was[k])} → ${fmt(now[k])}`);
+}
+function sheetDrift(sheet, scope, ym) {
+  const v = _verOf(sheet, scope, ym);
+  const s = v && v.snapshot;
+  if (!s || !sheetLiveReady(sheet, ym)) return [];
+  let was = s.pay;
+  /* A Loading Incentive signed before `pay` was stored still carries its
+     people, which is the same answer. */
+  if (!was && sheet === 'loadinc' && Array.isArray(s.people)) was = _payMap(s.people.map(p => [p.name, p.amount]));
+  if (!was) return [];
+  return payDrift(was, sheetPay(sheet, scope, ym));
+}
+/* Seed Planting as signed, or live. */
+function seedPlantView(ym) {
+  const v = _verOf('seedplant', '', ym || monthValue());
+  const s = v && v.snapshot;
+  if (s && Array.isArray(s.rows))
+    return Object.assign(preNurseryClaim(s.rows, j => (s.rates || {})[j] != null ? s.rates[j] : pnJobRate(j).rate), { frozen: true });
+  return Object.assign(preNurseryClaim(_seedPlant.rows || []), { frozen: false });
+}
+/* The Monthly Payroll as signed, or live. */
+function monthlyView(sec) {
+  const secFilter = sec !== undefined ? sec : ($('monthly-section').value || '');
+  /* THE PAYROLL SUMMARY IS NEVER VERIFIED (the office: it is linked to the
+     Payroll Records above, so it needs no Verify of its own). It is always
+     live, and each figure is frozen where its own record is signed. */
+  return monthlyRows(secFilter, { summary: true });
+}
+/* Transplanting as signed: the records of the verification on screen stand
+   in for the live ones while `fn` runs, then the live ones come back. Only
+   the synchronous part of `fn` sees them -- nothing awaits in between. */
+function withFrozenTranspl(fn) {
+  const v = _verOf('transpl', lockScope('transpl'), monthValue());
+  const s = v && v.snapshot;
+  if (!s || !Array.isArray(s.rows)) return fn();
+  const keep = { rows: transplantRowsAll, gate: transplantGateOff };
+  transplantRowsAll = s.rows; transplantGateOff = !!s.gateOff;
+  try { splitTransplantField(); return fn(); }
+  finally { transplantRowsAll = keep.rows; transplantGateOff = keep.gate; splitTransplantField(); }
+}
+/* Unlock and Verify in one press, for one sheet. */
+async function reverifySheet(sheet) {
+  const pg = lockPage(sheet);
+  if (!mayDo(pg, 'unverify', 'You do not have permission to unlock this sheet.')) return;
+  if (!mayDo(pg, 'verify', 'You do not have permission to verify this sheet.')) return;
+  const ym = monthValue(), scope = lockScope(sheet);
+  const v = _verOf(sheet, scope, ym);
+  if (!v) { refreshPayrollTab(); return; }
+  if (!confirm(`Re-verify ${LOCK_SHEETS[sheet].label} for ${scopeLabel(sheet, scope)}, ${monthLabel(ym)}?\n\n`
+             + 'The verified figures are replaced by the figures the system has now, and it is signed again under your name.')) return;
+  const e1 = await MJMPayrollLock.unverify(_supabase, ym, sheet, v.scope || '');
+  if (e1) { alert('Could not unlock: ' + e1.message); refreshPayrollTab(); return; }
+  const sc = v.scope || '';
+  const e2 = await MJMPayrollLock.verify(_supabase, ym, sheet, sc, userEmail || null, sheetSnapshotOf(sheet, sc, ym));
+  if (e2) alert('Could not verify: ' + e2.message);
+  refreshPayrollTab();
+  if (typeof renderLockCalendar === 'function' && $('tab-locks')) renderLockCalendar();
+}
+
 /* ── TOTAL WORKDONE ────────────────────────────────────────────────────────
 
    The whole of a job's capacity for this nursery and month, priced at its
@@ -5130,6 +5480,17 @@ function loadingVerifyState(ym) {
 function renderLoadingVerifyLine(ym) {
   const el = $('vb-loading');
   if (!el) return;
+  _renderLoadingVerifyLine(el, ym);
+  /* Operation changed under a verified nursery: say so under the strip. */
+  try {
+    const st = (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready() && !loadingVerifyState(ym).month)
+      ? loadingVerifyState(ym) : { done: [] };
+    const gs = st.done.map(v => v.g);
+    renderDriftNotice(el, gs.map(g => ({ g, lines: maintDrift(g, ym) })),
+      `reverifyMaint([${gs.map(g => `'${g}'`).join(',')}])`);
+  } catch (e) { console.warn('[payroll] drift:', e); }
+}
+function _renderLoadingVerifyLine(el, ym) {
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
   const st = loadingVerifyState(ym);
   const what = `Loading Seedlings · all nurseries · ${monthLabel(ym)}`;
@@ -5168,7 +5529,7 @@ async function verifyLoadingAll() {
              + 'Loading Seedlings is one of the Work Maintenance jobs, so this verifies Work Maintenance '
              + `for ${names} as well. It locks straight away; somebody with the Unlock tick can take it back.`)) return;
   for (const g of open) {
-    const snapshot = buildMaintSnapshot(maintLiveView(g, ym, maintMonthLabel(ym)));
+    const snapshot = maintSnapshotOf(g, ym);
     const error = await MJMPayrollLock.verify(_supabase, ym, 'maint', g, userEmail || null, snapshot);
     if (error) { alert(`Could not verify ${CLAIM_PILL_LABEL[g] || g}: ` + error.message); break; }
   }
@@ -5226,7 +5587,7 @@ function _loadingClaimData(ym, monthTxt) {
     const frozen = maintSnapshotFor(g, ym);
     const view = frozen ? maintViewFromSnapshot(frozen) : maintLiveView(g, ym, monthTxt);
     const why = (!frozen && (maint.why || {})[code]) || {};
-    const split = loadingCapSplit(g, ym);
+    const split = (frozen && frozen.loadSplit) ? frozenLoadSplit(frozen.loadSplit) : loadingCapSplit(g, ym);
     Object.keys(split.__unc || {}).forEach(o => {
       unc[o] = (unc[o] || 0) + split.__unc[o];
       gangUnc[g] += split.__unc[o];
@@ -5250,7 +5611,9 @@ function _loadingClaimData(ym, monthTxt) {
       const paidCap = view.capOf(w, code);
       const sp = split[w] || {};
       const caps = {};
-      NS.forEach(o => { caps[o] = cap2(sp[o] || 0); });
+      // A hundredth stepped on a nursery column lands in THAT column
+      // (capColDelta), never in the worker own one by default.
+      NS.forEach(o => { caps[o] = cap2((sp[o] || 0) + capColDelta(g, w, code, o)); });
       // A calibration, or a verified figure the live DOs no longer give,
       // has no plot: it sits under the worker's own nursery.
       const diff = cap2(paidCap - NS.reduce((x, o) => x + caps[o], 0));
@@ -5264,7 +5627,7 @@ function _loadingClaimData(ym, monthTxt) {
       rmTotal += pay;
       const capCal = capCalibrationOf('maint', g, w, [code], (c) => view.capWorked(w, c));
       const rmCal = calibrationOf('maint', g, w, [code], (c) => view.rmOf(w, c));
-      rows.push({ g, w, caps, cap: capRow, worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
+      rows.push({ g, w, caps, cap: capRow, capWorked: view.capWorked(w, code), worked, pay, paid: !!(paidCap || adj), capCal, rmCal });
     });
     if (!frozen) {
       if (why.stray && why.stray.size) {
@@ -5373,7 +5736,7 @@ function renderLoading() {
       <td class="l">${esc(CLAIM_PILL_LABEL[r.g] || r.g)}</td>
       <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.w)}${
         calibrationLine(r.capCal, 'cap')}${calibrationLine(r.rmCal)}</td>
-      ${NS.map(o => `<td>${r.caps[o] ? capFmt(r.caps[o]) : '—'}</td>`).join('')}
+      ${NS.map(o => loadColCapCell(r, code, o)).join('')}
       <td>${cf(r.cap)}</td>
       ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
     </tr>`)).join('') + `
@@ -5473,8 +5836,17 @@ const LOCK_SHEETS = {
   seedplant: { label: 'Seed Planting',       scope: () => '' },
   transpl:  { label: 'Transplanting',        scope: () => $('transpl-section').value || '' },
   seedling: { label: 'Seedlings Collection', scope: () => ($('seedling-section') || {}).value || '' },
-  monthly:  { label: 'Monthly Payroll',      scope: () => '' }
+    /* LOADING SEEDLINGS INCENTIVE HAS A LOCK OF ITS OWN, apart from the
+     Loading Seedlings Salary Claim (which is signed on each nursery's Work
+     Maintenance). One sheet for BNN, UNN 1 and UNN 2 together, so no scope.
+     Its permission is the Work Maintenance page's ticks (`page`), the same
+     page the incentive is drawn on. Verifying FREEZES it: the DO values and
+     the people are written into the verification as a snapshot, so a later
+     AL price, a later % or a moved DO does not move a signed incentive. */
+  loadinc:  { label: 'Loading Seedlings — Incentive', page: 'maint', scope: () => '' }
 };
+/* The Module Assess Control page a sheet's Verify / Unlock ticks live on. */
+const lockPage = (sheet) => (LOCK_SHEETS[sheet] && LOCK_SHEETS[sheet].page) || sheet;
 const lockScope = (sheet) => (LOCK_SHEETS[sheet] ? LOCK_SHEETS[sheet].scope() : '');
 /* What the picker is currently showing, in words. Left on "All sections" it
    is every section of that sheet — which is what verifying then closes, so
@@ -5484,12 +5856,12 @@ function scopeLabel(sheet, scope) {
      fall back on — without this the strip reads "__none". */
   if (scope === NO_SECTION) return 'work with no section';
   if (scope) return NURSERY_FULL[scope] || scope;
-  if (sheet === 'monthly') return 'the whole month';
   if (sheet === 'maint')   return 'every nursery';
   /* Seed planting is only ever done in the Pre Nursery, so its empty scope
      is not "all sections" — a strip reading that over a sheet with one
      place on it invites the question of which others there are. */
   if (sheet === 'seedplant') return 'the Pre Nursery';
+  if (sheet === 'loadinc')   return 'BNN, UNN 1 and UNN 2';
   return 'all sections';
 }
 
@@ -5548,11 +5920,30 @@ function fmtStamp(t) {
 function renderVerifyBar(sheet, targetId) {
   const el = $(targetId || ('vb-' + sheet));
   if (!el) return;
+  _renderVerifyBar(sheet, el);
+  if (sheet !== 'maint') {
+    if (!['seedplant', 'transpl', 'loadinc'].includes(sheet)) return;
+    try {
+      const why = (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()) ? sheetLockReason(sheet) : null;
+      renderDriftNotice(el, (why && why.kind !== 'month') ? [{ g: '', lines: sheetDrift(sheet, lockScope(sheet), monthValue()) }] : [],
+        `reverifySheet('${sheet}')`, lockPage(sheet));
+    } catch (e) { console.warn('[payroll] drift:', e); }
+    return;
+  }
+  /* Operation changed under this verified nursery: say so under the strip. */
+  try {
+    const why = (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()) ? sheetLockReason('maint') : null;
+    const g = lockScope('maint');
+    renderDriftNotice(el, (why && why.kind !== 'month' && g) ? [{ g, lines: maintDrift(g, monthValue()) }] : [],
+      `reverifyMaint(['${g}'])`);
+  } catch (e) { console.warn('[payroll] drift:', e); }
+}
+function _renderVerifyBar(sheet, el) {
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) { el.className = 'verify-bar'; el.innerHTML = ''; return; }
   const ym    = monthValue();
   const scope = lockScope(sheet);
   const why   = sheetLockReason(sheet);
-  const mayVerify = may(sheet, 'verify');
+  const mayVerify = may(lockPage(sheet), 'verify');
   const what  = `${LOCK_SHEETS[sheet].label} · ${scopeLabel(sheet, scope)} · ${monthLabel(ym)}`;
 
   if (why && why.kind === 'month') {
@@ -5576,7 +5967,7 @@ function renderVerifyBar(sheet, targetId) {
                     Its own permission, because it is not the same question
                     as being allowed to verify: the person who signs a sheet
                     is not automatically the person who may unsign it. */
-                 + (may(sheet, 'unverify')
+                 + (may(lockPage(sheet), 'unverify')
                      ? `<button class="btn btn-sm" style="margin-left:10px;"
                           onclick="unverifySheet('${sheet}')">\u21ba Unlock</button>`
                      : '');
@@ -5593,7 +5984,7 @@ function renderVerifyBar(sheet, targetId) {
 /* Verifying is the act that closes a sheet, so it asks plainly first: it
    cannot be taken back from this screen, only by re-opening the month. */
 async function verifySheet(sheet) {
-  if (!mayDo(sheet, 'verify',
+  if (!mayDo(lockPage(sheet), 'verify',
       'You do not have permission to verify this sheet. Ask an admin to grant it in Module Assess Control.')) return;
   if (!MJMPayrollLock.ready()) {
     alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.');
@@ -5609,9 +6000,12 @@ async function verifySheet(sheet) {
      block above renderMaintGlance), not only what can be edited here.
      Worker Record stays exactly as live and editable as always; this is the
      claim choosing to stop reading it. */
-  const snapshot = sheet === 'maint'
-    ? buildMaintSnapshot(maintLiveView(scope, ym, maintMonthLabel(ym)))
-    : null;
+  if (sheet === 'loadinc' && !li.loaded) await loadLoadingIncentive();
+  if (sheet === 'seedplant' && !sheetLiveReady('seedplant', ym)) await loadSeedPlanting(maintMonthLabel(ym));
+  if (['seedplant', 'transpl'].includes(sheet) && !sheetLiveReady(sheet, ym)) {
+    alert('The figures for this sheet are still loading. Try again in a moment.'); return;
+  }
+  const snapshot = sheet === 'maint' ? maintSnapshotOf(scope, ym) : sheetSnapshotOf(sheet, scope, ym);
   const error = await MJMPayrollLock.verify(_supabase, ym, sheet, scope, userEmail || null, snapshot);
   if (error) { alert('Could not verify: ' + error.message); return; }
   refreshPayrollTab();
@@ -5627,7 +6021,7 @@ async function verifySheet(sheet) {
    Its own permission for the same reason verifying has one: being trusted
    to say a sheet is right is not the same as being trusted to unsay it. */
 async function unverifySheet(sheet) {
-  if (!mayDo(sheet, 'unverify',
+  if (!mayDo(lockPage(sheet), 'unverify',
       'You do not have permission to unlock this sheet. Ask an admin to grant it in Module Assess Control.')) return;
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) {
     alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.');
@@ -5770,69 +6164,108 @@ async function saveLockDay() {
 }
 
 /* ════════════ MONTHLY PAYROLL ════════════ */
-function monthlyRows(sec) {
+/* ── OPERATION PAYROLL SUMMARY ───────────────────────────────────────────
+   It was the Monthly Payroll, three columns. The office: *"Monthly Payroll
+   改成 Operation Payroll Summary。然后里面就是全部Active Worker的Record, 用
+   Nursery区分，然后list出他们整个月做了有多少钱，比如如果Payroll Record有什么
+   就要出什么"*. So it is every active worker, under their nursery, with a
+   column for every Payroll Record: Work Maintenance, Seed Planting, Soil
+   Filling to Hyplug, Transplanting, Culling Monitoring, Loading Seedlings,
+   Loading Seedlings Incentive, and every job the office added (one column
+   each, by its own name).
+
+   EVERY FIGURE IS THE SHEET'S OWN: the same pricing and the same
+   adjustments as the sheet it comes from, so the summary cannot disagree
+   with a sheet. The KEY did not move (`monthly`): verifications, ticks and
+   links keep it.
+
+   `maint` / `transpl` / `seedling` stay on every row with their old meaning,
+   because the Dashboard and its trend read them for months that are not
+   open; Seed Planting, Hyplug and the Loading Incentive are read only for
+   the open month, so they are in `cols` (opts.summary) and not in those. */
+const SUMMARY_COLS = [
+  { k: 'wm',          label: 'Work Maintenance' },
+  { k: 'seed',        label: 'Seed Planting' },
+  { k: 'hyplug_soil', label: 'Soil Filling to Hyplug' },
+  { k: 'tp',          label: 'Transplanting' },
+  { k: 'cull',        label: 'Culling Monitoring' },
+  { k: 'loading',     label: 'Loading Seedlings' },
+  { k: 'loadinc',     label: 'Loading Seedlings Incentive' }
+];
+const SUMMARY_SECTION_ORDER = ['PN', 'BNN', 'UNN1', 'UNN2'];
+function monthlyRows(sec, opts) {
   const secFilter = sec !== undefined ? sec : ($('monthly-section').value || '');
+  const summary = !!(opts && opts.summary);
   const month = monthValue();
   const monthTxt = maintMonthLabel(month);
+  const extra = {};             // added-job and keyed columns that turned up: key -> label
 
   // Start from the payroll's own worker list.
-  const rows = new Map();      // key → { name, section, maint, transpl, seedling, other }
-  const keyFor = (name, section) => `${section}${name.toLowerCase()}`;
+  const rows = new Map();
+  const keyFor = (name, section) => `${section}${name.toLowerCase()}`;
   const touch = (name, section) => {
     const k = keyFor(name, section);
-    if (!rows.has(k)) rows.set(k, { name, section, maint: 0, transpl: 0, seedling: 0, other: 0 });
+    if (!rows.has(k)) rows.set(k, { name, section, maint: 0, transpl: 0, seedling: 0, other: 0, cols: {} });
     return rows.get(k);
   };
+  const add = (row, col, amt) => { if (amt) row.cols[col] = (row.cols[col] || 0) + amt; };
 
   workers.filter(w => w.active !== false && (!secFilter || (w.section || '') === secFilter))
          .forEach(w => touch(w.full_name, w.section || ''));
 
   // Work Maintenance — matched by name against the maintenance module's list.
-  //
-  // That module keeps its own per-nursery worker lists, which need not agree
-  // with the section a worker is filed under here. The Worker System is the
-  // register of record, so resolve the name to it and use ITS section; without
-  // that the same person shows up twice, once per filing.
+  // Resolved to the Worker System, the register of record, and filed under
+  // ITS section, so one person is not two rows. Loading Seedlings is one of
+  // its jobs and is split out into a column of its own.
   const byName = new Map();
-  workers.forEach(w => { if (w.full_name) byName.set(w.full_name.trim().toLowerCase(), w); });
+  /* Two register rows can share a name (a duplicate signup the office
+     rejected beside the real row, Muhamad Azhar): the ACTIVE row wins, or
+     the name is filed under the rejected row's empty section. */
+  const liveRank = w => (w.active !== false ? 2 : 0) + (w.section ? 1 : 0);
+  workers.forEach(w => {
+    if (!w.full_name) return;
+    const k = w.full_name.trim().toLowerCase(), had = byName.get(k);
+    if (!had || liveRank(w) > liveRank(had)) byName.set(k, w);
+  });
 
   ['PN','BNN','UNN1','UNN2'].forEach(n => {
     const wk = maintClaimNames(n, month);
     if (!wk.length) return;
     const per = maintTotals(n, monthTxt, month);
     const rateOf = c => maintRateOf(n, c);
+    const worked = w => code => {
+      const r = rateOf(code);
+      if (r == null) return 0;
+      const cap = cap2(per[w] ? per[w][code] : 0);
+      return Math.round(cap * Math.round(r * 100000) / 1000) / 100;
+    };
+    const wmCodes = MAINT_TYPES.map(t => t.code).filter(c => c !== 'loading_seedlings');
+    const ldCodes = MAINT_TYPES.some(t => t.code === 'loading_seedlings') ? ['loading_seedlings'] : [];
     wk.forEach(w => {
       const known = byName.get(String(w).trim().toLowerCase());
       const section = known ? (known.section || '') : n;
       if (secFilter && section !== secFilter) return;
-      /* Adjusted where somebody adjusted it — the claim has to pay what the
-         Work Maintenance sheet shows, not what it worked out. Filed under the
-         nursery, which is how that sheet is scoped. */
-      const amt = earnedAfterAdj('maint', n, w, MAINT_TYPES.map(t => t.code), code => {
-        const r = rateOf(code);
-        if (r == null) return 0;
-        const cap = cap2(per[w] ? per[w][code] : 0);
-        return Math.round(cap * Math.round(r * 100000) / 1000) / 100;
-      });
-      if (amt) touch(known ? known.full_name : w, section).maint += amt;
+      /* Adjusted where somebody adjusted it — the claim pays what the Work
+         Maintenance sheet shows. Filed under the nursery, which is how that
+         sheet is scoped. */
+      const wm = earnedAfterAdj('maint', n, w, wmCodes, worked(w));
+      const ld = ldCodes.length ? earnedAfterAdj('maint', n, w, ldCodes, worked(w)) : 0;
+      if (!wm && !ld) return;
+      const row = touch(known ? known.full_name : w, section);
+      row.maint += wm + ld;
+      add(row, 'wm', wm); add(row, 'loading', ld);
     });
   });
 
-  /* The FC Portal's transplanting, priced the same way the sheet above
-     prices it. A name the register does not know is skipped and said out
-     loud on the sheet — the claim pays a worker row, and there is no row to
-     pay. */
-  /* Gathered per worker per job before it is priced, the way the
-     Transplanting sheet does it: capacity to two places first, THEN the rate.
-     Priced line by line the shares of one plot round separately and the claim
-     comes to a few sen away from the sheet it is read against. */
+  /* The FC Portal's transplanting, priced the way the sheet prices it:
+     capacity per worker per job first, THEN the rate. */
   {
     const tl = transplantFieldLines().filter(l => l.known);
     const rateOfKey = key => {
       const hit = tl.find(x => x.key === key && x.rate != null);
       return hit ? hit.rate : null;
     };
-    const who = new Map();          // full_name -> { section, caps: {key: qty} }
+    const who = new Map();
     tl.forEach(l => {
       const name = l.known.full_name;
       if (!who.has(name)) who.set(name, { section: l.known.section || '', caps: {} });
@@ -5847,25 +6280,22 @@ function monthlyRows(sec) {
           if (r == null) return 0;
           return Math.round(cap2(e.caps[key]) * Math.round(r * 100000) / 1000) / 100;
         });
-      if (amt) touch(name, e.section).transpl += amt;
+      if (amt) { const row = touch(name, e.section); row.transpl += amt; add(row, 'tp', amt); }
     });
   }
 
-  /* The culling incentive, into Transplanting — it is that sheet's, and
-     priced there. Worked out over EVERY nursery and then filed under the
-     person's own section, because Rousell and Florence are paid for plots
-     in all three. A name the register cannot place is skipped here and said
-     on the sheet, same as a transplanting line. */
+  /* Culling Monitoring, worked out over every nursery and filed under the
+     person's own section. It is the Transplanting sheet's, so `transpl`. */
   try {
     cullIncentivePay(cullIncentivePlots(''), '').forEach(p => {
       if (!p.known || !p.amount) return;
       if (secFilter && (p.section || '') !== secFilter) return;
-      touch(p.known.full_name, p.section || '').transpl += p.amount;
+      const row = touch(p.known.full_name, p.section || '');
+      row.transpl += p.amount; add(row, 'cull', p.amount);
     });
-  } catch (e) { console.warn('[payroll] culling incentive left off the monthly payroll:', e); }
+  } catch (e) { console.warn('[payroll] culling incentive left off the summary:', e); }
 
-  /* Jobs the office added, CHECKED rows only, priced where a rate exists,
-     into the column of the sheet they are listed on. */
+  /* Jobs the office added, CHECKED rows only: a column each, by name. */
   try {
     customJobLines().forEach(l => {
       if (!l.known || !l.amount) return;
@@ -5875,8 +6305,11 @@ function monthlyRows(sec) {
       if (sh === 'maint') row.maint += l.amount;
       else if (sh === 'seedling') row.seedling += l.amount;
       else row.transpl += l.amount;
+      const ck = 'cj:' + l.job.key;
+      extra[ck] = l.job.label || l.job.key;
+      add(row, ck, l.amount);
     });
-  } catch (e) { console.warn('[payroll] added jobs left off the monthly payroll:', e); }
+  } catch (e) { console.warn('[payroll] added jobs left off the summary:', e); }
 
   // Keyed sheets.
   entries.filter(e => e.month === month).forEach(e => {
@@ -5884,54 +6317,241 @@ function monthlyRows(sec) {
     if (!w) return;
     if (secFilter && (w.section || '') !== secFilter) return;
     const row = touch(w.full_name, w.section || '');
-    if (e.category === 'transplanting') row.transpl  += Number(e.amount || 0);
-    if (e.category === 'seedlings')     row.seedling += Number(e.amount || 0);
+    if (e.category === 'transplanting') { row.transpl += Number(e.amount || 0); add(row, 'tp', Number(e.amount || 0)); }
+    if (e.category === 'seedlings') {
+      row.seedling += Number(e.amount || 0);
+      extra.keyed = 'Seedlings Collection (keyed)';
+      add(row, 'keyed', Number(e.amount || 0));
+    }
   });
 
-  return [...rows.values()]
-    .map(r => ({ ...r, total: r.maint + r.transpl + r.seedling }))
-    .filter(r => r.total > 0 || !secFilter)
-    .sort((a, b) => (a.section || '').localeCompare(b.section || '') || a.name.localeCompare(b.name));
+  if (summary) {
+    /* Seed Planting and Soil Filling to Hyplug: the Pre Nursery claim as the
+       sheet shows it (signed figures where it is verified). Names are
+       picked by hand there, so one the register cannot place is still a
+       row, under the Pre Nursery, rather than money on no line. */
+    if (_seedPlant.month === monthTxt && Array.isArray(_seedPlant.rows)) {
+      try {
+        seedPlantView(month).jobs.forEach(j => j.claim.people.forEach(p => {
+          const known = byName.get(String(p.name).trim().toLowerCase());
+          const section = known ? (known.section || '') : 'PN';
+          if (secFilter && section !== secFilter) return;
+          add(touch(known ? known.full_name : p.name, section), j.job, p.amount);
+        }));
+      } catch (e) { console.warn('[payroll] Pre Nursery left off the summary:', e); }
+    }
+    /* Loading Seedlings Incentive, as the sheet shows it. */
+    if (li.loaded) {
+      try {
+        liView(month).people.forEach(p => {
+          if (!p.amount) return;
+          const known = byName.get(String(p.name).trim().toLowerCase());
+          const section = known ? (known.section || '') : (p.section || '');
+          if (secFilter && section !== secFilter) return;
+          add(touch(known ? known.full_name : p.name, section), 'loadinc', p.amount);
+        });
+      } catch (e) { console.warn('[payroll] loading incentive left off the summary:', e); }
+    }
+  }
+
+  const list = [...rows.values()].map(r => {
+    Object.keys(r.cols).forEach(k => { r.cols[k] = Math.round(r.cols[k] * 100) / 100; });
+    const all = Object.values(r.cols).reduce((a, v) => a + v, 0);
+    return { ...r, total: r.maint + r.transpl + r.seedling, all: Math.round(all * 100) / 100 };
+  })
+    .filter(r => (summary ? r.all : r.total) > 0 || !secFilter)
+    .sort((a, b) => summarySectionRank(a.section) - summarySectionRank(b.section)
+      || (a.section || '').localeCompare(b.section || '') || a.name.localeCompare(b.name));
+  Object.defineProperty(list, 'extra', { value: extra, enumerable: false });
+  return list;
+}
+/* THE SECTIONS FOLLOW THE WORKER SYSTEM: Pre Nursery, Main Nursery (BNN,
+   UNN1, UNN2), Estate, Others, in that order, out of the same
+   shared_worker_locations.js the Team Board draws its columns from. A
+   section no location recognises comes after them; no section at all last. */
+function summaryLocationOf(s) {
+  const L = window.MJMWorkerLocations;
+  if (!s || s === NO_SECTION || !L || typeof L.locationOf !== 'function') return null;
+  return L.locationOf(String(s).replace(/\s+/g, '').toUpperCase());
+}
+function summarySectionRank(s) {
+  if (!s || s === NO_SECTION) return 9999;
+  const L = window.MJMWorkerLocations;
+  const locs = (L && L.LOCATIONS) || [];
+  const loc = summaryLocationOf(s);
+  const li = loc ? locs.indexOf(loc) : -1;
+  const within = SUMMARY_SECTION_ORDER.indexOf(s);
+  return (li < 0 ? locs.length : li) * 100 + (within < 0 ? 50 : within);
+}
+/* The register row a name means. Two rows can share a name (a duplicate
+   signup the office rejected beside the real row, Muhamad Azhar), so the
+   ACTIVE row with a section wins over an inactive or unfiled one. */
+function workerByName(name) {
+  const k = String(name == null ? '' : name).trim().toLowerCase();
+  const rank = w => (w.active !== false ? 2 : 0) + (w.section ? 1 : 0);
+  let best = null;
+  (workers || []).forEach(w => {
+    if ((w.full_name || '').trim().toLowerCase() === k && (!best || rank(w) > rank(best))) best = w;
+  });
+  return best;
+}
+/* An added job is keyed cj_xxxx; the heading is the NAME the office gave it
+   on Work Maintenance, never the key. */
+function summaryJobLabel(k) {
+  const key = String(k || '').replace(/^cj:/, '');
+  const j = (typeof maintCustomJobs !== 'undefined' ? maintCustomJobs : []).find(x => x && x.key === key);
+  return j && String(j.label || '').trim() ? String(j.label).trim() : 'Added job';
+}
+/* The columns a summary list shows: every Payroll Record, plus an added job
+   or keyed sheet only where it carries money this month. */
+function summaryColumns(list) {
+  const extra = Object.assign({}, (list && list.extra) || {});
+  (list || []).forEach(r => Object.keys(r.cols || {}).forEach(k => {
+    if (!SUMMARY_COLS.some(c => c.k === k) && !extra[k])
+      extra[k] = k === 'keyed' ? 'Seedlings Collection (keyed)' : summaryJobLabel(k);
+  }));
+  return SUMMARY_COLS.concat(Object.keys(extra).map(k => ({ k, label: extra[k] })));
+}
+/* Rows signed before the summary existed carry three figures and no cols. */
+function summaryRowOf(r) {
+  if (r.cols) return r;
+  const cols = {};
+  if (r.maint) cols.wm = r.maint;
+  if (r.transpl) cols.tp = r.transpl;
+  if (r.seedling) cols.keyed = r.seedling;
+  return Object.assign({}, r, { cols, all: Number(r.total) || 0 });
+}
+function summaryGroups(list) {
+  const out = [];
+  list.forEach(r => {
+    const g = r.section || '';
+    let grp = out[out.length - 1];
+    if (!grp || grp.section !== g) { grp = { section: g, rows: [] }; out.push(grp); }
+    grp.rows.push(r);
+  });
+  return out;
+}
+/* Named the way the Worker System heads it: the location, then the section. */
+const summarySectionName = s => {
+  if (!s || s === NO_SECTION) return 'No section';
+  const loc = summaryLocationOf(s);
+  if (!loc) return SECTION_NAME[s] || s;
+  return loc.name.toUpperCase() === String(s).toUpperCase() ? loc.name : `${loc.name} — ${s}`;
+};
+/* A heading on two lines: an added job is its name over its description;
+   any other is split at the space nearest its middle. */
+/* The lines of a heading, for the screen and the PDF alike: { lines, desc }. */
+function summaryHeadLines(c) {
+  const j = String(c.k || '').indexOf('cj:') === 0
+    ? (typeof maintCustomJobs !== 'undefined' ? maintCustomJobs : []).find(x => x && 'cj:' + x.key === c.k) : null;
+  const desc = j && String(j.desc || '').trim();
+  if (desc) return { lines: [String(c.label), desc], desc: true };
+  const w = String(c.label || '').split(' ');
+  if (w.length < 2) return { lines: [String(c.label || '')], desc: false };
+  let best = 1, diff = Infinity;
+  for (let i = 1; i < w.length; i++) {
+    const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length);
+    if (d < diff) { diff = d; best = i; }
+  }
+  return { lines: [w.slice(0, best).join(' '), w.slice(best).join(' ')], desc: false };
+}
+function summaryHeadHtml(c) {
+  const h = summaryHeadLines(c);
+  if (h.desc) return `${esc(h.lines[0])}<br><span class="sum-desc">${esc(h.lines[1])}</span>`;
+  return h.lines.map(esc).join('<br>');
+}
+/* Each part of the summary opens and closes on its heading. Kept per page
+   load only. */
+const _sumShut = new Set();
+function toggleSummarySec(key) {
+  if (_sumShut.has(key)) _sumShut.delete(key); else _sumShut.add(key);
+  renderMonthly();
+}
+function summarySecHtml(key, title, meta, body) {
+  const shut = _sumShut.has(key);
+  return `<div class="sum-sec${shut ? ' shut' : ''}" data-key="${esc(key)}">
+    <button type="button" class="sum-head" aria-expanded="${shut ? 'false' : 'true'}"
+      onclick="toggleSummarySec('${esc(key).replace(/'/g, '&#39;')}')">
+      <svg class="sum-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      <span class="sum-title">${esc(title)}</span>
+      <span class="sum-meta">${esc(meta)}</span>
+    </button>
+    <div class="card sum-card"${shut ? ' hidden' : ''}>${body}</div>
+  </div>`;
 }
 
 function renderMonthly() {
-  try { renderVerifyBar('monthly'); } catch (_) {}
-  // Same "Nursery · Month" shape every sheet's sub-line reads now.
+  const ym = monthValue();
+  const secFilter = $('monthly-section').value || '';
   const subEl = $('monthly-sub');
   if (subEl) {
-    const secFilter = $('monthly-section').value || '';
     const secName = s => s === NO_SECTION ? 'No section' : (SECTION_NAME[s] || s);
-    subEl.textContent = `${secFilter ? secName(secFilter) : 'All Sections'} · ${monthLabelFull(monthValue())}`;
+    subEl.textContent = `${secFilter ? secName(secFilter) : 'All Sections'} · ${monthLabelFull(ym)}`;
   }
-  const list = monthlyRows();
-  const rows = list.length ? list.map((r, i) => `
-    <tr>
-      <td style="color:var(--text-faint);width:44px;">${i + 1}</td>
-      <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.name)}</td>
-      <td>${esc(r.section || '—')}</td>
-      <td class="cat-1">${r.maint    ? money(r.maint)    : '—'}</td>
-      <td class="cat-2">${r.transpl  ? money(r.transpl)  : '—'}</td>
-      <td class="cat-4">${r.seedling ? money(r.seedling) : '—'}</td>
-      <td class="money">${money(r.total)}</td>
-    </tr>`).join('')
-    : `<tr><td colspan="7" class="empty">Nothing earned in ${esc(monthLabel(monthValue()))} yet.</td></tr>`;
+  /* The Pre Nursery and the Loading Incentive are read when their own sheet
+     opens; the summary needs them too, so it asks and draws again. */
+  const monthTxt = maintMonthLabel(ym);
+  if ((_seedPlant.month !== monthTxt || _seedPlant.rows === null) && !_seedPlant.loading)
+    loadSeedPlanting(monthTxt).then(() => { if (activeSub() === 'monthly') renderMonthly(); });
+  if (!li.loaded && !li.loading)
+    loadLoadingIncentive().then(() => { if (activeSub() === 'monthly') renderMonthly(); });
 
-  const sum = k => list.reduce((s, r) => s + r[k], 0);
-  $('monthly-table').innerHTML = `
+  /* HOW IT IS SEPARATED. Not everybody has every kind of pay -- a gang
+     worker has no incentive, a Field Conductor no Work Maintenance -- so one
+     wide table of every column is mostly dashes. The office asked what reads
+     clearest: ONE TABLE PER NURSERY, each carrying only the columns that
+     nursery has money in, so an Incentive column is there only where
+     somebody earns one. The overview on top is the nurseries against every
+     column, with the grand total. Every active worker is still listed. */
+  const list = monthlyView().map(summaryRowOf);
+  const all = summaryColumns(list);
+  const fig = v => v ? money(v) : '—';
+  const sumOf = (rs, k) => rs.reduce((s, r) => s + ((r.cols || {})[k] || 0), 0);
+  const groups = summaryGroups(list);
+  const used = all.filter(c => sumOf(list, c.k));
+  const grand = list.reduce((s, r) => s + r.all, 0);
+
+  const overview = list.length ? `
     <thead><tr>
-      <th style="width:44px;">No.</th><th class="l">Worker</th><th style="width:90px;">Section</th>
-      <th class="cat-1" style="width:140px;">Work Maintenance</th><th class="cat-2" style="width:130px;">Transplanting</th>
-      <th class="cat-4" style="width:150px;">Seedlings Collection</th>
-      <th style="width:130px;">Total</th>
+      <th class="l">Section</th><th style="width:80px;">Workers</th>
+      ${used.map(c => `<th>${summaryHeadHtml(c)}</th>`).join('')}
+      <th style="width:120px;">Total</th>
     </tr></thead>
-    <tbody>${rows}</tbody>
-    ${list.length ? `<tfoot><tr><td class="l" colspan="3">GRAND TOTAL — ${esc(monthLabelFull(monthValue()))}</td>
-      <td>${money(sum('maint'))}</td><td>${money(sum('transpl'))}</td>
-      <td>${money(sum('seedling'))}</td>
-      <td>${money(sum('total'))}</td></tr></tfoot>` : ''}`;
+    <tbody>${groups.map(g => `<tr>
+      <td class="l" style="font-weight:700;color:var(--text-head);">${esc(summarySectionName(g.section))}</td>
+      <td>${g.rows.length}</td>
+      ${used.map(c => `<td>${fig(sumOf(g.rows, c.k))}</td>`).join('')}
+      <td class="money">${money(g.rows.reduce((s, r) => s + r.all, 0))}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td class="l" colspan="2">GRAND TOTAL — ${esc(monthLabelFull(ym))}</td>
+      ${used.map(c => `<td>${money(sumOf(list, c.k))}</td>`).join('')}
+      <td>${money(grand)}</td></tr></tfoot>`
+    : `<tbody><tr><td class="empty">Nothing earned in ${esc(monthLabel(ym))} yet.</td></tr></tbody>`;
+  const ov = $('monthly-overview');
+  if (ov) ov.innerHTML = summarySecHtml('__overview', 'MJM Nursery',
+    `${list.length} worker${list.length === 1 ? '' : 's'} · ${money(grand)}`,
+    `<div class="tbl-wrap"><table id="monthly-table">${overview}</table></div>`);
+
+  const box = $('monthly-groups');
+  if (box) box.innerHTML = groups.map(g => {
+    const cols = all.filter(c => sumOf(g.rows, c.k));
+    const sub = g.rows.reduce((s, r) => s + r.all, 0);
+    return summarySecHtml(g.section || '__none', summarySectionName(g.section),
+      `${g.rows.length} worker${g.rows.length === 1 ? '' : 's'} · ${money(sub)}`,
+      `<div class="tbl-wrap"><table class="sum-table" data-section="${esc(g.section)}">
+      <thead><tr><th style="width:44px;">No.</th><th class="l">Worker</th>
+        ${cols.map(c => `<th>${summaryHeadHtml(c)}</th>`).join('')}<th style="width:120px;">Total</th></tr></thead>
+      <tbody>${g.rows.map((r, i) => `<tr>
+        <td style="color:var(--text-faint);">${i + 1}</td>
+        <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.name)}</td>
+        ${cols.map(c => `<td>${fig((r.cols || {})[c.k])}</td>`).join('')}
+        <td class="money">${money(r.all)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td class="l" colspan="2">Subtotal — ${esc(summarySectionName(g.section))}</td>
+        ${cols.map(c => `<td>${money(sumOf(g.rows, c.k))}</td>`).join('')}
+        <td>${money(sub)}</td></tr></tfoot></table></div>`);
+  }).join('');
 
   $('monthly-note').textContent =
-    'Work Maintenance is read from the Nursery Operation module and matched to a worker by name; Transplanting includes Culling Monitoring; Transplanting and Seedlings Collection come from the sheets keyed here.';
+    'Every active worker, under their section, with what each Payroll Record pays them this month. Each figure is read from that Payroll Record, so this summary is not verified on its own.';
 }
 
 /* ════════════ DASHBOARD · APPROVAL · REPORT ════════════
@@ -5964,13 +6584,13 @@ function approvalRows() {
   if (may('maint') || may('seedling'))
     _pickerOptions('maint-nursery').forEach(o => plan.push({ sheet: 'maint', sub: 'maint',
       sel: 'maint-nursery', scope: o.v, what: 'Work Maintenance & Loading Seedlings', where: o.t }));
+  if (may('maint') || may('seedling'))
+    plan.push({ sheet: 'loadinc', sub: 'seedling', scope: '', what: 'Loading Seedlings — Incentive', where: 'BNN, UNN 1 and UNN 2' });
   if (may('seedplant'))
     plan.push({ sheet: 'seedplant', sub: 'seedplant', scope: '', what: 'Seed Planting', where: 'Pre Nursery' });
   if (may('transpl'))
     _pickerOptions('transpl-section').forEach(o => plan.push({ sheet: 'transpl', sub: 'transpl',
       sel: 'transpl-section', scope: o.v, what: 'Transplanting', where: o.t }));
-  if (may('monthly'))
-    plan.push({ sheet: 'monthly', sub: 'monthly', scope: '', what: 'Monthly Payroll', where: 'The whole month' });
   plan.forEach(p => {
     p.v = ready ? MJMPayrollLock.verificationOf(ym, p.sheet, p.scope) : null;
     p.state = p.v ? 'verified' : (monthLocked ? 'locked' : 'open');
@@ -6338,7 +6958,7 @@ function renderDashboard() {
     <div class="dash-charts">
       <div class="card dash-chart">
         <div class="dash-chart-head"><div>
-          <div class="dch-title">By nursery</div>
+          <div class="dch-title">MJM Nursery</div>
           <div class="dch-sub">${esc(monthLabelFull(ym))} · what each kind of work pays</div></div></div>
         <div id="dash-nursery-chart"></div>
       </div>
@@ -6386,12 +7006,18 @@ const REPORTS = [
     run: () => downloadMaintPDF() },
   { key: 'loading',   page: 'maint',     label: 'Loading Seedlings — Salary Claim Form', where: 'All nurseries',
     run: () => downloadLoadingPDF() },
+  /* THE INCENTIVE IS ITS OWN PAPER (the office: *"Print button must separate
+     the Salary Claim and Incentive"*): a row of its own, so the claim and the
+     incentive are printed, viewed and saved apart. */
+  { key: 'loadinc',   page: 'maint',     label: 'Loading Seedlings — Incentive', where: 'BNN, UNN 1 and UNN 2',
+    before: async () => { if (!li.loaded) await loadLoadingIncentive(); },
+    run: () => downloadLoadingIncentivePDF() },
   { key: 'seedplant', page: 'seedplant', label: 'Seed Planting — Salary Claim Form', where: 'Pre Nursery',
     before: _ensureSeedPlanting,
     run: () => pdfGuard('Seed Planting salary claim form', () => _seedPlantingPDF(_pdfHow)) },
   { key: 'transpl',   page: 'transpl',   label: 'Transplanting — Salary Claim Form', select: 'transpl-section',
     run: () => downloadTransplantPDF() },
-  { key: 'monthly',   page: 'monthly',   label: 'Monthly Payroll', select: 'monthly-section', keepAll: true,
+  { key: 'monthly',   page: 'monthly',   label: 'Payroll Summary', select: 'monthly-section', keepAll: true, linked: true,
     run: () => downloadMonthlyPDF() }
 ];
 /* Which verification a report's chosen scope answers to: Loading Seedlings
@@ -6409,6 +7035,8 @@ function _reportStatus(r, scope) {
     if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
     return `<span class="ap-open">${done.length ? 'Verified: ' + esc(done.map(g => CLAIM_PILL_LABEL[g] || g).join(', ')) : 'Not verified yet'}</span>`;
   }
+  /* The Payroll Summary signs nothing: it reads the Payroll Records above. */
+  if (r.linked) return `<span class="ap-open">Linked to Payroll Record</span>`;
   const v = MJMPayrollLock.verificationOf(ym, _reportSheet(r), scope || '');
   if (v) return `<span class="ap-done">✔ Verified by ${esc(whoName(v.verified_by))}</span>`;
   if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
@@ -6635,6 +7263,28 @@ function pdfCell(doc, x, y, w, h, text, o) {
   o = Object.assign({ bold: false, size: 9, fill: null, nowrap: false }, o || {});
   if (o.fill) { doc.setFillColor(o.fill[0], o.fill[1], o.fill[2]); doc.rect(x, y, w, h, 'F'); }
   doc.setDrawColor(80, 80, 80); doc.setLineWidth(0.2); doc.rect(x, y, w, h);
+  /* An array is the lines as given: the screen's two-line heading. With
+     o.sub the lines after the first are the description, smaller and plain. */
+  if (Array.isArray(text)) {
+    const ls = text.map(t => String(t ?? '')).filter(Boolean); if (!ls.length) return;
+    let size = o.size;
+    const sub = k => (o.sub && k > 0 ? 0.85 : 1);
+    for (;;) {
+      const fits = ls.every((l, k) => { doc.setFont('helvetica', o.bold && !(o.sub && k) ? 'bold' : 'normal');
+        doc.setFontSize(size * sub(k)); return doc.getTextWidth(l) <= w - 1.6; });
+      const hh = ls.reduce((a, l, k) => a + size * sub(k) * 0.3528 * 1.15, 0);
+      if ((fits && hh <= h - 1.2) || size <= 4) break;
+      size -= 0.25;
+    }
+    doc.setTextColor(0, 0, 0);
+    const lhs = ls.map((l, k) => size * sub(k) * 0.3528 * 1.15);
+    let ty = y + (h - lhs.reduce((a, b) => a + b, 0)) / 2;
+    ls.forEach((l, k) => {
+      doc.setFont('helvetica', o.bold && !(o.sub && k) ? 'bold' : 'normal'); doc.setFontSize(size * sub(k));
+      doc.text(l, x + w / 2, ty + lhs[k] * 0.78, { align: 'center' }); ty += lhs[k];
+    });
+    return;
+  }
   const str = String(text ?? ''); if (!str) return;
   doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setTextColor(0, 0, 0);
   let size = o.size, lines;
@@ -6854,7 +7504,7 @@ function _seedPlantingPDF(how) {
       'You do not have permission to download the salary claim form.')) return;
   if (_seedPlant.rows === null) { alert('The Pre Nursery records are still loading.'); return; }
   if (_seedPlant.err) { alert('The Pre Nursery records could not be read:\n\n' + _seedPlant.err); return; }
-  const c = preNurseryClaim(_seedPlant.rows);
+  const c = seedPlantView();
   const paid = c.jobs.filter(j => j.claim.people.length);
   if (!paid.length) {
     alert(c.held.length
@@ -7069,6 +7719,7 @@ function _seedPlantingPDF(how) {
     y += 6;
   });
   /* Both jobs' rows, so a checker who agreed one of them is named. */
+  y = drawCustomJobClaims(doc, y, 'seedplant', null, 'Pre Nursery', MARGIN, CONTENT_R);
   y = pdfCheckedNote(doc, y, paid.reduce((a, j) => a.concat(j.claim.rows), []), CONTENT_R);
   y = pdfVerifiedNote(doc, y, 'seedplant', '', CONTENT_R);
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
@@ -7254,6 +7905,7 @@ function _downloadMaintPDF() {
   pdfCell(doc, X[I_TOTAL], y, COL[I_TOTAL], FOOT_H, money(sheetGrand),
           { bold: true, size: 9, nowrap: true, fill: TF });
   y += FOOT_H;
+  y = drawCustomJobClaims(doc, y, 'maint', l => !n || l.row.nursery === n, n || 'All Sections', MARGIN, CONTENT_R);
   y = pdfVerifiedNote(doc, y, 'maint', n, CONTENT_R);
   pdfFooterNote(doc, y, CENTER_X, CONTENT_R, 4);
   pdfOut(doc, `Salary_Claim_Work_Maintenance_${n}_${monthTxt.replace(/\s+/g, '_')}.pdf`);
@@ -7419,6 +8071,7 @@ function _downloadLoadingPDF() {
     lineRow('+ Not claimed (no worker ticked)', D.unc, uncTot, D.wd == null ? null : D.gap, HF, ROW_H);
     lineRow('= Total loaded', D.capBy, D.capAllSum, D.wd, HF, ROW_H);
   }
+  y = drawCustomJobClaims(doc, y, 'seedling', () => true, 'All Sections', MARGIN, CONTENT_R);
   /* VERIFIED IS ONE LINE, the Work Maintenance claim's own wording (the
      office: *"just use verified by Joyce Yii on ... will do"*). One Verify &
      lock signs the three nurseries together, so the newest signature is the
@@ -7459,7 +8112,7 @@ function _downloadLoadingPDF() {
    table — and a claim form that carried it would be a claim form for a
    person the payroll has no row for. */
 function downloadTransplantPDF() {
-  return pdfGuard('Transplanting salary claim form', _downloadTransplantPDF);
+  return pdfGuard('Transplanting salary claim form', () => withFrozenTranspl(_downloadTransplantPDF));
 }
 async function _downloadTransplantPDF() {
   if (!mayDo('transpl', 'export',
@@ -7705,6 +8358,8 @@ async function _downloadTransplantPDF() {
 
   y = drawTransplantPlots(doc, y, plotRows, secTxt, monthTxt);
   y = drawCullIncentive(doc, y, cullRows, cullIncentivePay(cullRows, sec));
+  y = drawCustomJobClaims(doc, y, 'transpl', l => !sec || inSection(sec, _tpSection(l.row.nursery) || l.section),
+                          secTxt, MARGIN, CONTENT_R);
 
   /* The checkers of BOTH halves of this form. The transplanting rows and the
      Culling Monitoring plots are checked on two different screens and may be
@@ -7948,59 +8603,77 @@ function drawCullIncentive(doc, y, rows, pay) {
 }
 
 function downloadMonthlyPDF() {
-  return pdfGuard('Monthly Payroll', _downloadMonthlyPDF);
+  return pdfGuard('Payroll Summary', _downloadMonthlyPDF);
 }
+/* The summary on paper, the screen's own shape: the nurseries against every
+   column, then one table per nursery with only the columns it has money in.
+   Landscape, because a month can carry eight columns of pay. */
 function _downloadMonthlyPDF() {
   if (!mayDo('monthly', 'export',
-      'You do not have permission to download the monthly payroll.')) return;
-  const list = monthlyRows().filter(r => r.total > 0);
-  if (!list.length) { alert('Nothing earned this month yet.'); return; }
+      'You do not have permission to download the payroll summary.')) return;
+  const list = monthlyView().map(summaryRowOf);
+  if (!list.some(r => r.all > 0)) { alert('Nothing earned this month yet.'); return; }
   const sec = $('monthly-section').value;
-  const doc = pdfDoc();
-  /* Seven columns: Others came off with its sheet. The widths are
-     proportions — they are scaled to 160mm below. */
-  const COL = [8, 46, 17, 25, 23, 25, 26];
-  const total = COL.reduce((a, b) => a + b, 0);
-  const scale = 160 / total;
-  const C = COL.map(w => w * scale);
-  const X = []; C.reduce((x, w, i) => { X[i] = x; return x + w; }, 25);
-  const HF = [232, 236, 252], TF = [222, 228, 250];
-
-  const drawHead = () => {
-    let y = pdfTitle(doc, ['MONTHLY PAYROLL', sec ? (SECTION_NAME[sec] || sec) : 'All Sections', `Month ${monthLabelFull(monthValue())}`]);
-    const H = 13;
-    ['No.', 'Worker Name', 'Section', 'Work Maintenance', 'Transplanting', 'Seedlings Collection', 'Total (RM)']
-      .forEach((t, i) => pdfCell(doc, X[i], y, C[i], H, t, { bold: true, size: 7.5, fill: HF }));
-    return y + H;
+  const doc = pdfDoc('landscape');
+  const W = 297, H = 210, L = 15, R = W - 15, FLOOR = H - 18;
+  const HF = [232, 236, 252], TF = [222, 228, 250], GF = [240, 244, 252];
+  const all = summaryColumns(list);
+  const sumOf = (rs, k) => rs.reduce((s, r) => s + ((r.cols || {})[k] || 0), 0);
+  const groups = summaryGroups(list);
+  const title = () => pdfTitle(doc, ['PAYROLL SUMMARY', sec ? summarySectionName(sec) : 'All Sections',
+    `Month ${monthLabelFull(monthValue())}`], { centerX: W / 2, lineLeft: L, lineRight: R });
+  let y = title();
+  const RH = 7.5, HH = 12;
+  /* A table: first columns fixed, the money columns share what is left. */
+  const table = (heads, fixedW, rows, foot, label) => {
+    const n = heads.length - fixedW.length;
+    const mw = (R - L - fixedW.reduce((a, b) => a + b, 0)) / Math.max(1, n);
+    const C = fixedW.concat(Array(n).fill(mw));
+    const X = []; C.reduce((x, w, k) => { X[k] = x; return x + w; }, L);
+    /* The title sits OUTSIDE the table, as on the screen: the section
+       name, with its workers and money to the right. */
+    const head = () => {
+      if (label) {
+        doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+        doc.text(label[0], L, y + 4.5);
+        if (label[1]) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 90, 90);
+          doc.text(label[1], R, y + 4.5, { align: 'right' }); doc.setTextColor(0, 0, 0); }
+        y += 7.5;
+      }
+      heads.forEach((t, k) => { const h = Array.isArray(t) ? t : null;
+        pdfCell(doc, X[k], y, C[k], HH, h ? h : t, { bold: true, size: 7.5, fill: HF, sub: !!(h && h.desc) }); });
+      y += HH;
+    };
+    if (y + (label ? 7.5 : 0) + HH + RH * 2 > FLOOR) { doc.addPage(); y = 20; }
+    head();
+    rows.forEach((cells, r) => {
+      if (y + RH > FLOOR) { doc.addPage(); y = 20; head(); }
+      cells.forEach((t, k) => pdfCell(doc, X[k], y, C[k], RH, t,
+        { size: 7.5, nowrap: k !== 1, bold: k === cells.length - 1, fill: r % 2 ? [250, 250, 253] : null }));
+      y += RH;
+    });
+    if (y + RH + 1 > FLOOR) { doc.addPage(); y = 20; head(); }
+    foot.forEach((t, k) => pdfCell(doc, X[k], y, C[k], RH + 1, t, { bold: true, size: 7.5, nowrap: k !== 1, fill: TF }));
+    y += RH + 1 + 6;
   };
-
-  let y = drawHead();
-  const RH = 9;
-  list.forEach((r, i) => {
-    if (y + RH > 297 - 25 - 40) { doc.addPage(); y = drawHead(); }
-    const z = i % 2 ? [250, 250, 253] : null;
-    const cells = [String(i + 1), r.name, r.section || '—',
-                   r.maint ? money(r.maint) : '—',
-                   r.transpl ? money(r.transpl) : '—',
-                   r.seedling ? money(r.seedling) : '—',
-                   money(r.total)];
-    cells.forEach((t, k) => pdfCell(doc, X[k], y, C[k], RH, t,
-      { size: k === 1 ? 8.5 : 8, bold: k === cells.length - 1, nowrap: k !== 1, fill: z }));
-    y += RH;
+  const fig = v => v ? money(v) : '—';
+  const hd = c => { const h = summaryHeadLines(c); const a = h.lines.slice(); a.desc = h.desc; return a; };
+  const meta = rs => `${rs.length} worker${rs.length === 1 ? '' : 's'} · ${money(rs.reduce((s, r) => s + r.all, 0))}`;
+  const used = all.filter(c => sumOf(list, c.k));
+  table(['Section', 'Workers'].concat(used.map(hd), [['Total', '(RM)']]), [48, 18],
+    groups.map(g => [summarySectionName(g.section), String(g.rows.length)]
+      .concat(used.map(c => fig(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))])),
+    [`GRAND TOTAL — ${monthLabelFull(monthValue())}`, ''].concat(used.map(c => money(sumOf(list, c.k))), [money(list.reduce((s, r) => s + r.all, 0))]),
+    ['MJM Nursery', meta(list)]);
+  groups.forEach(g => {
+    const cols = all.filter(c => sumOf(g.rows, c.k));
+    table(['No.', 'Worker'].concat(cols.map(hd), [['Total', '(RM)']]), [10, 56],
+      g.rows.map((r, i) => [String(i + 1), r.name].concat(cols.map(c => fig((r.cols || {})[c.k])), [money(r.all)])),
+      ['', `Subtotal — ${summarySectionName(g.section)}`].concat(cols.map(c => money(sumOf(g.rows, c.k))), [money(g.rows.reduce((s, r) => s + r.all, 0))]),
+      [summarySectionName(g.section), meta(g.rows)]);
   });
-
-  const sum = k => list.reduce((s, r) => s + r[k], 0);
-  const foot = ['', 'GRAND TOTAL', '', money(sum('maint')), money(sum('transpl')),
-                money(sum('seedling')),
-                money(sum('total'))];
-  foot.forEach((t, k) => pdfCell(doc, X[k], y, C[k], RH + 1, t, { bold: true, size: 8, nowrap: k !== 1, fill: TF }));
-  y += RH + 1;
-  /* The right edge of THIS table, worked out from its own scaled widths
-     rather than from the page -- this sheet is portrait and its table is
-     narrower than the paper, so page-centre and table-right are not the
-     same place. */
-  pdfFooterNote(doc, y, null, 25 + C.reduce((a, w) => a + w, 0));
-  pdfOut(doc, `Monthly_Payroll_${sec || 'All'}_${monthLabel(monthValue()).replace(/\s+/g, '_')}.pdf`);
+  pdfFooterNote(doc, y, null, R);
+  pdfOut(doc, `Payroll_Summary_${sec || 'All'}_${monthLabel(monthValue()).replace(/\s+/g, '_')}.pdf`);
 }
 
 /* ════════════ LOAD ════════════ */
@@ -8362,7 +9035,7 @@ function customJobLines(sheet) {
       const qty = Number(r.qty) || 0;
       names.forEach(w => {
         const share = job.split === 'each' ? Number(cells[w]) || 0 : (names.length ? qty / names.length : 0);
-        const known = workers.find(x => (x.full_name || '').trim().toLowerCase() === String(w).trim().toLowerCase());
+        const known = workerByName(w);
         const amount = rate ? Math.round(cap2(share) * Math.round(rate.rate * 100000) / 1000) / 100 : null;
         out.push({ job, row: r, worker: w, known, share, amount, rate,
                    section: (known && known.section) || r.nursery || '' });
@@ -8370,6 +9043,74 @@ function customJobLines(sheet) {
     });
   });
   return out;
+}
+/* One worker a line, added up over the checked rows: the screen table and
+   the claim form both read this, so the paper cannot disagree with it. */
+function customJobTotals(ls) {
+  const per = new Map();
+  ls.forEach(l => {
+    const k = l.known ? l.known.full_name : l.worker;
+    const e = per.get(k) || { name: k, known: !!l.known, section: l.section, qty: 0, amount: 0 };
+    e.qty += l.share; e.amount += l.amount || 0;
+    per.set(k, e);
+  });
+  const rows = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return { rows, totQ: rows.reduce((a, r) => a + r.qty, 0), totA: rows.reduce((a, r) => a + r.amount, 0) };
+}
+/* THE SAME TABLES ON THE CLAIM FORM. They were drawn on the screen only, so
+   a Seedling incentive Checked and paid on the screen was missing from the
+   paper that gets signed. Only a job with a Checked row is printed: a blank
+   table on a signed form is a page of nothing. */
+function drawCustomJobClaims(doc, y, sheet, keep, scopeTxt, L, R) {
+  const lines = customJobLines(sheet).filter(l => !keep || keep(l));
+  const jobs = (maintCustomJobs || []).filter(j => customJobSheet(j) === sheet);
+  if (!jobs.length || !lines.length) return y;
+  const PH = doc.internal.pageSize.getHeight();
+  const RH = 8, H = 9, HF = [232, 236, 252], TF = [222, 228, 250];
+  const BOTTOM = PH - ((RH + 1) + 6 + 6 + 4 + 3);
+  const Wt = R - L, COL = [14, Wt - 14 - 36 - 26 - 36, 36, 26, 36];
+  const X = []; COL.reduce((x, w, i) => { X[i] = x; return x + w; }, L);
+  const monthTxt = monthLabelFull(monthValue());
+  jobs.forEach(job => {
+    const ls = lines.filter(l => l.job.key === job.key);
+    if (!ls.length) return;
+    const rate = customJobRate(job);
+    const { rows, totQ, totA } = customJobTotals(ls);
+    const title = `${String(job.label || '').toUpperCase()} — ${scopeTxt || 'All Sections'} · ${monthTxt}`;
+    const heading = () => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0, 0, 0);
+      doc.text(title, L, y + 6);
+      y += 9;
+      ['No.', 'Worker', 'Qty', 'Rate (RM)', 'Amount (RM)'].forEach((t, i) => pdfCell(doc, X[i], y, COL[i], H, t,
+        { bold: true, size: 7.5, nowrap: true, fill: HF }));
+      y += H;
+    };
+    if (y + 4 + 9 + H + RH * Math.min(rows.length, 3) > BOTTOM) { doc.addPage(); y = 25; } else y += 4;
+    heading();
+    rows.forEach((r, i) => {
+      if (y + RH > BOTTOM) { doc.addPage(); y = 25; heading(); }
+      const z = i % 2 ? [250, 250, 253] : null;
+      pdfCell(doc, X[0], y, COL[0], RH, String(i + 1), { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[1], y, COL[1], RH, r.known ? r.name : r.name + ' (NOT ON REGISTER)', { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[2], y, COL[2], RH, capFmt(r.qty), { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[3], y, COL[3], RH, rate ? String(rate.rate) : '—', { size: 8.5, nowrap: true, fill: z });
+      pdfCell(doc, X[4], y, COL[4], RH, rate ? money(r.amount) : '—', { size: 8.5, nowrap: true, fill: z });
+      y += RH;
+    });
+    if (y + RH + 1 > BOTTOM) { doc.addPage(); y = 25; heading(); }
+    pdfCell(doc, X[0], y, COL[0] + COL[1], RH + 1, 'TOTAL', { bold: true, size: 8.5, fill: TF });
+    pdfCell(doc, X[2], y, COL[2], RH + 1, capFmt(totQ), { bold: true, size: 8.5, nowrap: true, fill: TF });
+    pdfCell(doc, X[3], y, COL[3], RH + 1, '', { fill: TF });
+    pdfCell(doc, X[4], y, COL[4], RH + 1, rate ? money(totA) : '—', { bold: true, size: 9, nowrap: true, fill: TF });
+    y += RH + 1;
+    if (!rate) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(180, 83, 9);
+      doc.text(`No piece rate yet for ${job.label}: listed and not paid.`, L, y + 5);
+      y += 6;
+    }
+    doc.setTextColor(0, 0, 0);
+  });
+  return y;
 }
 /* The section under a sheet: one table per job with a checked row. */
 function renderCustomJobClaims(sheet, keep, scopeTxt) {
@@ -8394,15 +9135,7 @@ function renderCustomJobClaims(sheet, keep, scopeTxt) {
     + jobs.map(job => {
       const ls = lines.filter(l => l.job.key === job.key);
       const rate = customJobRate(job);
-      const per = new Map();
-      ls.forEach(l => {
-        const k = l.known ? l.known.full_name : l.worker;
-        const e = per.get(k) || { name: k, known: !!l.known, section: l.section, qty: 0, amount: 0 };
-        e.qty += l.share; e.amount += l.amount || 0;
-        per.set(k, e);
-      });
-      const rows = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
-      const totQ = rows.reduce((a, r) => a + r.qty, 0), totA = rows.reduce((a, r) => a + r.amount, 0);
+      const { rows, totQ, totA } = customJobTotals(ls);
       const view = job.sidebar === false ? job.under : job.key;
       const head = `<div class="cj-claim-bar">
           <div class="sec-label cj-claim-head">${esc(job.label)} — Checked — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
@@ -8450,6 +9183,10 @@ let li = { groups: [], versions: [], prices: {}, customers: {}, loaded: false, e
 let liDraft = null;
 
 async function loadLoadingIncentive() {
+  li.loading = true;
+  try { await _loadLoadingIncentive(); } finally { li.loading = false; }
+}
+async function _loadLoadingIncentive() {
   try {
     const cfg = await _supabase.from('nops_maint_config').select('key, txt_value')
       .in('key', ['loading_incentive_groups', LI_RULE_KEY]);
@@ -8528,21 +9265,6 @@ function liClaim(ym) {
     dos.push({ date: d.delivery_date, do: d.do_number || '', customer: li.customers[al] || d.remark || '',
                al: d.al_number || '', location, qty, price, value: price == null ? null : qty * price });
   });
-  /* Total sales: every DO delivered this month that is a sale (not
-     cancelled, not a CAL- calibration DO), whoever loaded it, PN included,
-     at its full total_qty. The incentive table above is only what the three
-     gangs loaded, so the two are named apart. */
-  let salesQty = 0, salesValue = 0, salesNoPrice = 0;
-  (maint.doRecords || []).forEach(d => {
-    if (!_doIsLoadingWork(d)) return;
-    if (String(d.delivery_date || '').slice(0, 7) !== ym) return;
-    const q = Number(d.total_qty) || maintDoLines(d).reduce((s, l) => s + (Number(l.qty) || 0), 0);
-    if (!q) return;
-    salesQty += q;
-    const al = String(d.al_number || '').trim().toUpperCase();
-    const pr = Object.prototype.hasOwnProperty.call(li.prices, al) ? li.prices[al] : null;
-    if (pr == null) salesNoPrice++; else salesValue += q * pr;
-  });
   dos.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.do).localeCompare(String(b.do)));
   const qty = dos.reduce((s, x) => s + x.qty, 0);
   const value = dos.reduce((s, x) => s + (x.value || 0), 0);
@@ -8552,16 +9274,105 @@ function liClaim(ym) {
     return { name: w.full_name, role: w.role || '', section: w.section || '', years: (rule.people[w.full_name] || {}).years,
              pct: p.pct, pctFrom: p.from, amount: p.pct == null ? null : value * p.pct / 100 };
   });
-  return { ym, rule, dos, qty, value, noPrice, salesQty, salesValue, salesNoPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
+  return { ym, rule, dos, qty, value, noPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
+}
+/* WHAT A VERIFIED MONTH SHOWS: the figures as they were signed. The
+   snapshot is written by verifySheet('loadinc') and read here; an
+   unverified month is worked out live. Only the figures are kept, never the
+   rule, so a snapshot from any version reads. */
+function liSnapshotOf(C) {
+  return { v: 1, qty: C.qty, value: C.value, noPrice: C.noPrice, total: C.total,
+    dos: C.dos.map(x => ({ date: x.date, do: x.do, customer: x.customer, location: x.location,
+                           qty: x.qty, price: x.price, value: x.value })),
+    people: C.people.map(p => ({ name: p.name, role: p.role, section: p.section, years: p.years,
+                                 pct: p.pct, amount: p.amount })) };
+}
+function liView(ym) {
+  let v = null;
+  try { if (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()) v = MJMPayrollLock.verificationOf(ym, 'loadinc', ''); } catch (_) {}
+  const s = v && v.snapshot;
+  if (s && Array.isArray(s.dos) && Array.isArray(s.people)) {
+    return { ym, frozen: true, dos: s.dos, people: s.people, qty: Number(s.qty) || 0, value: Number(s.value) || 0,
+             noPrice: Number(s.noPrice) || 0, total: Number(s.total) || 0 };
+  }
+  return Object.assign(liClaim(ym), { frozen: false });
+}
+
+/* The incentive on paper, in the screen's order: the Summary Claim (who is
+   paid what) on page one, signed underneath with who verified it and when,
+   the line every claim form carries. The DOs behind the value follow from
+   page two, 35 TO A PAGE (the office), the heading repeated on each. The
+   title and the summary leave no room for 35 more on page one, so the DO
+   list starts on a page of its own rather than running 29 there. */
+const LI_PDF_ROWS = 35;
+function downloadLoadingIncentivePDF() {
+  return pdfGuard('Loading Seedlings incentive form', _downloadLoadingIncentivePDF);
+}
+function _downloadLoadingIncentivePDF() {
+  if (!mayDo('maint', 'export',
+      'You do not have permission to download the incentive form.')) return;
+  const ym = monthValue(), C = liView(ym);
+  const doc = pdfDoc('portrait');
+  const fig = v => Number(v || 0).toLocaleString('en-MY');
+  const L = 15, R = 195, FLOOR = 282, H = 6;
+  const HF = [237, 244, 240], TF = [220, 232, 225];
+  let y = pdfTitle(doc, ['LOADING SEEDLINGS — INCENTIVE', monthLabelFull(ym), 'BNN, UNN 1 and UNN 2'],
+    { centerX: 105, lineLeft: L, lineRight: R });
+  let onPage = 0;
+  const newPage = () => { doc.addPage('a4', 'portrait'); y = 20; onPage = 0; };
+  const label = (t) => {
+    if (y + 6 + H + 1 + H > FLOOR || onPage >= LI_PDF_ROWS) newPage();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(27, 67, 50);
+    doc.text(t, L, y + 4); doc.setTextColor(0, 0, 0); y += 6;
+  };
+  const table = (heads, widths, rows, foot) => {
+    const xs = []; let x = L; widths.forEach(w => { xs.push(x); x += w; });
+    const head = () => { heads.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H + 1, t, { bold: true, size: 7.5, fill: HF })); y += H + 1; };
+    head();
+    rows.forEach(r => {
+      if (onPage >= LI_PDF_ROWS || y + H > FLOOR) { newPage(); head(); }
+      r.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { size: 8 }));
+      y += H; onPage++;
+    });
+    if (foot) {
+      if (y + H > FLOOR) { newPage(); head(); }
+      foot.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { bold: true, size: 8, fill: TF }));
+      y += H;
+    }
+  };
+  label('Loading Seedlings Incentive — Summary Claim');
+  table(['No.', 'Person in Charge', 'Role', 'Location', 'Tenure (Years)', 'Incentive (%)', 'Incentive (RM)'],
+    [10, 46, 34, 22, 22, 22, 24],
+    C.people.length ? C.people.map((p, i) => [i + 1, p.name, p.role, p.section,
+      p.years == null || p.years === '' ? '—' : String(p.years), _liPct(p.pct),
+      p.amount == null ? '—' : moneyFig(p.amount)])
+      : [['', 'No person in charge.', '', '', '', '', '']],
+    ['', 'Total Incentive', '', '', '', '', moneyFig(C.total)]);
+  if (y + 10 > FLOOR) newPage();
+  y = pdfVerifiedNote(doc, y + 2, 'loadinc', '', R);
+  newPage();
+  label('Loading Seedlings Value');
+  table(['No.', 'Date', 'DO Number', 'Customer', 'Location', 'Qty (Palms)', 'Unit Price (RM)', 'Value (RM)'],
+    [10, 20, 26, 44, 22, 20, 20, 18],
+    C.dos.length ? C.dos.map((x, i) => [i + 1, fmtDay(x.date), x.do, x.customer, x.location || '—', fig(x.qty),
+      x.price == null ? '—' : moneyFig(x.price), x.value == null ? '—' : moneyFig(x.value)])
+      : [['', '', '', 'No DO loaded by BNN, UNN 1 or UNN 2 this month.', '', '', '', '']],
+    ['', '', '', 'Total', '', fig(C.qty), '', moneyFig(C.value)]);
+  pdfOut(doc, 'Loading_Seedlings_Incentive_' + ym + '.pdf');
 }
 function _liPct(v) { return v == null ? '—' : (Number(v).toLocaleString('en-MY', { maximumFractionDigits: 3 }) + '%'); }
 
+/* THE SCREEN, in the office's order: the title, its own lock, the Summary
+   Claim (who is paid what), and then the DO value table FOLDED -- one line
+   saying how many DOs and what they come to, opened with a click. The fold
+   is remembered while the page is open, so a redraw does not shut it. */
+let _liDosOpen = false;
 async function renderLoadingIncentivePay() {
   const box = $('loading-incentive');
   if (!box) return;
   if (!li.loaded) { box.innerHTML = `<div class="card"><div class="empty">Loading the incentive…</div></div>`; await loadLoadingIncentive(); }
   const ym = monthValue();
-  const C = liClaim(ym);
+  const C = liView(ym);
   const fig = v => Number(v || 0).toLocaleString('en-MY');
   const doRows = C.dos.length ? C.dos.map((x, i) => `<tr>
       <td>${i + 1}</td><td>${esc(fmtDay(x.date))}</td><td>${esc(x.do)}</td>
@@ -8576,25 +9387,40 @@ async function renderLoadingIncentivePay() {
       <td class="num">${p.amount == null ? '<span style="color:var(--danger,#c0392b)">set % in Settings</span>' : moneyFig(p.amount)}</td></tr>`).join('')
     : `<tr><td colspan="7" class="empty">No person in charge. Drag a group onto Loading Seedlings Incentive on Work Maintenance, Settings, Worker List for Each Job.</td></tr>`;
   box.innerHTML = `
-    <div class="sec-label" style="margin-top:22px;">Loading Seedlings — Incentive</div>
-    ${li.error ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
+    <div class="bar" id="li-bar" style="margin-top:28px;">
+      <div>
+        <div class="bar-title">Loading Seedlings — Incentive</div>
+        <div class="bar-sub">BNN, UNN 1 and UNN 2 · ${esc(monthLabelFull(ym))}</div>
+      </div>
+    </div>
+    <div class="verify-bar" id="vb-loadinc"></div>
+    ${li.error && !C.frozen ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
     ${C.noPrice ? `<div class="warn">${C.noPrice} DO${C.noPrice === 1 ? ' has' : 's have'} no price on its AL, so ${C.noPrice === 1 ? 'it is' : 'they are'} not in the value.</div>` : ''}
-    <div class="card"><div class="tbl-wrap"><table id="li-do-table">
-      <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Location</th><th>Qty (Palms)</th>
-        <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
-      <tbody>${doRows}</tbody>
-      <tfoot><tr><td colspan="5">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
-    </table></div></div>
-    <p class="foot-note" id="li-sales-note">This is only what the BNN, UNN 1 and UNN 2 gangs loaded, not the total sales.
-      Total sales this month: <b>${fig(C.salesQty)}</b> palms${C.salesValue ? `, RM ${moneyFig(C.salesValue)}` : ''}${C.salesNoPrice ? ` (${C.salesNoPrice} DO${C.salesNoPrice === 1 ? '' : 's'} with no AL price not in the RM)` : ''}.</p>
-    <div class="card" style="margin-top:12px;"><div class="tbl-wrap"><table id="li-pay-table">
+    <div class="sec-label" id="li-summary-label">Loading Seedlings Incentive — Summary Claim</div>
+    <div class="card"><div class="tbl-wrap"><table id="li-pay-table">
       <thead><tr><th>No.</th><th class="l">Person in Charge</th><th>Role</th><th>Location</th>
         <th>Tenure (Years)</th><th>Incentive (%)</th><th>Incentive (RM)</th></tr></thead>
       <tbody>${pRows}</tbody>
       <tfoot><tr><td colspan="6">Total Incentive</td><td class="num">${moneyFig(C.total)}</td></tr></tfoot>
     </table></div></div>
+    <style>#li-do-details[open] .li-dos-hint{display:none}</style>
+    <details class="card li-dos" id="li-do-details" style="margin-top:12px;"${_liDosOpen ? ' open' : ''}
+             ontoggle="_liDosOpen = this.open">
+      <summary class="li-dos-sum" style="cursor:pointer;padding:12px 16px;font-weight:600;">
+        Loading Seedlings Value — ${C.dos.length} DO${C.dos.length === 1 ? '' : 's'} ·
+        ${fig(C.qty)} palms · RM ${moneyFig(C.value)}
+        <span class="li-dos-hint" style="font-weight:400;color:var(--muted,#6b7280);">(click to show)</span>
+      </summary>
+      <div class="tbl-wrap"><table id="li-do-table">
+        <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Location</th><th>Qty (Palms)</th>
+          <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
+        <tbody>${doRows}</tbody>
+        <tfoot><tr><td colspan="5">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
+      </table></div>
+    </details>
     <p class="foot-note">Incentive = the month's DO value × the person's %. Shown here only: it is not in the
-      Grand Total above or in the Monthly Payroll. The % is set on Settings, Rates, Incentive.</p>`;
+      Grand Total above or in the Monthly Payroll. The % is set on Settings, Rates, Incentive.${C.frozen ? ' Verified: these are the figures as they were signed.' : ''}</p>`;
+  try { renderVerifyBar('loadinc'); } catch (_) {}
 }
 
 /* ── Settings, Rates, Incentive ── */
