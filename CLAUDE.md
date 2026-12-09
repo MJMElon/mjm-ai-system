@@ -9945,6 +9945,7 @@ table and opens and closes on that title (`summarySecHtml`, `_sumShut`, per page
 follow the Worker System (`summarySectionRank` / `summarySectionName` off shared_worker_locations.js):
 Pre Nursery — PN, Main Nursery — BNN / UNN1 / UNN2, Estate — UNE, Others. A heading is two lines
 (`summaryHeadHtml`): an added job is its name over its DESCRIPTION, any other split at its middle.
+**Every part is 18px under the one above it**, Pre Nursery included: the 4px first-on-page rule is `#monthly-overview > .sum-sec:first-child`, since a plain `.sum-sec:first-child` also caught the first GROUP. The test measures every gap.
 **The PDF is the same shape** (`_downloadMonthlyPDF`): each part's title is
 drawn ABOVE its table with its workers and money to the right, the overview
 is headed Section, and every heading is the screen's own lines

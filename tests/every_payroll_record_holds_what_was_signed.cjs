@@ -185,6 +185,8 @@ function check(name, got, want) {
     r.side = !!([...document.querySelectorAll('.side-btn')].find(b => b.textContent.trim() === 'Payroll Summary'));
     const heads = [...document.querySelectorAll('#sub-monthly .sum-sec')];
     r.secTitles = heads.map(h => h.querySelector('.sum-title').textContent.trim());
+    /* Every gap between two parts is the same as the gap above BNN. */
+    r.gaps = heads.slice(1).map(h => getComputedStyle(h).marginTop);
     r.titleOutside = heads.every(h => !h.querySelector('.sum-card .sum-title') && !!h.querySelector('.sum-head + .sum-card'));
     const bnnHead = heads.find(h => h.dataset.key === 'BNN');
     if (bnnHead) bnnHead.querySelector('.sum-head').click();
@@ -251,6 +253,8 @@ function check(name, got, want) {
   check('the sections follow the Worker System: location, then section', out.secTitles,
     ['By nursery', 'Main Nursery — BNN', 'Main Nursery — UNN2']);
   check('each title sits OUTSIDE its table', out.titleOutside, true);
+  check('every gap between parts is the same as the one above BNN',
+    (out.gaps || []).length > 1 && new Set(out.gaps).size === 1, true);
   check('a section collapses on its title', out.collapse, [true, true]);
   check('a two-word heading is on two lines', out.twoLine, [0, 0, 1, 0, 0]);
   check('the overview carries every column with money', out.overHead,
