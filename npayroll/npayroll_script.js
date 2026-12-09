@@ -1803,6 +1803,85 @@ function capCell(sheet, page, section, name, code, worked) {
        + '</td>';
 }
 
+/* ── LOADING SEEDLINGS: CALIBRATED BY NURSERY COLUMN ─────────────────
+   The office: *"I want to do the calibrate at BNN / UNN1 / UNN2 capacity
+   column"*, not at the Total. Two rows move together on each press:
+   - cap:<job> is the worker total, the SAME row the Work Maintenance
+     stepper writes, so the money and that claim follow;
+   - capcol:<job>:<nursery> is which column the hundredth sits in, so it
+     shows under the column pressed rather than the worker own nursery.
+   Both live in mjmnpayroll_earn_adjustments and nothing walks that table
+   without a key, so nothing new to run. A total calibration made before
+   this has no column and still lands in the worker own nursery. */
+const capColCode = (code, o) => 'capcol:' + code + ':' + o;
+function capColDelta(section, name, code, o) {
+  const a = adjOf('maint', section, name, capColCode(code, o));
+  return a ? Number(a.amount || 0) : 0;
+}
+function loadColCapCell(r, code, o) {
+  const v = r.caps[o];
+  const canEdit = mayAdjust('maint') && withMaintScope(r.g, () => !sheetLocked('maint')) && !!r.capWorked;
+  const d = capColDelta(r.g, r.w, code, o);
+  const tip = d ? `Calibrated ${d > 0 ? '+' : ''}${d.toFixed(2)} in this column` : '';
+  const go = (dir) => `loadColStep('${_esc1(r.g)}','${_esc1(r.w)}','${_esc1(code)}','${_esc1(o)}',${Number(r.capWorked || 0)},${dir})`;
+  return `<td${tip ? ` title="${esc(tip)}"` : ''}>${v ? capFmt(v) : '—'}`
+    + (canEdit ? '<span class="cal-step">'
+      + `<button type="button" class="cal-btn" title="Take 0.01 off" onclick="event.stopPropagation();${go(-1)}">\u2212</button>`
+      + `<button type="button" class="cal-btn" title="Add 0.01" onclick="event.stopPropagation();${go(1)}">+</button>`
+      + '</span>' : '')
+    + '</td>';
+}
+function loadColStep(section, name, code, o, worked, dir) {
+  if (!mayAdjust('maint')) {
+    alert('You do not have permission to change what a job earned.\n\n'
+        + 'Ask an admin to grant Adjust Pay in Module Assess Control.');
+    return;
+  }
+  if (!lockAllowsAt('maint', section)) return;
+  const tCode = capCode(code), cCode = capColCode(code, o);
+  const t = adjOf('maint', section, name, tCode);
+  const back = _round2(worked);
+  const tNext = _round2((t ? Number(t.amount || 0) : back) + dir * 0.01);
+  const c = adjOf('maint', section, name, cCode);
+  const cNext = _round2((c ? Number(c.amount || 0) : 0) + dir * 0.01);
+  if (tNext < 0) return;
+  const row = (loadingClaimData(monthValue()).rows || []).find(x => x.g === section && x.w === name);
+  if (row && _round2((row.caps[o] || 0) + dir * 0.01) < 0) return;
+  const put = (wc, amount, keep, reason) => {
+    const key = _adjKey('maint', section, name, wc);
+    earnAdj = earnAdj.filter(x => _adjKey(x.sheet, x.section, x.worker_name, x.work_code) !== key);
+    if (!keep) earnAdj.push({ month: monthValue(), sheet: 'maint', section: section || '', worker_name: name,
+      work_code: wc, amount, reason, adjusted_by: userEmail || null, adjusted_at: new Date().toISOString() });
+  };
+  put(tCode, tNext, tNext === back, calReason(back, tCode));
+  put(cCode, cNext, cNext === 0, `Calibrated in the ${CLAIM_PILL_LABEL[o] || o} column`);
+  redrawClaim('maint');
+  const key = _adjKey('maint', section, name, cCode);
+  clearTimeout(_calTimers[key]);
+  _calTimers[key] = setTimeout(async function () {
+    try {
+      await _calSave('maint', 'maint', section, name, tCode, tNext, back);
+      let error;
+      if (cNext === 0) {
+        ({ error } = await _supabase.from('mjmnpayroll_earn_adjustments').delete()
+          .eq('month', monthValue()).eq('sheet', 'maint').eq('section', section || '')
+          .eq('worker_name', name).eq('work_code', cCode));
+      } else {
+        ({ error } = await _supabase.from('mjmnpayroll_earn_adjustments').upsert({
+          month: monthValue(), sheet: 'maint', section: section || '', worker_name: name, work_code: cCode,
+          amount: cNext, reason: `Calibrated in the ${CLAIM_PILL_LABEL[o] || o} column`,
+          adjusted_by: userEmail || null, adjusted_at: new Date().toISOString()
+        }, { onConflict: 'month,sheet,section,worker_name,work_code' }));
+      }
+      if (error) throw error;
+    } catch (e) {
+      alert('That calibration did not save, so it has been put back.\n\n' + (e.message || e));
+      await loadEarnAdj();
+      redrawClaim('maint');
+    }
+  }, 500);
+}
+
 /* What this worker's cents come to on this sheet: everything paid, less
    everything the sheet worked out. */
 function calibrationOf(sheet, section, name, codes, workedOf) {
@@ -5532,7 +5611,9 @@ function _loadingClaimData(ym, monthTxt) {
       const paidCap = view.capOf(w, code);
       const sp = split[w] || {};
       const caps = {};
-      NS.forEach(o => { caps[o] = cap2(sp[o] || 0); });
+      // A hundredth stepped on a nursery column lands in THAT column
+      // (capColDelta), never in the worker own one by default.
+      NS.forEach(o => { caps[o] = cap2((sp[o] || 0) + capColDelta(g, w, code, o)); });
       // A calibration, or a verified figure the live DOs no longer give,
       // has no plot: it sits under the worker's own nursery.
       const diff = cap2(paidCap - NS.reduce((x, o) => x + caps[o], 0));
@@ -5655,13 +5736,8 @@ function renderLoading() {
       <td class="l">${esc(CLAIM_PILL_LABEL[r.g] || r.g)}</td>
       <td class="l" style="font-weight:700;color:var(--text-head);">${esc(r.w)}${
         calibrationLine(r.capCal, 'cap')}${calibrationLine(r.rmCal)}</td>
-      ${NS.map(o => `<td>${r.caps[o] ? capFmt(r.caps[o]) : '—'}</td>`).join('')}
-      ${/* THE SAME − / + AS WORK MAINTENANCE (the office: *"Create + - button
-         for capacity adjustment as well, like maintenance record"*). It is
-         the very capCell, writing the same cap: row on the same 'maint'
-         sheet, so a hundredth stepped here moves Work Maintenance too and
-         the money beside it follows. */
-        capCell('maint', 'maint', r.g, r.w, code, r.capWorked)}
+      ${NS.map(o => loadColCapCell(r, code, o)).join('')}
+      <td>${cf(r.cap)}</td>
       ${earnedCell('maint', 'maint', r.g, r.w, code, t.label, r.worked)}
     </tr>`)).join('') + `
     <tr class="ls-sub" data-gang="${esc(g)}">

@@ -9961,10 +9961,13 @@ between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 lo
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
 the claim. Where the plot's own gang is ticked it still keeps the line.
 
-**Its Total Capacity carries the Work Maintenance − / + stepper**
-(*like maintenance record*): the same `capCell`, writing the same `cap:`
-row on the `maint` sheet, so a hundredth stepped there moves Work
-Maintenance too, and the worker's own nursery column absorbs it.
+**Each nursery capacity column (BNN / UNN 1 / UNN 2) carries a − / +**,
+the Total none (*"calibrate at BNN / UNN1 / UNN2 capacity column"*).
+`loadColStep` moves TWO rows of `mjmnpayroll_earn_adjustments`: `cap:<job>`,
+the worker total the Work Maintenance stepper writes (so pay and that claim
+follow), and `capcol:<job>:<nursery>`, which column the hundredth sits in
+(`capColDelta`). A total calibration with no column still lands in the
+worker own nursery. Nothing to run in the database.
 
 **The payroll's Loading Seedlings claim is ONE sheet for the three
 nurseries** (the office: *"不要分Nursery，No 后就有一个Location"*): No. /

@@ -217,13 +217,22 @@ async function boot(browser) {
     renderLoading();
     const tr = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
     const out = tr ? [...tr.cells].slice(1).map(td => { const c = td.cloneNode(true); c.querySelectorAll('.cal-step').forEach(x => x.remove()); return c.textContent.replace('✎', '').trim(); }) : null;
-    const step = tr ? tr.querySelectorAll('.cal-step .cal-btn').length : 0;
+    const step = tr ? [...tr.cells].map(td => td.querySelectorAll('.cal-step .cal-btn').length) : [];
+    const read = () => { const t = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+      return t ? [...t.cells].slice(1).map(td => { const c = td.cloneNode(true); c.querySelectorAll('.cal-step, .cal-line').forEach(x => x.remove()); return c.textContent.replace('✎', '').trim(); }) : null; };
+    const stepTo = (o, dir) => { const t = [...document.querySelectorAll('#loading-table tbody tr')].find(r => r.textContent.includes(who));
+      const col = 3 + ['BNN', 'UNN1', 'UNN2'].indexOf(o);
+      const b = t && t.cells[col] && t.cells[col].querySelectorAll('.cal-btn')[dir > 0 ? 1 : 0]; if (b) b.click(); };
+    stepTo('UNN1', 1); stepTo('UNN1', 1);
+    const pressed = read();
+    stepTo('UNN1', -1); stepTo('UNN1', -1);
+    const back = read();
     const sub = [...(document.querySelector('#loading-table tr.ls-sub[data-gang="BNN"]') || { cells: [] }).cells].map(td => td.textContent.trim());
     const card = (document.querySelector('#loading-glance .pt-val') || {}).textContent;
     window.__DB.shared_do_records.pop();
     maint.doRecords = window.__DB.shared_do_records.slice();
     renderLoading();
-    return { out, sub, card, step };
+    return { out, sub, card, step, pressed, back };
   }, WORKER);
   check('500 under BNN, 200 under UNN 1 (the plot it came off), 700 in all, and one RM 35', two.out,
         ['BNN', WORKER, '500', '200', '—', '700', '35.00']);
@@ -233,7 +242,10 @@ async function boot(browser) {
         ['Sub Total (BNN)', '500', '200', '—', '700', '35.00']);
   check('the BNN card is what the BNN gang loaded, 700 -- not the BNN column', two.card, '700');
   /* The office: "Create + - button for capacity adjustment as well, like maintenance record". */
-  check('the Total Capacity carries the same minus and plus as Work Maintenance', two.step, 2);
+  /* The office: "I want to do the calibrate at BNN / UNN1 / UNN2 capacity column", not at the Total. */
+  check('each nursery column carries minus and plus, the Total none', two.step, [0, 0, 0, 2, 2, 2, 0, 0]);
+  check('two presses of + on UNN 1 land in the UNN 1 column and the Total', two.pressed, ['BNN', WORKER, '500', '200.02', '—', '700.02', '35.00']);
+  check('and two presses of minus put it back', two.back, ['BNN', WORKER, '500', '200', '—', '700', '35.00']);
 
   console.log('\nGrand Total + Not claimed = Total loaded, which is the cards');
   const rec = await page.evaluate(() => {
