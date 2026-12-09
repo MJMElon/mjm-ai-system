@@ -175,6 +175,9 @@ function check(name, got, want) {
 
     /* ── Operation Payroll Summary: a column per Payroll Record, a table per nursery ── */
     workers.push({ id: 'Cici', full_name: 'Cici', section: 'UNN2', role: 'General Worker', active: true });
+    /* A rejected duplicate signup sharing a name with a real worker (Muhamad
+       Azhar): his money must stay under the real row's section. */
+    workers.push({ id: 'Ali2', full_name: 'Ali', section: null, role: null, active: false, rejected_at: '2026-10-21' });
     tp.source_qty = 1000;
     $('monthly-section').value = '';
     S(() => renderMonthly());
@@ -252,6 +255,8 @@ function check(name, got, want) {
   check('a two-word heading is on two lines', out.twoLine, [0, 0, 1, 0, 0]);
   check('the overview carries every column with money', out.overHead,
     ['Section', 'Workers', 'Seed Planting', 'Transplanting', 'Total']);
+  check('a rejected duplicate of a name does not take the money to No section',
+    (out.secTitles || []).includes('No section'), false);
   check('one table per nursery, only the columns it has money in, every active worker',
     out.groups, [
       { sec: 'BNN', head: ['No.', 'Worker', 'Seed Planting', 'Transplanting', 'Total'], rows: ['Abu', 'Ali'] },
