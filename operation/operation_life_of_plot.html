@@ -263,6 +263,8 @@
         table.lp-rec td.yt, table.lp-rec th:last-child { font-weight:900; background:#efdff1; border-left:2px solid #d1b7d4; }
         .lp-tdays div{line-height:1.6}
         .lp-tgt-pencil { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:-22px; margin-right:4px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; vertical-align:-2px; }
+        .lp-rot-cc.tgt.tgt-split { flex-direction:column; justify-content:stretch; }
+        .lp-rot-cc.tgt.tgt-split > .tgt-top, .lp-rot-cc.tgt.tgt-split > .tgt-bot { flex:1 1 0; min-height:0; display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:2px; overflow:hidden; }
         .tgt-chip.sales { border-color:#DDA04B; }
         .tgt-chips { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:2px; max-width:100%; }
         .tgt-chip { display:inline-block; font-size:9px; font-weight:700; line-height:1.25; padding:0 3px; margin:0; white-space:nowrap; border-radius:4px; background:#fff; border:1px solid #94c000; color:#2d1b33; cursor:grab; white-space:nowrap; }
@@ -397,7 +399,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=118"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=119"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
