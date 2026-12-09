@@ -70,8 +70,8 @@ console.log('\n-- 3. The shares are the claim own (doLoaderQty): nobody pay move
   const r = rows('UNN2'), c = cols('UNN2');
   const share = (dn, g, w) => { try { return vm.runInContext(`_loadingShare(${JSON.stringify(r.find(x => x.d.do_number === dn))}, ${JSON.stringify({ g, w })}, ${JSON.stringify(c)})`, ctx); } catch (e) { return e.message; } };
   is(share('DO-EA032901', 'BNN', 'Yuyak'), 25, 'BNN loaded N19 alone: 50 split between Yuyak and Ali');
-  is([share('DO-HJBX2401', 'BNN', 'Yuyak'), share('DO-HJBX2401', 'UNN2', 'Anton')], [0, 600],
-     'N17 with both gangs ticked: the plot own gang (UNN 2) keeps it, as the claim pays it');
+  is([share('DO-HJBX2401', 'BNN', 'Yuyak'), share('DO-HJBX2401', 'UNN2', 'Anton')], [400, 400],
+     'N17 with both gangs ticked: everybody ticked carried it, 1,200 / 3 a head (DO-HJBX2401)');
   let total; try { total = r.reduce((s, row) => s + c.reduce((a, col) => a + vm.runInContext(`_loadingShare(${JSON.stringify(row)}, ${JSON.stringify(col)}, ${JSON.stringify(c)})`, ctx), 0), 0); } catch (e) { total = e.message; }
   const claim = ['BNN', 'UNN2'].reduce((s, g) => s + DOS.filter(d => d.plot_1[0] === 'N').reduce((a, d) =>
     a + vm.runInContext(`MJMMaintPlots.doLoaderQty(${JSON.stringify(d)}, '${g}', _doLines(${JSON.stringify(d)}))`, ctx), 0), 0);

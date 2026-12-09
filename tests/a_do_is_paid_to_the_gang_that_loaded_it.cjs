@@ -33,11 +33,19 @@ console.log('\n-- 1. The office case: a UNN 2 DO the UNN 1 gang loaded --');
   is(q(d, lines, 'UNN2'), 0, 'and the UNN 2 sheet does not carry it with nobody ticked');
 }
 
-console.log('\n-- 2. Where the plot nursery gang is ticked, nothing moves --');
+console.log('\n-- 2. The plot nursery gang ticked BESIDE another: everybody shares it --');
 {
-  const d = { worked_by_by_nursery: { UNN2: ['Anton'], UNN1: ['Repi'] } };
-  const lines = [{ nursery: 'UNN2', qty: 300 }];
-  is([q(d, lines, 'UNN2'), q(d, lines, 'UNN1')], [300, 0], 'the plot nursery gang keeps it');
+  // DO-HJBX2401, Nov 2026: 1,200 off N17, 6 UNN 2 and 5 BNN ticked. It read
+  // 200 a head to UNN 2 and nought to BNN. All eleven carried it.
+  const d = { do_number: 'DO-HJBX2401', worked_by_by_nursery: {
+    BNN: ['Muhamad Irsan', 'Irwan Rano Kasno', 'Muhammad Choirul', 'Wira Wijaya', 'Yuyak'],
+    UNN2: ['Anton', 'Awaludin', 'LUKMAN SIREGAR', 'MUSTAFA', 'Muhamad Azhar', 'MARWAN HAKIM'] } };
+  const lines = [{ nursery: 'UNN2', qty: 1200 }];
+  const bnn = q(d, lines, 'BNN'), unn2 = q(d, lines, 'UNN2');
+  is([Math.round(bnn / 5 * 100) / 100, Math.round(unn2 / 6 * 100) / 100], [109.09, 109.09], 'DO-HJBX2401: 1,200 / 11 a head, BNN and UNN 2 alike');
+  is(Math.round(bnn + unn2), 1200, 'and the two gangs add to the line');
+  const only = { worked_by_by_nursery: { UNN2: ['Anton'] } };
+  is(q(only, [{ nursery: 'UNN2', qty: 300 }], 'UNN2'), 300, 'only its own gang ticked: nothing moves');
 }
 
 console.log('\n-- 3. Nobody ticked: it stays on its own sheet as a question --');

@@ -9896,6 +9896,19 @@ loaded, so October reads UNN1 10,400 / UNN2 11,341 where their own payroll
 PDF (which files by plot) reads 9,700 / 12,041. Same 21,741, same pay per
 person. Do not "fix" the totals back to the plot without asking.
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs`.
+**And the plot's OWN gang does not keep a line others were ticked on
+beside it** (Dec 2026, DO-HJBX2401: 1,200 off N17, 6 UNN 2 and 5 BNN ticked,
+read 200 a head to UNN 2 and nought to BNN; the office: capacity per worker
+was wrong). Every gang ticked on a DO shares each line by headcount, so it is
+1,200 / 11 = 109.09 each, on the sheet and the claim. A DO with only its own
+gang ticked moves nothing. `doLoaderQty`, and
+`tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs` section 2.
+**`tests/every_ticked_loader_gets_the_same_share.cjs` is the guard** (*"make sure no error like this in
+future"*): 400 made-up DOs (1 to 5 lines, any plots, any gangs and headcounts) through all three readers,
+doLoaderQty, the sheet (`loadingSeedlingsRows` + `_loadingShare`) and the claim (`loadingCapSplit`),
+asserting every ticked worker gets DO / headcount, the shares add to the DO and nobody unticked is paid.
+It asks what a DO must come to, not what one rule gives; `PREV=<old shared_maint_plots.js>` shows the
+old rule failing on 117 of them. Run it after any change to loading pay.
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
@@ -14831,6 +14844,28 @@ Work Maintenance verification, like the claim's.
 
 `tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
 database.
+**The incentive has its OWN LOCK and is laid out summary first** (Dec 2026):
+- **No total-sales remark** any more, on screen or on paper (the office took
+  it off); `liClaim` no longer works total sales out.
+- **`loadinc` in `LOCK_SHEETS`**, one sheet for BNN, UNN 1 and UNN 2, no
+  scope, its Verify / Unlock ticks the Work Maintenance page's (`page:'maint'`,
+  read through `lockPage(sheet)` in `renderVerifyBar` / `verifySheet` /
+  `unverifySheet`). It is apart from the Salary Claim, which is still signed
+  on each nursery's Work Maintenance. **Verifying freezes it**:
+  `liSnapshotOf` writes the DOs and the people into the verification, and
+  `liView` shows that snapshot for a verified month, so a later AL price or %
+  does not move a signed incentive. It is a row on the Approval page and the
+  Report row reads its own verification.
+- **The screen**: title bar, its lock bar (`#vb-loadinc`), the **Summary
+  Claim** (the person table) and then the DO value table FOLDED in a
+  `<details id="li-do-details">` whose summary line gives the DO count, palms
+  and RM; it opens on a click and stays open across redraws (`_liDosOpen`).
+- **The paper**: page one is the title, the Summary Claim and *Verified by X
+  on <stamp>* (`pdfVerifiedNote(.., 'loadinc', '')`); the DO list starts on
+  page two, **35 rows a page** (`LI_PDF_ROWS`), the heading repeated.
+`tests/loading_seedlings_incentive_is_paid.cjs`. Nothing to run in the
+database: `mjmnpayroll_verifications.sheet` is plain TEXT.
+
 ## The Loading Seedlings claim form is one nursery to a page
 
 The office: *"一个nursery show 一页，到Sub total for that nursery。结尾的verify
