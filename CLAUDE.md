@@ -9903,6 +9903,12 @@ was wrong). Every gang ticked on a DO shares each line by headcount, so it is
 1,200 / 11 = 109.09 each, on the sheet and the claim. A DO with only its own
 gang ticked moves nothing. `doLoaderQty`, and
 `tests/a_do_is_paid_to_the_gang_that_loaded_it.cjs` section 2.
+**`tests/every_ticked_loader_gets_the_same_share.cjs` is the guard** (*"make sure no error like this in
+future"*): 400 made-up DOs (1 to 5 lines, any plots, any gangs and headcounts) through all three readers,
+doLoaderQty, the sheet (`loadingSeedlingsRows` + `_loadingShare`) and the claim (`loadingCapSplit`),
+asserting every ticked worker gets DO / headcount, the shares add to the DO and nobody unticked is paid.
+It asks what a DO must come to, not what one rule gives; `PREV=<old shared_maint_plots.js>` shows the
+old rule failing on 117 of them. Run it after any change to loading pay.
 **A line loaded by several OTHER gangs is divided by HEADCOUNT**, not equally
 between the gangs (the office: *"100 / 83.33 ... 是不对的算法"*): 1,000 loaded
 by 5 BNN and 6 UNN 2 workers is 1,000 / 11 = 90.91 each, on the sheet and on
