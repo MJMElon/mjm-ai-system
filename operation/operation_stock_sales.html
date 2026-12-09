@@ -145,6 +145,15 @@
         .scroll-x-fade::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
 
         /* Customer order grid */
+        .rn-btn{font-size:11px;font-weight:800;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;}
+        .rn-btn:disabled{opacity:.5;cursor:default;}
+        .rn-btn-go{background:#7c3aed;border-color:#7c3aed;color:#fff;}
+        .rn-btn-del{color:#b91c1c;border-color:#fecaca;}
+        .rn-in{font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;outline:none;}
+        .rn-lbl{display:block;font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+        .rn-err{font-size:11px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;margin-bottom:10px;}
+        .rn-badge{display:inline-block;font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+        .rn-wait{background:#fef3c7;color:#92400e;} .rn-part{background:#dbeafe;color:#1d4ed8;} .rn-done{background:#dcfce7;color:#166534;}
         .cust-table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;}
         .cust-table thead th{background:#f8fafc;color:#475569;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;padding:8px 6px;text-align:center;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
         .cust-table thead th.h-cust{text-align:left;background:#eff6ff;color:#1e3a8a;}
@@ -496,6 +505,8 @@
    live in this page and not in a Tailwind class shared_responsive.css can
    reach. Generated: the list is every rule above under 11px. */
 @media (max-width:767.98px){
+  .rn-lbl,
+  .rn-badge,
   .combo-switch-btn .csw-sub,
   .mat-table .mat-age,
   .mat-table thead th,
@@ -894,6 +905,7 @@
                 <div class="ph-tabs" id="cust-main-tabs">
                     <button type="button" class="ph-tab active" data-main-tab="booking" onclick="selectCustMainTab('booking')">📦 Booking</button>
                     <button type="button" class="ph-tab" data-main-tab="collection" onclick="selectCustMainTab('collection')">📥 Collection</button>
+                    <button type="button" class="ph-tab" data-main-tab="return" onclick="selectCustMainTab('return')">↩️ Return Note</button>
                 </div>
                 <input id="cust-search" type="text" placeholder="Search customer / order #" oninput="renderActiveCustView()"
                     class="text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500"
@@ -914,6 +926,10 @@
                     <span class="inline-block px-1 rounded" style="background:#fef3c7;color:#a16207;font-weight:900;border:1px dashed #fcd34d;">amber</span> = booked for collection
                 </div>
             </div>
+
+            <!-- Return Note: seedlings a customer brought back. Drawn by
+                 operation_return_notes.js, rules in shared_return_notes.js. -->
+            <div id="cust-view-return" class="hidden"></div>
 
             <div id="cust-view-collection" class="hidden">
                 <!-- Every month with a collection stays in the table forever —
@@ -1187,7 +1203,9 @@
 
 <script src="../shared/shared_stock_analysis.js?v=3"></script>
 <script src="../shared/shared_people.js?v=1"></script>
-<script src="operation_stock_sales.js?v=33"></script>
+<script src="../shared/shared_return_notes.js?v=1"></script>
+<script src="operation_stock_sales.js?v=34"></script>
+<script src="operation_return_notes.js?v=1"></script>
 <!-- Page-access guard: this page can be locked per user in the module's
      Module Assess Control (operation_user_access.html). Fails open on read errors. -->
 <script src="../shared/shared_supabase.js"></script>

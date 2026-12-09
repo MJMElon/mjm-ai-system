@@ -100,7 +100,9 @@
                 // landed in). Fed into the P-R tab below, not the month tabs.
                 fetchAllRows(() => _supabase.from('shared_inventory_logs')
                     .select('batch_name,plot_name,breed_name,quantity_change,created_at,transaction_date,remark')
-                    .eq('transaction_type', 'Cull3_Transfer')
+                    // A Return Note moved to a -R plot (Return_Transfer) lands
+                    // here too: those seedlings are standing there to be sold.
+                    .in('transaction_type', ['Cull3_Transfer', 'Return_Transfer'])
                     .order('id', { ascending: true })),
                 // What Batch Detail's P-R Culling tab has actually culled off
                 // each reserve plot — read, not recomputed: a plot's real
@@ -2555,16 +2557,19 @@
     });
 
     function selectCustMainTab(tab) {
-        _custMainTab = (tab === 'collection') ? 'collection' : 'booking';
+        _custMainTab = (tab === 'collection' || tab === 'return') ? tab : 'booking';
         document.querySelectorAll('#cust-main-tabs .ph-tab').forEach(b => b.classList.toggle('active', b.dataset.mainTab === _custMainTab));
         document.getElementById('cust-view-booking').classList.toggle('hidden', _custMainTab !== 'booking');
         document.getElementById('cust-view-collection').classList.toggle('hidden', _custMainTab !== 'collection');
+        const rv = document.getElementById('cust-view-return');
+        if (rv) rv.classList.toggle('hidden', _custMainTab !== 'return');
         renderActiveCustView();
     }
     window.selectCustMainTab = selectCustMainTab;
 
     function renderActiveCustView() {
         if (_custMainTab === 'collection') renderCollectionGrid();
+        else if (_custMainTab === 'return') { if (window.MJMReturnTab) window.MJMReturnTab.render(); }
         else renderCustomerGrid();
     }
     window.renderActiveCustView = renderActiveCustView;
@@ -4278,7 +4283,7 @@
                 _supabase.from('shared_plots').select('*'),
                 _supabase.from('shared_inventory_logs')
                     .select('batch_name,plot_name,breed_name,quantity_change')
-                    .in('transaction_type', ['Transplanted','Cull3_Transfer']),
+                    .in('transaction_type', ['Transplanted','Cull3_Transfer','Return_Transfer']),
                 _supabase.from('shared_collection_bookings')
                     .select('plot_name,nursery_name,batch_name,collection_qty,status')
                     .eq('status', 'completed'),

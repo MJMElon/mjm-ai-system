@@ -15004,3 +15004,41 @@ and Clear; Download saves one file per tick through `runReport`, the same
 builder as a single press, and puts the row's choice back
 (`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
 Seedlings, Seed Planting) downloads at once. View and Print are unchanged.
+
+## A Return Note puts returned seedlings back into stock, and the DO stands
+
+Seedling Sales Control → Customer Order Monitoring → **Return Note** tab
+(`operation/operation_return_notes.js`, rules in `shared/shared_return_notes.js`,
+table and view in `shared/RUN_ME_return_notes.sql`).
+
+- **One DO, one Return Note**, numbered `RN-` + the DO number
+  (`RN-DO-2FD8C502`); a unique index refuses a second. The office keys how
+  many came back per DO line, the date, a reason and photos, and may name the
+  Order Issue case it belongs to.
+- **Stock comes back at once, onto a holding area**: `Return_In` rows on
+  `RETURN-<nursery>` (RETURN-BNN, RETURN-UNN1 ...), batch as spelled on the DO
+  line. Counted, on no plot. No approval step (the office's choice).
+- **Then decided, in parts**: **Proceed Culling** writes `Return_Culled`
+  (3rd Culled column on the Summary Report, and under 3rd Culling on the batch
+  report's Tab 6); **To Plot Reserved** writes `Return_Transfer` into a -R
+  plot of that nursery (Transfer Out / In, the Plot-R tab, the maintenance
+  link, and under Transfer Data on Tab 6). Its remark is `From: [RETURN-BNN|return]
+  To: [B3-R]`, the shape every transfer reader already parses.
+- **Sales, the DO and the AL balance are NOT touched** (the office: keep sales
+  as is). The Summary Report shows the return in its own **Returned** column.
+- **Never a Cull3_Transfer.** Tab 6 replaces every Cull3_Transfer of a batch on
+  each save (`safeReplaceLogs`), so a return stored as one would be deleted by
+  the next save. Tab 6 shows returns READ ONLY (`renderT6Returns`).
+- **A note can be deleted only while nothing is decided**; its Return_In rows
+  go with it.
+- **The view `shared_plot_batch_balance` was rewritten with no regex** so the
+  file pastes; it was compared row for row with the live view (124 rows, 0
+  differences) before the three return branches were added.
+- **Not yet reading returns**: Life of Seedlings, Life of Plot cycles, and
+  Tab 6's P-R Culling rows (a -R plot that only a return reached is not
+  offered there for culling).
+- **EA numbering** for an approved Order Issue is already `EA-` + the order /
+  AL number, DOs `DO-EA-<order>01`... (`RUN_ME_ea_al_is_the_order_al.sql`,
+  live). A second exchange on the same order takes a letter: EA-2FD8C5B.
+
+`tests/a_return_note_puts_stock_back.cjs` drives the real tab.
