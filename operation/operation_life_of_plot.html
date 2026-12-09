@@ -275,6 +275,7 @@
         #lp-tgt[hidden] { display:none; }
         #lp-tgt-body { background:#fff; border-radius:10px; padding:16px; max-width:480px; width:100%; max-height:80vh; overflow:auto; color:#2d1b33; }
         #lp-tgt-body table { width:100%; border-collapse:collapse; font-size:13px; }
+        #lp-tgt-body tr.tot td { font-weight:700; border-top:2px solid #8a7a68; }
         #lp-tgt-body td { padding:6px 8px; border-bottom:1px solid #eee; text-align:left; }
         #lp-tgt-body input[type=month] { font-size:13px; padding:4px 6px; }
         #lp-tgt-body .drag-h { cursor:grab; color:#8a7a68; font-size:16px; line-height:1; user-select:none; width:18px; }
@@ -392,7 +393,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=112"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=113"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -1296,21 +1297,25 @@
         const items = lpTgtItems(plot).filter(x => x.cur === ym);
         if (!items.length) return;
         LP_TGT_PLOT = plot;
+        const salesFrom = lpShiftYM(ym, -1);
+        // One row a batch: each can be dragged on its own. Two batches on the same month show their
+        // percentages added together in the total row and on the grid.
         const rowsHtml = items.map(x => {
             const qty = x.batches.reduce((a, b) => a + b.qty, 0);
-            const names = x.batches.map(b => `${esc(b.batch)} <span class="muted">${qty ? b.qty.toLocaleString('en-US') : ''}</span>`).join('<br>');
-            const salesFrom = lpShiftYM(ym, -1);
-            return `<tr><td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="tr" data-from="${esc(ym)}" title="Drag the transplant target to another month">&#8942;&#8942;</td>` +
-                `<td>${esc(lpTgtLabel(x.a))}${x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : ''}</td><td>${names || '<span class="muted">none</span>'}</td>` +
+            return `<tr>` +
+                `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="tr" data-from="${esc(ym)}" title="Drag the transplant target to another month">&#8942;&#8942;</td>` +
+                `<td>${esc(lpTgtLabel(x.grp))}${x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : ''}</td>` +
+                `<td>${esc(x.batches.map(b => b.batch).join(', '))}</td>` +
                 `<td class="num">${qty.toLocaleString('en-US')}</td>` +
-                `<td><input type="number" min="0" max="100" step="1" data-tgt-pct="tr" data-tgt-a="${esc(x.a)}" value="${x.trKeyed ? x.tr : ''}" placeholder="${x.tr != null ? x.tr : ''}" style="width:56px">%</td>` +
+                `<td class="num">${x.tr != null ? x.tr + '%' : ''}</td>` +
                 `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="sales" data-from="${esc(salesFrom)}" title="Drag the sales target to another month">&#8942;&#8942;</td>` +
-                `<td><input type="number" min="0" max="100" step="1" data-tgt-pct="sales" data-tgt-a="${esc(x.a)}" value="${x.salesKeyed ? x.sales : ''}" placeholder="${x.sales != null ? x.sales : ''}" style="width:56px">%</td></tr>`;
+                `<td class="num">${x.sales != null ? x.sales + '%' : ''}</td></tr>`;
         }).join('');
-        document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 4px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
-            `<table><thead><tr><td></td><td>Transplanted</td><td>Batch</td><td class="num">Qty</td><td>Transplant %</td><td></td><td>Sales %</td></tr></thead><tbody>${rowsHtml}</tbody></table>` +
-            `<p class="lp-tgt-msg" style="min-height:16px;font-size:12px;color:#b35c00;margin:8px 0 0"></p>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Cancel</button><button type="button" data-tgt-save>Save</button></div>`;
+        const sum = f => items.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+        const totalHtml = `<tr class="tot"><td></td><td>${esc(lpTgtLabel(ym))}</td><td></td><td class="num">${sum('batches') ? items.reduce((a, x) => a + x.batches.reduce((q, b) => q + b.qty, 0), 0).toLocaleString('en-US') : ''}</td><td class="num">${sum('tr')}%</td><td></td><td class="num">${sum('sales')}%</td></tr>`;
+        document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
+            `<table><thead><tr><td></td><td>Transplanted</td><td>Batch</td><td class="num">Qty</td><td class="num">Transplant %</td><td></td><td class="num">Sales %</td></tr></thead><tbody>${rowsHtml}${totalHtml}</tbody></table>` +
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     function lpTgtClose() { document.getElementById('lp-tgt').hidden = true; LP_TGT_PLOT = null; }

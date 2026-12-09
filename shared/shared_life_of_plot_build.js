@@ -284,13 +284,14 @@
     function lpCycleTrPct(p, cap, P, ovr) {
         // Small months neither hide nor fold into a neighbour: merging is done by dragging only.
         P = Object.assign({}, P || {}, { trHideUnder: 0, trMergeUnder: 0 });
+        const pieceMonth = key => key.slice(0, 7);
         /* A month under trHideUnder % of its cycle is nothing ("这个1%等同于没有"):
            it is not shown, and the months left share the 100 between them. */
         /* col: the SALES target of each month, the same split asked of colPct
            (the office: "jualan 的 target 一个cycle 加起来也是要90%"), so a cycle
            sales targets add to exactly colPct, keyed by the TRANSPLANT month. */
         const pct = {}, own = {}, hid = {}, col = {}, tgt = {}, into = {}, intoS = {};
-        if (!(cap > 0)) return { pct, own, hid, col, tgt, into, intoS };
+        if (!(cap > 0)) return { pct: {}, own: {}, hid: {}, col: {}, tgt: {}, into, intoS, pctP: {}, colP: {}, tgtP: {} };
         const colP = P && P.colPct != null && P.colPct !== '' ? Number(P.colPct) || 0 : 90;
         const split = (keys, w, sum) => {
             const tot = keys.reduce((a, k) => a + w[k], 0);
@@ -303,7 +304,8 @@
         const hide = Number(P && P.trHideUnder) || 0;
         (p.cycles || []).forEach(cy => {
             const amt = {};
-            (cy.batches || []).forEach(b => Object.keys(b.tByMonth || {}).forEach(ym => { amt[ym] = (amt[ym] || 0) + (Number(b.tByMonth[ym]) || 0); }));
+            // Each batch's transplant in each month is its own piece (key 'YYYY-MM|batch'): a batch can have its own target.
+            (cy.batches || []).forEach(b => Object.keys(b.tByMonth || {}).forEach(ym => { const key = ym + '|' + lpBatchKey(b.batch); amt[key] = (amt[key] || 0) + (Number(b.tByMonth[ym]) || 0); }));
             const yms = Object.keys(amt).filter(ym => amt[ym] > 0).sort();
             const total = yms.reduce((a, ym) => a + amt[ym], 0);
             if (!(total > 0)) return;
@@ -393,7 +395,12 @@
                 });
             } else keep.forEach(ym => { pct[ym] = (pct[ym] || 0) + Math.floor(amt[ym] / cap * 100); col[ym] = (col[ym] || 0) + Math.floor(amt[ym] / cap * colP); });
         });
-        return { pct, own, hid, col, tgt, into, intoS };
+        // Piece maps (keyed 'YYYY-MM|batch') are what the grid reads; the month maps add the batches of
+        // each month together, so a month still reads as its share of the cycle.
+        const mo = key => key.slice(0, 7), addM = (dst, src, fn) => { Object.keys(src).forEach(key => { const m = mo(key); dst[m] = (dst[m] || 0) + fn(src[key]); }); return dst; };
+        const pctM = addM({}, pct, v => v), colM = addM({}, col, v => v), tgtM = addM({}, tgt, v => v);
+        const ownM = {}; Object.keys(own).forEach(key => { ownM[mo(key)] = true; });
+        return { pct: pctM, own: ownM, hid: {}, col: colM, tgt: tgtM, into, intoS, pctP: pct, colP: col, tgtP: tgt };
     }
     function lpRotation(model, nursery, year, sales, caps, todayYM, plan) {
         // plan: the Settings figures (collection: months back and %, transplanting: months back).
@@ -432,7 +439,7 @@
                 const f = (fills[lpBatchKey(b.batch)] = fills[lpBatchKey(b.batch)] || {});
                 f[ym] = (f[ym] || 0) + b.tByMonth[ym];
             }));
-            const t = ym => tm[ym] || 0, c = ym => (S[k] && S[k][ym]) || 0;
+            const t = ym => (ym.indexOf('|') >= 0 ? (pieceAmt[ym] || 0) : (tm[ym] || 0)), c = ym => (S[k] && S[k][ym]) || 0;
             const pOvr = ((P.tgtPct || {})[k]) || {};
             const cyPct = lpCycleTrPct(p, cap, P, pOvr);
             const cyAuto = Object.keys(pOvr).length ? lpCycleTrPct(p, cap, P, null) : cyPct;
@@ -466,7 +473,7 @@
                 const am = {};
                 cy.batches.forEach(b => Object.entries(b.tByMonth || {}).forEach(([m, q]) => { am[m] = (am[m] || 0) + (Number(q) || 0); }));
                 const trMonths = Object.keys(am).filter(m => am[m] > 0 && !(cyPct.hid[m] && !P.trShowSmall)).sort();
-                return { start: s0, first, soldY, trMonths };
+                return { start: s0, first, soldY, trMonths, bs: cy.batches };
             }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
             const salesLag = {}, trLag = {};
             const tDisp = {}, tEnd = {}, autoT = {}, tgtEdit = [];
@@ -488,19 +495,39 @@
                     autoT[A] = D ? lpShiftYM(D.s, P.trMonths) : lpShiftYM(A, P.trMonths);
                     const own = ((P.tgtMonth || {})[k] || {})[A];
                     tDisp[A] = tEnd[A] = own || autoT[A];
-                    const po = pOvr[A] || {};
-                    tgtEdit.push({ a: A, cur: tDisp[A], auto: autoT[A], keyed: !!own,
-                        cy: i, tr: cyPct.pct[A] != null ? cyPct.pct[A] : null, trAuto: cyAuto.pct[A] != null ? cyAuto.pct[A] : null, trKeyed: po.tr != null,
-                        sales: cyPct.col[A] != null ? cyPct.col[A] : null, salesAuto: cyAuto.col[A] != null ? cyAuto.col[A] : null, salesKeyed: po.sales != null,
-                        batches: (p.cycles || []).reduce((acc, c) => acc.concat(c.batches.filter(b => (Number((b.tByMonth || {})[A]) || 0) > 0).map(b => ({ batch: b.batch, qty: Number(b.tByMonth[A]) || 0 }))), []) });
                 });
             });
+            // THE PIECES: each batch's transplant in each month is its own piece, with its own target.
+            // Two batches landing in the same month show their percentages added together on the grid.
+            const ownP = (P.tgtMonth || {})[k] || {};
+            const pieces = [];
+            // A month's own target: the chain when the cycles give one, else the plain + trMonths (as before).
+            const monthDest = A => (A in tDisp ? tDisp[A] : lpShiftYM(A, P.trMonths));
+            (p.batches || []).forEach(b => {
+                const bk = lpBatchKey(b.batch);
+                Object.keys(b.tByMonth || {}).forEach(A => {
+                    const q = Number(b.tByMonth[A]) || 0;
+                    if (!(q > 0)) return;
+                    // A target saved before batches had their own (keyed by month only) still applies to every batch of that month.
+                    pieces.push({ key: A + '|' + bk, A, b: bk, amt: q, cy: null, own: ownP[A + '|' + bk] || ownP[A] || null });
+                });
+            });
+            const pieceDest = {}, pieceAmt = {};
+            pieces.forEach(pc => { pieceDest[pc.key] = pc.own || monthDest(pc.A); pieceAmt[pc.key] = pc.amt; });
+            pieces.forEach(pc => {
+                const po = pOvr[pc.key] || {};
+                tgtEdit.push({ a: pc.key, grp: pc.A, cur: pieceDest[pc.key], auto: autoT[pc.A] || lpShiftYM(pc.A, P.trMonths), keyed: !!pc.own, cy: pc.cy,
+                    tr: cyPct.pctP[pc.key] != null ? cyPct.pctP[pc.key] : null, trAuto: cyAuto.pctP[pc.key] != null ? cyAuto.pctP[pc.key] : null, trKeyed: po.tr != null,
+                    sales: cyPct.colP[pc.key] != null ? cyPct.colP[pc.key] : null, salesAuto: cyAuto.colP[pc.key] != null ? cyAuto.colP[pc.key] : null, salesKeyed: po.sales != null,
+                    batches: [{ batch: pc.b, qty: pc.amt }] });
+            });
             const srcOf = {};
-            Object.keys(tm).forEach(pm => { (srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] = srcOf[tDisp[pm] || lpShiftYM(pm, P.trMonths)] || []).push(pm); });
-            // A sales target sits one month before its transplant target (the fixed chain): the batch
-            // that was due in transplant month T has its sales target at T - 1.
-            const salesOfSrc = pm => lpShiftYM(tDisp[pm] || lpShiftYM(pm, P.trMonths), -1);
-            const salesSrc = ym => Object.keys(tm).filter(pm => !cyPct.intoS[pm] && salesOfSrc(pm) === ym).reduce((a, pm) => a.concat(colMonthsOf(pm)), []);
+            pieces.forEach(pc => { (srcOf[pieceDest[pc.key]] = srcOf[pieceDest[pc.key]] || []).push(pc.key); });
+            // A sales target sits one month before its transplant target (the fixed chain).
+            const salesOfSrc = key => lpShiftYM(pieceDest[key], -1);
+            const salesSrc = ym => pieces.filter(pc => salesOfSrc(pc.key) === ym).map(pc => pc.key);
+            const trLanded = (b, ym) => pieces.filter(pc => pc.b === b && pieceDest[pc.key] === ym).reduce((a, pc) => a + pc.amt, 0);
+            const salesLanded = (b, ym) => pieces.filter(pc => pc.b === b && salesOfSrc(pc.key) === ym).reduce((a, pc) => a + pc.amt, 0);
             const srcs = ym => (srcOf[ym] || []).slice().sort();
             const months = [];
             for (let m = 1; m <= 12; m++) {
@@ -513,7 +540,7 @@
                 // A batch of the round counts in this month's sold percentage only once it is part of
                 // the sales (it is in this month's sales target, or it has sold something so far). A
                 // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
-                const srcSet = new Set(Object.keys(fills).filter(b => salesSrc(ym).some(sm => (fills[b][sm] || 0) > 0)));
+                const srcSet = new Set(Object.keys(fills).filter(b => salesLanded(b, ym) > 0));
                 const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
                 const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
@@ -525,19 +552,18 @@
                     return Object.assign({}, x, { culled: !!m.c3Has && !!cd && cd.slice(0, 7) <= ym, c3: Number(m.c3Qty) || 0, xfer: xf, tAdj: m.tAdj != null ? Number(m.tAdj) || 0 : x.total,
                         /* This month's sales target for this batch: what it put in over the sales-source months, times the sales % (the office: 5,634 transplanted, target 5,071). */
                         /* THIS ROUND'S transplant: what went in over the months this round's sales target comes from (237 reads 475, not its 1,182 over every month). A batch with no such month, sold but not in this target, keeps its whole transplant rather than reading 0. */
-                        tr: (() => { const v = salesSrc(ym).reduce((a, sm) => a + ((fills[x.batch] || {})[sm] || 0), 0); return v > 0 ? v : (Number(x.total) || 0); })(),
-                        target: Math.round((() => { const v = salesSrc(ym).reduce((a, sm) => a + ((fills[x.batch] || {})[sm] || 0), 0); return v > 0 ? v : (Number(x.total) || 0); })() * P.colPct / 100), colPct: P.colPct }); });
+                        tr: (() => { const v = salesLanded(x.batch, ym); return v > 0 ? v : (Number(x.total) || 0); })(),
+                        target: Math.round((() => { const v = salesLanded(x.batch, ym); return v > 0 ? v : (Number(x.total) || 0); })() * P.colPct / 100), colPct: P.colPct }); });
                 /* THE PART OF ITS CYCLE THIS ROUND IS (the office: a plot sold in two parts,
                    targets 53% and 37%, reads 59 and 41 -- "除9x10"). The sales targets of
                    the months the round went in, over colPct: 100 for a cycle sold in one
                    go. The cell and the balance hover are both read as a share of it. */
                 const trPlanOf = m => srcs(m).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m2) => a2 + t(m2), 0), 0);
-                const trTgtOf = m => (list => { const r = list.map(pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m2) => a + t(m2), 0), cap, P, cyPct.pct[pm], cyPct.tgt[pm])).filter(x => x.pct != null || x.show);
+                const trTgtOf = m => (list => { const r = list.map(pm => lpTrTargetPct(tgtMonths(pm).reduce((a, m2) => a + t(m2), 0), cap, P, cyPct.pctP[pm], cyPct.tgtP[pm])).filter(x => x.pct != null || x.show);
                         if (!list.length) return lpTrTargetPct(0, cap, P);
                         if (r.length <= 1) return r[0] || lpTrTargetPct(0, cap, P);
                         return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(m));
-                const colPart = (() => { const ms = new Set(); (rd.batches || []).forEach(x => Object.keys(fills[x.batch] || {}).forEach(m => { if ((fills[x.batch][m] || 0) > 0) ms.add(m); }));
-                    const sum = [...ms].reduce((a, m) => a + (Number(cyPct.col[m]) || 0), 0);
+                const colPart = (() => { const bset = new Set((rd.batches || []).map(x => x.batch)); const sum = pieces.filter(pc => bset.has(pc.b)).reduce((a, pc) => a + (Number(cyPct.colP[pc.key]) || 0), 0);
                     return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
                 months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
@@ -545,21 +571,21 @@
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
                     // sales target shows (colPlanB, the office: 103 / 551). With no sales target this
                     // month it falls back to what the round put in.
-                    /* Sold % = sold over the transplant qty of the same batches, rounded down (the 225 table: 2,578 of 2,970 = 86%). */ colPct: (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nt = colBatches.reduce((a, b) => a + (Number(b.tr) || 0), 0); if (nt > 0 && ns > 0) return Math.floor(ns / nt * 100); return null; })() ?? (cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesSrc(ym).reduce((q, sm) => q + (fills[b][sm] || 0), 0) * P.colPct / 100), 0))) : null),
+                    /* Sold % = sold over the transplant qty of the same batches, rounded down (the 225 table: 2,578 of 2,970 = 86%). */ colPct: (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nt = colBatches.reduce((a, b) => a + (Number(b.tr) || 0), 0); if (nt > 0 && ns > 0) return Math.floor(ns / nt * 100); return null; })() ?? (cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesLanded(b, ym) * P.colPct / 100), 0))) : null),
                     colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
-                    colPlanB: (sl => Object.keys(fills).map(b => ({ batch: b, qty: Math.round(sl.reduce((a, m) => a + (fills[b][m] || 0), 0) * P.colPct / 100) })).filter(x => x.qty > 0))(salesSrc(ym)),
-                    trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: srcs(ym).reduce((a, pm) => a + tgtMonths(pm).reduce((a2, m) => a2 + (fills[b][m] || 0), 0), 0) })).filter(x => x.qty > 0),
+                    colPlanB: Object.keys(fills).map(b => ({ batch: b, qty: Math.round(salesLanded(b, ym) * P.colPct / 100) })).filter(x => x.qty > 0),
+                    trPlanB: Object.keys(fills).map(b => ({ batch: b, qty: trLanded(b, ym) })).filter(x => x.qty > 0),
                     // The sales target %, the cycle split of colPct (lpCycleTrPct col).
-                    colTarget: (() => { /* Every batch whose sales land in this column adds up (the office: 23% + 67% = 90%). */ const pms = Object.keys(tm).filter(pm => salesOfSrc(pm) === ym && cyPct.col[pm] != null); const src = pms.length ? pms : [lpShiftYM(ym, -P.colMonths)], vals = src.filter(sm => cyPct.col[sm] != null); if (!vals.length) return null; const raw = vals.reduce((a, sm) => a + cyPct.col[sm], 0), allHid = vals.every(sm => cyPct.hid[sm]); return { pct: allHid ? Math.max(1, Math.round(raw)) : raw, show: !allHid || !!P.trShowSmall }; })(),
+                    colTarget: (() => { /* Every batch whose sales land in this column adds up (the office: 23% + 67% = 90%). */ const pms = pieces.map(pc => pc.key).filter(pm => salesOfSrc(pm) === ym && cyPct.colP[pm] != null); const src = pms.length ? pms : [lpShiftYM(ym, -P.colMonths)], vals = src.filter(sm => cyPct.colP[sm] != null); if (!vals.length) return null; const raw = vals.reduce((a, sm) => a + cyPct.colP[sm], 0), allHid = vals.every(sm => cyPct.hid[sm]); return { pct: allHid ? Math.max(1, Math.round(raw)) : raw, show: !allHid || !!P.trShowSmall }; })(),
                     tr: t(ym), trPlan: trPlanOf(ym),
                     trB: Object.keys(fills).filter(b => (fills[b][ym] || 0) > 0).map(b => ({ batch: b, qty: fills[b][ym] })),
                     // ACTUAL transplanted is the one figure read against the plot maximum
                     // capacity (the office: "跟 max capacity 比的只有actual transplant");
                     // every TARGET is the share of its cycle.
                     trPct: cap > 0 && t(ym) > 0 ? (q => q >= (P.trActualFull != null && P.trActualFull !== '' ? Number(P.trActualFull) || 0 : 92) ? 100 : q)(Math.max(1, Math.round(t(ym) / cap * 100))) : null,  // 92% or more reads 100% (the office: 'actual transplant 92%以上都算满 我们主要是看有没有on time')  // ROUNDED, never floored: 3,168 of 12,275 is 25.8, read 26 (the office: 'B11本来26')
-                    trOwn: !!cyPct.own[ym], trHide: !!cyPct.hid[ym] && !P.trShowSmall,
+                    trOwn: pieces.some(pc => pc.A === ym), trHide: !!cyPct.hid[ym] && !P.trShowSmall,
                     trTarget: trTgtOf(ym),
                     salesLag: salesLag[ym] || null, trLag: trLag[ym] || null });
             }
