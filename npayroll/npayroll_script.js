@@ -4329,14 +4329,15 @@ function renderDriftNotice(bar, groups, reverifyCall, page) {
   }
   const pg = page || 'maint';
   const canRe = reverifyCall && may(pg, 'verify') && may(pg, 'unverify');
-  const MAX = 12;
   const items = lines.flatMap(x => x.lines.map(l => (lines.length > 1 ? `${CLAIM_PILL_LABEL[x.g] || x.g} — ` : '') + l));
-  box.innerHTML = `<div class="drift-head">⚠ Operation has changed since this was verified</div>`
-    + `<div class="drift-sub">This claim still shows the figures that were verified. They update only when it is verified again.</div>`
-    + `<ul>${items.slice(0, MAX).map(l => `<li>${esc(l)}</li>`).join('')}`
-    + (items.length > MAX ? `<li>… and ${items.length - MAX} more</li>` : '') + `</ul>`
-    + (canRe ? `<button class="btn btn-primary btn-sm" onclick="${reverifyCall}">↻ Re-verify with the latest figures</button>`
-             : `<div class="drift-sub">Unlock it and Verify again to take the new figures.</div>`);
+  /* One line and a button (the office: make it simple, just make people
+     aware). The figures that moved are on the hover, never a list. */
+  const n = items.length;
+  box.title = items.join('\n');
+  box.innerHTML = `<span class="drift-head">⚠ Operation has changed since this was verified</span>`
+    + `<span class="drift-sub"> · ${n} figure${n === 1 ? '' : 's'} moved. This claim still shows the verified figures.</span>`
+    + (canRe ? ` <button class="btn btn-primary btn-sm" onclick="${reverifyCall}">↻ Re-verify</button>`
+             : `<span class="drift-sub"> Unlock and Verify again to update.</span>`);
 }
 /* Unlock and Verify in one press, for the nurseries named. A verification
    filed with no scope covers every nursery, so it is re-done per nursery. */
@@ -6876,7 +6877,7 @@ function renderDashboard() {
     <div class="dash-charts">
       <div class="card dash-chart">
         <div class="dash-chart-head"><div>
-          <div class="dch-title">By nursery</div>
+          <div class="dch-title">MJM Nursery</div>
           <div class="dch-sub">${esc(monthLabelFull(ym))} · what each kind of work pays</div></div></div>
         <div id="dash-nursery-chart"></div>
       </div>

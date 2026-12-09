@@ -9913,8 +9913,8 @@ old rule failing on 117 of them. Run it after any change to loading pay.
 Verify stores `maintSnapshotOf(g, ym)`: the pay snapshot plus the Loading Seedlings split per nursery
 (`loadSplit`), so the cards, the nursery columns and Not claimed read off the verification too (they
 were live). `maintDrift` compares the live data with it once the batch ledger is in, and
-`renderDriftNotice` puts an amber box under the Work Maintenance and Loading Seedlings strips naming
-each figure that moved, with **Re-verify** (`reverifyMaint`: Unlock + Verify in one press, needs both
+`renderDriftNotice` puts ONE amber line under the Work Maintenance and Loading Seedlings strips
+(*make it simple*): how many figures moved, the list on its hover only, with **Re-verify** (`reverifyMaint`: Unlock + Verify in one press, needs both
 ticks). Nothing is written by the notice. A snapshot from before `loadSplit` keeps the split live.
 `tests/a_verified_claim_says_when_operation_changed.cjs`; nothing to run in the database.
 **EVERY PAYROLL RECORD HOLDS WHAT WAS SIGNED** (*"Nursery Reporting System 里面都需要有这个 … 全部的payroll Record"*).

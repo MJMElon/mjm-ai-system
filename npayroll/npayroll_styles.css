@@ -1105,12 +1105,12 @@ table.inset-last tbody tr > td:last-child .pen { right: 16px; }
 .rep-dl-opt input { width:16px; height:16px; }
 
 /* Operation changed under a verified claim (renderDriftNotice). */
-.drift-notice { margin: 8px 0 12px; padding: 10px 14px; border: 1px solid #f0c36d; background: #fff8e6;
+.drift-notice { margin: 8px 0 12px; padding: 8px 14px; border: 1px solid #f0c36d; background: #fff8e6;
   border-radius: var(--r-md, 8px); color: #7a4d00; font-size: 13px; }
 .drift-notice .drift-head { font-weight: 700; }
-.drift-notice .drift-sub { margin: 2px 0 6px; color: #8a6420; }
-.drift-notice ul { margin: 4px 0 8px 18px; padding: 0; }
-.drift-notice li { margin: 1px 0; }
+.drift-notice .drift-sub { color: #8a6420; }
+.drift-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.drift-notice .btn { margin-left: auto; }
 /* Payroll Summary: each part titled OUTSIDE its table, and it opens and
    closes on that title. */
 .sum-sec { margin-top: 18px; }
