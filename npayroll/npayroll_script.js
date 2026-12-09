@@ -5473,8 +5473,18 @@ const LOCK_SHEETS = {
   seedplant: { label: 'Seed Planting',       scope: () => '' },
   transpl:  { label: 'Transplanting',        scope: () => $('transpl-section').value || '' },
   seedling: { label: 'Seedlings Collection', scope: () => ($('seedling-section') || {}).value || '' },
-  monthly:  { label: 'Monthly Payroll',      scope: () => '' }
+  monthly:  { label: 'Monthly Payroll',      scope: () => '' },
+  /* LOADING SEEDLINGS INCENTIVE HAS A LOCK OF ITS OWN, apart from the
+     Loading Seedlings Salary Claim (which is signed on each nursery's Work
+     Maintenance). One sheet for BNN, UNN 1 and UNN 2 together, so no scope.
+     Its permission is the Work Maintenance page's ticks (`page`), the same
+     page the incentive is drawn on. Verifying FREEZES it: the DO values and
+     the people are written into the verification as a snapshot, so a later
+     AL price, a later % or a moved DO does not move a signed incentive. */
+  loadinc:  { label: 'Loading Seedlings — Incentive', page: 'maint', scope: () => '' }
 };
+/* The Module Assess Control page a sheet's Verify / Unlock ticks live on. */
+const lockPage = (sheet) => (LOCK_SHEETS[sheet] && LOCK_SHEETS[sheet].page) || sheet;
 const lockScope = (sheet) => (LOCK_SHEETS[sheet] ? LOCK_SHEETS[sheet].scope() : '');
 /* What the picker is currently showing, in words. Left on "All sections" it
    is every section of that sheet — which is what verifying then closes, so
@@ -5490,6 +5500,7 @@ function scopeLabel(sheet, scope) {
      is not "all sections" — a strip reading that over a sheet with one
      place on it invites the question of which others there are. */
   if (sheet === 'seedplant') return 'the Pre Nursery';
+  if (sheet === 'loadinc')   return 'BNN, UNN 1 and UNN 2';
   return 'all sections';
 }
 
@@ -5552,7 +5563,7 @@ function renderVerifyBar(sheet, targetId) {
   const ym    = monthValue();
   const scope = lockScope(sheet);
   const why   = sheetLockReason(sheet);
-  const mayVerify = may(sheet, 'verify');
+  const mayVerify = may(lockPage(sheet), 'verify');
   const what  = `${LOCK_SHEETS[sheet].label} · ${scopeLabel(sheet, scope)} · ${monthLabel(ym)}`;
 
   if (why && why.kind === 'month') {
@@ -5576,7 +5587,7 @@ function renderVerifyBar(sheet, targetId) {
                     Its own permission, because it is not the same question
                     as being allowed to verify: the person who signs a sheet
                     is not automatically the person who may unsign it. */
-                 + (may(sheet, 'unverify')
+                 + (may(lockPage(sheet), 'unverify')
                      ? `<button class="btn btn-sm" style="margin-left:10px;"
                           onclick="unverifySheet('${sheet}')">\u21ba Unlock</button>`
                      : '');
@@ -5593,7 +5604,7 @@ function renderVerifyBar(sheet, targetId) {
 /* Verifying is the act that closes a sheet, so it asks plainly first: it
    cannot be taken back from this screen, only by re-opening the month. */
 async function verifySheet(sheet) {
-  if (!mayDo(sheet, 'verify',
+  if (!mayDo(lockPage(sheet), 'verify',
       'You do not have permission to verify this sheet. Ask an admin to grant it in Module Assess Control.')) return;
   if (!MJMPayrollLock.ready()) {
     alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.');
@@ -5609,9 +5620,10 @@ async function verifySheet(sheet) {
      block above renderMaintGlance), not only what can be edited here.
      Worker Record stays exactly as live and editable as always; this is the
      claim choosing to stop reading it. */
+  if (sheet === 'loadinc' && !li.loaded) await loadLoadingIncentive();
   const snapshot = sheet === 'maint'
     ? buildMaintSnapshot(maintLiveView(scope, ym, maintMonthLabel(ym)))
-    : null;
+    : sheet === 'loadinc' ? liSnapshotOf(liClaim(ym)) : null;
   const error = await MJMPayrollLock.verify(_supabase, ym, sheet, scope, userEmail || null, snapshot);
   if (error) { alert('Could not verify: ' + error.message); return; }
   refreshPayrollTab();
@@ -5627,7 +5639,7 @@ async function verifySheet(sheet) {
    Its own permission for the same reason verifying has one: being trusted
    to say a sheet is right is not the same as being trusted to unsay it. */
 async function unverifySheet(sheet) {
-  if (!mayDo(sheet, 'unverify',
+  if (!mayDo(lockPage(sheet), 'unverify',
       'You do not have permission to unlock this sheet. Ask an admin to grant it in Module Assess Control.')) return;
   if (typeof MJMPayrollLock === 'undefined' || !MJMPayrollLock.ready()) {
     alert('Lock Controls are not set up yet — run shared/RUN_ME_npayroll_locks.sql first.');
@@ -5964,6 +5976,8 @@ function approvalRows() {
   if (may('maint') || may('seedling'))
     _pickerOptions('maint-nursery').forEach(o => plan.push({ sheet: 'maint', sub: 'maint',
       sel: 'maint-nursery', scope: o.v, what: 'Work Maintenance & Loading Seedlings', where: o.t }));
+  if (may('maint') || may('seedling'))
+    plan.push({ sheet: 'loadinc', sub: 'seedling', scope: '', what: 'Loading Seedlings — Incentive', where: 'BNN, UNN 1 and UNN 2' });
   if (may('seedplant'))
     plan.push({ sheet: 'seedplant', sub: 'seedplant', scope: '', what: 'Seed Planting', where: 'Pre Nursery' });
   if (may('transpl'))
@@ -6409,7 +6423,7 @@ function _reportStatus(r, scope) {
   const ym = monthValue();
   // Loading Seedlings is one claim over the three nurseries, each verified
   // with its own Work Maintenance.
-  if (r.key === 'loading' || r.key === 'loadinc') {
+  if (r.key === 'loading') {
     const done = CLAIM_NURSERIES.filter(g => MJMPayrollLock.verificationOf(ym, 'maint', g));
     if (done.length === CLAIM_NURSERIES.length) return `<span class="ap-done">✔ Verified (all nurseries)</span>`;
     if (MJMPayrollLock.isMonthLockedStr(ym)) return `<span class="ap-lock">🔒 Month locked</span>`;
@@ -8599,21 +8613,6 @@ function liClaim(ym) {
     dos.push({ date: d.delivery_date, do: d.do_number || '', customer: li.customers[al] || d.remark || '',
                al: d.al_number || '', location, qty, price, value: price == null ? null : qty * price });
   });
-  /* Total sales: every DO delivered this month that is a sale (not
-     cancelled, not a CAL- calibration DO), whoever loaded it, PN included,
-     at its full total_qty. The incentive table above is only what the three
-     gangs loaded, so the two are named apart. */
-  let salesQty = 0, salesValue = 0, salesNoPrice = 0;
-  (maint.doRecords || []).forEach(d => {
-    if (!_doIsLoadingWork(d)) return;
-    if (String(d.delivery_date || '').slice(0, 7) !== ym) return;
-    const q = Number(d.total_qty) || maintDoLines(d).reduce((s, l) => s + (Number(l.qty) || 0), 0);
-    if (!q) return;
-    salesQty += q;
-    const al = String(d.al_number || '').trim().toUpperCase();
-    const pr = Object.prototype.hasOwnProperty.call(li.prices, al) ? li.prices[al] : null;
-    if (pr == null) salesNoPrice++; else salesValue += q * pr;
-  });
   dos.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.do).localeCompare(String(b.do)));
   const qty = dos.reduce((s, x) => s + x.qty, 0);
   const value = dos.reduce((s, x) => s + (x.value || 0), 0);
@@ -8623,70 +8622,105 @@ function liClaim(ym) {
     return { name: w.full_name, role: w.role || '', section: w.section || '', years: (rule.people[w.full_name] || {}).years,
              pct: p.pct, pctFrom: p.from, amount: p.pct == null ? null : value * p.pct / 100 };
   });
-  return { ym, rule, dos, qty, value, noPrice, salesQty, salesValue, salesNoPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
+  return { ym, rule, dos, qty, value, noPrice, people, total: people.reduce((s, p) => s + (p.amount || 0), 0) };
 }
-/* The incentive on paper: the DO table and the person table, as on the
-   screen, off the same liClaim, so the paper cannot disagree with it. */
+/* WHAT A VERIFIED MONTH SHOWS: the figures as they were signed. The
+   snapshot is written by verifySheet('loadinc') and read here; an
+   unverified month is worked out live. Only the figures are kept, never the
+   rule, so a snapshot from any version reads. */
+function liSnapshotOf(C) {
+  return { v: 1, qty: C.qty, value: C.value, noPrice: C.noPrice, total: C.total,
+    dos: C.dos.map(x => ({ date: x.date, do: x.do, customer: x.customer, location: x.location,
+                           qty: x.qty, price: x.price, value: x.value })),
+    people: C.people.map(p => ({ name: p.name, role: p.role, section: p.section, years: p.years,
+                                 pct: p.pct, amount: p.amount })) };
+}
+function liView(ym) {
+  let v = null;
+  try { if (typeof MJMPayrollLock !== 'undefined' && MJMPayrollLock.ready()) v = MJMPayrollLock.verificationOf(ym, 'loadinc', ''); } catch (_) {}
+  const s = v && v.snapshot;
+  if (s && Array.isArray(s.dos) && Array.isArray(s.people)) {
+    return { ym, frozen: true, dos: s.dos, people: s.people, qty: Number(s.qty) || 0, value: Number(s.value) || 0,
+             noPrice: Number(s.noPrice) || 0, total: Number(s.total) || 0 };
+  }
+  return Object.assign(liClaim(ym), { frozen: false });
+}
+
+/* The incentive on paper, in the screen's order: the Summary Claim (who is
+   paid what) on page one, signed underneath with who verified it and when,
+   the line every claim form carries. The DOs behind the value follow from
+   page two, 35 TO A PAGE (the office), the heading repeated on each. The
+   title and the summary leave no room for 35 more on page one, so the DO
+   list starts on a page of its own rather than running 29 there. */
+const LI_PDF_ROWS = 35;
 function downloadLoadingIncentivePDF() {
   return pdfGuard('Loading Seedlings incentive form', _downloadLoadingIncentivePDF);
 }
 function _downloadLoadingIncentivePDF() {
   if (!mayDo('maint', 'export',
       'You do not have permission to download the incentive form.')) return;
-  const ym = monthValue(), C = liClaim(ym);
+  const ym = monthValue(), C = liView(ym);
   const doc = pdfDoc('portrait');
   const fig = v => Number(v || 0).toLocaleString('en-MY');
-  const L = 15, R = 195, FLOOR = 282, H = 6.5;
+  const L = 15, R = 195, FLOOR = 282, H = 6;
   const HF = [237, 244, 240], TF = [220, 232, 225];
   let y = pdfTitle(doc, ['LOADING SEEDLINGS — INCENTIVE', monthLabelFull(ym), 'BNN, UNN 1 and UNN 2'],
     { centerX: 105, lineLeft: L, lineRight: R });
+  let onPage = 0;
+  const newPage = () => { doc.addPage('a4', 'portrait'); y = 20; onPage = 0; };
+  const label = (t) => {
+    if (y + 6 + H + 1 + H > FLOOR || onPage >= LI_PDF_ROWS) newPage();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(27, 67, 50);
+    doc.text(t, L, y + 4); doc.setTextColor(0, 0, 0); y += 6;
+  };
   const table = (heads, widths, rows, foot) => {
     const xs = []; let x = L; widths.forEach(w => { xs.push(x); x += w; });
     const head = () => { heads.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H + 1, t, { bold: true, size: 7.5, fill: HF })); y += H + 1; };
     head();
     rows.forEach(r => {
-      if (y + H > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; head(); }
+      if (onPage >= LI_PDF_ROWS || y + H > FLOOR) { newPage(); head(); }
       r.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { size: 8 }));
-      y += H;
+      y += H; onPage++;
     });
     if (foot) {
-      if (y + H > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; head(); }
+      if (y + H > FLOOR) { newPage(); head(); }
       foot.forEach((t, i) => pdfCell(doc, xs[i], y, widths[i], H, t, { bold: true, size: 8, fill: TF }));
       y += H;
     }
   };
-  table(['No.', 'Date', 'DO Number', 'Customer', 'Location', 'Qty (Palms)', 'Unit Price (RM)', 'Value (RM)'],
-    [10, 20, 26, 44, 22, 20, 20, 18],
-    C.dos.length ? C.dos.map((x, i) => [i + 1, fmtDay(x.date), x.do, x.customer, x.location || '—', fig(x.qty),
-      x.price == null ? '—' : moneyFig(x.price), x.value == null ? '—' : moneyFig(x.value)])
-      : [['', '', '', 'No DO loaded by BNN, UNN 1 or UNN 2 this month.', '', '', '', '']],
-    ['', '', '', 'Total', '', fig(C.qty), '', moneyFig(C.value)]);
-  y += 4;
-  if (y + 12 > FLOOR) { doc.addPage('a4', 'portrait'); y = 20; }
-  doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
-  const note = 'This is only what the BNN, UNN 1 and UNN 2 gangs loaded, not the total sales. Total sales this month: '
-    + fig(C.salesQty) + ' palms' + (C.salesValue ? ', RM ' + moneyFig(C.salesValue) : '')
-    + (C.salesNoPrice ? ' (' + C.salesNoPrice + ' DO' + (C.salesNoPrice === 1 ? '' : 's') + ' with no AL price not in the RM)' : '') + '.';
-  doc.splitTextToSize(note, R - L).forEach(l => { doc.text(l, L, y); y += 3.8; });
-  doc.setTextColor(0, 0, 0);
-  y += 5;
+  label('Loading Seedlings Incentive — Summary Claim');
   table(['No.', 'Person in Charge', 'Role', 'Location', 'Tenure (Years)', 'Incentive (%)', 'Incentive (RM)'],
     [10, 46, 34, 22, 22, 22, 24],
     C.people.length ? C.people.map((p, i) => [i + 1, p.name, p.role, p.section,
       p.years == null || p.years === '' ? '—' : String(p.years), _liPct(p.pct),
       p.amount == null ? '—' : moneyFig(p.amount)])
       : [['', 'No person in charge.', '', '', '', '', '']],
-    ['', 'Total', '', '', '', '', moneyFig(C.total)]);
+    ['', 'Total Incentive', '', '', '', '', moneyFig(C.total)]);
+  if (y + 10 > FLOOR) newPage();
+  y = pdfVerifiedNote(doc, y + 2, 'loadinc', '', R);
+  newPage();
+  label('Loading Seedlings Value');
+  table(['No.', 'Date', 'DO Number', 'Customer', 'Location', 'Qty (Palms)', 'Unit Price (RM)', 'Value (RM)'],
+    [10, 20, 26, 44, 22, 20, 20, 18],
+    C.dos.length ? C.dos.map((x, i) => [i + 1, fmtDay(x.date), x.do, x.customer, x.location || '—', fig(x.qty),
+      x.price == null ? '—' : moneyFig(x.price), x.value == null ? '—' : moneyFig(x.value)])
+      : [['', '', '', 'No DO loaded by BNN, UNN 1 or UNN 2 this month.', '', '', '', '']],
+    ['', '', '', 'Total', '', fig(C.qty), '', moneyFig(C.value)]);
   pdfOut(doc, 'Loading_Seedlings_Incentive_' + ym + '.pdf');
 }
 function _liPct(v) { return v == null ? '—' : (Number(v).toLocaleString('en-MY', { maximumFractionDigits: 3 }) + '%'); }
 
+/* THE SCREEN, in the office's order: the title, its own lock, the Summary
+   Claim (who is paid what), and then the DO value table FOLDED -- one line
+   saying how many DOs and what they come to, opened with a click. The fold
+   is remembered while the page is open, so a redraw does not shut it. */
+let _liDosOpen = false;
 async function renderLoadingIncentivePay() {
   const box = $('loading-incentive');
   if (!box) return;
   if (!li.loaded) { box.innerHTML = `<div class="card"><div class="empty">Loading the incentive…</div></div>`; await loadLoadingIncentive(); }
   const ym = monthValue();
-  const C = liClaim(ym);
+  const C = liView(ym);
   const fig = v => Number(v || 0).toLocaleString('en-MY');
   const doRows = C.dos.length ? C.dos.map((x, i) => `<tr>
       <td>${i + 1}</td><td>${esc(fmtDay(x.date))}</td><td>${esc(x.do)}</td>
@@ -8707,24 +8741,34 @@ async function renderLoadingIncentivePay() {
         <div class="bar-sub">BNN, UNN 1 and UNN 2 · ${esc(monthLabelFull(ym))}</div>
       </div>
     </div>
-    ${li.error ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
+    <div class="verify-bar" id="vb-loadinc"></div>
+    ${li.error && !C.frozen ? `<div class="warn">The incentive could not be read: ${esc(li.error)}</div>` : ''}
     ${C.noPrice ? `<div class="warn">${C.noPrice} DO${C.noPrice === 1 ? ' has' : 's have'} no price on its AL, so ${C.noPrice === 1 ? 'it is' : 'they are'} not in the value.</div>` : ''}
-    <div class="card"><div class="tbl-wrap"><table id="li-do-table">
-      <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Location</th><th>Qty (Palms)</th>
-        <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
-      <tbody>${doRows}</tbody>
-      <tfoot><tr><td colspan="5">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
-    </table></div></div>
-    <p class="foot-note" id="li-sales-note">This is only what the BNN, UNN 1 and UNN 2 gangs loaded, not the total sales.
-      Total sales this month: <b>${fig(C.salesQty)}</b> palms${C.salesValue ? `, RM ${moneyFig(C.salesValue)}` : ''}${C.salesNoPrice ? ` (${C.salesNoPrice} DO${C.salesNoPrice === 1 ? '' : 's'} with no AL price not in the RM)` : ''}.</p>
-    <div class="card" style="margin-top:12px;"><div class="tbl-wrap"><table id="li-pay-table">
+    <div class="sec-label" id="li-summary-label">Loading Seedlings Incentive — Summary Claim</div>
+    <div class="card"><div class="tbl-wrap"><table id="li-pay-table">
       <thead><tr><th>No.</th><th class="l">Person in Charge</th><th>Role</th><th>Location</th>
         <th>Tenure (Years)</th><th>Incentive (%)</th><th>Incentive (RM)</th></tr></thead>
       <tbody>${pRows}</tbody>
       <tfoot><tr><td colspan="6">Total Incentive</td><td class="num">${moneyFig(C.total)}</td></tr></tfoot>
     </table></div></div>
+    <style>#li-do-details[open] .li-dos-hint{display:none}</style>
+    <details class="card li-dos" id="li-do-details" style="margin-top:12px;"${_liDosOpen ? ' open' : ''}
+             ontoggle="_liDosOpen = this.open">
+      <summary class="li-dos-sum" style="cursor:pointer;padding:12px 16px;font-weight:600;">
+        Loading Seedlings Value — ${C.dos.length} DO${C.dos.length === 1 ? '' : 's'} ·
+        ${fig(C.qty)} palms · RM ${moneyFig(C.value)}
+        <span class="li-dos-hint" style="font-weight:400;color:var(--muted,#6b7280);">(click to show)</span>
+      </summary>
+      <div class="tbl-wrap"><table id="li-do-table">
+        <thead><tr><th>No.</th><th>Date</th><th>DO Number</th><th class="l">Customer</th><th>Location</th><th>Qty (Palms)</th>
+          <th>Unit Price (RM)</th><th>Value (RM)</th></tr></thead>
+        <tbody>${doRows}</tbody>
+        <tfoot><tr><td colspan="5">Total</td><td class="num">${fig(C.qty)}</td><td></td><td class="num">${moneyFig(C.value)}</td></tr></tfoot>
+      </table></div>
+    </details>
     <p class="foot-note">Incentive = the month's DO value × the person's %. Shown here only: it is not in the
-      Grand Total above or in the Monthly Payroll. The % is set on Settings, Rates, Incentive.</p>`;
+      Grand Total above or in the Monthly Payroll. The % is set on Settings, Rates, Incentive.${C.frozen ? ' Verified: these are the figures as they were signed.' : ''}</p>`;
+  try { renderVerifyBar('loadinc'); } catch (_) {}
 }
 
 /* ── Settings, Rates, Incentive ── */
