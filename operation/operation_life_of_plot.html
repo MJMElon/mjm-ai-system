@@ -399,7 +399,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=121"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=123"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -453,7 +453,7 @@
     const LP_FULL_WITHIN = 5;
     /* Round target to every is preset OFF too ("只要一个cycle加起来等于100%"):
        the target is the plain split of the cycle, adding to exactly 100. */
-    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, tgtMonth: {}, tgtPct: {}, stages: {} };
+    const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, tgtMonth: {}, tgtSales: {}, tgtPct: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -473,6 +473,7 @@
             maxCapAt: Object.fromEntries(Object.entries(o.maxCapAt || {}).filter(([k, d]) => k && /^\d{4}-\d{2}-\d{2}$/.test(String(d)))),
             // Transplant target months keyed by hand: plot key, then the transplant month it belongs to.
             tgtMonth: Object.fromEntries(Object.entries(o.tgtMonth || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a, v]) => /^\d{4}-\d{2}(\|.+)?$/.test(a) && /^\d{4}-\d{2}$/.test(String(v))))]).filter(([pk, m]) => pk && Object.keys(m).length)),
+            tgtSales: Object.fromEntries(Object.entries(o.tgtSales || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a, v]) => /^\d{4}-\d{2}(\|.+)?$/.test(a) && /^\d{4}-\d{2}$/.test(String(v))))]).filter(([pk, m]) => pk && Object.keys(m).length)),
             // Percentages keyed by hand per batch: plot key, transplant month, then { tr, sales } 0-100.
             tgtPct: Object.fromEntries(Object.entries(o.tgtPct || {}).map(([pk, m]) => [pk, Object.fromEntries(Object.entries(m || {}).filter(([a]) => /^\d{4}-\d{2}$/.test(a)).map(([a, x]) => [a, Object.fromEntries(['tr', 'sales'].filter(f => x && x[f] != null && x[f] !== '' && Number.isFinite(Number(x[f])) && Number(x[f]) >= 0 && Number(x[f]) <= 100).map(f => [f, Math.round(Number(x[f]))]))]).filter(([a, x]) => Object.keys(x).length))]).filter(([pk, m]) => pk && Object.keys(m).length)),
             stages: Object.assign({}, o.stages || {}),
@@ -1277,11 +1278,11 @@
     const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // Earlier tgtMonth settings, newest last: each target change pushes what it replaced (this session only).
     const LP_TGT_UNDO = [];
-    const lpTgtRemember = () => { LP_TGT_UNDO.push(JSON.parse(JSON.stringify(LP_SET.tgtMonth || {}))); if (LP_TGT_UNDO.length > 50) LP_TGT_UNDO.shift(); };
+    const lpTgtRemember = () => { LP_TGT_UNDO.push({ m: JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), s: JSON.parse(JSON.stringify(LP_SET.tgtSales || {})) }); if (LP_TGT_UNDO.length > 50) LP_TGT_UNDO.shift(); };
     async function lpTgtUndo() {
         if (!LP_TGT_UNDO.length || !lpMayEditSettings()) return;
         const prev = LP_TGT_UNDO.pop();
-        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = prev;
+        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = prev.m || {}; v.tgtSales = prev.s || {};
         try {
             const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
             const { error } = await _supabase.from('nops_maint_config').upsert({ key: LP_SET_KEY, txt_value: JSON.stringify(v), note: 'Life of Plot Settings', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
@@ -1300,22 +1301,18 @@
     function lpTgtOpen(plot, ym) {
         if (!lpMayEditSettings()) return;
         LP_TGT_YM = ym;
-        const items = lpTgtItems(plot).filter(x => x.cur === ym);
+        // The sales column ym: every batch whose sales target is in this month, one line each.
+        const items = lpTgtItems(plot).filter(x => x.scur === ym);
         if (!items.length) return;
         LP_TGT_PLOT = plot;
-        const salesFrom = lpShiftYM(ym, -1);
-        // Each batch on its own line: "Batch xxx - xx%". Drag the transplant or the sales handle to another month.
         const rowsHtml = items.map(x => {
-            const names = x.batches.map(b => b.batch).join(', ');
-            const moved = x.keyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.auto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.auto)}">Put back</button>` : '';
+            const moved = x.skeyed ? `<br><span class="muted">Moved from ${esc(lpTgtLabel(x.sauto))}</span> <button type="button" data-tgt-back="${esc(x.a)}" data-auto="${esc(x.sauto)}">Put back</button>` : '';
             return `<tr>` +
-                `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="tr" data-from="${esc(ym)}" title="Drag the transplant target to another month">&#8942;&#8942;</td>` +
-                `<td>Batch ${esc(names)} - ${x.tr != null ? x.tr + '%' : ''}${moved}</td>` +
-                `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="sales" data-from="${esc(salesFrom)}" title="Drag the sales target to another month">&#8942;&#8942;</td>` +
-                `<td>Sales ${x.sales != null ? x.sales + '%' : ''}</td></tr>`;
+                `<td class="drag-h" draggable="true" data-tgt-batch="${esc(x.a)}" data-tgt-kind="sales" data-from="${esc(ym)}" title="Drag this batch's sales to another month">&#8942;&#8942;</td>` +
+                `<td>Batch ${esc(x.batches.map(b => b.batch).join(', '))} - ${x.sales != null ? x.sales + '%' : ''}${moved}</td></tr>`;
         }).join('');
-        const sumPct = f => items.reduce((a, x) => a + (Number(x[f]) || 0), 0);
-        const totalHtml = `<tr class="tot"><td></td><td>Total ${sumPct('tr')}%</td><td></td><td>Sales ${sumPct('sales')}%</td></tr>`;
+        const sumPct = items.reduce((a, x) => a + (Number(x.sales) || 0), 0);
+        const totalHtml = `<tr class="tot"><td></td><td>Sales total ${sumPct}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
             `<table><tbody>${rowsHtml}${totalHtml}</tbody></table>` +
             `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
@@ -1368,6 +1365,7 @@
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const np = Object.assign({}, curP); if (Object.keys(mp).length) np[pk] = mp; else delete np[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt; v.tgtPct = np;
+        if (resetAll) { const sm = JSON.parse(JSON.stringify(LP_SET.tgtSales || {})); if (sm[pk]) { items.filter(x => x.scur === LP_TGT_YM).forEach(x => delete sm[pk][x.a]); if (!Object.keys(sm[pk]).length) delete sm[pk]; } v.tgtSales = sm; }
         lpTgtRemember();
         const btn = box.querySelector('[data-tgt-save]'); if (btn) btn.disabled = true;
         say('Saving…');
@@ -1386,7 +1384,7 @@
     }
     document.addEventListener('click', e => {
         const t = e.target;
-        if (t.closest && t.closest('[data-tgt-back]')) { const b = t.closest('[data-tgt-back]'); const plot = LP_TGT_PLOT, ym = LP_TGT_YM; lpTgtClose(); lpTgtMove(plot, ym, b.dataset.auto, b.dataset.tgtBack); return; }
+        if (t.closest && t.closest('[data-tgt-back]')) { const b = t.closest('[data-tgt-back]'); const plot = LP_TGT_PLOT, ym = LP_TGT_YM; lpTgtClose(); lpSalesMove(plot, ym, b.dataset.auto, b.dataset.tgtBack); return; }
         if (t.closest && t.closest('[data-tgt-undo]')) { lpTgtUndo(); return; }
         const pen = t.closest && t.closest('[data-tgt-pencil]');
         if (pen) { const p = pen.dataset.tgtPencil; LP_TGT_EDIT = LP_TGT_EDIT === p ? null : p; renderRotation(); return; }
@@ -1441,16 +1439,41 @@
         if (!c || !d || c.dataset.tgtPlot !== d.plot) return;
         e.preventDefault();
         const shiftYM = (ym, by) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + by; return (y + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); };
-        if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpTgtMove(d.plot, shiftYM(d.from, 1), shiftYM(c.dataset.tgtYm, 1), d.batch); } }
-        else if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpTgtMove(d.plot, d.from, c.dataset.tgtYm, d.batch); }
+        if (d.kind === 'sales') { if (c.dataset.tgtYm !== d.from) { if (d.batch) lpTgtClose(); lpSalesMove(d.plot, d.from, c.dataset.tgtYm, d.batch); } }
+        else if (c.dataset.tgtYm !== d.from) lpTgtMove(d.plot, d.from, c.dataset.tgtYm);
     });
     document.addEventListener('dragend', () => { LP_TGT_DRAG = null; lpTgtClearOver(); document.getElementById('lp-tgt').classList.remove('lp-tgt-away'); });
-    async function lpTgtMove(plot, from, to, batch) {
+    // Moves the sales target of the batches in the sales column 'from' to the sales column 'to'. Independent of transplant.
+    async function lpSalesMove(plot, from, to, batch) {
         if (!lpMayEditSettings()) return;
-        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.cur === from && (!batch || x.a === batch));
+        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.scur === from && (!batch || x.a === batch));
+        if (!items.length) return;
+        const cur = JSON.parse(JSON.stringify(LP_SET.tgtSales || {})), m = Object.assign({}, cur[pk] || {});
+        items.forEach(x => { if (to === x.sauto) delete m[x.a]; else m[x.a] = to; });
+        const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
+        const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtSales = nt;
+        lpTgtRemember();
+        try {
+            const who = (MJMAccess.user && MJMAccess.user() && MJMAccess.user().email) || null;
+            const { error } = await _supabase.from('nops_maint_config').upsert({ key: LP_SET_KEY, txt_value: JSON.stringify(v), note: 'Life of Plot Settings', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+            if (error) throw error;
+            lpApplySet(v);
+            renderRotation();
+        } catch (e) { LP_TGT_UNDO.pop(); alert('Not saved: ' + ((e && e.message) || e)); }
+    }
+    /* Transplant targets have no batches: a transplant is a quantity of one month, so it moves as a whole.
+       The override is keyed by the transplant month (YYYY-MM); any per-batch key of that month is dropped
+       so the month key is the one the engine reads. Sales are never touched here. */
+    async function lpTgtMove(plot, from, to) {
+        if (!lpMayEditSettings()) return;
+        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.cur === from);
         if (!items.length) return;
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
-        items.forEach(x => { if (to === x.auto) delete m[x.a]; else m[x.a] = to; });
+        [...new Set(items.map(x => x.grp))].forEach(A => {
+            Object.keys(m).filter(k => k.indexOf(A + '|') === 0).forEach(k => delete m[k]);
+            const auto = (items.find(x => x.grp === A) || {}).auto;
+            if (to === auto) delete m[A]; else m[A] = to;
+        });
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt;
         lpTgtRemember();

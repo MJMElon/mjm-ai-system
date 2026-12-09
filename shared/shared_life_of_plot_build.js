@@ -517,6 +517,7 @@
             pieces.forEach(pc => {
                 const po = pOvr[pc.key] || {};
                 tgtEdit.push({ a: pc.key, grp: pc.A, cur: pieceDest[pc.key], auto: autoT[pc.A] || lpShiftYM(pc.A, P.trMonths), keyed: !!pc.own, cy: pc.cy,
+                    scur: ((P.tgtSales || {})[k] || {})[pc.key] || lpShiftYM(pieceDest[pc.key], -1), sauto: lpShiftYM(autoT[pc.A] || lpShiftYM(pc.A, P.trMonths), -1), skeyed: !!((P.tgtSales || {})[k] || {})[pc.key],
                     tr: cyPct.pctP[pc.key] != null ? cyPct.pctP[pc.key] : null, trAuto: cyAuto.pctP[pc.key] != null ? cyAuto.pctP[pc.key] : null, trKeyed: po.tr != null,
                     sales: cyPct.colP[pc.key] != null ? cyPct.colP[pc.key] : null, salesAuto: cyAuto.colP[pc.key] != null ? cyAuto.colP[pc.key] : null, salesKeyed: po.sales != null,
                     batches: [{ batch: pc.b, qty: pc.amt }] });
@@ -524,7 +525,10 @@
             const srcOf = {};
             pieces.forEach(pc => { (srcOf[pieceDest[pc.key]] = srcOf[pieceDest[pc.key]] || []).push(pc.key); });
             // A sales target sits one month before its transplant target (the fixed chain).
-            const salesOfSrc = key => lpShiftYM(pieceDest[key], -1);
+            // Sales are independent of transplant (the office): a batch's sales month is its own, kept in P.tgtSales;
+            // until it is moved it is the month before its transplant target.
+            const ownS = (P.tgtSales || {})[k] || {};
+            const salesOfSrc = key => ownS[key] || lpShiftYM(pieceDest[key], -1);
             const salesSrc = ym => pieces.filter(pc => salesOfSrc(pc.key) === ym).map(pc => pc.key);
             const trLanded = (b, ym) => pieces.filter(pc => pc.b === b && pieceDest[pc.key] === ym).reduce((a, pc) => a + pc.amt, 0);
             const salesLanded = (b, ym) => pieces.filter(pc => pc.b === b && salesOfSrc(pc.key) === ym).reduce((a, pc) => a + pc.amt, 0);
