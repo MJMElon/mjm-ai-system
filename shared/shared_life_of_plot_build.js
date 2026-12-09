@@ -486,7 +486,8 @@
                     const po = pOvr[A] || {};
                     tgtEdit.push({ a: A, cur: tDisp[A], auto: autoT[A], keyed: !!own,
                         cy: i, tr: cyPct.pct[A] != null ? cyPct.pct[A] : null, trAuto: cyAuto.pct[A] != null ? cyAuto.pct[A] : null, trKeyed: po.tr != null,
-                        sales: cyPct.col[A] != null ? cyPct.col[A] : null, salesAuto: cyAuto.col[A] != null ? cyAuto.col[A] : null, salesKeyed: po.sales != null });
+                        sales: cyPct.col[A] != null ? cyPct.col[A] : null, salesAuto: cyAuto.col[A] != null ? cyAuto.col[A] : null, salesKeyed: po.sales != null,
+                        batches: (p.cycles || []).reduce((acc, c) => acc.concat(c.batches.filter(b => (Number((b.tByMonth || {})[A]) || 0) > 0).map(b => ({ batch: b.batch, qty: Number(b.tByMonth[A]) || 0 }))), []) });
                 });
             });
             const srcOf = {};
@@ -725,7 +726,8 @@
             const editOn = !!opt.editable && opt.editPlot === r.plot;
             const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
             const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
-            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
+            const undo = editOn && opt.undoCount > 0 ? ` <button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change">Undo</button>` : '';
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
                 /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
@@ -813,7 +815,7 @@
     }
     const LP_ROT_CSS = `.lp-rot-grid { display:grid; grid-template-columns:64px 56px repeat(12, minmax(66px,1fr)); gap:5px; min-width:1020px; font-variant-numeric:tabular-nums; }
 .lp-rot-plot.two { grid-row:span 2; margin-top:10px; align-self:stretch; display:flex; align-items:center; }
-.lp-rot-rl { align-self:center; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
+.lp-rot-rl { position:relative; align-self:center; font-size:10px; font-weight:800; color:#8a7a68; text-transform:uppercase; letter-spacing:.05em; }
 .lp-rot-cc { min-height:44px; border:1px solid #e1cce4; border-radius:8px; background:#fff; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:3px 4px; font-size:11.5px; }
 /* Target dashed and Actual solid must read apart at a glance (the office:
    "target and actual 的实线虚线对比不明显", then "虚线粗一点"): 3px dashed. A thick dotted line was tried and taken back ("虚线太粗了"). */
