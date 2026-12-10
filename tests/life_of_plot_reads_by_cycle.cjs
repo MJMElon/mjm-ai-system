@@ -625,13 +625,16 @@ const DATA = {
   await p10.click('#lp-ce-add').catch(() => {});
   const boxes10 = await p10.evaluate(() => document.querySelectorAll('.lp-ce-cyc').length);
   ok(before10 === 1 && boxes10 === 2, 'Edit cycles turns the cycle cards into drop targets; + Add cycle adds an empty one', [before10, boxes10]);
-  await p10.evaluate(() => {
-    const chip = document.querySelector('.lp-ce-cyc tr[data-b="275"]'), to = document.querySelector('.lp-ce-cyc[data-ci="1"]');
-    const dt = new DataTransfer();
-    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-    to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
-    to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-  });
+  // A real mouse drag: press the 275 row, move, release over the new (empty) cycle card.
+  {
+    const src = await p10.locator('.lp-ce-cyc tr[data-b="275"]').boundingBox();
+    const dst = await p10.locator('.lp-ce-cyc[data-ci="1"]').boundingBox();
+    await p10.mouse.move(src.x + 40, src.y + src.height / 2);
+    await p10.mouse.down();
+    await p10.mouse.move(src.x + 60, src.y + src.height / 2 + 10, { steps: 3 });
+    await p10.mouse.move(dst.x + 200, dst.y + 40, { steps: 12 });
+    await p10.mouse.up();
+  }
   if (process.env.SHOT) await p10.screenshot({ path: path.join(process.env.SHOT, 'lop_cycle_edit.png'), fullPage: true });
   const moved10 = await p10.evaluate(() => [...document.querySelectorAll('.lp-ce-cyc')].sort((a, b) => a.dataset.ci - b.dataset.ci).map(c => [...c.querySelectorAll('tbody tr[data-b]')].map(x => x.dataset.b).join()));
   ok(moved10.join('|') === '240,270|275', 'dragging the whole 275 row onto the new cycle moves it there', moved10);

@@ -95,6 +95,8 @@
         .lp-ce-row td.batch::before { content:'⠿'; color:#b9a88e; margin-right:8px; font-weight:400; }
         .lp-ce-row:hover td { background:#f2e5f3 !important; }
         .lp-ce-row.drag { opacity:.4; }
+        .lp-ce-ghost { position:fixed; z-index:60; pointer-events:none; background:#fff; color:#2b2116; border:1px solid #b9a88e; border-radius:8px; padding:4px 10px; font-size:13px; font-weight:700; box-shadow:0 6px 16px rgba(0,0,0,.18); opacity:.9; }
+        body.lp-ce-dragging, body.lp-ce-dragging * { user-select:none; cursor:grabbing !important; }
         .lp-ce-new { border:2px dashed #cfaed3; background:#fef9fe; }
         .lp-ce-drop { padding:22px; text-align:center; font-size:14px; font-weight:800; color:#a8957a; }
         .lp-ce-x { margin-left:auto; border:1px solid #e1cce4; background:#fff; color:#8a7a68; border-radius:8px; width:26px; height:26px; cursor:pointer; font-weight:900; }
@@ -1152,24 +1154,60 @@
         h += cyc.slice().reverse().map(c => cycleHtml(c, p).replace('class="panel lp-cyc"', `class="panel lp-cyc lp-ce-cyc" data-ci="${c.n - 1}"`)).join('');
         box.innerHTML = h;
         lpBindTips(box);
-        let dragKey = null;
+        // Pointer drag, not the browser's native drag (that never reached the cards on this page):
+        // press a batch row and move; the card under the pointer lights up; release on it to move the batch.
+        let drag = null;
+        const cardAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.lp-ce-cyc') : null; };
+        const clearOver = () => box.querySelectorAll('.lp-ce-cyc.over').forEach(c => c.classList.remove('over'));
+        const placeGhost = (x, y) => { drag.ghost.style.left = (x + 12) + 'px'; drag.ghost.style.top = (y + 12) + 'px'; };
+        const onMove = e => {
+            if (!drag) return;
+            if (!drag.moved) {
+                if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+                drag.moved = true;
+                drag.tr.classList.add('drag');
+                drag.ghost = document.createElement('div');
+                drag.ghost.className = 'lp-ce-ghost';
+                const nm = drag.tr.querySelector('td.batch');
+                drag.ghost.textContent = nm ? nm.textContent.trim() : drag.key;
+                document.body.appendChild(drag.ghost);
+                document.body.classList.add('lp-ce-dragging');
+            }
+            placeGhost(e.clientX, e.clientY);
+            clearOver();
+            const c = cardAt(e.clientX, e.clientY);
+            if (c && +c.dataset.ci !== drag.from) c.classList.add('over');
+        };
+        const endDrag = e => {
+            if (!drag) return;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', endDrag);
+            window.removeEventListener('pointercancel', endDrag);
+            const d = drag; drag = null;
+            d.tr.classList.remove('drag');
+            if (d.ghost) d.ghost.remove();
+            document.body.classList.remove('lp-ce-dragging');
+            clearOver();
+            if (!d.moved || e.type !== 'pointerup') return;
+            const c = cardAt(e.clientX, e.clientY);
+            if (!c) return;
+            const to = +c.dataset.ci;
+            if (to === d.from || (CYC_EDIT.groups[to] && CYC_EDIT.groups[to].includes(d.key))) return;
+            CYC_EDIT.groups = CYC_EDIT.groups.map(g => g.filter(x => x !== d.key));
+            if (!CYC_EDIT.groups[to]) CYC_EDIT.groups[to] = [];
+            CYC_EDIT.groups[to].push(d.key);
+            lpDrawCycleEditor(p);
+        };
         box.querySelectorAll('.lp-ce-cyc tbody tr[data-b]').forEach(tr => {
-            tr.draggable = true; tr.classList.add('lp-ce-row');
-            tr.addEventListener('dragstart', e => { dragKey = tr.dataset.b; tr.classList.add('drag'); try { e.dataTransfer.setData('text/plain', dragKey); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
-            tr.addEventListener('dragend', () => tr.classList.remove('drag'));
-        });
-        box.querySelectorAll('.lp-ce-cyc').forEach(cy => {
-            cy.addEventListener('dragover', e => { e.preventDefault(); cy.classList.add('over'); });
-            cy.addEventListener('dragleave', e => { if (!cy.contains(e.relatedTarget)) cy.classList.remove('over'); });
-            cy.addEventListener('drop', e => {
-                e.preventDefault(); cy.classList.remove('over');
-                let k = dragKey; try { k = e.dataTransfer.getData('text/plain') || k; } catch (x) {}
-                if (!k) return;
-                const to = +cy.dataset.ci;
-                if (CYC_EDIT.groups[to] && CYC_EDIT.groups[to].includes(k)) return;
-                CYC_EDIT.groups = CYC_EDIT.groups.map(g => g.filter(x => x !== k));
-                CYC_EDIT.groups[to].push(k);
-                lpDrawCycleEditor(p);
+            tr.classList.add('lp-ce-row');
+            tr.addEventListener('pointerdown', e => {
+                if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                const cy = tr.closest('.lp-ce-cyc');
+                drag = { key: tr.dataset.b, tr, from: +cy.dataset.ci, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+                e.preventDefault(); // no text selection while dragging
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', endDrag);
+                window.addEventListener('pointercancel', endDrag);
             });
         });
         box.querySelectorAll('[data-cx]').forEach(x => x.addEventListener('click', () => { CYC_EDIT.groups.splice(+x.dataset.cx, 1); lpDrawCycleEditor(p); }));
