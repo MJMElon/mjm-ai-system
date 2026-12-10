@@ -848,7 +848,7 @@
                 // split the cell into two parts, sales on top and transplant below; otherwise the chips share one part.
                 const movable = editOn && (tgtHere.has(x.ym) || tgtHere.has(lpShiftYM(x.ym, 1)));
                 const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 && !editOn ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
