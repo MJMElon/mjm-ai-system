@@ -789,7 +789,8 @@
                dragged onto another month, and a click opens the percentages for it. */
             const esc = v => String(v).replace(/"/g, '&quot;');
             const editOn = !!opt.editable && opt.editPlot === r.plot;
-            const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
+            // A month is drawn as draggable when a transplant lands in it OR a sales target was moved into it.
+            const tgtHere = new Set((r.tgtEdit || []).flatMap(q => [q.cur, q.scur]));
             const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
             const undo = editOn && opt.undoCount > 0 ? `<button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change" aria-label="Undo the last target change"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
@@ -810,7 +811,9 @@
                 // The transplant target is the total alone (the office: "transplant
                 // target: xxxx (total 号码就好)").
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
-                const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
+                // A sales target moved into a small month is shown, or it could not be seen or dragged again.
+                const salesMoved = (r.tgtEdit || []).some(q => q.scur === x.ym && q.skeyed);
+                const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show || salesMoved), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
                 const tLine0 = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
