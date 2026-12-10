@@ -424,7 +424,9 @@
                catch-up DOs of Aug 2026). It counts in the CULLED month (the office:
                "可以", B2 225: 2,578 keyed in Aug, culled 11 Feb 2026). */
             (p.batches || []).forEach(b => {
-                const cd = String(b.c3Date || b.c3Sort || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
+                // Only a REAL 3rd culling date moves a sale. c3Sort falls back to the day the row was
+                // saved, which is not when the batch was culled: a Dec sale was moved to July that way.
+                const cd = String(b.c3Date || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
                 if (!b.c3Has || cd.length !== 7 || !sb) return;
                 Object.keys(sb).filter(m => m > cd).forEach(m => {
                     const q = sb[m]; delete sb[m]; sb[cd] = (sb[cd] || 0) + q;
