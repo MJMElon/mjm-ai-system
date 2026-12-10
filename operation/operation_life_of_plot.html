@@ -1294,6 +1294,7 @@
     // Delivery orders and plot capacity are read the first time this view opens.
     let ROT = null, ROT_YEAR = '', ROT_P = null;
     let ROT_SCROLL_KEY = null;
+    let ROT_HOLD_SCROLL = false;
     // ONE read of the delivery orders, shared by the map and the rotation view.
     const ensureRot = () => ROT_P || (ROT_P = loadRotation());
     async function loadRotation() {
@@ -1355,7 +1356,7 @@
         const totalHtml = `<tr class="tot"><td></td><td>Sales total ${sumPct}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
             `<table><tbody>${rowsHtml}${totalHtml}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="tr">Reset transplant</button><button type="button" data-tgt-reset="sales">Reset sales</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     function lpTgtClose() { document.getElementById('lp-tgt').hidden = true; LP_TGT_PLOT = null; }
@@ -1441,7 +1442,9 @@
         });
         await lpTgtWriteSplit(plot, changes, pins);
     }
-    async function lpTgtSave(resetAll) {
+    // resetKind: undefined = Save; 'tr' = reset only the transplant; 'sales' = reset only the sales; true = both.
+    async function lpTgtSave(resetKind) {
+        const resetAll = !!resetKind, resetTr = resetKind === true || resetKind === 'tr', resetSales = resetKind === true || resetKind === 'sales';
         const box = document.getElementById('lp-tgt-body');
         const say = t => { const m = box.querySelector('.lp-tgt-msg'); if (m) m.textContent = t; };
         if (!lpMayEditSettings()) { say('Only an Operation admin can change targets.'); return; }
@@ -1452,14 +1455,15 @@
         // Reset returns every batch group this window shows to automatic: its transplant month, its
         // splits and its percentages. Month keys are the group (A), not the piece (A|...), so both are cleared.
         const resetGrps = resetAll ? new Set(items.filter(x => x.cur === LP_TGT_YM || x.scur === LP_TGT_YM).map(x => x.grp)) : new Set();
-        if (resetAll) {
-            Object.keys(m).forEach(k => { if ([...resetGrps].some(g => k === g || k.indexOf(g + '|') === 0)) delete m[k]; });
-            items.filter(x => resetGrps.has(x.grp)).forEach(x => { delete mp[x.a]; delete mp[x.grp]; });
-        }
+        // Clear only the chosen kind of a percentage record (tr or sales), dropping the record when empty.
+        const clearKind = (a, f) => { const rec = Object.assign({}, mp[a] || {}); delete rec[f]; if (Object.keys(rec).length) mp[a] = rec; else delete mp[a]; };
+        if (resetTr) Object.keys(m).forEach(k => { if ([...resetGrps].some(g => k === g || k.indexOf(g + '|') === 0)) delete m[k]; });
+        if (resetAll) items.filter(x => resetGrps.has(x.grp)).forEach(x => { if (resetTr) clearKind(x.a, 'tr'); if (resetSales) clearKind(x.a, 'sales'); if (resetTr) clearKind(x.grp, 'tr'); if (resetSales) clearKind(x.grp, 'sales'); });
         box.querySelectorAll('[data-tgt-a]').forEach(inp => {
             if (inp.dataset.tgtPct) return;
+            if (resetSales && !resetTr) return; // the sales reset leaves the transplant months alone
             const a = inp.dataset.tgtA, it = items.find(x => x.a === a) || {};
-            const v = resetAll ? '' : String(inp.value || '').trim();
+            const v = resetTr ? '' : String(inp.value || '').trim();
             if (!v || v === it.auto) { delete m[a]; return; }
             if (!/^\d{4}-\d{2}$/.test(v)) { bad = true; return; }
             if (v !== it.cur) m[a] = v;
@@ -1467,7 +1471,8 @@
         // Percentages: keyed only where they differ from the automatic figure; empty or equal drops the key.
         box.querySelectorAll('[data-tgt-pct]').forEach(inp => {
             const f = inp.dataset.tgtPct, a = inp.dataset.tgtA;
-            const raw = resetAll ? '' : String(inp.value || '').trim();
+            const clearThis = resetKind === true || resetKind === f;
+            const raw = clearThis ? '' : String(inp.value || '').trim();
             const rec = Object.assign({}, mp[a] || {});
             if (!raw) delete rec[f];
             else if (/^\d+$/.test(raw) && +raw <= 100) rec[f] = +raw;
@@ -1493,10 +1498,12 @@
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const np = Object.assign({}, curP); if (Object.keys(mp).length) np[pk] = mp; else delete np[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt; v.tgtPct = np;
-        if (resetAll) {
+        if (resetAll && resetSales) {
             const sm = JSON.parse(JSON.stringify(LP_SET.tgtSales || {}));
             if (sm[pk]) { items.filter(x => resetGrps.has(x.grp)).forEach(x => delete sm[pk][x.a]); if (!Object.keys(sm[pk]).length) delete sm[pk]; }
             v.tgtSales = sm;
+        }
+        if (resetAll && resetTr) {
             const sp = JSON.parse(JSON.stringify(LP_SET.tgtSplit || {}));
             if (sp[pk]) { resetGrps.forEach(g => delete sp[pk][g]); if (!Object.keys(sp[pk]).length) delete sp[pk]; }
             v.tgtSplit = sp;
@@ -1528,7 +1535,7 @@
         if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot && t.closest && t.closest('.lp-rot-cc.tgt .ln.t')) { lpTgtOpenTr(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
         if (t.closest && t.closest('[data-tgt-cancel]')) { lpTgtClose(); return; }
         if (t.closest && t.closest('[data-tgt-save]')) { lpTgtSave(false); return; }
-        if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(true); return; }
+        if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(t.closest('[data-tgt-reset]').dataset.tgtReset === 'sales' ? 'sales' : 'tr'); return; }
         if (t.id === 'lp-tgt') lpTgtClose();
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('lp-tgt').hidden) lpTgtClose(); });
@@ -1566,6 +1573,9 @@
         await lpTgtWriteSplit(plot, { [A]: list }, pins);
     });
     document.addEventListener('dragstart', e => {
+        // A grid cell holds a sales chip and a transplant chip: the drag shows the chip that was pressed.
+        const cellDrag = e.target && e.target.closest ? e.target.closest('.lp-rot-cc.tgt[data-tgt-drop]') : null;
+        if (cellDrag && e.dataTransfer) { const chip = cellDrag.querySelector(LP_TGT_PRESS === 'sales' ? '.ln.s' : '.ln.t'); if (chip) { try { e.dataTransfer.setDragImage(chip, 12, 10); } catch (_) {} } }
         const bt = e.target && e.target.closest ? e.target.closest('[data-tgt-batch]') : null;
         if (bt && bt.dataset.tgtMoves !== undefined) {
             LP_TGT_DRAG = { plot: LP_TGT_PLOT, from: bt.dataset.from, kind: 'tr', moves: JSON.parse(bt.dataset.tgtMoves || '[]') };
@@ -1706,6 +1716,8 @@
         grid.innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
         if (scrollKey === ROT_SCROLL_KEY && wrapKeep) wrapKeep.scrollLeft = keepLeft; else lpRotScrollTo(ROT_YEAR + '-01');
         ROT_SCROLL_KEY = scrollKey;
+        // The redraw fires scroll events; they must not read a year off the screen (that moved the view to 2027).
+        ROT_HOLD_SCROLL = true; requestAnimationFrame(() => requestAnimationFrame(() => { ROT_HOLD_SCROLL = false; }));
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
     }
     /* ONE YEAR AT A TIME (the office: "我不要一半一半的 我scroll到2027的时候就
@@ -1784,6 +1796,7 @@
         }, true);
         // A drag of the scroll bar comes to rest on a whole month.
         wrap.addEventListener('scroll', () => {
+            if (ROT_HOLD_SCROLL) return;
             lpRotYearOnScreen();
             clearTimeout(settle);
             settle = setTimeout(() => {
@@ -1792,6 +1805,7 @@
             }, 180);
         });
         window.addEventListener('resize', () => {
+            if (ROT_HOLD_SCROLL) return;
             const y = ROT_YEAR; lpRotSize(); if (y) lpRotScrollTo(y + '-01');
         });
     }
