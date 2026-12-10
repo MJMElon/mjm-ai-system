@@ -585,10 +585,17 @@
                 const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
                 // Every batch of this sales-target cell is listed, whatever round it is in (the office:
                 // the 90% target holds 228 and 229, so both show). Batches of the round are kept as before.
-                const srcBatches = (rd.batches || []).filter(x => srcSet.has(x.batch));
-                const extraBatches = [...srcSet].filter(b => !srcBatches.some(x => x.batch === b)).map(b => ({ batch: b,
-                    sold: Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0),
-                    total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
+                // The actual cell of a month is the sales-target group whose batches sold in this month (the
+                // office: 2%, sold in May on a target set in February, lists 228 and 229 both). It shows the
+                // group's cumulative sales over the group's transplant.
+                const tgtOfB = b => { const pc = pieces.find(p => p.b === b); return pc ? salesOfSrc(pc.key) : null; };
+                const grpCount = {}; Object.keys(SB[k] || {}).forEach(b => { const q = (SB[k][b] || {})[ym] || 0; const g = q > 0 ? tgtOfB(b) : null; if (g) grpCount[g] = (grpCount[g] || 0) + q; });
+                const grpYm = Object.keys(grpCount).sort((x, y) => grpCount[y] - grpCount[x])[0];
+                const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm) : [];
+                const sumSold = b => Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0);
+                const grpCumV = grpB.reduce((a, b) => a + sumSold(b), 0), grpMineV = grpB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
+                const srcBatches = grpB.map(b => ({ batch: b, sold: sumSold(b), total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
+                const extraBatches = [];
                 const colBatches = srcBatches.concat(extraBatches).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
@@ -613,7 +620,7 @@
                         return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(m));
                 const colPart = (() => { const bset = new Set((rd.batches || []).map(x => x.batch)); const sum = pieces.filter(pc => bset.has(pc.b)).reduce((a, pc) => a + (Number(pieceCol[pc.key]) || 0), 0);
                     return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: grpCumV, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: grpMineV, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
