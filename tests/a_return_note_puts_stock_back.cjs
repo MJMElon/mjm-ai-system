@@ -136,14 +136,28 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   await page.goto('http://localhost:8777/operation/operation_stock_sales.html', { waitUntil: 'load' });
   await page.waitForTimeout(500);
 
-  console.log('\n3. The tab');
+  console.log('\n3. Seedling Sales Control SHOWS the records and writes nothing');
   yes('Customer Order Management has a Return Note tab', await page.locator('#cust-main-tabs [data-main-tab="return"]').count());
   const opened = await page.evaluate(() => { try { selectCustMainTab('return'); return true; } catch (e) { return e.message; } });
   check('pressing it opens the Return Note view', opened, true);
-  await page.waitForSelector('#rn-new-btn', { timeout: 5000 }).catch(() => {});
+  await page.waitForSelector('#rn-table', { timeout: 5000 }).catch(() => {});
   yes('the view is shown and Booking is hidden', await page.evaluate(() =>
     !document.getElementById('cust-view-return').classList.contains('hidden') &&
     document.getElementById('cust-view-booking').classList.contains('hidden')));
+  check('it has NO + New Return Note button', await page.locator('#rn-new-btn').count(), 0);
+  yes('it points to Customer Order Monitoring instead', (await page.getAttribute('#rn-edit-link', 'href').catch(() => '')) === 'operation_return_note.html');
+  await page.evaluate(() => MJMReturnTab.openNew()).catch(() => {});
+  check('and the writer refuses in code, not only by a missing button', await page.locator('#rn-new-modal').count(), 0);
+
+  console.log('\n3b. Customer Order Monitoring has Return Note after AL, and writes');
+  for (const f of ['operation_booking.html', 'operation_delivery.html', 'operation_ba.html']) {
+    const h = fs.readFileSync(path.join(ROOT, 'operation', f), 'utf8');
+    const al = h.indexOf('Approval Letter (AL)</button>'), rn = h.indexOf('id="tab-rn"');
+    yes(f + ' has a Return Note tab after AL', al > 0 && rn > al && /operation_return_note\.html/.test(h));
+  }
+  await page.goto('http://localhost:8777/operation/operation_return_note.html', { waitUntil: 'load' });
+  await page.waitForSelector('#rn-new-btn', { timeout: 5000 }).catch(() => {});
+  yes('the Return Note tab is the lit one', await page.locator('#tab-rn.active-rn').count());
   yes('it has a + New Return Note button', await page.locator('#rn-new-btn').count());
 
   console.log('\n4. A cancelled DO cannot be returned against');
@@ -206,7 +220,14 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   yes('the list says Done once nothing is left in the RETURN area', /Done/.test(row2));
   check('and offers no Delete once decided', await page.locator('#rn-table .rn-btn-del').count(), 0);
 
-  console.log('\n8. No page errors');
+  console.log('\n8. Seedling Sales Control draws no write button on a row');
+  await page.goto('http://localhost:8777/operation/operation_stock_sales.html', { waitUntil: 'load' });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { selectCustMainTab('return'); }).catch(() => {});
+  await page.waitForSelector('#rn-table', { timeout: 5000 }).catch(() => {});
+  check('with no Decide and no Delete on it', await page.locator('#rn-table .rn-btn').count(), 0);
+
+  console.log('\n9. No page errors');
   check('page errors', errors, []);
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
