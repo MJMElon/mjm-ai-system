@@ -581,7 +581,9 @@
                 // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
                 const srcSet = new Set(Object.keys(fills).filter(b => salesLanded(b, ym) > 0));
                 const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
-                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
+                // Actual follows what really happened: a batch shows in a month once it has sold by then
+                // (the DO date), whatever its sales target says. Only the target moves with edits.
+                const colBatches = (rd.batches || []).filter(x => sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
