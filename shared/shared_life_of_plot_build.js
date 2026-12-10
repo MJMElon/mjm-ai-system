@@ -591,7 +591,9 @@
                 const tgtOfB = b => { const pc = pieces.find(p => p.b === b); return pc ? salesOfSrc(pc.key) : null; };
                 const grpCount = {}; Object.keys(SB[k] || {}).forEach(b => { const q = (SB[k][b] || {})[ym] || 0; const g = q > 0 ? tgtOfB(b) : null; if (g) grpCount[g] = (grpCount[g] || 0) + q; });
                 const grpYm = Object.keys(grpCount).sort((x, y) => grpCount[y] - grpCount[x])[0];
-                const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm) : [];
+                // A batch culled in an EARLIER month is out of every later cell, its own group included.
+                const culledBeforeG = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) < ym; };
+                const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm && !culledBeforeG(b)) : [];
                 const sumSold = b => Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0);
                 // A batch that is not yet 3rd culled stays in the cells after its own: it is carried into every
                 // later cell until its culling (the office: 234 and 237 not culled go down to the next month).
