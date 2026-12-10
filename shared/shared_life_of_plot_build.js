@@ -594,6 +594,10 @@
                 const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm) : [];
                 const sumSold = b => Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0);
                 const grpCumV = grpB.reduce((a, b) => a + sumSold(b), 0), grpMineV = grpB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
+                // The percentage is over the group's SALES TARGET, times the target % of its month (the office:
+                // 400 of 530 target = 75%, of the 7% target = 5.25%). Transplant is only the base of the target.
+                const grpTgtAmt = grpB.reduce((a, b) => a + salesLanded(b, grpYm) * P.colPct / 100, 0);
+                const grpTgtPct = grpYm ? pieces.filter(pc => salesOfSrc(pc.key) === grpYm && cyPct.colP[pc.key] != null).reduce((a, pc) => a + cyPct.colP[pc.key], 0) : 0;
                 const srcBatches = grpB.map(b => ({ batch: b, sold: sumSold(b), total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
                 const extraBatches = [];
                 const colBatches = srcBatches.concat(extraBatches).map(x => { const m = pb[x.batch] || {};
@@ -626,7 +630,7 @@
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
                     // sales target shows (colPlanB, the office: 103 / 551). With no sales target this
                     // month it falls back to what the round put in.
-                    /* Sold % = sold over the transplant qty of the same batches, rounded down (the 225 table: 2,578 of 2,970 = 86%). */ colPct: (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nt = colBatches.reduce((a, b) => a + (Number(b.tr) || 0), 0); if (nt > 0 && ns > 0) return Math.floor(ns / nt * 100); return null; })() ?? (cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesLanded(b, ym) * P.colPct / 100), 0))) : null),
+                    /* Sold % = sold over the transplant qty of the same batches, rounded down (the 225 table: 2,578 of 2,970 = 86%). */ colPct: (grpYm && grpTgtAmt > 0 && grpTgtPct > 0 && grpCumV > 0) ? Math.floor(grpCumV / grpTgtAmt * grpTgtPct) : (() => { const ns = colBatches.reduce((a, b) => a + (Number(b.sold) || 0), 0), nt = colBatches.reduce((a, b) => a + (Number(b.tr) || 0), 0); if (nt > 0 && ns > 0) return Math.floor(ns / nt * 100); return null; })() ?? (cum > 0 ? ((pl => pl > 0 ? Math.floor(cum / pl * 100) : (rt => rt > 0 ? Math.floor(cum / rt * 100) : (cap > 0 ? Math.floor(cum / cap * 100) : null))((rd.batches || []).reduce((a, x) => a + (Number(x.total) || 0), 0)))(Object.keys(fills).reduce((a, b) => a + Math.round(salesLanded(b, ym) * P.colPct / 100), 0))) : null),
                     colPlan: Math.round(salesSrc(ym).reduce((a, m) => a + t(m), 0) * P.colPct / 100),
                     // The batches each target is made of, for the hover (the office:
                     // "target也是一样写法 batch xxx: xxxx").
