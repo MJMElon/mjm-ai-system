@@ -863,7 +863,7 @@
                     const L = ['Batch&#9;Transplant qty&#9;Actual sales&#9;{span}Sold percentage']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.tr)}&#9;${fmt(b.sold)}&#9;`))
                         .concat(['—', `Total&#9;${fmt(bl.reduce((a, b) => a + b.tr, 0))}&#9;${fmt(sd)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
-                    if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
+                    if (!bl.every(b => b.culled)) return L.concat(['sales ongoing in following month']).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                     const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
