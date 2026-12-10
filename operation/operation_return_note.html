@@ -15,13 +15,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
-        body { background-color: #f8fafc; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
-        .bg-pattern { position: fixed; inset: 0; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 24px 24px; z-index: -2; opacity: 0.5; }
+        body { background-color: #fff7ed; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+        .bg-pattern { position: fixed; inset: 0; background-image: radial-gradient(#fed7aa 1px, transparent 1px); background-size: 24px 24px; z-index: -2; opacity: 0.5; }
         .glass-panel { background-color: rgba(255, 255, 255, 0.85); backdrop-filter: blur(24px); border: 1px solid #ffffff; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15); }
         .tab-btn { padding: 12px 24px; font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; border-radius: 16px; transition: all 0.3s; color: #64748b; background: transparent; text-align: center; display: flex; align-items: center; justify-content: center; white-space: nowrap;}
-        .tab-btn.active-rn { background: #7c3aed; color: white; box-shadow: 0 4px 10px -2px rgba(124, 58, 237, 0.4); }
+        .tab-btn.active-rn { background: #f97316; color: white; box-shadow: 0 4px 10px -2px rgba(249, 115, 22, 0.4); }
         .rn-search { padding: 10px 14px; border-radius: 12px; border: 1px solid #cbd5e1; font-size: 13px; background-color: #ffffff; font-weight: 600; outline: none; }
-        .rn-search:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,0.1); }
+        .rn-search:focus { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); }
         /* The table and the Return Note pieces, the same rules as on
            operation_stock_sales.html, which draws the same list read only. */
         .scroll-x-fade{overflow-x:auto;scrollbar-width:thin;}
@@ -29,7 +29,7 @@
         .scroll-x-fade::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
         .rn-btn{font-size:11px;font-weight:800;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;}
         .rn-btn:disabled{opacity:.5;cursor:default;}
-        .rn-btn-go{background:#7c3aed;border-color:#7c3aed;color:#fff;}
+        .rn-btn-go{background:#f97316;border-color:#f97316;color:#fff;}
         .rn-btn-del{color:#b91c1c;border-color:#fecaca;}
         .rn-in{font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;outline:none;}
         .rn-lbl{display:block;font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
@@ -76,12 +76,12 @@
 
     <div class="w-full max-w-[1400px] mx-auto z-10 space-y-6 py-4">
 
-        <div class="glass-panel p-6 rounded-[2rem] flex flex-col items-center gap-4 relative overflow-hidden border-l-[12px] border-violet-500">
+        <div class="glass-panel p-6 rounded-[2rem] flex flex-col items-center gap-4 relative overflow-hidden border-l-[12px] border-orange-500">
             <div class="flex flex-col md:flex-row w-full items-center justify-between z-30 relative gap-4">
                 <button onclick="window.location.href='operation_dashboard.html'" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 uppercase tracking-widest bg-slate-100 hover:bg-slate-200 px-5 py-3 rounded-xl transition-colors flex items-center gap-2 self-start md:self-auto shadow-sm">
                     <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg> Back
                 </button>
-                <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-800 via-indigo-600 to-blue-500 drop-shadow-sm pb-1 text-center" style="word-spacing: 0.2em;">Customer Order Monitoring</h1>
+                <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-orange-700 via-orange-600 to-orange-500 drop-shadow-sm pb-1 text-center" style="word-spacing: 0.2em;">Customer Order Monitoring</h1>
                 <div class="hidden md:block w-[130px]"></div>
             </div>
 
@@ -93,7 +93,7 @@
             </div>
         </div>
 
-        <div class="glass-panel p-6 md:p-8 rounded-[2.5rem] min-h-[500px] border-l-[12px] border-violet-500 shadow-xl">
+        <div class="glass-panel p-6 md:p-8 rounded-[2.5rem] min-h-[500px] border-l-[12px] border-orange-500 shadow-xl">
             <div class="flex flex-col md:flex-row justify-between items-center mb-5 gap-4 border-b-2 border-slate-100 pb-5">
                 <h2 class="font-black text-slate-800 uppercase tracking-widest text-lg w-full md:w-auto">Return Note List</h2>
                 <input id="rn-search" type="text" class="rn-search w-full md:w-72" placeholder="Search RN, DO, AL or customer..." oninput="MJMReturnTab.render()">
