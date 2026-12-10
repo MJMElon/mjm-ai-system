@@ -1293,6 +1293,7 @@
     }
     // Delivery orders and plot capacity are read the first time this view opens.
     let ROT = null, ROT_YEAR = '', ROT_P = null;
+    let ROT_SCROLL_KEY = null;
     // ONE read of the delivery orders, shared by the map and the rotation view.
     const ensureRot = () => ROT_P || (ROT_P = loadRotation());
     async function loadRotation() {
@@ -1698,8 +1699,13 @@
         grid.classList.toggle('scroll', !!all.length);
         ROT_NM = nM;
         lpRotSize();
+        // Redrawing after an edit keeps where the screen was: the view moves to a year only when the
+        // year or the nursery changes (a year chip, a new nursery), never because a target was dragged.
+        const wrapKeep = document.querySelector('#lp-rot .lp-rot-wrap'), keepLeft = wrapKeep ? wrapKeep.scrollLeft : 0;
+        const scrollKey = NUR + '|' + ROT_YEAR;
         grid.innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
-        lpRotScrollTo(ROT_YEAR + '-01');
+        if (scrollKey === ROT_SCROLL_KEY && wrapKeep) wrapKeep.scrollLeft = keepLeft; else lpRotScrollTo(ROT_YEAR + '-01');
+        ROT_SCROLL_KEY = scrollKey;
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
     }
     /* ONE YEAR AT A TIME (the office: "我不要一半一半的 我scroll到2027的时候就

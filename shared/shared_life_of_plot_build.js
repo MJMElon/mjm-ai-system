@@ -583,7 +583,13 @@
                 // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
                 const srcSet = new Set(Object.keys(fills).filter(b => salesLanded(b, ym) > 0));
                 const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
-                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
+                // Every batch of this sales-target cell is listed, whatever round it is in (the office:
+                // the 90% target holds 228 and 229, so both show). Batches of the round are kept as before.
+                const srcBatches = (rd.batches || []).filter(x => srcSet.has(x.batch));
+                const extraBatches = [...srcSet].filter(b => !srcBatches.some(x => x.batch === b)).map(b => ({ batch: b,
+                    sold: Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0),
+                    total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
+                const colBatches = srcBatches.concat(extraBatches).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
@@ -865,7 +871,8 @@
                 // "只需要show plan和cumulative的").
                 // ONE colour for sales, never light to dark (the office: "sales我也不要
                 // 浅到深 固定一个颜色就好").
-                const sl = x.colMine > 0 ? `<span class="ln s s1" title="${tipASx}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
+                // A month with no batch of its own sales target has no actual figure (the office: B11 Aug has nothing).
+                const sl = x.colMine > 0 && (x.colBatches || []).length ? `<span class="ln s s1" title="${tipASx}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
                 const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1" title="${tipAT}">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 const tipA = !sl && !tl ? [x.col > 0 ? tipASx : '', tipAT].filter(Boolean).join('&#10;') : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
