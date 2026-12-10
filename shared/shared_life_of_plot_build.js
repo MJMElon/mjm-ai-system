@@ -580,8 +580,10 @@
                 // the sales (it is in this month's sales target, or it has sold something so far). A
                 // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
                 const srcSet = new Set(Object.keys(fills).filter(b => salesLanded(b, ym) > 0));
-                const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
-                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
+                // Each sales-target month reads only its own batches (the office: 83% and 7% are
+                // two targets, so two cells). A batch planted on two different days is two pieces,
+                // each landing in its own month, so it reads in each of them.
+                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
