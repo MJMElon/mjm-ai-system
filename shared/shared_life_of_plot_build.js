@@ -593,12 +593,18 @@
                 const grpYm = Object.keys(grpCount).sort((x, y) => grpCount[y] - grpCount[x])[0];
                 const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm) : [];
                 const sumSold = b => Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0);
-                const grpCumV = grpB.reduce((a, b) => a + sumSold(b), 0), grpMineV = grpB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
+                // A batch that is not yet 3rd culled stays in the cells after its own: it is carried into every
+                // later cell until its culling (the office: 234 and 237 not culled go down to the next month).
+                const isCulledBy = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) <= ym; };
+                const grpSetB = new Set(grpB);
+                const carryB = Object.keys(fills).filter(b => { const g = tgtOfB(b); return g && g <= ym && !grpSetB.has(b) && !isCulledBy(b) && sumSold(b) > 0; });
+                const listB = grpB.concat(carryB);
+                const grpCumV = listB.reduce((a, b) => a + sumSold(b), 0), grpMineV = listB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
                 // The percentage is over the group's SALES TARGET, times the target % of its month (the office:
                 // 400 of 530 target = 75%, of the 7% target = 5.25%). Transplant is only the base of the target.
                 const grpTgtAmt = grpB.reduce((a, b) => a + salesLanded(b, grpYm) * P.colPct / 100, 0);
                 const grpTgtPct = grpYm ? pieces.filter(pc => salesOfSrc(pc.key) === grpYm && cyPct.colP[pc.key] != null).reduce((a, pc) => a + cyPct.colP[pc.key], 0) : 0;
-                const srcBatches = grpB.map(b => ({ batch: b, sold: sumSold(b), total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
+                const srcBatches = listB.map(b => ({ batch: b, sold: sumSold(b), total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
                 const extraBatches = [];
                 const colBatches = srcBatches.concat(extraBatches).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
@@ -843,12 +849,12 @@
                 const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show || salesMoved), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
-                const tLine0 = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
+                const tLine0 = tT ? `<span class="ln t"${opt.editable ? '' : ` title="${tipTT}"`}>${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
                 // In edit mode each batch is its own draggable chip (the office: 格子里要把两个批次分开, 我才能拖动各个批次).
                 // split the cell into two parts, sales on top and transplant below; otherwise the chips share one part.
                 const movable = editOn && (tgtHere.has(x.ym) || tgtHere.has(lpShiftYM(x.ym, 1)));
                 const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 && !editOn ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 && !opt.editable ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s"${opt.editable ? '' : ` title="${tipTS}"`}>${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
