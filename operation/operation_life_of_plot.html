@@ -1339,7 +1339,10 @@
         const seen = new Set();
         return (row && row.tgtEdit || []).filter(x => !seen.has(x.a) && seen.add(x.a)).sort((x, y) => x.a.localeCompare(y.a));
     }
+    // The target window is for editing: the native title tooltip of the target cells behind it is removed.
+    function lpStripTgtTitles() { document.querySelectorAll('#lp-rot .lp-rot-cc.tgt[title]').forEach(c => c.removeAttribute('title')); }
     function lpTgtOpen(plot, ym) {
+        lpStripTgtTitles();
         if (!lpMayEditSettings()) return;
         LP_TGT_YM = ym;
         // The sales column ym: every batch whose sales target is in this month, one line each.
@@ -1365,6 +1368,7 @@
        a box to split off more. Parts and the remainder are dragged or put back here. */
     const lpTgtParts = (pk, A) => (((LP_SET.tgtSplit || {})[pk] || {})[A]) || [];
     function lpTgtOpenTr(plot, ym) {
+        lpStripTgtTitles();
         if (!lpMayEditSettings()) return;
         const items = lpTgtItems(plot).filter(x => x.cur === ym);
         if (!items.length) { if (!document.getElementById('lp-tgt').hidden) lpTgtClose(); return; }
