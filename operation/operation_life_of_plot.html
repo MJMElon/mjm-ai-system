@@ -1628,10 +1628,16 @@
     // Moves the sales target of the batches in the sales column 'from' to the sales column 'to'. Independent of transplant.
     async function lpSalesMove(plot, from, to, batch) {
         if (!lpMayEditSettings()) return;
-        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.scur === from && (!batch || x.a === batch));
+        const pk = lpPlotKey(plot), allItems = lpTgtItems(plot), items = allItems.filter(x => x.scur === from && (!batch || x.a === batch));
         if (!items.length) return;
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtSales || {})), m = Object.assign({}, cur[pk] || {});
         items.forEach(x => { if (to === x.sauto) delete m[x.a]; else m[x.a] = to; });
+        // Moving a whole sales month moves the later sales months by the same number of months (the chain).
+        if (!batch) {
+            const mi = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7);
+            const delta = mi(to) - mi(from);
+            allItems.filter(x => x.scur > from && !items.includes(x)).forEach(x => { const ns = lpShiftYM(x.scur, delta); if (ns === x.sauto) delete m[x.a]; else m[x.a] = ns; });
+        }
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtSales = nt;
         lpTgtRemember();
@@ -1650,13 +1656,12 @@
         if (!lpMayEditSettings()) return;
         const pk = lpPlotKey(plot), allItems = lpTgtItems(plot).filter(x => x.part == null), items = allItems.filter(x => x.cur === from);
         if (!items.length) return;
-        // Only the moved transplant moves (with its own sales). Every transplant after it stays where it is:
-        // its month and its sales are fixed, so the chain does not carry them along.
+        // Moving a transplant moves the transplants after it along the chain (the next one follows), but their
+        // sales stay where they are: the sales of every later batch are pinned to their current month.
         const movedGrps = new Set(items.map(x => x.grp));
         const later = allItems.filter(x => !movedGrps.has(x.grp) && x.grp > items[0].grp);
         const pins = lpTgtSalesPins(plot, items.concat(later));
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
-        [...new Set(later.map(x => x.grp))].forEach(G => { const it = later.find(x => x.grp === G); if (it && it.cur) m[G] = it.cur; });
         [...new Set(items.map(x => x.grp))].forEach(A => {
             Object.keys(m).filter(k => k.indexOf(A + '|') === 0).forEach(k => delete m[k]);
             const auto = (items.find(x => x.grp === A) || {}).auto;
