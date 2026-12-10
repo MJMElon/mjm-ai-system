@@ -68,7 +68,9 @@
   .cust-table thead th,
   .cust-table tbody td.t-cust .t-sub { font-size:11px; }
 }
-</style>
+        .nature-critter { position: absolute; font-size: 1.5rem; pointer-events: none; opacity: 0; z-index: 50; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1)); animation: floatSlow 8s ease-in-out forwards; }
+        @keyframes floatSlow { 0% { transform: translate(0, 0) scale(0.6) rotate(-10deg); opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { transform: translate(var(--tx), var(--ty)) scale(1.2) rotate(10deg); opacity: 0; } }
+    </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
 <body class="min-h-screen p-4 md:p-8 relative">
@@ -89,8 +91,9 @@
                 <button id="tab-do" onclick="window.location.href='operation_delivery.html'" class="tab-btn flex-1 hover:bg-emerald-50 hover:text-emerald-600">Delivery Note (DO)</button>
                 <button id="tab-ba" onclick="window.location.href='operation_ba.html'" class="tab-btn flex-1 hover:bg-yellow-50 hover:text-yellow-600">Borang Akuan (BA)</button>
                 <button id="tab-al" onclick="window.location.href='operation_booking.html'" class="tab-btn flex-1 hover:bg-blue-50 hover:text-blue-600">Approval Letter (AL)</button>
-                <button id="tab-rn" class="tab-btn flex-1 active-rn cursor-default">Return Note</button>
+                <button id="tab-rn" class="tab-btn flex-1 active-rn cursor-default">Return Note (RN)</button>
             </div>
+            <div id="title-animation-zone" class="absolute inset-0 w-full h-full pointer-events-none z-10"></div>
         </div>
 
         <div class="glass-panel p-6 md:p-8 rounded-[2.5rem] min-h-[500px] border-l-[12px] border-orange-500 shadow-xl">
@@ -125,6 +128,10 @@
 })();
 </script>
 
+<script>
+        function spawnHealingEmoji() { const zone = document.getElementById('title-animation-zone'); if (!zone || document.hidden) return; const el = document.createElement('div'); el.className = 'nature-critter'; const emojis = ["🌿", "🍃", "🌱", "🪴", "🌳", "🌤️", "⛅️", "🦋", "🐌", "🐞", "🐢", "🍓", "🍵", "🌸", "🦦"]; el.innerText = emojis[Math.floor(Math.random() * emojis.length)]; el.style.left = (35 + Math.random() * 30) + '%'; el.style.top = (35 + Math.random() * 30) + '%'; el.style.setProperty('--tx', (Math.random() - 0.5) * 300 + 'px'); el.style.setProperty('--ty', (Math.random() - 0.5) * 150 - 50 + 'px'); zone.appendChild(el); setTimeout(() => { if(zone.contains(el)) zone.removeChild(el); }, 8500); }
+        setInterval(spawnHealingEmoji, 1200);
+</script>
 <script src="../shared/shared_nelos_dock.js"></script>
 </body>
 </html>
