@@ -601,7 +601,7 @@
                 const grpSetB = new Set(grpB);
                 // Culled in an EARLIER month stops the carry; a culling in this month still counts in this month.
                 const culledBefore = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) < ym; };
-                const carryB = Object.keys(fills).filter(b => { const g = tgtOfB(b); return g && g <= ym && !grpSetB.has(b) && !culledBefore(b) && sumSold(b) > 0; });
+                const carryB = Object.keys(fills).filter(b => { const g = tgtOfB(b); return g && !grpSetB.has(b) && !culledBefore(b) && sumSold(b) > 0; });
                 const listB = grpB.concat(carryB);
                 const grpCumV = listB.reduce((a, b) => a + sumSold(b), 0), grpMineV = listB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
                 // The percentage is over the group's SALES TARGET, times the target % of its month (the office:

@@ -230,7 +230,7 @@ if (F.rot) {
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
     const tip2 = cellOf(g2, '2026-08');
-    ok(/\{s\}Sold&#9;989&#9;83\.67%&#10;\{c\}Culled&#9;90&#9;7\.61%&#10;\{x\}Transferred to -R&#9;103&#9;8\.71%&#10;—&#10;Total&#9;1,182&#9;100\.00%/.test(tip2), 'August: 234 is culled in June so it is out; 237 alone: culled 7.61% + sold 83.67% + transferred 8.71% = 100', tip2);
+    ok(/\{s\}Sold&#9;1,816&#9;81\.99%&#10;\{c\}Culled&#9;163&#9;7\.36%&#10;\{x\}Transferred to -R&#9;236&#9;10\.65%&#10;—&#10;Total&#9;2,215&#9;100\.00%/.test(tip2), 'August: 234 is culled in June so it is out; 237 and 241 (culled 2 Aug, still selling into August) carry: sold 81.99% + culled 7.36% + transferred 10.65% = 100', tip2);
   }
   // The transfer is filed under the -R plot it went to and read off the remark onto B1.
   if (F.hist) {
