@@ -518,14 +518,30 @@
 
     if (!me().id) return { rows: [], error: 'no-session' };
 
-    var query = function (cols) {
-      var q = CFG.url + '/rest/v1/nelos_cases' +
-              '?select=' + encodeURIComponent(cols) +
-              '&status=in.(' + statusIn + ')' +
-              '&order=' + (order || 'due_date.asc.nullslast,created_at.asc') +
-              '&limit=' + LIMIT;
-      if (OPT_SOURCE) q += '&source_module=eq.' + encodeURIComponent(OPT_SOURCE);
-      return fetch(q, { headers: authHeaders(token) });
+    /* EVERY open case is read, page by page, and only THEN narrowed to this
+       person. It used to read the first LIMIT cases of the whole company and
+       narrow those, so once more than LIMIT cases were open, a case assigned
+       to somebody by name could sit past the cut and never reach their dock
+       at all (the Pre Nursery auditor: his cases were rows 101 and 146 to
+       148 of 148, behind a read of 60). LIMIT now caps what is SHOWN. */
+    var PAGE = 500, MAX_PAGES = 20;
+    var query = async function (cols) {
+      var all = [];
+      for (var pg = 0; pg < MAX_PAGES; pg++) {
+        var q = CFG.url + '/rest/v1/nelos_cases' +
+                '?select=' + encodeURIComponent(cols) +
+                '&status=in.(' + statusIn + ')' +
+                '&order=' + (order || 'due_date.asc.nullslast,created_at.asc') + ',id.asc' +
+                '&limit=' + PAGE + '&offset=' + (pg * PAGE);
+        if (OPT_SOURCE) q += '&source_module=eq.' + encodeURIComponent(OPT_SOURCE);
+        var r = await fetch(q, { headers: authHeaders(token) });
+        if (!r.ok) return r;                     // the column fallback reads the status
+        var part = await r.json();
+        if (!Array.isArray(part)) return { ok: true, status: 200, json: async function () { return part; } };
+        all = all.concat(part);
+        if (part.length < PAGE) break;
+      }
+      return { ok: true, status: 200, json: async function () { return all; } };
     };
 
     try {
@@ -559,7 +575,7 @@
       });
       // Narrow to what this person is set up to see (User Setting page).
       var sc = await loadScope(token);
-      rows = rows.filter(function (c) { return isMine(c, sc); });
+      rows = rows.filter(function (c) { return isMine(c, sc); }).slice(0, LIMIT);
       return { rows: rows, error: null };
     } catch (e) {
       return { rows: [], error: 'network' };
