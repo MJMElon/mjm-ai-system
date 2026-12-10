@@ -3192,7 +3192,7 @@ async function runLifeOfPlot() {
       // Seedlings) — it is never an event of a plot's life.
       .in('transaction_type', ['Seeds_Received', 'Transplanted', 'Transplanted_Premium',
           'Transplanted_DoubleTone', '3rd_Culling', 'Cull3_Transfer',
-          'Stock_Calibration'])
+          'Stock_Calibration', 'Return_Transfer'])
       .order('id', { ascending: true })),
     fetchAllRows(() => _supabase.from('shared_do_records')
       .select('do_number, al_number, delivery_date, status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
@@ -3314,7 +3314,8 @@ async function runLifeOfPlot() {
       addEvent(l.plot_name, b, 'cull3', d, q, '');
       return;
     }
-    if (t === 'Cull3_Transfer') {
+    // A Return Note moved onto a -R plot reads as a transfer in there.
+    if (t === 'Cull3_Transfer' || t === 'Return_Transfer') {
       const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
       if (passLoc(l.plot_name)) addEvent(l.plot_name, b, 'trIn', d, q, from ? 'from ' + from[1] : '');
       if (from && passLoc(from[1])) addEvent(from[1], b, 'trOut', d, q, 'to ' + l.plot_name);
@@ -4444,6 +4445,10 @@ const MOVE_COLS = {
   main: [
     { key: 'trIn',    label: 'Transfer In',           sign: +1, cls: 'text-[#3a7ab4]' },
     { key: 'transIn', label: 'Transplanted from PN',  sign: +1, cls: 'text-[#3a7ab4]' },
+    // A Return Note puts returned seedlings back, on the RETURN area of
+    // their nursery. Sales are not touched (the DO stands), so it is a
+    // column of its own. See shared/shared_return_notes.js.
+    { key: 'retIn',   label: 'Returned',              sign: +1, cls: 'text-[#3a7ab4]' },
     { key: 'sold',    label: 'Sold',                  sign: -1, cls: 'text-[#a83020]' },
     { key: 'cull3',   label: '3rd Culled',            sign: -1, cls: 'text-[#a83020]' },
     { key: 'trOut',   label: 'Transfer Out',          sign: -1, cls: 'text-[#a83020]' },
@@ -4598,6 +4603,9 @@ async function runMovementReportCombined(withCull2) {
           'Transplanted_Premium', 'Transplanted_DoubleTone', 'Damaged_Seeds',
           '1st_Culling', '2nd_Culling', '3rd_Culling', 'Cull3_Transfer',
           'Stock_Calibration', 'DTone_Nursery_Qty',
+          /* A Return Note: seedlings back in, then culled or moved to a -R
+             plot. See shared/shared_return_notes.js. */
+          'Return_In', 'Return_Culled', 'Return_Transfer',
           /* Not a figure on this report — it is what holds a batch out of
              Completed. See shared/shared_batch_completed.js. */
           'Review_Rejection'])
@@ -4623,6 +4631,13 @@ async function runMovementReportCombined(withCull2) {
   // ── Where each place belongs ──
   const plotToLoc = {};
   (plotsRes.data || []).forEach(p => { plotToLoc[p.plot_name] = p.nursery_name || 'Unassigned'; });
+  // The RETURN holding area of each nursery (a Return Note puts returned
+  // seedlings there: RETURN-BNN, RETURN-UNN1 ...) files under that nursery.
+  (plotsRes.data || []).forEach(p => {
+    if (!p.nursery_name) return;
+    const hk = 'RETURN-' + String(p.nursery_name).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!plotToLoc[hk]) plotToLoc[hk] = p.nursery_name;
+  });
   // Trays are pre-nursery whatever nursery they sit in; their own nursery is
   // kept only so the pre-nursery list can be read in the same order.
   const trayNames = new Set();
@@ -4773,7 +4788,24 @@ async function runMovementReportCombined(withCull2) {
       return;
     }
 
-    if (t === 'Cull3_Transfer') {
+    // A Return Note: the seedlings come back into the RETURN area of their
+    // nursery (Returned), and leave it culled (3rd Culled) or moved to a -R
+    // plot (Transfer Out / Transfer In, the same as a 3rd-culling transfer).
+    if (t === 'Return_In') {
+      if (passMain(l.plot_name)) {
+        push('main', d, l.plot_name, b, 'retIn', q);
+        pushDetail(l.plot_name, b, 'retIn', d, q, ((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || '');
+      }
+      return;
+    }
+    if (t === 'Return_Culled') {
+      if (passMain(l.plot_name)) {
+        push('main', d, l.plot_name, b, 'cull3', q);
+        pushDetail(l.plot_name, b, 'cull3', d, q, 'Return culled');
+      }
+      return;
+    }
+    if (t === 'Cull3_Transfer' || t === 'Return_Transfer') {
       const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
       if (passMain(l.plot_name)) {
         push('main', d, l.plot_name, b, 'trIn', q);

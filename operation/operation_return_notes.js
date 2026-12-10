@@ -1,0 +1,416 @@
+/* Return Note: the list, the + New Return Note window, the Decide window
+   (Proceed Culling / To Plot Reserved) and Delete. The rules are
+   shared/shared_return_notes.js.
+
+   TWO PLACES DRAW IT, AND ONLY ONE MAY WRITE. operation_return_note.html
+   (Customer Order Monitoring, the tab after AL) carries #rn-host and does
+   everything. Seedling Sales Control, Customer Order Monitoring carries
+   #cust-view-return and only SHOWS the records: no +, no Decide, no Delete,
+   and the three writers refuse in code there too, because a hidden button
+   is a paint and not a gate.
+
+   Writes two tables and nothing else: shared_return_notes (the note) and
+   shared_inventory_logs (the Return_In / Return_Culled / Return_Transfer
+   rows that move the stock). The DO and the AL are only READ.
+
+   Reads _supabase, the page own client (operation_stock_sales.js, or the
+   inline script of operation_return_note.html). A top-level const of a
+   classic script is shared by every classic script on the page. */
+(function () {
+  'use strict';
+  const RN = () => window.MJMReturnNotes;
+  const db = () => (typeof _supabase !== 'undefined' ? _supabase : null);
+
+  const hostEl = () => document.getElementById('rn-host') || document.getElementById('cust-view-return');
+  const canEdit = () => !!document.getElementById('rn-host');
+  const EDIT_PAGE = 'operation_return_note.html';
+  function refuseView() {
+    if (canEdit()) return false;
+    alert('Return Notes are added and decided on Customer Order Monitoring, Return Note tab.');
+    return true;
+  }
+
+  let notes = [];
+  let ledger = [];
+  let plots = [];          // [{plot_name, nursery_name}]
+  let loaded = false;
+  let tableMissing = false;
+  let draftDo = null;      // the DO found in the New window
+  let deciding = null;     // the note open in the Decide window
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (n) => (Number(n) || 0).toLocaleString('en-MY');
+  const today = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const fmtDay = (s) => {
+    if (!s) return '-';
+    const d = new Date(String(s).slice(0, 10) + 'T00:00:00');
+    return isNaN(d) ? s : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  const plotKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const isReplant = (p) => /-R\d*$/i.test(String(p || '').trim());
+
+  async function who() {
+    try {
+      const { data: { user } } = await db().auth.getUser();
+      if (!user) return null;
+      const { data } = await db().from('shared_profiles').select('full_name,email').eq('id', user.id).maybeSingle();
+      return (data && (data.full_name || data.email)) || user.email || null;
+    } catch (e) { return null; }
+  }
+
+  function nurseryOfPlot(p) {
+    const k = plotKey(p);
+    const row = plots.find(x => plotKey(x.plot_name) === k);
+    return row ? row.nursery_name : '';
+  }
+
+  // Every DO line, plot / batch / qty, the way the DO is stored.
+  function doLines(d) {
+    const out = [];
+    for (let i = 1; i <= 5; i++) {
+      const q = Number(d['qty_' + i]) || 0;
+      if (!q) continue;
+      out.push({ plot: String(d['plot_' + i] || '').trim(), batch: String(d['batch_' + i] || '').trim(), qty: q });
+    }
+    return out;
+  }
+
+  async function load() {
+    const c = db();
+    if (!c) return;
+    const [nRes, lRes, pRes] = await Promise.all([
+      c.from('shared_return_notes').select('*').order('created_at', { ascending: false }),
+      c.from('shared_inventory_logs').select('id, transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
+        .in('transaction_type', RN().ALL_TYPES).order('id', { ascending: true }),
+      c.from('shared_plots').select('plot_name, nursery_name')
+    ]);
+    tableMissing = !!(nRes.error && /shared_return_notes|schema cache|does not exist/i.test(nRes.error.message || ''));
+    notes = nRes.data || [];
+    ledger = lRes.data || [];
+    plots = pRes.data || [];
+    loaded = true;
+  }
+
+  async function render() {
+    const host = hostEl();
+    if (!host) return;
+    const edit = canEdit();
+    if (!loaded) {
+      host.innerHTML = '<div class="text-[11px] text-slate-400 py-6 text-center">Loading return notes…</div>';
+      await load();
+    }
+    const search = ((document.getElementById('rn-search') || document.getElementById('cust-search'))?.value || '').toLowerCase().trim();
+    const cols = edit ? 10 : 9;
+    const rows = notes.filter(n => !search ||
+      [n.rn_number, n.do_number, n.al_number, n.customer_name].some(v => String(v || '').toLowerCase().includes(search)));
+
+    let body;
+    if (tableMissing) {
+      body = '<tr><td colspan="' + cols + '" class="text-center text-red-600 py-6">The Return Note table is not set up yet. Run <b>shared/RUN_ME_return_notes.sql</b> in the Supabase SQL Editor.</td></tr>';
+    } else if (!rows.length) {
+      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : (edit ? 'No return notes yet. Press + New Return Note.' : 'No return notes yet.')) + '</td></tr>';
+    } else {
+      body = rows.map(n => {
+        const st = RN().statusOf(n.rn_number, ledger);
+        const ret = st.reduce((a, s) => a + s.returned, 0);
+        const cul = st.reduce((a, s) => a + s.culled, 0);
+        const mov = st.reduce((a, s) => a + s.movedQty, 0);
+        const left = st.reduce((a, s) => a + s.left, 0);
+        const moves = st.flatMap(s => s.moved).map(m => m.to + ' ' + num(m.qty)).join(', ');
+        const stage = RN().stageOf(st);
+        const badge = stage === 'done' ? '<span class="rn-badge rn-done">Done</span>'
+          : stage === 'part' ? '<span class="rn-badge rn-part">Partly decided</span>'
+          : '<span class="rn-badge rn-wait">In RETURN area</span>';
+        const decided = cul + mov > 0;
+        return `<tr data-rn="${esc(n.rn_number)}">
+          <td class="t-cust" style="font-family:'Courier New',monospace">${esc(n.rn_number)}</td>
+          <td>${esc(fmtDay(n.return_date))}</td>
+          <td style="font-family:'Courier New',monospace">${esc(n.do_number)}</td>
+          <td class="text-left">${esc(n.customer_name || '-')}<div class="t-sub">${esc(n.al_number || '')}${n.case_ref ? ' · case ' + esc(n.case_ref) : ''}</div></td>
+          <td>${num(ret)}</td>
+          <td>${cul ? num(cul) : '-'}</td>
+          <td title="${esc(moves)}">${mov ? num(mov) + '<div class="t-sub">' + esc(moves) + '</div>' : '-'}</td>
+          <td>${left ? '<b>' + num(left) + '</b>' : '-'}</td>
+          <td>${badge}</td>
+          ${edit ? `<td style="white-space:nowrap">
+            ${left > 0 ? `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openDecide('${esc(n.rn_number)}')">Decide</button>` : ''}
+            ${decided ? '' : `<button type="button" class="rn-btn rn-btn-del" onclick="MJMReturnTab.remove('${esc(n.rn_number)}')">Delete</button>`}
+          </td>` : ''}</tr>`;
+      }).join('');
+    }
+    host.innerHTML = `
+      <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <div class="text-[10px] text-slate-500">Seedlings a customer returned. They go back into stock in the RETURN area at once, then are culled or moved to a reserved (-R) plot. The DO and the sales figures do not change.</div>
+        ${edit ? '<button type="button" id="rn-new-btn" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openNew()">+ New Return Note</button>'
+          : `<a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>`}
+      </div>
+      <div class="rounded-xl border border-slate-200 scroll-x-fade">
+        <table class="cust-table min-w-[1000px]" id="rn-table">
+          <thead><tr>
+            <th class="h-cust">Return Note</th><th>Return date</th><th>DO number</th><th class="h-cust">Customer</th>
+            <th>Returned</th><th>Culled</th><th>To Plot Reserved</th><th>In RETURN area</th><th>Status</th>${edit ? '<th></th>' : ''}
+          </tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>`;
+  }
+
+  // ── New Return Note ─────────────────────────────────────────────────────
+  function modal(id, inner) {
+    let m = document.getElementById(id);
+    if (!m) {
+      m = document.createElement('div');
+      m.id = id;
+      m.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4';
+      document.body.appendChild(m);
+    }
+    m.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5">${inner}</div>`;
+    m.classList.remove('hidden');
+    return m;
+  }
+  function close(id) { const m = document.getElementById(id); if (m) m.remove(); }
+
+  function openNew() {
+    if (refuseView()) return;
+    if (tableMissing) { alert('Run shared/RUN_ME_return_notes.sql in the Supabase SQL Editor first.'); return; }
+    draftDo = null;
+    modal('rn-new-modal', `
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">New Return Note</div>
+        <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-new-modal')">&times;</button>
+      </div>
+      <label class="rn-lbl">Original DO number</label>
+      <div class="flex gap-2 mb-3">
+        <input id="rn-do" type="text" class="rn-in flex-1" placeholder="e.g. DO-2FD8C502" onkeydown="if(event.key==='Enter')MJMReturnTab.findDo()">
+        <button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.findDo()">Find</button>
+      </div>
+      <div id="rn-do-out"></div>`);
+    setTimeout(() => document.getElementById('rn-do')?.focus(), 30);
+  }
+
+  async function findDo() {
+    const out = document.getElementById('rn-do-out');
+    const dn = RN().doKey(document.getElementById('rn-do')?.value);
+    if (!dn) { out.innerHTML = '<div class="rn-err">Key the DO number.</div>'; return; }
+    out.innerHTML = '<div class="text-[11px] text-slate-400">Looking…</div>';
+    const { data, error } = await db().from('shared_do_records')
+      .select('do_number, al_number, delivery_date, status, remark, total_qty, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
+      .ilike('do_number', dn).limit(1);
+    if (error) { out.innerHTML = `<div class="rn-err">Could not read the DO: ${esc(error.message)}</div>`; return; }
+    const d = (data || [])[0];
+    if (!d) { out.innerHTML = `<div class="rn-err">No DO ${esc(dn)} found.</div>`; return; }
+    if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]')) {
+      out.innerHTML = `<div class="rn-err">${esc(d.do_number)} is cancelled. Nothing went out on it to return.</div>`; return;
+    }
+    const existing = notes.find(n => RN().doKey(n.do_number) === RN().doKey(d.do_number));
+    if (existing) {
+      out.innerHTML = `<div class="rn-err">${esc(d.do_number)} already has Return Note ${esc(existing.rn_number)}. One DO can have only one Return Note.</div>`; return;
+    }
+    let customer = '';
+    if (d.al_number) {
+      const { data: al } = await db().from('shared_al_orders').select('customer_name').eq('al_number', d.al_number).maybeSingle();
+      customer = (al && al.customer_name) || '';
+    }
+    if (!customer) customer = String(d.remark || '').split('|')[0].trim();
+    const lines = doLines(d);
+    if (!lines.length) { out.innerHTML = `<div class="rn-err">${esc(d.do_number)} has no lines with a quantity.</div>`; return; }
+    draftDo = { d, customer, lines };
+    out.innerHTML = `
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 mb-3 text-[11px]">
+        <div><b>${esc(d.do_number)}</b> · ${esc(fmtDay(d.delivery_date))} · AL ${esc(d.al_number || '-')}</div>
+        <div>${esc(customer || '-')} · ${num(d.total_qty)} seedlings on the DO</div>
+        <div class="mt-1 text-slate-500">Return Note number: <b>${esc(RN().rnNumber(d.do_number))}</b></div>
+      </div>
+      <label class="rn-lbl">How many came back, per DO line</label>
+      <table class="cust-table mb-3"><thead><tr><th class="h-cust">Plot</th><th>Batch</th><th>On DO</th><th>Returned</th><th>Goes to</th></tr></thead>
+      <tbody>${lines.map((l, i) => `<tr>
+        <td class="t-cust">${esc(l.plot)}</td><td>${esc(l.batch)}</td><td>${num(l.qty)}</td>
+        <td><input id="rn-q-${i}" type="number" min="0" max="${l.qty}" class="rn-in" style="width:90px" placeholder="0"></td>
+        <td class="t-sub">${esc(RN().holdPlace(nurseryOfPlot(l.plot)))}</td></tr>`).join('')}</tbody></table>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+        <div><label class="rn-lbl">Return date</label><input id="rn-date" type="date" class="rn-in w-full" value="${today()}"></div>
+        <div><label class="rn-lbl">Order Issue case (optional)</label><input id="rn-case" type="text" class="rn-in w-full" placeholder="e.g. MSG-DFF001"></div>
+      </div>
+      <label class="rn-lbl">Reason</label>
+      <textarea id="rn-reason" class="rn-in w-full mb-3" rows="2" placeholder="Why the customer returned them"></textarea>
+      <label class="rn-lbl">Photos (optional)</label>
+      <input id="rn-photos" type="file" accept="image/*" multiple class="text-[11px] mb-3">
+      <div id="rn-save-err"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="rn-btn" onclick="MJMReturnTab.close('rn-new-modal')">Cancel</button>
+        <button type="button" id="rn-save" class="rn-btn rn-btn-go" onclick="MJMReturnTab.saveNew()">Save Return Note</button>
+      </div>`;
+  }
+
+  async function uploadPhotos(rn) {
+    const files = Array.from(document.getElementById('rn-photos')?.files || []);
+    const urls = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const path = 'return_notes/' + rn + '_' + Date.now() + '_' + i + '.' + ext;
+      const { error } = await db().storage.from('documents').upload(path, f, { upsert: false });
+      if (error) continue;
+      const { data } = db().storage.from('documents').getPublicUrl(path);
+      if (data && data.publicUrl) urls.push(data.publicUrl);
+    }
+    return { urls, failed: files.length - urls.length };
+  }
+
+  let saving = false;
+  async function saveNew() {
+    if (refuseView()) return;
+    if (saving || !draftDo) return;
+    const err = document.getElementById('rn-save-err');
+    const say = (m) => { err.innerHTML = `<div class="rn-err">${esc(m)}</div>`; };
+    const lines = draftDo.lines.map((l, i) => ({ ...l, ret: Number(document.getElementById('rn-q-' + i)?.value) || 0 }));
+    const bad = lines.find(l => l.ret < 0 || l.ret > l.qty || !Number.isInteger(l.ret));
+    if (bad) { say(`${bad.plot} batch ${bad.batch}: returned must be a whole number from 0 to ${num(bad.qty)}.`); return; }
+    const keep = lines.filter(l => l.ret > 0);
+    if (!keep.length) { say('Key how many came back on at least one line.'); return; }
+    const date = document.getElementById('rn-date')?.value || today();
+    const reason = (document.getElementById('rn-reason')?.value || '').trim();
+    if (!reason) { say('Write why the customer returned them.'); return; }
+    const d = draftDo.d;
+    const rn = RN().rnNumber(d.do_number);
+    saving = true;
+    const btn = document.getElementById('rn-save');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    try {
+      const by = await who();
+      const photos = await uploadPhotos(rn);
+      const noteLines = keep.map(l => ({ plot: l.plot, batch: l.batch, nursery: nurseryOfPlot(l.plot), qty: l.ret }));
+      const { error: nErr } = await db().from('shared_return_notes').insert({
+        rn_number: rn, do_number: d.do_number, al_number: d.al_number || null,
+        customer_name: draftDo.customer || null, return_date: date, reason,
+        photo_urls: photos.urls, case_ref: (document.getElementById('rn-case')?.value || '').trim() || null,
+        lines: noteLines, total_qty: noteLines.reduce((a, l) => a + l.qty, 0), created_by: by
+      });
+      if (nErr) {
+        say(nErr.code === '23505' ? `${d.do_number} already has a Return Note. One DO can have only one.` : 'Not saved: ' + nErr.message);
+        return;
+      }
+      const rows = noteLines.map(l => ({
+        transaction_type: RN().TYPES.IN, plot_name: RN().holdPlace(l.nursery), nursery_name: l.nursery || null,
+        batch_name: l.batch, quantity_change: l.qty, transaction_date: date,
+        remark: RN().inRemark(rn, d.do_number, l.plot, date)
+      }));
+      const { error: lErr } = await db().from('shared_inventory_logs').insert(rows);
+      if (lErr) {
+        // No stock moved, so the note must not stand either.
+        await db().from('shared_return_notes').delete().eq('rn_number', rn);
+        say('Not saved, the stock could not be moved back: ' + lErr.message);
+        return;
+      }
+      close('rn-new-modal');
+      loaded = false;
+      await render();
+      if (photos.failed) alert(`${rn} is saved. ${photos.failed} photo(s) could not be uploaded.`);
+    } finally {
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Return Note'; }
+    }
+  }
+
+  // ── Decide: Proceed Culling / To Plot Reserved ──────────────────────────
+  function reservedPlots(nursery, origPlot) {
+    const nk = RN().nurseryKey(nursery);
+    const list = plots.filter(p => isReplant(p.plot_name) && (!nk || RN().nurseryKey(p.nursery_name) === nk))
+      .map(p => String(p.plot_name).trim());
+    const parent = plotKey(origPlot) + '-R';
+    return list.sort((a, b) => (plotKey(b) === parent) - (plotKey(a) === parent) || a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  function openDecide(rn) {
+    if (refuseView()) return;
+    const n = notes.find(x => x.rn_number === rn);
+    if (!n) return;
+    const st = RN().statusOf(rn, ledger).filter(s => s.left > 0);
+    if (!st.length) { alert(rn + ' has nothing left in the RETURN area.'); return; }
+    const origOf = (batch) => ((n.lines || []).find(l => String(l.batch).trim() === batch) || {}).plot || '';
+    deciding = { n, st };
+    modal('rn-decide-modal', `
+      <div class="flex items-center justify-between mb-1">
+        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">Decide ${esc(rn)}</div>
+        <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-decide-modal')">&times;</button>
+      </div>
+      <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. Culled shows under 3rd Culling on the batch report, To Plot Reserved under Transfer. You may split a line.</div>
+      <table class="cust-table mb-3"><thead><tr><th>Batch</th><th>In RETURN area</th><th>Proceed Culling</th><th>To Plot Reserved</th><th class="h-cust">Reserved plot</th></tr></thead>
+      <tbody>${st.map((s, i) => {
+        const opts = reservedPlots(RN().holdNursery(s.hold), origOf(s.batch));
+        return `<tr><td>${esc(s.batch)}<div class="t-sub">${esc(s.hold)}</div></td><td><b>${num(s.left)}</b></td>
+          <td><input id="rn-c-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0"></td>
+          <td><input id="rn-t-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0"></td>
+          <td>${opts.length ? `<select id="rn-p-${i}" class="rn-in">${opts.map(p => `<option>${esc(p)}</option>`).join('')}</select>`
+            : '<span class="t-sub">No -R plot in this nursery. Add one in System Settings.</span>'}</td></tr>`;
+      }).join('')}</tbody></table>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+        <div><label class="rn-lbl">Date</label><input id="rn-d-date" type="date" class="rn-in w-full" value="${today()}"></div>
+        <div><label class="rn-lbl">Remark (optional)</label><input id="rn-d-note" type="text" class="rn-in w-full"></div>
+      </div>
+      <div id="rn-d-err"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="rn-btn" onclick="MJMReturnTab.close('rn-decide-modal')">Cancel</button>
+        <button type="button" id="rn-d-save" class="rn-btn rn-btn-go" onclick="MJMReturnTab.saveDecide()">Save</button>
+      </div>`);
+  }
+
+  async function saveDecide() {
+    if (refuseView()) return;
+    if (saving || !deciding) return;
+    const err = document.getElementById('rn-d-err');
+    const say = (m) => { err.innerHTML = `<div class="rn-err">${esc(m)}</div>`; };
+    const date = document.getElementById('rn-d-date')?.value || today();
+    const note = (document.getElementById('rn-d-note')?.value || '').trim();
+    const rn = deciding.n.rn_number;
+    const rows = [];
+    for (let i = 0; i < deciding.st.length; i++) {
+      const s = deciding.st[i];
+      const c = Number(document.getElementById('rn-c-' + i)?.value) || 0;
+      const t = Number(document.getElementById('rn-t-' + i)?.value) || 0;
+      if (c < 0 || t < 0 || !Number.isInteger(c) || !Number.isInteger(t)) { say(`Batch ${s.batch}: whole numbers only.`); return; }
+      if (c + t > s.left) { say(`Batch ${s.batch}: ${num(c + t)} is more than the ${num(s.left)} in the RETURN area.`); return; }
+      const nursery = RN().holdNursery(s.hold);
+      if (c) rows.push({ transaction_type: RN().TYPES.CULLED, plot_name: s.hold, nursery_name: nursery || null,
+        batch_name: s.batch, quantity_change: c, transaction_date: date, remark: RN().culledRemark(rn, date, note) });
+      if (t) {
+        const to = document.getElementById('rn-p-' + i)?.value;
+        if (!to) { say(`Batch ${s.batch}: there is no reserved (-R) plot to move it to.`); return; }
+        rows.push({ transaction_type: RN().TYPES.TRANSFER, plot_name: to, nursery_name: nurseryOfPlot(to) || nursery || null,
+          batch_name: s.batch, quantity_change: t, transaction_date: date, remark: RN().transferRemark(rn, s.hold, to, t, date, note) });
+      }
+    }
+    if (!rows.length) { say('Key a quantity to cull or to move.'); return; }
+    saving = true;
+    try {
+      const { error } = await db().from('shared_inventory_logs').insert(rows);
+      if (error) { say('Not saved: ' + error.message); return; }
+      close('rn-decide-modal');
+      loaded = false;
+      await render();
+    } finally { saving = false; }
+  }
+
+  async function remove(rn) {
+    if (refuseView()) return;
+    const st = RN().statusOf(rn, ledger);
+    if (st.some(s => s.culled || s.movedQty)) { alert(rn + ' has been culled or moved, so it can no longer be deleted.'); return; }
+    if (!confirm(`Delete ${rn}? The seedlings it put back into the RETURN area come out of stock again.`)) return;
+    const ids = ledger.filter(l => l.transaction_type === RN().TYPES.IN && RN().rnOf(l.remark) === rn.toUpperCase()).map(l => l.id);
+    if (ids.length) {
+      const { data: gone, error } = await db().from('shared_inventory_logs').delete().in('id', ids).select('id');
+      if (error || (gone || []).length !== ids.length) { alert('Not deleted: the stock rows could not be removed. ' + (error ? error.message : '')); return; }
+    }
+    const { error: nErr } = await db().from('shared_return_notes').delete().eq('rn_number', rn);
+    if (nErr) alert('The stock is out again but the note could not be deleted: ' + nErr.message);
+    loaded = false;
+    await render();
+  }
+
+  window.MJMReturnTab = { render, openNew, findDo, saveNew, openDecide, saveDecide, remove, close,
+    reload: async () => { loaded = false; await render(); } };
+})();

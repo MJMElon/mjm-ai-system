@@ -4568,6 +4568,51 @@ one. **`seedAuditPhotoState` is a `const` at script scope and so is not on
 `window`**, which is as it should be: everything is read off the row the
 office is actually looking at.
 
+### The picture says which bag it is, and the next one is one press away
+
+*"当我view放大的时候 图片上面会写MJ23 然后我可以左右按上按下 按上就上一张
+MJ22"*. Opened full screen, twenty bags of seeds all look alike — **nothing
+in the picture said which bag it was**, and the only way to the next one was
+to close the lightbox, find the row and press View again, twenty times.
+
+So the lightbox carries the bag number at the top and an arrow each side,
+and `_seedPhotoSeq()` is the sequence it pages along.
+
+Five things in it, and three are rules this file already has:
+
+- **THE SEQUENCE IS THE BAGS THAT HAVE A PHOTO**, in the order the rows are
+  on screen, and a row with none is **SKIPPED rather than drawn empty**:
+  there is nothing to show for it, and a blank frame headed MJ24 reads as a
+  picture that went missing. The bag number is what makes that safe — a jump
+  from MJ23 to MJ25 cannot be mistaken for anything else. Section 4 of the
+  test is that one case, and it is the fixture that earns its place: a
+  sequence built out of the ROWS passes every other check in the file.
+- **IT DOES NOT WRAP.** A list that starts again reads as a list with more
+  in it, the same reason the maintenance week stepper and the Verification
+  Board both CLAMP.
+- **AN ARROW AT THE END IS DIMMED, not taken away** — a button that comes
+  and goes under the thumb is one nobody trusts — and with one photo there
+  are no arrows at all, there being nowhere to go.
+- **A STEP IS NOT A CLICK ON THE BACKDROP.** The whole sheet closes on a
+  click, so an arrow that did not `stopPropagation` would page and shut in
+  the same press.
+- **左右 AND 上下 BOTH**, which is how the office asked for it and is right:
+  a picture has no reading direction. Escape still closes.
+
+**It opens on the DOTTED picture and PAGING KEEPS whichever of the two is on
+screen.** That rule was always about OPENING, and somebody comparing seeds
+under dots across three bags should not have to press Hide AI dots on each.
+A bag with no clean frame falls back to the dotted one by itself, so paging
+onto one is a picture and never a blank.
+
+**Nothing to run in the database**, and no `?v=` to bump: the whole of it is
+inline in `operation_batch_detail.html`, which carries the three no-cache
+metas. `tests/the_bag_photo_names_its_bag.cjs` is 24 checks and **19 fail on
+the previous page**, each by NAME — every reader is guarded and answers a
+sentence where the element is not there, or the harness dies on the first
+missing one and the rest go unasked. `SHOT=/path.png` draws it, a check
+being unable to read a layout.
+
 ## The seed audit sheet prints, and it carries the damage
 
 The office asked for a Print button: bag numbers, the supplier figure, the
@@ -14959,3 +15004,46 @@ and Clear; Download saves one file per tick through `runReport`, the same
 builder as a single press, and puts the row's choice back
 (`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
 Seedlings, Seed Planting) downloads at once. View and Print are unchanged.
+
+## A Return Note puts returned seedlings back into stock, and the DO stands
+
+Customer Order Monitoring → **Return Note**, the tab after AL beside DO and
+BA (`operation/operation_return_note.html`), is where a note is added and
+decided. Seedling Sales Control → Customer Order Monitoring → Return Note
+draws the SAME list read only (*"那边就show record就好"*): no +, no Decide,
+no Delete, and the writers refuse in code there too. `#rn-host` on the page
+is what lets `operation/operation_return_notes.js` write; rules in
+`shared/shared_return_notes.js`, table and view in
+`shared/RUN_ME_return_notes.sql`.
+
+- **One DO, one Return Note**, numbered `RN-` + the DO number
+  (`RN-DO-2FD8C502`); a unique index refuses a second. The office keys how
+  many came back per DO line, the date, a reason and photos, and may name the
+  Order Issue case it belongs to.
+- **Stock comes back at once, onto a holding area**: `Return_In` rows on
+  `RETURN-<nursery>` (RETURN-BNN, RETURN-UNN1 ...), batch as spelled on the DO
+  line. Counted, on no plot. No approval step (the office's choice).
+- **Then decided, in parts**: **Proceed Culling** writes `Return_Culled`
+  (3rd Culled column on the Summary Report, and under 3rd Culling on the batch
+  report's Tab 6); **To Plot Reserved** writes `Return_Transfer` into a -R
+  plot of that nursery (Transfer Out / In, the Plot-R tab, the maintenance
+  link, and under Transfer Data on Tab 6). Its remark is `From: [RETURN-BNN|return]
+  To: [B3-R]`, the shape every transfer reader already parses.
+- **Sales, the DO and the AL balance are NOT touched** (the office: keep sales
+  as is). The Summary Report shows the return in its own **Returned** column.
+- **Never a Cull3_Transfer.** Tab 6 replaces every Cull3_Transfer of a batch on
+  each save (`safeReplaceLogs`), so a return stored as one would be deleted by
+  the next save. Tab 6 shows returns READ ONLY (`renderT6Returns`).
+- **A note can be deleted only while nothing is decided**; its Return_In rows
+  go with it.
+- **The view `shared_plot_batch_balance` was rewritten with no regex** so the
+  file pastes; it was compared row for row with the live view (124 rows, 0
+  differences) before the three return branches were added.
+- **Not yet reading returns**: Life of Seedlings, Life of Plot cycles, and
+  Tab 6's P-R Culling rows (a -R plot that only a return reached is not
+  offered there for culling).
+- **EA numbering** for an approved Order Issue is already `EA-` + the order /
+  AL number, DOs `DO-EA-<order>01`... (`RUN_ME_ea_al_is_the_order_al.sql`,
+  live). A second exchange on the same order takes a letter: EA-2FD8C5B.
+
+`tests/a_return_note_puts_stock_back.cjs` drives the real tab.
