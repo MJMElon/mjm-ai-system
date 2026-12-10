@@ -480,7 +480,6 @@
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
-                if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
                 due[i] = parts[i].map((A, j) => {
                     const prevA = i > 0 ? parts[i - 1][j] : null;
                     if (!prevA) return null;
@@ -557,6 +556,15 @@
             const ownS = (P.tgtSales || {})[k] || {};
             const salesOfSrc = key => ownS[key] || lpShiftYM(pieceDest[key], -1);
             const salesSrc = ym => pieces.filter(pc => salesOfSrc(pc.key) === ym).map(pc => pc.key);
+            // EARLY / LATE for sales (the office): the first actual sale of a cycle is compared with the
+            // SALES TARGET cell that its first batch sits in (moved or automatic), not with a fixed month.
+            cyc.forEach(cy => {
+                if (!cy.first) return;
+                const bks = new Set(cy.bs.map(b => lpBatchKey(b.batch)));
+                const firsts = pieces.filter(pc => bks.has(pc.b) && pc.A === cy.start).map(pc => salesOfSrc(pc.key)).sort();
+                if (!firsts.length) return;
+                salesLag[cy.first] = { lag: mDiff(firsts[0], cy.first), from: firsts[0] };
+            });
             const trLanded = (b, ym) => pieces.filter(pc => pc.b === b && pieceDest[pc.key] === ym).reduce((a, pc) => a + pc.amt, 0);
             const salesLanded = (b, ym) => pieces.filter(pc => pc.b === b && salesOfSrc(pc.key) === ym).reduce((a, pc) => a + pc.amt, 0);
             const srcs = ym => (srcOf[ym] || []).slice().sort();
@@ -865,7 +873,7 @@
                     const word = L.lag > 0 ? mo + ' late' : L.lag < 0 ? mo + ' early' : 'on time';
                     if (L.dueS) { const w = L.dueS === L.dueE ? L.dueS : L.dueS + ' to ' + L.dueE;
                         return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${what}: target ${w}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' late' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' early' : 'on time'}">${word}</span>`; }
-                    const tip = `${what}: due ${due} months after ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
+                    const tip = `${what}: sales target ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
                     return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${tip}">${word}</span>`;
                 };
                 // Each tag sits right under the figure it is about.
