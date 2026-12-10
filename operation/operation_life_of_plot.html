@@ -1356,7 +1356,7 @@
         const totalHtml = `<tr class="tot"><td></td><td>Sales total ${sumPct}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
             `<table><tbody>${rowsHtml}${totalHtml}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="tr">Reset transplant</button><button type="button" data-tgt-reset="sales">Reset sales</button><button type="button" data-tgt-cancel>Close</button></div>`;
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="sales">Reset sales</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     function lpTgtClose() { document.getElementById('lp-tgt').hidden = true; LP_TGT_PLOT = null; }
@@ -1392,7 +1392,7 @@
             `<div style="font-size:14px;margin-bottom:10px"><b>${totalQty.toLocaleString('en-MY')}</b> <span class="muted">${totalPct}%</span></div>` +
             `<div class="muted" style="font-size:12px;margin-bottom:4px">Split to</div>` +
             `<table><tbody>${rows}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-cancel>Close</button></div>`;
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="tr">Reset transplant</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     async function lpTgtWriteSplit(plot, changes, pins) {
