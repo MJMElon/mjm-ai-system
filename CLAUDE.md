@@ -15007,9 +15007,14 @@ Seedlings, Seed Planting) downloads at once. View and Print are unchanged.
 
 ## A Return Note puts returned seedlings back into stock, and the DO stands
 
-Seedling Sales Control → Customer Order Monitoring → **Return Note** tab
-(`operation/operation_return_notes.js`, rules in `shared/shared_return_notes.js`,
-table and view in `shared/RUN_ME_return_notes.sql`).
+Customer Order Monitoring → **Return Note**, the tab after AL beside DO and
+BA (`operation/operation_return_note.html`), is where a note is added and
+decided. Seedling Sales Control → Customer Order Monitoring → Return Note
+draws the SAME list read only (*"那边就show record就好"*): no +, no Decide,
+no Delete, and the writers refuse in code there too. `#rn-host` on the page
+is what lets `operation/operation_return_notes.js` write; rules in
+`shared/shared_return_notes.js`, table and view in
+`shared/RUN_ME_return_notes.sql`.
 
 - **One DO, one Return Note**, numbered `RN-` + the DO number
   (`RN-DO-2FD8C502`); a unique index refuses a second. The office keys how

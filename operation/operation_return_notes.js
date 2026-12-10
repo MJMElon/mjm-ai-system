@@ -1,20 +1,34 @@
-/* Return Note tab on Seedling Sales Control, Customer Order Monitoring.
+/* Return Note: the list, the + New Return Note window, the Decide window
+   (Proceed Culling / To Plot Reserved) and Delete. The rules are
+   shared/shared_return_notes.js.
 
-   The rules are shared/shared_return_notes.js. This file is the screen:
-   the list, the + New Return Note window, the Decide window (Proceed
-   Culling / To Plot Reserved) and Delete.
+   TWO PLACES DRAW IT, AND ONLY ONE MAY WRITE. operation_return_note.html
+   (Customer Order Monitoring, the tab after AL) carries #rn-host and does
+   everything. Seedling Sales Control, Customer Order Monitoring carries
+   #cust-view-return and only SHOWS the records: no +, no Decide, no Delete,
+   and the three writers refuse in code there too, because a hidden button
+   is a paint and not a gate.
 
    Writes two tables and nothing else: shared_return_notes (the note) and
    shared_inventory_logs (the Return_In / Return_Culled / Return_Transfer
    rows that move the stock). The DO and the AL are only READ.
 
-   Reads _supabase, the page's own client from operation_stock_sales.js
-   (a top-level const of a classic script is shared by every classic
-   script on the page). */
+   Reads _supabase, the page own client (operation_stock_sales.js, or the
+   inline script of operation_return_note.html). A top-level const of a
+   classic script is shared by every classic script on the page. */
 (function () {
   'use strict';
   const RN = () => window.MJMReturnNotes;
   const db = () => (typeof _supabase !== 'undefined' ? _supabase : null);
+
+  const hostEl = () => document.getElementById('rn-host') || document.getElementById('cust-view-return');
+  const canEdit = () => !!document.getElementById('rn-host');
+  const EDIT_PAGE = 'operation_return_note.html';
+  function refuseView() {
+    if (canEdit()) return false;
+    alert('Return Notes are added and decided on Customer Order Monitoring, Return Note tab.');
+    return true;
+  }
 
   let notes = [];
   let ledger = [];
@@ -82,21 +96,23 @@
   }
 
   async function render() {
-    const host = document.getElementById('cust-view-return');
+    const host = hostEl();
     if (!host) return;
+    const edit = canEdit();
     if (!loaded) {
       host.innerHTML = '<div class="text-[11px] text-slate-400 py-6 text-center">Loading return notes…</div>';
       await load();
     }
-    const search = (document.getElementById('cust-search')?.value || '').toLowerCase().trim();
+    const search = ((document.getElementById('rn-search') || document.getElementById('cust-search'))?.value || '').toLowerCase().trim();
+    const cols = edit ? 10 : 9;
     const rows = notes.filter(n => !search ||
       [n.rn_number, n.do_number, n.al_number, n.customer_name].some(v => String(v || '').toLowerCase().includes(search)));
 
     let body;
     if (tableMissing) {
-      body = '<tr><td colspan="10" class="text-center text-red-600 py-6">The Return Note table is not set up yet. Run <b>shared/RUN_ME_return_notes.sql</b> in the Supabase SQL Editor.</td></tr>';
+      body = '<tr><td colspan="' + cols + '" class="text-center text-red-600 py-6">The Return Note table is not set up yet. Run <b>shared/RUN_ME_return_notes.sql</b> in the Supabase SQL Editor.</td></tr>';
     } else if (!rows.length) {
-      body = '<tr><td colspan="10" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : 'No return notes yet. Press + New Return Note.') + '</td></tr>';
+      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : (edit ? 'No return notes yet. Press + New Return Note.' : 'No return notes yet.')) + '</td></tr>';
     } else {
       body = rows.map(n => {
         const st = RN().statusOf(n.rn_number, ledger);
@@ -120,22 +136,23 @@
           <td title="${esc(moves)}">${mov ? num(mov) + '<div class="t-sub">' + esc(moves) + '</div>' : '-'}</td>
           <td>${left ? '<b>' + num(left) + '</b>' : '-'}</td>
           <td>${badge}</td>
-          <td style="white-space:nowrap">
+          ${edit ? `<td style="white-space:nowrap">
             ${left > 0 ? `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openDecide('${esc(n.rn_number)}')">Decide</button>` : ''}
             ${decided ? '' : `<button type="button" class="rn-btn rn-btn-del" onclick="MJMReturnTab.remove('${esc(n.rn_number)}')">Delete</button>`}
-          </td></tr>`;
+          </td>` : ''}</tr>`;
       }).join('');
     }
     host.innerHTML = `
       <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <div class="text-[10px] text-slate-500">Seedlings a customer returned. They go back into stock in the RETURN area at once, then are culled or moved to a reserved (-R) plot. The DO and the sales figures do not change.</div>
-        <button type="button" id="rn-new-btn" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openNew()">+ New Return Note</button>
+        ${edit ? '<button type="button" id="rn-new-btn" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openNew()">+ New Return Note</button>'
+          : `<a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>`}
       </div>
       <div class="rounded-xl border border-slate-200 scroll-x-fade">
         <table class="cust-table min-w-[1000px]" id="rn-table">
           <thead><tr>
             <th class="h-cust">Return Note</th><th>Return date</th><th>DO number</th><th class="h-cust">Customer</th>
-            <th>Returned</th><th>Culled</th><th>To Plot Reserved</th><th>In RETURN area</th><th>Status</th><th></th>
+            <th>Returned</th><th>Culled</th><th>To Plot Reserved</th><th>In RETURN area</th><th>Status</th>${edit ? '<th></th>' : ''}
           </tr></thead>
           <tbody>${body}</tbody>
         </table>
@@ -158,6 +175,7 @@
   function close(id) { const m = document.getElementById(id); if (m) m.remove(); }
 
   function openNew() {
+    if (refuseView()) return;
     if (tableMissing) { alert('Run shared/RUN_ME_return_notes.sql in the Supabase SQL Editor first.'); return; }
     draftDo = null;
     modal('rn-new-modal', `
@@ -245,6 +263,7 @@
 
   let saving = false;
   async function saveNew() {
+    if (refuseView()) return;
     if (saving || !draftDo) return;
     const err = document.getElementById('rn-save-err');
     const say = (m) => { err.innerHTML = `<div class="rn-err">${esc(m)}</div>`; };
@@ -307,6 +326,7 @@
   }
 
   function openDecide(rn) {
+    if (refuseView()) return;
     const n = notes.find(x => x.rn_number === rn);
     if (!n) return;
     const st = RN().statusOf(rn, ledger).filter(s => s.left > 0);
@@ -340,6 +360,7 @@
   }
 
   async function saveDecide() {
+    if (refuseView()) return;
     if (saving || !deciding) return;
     const err = document.getElementById('rn-d-err');
     const say = (m) => { err.innerHTML = `<div class="rn-err">${esc(m)}</div>`; };
@@ -375,6 +396,7 @@
   }
 
   async function remove(rn) {
+    if (refuseView()) return;
     const st = RN().statusOf(rn, ledger);
     if (st.some(s => s.culled || s.movedQty)) { alert(rn + ' has been culled or moved, so it can no longer be deleted.'); return; }
     if (!confirm(`Delete ${rn}? The seedlings it put back into the RETURN area come out of stock again.`)) return;
