@@ -9645,15 +9645,15 @@ the database.
 ## The consent is the office's eleven terms, in three languages
 
 From 12 Dec 2026 the Admin Portal sign form (`Mobile/src/pages/Consent.jsx`)
-carries the office's *Customer Consent Manual*: eleven terms, one TICK EACH,
-then the declaration, shown in 中文 / EN / BM (Chinese first). The customer
-cannot sign until all eleven are ticked. The words live ONCE in
+carries the office's *Customer Consent Manual*: eleven terms, then the
+declaration, shown in 中文 / EN / BM (Chinese first). There is ONE tick, on
+the Customer Declaration (the office: one tick means agree to all above); the
+customer cannot sign until it is ticked. Nothing is in red. The words live ONCE in
 `Mobile/src/lib/consentTerms.js`, read by the form and the PDF.
 
 - **The PDF prints all three languages in one table**, the office's own
-  layout: No. | title and the Chinese, English and Malay paragraphs | a tick
-  under 我已理解并同意 / I UNDERSTAND & AGREE / SAYA MEMAHAMI & BERSETUJU,
-  then the green declaration box. The table opens on its own page, a row is
+  layout: No. | title and the Chinese, English and Malay paragraphs (no tick
+  column), then the green declaration box carrying the one ticked box. The table opens on its own page, a row is
   never split, every title one size, and the last term goes over with the
   declaration. Seal Retention is red.
 - **jsPDF has no Chinese**, so `consentFont.js` embeds WenQuanYi Zen Hei cut to
@@ -9664,8 +9664,7 @@ cannot sign until all eleven are ticked. The words live ONCE in
   (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
   terms were shown, so the day decides. Nothing is stored per tick.
 - **The Sales Web's Customer Collection Policy tab shows the same 11 terms
-  and the declaration, in English only** (the office's choice), Seal
-  Retention in the same colour as the rest (red only on the form and PDF).
+  and the declaration, in English only** (the office's choice),
   `MJMNursery-Sales-Web/src/pages/shop/consentTerms.js` is a word-for-word
   copy of the Mobile file; change one, change the other
   (`tests/the_collection_policy_is_the_consent.cjs` there compares them).
