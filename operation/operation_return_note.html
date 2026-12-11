@@ -27,6 +27,15 @@
         .scroll-x-fade{overflow-x:auto;scrollbar-width:thin;}
         .scroll-x-fade::-webkit-scrollbar{height:6px;}
         .scroll-x-fade::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+        .rn-big{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;box-shadow:0 10px 25px -8px rgba(249,115,22,.45);margin:0 0 1.25rem;}
+        .rn-big-half{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:22px 12px;min-height:130px;border:0;cursor:pointer;color:#fff;transition:filter .15s,transform .15s;}
+        .rn-big-half:hover{filter:brightness(1.08);}
+        .rn-big-half:active{transform:scale(.99);}
+        .rn-big-in{background:linear-gradient(135deg,#10b981,#059669);}
+        .rn-big-out{background:linear-gradient(135deg,#fb923c,#ea580c);border-left:2px solid rgba(255,255,255,.6);}
+        .rn-big-arrow{font-size:28px;line-height:1;}
+        .rn-big-word{font-size:30px;font-weight:900;letter-spacing:.2em;line-height:1.1;}
+        .rn-big-sub{font-size:11px;font-weight:700;opacity:.92;text-align:center;}
         .rn-btn{font-size:11px;font-weight:800;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;}
         .rn-btn:disabled{opacity:.5;cursor:default;}
         .rn-btn-go{background:#f97316;border-color:#f97316;color:#fff;}
@@ -113,7 +122,7 @@
         const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     </script>
     <script src="../shared/shared_return_notes.js?v=1"></script>
-    <script src="operation_return_notes.js?v=2"></script>
+    <script src="operation_return_notes.js?v=3"></script>
 <script>
 (async () => {
   try {
