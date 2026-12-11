@@ -10444,6 +10444,12 @@ and `shared/shared_collection_slots.js` is the one rule.
 
 `tests/the_collection_slots_are_the_setting.cjs` drives the real booking
 page and the real settings card.
+
+**A day cell on the booking calendar shows PENDING bookings first.** Only
+two pills fit, so `pendingFirst()` puts the pending ones ahead of the rest
+(stable, each keeping its own order) before the cut to two; two pending
+means both pills are pending. The day board is unchanged (by time).
+`tests/pending_bookings_show_first.cjs`.
 ## Mata Malam is set in the office, and the app only follows
 
 Mata Malam (the night check-in app, repository `MataMalam`) keeps its data
