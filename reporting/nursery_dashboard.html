@@ -270,9 +270,12 @@
     #print-area .sa-prot > .card-head { break-after:avoid; page-break-after:avoid; }
     #print-area .sa-pplot { break-inside:avoid; page-break-inside:avoid; border-radius:10px; padding:0 2px 4px; }
     #print-area .sa-pcard + .sa-pcard { break-before:page; page-break-before:always; }
+    #print-area .sa-pcard.sa-samepage { break-before:auto; page-break-before:auto; }
     #print-area .lp-rot-cc .lag { font-size:5.5px; line-height:1.05; white-space:normal; overflow-wrap:anywhere; padding:0 1px; }
     #print-area .lp-rot-cc .ln { font-size:7px; line-height:1.1; }
     #print-area .lp-rot-cc .lag { max-width:100%; }
+    #print-area .lp-rot-plot b { font-size:10px; padding-left:3px; }
+    #print-area .lp-rot-rl { font-size:6px; letter-spacing:.02em; padding:0 1px; }
     #print-area .sa-pplot.dk { background:#f8f2f9; }
     #print-area .sa-ptab { width:100%; border-collapse:collapse; }
     #print-area .sa-ptab td { padding:0; }
@@ -280,7 +283,7 @@
     #print-area .sa-ptab tr { break-inside:avoid; page-break-inside:avoid; }
     #print-area .sa-phead { text-align:center; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:20px; line-height:1.25; color:#000; margin-bottom:12px; }
     #print-area .sa-phead .u { text-decoration:underline; font-size:18px; }
-    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; text-align:center; }
     #print-area .sa-plegend { display:flex; justify-content:flex-end; margin-bottom:4px; }
     #print-area .sa-keep { break-inside:avoid; page-break-inside:avoid; }
     #print-area .sa-pcard .lp-cyc-chart { max-width:100%; }
@@ -323,7 +326,7 @@
       <div>
         <div class="crumb" id="page-crumb">Nursery Management</div>
         <h1 class="h1" id="page-title" style="display:inline-block;vertical-align:middle">Dashboard</h1>
-        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" style="vertical-align:middle;margin-left:12px">Print</button>
+        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" title="Print" aria-label="Print" style="vertical-align:middle;margin-left:10px;width:34px;height:34px;padding:0;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
         <div class="h-sub" id="page-sub">Every report at a glance. Open one from its card or from the menu.</div>
       </div>
     </div>
@@ -1362,8 +1365,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     area.innerHTML = `<div class="sa-pp"><div class="sa-phead"><div>MEGA JUTAMAS SDN BHD</div><div>MJM NURSERY</div><div class="u">Audit Tapak Semaian (${pm})</div></div>`
       + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
       + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep')
-          + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep')).join('')
-      + NURS.map(([v, l]) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep')).join('')
+          + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep sa-samepage')).join('')
+      + NURS.map(([v, l], i) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep' + (i ? ' sa-samepage' : ''))).join('')
       + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
     // Only the first plot carries the month row; the header cells sit on grid row 1.
@@ -1373,7 +1376,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     // would crop it: give it one off its own width and height.
     area.querySelectorAll('svg').forEach(v => { const w = v.getAttribute('width'), h = v.getAttribute('height');
       if (!v.getAttribute('viewBox') && +w && +h) { v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.setAttribute('width', '100%'); v.removeAttribute('height'); } });
-    area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '40px 44px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
+    area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '30px 36px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
     let st = document.getElementById('sa-print-page');
     if (!st) { st = document.createElement('style'); st.id = 'sa-print-page'; document.head.appendChild(st); }
     st.textContent = '@media print { @page { size: A4 portrait; margin: 8mm; } }';
