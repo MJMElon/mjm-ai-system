@@ -142,6 +142,10 @@ function reply(url) {
                                                    categories: null, is_admin: true }];
   if (url.includes('nelos_categories'))  return CATEGORIES;
   if (url.includes('nelos_modules'))     return MODULES;
+  /* The dock asks nelos_seat_holders first (every seat, home and extra,
+     RUN_ME_nelos_handler_many_systems.sql) in the columns nelos_handlers
+     has, so the same rows answer it. */
+  if (url.includes('nelos_seat_holders')) return HANDLERS;
   if (url.includes('nelos_handlers'))    return HANDLERS;
   if (url.includes('nelos_routes'))      return ROUTES;
   return [];

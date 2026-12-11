@@ -15,7 +15,7 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js?v=20261202a"></script>
+<script src="../shared/shared_nelos.js?v=20261211a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
@@ -2321,13 +2321,22 @@ async function loadPlaces() {
    nelos_people() would not, being admin-only. */
 
 async function loadHandlers() {
+  /* nelos_seat_holders is every seat, a person's home AND the other systems
+     they sit in (shared/RUN_ME_nelos_handler_many_systems.sql), in the
+     columns nelos_handlers has. A database before that file has no view, so
+     the old table answers instead. Home rows first, so withTier() reads a
+     person by their home system. */
+  const holders = await _supabase.from('nelos_seat_holders')
+    .select('user_id,full_name,email,primary_module,seat_no,is_home')
+    .then(r => r, e => ({ error: e }));
   const [hRes, rRes] = await Promise.all([
-    _supabase.from('nelos_handlers').select('user_id,full_name,email,primary_module,seat_no')
-      .then(r => r, () => ({ data: [] })),
+    !holders.error && holders.data ? holders
+      : _supabase.from('nelos_handlers').select('user_id,full_name,email,primary_module,seat_no')
+          .then(r => r, () => ({ data: [] })),
     _supabase.from('nelos_routes').select('source_module,category,to_module,to_seat_no')
       .then(r => r, () => ({ data: [] }))
   ]);
-  handlers = hRes.data || [];
+  handlers = (hRes.data || []).slice().sort((a, b) => (b.is_home !== false) - (a.is_home !== false));
   routes = rRes.data || [];
 }
 

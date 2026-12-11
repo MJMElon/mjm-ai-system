@@ -7765,6 +7765,37 @@ name (`saveRule`), so a case never lands on two people.
 Section 7 of `tests/a_case_category_can_be_retired.cjs`. Nothing to run in
 the database.
 
+### A Case Handler may sit in MORE THAN ONE system
+
+*"Case Handler can select multiple."* A person was one row of
+`nelos_handlers` (one system, one seat), so picking somebody into another
+system MOVED them, and Seedling Stock's PIC read *Nobody tagged* because
+nobody could sit there without leaving home.
+
+- **The HOME stays on `nelos_handlers`** (`primary_module`, `seat_no`,
+  and every right). Every OTHER seat is a row of **`nelos_handler_seats`**
+  (`shared/RUN_ME_nelos_handler_many_systems.sql`), one per person per
+  system. Two triggers keep a seat number to ONE person in a system across
+  both tables, and making a system somebody's home removes the extra seat
+  they had there.
+- **Case Handlers**: picking somebody whose home is elsewhere ADDS a seat
+  (the option reads *— also Admin Portal 1*); emptying a slot takes only
+  that seat. `peopleIn(key)` returns an extra seat as a copy with that
+  `seat_no` and `_extra`, so every reader (the PIC list included) reads the
+  right number; `writeSeats` writes each seat to its own table, and a
+  reorder is two passes (null, then the new number) because a swap across
+  the two tables would meet itself.
+- **Scope**: `nelos_my_scope()` and `nelos_people()` carry `extra_seats`;
+  a case in a system where somebody holds an extra seat is theirs on the
+  same seat rule as home. Four copies: `shared_nelos.js`,
+  `shared_nelos_dock.js`, Mobile `NelosBlock.jsx`, FC-Portal `lib/nelos.js`.
+- **The raise forms read the view `nelos_seat_holders`** (every seat, in
+  `nelos_handlers`' columns) and fall back to `nelos_handlers` where the
+  SQL has not run. Before the SQL, picking somebody still MOVES them.
+
+`tests/a_handler_sits_in_many_systems.cjs` (8 of 17 fail on the previous
+page).
+
 ### The case list was refined, and NOT recoloured
 
 The office asked for the NELOS dashboard refined while keeping its palette

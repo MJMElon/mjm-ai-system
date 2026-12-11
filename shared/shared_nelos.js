@@ -188,12 +188,22 @@
         return (_scope = open);
       }
 
+      /* The other seats somebody holds — see extra_seats on
+         nelos_my_scope(), shared/RUN_ME_nelos_handler_many_systems.sql.
+         Kept in step with shared_nelos_dock.js, Mobile NelosBlock.jsx and
+         FC-Portal lib/nelos.js. */
+      const extra = {};
+      (Array.isArray(row.extra_seats) ? row.extra_seats : []).forEach((e) => {
+        if (e && e.module) extra[e.module] = e.seat == null ? null : Number(e.seat);
+      });
+
       const list = Array.isArray(row.categories) ? row.categories.filter(Boolean) : [];
       const also = Array.isArray(row.access_modules) ? row.access_modules.filter(Boolean) : [];
       return (_scope = {
         unrestricted: false,
         home: row.primary_module || null,
         seatNo: row.seat_no ?? null,
+        extra,
         cats: list.length ? new Set(list) : null,
         // The systems ticked for them on Module Assess Control. Additive: their home
         // queue is theirs whatever is ticked, and a tick only ever opens a
@@ -232,10 +242,13 @@
     // actually HANDLES rather than the ones they are allowed to work in.
     if (sc.access && sc.access.has(queue)) return true;
 
-    if (!sc.home || queue !== sc.home) return false;
+    // My seat in this queue: my home seat, or an extra seat I hold there.
+    const mySeat = (sc.home && queue === sc.home) ? sc.seatNo
+      : (sc.extra && Object.prototype.hasOwnProperty.call(sc.extra, queue) ? sc.extra[queue] : undefined);
+    if (mySeat === undefined) return false;
     // Routed to one numbered handler: only that person. No number on the
     // case means anyone in the system may take it.
-    if (c.assigned_seat_no && c.assigned_seat_no !== sc.seatNo) return false;
+    if (c.assigned_seat_no && c.assigned_seat_no !== mySeat) return false;
     if (!sc.cats) return true;                      // every category in my queue
     return !!c.category && sc.cats.has(c.category);
   }

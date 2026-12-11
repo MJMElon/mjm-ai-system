@@ -460,6 +460,7 @@
         unrestricted: false,
         home: row.primary_module || null,
         seatNo: (row.seat_no === undefined ? null : row.seat_no),
+        extra: extraSeatsOf(row),
         cats: cats,
         userId: u.id
       });
@@ -494,12 +495,29 @@
     return Array.isArray(c.assignee_ids) && c.assignee_ids.some(function (x) { return String(x) === String(uid); });
   }
 
+  /* THE OTHER SEATS SOMEBODY HOLDS. A person may handle more than one system
+     (shared/RUN_ME_nelos_handler_many_systems.sql): their home is
+     primary_module and seat_no, and every other seat comes back from
+     nelos_my_scope() as extra_seats, a list of module and seat. Answers
+     { module: seat }. A database before that file answers {}. Kept in step
+     with shared_nelos.js, Mobile NelosBlock.jsx and FC-Portal lib/nelos.js. */
+  function extraSeatsOf(row) {
+    var out = {};
+    (Array.isArray(row && row.extra_seats) ? row.extra_seats : []).forEach(function (e) {
+      if (e && e.module) out[e.module] = (e.seat == null ? null : Number(e.seat));
+    });
+    return out;
+  }
+
   function isMine(c, sc) {
     var uid = sc && sc.userId;
     if (c.assignee_id) return isPic(c, uid);
     if (!sc || sc.unrestricted) return false;
-    if (!sc.home || queueOf(c) !== sc.home) return false;
-    if (c.assigned_seat_no != null && c.assigned_seat_no !== sc.seatNo) return false;
+    var q = queueOf(c);
+    var mySeat = (sc.home && q === sc.home) ? sc.seatNo
+      : (sc.extra && Object.prototype.hasOwnProperty.call(sc.extra, q) ? sc.extra[q] : undefined);
+    if (mySeat === undefined) return false;
+    if (c.assigned_seat_no != null && c.assigned_seat_no !== mySeat) return false;
     if (!sc.cats) return true;
     return !!c.category && !!sc.cats[c.category];
   }
@@ -1896,9 +1914,17 @@
          `*` for the same reason the categories are: seat_no arrives with
          migration_nelos_seats.sql and naming it on a database without it
          empties the PIC list instead of leaving out one field. */
-      var res = await fetch(CFG.url + '/rest/v1/nelos_handlers' +
-                            '?select=*',
+      /* nelos_seat_holders first: every seat, home AND the other systems a
+         person sits in (shared/RUN_ME_nelos_handler_many_systems.sql), in
+         the columns nelos_handlers has. A database before that file has no
+         view, and the old table answers. */
+      var res = await fetch(CFG.url + '/rest/v1/nelos_seat_holders?select=*',
                             { headers: authHeaders(token) });
+      if (!res.ok) {
+        res = await fetch(CFG.url + '/rest/v1/nelos_handlers' +
+                          '?select=*',
+                          { headers: authHeaders(token) });
+      }
       if (!res.ok) return (_people = []);
       var rows = await res.json();
       return (_people = Array.isArray(rows) ? rows : []);

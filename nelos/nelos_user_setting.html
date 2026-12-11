@@ -529,11 +529,30 @@ const seatName = (key, n) => n ? `${handlerLabel(key)} ${n}` : '';
    that way too, fixed on and not editable there, since Case Handlers is what sets
    it — so somebody seated in a system is never missing from its own list. */
 const eligibleFor = key => people.filter(p =>
-  p.primary_module === key || (p.access_modules || []).includes(key));
+  p.primary_module === key || extraSeatOf(p, key) !== undefined ||
+  (p.access_modules || []).includes(key));
 
-/* Everyone tagged to a system, in number order — the shape the list uses. */
+/* A PERSON MAY SIT IN SEVERAL SYSTEMS. Their HOME is primary_module and
+   seat_no on nelos_handlers, and every other seat is a row of
+   nelos_handler_seats (shared/RUN_ME_nelos_handler_many_systems.sql), read
+   back through nelos_people() as extra_seats. extraSeatOf answers the seat
+   they hold in a system that is not their home, undefined where they hold
+   none there. */
+let hasExtraSeats = false;   // the table is there, so a pick ADDS a seat
+const extraSeatOf = (p, key) => {
+  const e = (Array.isArray(p.extra_seats) ? p.extra_seats : []).find(x => x && x.module === key);
+  return e ? (e.seat == null ? null : Number(e.seat)) : undefined;
+};
+
+/* Everyone tagged to a system, in number order — the shape the list uses.
+   A person seated here as an EXTRA seat comes back as a copy carrying that
+   seat number and _extra, so every reader of seat_no reads the right one. */
 const peopleIn = key => people
-  .filter(p => p.primary_module === key)
+  .flatMap(p => {
+    if (p.primary_module === key) return [p];
+    const s = extraSeatOf(p, key);
+    return s === undefined ? [] : [{ ...p, seat_no: s, _extra: true }];
+  })
   .sort((a, b) => (a.seat_no || 99) - (b.seat_no || 99));
 /* `routes` is still LOADED and is deliberately not read here any more. A
    per-category row in nelos_routes is inert once the title names its own
@@ -554,9 +573,9 @@ const peopleIn = key => people
    could only answer by opening people one at a time until you found them.
 
    So a system is a list of numbered slots, each holding a name or empty,
-   and filling one is choosing from a list. Moving somebody is the same
-   act: picking them into a slot takes them out of wherever they were,
-   because a person handles one queue.
+   and filling one is choosing from a list. A person may sit in MORE THAN
+   ONE system: picking somebody whose home is elsewhere ADDS a seat here and
+   leaves their home seat alone. Emptying a slot takes that one seat away.
 
    Everything else about a person — which systems they may use, what they
    may do to a case — is on Module Assess Control. This tab is only the roster. */
@@ -591,8 +610,11 @@ function seatSlot(key, n) {
     // way to move anybody.
     const can = eligibleFor(key);
     const options = can.map(p => {
-      const where = p.primary_module && p.primary_module !== key
-        ? ` — now ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`
+      const here = p.primary_module === key || extraSeatOf(p, key) !== undefined;
+      const where = !here && p.primary_module
+        ? (hasExtraSeats
+            ? ` — also ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`
+            : ` — now ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`)
         : '';
       const sel = holder && holder.id === p.id ? 'selected' : '';
       return `<option value="${esc(p.id)}" ${sel}>${esc(p.full_name || p.email)}${esc(where)}</option>`;
@@ -643,14 +665,17 @@ async function moveSeat(key, fromSeat, toSeat) {
   const moved = order.slice();
   moved.splice(toIdx, 0, moved.splice(fromIdx, 1)[0]);
 
-  const rows = moved
+  const moving = moved
     .map((p, i) => ({ p, seat: i + 1 }))
-    .filter(x => x.p.seat_no !== x.seat)
-    .map(x => handlerRow(x.p, key, x.seat));
-  if (!rows.length) return;
+    .filter(x => x.p.seat_no !== x.seat);
+  if (!moving.length) return;
 
-  const { error } = await _supabase.from('nelos_handlers').upsert(rows, { onConflict: 'user_id' });
-  if (error) { toast('Could not save — ' + error.message, false); return; }
+  /* TWO PASSES. A seat number is held by one person in a system across BOTH
+     tables, and a swap would otherwise meet itself half way, so every seat
+     that moves is emptied first and then given its new number. */
+  const error = await writeSeats(key, moving.map(x => ({ p: x.p, seat: null })))
+             || await writeSeats(key, moving);
+  if (error) { toast('Could not save — ' + error.message, false); await load(); return; }
 
   const who = order[fromIdx];
   toast(`${who.full_name || who.email} is now ${seatName(key, toIdx + 1)}.`);
@@ -813,29 +838,75 @@ function handlerRow(p, mod, seat) {
   };
 }
 
+/* Write a list of { p, seat } for ONE system, each to the table that seat
+   lives in: a home seat to nelos_handlers, an extra seat to
+   nelos_handler_seats. Answers the first error, or null. */
+async function writeSeats(key, list) {
+  const home = list.filter(x => !x.p._extra).map(x => handlerRow(x.p, key, x.seat));
+  if (home.length) {
+    const { error } = await _supabase.from('nelos_handlers').upsert(home, { onConflict: 'user_id' });
+    if (error) return error;
+  }
+  for (const x of list.filter(y => y.p._extra)) {
+    const { error } = await _supabase.from('nelos_handler_seats')
+      .update({ seat_no: x.seat, updated_at: new Date().toISOString(), updated_by: me.name })
+      .eq('user_id', x.p.id).eq('module_key', key);
+    if (error) return error;
+  }
+  return null;
+}
+
 /* Put somebody in a system's numbered slot, or empty it.
 
-   Whoever was there leaves first, and so does whatever the incoming person
-   was holding — both are the same single row per person, so this is two
-   writes at most and never leaves two people on one number. */
+   Whoever was there leaves THAT seat first — an extra seat is deleted, a
+   home seat is emptied — and keeps every other seat they hold. Then the
+   incoming person:
+     • already in this system   — their number here changes;
+     • with no home anywhere    — this becomes their home;
+     • at home somewhere else   — this is ADDED as an extra seat, and their
+                                  home seat does not move.
+   Before shared/RUN_ME_nelos_handler_many_systems.sql has run there is no
+   extra-seat table, and picking somebody MOVES them as it always did. */
 async function setSeat(moduleKey, seatNo, userId) {
   if (!needSection('handlers')) { renderPeople(); return; }
-  const sitting = peopleIn(moduleKey).find(p => p.seat_no === seatNo) || null;
+  const here = peopleIn(moduleKey);
+  const sitting = here.find(p => p.seat_no === seatNo) || null;
   if (sitting && sitting.id === userId) { renderPeople(); return; }   // nothing changed
 
-  const rows = [];
-  if (sitting) rows.push(handlerRow(sitting, null, null));   // they step out
-
   const incoming = userId ? people.find(p => p.id === userId) : null;
-  if (incoming) rows.push(handlerRow(incoming, moduleKey, seatNo));
+  if (!sitting && !incoming) { renderPeople(); return; }
+  const now = new Date().toISOString();
+  const fail = e => { toast('Could not save — ' + e.message, false); return load(); };
 
-  if (!rows.length) { renderPeople(); return; }
+  if (sitting) {                                          // they step out of this seat
+    const { error } = sitting._extra
+      ? await _supabase.from('nelos_handler_seats').delete()
+          .eq('user_id', sitting.id).eq('module_key', moduleKey)
+      : await _supabase.from('nelos_handlers')
+          .upsert([handlerRow(sitting, null, null)], { onConflict: 'user_id' });
+    if (error) return fail(error);
+  }
 
-  const { error } = await _supabase.from('nelos_handlers').upsert(rows, { onConflict: 'user_id' });
-  if (error) { toast('Could not save — ' + error.message, false); return; }
+  let added = false;
+  if (incoming) {
+    const mine = here.find(p => p.id === incoming.id);   // already seated in this system
+    let error = null;
+    if (mine) {
+      error = await writeSeats(moduleKey, [{ p: mine, seat: seatNo }]);
+    } else if (!incoming.primary_module || !hasExtraSeats) {
+      ({ error } = await _supabase.from('nelos_handlers')
+        .upsert([handlerRow(incoming, moduleKey, seatNo)], { onConflict: 'user_id' }));
+    } else {
+      ({ error } = await _supabase.from('nelos_handler_seats').insert([{
+        user_id: incoming.id, email: incoming.email, full_name: incoming.full_name,
+        module_key: moduleKey, seat_no: seatNo, updated_at: now, updated_by: me.name }]));
+      added = true;
+    }
+    if (error) return fail(error);
+  }
 
   toast(incoming
-    ? `${incoming.full_name || incoming.email} is now ${seatName(moduleKey, seatNo)}.`
+    ? `${incoming.full_name || incoming.email} is now ${added ? 'also ' : ''}${seatName(moduleKey, seatNo)}.`
     : `${seatName(moduleKey, seatNo)} is empty.`);
   moreSeats = {};
   await load();
@@ -899,7 +970,7 @@ function picSeatOf(mod, cat) {
      person, so the row shows the seat they hold here rather than reading
      as Anyone. Saving the row writes the seat and clears the name. */
   if (c && c.pic_user_id) {
-    const h = peopleIn(mod).find(p => p.user_id === c.pic_user_id && p.seat_no);
+    const h = peopleIn(mod).find(p => String(p.user_id || p.id) === String(c.pic_user_id) && p.seat_no);
     if (h) return h.seat_no;
   }
   return null;
@@ -1427,6 +1498,13 @@ async function load() {
   }
 
   people = pplRes.data;
+  /* nelos_people() carries extra_seats once the SQL has run, which is the
+     same file that makes nelos_handler_seats — so its presence is the test. */
+  hasExtraSeats = people.some(p => p.extra_seats !== undefined);
+  if (!hasExtraSeats && !people.length) {
+    const probe = await _supabase.from('nelos_handler_seats').select('id').limit(1);
+    hasExtraSeats = !probe.error;
+  }
   renderPeople();
   renderRouting();
 }
