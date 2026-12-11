@@ -277,6 +277,12 @@
     #print-area .lp-cyc-cs { margin-bottom:4px; }
     #print-area .lp-cyc-ct { font-size:13px; }
     #print-area .sa-pcard.sa-samepage .lp-cyc-chart { margin-bottom:6px; }
+    /* Each nursery's sales and transplant charts fill the page between them: two halves, the rows share each half. */
+    #print-area .sa-pcard.sa-half { box-sizing:border-box; height:134mm; display:flex; flex-direction:column; }
+    #print-area .sa-pcard.sa-half > .lp-cyc-chart { flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+    #print-area .sa-pcard.sa-half .lp-cyc-g { flex:1 1 0; min-height:0; grid-template-rows:auto; grid-auto-rows:1fr; row-gap:0; }
+    #print-area .sa-pcard.sa-half .lp-cyc-tr { height:auto; min-height:0; align-self:stretch; display:flex; align-items:center; }
+    #print-area .sa-pcard.sa-half .lp-cyc-p { align-self:center; }
     #print-area .lp-rot-cc .lag { font-size:5.5px; line-height:1.05; white-space:normal; overflow-wrap:anywhere; padding:0 1px; }
     #print-area .lp-rot-cc .ln { font-size:7px; line-height:1.1; }
     #print-area .lp-rot-cc .lag { max-width:100%; }
@@ -1372,8 +1378,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       + `<div class="grp"><div class="h">Disahkan Oleh</div><div class="row">${sig('Coco Lau')}${sig('Goh Poh Jee')}${sig('Ryan Lau')}${sig('Pui Yuh Tzer')}</div></div></div>`;
     area.innerHTML = `<div class="sa-pp"><div class="sa-phead"><div>MEGA JUTAMAS SDN BHD</div><div>MJM NURSERY</div><div class="u">Audit Tapak Semaian (${pm})</div></div>`
       + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
-      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep')
-          + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep sa-samepage')).join('')
+      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep sa-half')
+          + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep sa-samepage sa-half')).join('')
       + NURS.map(([v, l], i) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep' + (i ? ' sa-samepage' : ''))).join('')
       + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
