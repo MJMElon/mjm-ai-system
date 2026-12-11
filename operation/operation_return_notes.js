@@ -142,12 +142,28 @@
           </td>` : ''}</tr>`;
       }).join('');
     }
-    host.innerHTML = `
-      <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+    // On the Return Note page the work starts at ONE big button: IN on the
+    // left (a customer brought seedlings back) and OUT on the right (the
+    // RETURN area is culled or moved to a -R plot). The list under it is the
+    // summary, with Decide and Delete on each row.
+    const waiting = notes.filter(n => RN().statusOf(n.rn_number, ledger).some(s => s.left > 0));
+    const inArea = notes.reduce((a, n) => a + RN().statusOf(n.rn_number, ledger).reduce((b, s) => b + s.left, 0), 0);
+    const top = edit ? `
+      <div class="rn-big" id="rn-big">
+        <button type="button" id="rn-new-btn" class="rn-big-half rn-big-in" onclick="MJMReturnTab.openNew()">
+          <span class="rn-big-arrow">&#8681;</span><span class="rn-big-word">IN</span>
+          <span class="rn-big-sub">Seedlings returned by a customer</span>
+        </button>
+        <button type="button" id="rn-out-btn" class="rn-big-half rn-big-out" onclick="MJMReturnTab.openOut()">
+          <span class="rn-big-arrow">&#8679;</span><span class="rn-big-word">OUT</span>
+          <span class="rn-big-sub">${inArea ? num(inArea) + ' in the RETURN area · ' + waiting.length + ' note' + (waiting.length === 1 ? '' : 's') : 'Nothing in the RETURN area'}</span>
+        </button>
+      </div>`
+      : `<div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <div class="text-[10px] text-slate-500">Seedlings a customer returned. They go back into stock in the RETURN area at once, then are culled or moved to a reserved (-R) plot. The DO and the sales figures do not change.</div>
-        ${edit ? '<button type="button" id="rn-new-btn" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openNew()">+ New Return Note</button>'
-          : `<a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>`}
-      </div>
+        <a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>
+      </div>`;
+    host.innerHTML = top + `
       <div class="rounded-xl border border-slate-200 scroll-x-fade">
         <table class="cust-table min-w-[1000px]" id="rn-table">
           <thead><tr>
@@ -157,6 +173,25 @@
           <tbody>${body}</tbody>
         </table>
       </div>`;
+  }
+
+  // OUT: pick which Return Note's RETURN area to cull or move. One note
+  // waiting goes straight to it.
+  function openOut() {
+    if (refuseView()) return;
+    const waiting = notes.map(n => ({ n, left: RN().statusOf(n.rn_number, ledger).reduce((a, s) => a + s.left, 0) }))
+      .filter(x => x.left > 0);
+    if (!waiting.length) { alert('Nothing is in the RETURN area. Use IN first.'); return; }
+    if (waiting.length === 1) { openDecide(waiting[0].n.rn_number); return; }
+    modal('rn-out-modal', `
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">OUT: which Return Note?</div>
+        <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-out-modal')">&times;</button>
+      </div>
+      <table class="cust-table"><thead><tr><th class="h-cust">Return Note</th><th class="h-cust">Customer</th><th>In RETURN area</th><th></th></tr></thead>
+      <tbody>${waiting.map(x => `<tr><td style="font-family:'Courier New',monospace">${esc(x.n.rn_number)}</td>
+        <td class="text-left">${esc(x.n.customer_name || '-')}</td><td><b>${num(x.left)}</b></td>
+        <td><button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.close('rn-out-modal');MJMReturnTab.openDecide('${esc(x.n.rn_number)}')">Choose</button></td></tr>`).join('')}</tbody></table>`);
   }
 
   // ── New Return Note ─────────────────────────────────────────────────────
@@ -411,6 +446,6 @@
     await render();
   }
 
-  window.MJMReturnTab = { render, openNew, findDo, saveNew, openDecide, saveDecide, remove, close,
+  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, remove, close,
     reload: async () => { loaded = false; await render(); } };
 })();
