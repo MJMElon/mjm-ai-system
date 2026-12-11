@@ -9642,6 +9642,29 @@ failing the download. `Mobile/tests/a_consent_downloads_as_a_pdf.cjs` drives
 the real jsPDF and reads the file back with `pdftotext`. Nothing to run in
 the database.
 
+## The consent is the office's eleven terms, in three languages
+
+From 12 Dec 2026 the Admin Portal sign form (`Mobile/src/pages/Consent.jsx`)
+carries the office's *Customer Consent Manual*: eleven terms, one TICK EACH,
+then the declaration, shown in 中文 / EN / BM (Chinese first). The customer
+cannot sign until all eleven are ticked. The words live ONCE in
+`Mobile/src/lib/consentTerms.js`, read by the form and the PDF.
+
+- **The PDF prints all three languages in one table**, the office's own
+  layout: No. | title and the Chinese, English and Malay paragraphs | a tick
+  under 我已理解并同意 / I UNDERSTAND & AGREE / SAYA MEMAHAMI & BERSETUJU,
+  then the green declaration box. The table opens on its own page, a row is
+  never split, every title one size, and the last term goes over with the
+  declaration. Seal Retention is red.
+- **jsPDF has no Chinese**, so `consentFont.js` embeds WenQuanYi Zen Hei cut to
+  the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
+  reworded needs the font cut again; the test fails on a missing character.
+  Both are loaded only when a PDF is made.
+- **A record signed before 12 Dec 2026 MYT still prints the old five terms**
+  (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
+  terms were shown, so the day decides. Nothing is stored per tick.
+- Nothing to run in the database. `Mobile/tests/the_consent_is_the_eleven_terms.cjs`.
+
 ## Coming back to the portal is not signing in again
 
 `index.html` shows the sign-in screen until `onAuthStateChange` has read the
