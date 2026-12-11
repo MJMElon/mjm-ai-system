@@ -217,8 +217,11 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   yes('a transfer names the RETURN area it left, in the shape every transfer reader parses',
     db2.shared_inventory_logs.some(l => /From: \[RETURN-BNN\|return\] To: \[B3-R\]/.test(l.remark)));
   const row2 = await page.textContent('#rn-table tbody').catch(() => '');
-  yes('the list says Done once nothing is left in the RETURN area', /Done/.test(row2));
-  check('and offers no Delete once decided', await page.locator('#rn-table .rn-btn-del').count(), 0);
+  yes('a note with nothing left leaves the RETURN area list', !/RN-DO-2FD8C502/.test(row2));
+  const out2 = await page.textContent('#rn-out-table tbody').catch(() => '');
+  yes('and its moves are on the To Plot Reserved / Culled list', /Culled/.test(out2) && /To B3-R/.test(out2) && /To U4-R/.test(out2));
+  check('one row per move', await page.locator('#rn-out-table tbody tr').count(), 3);
+  check('and no Delete is offered once decided', await page.locator('.rn-btn-del').count(), 0);
 
   console.log('\n8. Seedling Sales Control draws no write button on a row');
   await page.goto('http://localhost:8777/operation/operation_stock_sales.html', { waitUntil: 'load' });
