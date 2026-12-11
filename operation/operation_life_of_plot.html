@@ -1667,6 +1667,10 @@
             const auto = (items.find(x => x.grp === A) || {}).auto;
             if (to === auto) delete m[A]; else m[A] = to;
         });
+        // The chain: a transplant after the moved one follows it. A target keyed by hand on a LATER transplant
+        // is released so that it moves on from the one moved (move 1: 2, 3, 4 ... follow; move 3: only 4, 5 ... ).
+        const firstGrp = items[0].grp;
+        Object.keys(m).forEach(k => { const A = k.slice(0, 7); if (A > firstGrp && !movedGrps.has(A)) delete m[k]; });
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const v = lpTgtWithPins(JSON.parse(JSON.stringify(LP_SET)), pk, pins); v.tgtMonth = nt;
         lpTgtRemember();
