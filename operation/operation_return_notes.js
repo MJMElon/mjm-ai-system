@@ -104,36 +104,30 @@
       await load();
     }
     const search = ((document.getElementById('rn-search') || document.getElementById('cust-search'))?.value || '').toLowerCase().trim();
-    const cols = edit ? 10 : 9;
-    const rows = notes.filter(n => !search ||
-      [n.rn_number, n.do_number, n.al_number, n.customer_name].some(v => String(v || '').toLowerCase().includes(search)));
+    const cols = edit ? 8 : 7;
+    const match = (n) => !search ||
+      [n.rn_number, n.do_number, n.al_number, n.customer_name].some(v => String(v || '').toLowerCase().includes(search));
+    const rows = notes.filter(n => match(n) && RN().stageOf(RN().statusOf(n.rn_number, ledger)) !== 'done');
 
+    // List 1: what is still sitting in the RETURN area.
     let body;
     if (tableMissing) {
       body = '<tr><td colspan="' + cols + '" class="text-center text-red-600 py-6">The Return Note table is not set up yet. Run <b>shared/RUN_ME_return_notes.sql</b> in the Supabase SQL Editor.</td></tr>';
     } else if (!rows.length) {
-      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : (edit ? 'No return notes yet. Press + New Return Note.' : 'No return notes yet.')) + '</td></tr>';
+      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : 'Nothing in the RETURN area.') + '</td></tr>';
     } else {
       body = rows.map(n => {
         const st = RN().statusOf(n.rn_number, ledger);
         const ret = st.reduce((a, s) => a + s.returned, 0);
-        const cul = st.reduce((a, s) => a + s.culled, 0);
-        const mov = st.reduce((a, s) => a + s.movedQty, 0);
         const left = st.reduce((a, s) => a + s.left, 0);
-        const moves = st.flatMap(s => s.moved).map(m => m.to + ' ' + num(m.qty)).join(', ');
-        const stage = RN().stageOf(st);
-        const badge = stage === 'done' ? '<span class="rn-badge rn-done">Done</span>'
-          : stage === 'part' ? '<span class="rn-badge rn-part">Partly decided</span>'
-          : '<span class="rn-badge rn-wait">In RETURN area</span>';
-        const decided = cul + mov > 0;
+        const decided = st.some(s => s.culled || s.movedQty);
+        const badge = decided ? '<span class="rn-badge rn-part">Partly decided</span>' : '<span class="rn-badge rn-wait">In RETURN area</span>';
         return `<tr data-rn="${esc(n.rn_number)}">
           <td class="t-cust" style="font-family:'Courier New',monospace">${esc(n.rn_number)}</td>
           <td>${esc(fmtDay(n.return_date))}</td>
           <td style="font-family:'Courier New',monospace">${esc(n.do_number)}</td>
           <td class="text-left">${esc(n.customer_name || '-')}<div class="t-sub">${esc(n.al_number || '')}${n.case_ref ? ' · case ' + esc(n.case_ref) : ''}</div></td>
           <td>${num(ret)}</td>
-          <td>${cul ? num(cul) : '-'}</td>
-          <td title="${esc(moves)}">${mov ? num(mov) + '<div class="t-sub">' + esc(moves) + '</div>' : '-'}</td>
           <td>${left ? '<b>' + num(left) + '</b>' : '-'}</td>
           <td>${badge}</td>
           ${edit ? `<td style="white-space:nowrap">
@@ -142,6 +136,26 @@
           </td>` : ''}</tr>`;
       }).join('');
     }
+
+    // List 2: everything that went OUT of the RETURN area, one row per move.
+    const byRn = {}; notes.forEach(n => { byRn[String(n.rn_number).toUpperCase()] = n; });
+    const outs = ledger.filter(l => l.transaction_type === RN().TYPES.CULLED || l.transaction_type === RN().TYPES.TRANSFER)
+      .map(l => ({ l, n: byRn[RN().rnOf(l.remark)] }))
+      .filter(x => x.n && match(x.n))
+      .sort((p, q) => String(q.l.transaction_date || '').localeCompare(String(p.l.transaction_date || '')) || q.l.id - p.l.id);
+    const outBody = tableMissing ? '' : !outs.length
+      ? '<tr><td colspan="6" class="text-center text-slate-400 py-6">' + (search ? 'Nothing matches.' : 'Nothing culled or moved to a reserved plot yet.') + '</td></tr>'
+      : outs.map(({ l, n }) => {
+        const cull = l.transaction_type === RN().TYPES.CULLED;
+        return `<tr data-rn="${esc(n.rn_number)}">
+          <td>${esc(fmtDay(l.transaction_date))}</td>
+          <td class="t-cust" style="font-family:'Courier New',monospace">${esc(n.rn_number)}</td>
+          <td class="text-left">${esc(n.customer_name || '-')}</td>
+          <td>${esc(l.batch_name || '-')}</td>
+          <td>${cull ? '<span class="rn-badge rn-cull">Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
+          <td><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
+      }).join('');
+
     // On the Return Note page the work starts at ONE big button: IN on the
     // left (a customer brought seedlings back) and OUT on the right (the
     // RETURN area is culled or moved to a -R plot). The list under it is the
@@ -164,13 +178,23 @@
         <a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>
       </div>`;
     host.innerHTML = top + `
-      <div class="rounded-xl border border-slate-200 scroll-x-fade">
-        <table class="cust-table min-w-[1000px]" id="rn-table">
+      <div class="rn-list-h">In RETURN area</div>
+      <div class="rounded-xl border border-slate-200 scroll-x-fade mb-6">
+        <table class="cust-table min-w-[900px]" id="rn-table">
           <thead><tr>
             <th class="h-cust">Return Note</th><th>Return date</th><th>DO number</th><th class="h-cust">Customer</th>
-            <th>Returned</th><th>Culled</th><th>To Plot Reserved</th><th>In RETURN area</th><th>Status</th>${edit ? '<th></th>' : ''}
+            <th>Returned</th><th>In RETURN area</th><th>Status</th>${edit ? '<th></th>' : ''}
           </tr></thead>
           <tbody>${body}</tbody>
+        </table>
+      </div>
+      <div class="rn-list-h">To Plot Reserved / Culled</div>
+      <div class="rounded-xl border border-slate-200 scroll-x-fade">
+        <table class="cust-table min-w-[800px]" id="rn-out-table">
+          <thead><tr>
+            <th>Date</th><th class="h-cust">Return Note</th><th class="h-cust">Customer</th><th>Batch</th><th>Went to</th><th>Qty</th>
+          </tr></thead>
+          <tbody>${outBody}</tbody>
         </table>
       </div>`;
   }
