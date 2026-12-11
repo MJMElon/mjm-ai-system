@@ -71,6 +71,13 @@
   .act-close   { background:#475569; color:#fff; }
   .act-reopen  { background:#fef3c7; color:#a16207; }
 
+  .thread-sum { display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; user-select:none; }
+  .thread-sum::-webkit-details-marker { display:none; }
+  .thread-chev { color:#94a3b8; transition:transform .18s ease; flex-shrink:0; }
+  .thread-card[open] .thread-chev { transform:rotate(180deg); }
+  .thread-card:not([open]) .thread-sum .lbl { margin:0; }
+  .thread-count { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:#fcf5fa; color:#913673; letter-spacing:0; }
+  .thread-count:empty { display:none; }
   .thread-item { display:flex; gap:11px; padding:11px 0; border-bottom:1px dashed #f8e2f1; }
   .thread-item:last-child { border-bottom:none; }
   .av { width:31px; height:31px; border-radius:9px; background:#f8e2f1; color:#913673; flex-shrink:0;
@@ -221,14 +228,19 @@
   </div>
 
   <!-- ── Thread ───────────────────────────────────────────────── -->
-  <div class="card">
-    <span class="lbl">History &amp; Comments</span>
-    <div id="thread"></div>
+  <!-- Folds on its heading, and opens folded: the history is there when it is
+       wanted and is not a wall above everything else when it is not. -->
+  <details class="card thread-card" id="thread-card">
+    <summary class="thread-sum">
+      <span class="lbl" style="margin:0;">History &amp; Comments <span id="thread-count" class="thread-count"></span></span>
+      <svg class="thread-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </summary>
+    <div id="thread" class="mt-2"></div>
     <div class="mt-3 pt-3 border-t border-dashed border-[#f8e2f1]">
       <textarea id="new-comment" class="inp" placeholder="Add a comment…"></textarea>
       <button id="send-comment" class="act act-start mt-2">Post Comment</button>
     </div>
-  </div>
+  </details>
 </div>
 
 <script>
@@ -423,6 +435,7 @@ function renderThread(rows) {
     if (i !== -1) rows = rows.slice(0, i).concat(rows.slice(i + 1));
   }
 
+  $('thread-count').textContent = rows.length ? String(rows.length) : '';
   $('thread').innerHTML = rows.length
     ? rows.map(r => {
         const sys = r.kind !== 'comment';
