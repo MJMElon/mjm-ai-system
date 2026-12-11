@@ -9664,7 +9664,8 @@ cannot sign until all eleven are ticked. The words live ONCE in
   (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
   terms were shown, so the day decides. Nothing is stored per tick.
 - **The Sales Web's Customer Collection Policy tab shows the same 11 terms
-  and the declaration, in English only** (the office's choice).
+  and the declaration, in English only** (the office's choice), Seal
+  Retention in the same colour as the rest (red only on the form and PDF).
   `MJMNursery-Sales-Web/src/pages/shop/consentTerms.js` is a word-for-word
   copy of the Mobile file; change one, change the other
   (`tests/the_collection_policy_is_the_consent.cjs` there compares them).
