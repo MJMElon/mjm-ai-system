@@ -9663,6 +9663,11 @@ cannot sign until all eleven are ticked. The words live ONCE in
 - **A record signed before 12 Dec 2026 MYT still prints the old five terms**
   (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
   terms were shown, so the day decides. Nothing is stored per tick.
+- **The Sales Web's Customer Collection Policy tab shows the same 11 terms
+  and the declaration, in English only** (the office's choice).
+  `MJMNursery-Sales-Web/src/pages/shop/consentTerms.js` is a word-for-word
+  copy of the Mobile file; change one, change the other
+  (`tests/the_collection_policy_is_the_consent.cjs` there compares them).
 - Nothing to run in the database. `Mobile/tests/the_consent_is_the_eleven_terms.cjs`.
 
 ## Coming back to the portal is not signing in again
