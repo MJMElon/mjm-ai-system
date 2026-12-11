@@ -458,6 +458,9 @@
        the target is the plain split of the cycle, adding to exactly 100. */
     const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, tgtMonth: {}, tgtSales: {}, tgtSplit: {}, tgtPct: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
+    // Tells the Site Audit page (same site, another tab) that the plan or the cycles changed, so it redraws.
+    const LP_TELL = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('mjm-life-of-plot') : null;
+    function lpTellSiteAudit() { try { if (LP_TELL) LP_TELL.postMessage({ at: Date.now() }); } catch (_) {} }
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
         const D = LP_SET_DEFAULT, o = v || {};
@@ -487,6 +490,7 @@
             const b = LP_STAGES_BUILTIN[i], st = LP_SET.stages[x.key] || {};
             x.label = String(st.label || '').trim() || b.label;
         });
+        lpTellSiteAudit();
     }
     lpApplySet(null);
 
@@ -1232,6 +1236,7 @@
             if (error) throw error;
             LP_CYC = all;
             lpApplyCycles();
+            lpTellSiteAudit();
             CYC_EDIT = null;
             showPlot(p.plot);
             lpRedecorate();

@@ -1578,6 +1578,9 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     sel.dispatchEvent(new Event('change'));
   }));
   ['sa-nursery', 'sa-year', 'sa-hmonth'].forEach(id => $(id).addEventListener('change', () => { saStepSync(); if (SA.loaded) saRender(); }));
+  // Life of Plot saves its plan and cycles on another page of this site: when it does, this audit redraws itself.
+  let saTellTimer = null;
+  if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('mjm-life-of-plot').onmessage = () => { clearTimeout(saTellTimer); saTellTimer = setTimeout(() => saStart(), 400); };
   async function saStart() {
     try {
       await saLoad();
