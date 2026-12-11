@@ -225,7 +225,8 @@ const server = http.createServer((req, res) => {
     const P = await page.evaluate(() => { const nur = document.getElementById('sa-nursery').value; window.dispatchEvent(new Event('beforeprint')); const a = document.getElementById('print-area');
       const r = { t: [...a.querySelectorAll('.sa-ptitle')].map(t => t.textContent), head: (a.querySelector('.sa-phead') || {}).textContent || '', sign: (a.querySelector('.sa-psign') || {}).textContent || '', back: document.getElementById('sa-nursery').value === nur };
       a.innerHTML = ''; return r; });
-    const want = ['BNN', 'UNN1', 'UNN2'].map(n => 'STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (' + n + ')').concat(['BNN', 'UNN1', 'UNN2'].map(n => 'PUSINGAN JUALAN DI ' + n + ' (TAHUNAN)'), ['BNN', 'UNN1', 'UNN2'].map(n => 'KETINGGIAN BIBIT (' + n + ')'));
+    // Each nursery: its sales cycle, then its transplant cycle; every title is its own page.
+    const want = ['BNN', 'UNN1', 'UNN2'].map(n => 'STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (' + n + ')').concat(['BNN', 'UNN1', 'UNN2'].flatMap(n => ['PUSINGAN JUALAN DI ' + n + ' (TAHUNAN)', 'PUSINGAN PENANAMAN DI ' + n + ' (TAHUNAN)']), ['BNN', 'UNN1', 'UNN2'].map(n => 'KETINGGIAN BIBIT (' + n + ')'));
     ok(P.t.join('|') === want.join('|'), 'Print is the nine sections, all three nurseries, in the office order and words', P.t);
     ok(/MEGA JUTAMAS SDN BHD/.test(P.head) && /MJM NURSERY/.test(P.head) && /Audit Tapak Semaian \(/.test(P.head), 'the office heading heads the printout', P.head);
     ok(['Disediakan oleh', 'Disahkan Oleh', 'Esther Wong', 'Joyce Yii', 'Coco Lau', 'Goh Poh Jee', 'Ryan Lau', 'Pui Yuh Tzer'].every(x => P.sign.includes(x)), 'the signatures close it', P.sign);
