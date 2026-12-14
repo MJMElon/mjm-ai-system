@@ -94,6 +94,7 @@
     <script src="../shared/shared_tray_stock.js"></script>
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
+    <script src="../shared/shared_return_notes.js?v=3"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -9741,7 +9742,9 @@
                     .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
                     .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer'])
                     .order('id', { ascending: true });
-                rows = (data || []).filter(r => bKey(r.batch_name) === want);
+                // Only an APPROVED Return Note shows here (shared_return_notes.js).
+                rows = (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(data || []) : [])
+                    .filter(r => bKey(r.batch_name) === want);
             } catch (e) { return; }
             const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
             const rnOf = (r) => ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || '';
@@ -14107,7 +14110,8 @@ Thank you.`;
                     const { data: retRows } = await _supabase.from('shared_inventory_logs')
                         .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date')
                         .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer']);
-                    (retRows || []).forEach(r => {
+                    // Only an APPROVED Return Note moves Tab 6 (shared_return_notes.js).
+                    (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(retRows || []) : []).forEach(r => {
                         if (_normBatchKey(r.batch_name) !== _bt) return;
                         const q = Math.abs(Number(r.quantity_change) || 0);
                         if (!q) return;
