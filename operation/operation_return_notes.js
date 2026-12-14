@@ -68,6 +68,19 @@
     return row ? row.nursery_name : '';
   }
 
+  // Icon buttons on a reviewed row. The word rides along as hidden text and
+  // as the tooltip, so a screen reader and a hover still say what it does.
+  const IC = {
+    approve: '<path d="M20 6 9 17l-5-5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+    del: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'
+  };
+  const icBtn = (kind, word, onclick) =>
+    `<button type="button" class="rn-ic rn-ic-${kind}" title="${word}" aria-label="${word}" onclick="${onclick}">` +
+    `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[kind]}</svg>` +
+    `<span class="rn-sr">${word}</span></button>`;
+
   // The nursery of a place: a plot, or an old RETURN-<nursery> area.
   function placeNursery(p) {
     return RN().isHold(p) ? RN().holdNursery(p) : nurseryOfPlot(p);
@@ -162,9 +175,10 @@
         // Only an Operation admin acts on a reviewed row: approve (locks it),
         // unlock, edit. Everybody else sees the status and nothing to press.
         const acts = !edit ? '' : `<td class="r"><div class="rn-acts">${!admin ? '<span class="t-sub">Admin only</span>' : ap
-          ? `<button type="button" class="rn-btn" onclick="MJMReturnTab.unlockOut(${l.id})">Unlock</button>`
-          : `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.approveOut(${l.id})">Approve</button>
-             <button type="button" class="rn-btn" onclick="MJMReturnTab.editOut(${l.id})">Edit</button>`}</div></td>`;
+          ? icBtn('unlock', 'Unlock', `MJMReturnTab.unlockOut(${l.id})`)
+          : icBtn('approve', 'Approve', `MJMReturnTab.approveOut(${l.id})`) +
+            icBtn('edit', 'Edit', `MJMReturnTab.editOut(${l.id})`) +
+            icBtn('del', 'Delete', `MJMReturnTab.deleteOut(${l.id})`)}</div></td>`;
         return `<tr data-rn="${esc(n.rn_number)}" data-out="${l.id}">
           <td class="c">${esc(fmtDay(l.transaction_date))}</td>
           <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
@@ -519,6 +533,19 @@
     await writeRemark(id, RN().withoutApproval(l.remark));
   }
 
+  // Delete a reviewed row: the seedlings go back to waiting review. Admin
+  // only, and never an approved row (unlock it first).
+  async function deleteOut(id) {
+    if (refuseNotAdmin()) return;
+    const l = outRow(id); if (!l) return;
+    if (RN().approvalOf(l.remark)) { alert('This row is approved. Unlock it first.'); return; }
+    const what = l.transaction_type === RN().TYPES.CULLED ? 'Culling' : 'Plot Reserved to ' + l.plot_name;
+    if (!confirm(`Delete this ${what} row of ${num(Math.abs(Number(l.quantity_change) || 0))}? The seedlings go back to waiting review.`)) return;
+    const { data, error } = await db().from('shared_inventory_logs').delete().eq('id', id).select('id');
+    if (error || !(data || []).length) { alert('Not deleted' + (error ? ': ' + error.message : '.')); return; }
+    loaded = false; await render();
+  }
+
   let editing = null;
   function editOut(id) {
     if (refuseNotAdmin()) return;
@@ -617,6 +644,6 @@
     await render();
   }
 
-  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, showPlotPick, approveOut, unlockOut, editOut, editKind, saveEdit, remove, close,
+  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, showPlotPick, approveOut, unlockOut, deleteOut, editOut, editKind, saveEdit, remove, close,
     reload: async () => { loaded = false; await render(); } };
 })();

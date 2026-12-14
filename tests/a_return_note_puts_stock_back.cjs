@@ -248,8 +248,8 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   console.log('\n7b. Approve locks a row, an admin may unlock and edit, a normal user nothing');
   const outId = (t, plot) => page.evaluate(([t, plot]) => (window.__db.shared_inventory_logs.find(l => l.transaction_type === t && l.plot_name === plot) || {}).id, [t, plot]);
   const cullId = await outId('Return_Culled', 'B3');
-  yes('an unapproved row offers Approve and Edit', await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
-    .then(t => t.join('|') === 'Approve|Edit').catch(() => false));
+  yes('an unapproved row offers Approve, Edit and Delete, as icons', await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
+    .then(t => t.join('|') === 'Approve|Edit|Delete').catch(() => false));
   await page.evaluate(id => MJMReturnTab.approveOut(id), cullId).catch(() => {});
   await page.waitForTimeout(200);
   const rem = await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId);
@@ -275,6 +275,14 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   const ed = await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id), cullId);
   check('Edit turns the culling into a move of 50 to the reserved plot',
     [ed.transaction_type, ed.plot_name, ed.quantity_change, /From: \[B3\|return\] To: \[B3-R\]/.test(ed.remark)], ['Return_Transfer', 'B3-R', 50, true]);
+  yes('the buttons are vector icons with a tooltip', await page.evaluate(id =>
+    [...document.querySelectorAll(`#rn-out-table tr[data-out="${id}"] button`)].every(b => b.querySelector('svg') && b.title), cullId).catch(() => false));
+  const movId = await outId('Return_Transfer', 'U4-R');
+  await page.evaluate(id => MJMReturnTab.deleteOut(id), movId).catch(() => {});
+  await page.waitForTimeout(300);
+  yes('Delete removes the row and the seedlings wait review again',
+    await page.evaluate(id => !window.__db.shared_inventory_logs.some(l => l.id === id), movId) &&
+    /RN-DO-2FD8C502/.test(await page.textContent('#rn-table tbody').catch(() => '')));
   await page.evaluate(() => { window.__notAdmin = true; return MJMReturnTab.reload(); }).catch(() => {});
   await page.waitForTimeout(200);
   check('a normal user sees no button on a reviewed row', await page.locator('#rn-out-table button').count(), 0);
