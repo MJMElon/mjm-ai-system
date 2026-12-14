@@ -9,9 +9,8 @@
      stock    each DO line it names comes back onto THE PLOT AND BATCH IT
               WAS SOLD FROM (a Return_In row on that plot). That is the sale
               being taken back: every report reads Sold as the DO less the
-              return, so 2 sold and 1 returned reads Sold 1. The DO itself
-              carries the returned quantity too (returned_qty, return_note,
-              kept by a trigger, shared/RUN_ME_return_on_the_original_plot.sql).
+              return, so 2 sold and 1 returned reads Sold 1. Nothing is
+              written onto the DO: Review DO Details READS this note.
               Its total_qty is NOT changed, so the AL balance does not move.
      then     the office reviews it, in parts if it likes:
                 Culling        a Return_Culled row   (3rd Culled on the reports)

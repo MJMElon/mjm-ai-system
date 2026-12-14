@@ -10,11 +10,23 @@
 -- shared/shared_return_notes.js. Change one, change the other.
 --
 -- This rewrites the view shared_plot_batch_balance with that condition on
--- the three return branches and nothing else. Nothing is written to any
--- table. Safe to run twice.
+-- the three return branches and nothing else.
 --
--- A good result is one row: view_gated YES, with the number of notes made,
--- reviewed and approved.
+-- It also takes off the copy of the return that an earlier file put on the
+-- DO table (columns returned_qty and return_note on shared_do_records, kept
+-- by a trigger on shared_return_notes). The DO reads its Return Note from
+-- shared_return_notes instead, so nothing about a return is stored twice.
+-- No screen reads those two columns.
+--
+-- Safe to run twice.
+--
+-- A good result is one row: view_gated YES, do_copy_left NO, with the
+-- number of notes made, reviewed and approved.
+
+DROP TRIGGER IF EXISTS shared_return_note_to_do ON public.shared_return_notes;
+DROP FUNCTION IF EXISTS public.shared_return_note_to_do();
+ALTER TABLE public.shared_do_records DROP COLUMN IF EXISTS returned_qty;
+ALTER TABLE public.shared_do_records DROP COLUMN IF EXISTS return_note;
 
 CREATE OR REPLACE VIEW public.shared_plot_batch_balance AS
 WITH logs AS (
@@ -103,6 +115,11 @@ NOTIFY pgrst, 'reload schema';
 
 SELECT CASE WHEN position('bool_and' IN pg_get_viewdef('public.shared_plot_batch_balance'::regclass)) > 0
             THEN 'YES' ELSE 'NO' END AS view_gated,
+       CASE WHEN EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'shared_return_note_to_do')
+              OR EXISTS (SELECT 1 FROM information_schema.columns
+                          WHERE table_schema = 'public' AND table_name = 'shared_do_records'
+                            AND column_name IN ('returned_qty', 'return_note'))
+            THEN 'YES' ELSE 'NO' END AS do_copy_left,
        (SELECT count(*) FROM public.shared_return_notes) AS notes_made,
        (SELECT count(DISTINCT upper(btrim(split_part(split_part(remark, 'RN:', 2), '.', 1))))
           FROM public.shared_inventory_logs
