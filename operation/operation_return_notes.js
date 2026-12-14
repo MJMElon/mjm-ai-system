@@ -72,6 +72,7 @@
   // as the tooltip, so a screen reader and a hover still say what it does.
   const IC = {
     approve: '<path d="M20 6 9 17l-5-5"/>',
+    review: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
     del: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'
@@ -150,8 +151,9 @@
           <td class="c">${left ? '<b>' + num(left) + '</b>' : '-'}</td>
           <td class="c">${badge}</td>
           ${edit ? `<td class="r"><div class="rn-acts">
-            ${left > 0 ? `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openDecide('${esc(n.rn_number)}')">Review</button>` : ''}
-            ${decided ? '' : `<button type="button" class="rn-btn rn-btn-del" onclick="MJMReturnTab.remove('${esc(n.rn_number)}')">Delete</button>`}
+            ${decided ? '<span class="t-sub">Reviewed</span>'
+              : icBtn('review', 'Review', `MJMReturnTab.openDecide('${esc(n.rn_number)}')`) +
+                icBtn('del', 'Delete', `MJMReturnTab.remove('${esc(n.rn_number)}')`)}
           </div></td>` : ''}</tr>`;
       }).join('');
     }
@@ -162,7 +164,12 @@
       .map(l => ({ l, n: byRn[RN().rnOf(l.remark)] }))
       .filter(x => x.n && match(x.n))
       .sort((p, q) => String(q.l.transaction_date || '').localeCompare(String(p.l.transaction_date || '')) || q.l.id - p.l.id);
+    // A review is one approval, so its rows sit together, in the order the
+    // newest of each review comes.
+    { const order = new Map(); outs.forEach(x => { if (!order.has(x.n.rn_number)) order.set(x.n.rn_number, order.size); });
+      outs.sort((p, q) => order.get(p.n.rn_number) - order.get(q.n.rn_number)); }
     const admin = edit && isAdmin();
+    const shownRn = new Set();
     const outCols = edit ? 8 : 7;
     const outBody = tableMissing ? '' : !outs.length
       ? '<tr><td colspan="' + outCols + '" class="text-center text-slate-400 py-6">' + (search ? 'Nothing matches.' : 'Nothing culled or moved to a reserved plot yet.') + '</td></tr>'
@@ -174,9 +181,12 @@
           : '<span class="rn-badge rn-wait">Not approved</span>';
         // Only an Operation admin acts on a reviewed row: approve (locks it),
         // unlock, edit. Everybody else sees the status and nothing to press.
+        // Approve / Unlock once per review, on its first row; Edit and Delete
+        // on every row while the review is not approved.
+        const firstOfReview = !shownRn.has(n.rn_number); shownRn.add(n.rn_number);
         const acts = !edit ? '' : `<td class="r"><div class="rn-acts">${!admin ? '<span class="t-sub">Admin only</span>' : ap
-          ? icBtn('unlock', 'Unlock', `MJMReturnTab.unlockOut(${l.id})`)
-          : icBtn('approve', 'Approve', `MJMReturnTab.approveOut(${l.id})`) +
+          ? (firstOfReview ? icBtn('unlock', 'Unlock', `MJMReturnTab.unlockOut(${l.id})`) : '')
+          : (firstOfReview ? icBtn('approve', 'Approve', `MJMReturnTab.approveOut(${l.id})`) : '') +
             icBtn('edit', 'Edit', `MJMReturnTab.editOut(${l.id})`) +
             icBtn('del', 'Delete', `MJMReturnTab.deleteOut(${l.id})`)}</div></td>`;
         return `<tr data-rn="${esc(n.rn_number)}" data-out="${l.id}">
@@ -238,7 +248,9 @@
   // waiting goes straight to it.
   function openOut() {
     if (refuseView()) return;
-    const waiting = notes.map(n => ({ n, left: RN().statusOf(n.rn_number, ledger).reduce((a, s) => a + s.left, 0) }))
+    const waiting = notes.map(n => ({ n, st: RN().statusOf(n.rn_number, ledger) }))
+      .filter(x => !x.st.some(s => s.culled || s.movedQty))
+      .map(x => ({ n: x.n, left: x.st.reduce((a, s) => a + s.left, 0) }))
       .filter(x => x.left > 0);
     if (!waiting.length) { alert('Nothing is waiting review. Use IN first.'); return; }
     if (waiting.length === 1) { openDecide(waiting[0].n.rn_number); return; }
@@ -423,6 +435,11 @@
     if (refuseView()) return;
     const n = notes.find(x => x.rn_number === rn);
     if (!n) return;
+    // A note is reviewed ONCE. After that only an admin changes it, row by
+    // row, on the Plot Reserved / Culling list.
+    if (RN().statusOf(rn, ledger).some(s => s.culled || s.movedQty)) {
+      alert(rn + ' has already been reviewed. An Operation admin can edit or delete its rows on the Plot Reserved / Culling list.'); return;
+    }
     const st = RN().statusOf(rn, ledger).filter(s => s.left > 0);
     if (!st.length) { alert(rn + ' has nothing left waiting review.'); return; }
     const origOf = (batch) => ((n.lines || []).find(l => String(l.batch).trim() === batch) || {}).plot || '';
@@ -520,17 +537,32 @@
     if (error || !(data || []).length) { alert('Not saved' + (error ? ': ' + error.message : '.')); return false; }
     loaded = false; await render(); return true;
   }
+  // A review is approved ONCE: approving any of its rows approves every row
+  // that Return Note review wrote, and Unlock opens them all again.
+  const reviewRows = (rn) => ledger.filter(x => RN().rnOf(x.remark) === rn &&
+    (x.transaction_type === RN().TYPES.CULLED || x.transaction_type === RN().TYPES.TRANSFER));
+  async function writeRemarks(list) {
+    for (const [id, remark] of list) {
+      const { data, error } = await db().from('shared_inventory_logs').update({ remark }).eq('id', id).select('id');
+      if (error || !(data || []).length) { alert('Not saved' + (error ? ': ' + error.message : '.')); break; }
+    }
+    loaded = false; await render();
+  }
   async function approveOut(id) {
     if (refuseNotAdmin()) return;
     const l = outRow(id); if (!l) return;
-    if (RN().approvalOf(l.remark)) return;
-    await writeRemark(id, RN().withApproval(l.remark, await who(), today()));
+    const rn = RN().rnOf(l.remark);
+    const by = await who(), day = today();
+    const todo = reviewRows(rn).filter(x => !RN().approvalOf(x.remark)).map(x => [x.id, RN().withApproval(x.remark, by, day)]);
+    if (todo.length) await writeRemarks(todo);
   }
   async function unlockOut(id) {
     if (refuseNotAdmin()) return;
     const l = outRow(id); if (!l) return;
-    if (!confirm('Unlock this row? It can then be edited, and needs approving again.')) return;
-    await writeRemark(id, RN().withoutApproval(l.remark));
+    const rn = RN().rnOf(l.remark);
+    if (!confirm(`Unlock the review of ${rn}? Its rows can then be edited, and need approving again.`)) return;
+    const todo = reviewRows(rn).filter(x => RN().approvalOf(x.remark)).map(x => [x.id, RN().withoutApproval(x.remark)]);
+    if (todo.length) await writeRemarks(todo);
   }
 
   // Delete a reviewed row: the seedlings go back to waiting review. Admin

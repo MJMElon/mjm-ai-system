@@ -198,6 +198,9 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   check('the DO is not touched', db1.shared_do_records.length === 2 && db1.shared_do_records[0].total_qty, 300);
   const row1 = await page.textContent('#rn-table tbody').catch(() => '');
   yes('the list shows it waiting review', /RN-DO-2FD8C502/.test(row1) && /Waiting review/.test(row1));
+  check('a note not yet reviewed offers Review and Delete, as icons', await page.evaluate(() =>
+    [...document.querySelectorAll('#rn-table tbody tr[data-rn="RN-DO-2FD8C502"] button')].map(b => [b.title, !!b.querySelector('svg')])).catch(() => []),
+    [['Review', true], ['Delete', true]]);
 
   console.log('\n6. One DO, one Return Note');
   await page.click('#rn-new-btn').catch(() => {});
@@ -243,25 +246,27 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   const out2 = await page.textContent('#rn-out-table tbody').catch(() => '');
   yes('and its moves are on the Plot Reserved / Culling list', /Culling/.test(out2) && /To B3-R/.test(out2) && /To U4-R/.test(out2));
   check('one row per move', await page.locator('#rn-out-table tbody tr').count(), 3);
-  check('and no Delete is offered once decided', await page.locator('.rn-btn-del').count(), 0);
+  check('and no Review or Delete is offered once reviewed', await page.locator('#rn-table button').count(), 0);
 
   console.log('\n7b. Approve locks a row, an admin may unlock and edit, a normal user nothing');
   const outId = (t, plot) => page.evaluate(([t, plot]) => (window.__db.shared_inventory_logs.find(l => l.transaction_type === t && l.plot_name === plot) || {}).id, [t, plot]);
   const cullId = await outId('Return_Culled', 'B3');
-  yes('an unapproved row offers Approve, Edit and Delete, as icons', await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
-    .then(t => t.join('|') === 'Approve|Edit|Delete').catch(() => false));
+  const btns = () => page.evaluate(() => [...document.querySelectorAll('#rn-out-table tbody tr')].map(tr =>
+    [...tr.querySelectorAll('button')].map(b => b.title).join('|'))).catch(() => []);
+  check('one Approve for the review, on its first row; Edit and Delete on every row, as icons', await btns(),
+    ['Approve|Edit|Delete', 'Edit|Delete', 'Edit|Delete']);
   await page.evaluate(id => MJMReturnTab.approveOut(id), cullId).catch(() => {});
   await page.waitForTimeout(200);
-  const rem = await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId);
-  yes('Approve writes the approval on the row', /\[APPROVED by .+ on \d{4}-\d{2}-\d{2}\]$/.test(rem));
-  yes('an approved row reads Approved and offers only Unlock', await page.locator(`#rn-out-table tr[data-out="${cullId}"]`).textContent()
-    .then(t => /Approved/.test(t)).catch(() => false) && await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
-    .then(t => t.join('|') === 'Unlock').catch(() => false));
+  const rems = await page.evaluate(() => window.__db.shared_inventory_logs.filter(l => l.transaction_type !== 'Return_In').map(l => l.remark));
+  yes('one Approve approves every row of the review', rems.length === 3 && rems.every(r => /\[APPROVED by .+ on \d{4}-\d{2}-\d{2}\]$/.test(r)));
+  yes('approved rows read Approved', await page.textContent('#rn-out-table tbody').then(t => (t.match(/Approved/g) || []).length >= 3).catch(() => false));
+  check('and the review offers only one Unlock', await btns(), ['Unlock', '', '']);
   await page.evaluate(id => MJMReturnTab.editOut(id), cullId).catch(() => {});
   check('an approved row cannot be edited', await page.locator('#rn-edit-modal').count(), 0);
   await page.evaluate(id => MJMReturnTab.unlockOut(id), cullId).catch(() => {});
   await page.waitForTimeout(200);
-  yes('Unlock takes the approval off', !/APPROVED/.test(await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId)));
+  yes('Unlock takes the approval off every row of the review', await page.evaluate(() =>
+    window.__db.shared_inventory_logs.filter(l => l.transaction_type !== 'Return_In').every(l => !/APPROVED/.test(l.remark))));
   await page.evaluate(id => MJMReturnTab.editOut(id), cullId).catch(() => {});
   await page.waitForSelector('#rn-e-qty', { timeout: 3000 }).catch(() => {});
   await page.fill('#rn-e-qty', '70').catch(() => {});
@@ -283,6 +288,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   yes('Delete removes the row and the seedlings wait review again',
     await page.evaluate(id => !window.__db.shared_inventory_logs.some(l => l.id === id), movId) &&
     /RN-DO-2FD8C502/.test(await page.textContent('#rn-table tbody').catch(() => '')));
+  check('a note already reviewed offers no Review or Delete, even with some waiting', await page.locator('#rn-table button').count(), 0);
   await page.evaluate(() => { window.__notAdmin = true; return MJMReturnTab.reload(); }).catch(() => {});
   await page.waitForTimeout(200);
   check('a normal user sees no button on a reviewed row', await page.locator('#rn-out-table button').count(), 0);
