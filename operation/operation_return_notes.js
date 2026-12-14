@@ -1,5 +1,5 @@
 /* Return Note: the list, the + New Return Note window, the Decide window
-   (Proceed Culling / To Plot Reserved) and Delete. The rules are
+   (2nd Culled / Plot Reserved) and Delete. The rules are
    shared/shared_return_notes.js.
 
    TWO PLACES DRAW IT, AND ONLY ONE MAY WRITE. operation_return_note.html
@@ -152,7 +152,7 @@
           <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
           <td class="l">${esc(n.customer_name || '-')}</td>
           <td class="c">${esc(l.batch_name || '-')}</td>
-          <td class="c">${cull ? '<span class="rn-badge rn-cull">Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
+          <td class="c">${cull ? '<span class="rn-badge rn-cull">2nd Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
           <td class="c"><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
       }).join('');
 
@@ -189,7 +189,7 @@
           <tbody>${body}</tbody>
         </table>
       </div>
-      <div class="rn-list-h">To Plot Reserved / Culled</div>
+      <div class="rn-list-h">Plot Reserved / 2nd Culled</div>
       <div class="rn-table-wrap scroll-x-fade">
         <table class="cust-table rn-list-table min-w-[800px]" id="rn-out-table">
           <colgroup>${[12, 18, 30, 12, 16, 12].map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
@@ -377,7 +377,7 @@
     }
   }
 
-  // ── Decide: Proceed Culling / To Plot Reserved ──────────────────────────
+  // ── Review: 2nd Culled / Plot Reserved ──────────────────────────
   function reservedPlots(nursery, origPlot) {
     const nk = RN().nurseryKey(nursery);
     const list = plots.filter(p => isReplant(p.plot_name) && (!nk || RN().nurseryKey(p.nursery_name) === nk))
@@ -399,14 +399,14 @@
         <div class="text-sm font-black text-slate-800 uppercase tracking-widest">Review ${esc(rn)}</div>
         <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-decide-modal')">&times;</button>
       </div>
-      <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. Culled shows under 3rd Culling on the batch report, To Plot Reserved under Transfer. You may split a line.</div>
-      <table class="cust-table mb-3"><thead><tr><th>Batch</th><th>In RETURN area</th><th>Proceed Culling</th><th>To Plot Reserved</th><th class="h-cust">Reserved plot</th></tr></thead>
+      <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. You may split a line.</div>
+      <table class="cust-table mb-3" id="rn-d-table"><thead><tr><th>Batch</th><th>In RETURN area</th><th>2nd Culled</th><th>Plot Reserved</th><th class="h-cust rn-pcol" hidden>Reserved plot</th></tr></thead>
       <tbody>${st.map((s, i) => {
         const opts = reservedPlots(RN().holdNursery(s.hold), origOf(s.batch));
         return `<tr><td>${esc(s.batch)}<div class="t-sub">${esc(s.hold)}</div></td><td><b>${num(s.left)}</b></td>
           <td><input id="rn-c-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0"></td>
-          <td><input id="rn-t-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0"></td>
-          <td>${opts.length ? `<select id="rn-p-${i}" class="rn-in">${opts.map(p => `<option>${esc(p)}</option>`).join('')}</select>`
+          <td><input id="rn-t-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0" oninput="MJMReturnTab.showPlotPick()"></td>
+          <td class="rn-pcol" id="rn-pc-${i}" hidden>${opts.length ? `<select id="rn-p-${i}" class="rn-in">${opts.map(p => `<option>${esc(p)}</option>`).join('')}</select>`
             : '<span class="t-sub">No -R plot in this nursery. Add one in System Settings.</span>'}</td></tr>`;
       }).join('')}</tbody></table>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
@@ -418,6 +418,22 @@
         <button type="button" class="rn-btn" onclick="MJMReturnTab.close('rn-decide-modal')">Cancel</button>
         <button type="button" id="rn-d-save" class="rn-btn rn-btn-go" onclick="MJMReturnTab.saveDecide()">Save</button>
       </div>`);
+  }
+
+  // The reserved plot is asked only of a line with a Plot Reserved quantity
+  // keyed. With none keyed the column is not drawn at all.
+  function showPlotPick() {
+    if (!deciding) return;
+    const on = deciding.st.map((s, i) => (Number(document.getElementById('rn-t-' + i)?.value) || 0) > 0);
+    const any = on.some(Boolean);
+    const head = document.querySelector('#rn-d-table th.rn-pcol');
+    if (head) head.hidden = !any;
+    on.forEach((o, i) => {
+      const cell = document.getElementById('rn-pc-' + i);
+      if (!cell) return;
+      cell.hidden = !any;                          // the column is there or not
+      cell.style.visibility = o ? '' : 'hidden';   // a line with none keyed has no pick
+    });
   }
 
   async function saveDecide() {
@@ -472,6 +488,6 @@
     await render();
   }
 
-  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, remove, close,
+  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, showPlotPick, remove, close,
     reload: async () => { loaded = false; await render(); } };
 })();
