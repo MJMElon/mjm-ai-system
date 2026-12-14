@@ -217,6 +217,9 @@
         // A pending adjustment has not been ruled on and moves no figure
         // anywhere else in the system.
         if (t === 'Stock_Calibration' && !APPROVED.test(l.remark || '')) return;
+        // A Return Note moves nothing until it is approved
+        // (shared/shared_return_notes.js); approving stamps every row of it.
+        if (t === 'Return_Transfer' && !APPROVED.test(l.remark || '')) return;
         const ms = parseDate(logDate(l));
         if (ms == null) return;
         evs.push({
@@ -232,6 +235,7 @@
       // seedlings landed, and the remark says which plot they left.
       (logsRes.data || []).forEach(l => {
         if (l.transaction_type !== 'Cull3_Transfer' && l.transaction_type !== 'Return_Transfer') return;
+        if (l.transaction_type === 'Return_Transfer' && !APPROVED.test(l.remark || '')) return;
         const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
         if (!from) return;
         const ms = parseDate(logDate(l));
