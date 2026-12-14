@@ -1,5 +1,5 @@
 /* Return Note: the list, the + New Return Note window, the Decide window
-   (2nd Culled / Plot Reserved) and Delete. The rules are
+   (Culling / Plot Reserved) and Delete. The rules are
    shared/shared_return_notes.js.
 
    TWO PLACES DRAW IT, AND ONLY ONE MAY WRITE. operation_return_note.html
@@ -152,7 +152,7 @@
           <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
           <td class="l">${esc(n.customer_name || '-')}</td>
           <td class="c">${esc(l.batch_name || '-')}</td>
-          <td class="c">${cull ? '<span class="rn-badge rn-cull">2nd Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
+          <td class="c">${cull ? '<span class="rn-badge rn-cull">Culling</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
           <td class="c"><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
       }).join('');
 
@@ -189,7 +189,7 @@
           <tbody>${body}</tbody>
         </table>
       </div>
-      <div class="rn-list-h">Plot Reserved / 2nd Culled</div>
+      <div class="rn-list-h">Plot Reserved / Culling</div>
       <div class="rn-table-wrap scroll-x-fade">
         <table class="cust-table rn-list-table min-w-[800px]" id="rn-out-table">
           <colgroup>${[12, 18, 30, 12, 16, 12].map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
@@ -377,7 +377,7 @@
     }
   }
 
-  // ── Review: 2nd Culled / Plot Reserved ──────────────────────────
+  // ── Review: Culling / Plot Reserved ──────────────────────────
   function reservedPlots(nursery, origPlot) {
     const nk = RN().nurseryKey(nursery);
     const list = plots.filter(p => isReplant(p.plot_name) && (!nk || RN().nurseryKey(p.nursery_name) === nk))
@@ -400,7 +400,7 @@
         <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-decide-modal')">&times;</button>
       </div>
       <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. You may split a line.</div>
-      <table class="cust-table mb-3" id="rn-d-table"><thead><tr><th>Batch</th><th>In RETURN area</th><th>2nd Culled</th><th>Plot Reserved</th><th class="h-cust rn-pcol" hidden>Reserved plot</th></tr></thead>
+      <table class="cust-table mb-3" id="rn-d-table"><thead><tr><th>Batch</th><th>In RETURN area</th><th>Culling</th><th>Plot Reserved</th><th class="h-cust rn-pcol" hidden>Reserved plot</th></tr></thead>
       <tbody>${st.map((s, i) => {
         const opts = reservedPlots(RN().holdNursery(s.hold), origOf(s.batch));
         return `<tr><td>${esc(s.batch)}<div class="t-sub">${esc(s.hold)}</div></td><td><b>${num(s.left)}</b></td>

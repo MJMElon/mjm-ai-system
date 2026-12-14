@@ -202,14 +202,14 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   await page.waitForSelector('#rn-c-0', { timeout: 3000 }).catch(() => {});
   check('the reserved plots offered are that nursery -R plots, the parent first',
     await page.$$eval('#rn-p-0 option', os => os.map(o => o.value)).catch(() => []), ['B3-R', 'B9-R']);
-  yes('the headings read 2nd Culled and Plot Reserved', await page.evaluate(() => {
+  yes('the headings read Culling and Plot Reserved', await page.evaluate(() => {
     const t = [...document.querySelectorAll('#rn-decide-modal th')].map(h => h.textContent.trim());
-    return t.includes('2nd Culled') && t.includes('Plot Reserved') && !t.some(x => /Proceed|To Plot/.test(x));
+    return t.includes('Culling') && t.includes('Plot Reserved') && !t.some(x => /Proceed|To Plot/.test(x));
   }).catch(() => false));
   yes('with no Plot Reserved keyed there is no reserved plot column',
     await page.evaluate(() => { const h = document.querySelector('#rn-d-table th.rn-pcol'); return !!h && h.hidden; }).catch(() => false));
   await page.fill('#rn-c-0', '60').catch(() => {});
-  yes('a 2nd Culled quantity alone still asks no plot',
+  yes('a Culling quantity alone still asks no plot',
     await page.evaluate(() => document.querySelector('#rn-d-table th.rn-pcol').hidden).catch(() => false));
   await page.fill('#rn-t-0', '50').catch(() => {});
   yes('a Plot Reserved quantity shows that line plot pick and not the other',
@@ -231,7 +231,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   const row2 = await page.textContent('#rn-table tbody').catch(() => '');
   yes('a note with nothing left leaves the RETURN area list', !/RN-DO-2FD8C502/.test(row2));
   const out2 = await page.textContent('#rn-out-table tbody').catch(() => '');
-  yes('and its moves are on the Plot Reserved / 2nd Culled list', /2nd Culled/.test(out2) && /To B3-R/.test(out2) && /To U4-R/.test(out2));
+  yes('and its moves are on the Plot Reserved / Culling list', /Culling/.test(out2) && /To B3-R/.test(out2) && /To U4-R/.test(out2));
   check('one row per move', await page.locator('#rn-out-table tbody tr').count(), 3);
   check('and no Delete is offered once decided', await page.locator('.rn-btn-del').count(), 0);
 
