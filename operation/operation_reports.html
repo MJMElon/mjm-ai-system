@@ -5007,7 +5007,7 @@ async function runMovementReportCombined(withCull2) {
       ev.push({ sc: 'main', date: r.date || null, place: hit.place, batch: hit.batch, col: 'sold', qty: -r.qty });
       const dk = hit.place + '::' + hit.batch;
       (saleDetails[dk] = saleDetails[dk] || []).push({
-        doNumber: r.rn + (r.doNumber ? ' (' + r.doNumber + ')' : ''), date: r.date || null, customer: 'Returned', qty: -r.qty
+        doNumber: r.rn, date: r.date || null, customer: 'Returned', qty: -r.qty
       });
     });
     const _byPB = {};
