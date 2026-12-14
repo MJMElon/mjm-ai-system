@@ -68,6 +68,12 @@
     return row ? row.nursery_name : '';
   }
 
+  // The nursery of a place: a plot, or an old RETURN-<nursery> area.
+  function placeNursery(p) {
+    return RN().isHold(p) ? RN().holdNursery(p) : nurseryOfPlot(p);
+  }
+  const isAdmin = () => (typeof MJMAccess !== 'undefined' && MJMAccess.isAdminOf) ? !!MJMAccess.isAdminOf('operation') : false;
+
   // Every DO line, plot / batch / qty, the way the DO is stored.
   function doLines(d) {
     const out = [];
@@ -109,19 +115,19 @@
       [n.rn_number, n.do_number, n.al_number, n.customer_name].some(v => String(v || '').toLowerCase().includes(search));
     const rows = notes.filter(n => match(n) && RN().stageOf(RN().statusOf(n.rn_number, ledger)) !== 'done');
 
-    // List 1: what is still sitting in the RETURN area.
+    // List 1: returns still waiting to be reviewed.
     let body;
     if (tableMissing) {
       body = '<tr><td colspan="' + cols + '" class="text-center text-red-600 py-6">The Return Note table is not set up yet. Run <b>shared/RUN_ME_return_notes.sql</b> in the Supabase SQL Editor.</td></tr>';
     } else if (!rows.length) {
-      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : 'Nothing in the RETURN area.') + '</td></tr>';
+      body = '<tr><td colspan="' + cols + '" class="text-center text-slate-400 py-6">' + (search ? 'No return note matches.' : 'Nothing waiting review.') + '</td></tr>';
     } else {
       body = rows.map(n => {
         const st = RN().statusOf(n.rn_number, ledger);
         const ret = st.reduce((a, s) => a + s.returned, 0);
         const left = st.reduce((a, s) => a + s.left, 0);
         const decided = st.some(s => s.culled || s.movedQty);
-        const badge = decided ? '<span class="rn-badge rn-part">Partly decided</span>' : '<span class="rn-badge rn-wait">In RETURN area</span>';
+        const badge = decided ? '<span class="rn-badge rn-part">Partly decided</span>' : '<span class="rn-badge rn-wait">Waiting review</span>';
         return `<tr data-rn="${esc(n.rn_number)}">
           <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
           <td class="c">${esc(fmtDay(n.return_date))}</td>
@@ -137,23 +143,36 @@
       }).join('');
     }
 
-    // List 2: everything that went OUT of the RETURN area, one row per move.
+    // List 2: every reviewed row, Culling or Plot Reserved, one row per move.
     const byRn = {}; notes.forEach(n => { byRn[String(n.rn_number).toUpperCase()] = n; });
     const outs = ledger.filter(l => l.transaction_type === RN().TYPES.CULLED || l.transaction_type === RN().TYPES.TRANSFER)
       .map(l => ({ l, n: byRn[RN().rnOf(l.remark)] }))
       .filter(x => x.n && match(x.n))
       .sort((p, q) => String(q.l.transaction_date || '').localeCompare(String(p.l.transaction_date || '')) || q.l.id - p.l.id);
+    const admin = edit && isAdmin();
+    const outCols = edit ? 8 : 7;
     const outBody = tableMissing ? '' : !outs.length
-      ? '<tr><td colspan="6" class="text-center text-slate-400 py-6">' + (search ? 'Nothing matches.' : 'Nothing culled or moved to a reserved plot yet.') + '</td></tr>'
+      ? '<tr><td colspan="' + outCols + '" class="text-center text-slate-400 py-6">' + (search ? 'Nothing matches.' : 'Nothing culled or moved to a reserved plot yet.') + '</td></tr>'
       : outs.map(({ l, n }) => {
         const cull = l.transaction_type === RN().TYPES.CULLED;
-        return `<tr data-rn="${esc(n.rn_number)}">
+        const ap = RN().approvalOf(l.remark);
+        const stat = ap
+          ? `<span class="rn-badge rn-done" title="Approved by ${esc(ap.by)} on ${esc(ap.on)}">&#128274; Approved</span><div class="t-sub">${esc(ap.by)}</div>`
+          : '<span class="rn-badge rn-wait">Not approved</span>';
+        // Only an Operation admin acts on a reviewed row: approve (locks it),
+        // unlock, edit. Everybody else sees the status and nothing to press.
+        const acts = !edit ? '' : `<td class="r"><div class="rn-acts">${!admin ? '<span class="t-sub">Admin only</span>' : ap
+          ? `<button type="button" class="rn-btn" onclick="MJMReturnTab.unlockOut(${l.id})">Unlock</button>`
+          : `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.approveOut(${l.id})">Approve</button>
+             <button type="button" class="rn-btn" onclick="MJMReturnTab.editOut(${l.id})">Edit</button>`}</div></td>`;
+        return `<tr data-rn="${esc(n.rn_number)}" data-out="${l.id}">
           <td class="c">${esc(fmtDay(l.transaction_date))}</td>
           <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
           <td class="l">${esc(n.customer_name || '-')}</td>
           <td class="c">${esc(l.batch_name || '-')}</td>
           <td class="c">${cull ? '<span class="rn-badge rn-cull">Culling</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
-          <td class="c"><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
+          <td class="c"><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td>
+          <td class="c">${stat}</td>${acts}</tr>`;
       }).join('');
 
     // On the Return Note page the work starts at ONE big button: IN on the
@@ -170,21 +189,21 @@
         </button>
         <button type="button" id="rn-out-btn" class="rn-big-half rn-big-out" onclick="MJMReturnTab.openOut()">
           <span class="rn-big-arrow">&#8679;</span><span class="rn-big-word">OUT</span>
-          <span class="rn-big-sub">${inArea ? num(inArea) + ' in the RETURN area · ' + waiting.length + ' note' + (waiting.length === 1 ? '' : 's') : 'Nothing in the RETURN area'}</span>
+          <span class="rn-big-sub">${inArea ? num(inArea) + ' waiting review · ' + waiting.length + ' note' + (waiting.length === 1 ? '' : 's') : 'Nothing waiting review'}</span>
         </button>
       </div>`
       : `<div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-        <div class="text-[10px] text-slate-500">Seedlings a customer returned. They go back into stock in the RETURN area at once, then are culled or moved to a reserved (-R) plot. The DO and the sales figures do not change.</div>
+        <div class="text-[10px] text-slate-500">Seedlings a customer returned. They go back onto the plot they were sold from, so Sold reads less the return, then are culled or moved to a reserved (-R) plot.</div>
         <a id="rn-edit-link" href="${EDIT_PAGE}" class="rn-btn">Add or decide on Customer Order Monitoring</a>
       </div>`;
     host.innerHTML = top + `
-      <div class="rn-list-h">In RETURN area</div>
+      <div class="rn-list-h">Waiting review</div>
       <div class="rn-table-wrap scroll-x-fade mb-6">
         <table class="cust-table rn-list-table min-w-[900px]" id="rn-table">
           <colgroup>${(edit ? [13, 10, 13, 21, 8, 10, 11, 14] : [16, 12, 16, 26, 10, 10, 10]).map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
           <thead><tr>
             <th class="l">Return Note</th><th class="c">Return date</th><th class="l">DO number</th><th class="l">Customer</th>
-            <th class="c">Returned</th><th class="c">In RETURN area</th><th class="c">Status</th>${edit ? '<th class="r">Action</th>' : ''}
+            <th class="c">Returned</th><th class="c">Waiting</th><th class="c">Status</th>${edit ? '<th class="r">Action</th>' : ''}
           </tr></thead>
           <tbody>${body}</tbody>
         </table>
@@ -192,9 +211,9 @@
       <div class="rn-list-h">Plot Reserved / Culling</div>
       <div class="rn-table-wrap scroll-x-fade">
         <table class="cust-table rn-list-table min-w-[800px]" id="rn-out-table">
-          <colgroup>${[12, 18, 30, 12, 16, 12].map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
+          <colgroup>${(edit ? [10, 15, 19, 9, 13, 7, 13, 14] : [12, 17, 25, 10, 14, 8, 14]).map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
           <thead><tr>
-            <th class="c">Date</th><th class="l">Return Note</th><th class="l">Customer</th><th class="c">Batch</th><th class="c">Went to</th><th class="c">Qty</th>
+            <th class="c">Date</th><th class="l">Return Note</th><th class="l">Customer</th><th class="c">Batch</th><th class="c">Went to</th><th class="c">Qty</th><th class="c">Status</th>${edit ? '<th class="r">Action</th>' : ''}
           </tr></thead>
           <tbody>${outBody}</tbody>
         </table>
@@ -207,14 +226,14 @@
     if (refuseView()) return;
     const waiting = notes.map(n => ({ n, left: RN().statusOf(n.rn_number, ledger).reduce((a, s) => a + s.left, 0) }))
       .filter(x => x.left > 0);
-    if (!waiting.length) { alert('Nothing is in the RETURN area. Use IN first.'); return; }
+    if (!waiting.length) { alert('Nothing is waiting review. Use IN first.'); return; }
     if (waiting.length === 1) { openDecide(waiting[0].n.rn_number); return; }
     modal('rn-out-modal', `
       <div class="flex items-center justify-between mb-3">
         <div class="text-sm font-black text-slate-800 uppercase tracking-widest">OUT: which Return Note?</div>
         <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-out-modal')">&times;</button>
       </div>
-      <table class="cust-table"><thead><tr><th class="h-cust">Return Note</th><th class="h-cust">Customer</th><th>In RETURN area</th><th></th></tr></thead>
+      <table class="cust-table"><thead><tr><th class="h-cust">Return Note</th><th class="h-cust">Customer</th><th>Waiting</th><th></th></tr></thead>
       <tbody>${waiting.map(x => `<tr><td style="font-family:'Courier New',monospace">${esc(x.n.rn_number)}</td>
         <td class="text-left">${esc(x.n.customer_name || '-')}</td><td><b>${num(x.left)}</b></td>
         <td><button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.close('rn-out-modal');MJMReturnTab.openDecide('${esc(x.n.rn_number)}')">Choose</button></td></tr>`).join('')}</tbody></table>`);
@@ -287,11 +306,11 @@
         <div class="mt-1 text-slate-500">Return Note number: <b>${esc(RN().rnNumber(d.do_number))}</b></div>
       </div>
       <label class="rn-lbl">How many came back, per DO line</label>
-      <table class="cust-table mb-3"><thead><tr><th class="h-cust">Plot</th><th>Batch</th><th>On DO</th><th>Returned</th><th>Goes to</th></tr></thead>
+      <table class="cust-table mb-3"><thead><tr><th class="h-cust">Plot</th><th>Batch</th><th>On DO</th><th>Returned</th><th>Back onto</th></tr></thead>
       <tbody>${lines.map((l, i) => `<tr>
         <td class="t-cust">${esc(l.plot)}</td><td>${esc(l.batch)}</td><td>${num(l.qty)}</td>
         <td><input id="rn-q-${i}" type="number" min="0" max="${l.qty}" class="rn-in" style="width:90px" placeholder="0"></td>
-        <td class="t-sub">${esc(RN().holdPlace(nurseryOfPlot(l.plot)))}</td></tr>`).join('')}</tbody></table>
+        <td class="t-sub">${esc(l.plot)}</td></tr>`).join('')}</tbody></table>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
         <div><label class="rn-lbl">Return date</label><input id="rn-date" type="date" class="rn-in w-full" value="${today()}"></div>
         <div><label class="rn-lbl">Order Issue case (optional)</label><input id="rn-case" type="text" class="rn-in w-full" placeholder="e.g. MSG-DFF001"></div>
@@ -356,7 +375,7 @@
         return;
       }
       const rows = noteLines.map(l => ({
-        transaction_type: RN().TYPES.IN, plot_name: RN().holdPlace(l.nursery), nursery_name: l.nursery || null,
+        transaction_type: RN().TYPES.IN, plot_name: l.plot, nursery_name: l.nursery || null,
         batch_name: l.batch, quantity_change: l.qty, transaction_date: date,
         remark: RN().inRemark(rn, d.do_number, l.plot, date)
       }));
@@ -391,7 +410,7 @@
     const n = notes.find(x => x.rn_number === rn);
     if (!n) return;
     const st = RN().statusOf(rn, ledger).filter(s => s.left > 0);
-    if (!st.length) { alert(rn + ' has nothing left in the RETURN area.'); return; }
+    if (!st.length) { alert(rn + ' has nothing left waiting review.'); return; }
     const origOf = (batch) => ((n.lines || []).find(l => String(l.batch).trim() === batch) || {}).plot || '';
     deciding = { n, st };
     modal('rn-decide-modal', `
@@ -400,9 +419,9 @@
         <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-decide-modal')">&times;</button>
       </div>
       <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. You may split a line.</div>
-      <table class="cust-table mb-3" id="rn-d-table"><thead><tr><th>Batch</th><th>In RETURN area</th><th>Culling</th><th>Plot Reserved</th><th class="h-cust rn-pcol" hidden>Reserved plot</th></tr></thead>
+      <table class="cust-table mb-3" id="rn-d-table"><thead><tr><th>Batch</th><th>Waiting</th><th>Culling</th><th>Plot Reserved</th><th class="h-cust rn-pcol" hidden>Reserved plot</th></tr></thead>
       <tbody>${st.map((s, i) => {
-        const opts = reservedPlots(RN().holdNursery(s.hold), origOf(s.batch));
+        const opts = reservedPlots(placeNursery(s.hold), RN().isHold(s.hold) ? origOf(s.batch) : s.hold);
         return `<tr><td>${esc(s.batch)}<div class="t-sub">${esc(s.hold)}</div></td><td><b>${num(s.left)}</b></td>
           <td><input id="rn-c-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0"></td>
           <td><input id="rn-t-${i}" type="number" min="0" max="${s.left}" class="rn-in" style="width:80px" placeholder="0" oninput="MJMReturnTab.showPlotPick()"></td>
@@ -450,8 +469,8 @@
       const c = Number(document.getElementById('rn-c-' + i)?.value) || 0;
       const t = Number(document.getElementById('rn-t-' + i)?.value) || 0;
       if (c < 0 || t < 0 || !Number.isInteger(c) || !Number.isInteger(t)) { say(`Batch ${s.batch}: whole numbers only.`); return; }
-      if (c + t > s.left) { say(`Batch ${s.batch}: ${num(c + t)} is more than the ${num(s.left)} in the RETURN area.`); return; }
-      const nursery = RN().holdNursery(s.hold);
+      if (c + t > s.left) { say(`Batch ${s.batch}: ${num(c + t)} is more than the ${num(s.left)} waiting review.`); return; }
+      const nursery = placeNursery(s.hold);
       if (c) rows.push({ transaction_type: RN().TYPES.CULLED, plot_name: s.hold, nursery_name: nursery || null,
         batch_name: s.batch, quantity_change: c, transaction_date: date, remark: RN().culledRemark(rn, date, note) });
       if (t) {
@@ -472,11 +491,121 @@
     } finally { saving = false; }
   }
 
+  // ── A reviewed row: Approve (locks it), Unlock, Edit. Operation admin only,
+  // asked again here because a button drawn earlier is still on the screen.
+  const outRow = (id) => ledger.find(l => l.id === id &&
+    (l.transaction_type === RN().TYPES.CULLED || l.transaction_type === RN().TYPES.TRANSFER));
+  function refuseNotAdmin() {
+    if (refuseView()) return true;
+    if (isAdmin()) return false;
+    alert('Only an Operation admin can approve, unlock or edit a reviewed return.');
+    return true;
+  }
+  async function writeRemark(id, remark) {
+    const { data, error } = await db().from('shared_inventory_logs').update({ remark }).eq('id', id).select('id');
+    if (error || !(data || []).length) { alert('Not saved' + (error ? ': ' + error.message : '.')); return false; }
+    loaded = false; await render(); return true;
+  }
+  async function approveOut(id) {
+    if (refuseNotAdmin()) return;
+    const l = outRow(id); if (!l) return;
+    if (RN().approvalOf(l.remark)) return;
+    await writeRemark(id, RN().withApproval(l.remark, await who(), today()));
+  }
+  async function unlockOut(id) {
+    if (refuseNotAdmin()) return;
+    const l = outRow(id); if (!l) return;
+    if (!confirm('Unlock this row? It can then be edited, and needs approving again.')) return;
+    await writeRemark(id, RN().withoutApproval(l.remark));
+  }
+
+  let editing = null;
+  function editOut(id) {
+    if (refuseNotAdmin()) return;
+    const l = outRow(id); if (!l) return;
+    if (RN().approvalOf(l.remark)) { alert('This row is approved. Unlock it first.'); return; }
+    const rn = RN().rnOf(l.remark);
+    const cull = l.transaction_type === RN().TYPES.CULLED;
+    const from = cull ? l.plot_name : ((String(l.remark || '').match(/From:\s*\[([^\]|]+)\|/) || [])[1] || '');
+    const q = Math.abs(Number(l.quantity_change) || 0);
+    const line = RN().statusOf(rn, ledger).find(s => String(s.batch) === String(l.batch_name || '').trim() &&
+      String(s.hold).toUpperCase() === String(from).toUpperCase());
+    const max = q + Math.max(0, line ? line.left : 0);
+    const opts = reservedPlots(placeNursery(from), RN().isHold(from) ? '' : from);
+    const note = ((String(l.remark || '').match(/Date:\s*\d{4}-\d{2}-\d{2}\.\s*(.*)$/) || [])[1] || '').trim();
+    editing = { l, rn, from, max };
+    modal('rn-edit-modal', `
+      <div class="flex items-center justify-between mb-1">
+        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">Edit ${esc(rn)}</div>
+        <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-edit-modal')">&times;</button>
+      </div>
+      <div class="text-[11px] text-slate-500 mb-3">Batch ${esc(l.batch_name)} · from ${esc(from)} · up to ${num(max)}. A quantity of 0 removes this row.</div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+        <div><label class="rn-lbl">Went to</label><select id="rn-e-kind" class="rn-in w-full" onchange="MJMReturnTab.editKind()">
+          <option value="cull"${cull ? ' selected' : ''}>Culling</option><option value="move"${cull ? '' : ' selected'}>Plot Reserved</option></select></div>
+        <div><label class="rn-lbl">Qty</label><input id="rn-e-qty" type="number" min="0" max="${max}" class="rn-in w-full" value="${q}"></div>
+        <div id="rn-e-pwrap"${cull ? ' hidden' : ''}><label class="rn-lbl">Reserved plot</label>${opts.length
+          ? `<select id="rn-e-plot" class="rn-in w-full">${opts.map(p => `<option${!cull && plotKey(p) === plotKey(l.plot_name) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>`
+          : '<div class="t-sub">No -R plot in this nursery.</div>'}</div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+        <div><label class="rn-lbl">Date</label><input id="rn-e-date" type="date" class="rn-in w-full" value="${esc(String(l.transaction_date || today()).slice(0, 10))}"></div>
+        <div><label class="rn-lbl">Remark (optional)</label><input id="rn-e-note" type="text" class="rn-in w-full" value="${esc(note)}"></div>
+      </div>
+      <div id="rn-e-err"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="rn-btn" onclick="MJMReturnTab.close('rn-edit-modal')">Cancel</button>
+        <button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.saveEdit()">Save</button>
+      </div>`);
+  }
+  function editKind() {
+    const w = document.getElementById('rn-e-pwrap');
+    if (w) w.hidden = document.getElementById('rn-e-kind')?.value !== 'move';
+  }
+  async function saveEdit() {
+    if (refuseNotAdmin() || !editing || saving) return;
+    const { l, rn, from, max } = editing;
+    const err = document.getElementById('rn-e-err');
+    const say = (m) => { err.innerHTML = `<div class="rn-err">${esc(m)}</div>`; };
+    const q = Number(document.getElementById('rn-e-qty')?.value);
+    if (!Number.isInteger(q) || q < 0) { say('Whole numbers only.'); return; }
+    if (q > max) { say(`${num(q)} is more than the ${num(max)} this row can hold.`); return; }
+    const date = document.getElementById('rn-e-date')?.value || today();
+    const note = (document.getElementById('rn-e-note')?.value || '').trim();
+    saving = true;
+    try {
+      if (q === 0) {
+        if (!confirm('A quantity of 0 removes this row. The seedlings go back to waiting review.')) return;
+        const { data, error } = await db().from('shared_inventory_logs').delete().eq('id', l.id).select('id');
+        if (error || !(data || []).length) { say('Not removed' + (error ? ': ' + error.message : '.')); return; }
+      } else {
+        const move = document.getElementById('rn-e-kind')?.value === 'move';
+        const nursery = placeNursery(from);
+        let patch;
+        if (move) {
+          const to = document.getElementById('rn-e-plot')?.value;
+          if (!to) { say('There is no reserved (-R) plot to move it to.'); return; }
+          patch = { transaction_type: RN().TYPES.TRANSFER, plot_name: to, nursery_name: nurseryOfPlot(to) || nursery || null,
+            quantity_change: q, transaction_date: date, remark: RN().transferRemark(rn, from, to, q, date, note) };
+        } else {
+          patch = { transaction_type: RN().TYPES.CULLED, plot_name: from, nursery_name: nursery || null,
+            quantity_change: q, transaction_date: date, remark: RN().culledRemark(rn, date, note) };
+        }
+        const { data, error } = await db().from('shared_inventory_logs').update(patch).eq('id', l.id).select('id');
+        if (error || !(data || []).length) { say('Not saved' + (error ? ': ' + error.message : '.')); return; }
+      }
+      close('rn-edit-modal');
+      editing = null;
+      loaded = false;
+      await render();
+    } finally { saving = false; }
+  }
+
   async function remove(rn) {
     if (refuseView()) return;
     const st = RN().statusOf(rn, ledger);
     if (st.some(s => s.culled || s.movedQty)) { alert(rn + ' has been culled or moved, so it can no longer be deleted.'); return; }
-    if (!confirm(`Delete ${rn}? The seedlings it put back into the RETURN area come out of stock again.`)) return;
+    if (!confirm(`Delete ${rn}? The seedlings it put back come out of stock again, and the DO reads as sold in full.`)) return;
     const ids = ledger.filter(l => l.transaction_type === RN().TYPES.IN && RN().rnOf(l.remark) === rn.toUpperCase()).map(l => l.id);
     if (ids.length) {
       const { data: gone, error } = await db().from('shared_inventory_logs').delete().in('id', ids).select('id');
@@ -488,6 +617,6 @@
     await render();
   }
 
-  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, showPlotPick, remove, close,
+  window.MJMReturnTab = { render, openNew, openOut, findDo, saveNew, openDecide, saveDecide, showPlotPick, approveOut, unlockOut, editOut, editKind, saveEdit, remove, close,
     reload: async () => { loaded = false; await render(); } };
 })();

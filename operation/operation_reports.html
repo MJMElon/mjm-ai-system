@@ -3192,7 +3192,7 @@ async function runLifeOfPlot() {
       // Seedlings) — it is never an event of a plot's life.
       .in('transaction_type', ['Seeds_Received', 'Transplanted', 'Transplanted_Premium',
           'Transplanted_DoubleTone', '3rd_Culling', 'Cull3_Transfer',
-          'Stock_Calibration', 'Return_Transfer'])
+          'Stock_Calibration', 'Return_In', 'Return_Culled', 'Return_Transfer'])
       .order('id', { ascending: true })),
     fetchAllRows(() => _supabase.from('shared_do_records')
       .select('do_number, al_number, delivery_date, status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
@@ -3312,6 +3312,19 @@ async function runLifeOfPlot() {
       if (!/MapQty:\s*\d+/.test(l.remark || '')) return;
       if (!passLoc(l.plot_name)) return;
       addEvent(l.plot_name, b, 'cull3', d, q, '');
+      return;
+    }
+    // A Return Note takes back that much of the sale on the plot it was
+    // sold from, and a return culled there is 3rd Culled, as on the
+    // Movement Report. See shared/shared_return_notes.js.
+    if (t === 'Return_In') {
+      if (!passLoc(l.plot_name)) return;
+      addEvent(l.plot_name, b, 'sold', d, -q, 'returned · ' + (((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || ''));
+      return;
+    }
+    if (t === 'Return_Culled') {
+      if (!passLoc(l.plot_name)) return;
+      addEvent(l.plot_name, b, 'cull3', d, q, 'return culled');
       return;
     }
     // A Return Note moved onto a -R plot reads as a transfer in there.
@@ -4445,10 +4458,9 @@ const MOVE_COLS = {
   main: [
     { key: 'trIn',    label: 'Transfer In',           sign: +1, cls: 'text-[#3a7ab4]' },
     { key: 'transIn', label: 'Transplanted from PN',  sign: +1, cls: 'text-[#3a7ab4]' },
-    // A Return Note puts returned seedlings back, on the RETURN area of
-    // their nursery. Sales are not touched (the DO stands), so it is a
-    // column of its own. See shared/shared_return_notes.js.
-    { key: 'retIn',   label: 'Returned',              sign: +1, cls: 'text-[#3a7ab4]' },
+    // Sold is the DO LESS what came back on a Return Note: the return goes
+    // back onto the plot and batch it was sold from, so 2 sold and 1
+    // returned reads 1 here. See shared/shared_return_notes.js.
     { key: 'sold',    label: 'Sold',                  sign: -1, cls: 'text-[#a83020]' },
     { key: 'cull3',   label: '3rd Culled',            sign: -1, cls: 'text-[#a83020]' },
     { key: 'trOut',   label: 'Transfer Out',          sign: -1, cls: 'text-[#a83020]' },
@@ -4675,6 +4687,7 @@ async function runMovementReportCombined(withCull2) {
   //    ledger instead of fetching (and re-deriving the lookups above)
   //    twice. Each section later reads only the events tagged its way. ──
   const ev = [];
+  const returnLines = [];   // Return_In rows, matched to their plot with the DO lines
   const push = (sc, date, place, batch, col, qty) => {
     if (!place || !qty) return;
     ev.push({ sc, date, place, batch: batch || '—', col, qty });
@@ -4788,14 +4801,14 @@ async function runMovementReportCombined(withCull2) {
       return;
     }
 
-    // A Return Note: the seedlings come back into the RETURN area of their
-    // nursery (Returned), and leave it culled (3rd Culled) or moved to a -R
-    // plot (Transfer Out / Transfer In, the same as a 3rd-culling transfer).
+    // A Return Note: the seedlings come back onto the plot and batch they
+    // were sold from, which takes the sale back (Sold reads less, matched
+    // below with the DO lines), and leave again culled (3rd Culled) or moved
+    // to a -R plot (Transfer Out / Transfer In, like a 3rd-culling transfer).
     if (t === 'Return_In') {
-      if (passMain(l.plot_name)) {
-        push('main', d, l.plot_name, b, 'retIn', q);
-        pushDetail(l.plot_name, b, 'retIn', d, q, ((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || '');
-      }
+      returnLines.push({ plot: l.plot_name, batch: b, date: d, qty: q,
+        rn: ((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || 'Return',
+        doNumber: ((l.remark || '').match(/DO:\s*([A-Za-z0-9-]+)/) || [])[1] || '' });
       return;
     }
     if (t === 'Return_Culled') {
@@ -4983,6 +4996,19 @@ async function runMovementReportCombined(withCull2) {
           delivery_date: d.delivery_date, status: d.status
         });
       }
+    });
+    // A return takes back that much of the sale, on the plot and batch it
+    // was sold from. A legacy RETURN-<nursery> row matches no plot and is
+    // left out, as it always was of Sold.
+    returnLines.forEach(r => {
+      if (!passMain(r.plot)) return;
+      const hit = (realRows.get(_mvPlotKey(r.plot)) || new Map()).get(_mvBatchKey(r.batch));
+      if (!hit) return;
+      ev.push({ sc: 'main', date: r.date || null, place: hit.place, batch: hit.batch, col: 'sold', qty: -r.qty });
+      const dk = hit.place + '::' + hit.batch;
+      (saleDetails[dk] = saleDetails[dk] || []).push({
+        doNumber: r.rn + (r.doNumber ? ' (' + r.doNumber + ')' : ''), date: r.date || null, customer: 'Returned', qty: -r.qty
+      });
     });
     const _byPB = {};
     _salesTrace.forEach(t => {

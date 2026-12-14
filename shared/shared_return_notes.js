@@ -1,21 +1,26 @@
 /* Return Note: the rules, written once.
 
    A customer brings seedlings back against ONE delivery order. The office
-   keys a Return Note on Seedling Sales Control, Customer Order Monitoring,
-   tab Return Note:
+   keys a Return Note on Customer Order Monitoring, tab Return Note:
 
      number   RN- plus the original DO number (RN-DO-2FD8C502). One DO,
               one Return Note: a second one is refused, here and by the
               unique index in shared/RUN_ME_return_notes.sql.
-     stock    each DO line it names goes back into stock at once, onto the
-              RETURN holding area of that line's nursery (RETURN-BNN,
-              RETURN-UNN1 ...), under the same batch. Counted, on no plot.
-     then     from the holding area, in parts if the office likes:
-                Proceed Culling   a Return_Culled row   (3rd Culling on the batch report)
-                To Plot Reserved  a Return_Transfer row (Transfer on the batch report)
+     stock    each DO line it names comes back onto THE PLOT AND BATCH IT
+              WAS SOLD FROM (a Return_In row on that plot). That is the sale
+              being taken back: every report reads Sold as the DO less the
+              return, so 2 sold and 1 returned reads Sold 1. The DO itself
+              carries the returned quantity too (returned_qty, return_note,
+              kept by a trigger, shared/RUN_ME_return_on_the_original_plot.sql).
+              Its total_qty is NOT changed, so the AL balance does not move.
+     then     the office reviews it, in parts if it likes:
+                Culling        a Return_Culled row   (3rd Culled on the reports)
+                Plot Reserved  a Return_Transfer row (Transfer to a -R plot)
+              and an Operation admin APPROVES each one, which locks it.
+              Only an admin may approve, unlock or edit a reviewed row.
 
-   The DO, the AL balance and every sales figure are NOT touched: that was
-   the office's own answer ("Keep sales as is").
+   The batch report 3rd Culling reads: transplanted - 2nd culled - sales
+   (net of returns) - returns culled - returns moved = 3rd culled.
 
    WHY THREE NEW TYPES, never Cull3_Transfer for the move to a -R plot: the
    3rd Culling tab replaces EVERY Cull3_Transfer row of a batch on each save
@@ -23,6 +28,9 @@
    time anybody saved that tab. Every reader that counts a Cull3_Transfer
    as a move between plots counts a Return_Transfer the same way, and its
    remark is written in the same shape so the same From: [...] parse reads it.
+
+   Notes made before Dec 2026 put the seedlings on a RETURN-<nursery> area;
+   the SQL above moved those rows onto their plot. isHold stays for them.
 
    Loaded bare by the pages that need it; depends on nothing. */
 (function (global) {
@@ -72,6 +80,20 @@
       '. Date: ' + date + '.' + (note ? ' ' + note : '');
   }
 
+  // An Operation admin approves a reviewed row, which locks it. The marker
+  // is the one Stock_Calibration already uses: [APPROVED by WHO on DAY].
+  const APPROVED_RE = /\s*\[APPROVED by ([^\]]+?) on ([^\]]+)\]/;
+  function approvalOf(remark) {
+    const m = String(remark || '').match(APPROVED_RE);
+    return m ? { by: m[1], on: m[2] } : null;
+  }
+  function withApproval(remark, by, day) {
+    return String(remark || '').replace(APPROVED_RE, '') + ' [APPROVED by ' + (by || 'admin') + ' on ' + day + ']';
+  }
+  function withoutApproval(remark) {
+    return String(remark || '').replace(APPROVED_RE, '');
+  }
+
   /* Where a note's seedlings are now, per batch line, off the ledger rows
      that carry its RN number. A line is { batch, hold, returned, culled,
      moved:[{to, qty, date}], left }. Nothing here reads the note's own
@@ -117,6 +139,6 @@
   global.MJMReturnNotes = {
     TYPES, ALL_TYPES, HOLD_PREFIX,
     rnNumber, holdPlace, isHold, holdNursery, rnOf, isReturnType, isPlotTransfer,
-    inRemark, culledRemark, transferRemark, statusOf, stageOf, nurseryKey, doKey
+    inRemark, culledRemark, transferRemark, approvalOf, withApproval, withoutApproval, statusOf, stageOf, nurseryKey, doKey
   };
 })(typeof window !== 'undefined' ? window : globalThis);

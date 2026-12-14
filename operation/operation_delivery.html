@@ -466,6 +466,14 @@
                 if(dl) { dl.innerHTML = ''; globalBatches.forEach(b => dl.insertAdjacentHTML('beforeend', `<option value="${b.name}">`)); }
 
                 let dos = doDataRes.data || []; 
+                /* What came back on a DO, off its Return Note (one per DO).
+                   Shown under the DO quantity: the sale taken back is what the
+                   reports read as Sold. See shared/shared_return_notes.js. */
+                window._doReturned = {};
+                try {
+                    const { data: rns } = await _supabase.from('shared_return_notes').select('do_number, rn_number, total_qty');
+                    (rns || []).forEach(r => { window._doReturned[String(r.do_number || '').toUpperCase().trim()] = r; });
+                } catch (e) { /* no Return Note table yet: nothing returned */ }
                 let alData = alDataRes.data || [];
                 let cumulMap = {}; 
                 dos.forEach(d => { 
@@ -573,7 +581,7 @@
                         <td class="p-4">${alHtml}</td>
                         <td class="p-4 font-bold uppercase ${isCancelled ? 'text-red-800' : 'text-slate-800'}">${doRec._custName}</td>
                         <td class="p-4">${baHtml}</td>
-                        <td class="p-4 text-center font-black ${isCancelled ? 'text-red-500 line-through' : 'text-emerald-700'} text-lg">${fmtQty(doRec.total_qty)}</td>
+                        <td class="p-4 text-center font-black ${isCancelled ? 'text-red-500 line-through' : 'text-emerald-700'} text-lg">${fmtQty(doRec.total_qty)}${(() => { const r = (window._doReturned || {})[String(doRec.do_number || '').toUpperCase().trim()]; return r && r.total_qty ? `<div class="text-[11px] font-bold text-amber-700 no-underline" title="${r.rn_number}">Returned ${fmtQty(r.total_qty)} · sold ${fmtQty((Number(doRec.total_qty) || 0) - r.total_qty)}</div>` : ''; })()}</td>
                         <td class="p-4 text-right"><button onclick="openManageDOModal('${doRec.id}')" class="text-blue-700 uppercase text-[10px] font-bold px-4 py-2 bg-blue-100 rounded-lg hover:bg-blue-200 transition-colors relative z-40">Manage / View</button></td>
                     </tr>
                 `;
