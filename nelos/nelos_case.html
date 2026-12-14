@@ -156,7 +156,7 @@
     <div class="grid grid-cols-3 gap-3 mt-4 p-3.5 bg-slate-50 border border-slate-100 rounded-xl">
       <div class="min-w-0"><span class="lbl">Nursery (Plot)</span><span class="val" id="c-where"></span></div>
       <div class="min-w-0"><span class="lbl">Assigned to</span><span class="val" id="c-queue"></span></div>
-      <div class="min-w-0"><span class="lbl">PIC</span><span class="val" id="c-pic"></span></div>
+      <div class="min-w-0" id="c-pic-box"><span class="lbl">PIC</span><span class="val" id="c-pic"></span></div>
     </div>
 
     <!-- What was written about it. Every raise path also puts this in the
@@ -330,7 +330,9 @@ function renderCase() {
   $('c-where').textContent = where || '—';
   $('c-queue').textContent = MJMNelos.SOURCE_LABEL[c.assigned_module || c.source_module] ||
                              c.assigned_module || c.source_module || '—';
-  $('c-pic').textContent = c.assignee_name || 'Unassigned';
+  /* No PIC is set on a new case any more; only an older one names one. */
+  $('c-pic').textContent = c.assignee_name || '';
+  $('c-pic-box').hidden = !c.assignee_name;
 
   $('c-desc').textContent = c.description || 'No further detail was written.';
   $('c-desc').style.color = c.description ? '' : '#94a3b8';

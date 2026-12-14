@@ -169,7 +169,9 @@ const pic = await page.evaluate(() => {
     .filter(s => [...s.options].some(o => /Ruth/.test(o.textContent)));
   return sels.length ? { disabled: sels[0].disabled, n: sels[0].options.length } : null;
 });
-check('the PIC select offers her and is not shut', pic && !pic.disabled, true);
+/* No PIC any more (the office, Dec 2026): Case Routing has no select
+   naming a person at all. */
+check('Case Routing has no PIC select to offer her in', pic, null);
 
 console.log('\n── 3. Emptying the extra seat takes only that seat ──');
 await page.click('.tab[data-tab="people"]').catch(() => {});

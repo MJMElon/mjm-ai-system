@@ -7796,6 +7796,34 @@ nobody could sit there without leaving home.
 `tests/a_handler_sits_in_many_systems.cjs` (8 of 17 fail on the previous
 page).
 
+### There is NO PIC: a case goes to the SYSTEM, and every handler there sees it
+
+The office, Dec 2026: *"PIC remove. Just 1 person will do"*, then asked
+which of three readings they meant, and chose **keep several handlers per
+system, drop the PIC choice**. So no screen asks who solves a case:
+
+- **Case Routing** has no PIC column (`#, Case Category, From System, ×`).
+  Saving a row writes `pic_seat_no` NULL, and moving an automatic title no
+  longer says to choose one.
+- **All four raise forms** (the dock, the hub drawer, Mobile and FC-Portal
+  `NelosNewCase.jsx`) have no PIC box and send no `assignee_*` and no
+  `assigned_seat_no`. An EDIT sends neither, so an older case keeps whoever
+  it names.
+- **A case view shows a PIC only where an older case names one.** The hub
+  list column reads *Assigned to* (the system, then a name only if there is
+  one); nothing says *Unassigned* or *no PIC yet* any more.
+- **`inScope` needed nothing**: a case with no `assigned_seat_no` was
+  already *anyone in the system may take it*.
+- **`shared/RUN_ME_nelos_no_pic.sql`** clears the PICs already stored
+  (6 category seats and 9 section-default seats were live), because
+  `nelos_route_case()` still copies `pic_seat_no` / `to_seat_no` onto a
+  new case. It also takes the seat off the open cases pinned to one (2).
+  The 169 open cases that NAME a person keep the name; they are visible to
+  everybody in that system all the same.
+
+The columns are left in the tables, read by nothing. Multi-seat (above) is
+untouched: a person may still sit in several systems.
+
 ### The case list was refined, and NOT recoloured
 
 The office asked for the NELOS dashboard refined while keeping its palette
@@ -9655,7 +9683,7 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   layout: No. | title and the Chinese, English and Malay paragraphs (no tick
   column), then the green declaration box carrying the one ticked box. The table opens on its own page, a row is
   never split, every title one size, and the last term goes over with the
-  declaration. Seal Retention is red.
+  declaration.
 - **jsPDF has no Chinese**, so `consentFont.js` embeds WenQuanYi Zen Hei cut to
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
