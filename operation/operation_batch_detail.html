@@ -14170,6 +14170,33 @@ Thank you.`;
                         breed:      log.breed_name || null
                     });
                 });
+                /* RETURNED SEEDLINGS MOVED TO A RESERVED PLOT land there like any
+                   transfer, so the -R plot gets its P-R Culling row and its qty.
+                   Only an APPROVED Return Note counts (shared_return_notes.js).
+                   Kept OUT of savedTransfers: this tab saves Cull3_Transfer by
+                   replacement, and a Return_Transfer is never written by it. */
+                t6_returnTransfers = [];
+                try {
+                    const { data: rtRows } = await _supabase.from('shared_inventory_logs')
+                        .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
+                        .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer']);
+                    // The batch key of the sales block (_normBatchKey), out of its scope.
+                    const _rk = v => String(v == null ? '' : v).trim().toUpperCase()
+                        .replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
+                    const want = _rk(batchId);
+                    (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(rtRows || []) : []).forEach(r => {
+                        if (r.transaction_type !== 'Return_Transfer' || _rk(r.batch_name) !== want) return;
+                        const q = Math.abs(Number(r.quantity_change) || 0);
+                        if (!q || !r.plot_name) return;
+                        const from = ((r.remark || '').match(/From:\s*\[([^\]|]+)\|/) || [])[1] || '';
+                        const rn = ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || 'Return';
+                        t6_returnTransfers.push({
+                            target: r.plot_name, qty: q, source: from, rn,
+                            date: ((r.remark || '').match(/Date:\s*(\d{4}-\d{2}-\d{2})/) || [])[1]
+                                || r.transaction_date || String(r.created_at || '').slice(0, 10)
+                        });
+                    });
+                } catch (e) { console.warn('return transfers', e); t6_returnTransfers = []; }
                 // Oldest movement first, by the date it happened rather than
                 // the day it was keyed in — so a plot's list reads in the same
                 // order as the office sheet.
@@ -14184,7 +14211,9 @@ Thank you.`;
                 // they add up into one row. Giving each its own row would also
                 // count that plot's 2nd-culled and sales figures once per row.
                 const byTarget = new Map();
-                savedTransfers.forEach(t => {
+                savedTransfers.concat(t6_returnTransfers.map(t => ({
+                    target: t.target, qty: t.qty, source: t.source ? t.source + ' · ' + t.rn : t.rn
+                }))).forEach(t => {
                     const key = _t6PlotKey(t.target);
                     if (!key) return;
                     const cur = byTarget.get(key);
@@ -15545,6 +15574,15 @@ Thank you.`;
                built from these movements were hidden for having no movement
                pointing at them, so P-R Culling came up empty on a batch whose
                transfers were all in the database. */
+            // Returned seedlings an approved Return Note moved here.
+            t6_returnTransfers.forEach(t => {
+                const key = _t6PlotKey(t.target);
+                if (!key) return;
+                const cur = by.get(key) || { plot: t.target, qty: 0, from: [] };
+                cur.qty += t.qty;
+                cur.from.push({ plot: (t.source ? t.source + ' · ' : '') + t.rn, qty: t.qty });
+                by.set(key, cur);
+            });
             t6_unplacedTransfers.forEach(t => {
                 const key = _t6PlotKey(t.target);
                 if (!key || !(t.qty > 0)) return;
@@ -15738,6 +15776,10 @@ Thank you.`;
            destination, written back unchanged by the save, and waiting for
            somebody to say which plot they left. */
         let t6_unplacedTransfers = [];
+        /* Approved Return Note moves into a reserved plot (Return_Transfer).
+           Read only here: they feed their destination row and are never saved
+           by this tab. */
+        let t6_returnTransfers = [];
 
         function t6UnplacedCardHtml() {
             if (!t6_unplacedTransfers.length) return '';

@@ -1101,14 +1101,57 @@
             if (c.ex_al) bits.push('EX AL <b>' + _exEsc(c.ex_al) + '</b>');
             return bits.join(' · ');
         }
+        /* THE ORIGINAL DO SAYS WHAT CAME BACK AND WHAT WENT OUT INSTEAD.
+           Left: its Return Note (shared_return_notes plus the ledger rows that
+           carry the RN number, for culled / moved to a reserved plot and
+           whether the review is approved). Right: its Exchange DOs. */
+        async function _doReturnHtml(doNo) {
+            const empty = '<div class="text-xs text-slate-400 italic">No Return Note</div>';
+            try {
+                const key = String(doNo || '').replace(/\s/g, '').toUpperCase();
+                const { data: notes } = await _supabase.from('shared_return_notes')
+                    .select('rn_number, do_number, return_date, reason, lines, total_qty');
+                const n = (notes || []).find(x => String(x.do_number || '').replace(/\s/g, '').toUpperCase() === key);
+                if (!n) return empty;
+                const rn = String(n.rn_number || '').toUpperCase();
+                const { data: logs } = await _supabase.from('shared_inventory_logs')
+                    .select('transaction_type, plot_name, batch_name, quantity_change, remark')
+                    .in('transaction_type', ['Return_Culled', 'Return_Transfer']);
+                const mine = (logs || []).filter(l => (String(l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/i) || [])[1]?.toUpperCase() === rn);
+                const q = l => Math.abs(Number(l.quantity_change) || 0);
+                const culled = mine.filter(l => l.transaction_type === 'Return_Culled').reduce((a, l) => a + q(l), 0);
+                const moved = mine.filter(l => l.transaction_type === 'Return_Transfer');
+                const movedQty = moved.reduce((a, l) => a + q(l), 0);
+                const waiting = Math.max(0, (Number(n.total_qty) || 0) - culled - movedQty);
+                const approved = mine.length && mine.every(l => /\[APPROVED by [^\]]+ on [^\]]+\]/.test(l.remark || ''));
+                const status = !mine.length ? '<span class="text-slate-500">Waiting review</span>'
+                    : approved ? '<span class="text-emerald-700">Approved</span>' : '<span class="text-amber-700">Waiting approval</span>';
+                const line = (a, b, cls) => '<li class="flex justify-between gap-2 text-xs font-bold ' + (cls || 'text-slate-700') + '"><span>' + a + '</span><span>' + b + '</span></li>';
+                let rows = (n.lines || []).map(l => line('Batch ' + _exEsc(l.batch) + ' <span class="text-[10px] text-slate-400 font-semibold">' + _exEsc(l.plot || '') + '</span>', mjmFmtQty(l.qty || 0))).join('');
+                const plots = {};
+                moved.forEach(l => { plots[l.plot_name] = (plots[l.plot_name] || 0) + q(l); });
+                return '<div class="text-[10px] text-slate-600 mb-2"><b>' + _exEsc(n.rn_number) + '</b>'
+                    + (n.return_date ? ' · ' + _exEsc(String(n.return_date).slice(0, 10)) : '') + ' · ' + status + '</div>'
+                    + '<ul class="space-y-1">' + rows + '</ul>'
+                    + '<ul class="space-y-1 border-t border-sky-200 mt-2 pt-2">'
+                    + (culled ? line('Culling', mjmFmtQty(culled), 'text-red-700') : '')
+                    + Object.keys(plots).map(p => line('Plot Reserved ' + _exEsc(p), mjmFmtQty(plots[p]), 'text-cyan-700')).join('')
+                    + (waiting ? line('Waiting review', mjmFmtQty(waiting), 'text-slate-500') : '')
+                    + '</ul>'
+                    + '<div class="flex justify-between text-[10px] font-black uppercase tracking-widest text-sky-800 border-t border-sky-200 mt-2 pt-2"><span>Returned</span><span>' + mjmFmtQty(n.total_qty || 0) + '</span></div>'
+                    + (n.reason ? '<div class="text-[10px] text-slate-500 mt-1">' + _exEsc(n.reason) + '</div>' : '');
+            } catch (_) { return empty; }
+        }
         async function loadDOExchange(doRec) {
             const box = document.getElementById('mng-do-exchange');
             if (!box) return;
             box.innerHTML = '';
             const want = doRec.do_number;
             try {
-                const { data, error } = await _supabase.rpc('do_exchange_links', { p_do: want });
-                if (error || !data) return;
+                const retHtml = await _doReturnHtml(want);
+                let data = null;
+                try { const r = await _supabase.rpc('do_exchange_links', { p_do: want }); if (!r.error) data = r.data; } catch (_) {}
+                data = data || {};
                 if (document.getElementById('mng-do-num').value !== want) return;
                 let html = '';
                 (data.exchanges || []).forEach(c => {
@@ -1123,7 +1166,14 @@
                         + (live.length ? '<div class="flex justify-between text-[10px] font-black uppercase tracking-widest text-amber-800 border-t border-amber-200 mt-2 pt-2"><span>Exchanged</span><span>' + mjmFmtQty(sent) + '</span></div>' : '')
                         + '</div>';
                 });
-                if (html) html = '<h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 mt-4 border-t pt-4">Exchange</h4>' + html;
+                const exHtml = html || '<div class="text-xs text-slate-400 italic">No exchange</div>';
+                // A DO with neither a return nor an exchange draws nothing.
+                if (!html && /No Return Note/.test(retHtml)) html = '';
+                else html = '<div class="mt-4 border-t pt-4" id="mng-do-ret-ex" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start">'
+                    + '<div><h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Return</h4>'
+                    + '<div class="p-3 rounded-lg border border-sky-200 bg-sky-50" id="mng-do-return">' + retHtml + '</div></div>'
+                    + '<div><h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Exchange</h4>'
+                    + '<div id="mng-do-exchanges">' + exHtml + '</div></div></div>';
                 const f = data.exchange_for;
                 if (f && f.original_do) {
                     html += '<h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 mt-4 border-t pt-4">Exchange For</h4>'
