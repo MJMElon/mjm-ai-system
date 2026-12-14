@@ -9813,6 +9813,16 @@ only inside the opened case (*"direct click location from the outside"*):
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
 
+## Planting Discrepancy is not an automatic case any more
+
+Case Control listed it as raised by the system when a planting report did
+not tally. Nothing had raised one (0 cases; only the retired
+`legacy/operation_batch_detail.html` had the code), and the office asked
+for it removed. `shared/RUN_ME_no_auto_planting_discrepancy.sql` clears its
+`auto_condition` and retires the title; nothing is deleted, and Add on Case
+Routing brings it back as an ordinary title. `migration_nelos_auto_conditions.sql`
+no longer puts the condition back on a re-run.
+
 ## A category nothing raises is a feature somebody stopped halfway
 
 Automate Cases lists exactly the `nelos_categories` rows carrying an
