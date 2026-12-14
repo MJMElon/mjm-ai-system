@@ -22,6 +22,7 @@
 <!-- Is this batch finished? ONE rule, shared with the Batch Record list, so
      the two cannot disagree about which batches are Completed. -->
 <script src="../shared/shared_batch_completed.js"></script>
+<script src="../shared/shared_return_notes.js?v=3"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -653,6 +654,15 @@
 <div id="mv-sales-tip" class="hidden fixed z-[9500] pointer-events-none bg-white border border-[#e8dcc8] rounded-2xl shadow-[0_12px_32px_rgba(26,21,13,0.25)] px-4 py-3 max-w-[340px]"></div>
 
 <script>
+/* A Return Note moves nothing on these reports until it is APPROVED
+   (shared/shared_return_notes.js, onlyApproved). If that file did not
+   load, no return counts, which is the safe direction. */
+function _rnOnlyApproved(rows) {
+  const R = window.MJMReturnNotes;
+  if (R && R.onlyApproved) return R.onlyApproved(rows || []);
+  return (rows || []).filter(r => !/^Return_/.test(String(r.transaction_type || '')));
+}
+
 const _supabase = supabase.createClient(SHARED_SUPA_URL, SHARED_SUPA_KEY);
 
 function fmtNum(n)   { return (n || 0).toLocaleString(); }
@@ -3200,6 +3210,7 @@ async function runLifeOfPlot() {
     fetchAllRows(() => _supabase.from('shared_al_orders').select('al_number, customer_name')),
     _supabase.from('shared_plots').select('plot_name, nursery_name'),
   ]);
+  if (logsRes.data) logsRes.data = _rnOnlyApproved(logsRes.data);
   if (logsRes.error || dosRes.error || plotsRes.error) {
     loading.classList.add('hidden');
     out.classList.remove('hidden');
@@ -4631,6 +4642,7 @@ async function runMovementReportCombined(withCull2) {
     _supabase.from('shared_plots').select('plot_name, nursery_name'),
     _supabase.from('operation_trays').select('tray_name, nursery_name').then(r => r, () => ({ data: [] }))
   ]);
+  if (logsRes.data) logsRes.data = _rnOnlyApproved(logsRes.data);
   if (logsRes.error || dosRes.error || plotsRes.error) {
     loading.classList.add('hidden');
     out.classList.remove('hidden');

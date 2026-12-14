@@ -94,6 +94,32 @@
     return String(remark || '').replace(APPROVED_RE, '');
   }
 
+  /* A Return Note counts on the batch report and the reports ONLY once it
+     is APPROVED: it has been reviewed (at least one Return_Culled or
+     Return_Transfer row) and every one of those rows carries [APPROVED].
+     Until then its rows, Return_In included, move nothing on either.
+     The view shared_plot_batch_balance asks the same thing in SQL
+     (shared/RUN_ME_return_counts_once_approved.sql). Change one, change
+     the other. */
+  function approvedRns(logs) {
+    const seen = {}, bad = {};
+    (logs || []).forEach(l => {
+      const t = l.transaction_type;
+      if (t !== TYPES.CULLED && t !== TYPES.TRANSFER) return;
+      const rn = rnOf(l.remark);
+      if (!rn) return;
+      seen[rn] = true;
+      if (!approvalOf(l.remark)) bad[rn] = true;
+    });
+    return new Set(Object.keys(seen).filter(rn => !bad[rn]));
+  }
+  // The rows a report may count: every row that is not a return, and the
+  // return rows of an approved note.
+  function onlyApproved(logs) {
+    const ok = approvedRns(logs);
+    return (logs || []).filter(l => !isReturnType(l.transaction_type) || ok.has(rnOf(l.remark)));
+  }
+
   /* Where a note's seedlings are now, per batch line, off the ledger rows
      that carry its RN number. A line is { batch, hold, returned, culled,
      moved:[{to, qty, date}], left }. Nothing here reads the note's own
@@ -139,6 +165,6 @@
   global.MJMReturnNotes = {
     TYPES, ALL_TYPES, HOLD_PREFIX,
     rnNumber, holdPlace, isHold, holdNursery, rnOf, isReturnType, isPlotTransfer,
-    inRemark, culledRemark, transferRemark, approvalOf, withApproval, withoutApproval, statusOf, stageOf, nurseryKey, doKey
+    inRemark, culledRemark, transferRemark, approvalOf, withApproval, withoutApproval, approvedRns, onlyApproved, statusOf, stageOf, nurseryKey, doKey
   };
 })(typeof window !== 'undefined' ? window : globalThis);

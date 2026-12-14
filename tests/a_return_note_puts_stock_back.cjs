@@ -43,6 +43,36 @@ check('returned / culled / moved / left, off the ledger, this note only',
   safe(() => [st[0].returned, st[0].culled, st[0].movedQty, st[0].left, st[0].moved[0].to], null), [100, 30, 50, 20, 'B3-R']);
 check('stage: partly decided', safe(() => R.stageOf(st), null), 'part');
 
+console.log('\n1b. A note counts only once APPROVED');
+{
+  const rows = [
+    L('Transplanted', 'B1', 100, ''),
+    L('Return_In', 'B1', 10, 'Return. RN: RN-DO-A. DO: DO-A. Taken from: B1. Date: 2026-12-14.'),
+    L('Return_Culled', 'B1', 6, 'Return culled. RN: RN-DO-A. Date: 2026-12-14. [APPROVED by X on 2026-12-14]'),
+    L('Return_Transfer', 'B1-R', 4, 'Return transfer. RN: RN-DO-A. From: [B1|return] To: [B1-R] Qty: 4. Date: 2026-12-14.'),
+    L('Return_In', 'B1', 5, 'Return. RN: RN-DO-B. DO: DO-B. Taken from: B1. Date: 2026-12-14.'),
+    L('Return_In', 'B1', 7, 'Return. RN: RN-DO-C. DO: DO-C. Taken from: B1. Date: 2026-12-14.'),
+    L('Return_Culled', 'B1', 7, 'Return culled. RN: RN-DO-C. Date: 2026-12-14. [APPROVED by X on 2026-12-14]'),
+  ];
+  check('approved: every review row stamped (C), not A (one row unstamped), not B (never reviewed)',
+    safe(() => [...R.approvedRns(rows)], null), ['RN-DO-C']);
+  check('onlyApproved keeps other rows and the approved note only',
+    safe(() => R.onlyApproved(rows).map(r => r.transaction_type + ':' + r.quantity_change), null),
+    ['Transplanted:100', 'Return_In:7', 'Return_Culled:7']);
+}
+const _bd = fs.readFileSync(path.join(ROOT, 'operation/operation_batch_detail.html'), 'utf8');
+const _rp = fs.readFileSync(path.join(ROOT, 'operation/operation_reports.html'), 'utf8');
+check('the batch report asks onlyApproved at both return reads', (_bd.match(/MJMReturnNotes\.onlyApproved\(/g) || []).length, 2);
+check('both reports ask it of their ledger', (_rp.match(/logsRes\.data = _rnOnlyApproved\(logsRes\.data\)/g) || []).length, 2);
+yes('the maintenance link drops an unapproved return transfer',
+  /t === 'Return_Transfer' && !APPROVED\.test/.test(fs.readFileSync(path.join(ROOT, 'shared/shared_plot_movement.js'), 'utf8')));
+yes('Stock & Sales drops an unapproved return transfer, both reads',
+  (fs.readFileSync(path.join(ROOT, 'operation/operation_stock_sales.js'), 'utf8').match(/filter\(_retApproved\)/g) || []).length === 2);
+const sql3 = fs.readFileSync(path.join(ROOT, 'shared/RUN_ME_return_counts_once_approved.sql'), 'utf8');
+check('the view gates the three return branches on approved, and pastes',
+  [(sql3.match(/rn IN \(SELECT rn FROM approved\)/g) || []).length, /\\/.test(sql3),
+   sql3.split('\n').filter(l => l.trim().startsWith('--') && /['’;]/.test(l)).length, sql3.trim().endsWith(';')], [4, false, 0, true]);
+
 console.log('\n2. The reports and the stock readers know the three types');
 const reports = fs.readFileSync(path.join(ROOT, 'operation/operation_reports.html'), 'utf8');
 yes('the Summary Report has no Returned column: the return takes back the sale', !/key:\s*'retIn'/.test(reports));
