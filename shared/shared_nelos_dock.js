@@ -425,7 +425,13 @@
     var u = me();
     var open = { unrestricted: true, home: null, cats: null, userId: u.id || null };
 
-    if (await isNelosAdmin(token)) return (_scope = open);
+    /* AN ADMIN OR AN HQ ACCOUNT STILL HAS SEATS. Seeing every case is a
+       permission and not a workload, so it used to end here with nothing
+       personally owed: with no PIC on a case any more (RUN_ME_nelos_no_pic
+       .sql), an HQ handler holding a seat in Nursery Operation had an empty
+       to-do list over a case routed to that system. So the seats are always
+       read, and only a person who holds NO seat anywhere keeps the empty
+       list. isNelosAdmin is no longer a shortcut past them. */
     if (!u.id) return (_scope = open);
 
     try {
@@ -440,15 +446,9 @@
       var rows = await res.json();
       var row = Array.isArray(rows) ? rows[0] : rows;
       if (!row) return (_scope = open);
-      if (row.is_admin) return (_scope = open);
-      if (row.sees_all) return (_scope = open);            // HQ system
-
-      // Kept in step with shared_nelos.js: never set up at all still sees
-      // everything, but once there IS a handler row it governs, empty or
-      // not. row.has_row arrives with migration_nelos_access.sql.
-      if (row.has_row === false || (row.has_row === undefined && !row.primary_module)) {
-        return (_scope = open);
-      }
+      var extra = extraSeatsOf(row);
+      // No seat anywhere: nothing is personally owed, whatever they may see.
+      if (!row.primary_module && !Object.keys(extra).length) return (_scope = open);
 
       var list = Array.isArray(row.categories) ? row.categories.filter(Boolean) : [];
       var cats = null;
@@ -460,7 +460,7 @@
         unrestricted: false,
         home: row.primary_module || null,
         seatNo: (row.seat_no === undefined ? null : row.seat_no),
-        extra: extraSeatsOf(row),
+        extra: extra,
         cats: cats,
         userId: u.id
       });

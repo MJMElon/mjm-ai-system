@@ -7824,6 +7824,15 @@ system, drop the PIC choice**. So no screen asks who solves a case:
 The columns are left in the tables, read by nothing. Multi-seat (above) is
 untouched: a person may still sit in several systems.
 
+**An HQ or admin account still owns the cases routed to its seats.** The
+office dock treated *sees every case* as *nothing is personally mine*, so
+with no PIC on a case an HQ handler (Joyce: home seat in Operation, an extra
+seat in Nursery Operation) read *Nothing pending for you* over NLS-0310,
+routed to Nursery Operation. `loadScope` in `shared_nelos_dock.js` now reads
+the seats for everybody; only somebody holding no seat anywhere owns
+nothing. The phone apps use `sees_all` only for what may be SEEN, so they
+were not affected. `tests/an_hq_handler_dock_lists_their_seats.cjs`.
+
 ### The case list was refined, and NOT recoloured
 
 The office asked for the NELOS dashboard refined while keeping its palette
