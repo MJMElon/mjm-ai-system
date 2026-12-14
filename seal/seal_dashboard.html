@@ -150,6 +150,46 @@
   table.t.grid th { background:#f8fafc; color:#64748b; }
   table.t.grid tbody tr:nth-child(even) td { background:#fcfdfd; }
   table.t.grid tbody tr:hover td { background:#f0fdfa; }
+  /* ── Seal Inventory (Report): the inventory table ──────────────────────
+     A scroll box as tall as the window, so the heading stays on top, the
+     seal range stays on the left, and the sideways scrollbar sits at the
+     foot of the box on screen rather than at the foot of the page.
+     MJM dark green, warm off-white, muted grey-green, row lines only. */
+  .inv-wrap { max-height:calc(100vh - 230px); min-height:240px; overflow:auto; border:1px solid #dfe8e2;
+              border-radius:14px; background:#fffdf9; scrollbar-gutter:stable; }
+  .inv-wrap::-webkit-scrollbar { width:10px; height:10px; }
+  .inv-wrap::-webkit-scrollbar-thumb { background:#b9cbbf; border-radius:99px; border:2px solid #fffdf9; }
+  .inv-wrap::-webkit-scrollbar-track { background:#f3f6f3; }
+  table.inv { width:100%; min-width:1020px; border-collapse:separate; border-spacing:0; table-layout:fixed;
+              font-size:12.5px; color:#26352c; }
+  table.inv th { position:sticky; top:0; z-index:2; background:#e9f0eb; color:#1b4332; text-align:left;
+                 font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+                 padding:11px 14px; border-bottom:1px solid #d3e0d7; white-space:nowrap; }
+  table.inv td { text-align:left; padding:0 14px; height:44px; line-height:20px; border-bottom:1px solid #edf1ee; vertical-align:middle;
+                 background:#fffdf9; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  table.inv tbody tr:last-child td { border-bottom:0; }
+  table.inv tbody tr:hover td { background:#f2f7f3; }
+  table.inv .c-range { position:sticky; left:0; z-index:1; font-weight:700; color:#1b4332;
+                       box-shadow:inset -1px 0 0 #e3ebe5; }
+  table.inv th.c-range { z-index:3; }
+  table.inv .c-range.none { color:#8a968e; font-weight:600; }
+  table.inv .c-num { text-align:right; font-variant-numeric:tabular-nums; }
+  table.inv .c-mid { text-align:center; }
+  table.inv .c-muted { color:#6b7a70; }
+  table.inv .seals { font-variant-numeric:tabular-nums; letter-spacing:.01em; white-space:nowrap; }
+  table.inv .seals .to { color:#8a968e; white-space:pre; }
+  table.inv th button { background:none; border:0; padding:0; font:inherit; color:inherit; letter-spacing:.08em; font-weight:800; text-transform:uppercase; cursor:pointer; }
+  /* Compact badges, one size: amber pending, grey no record, green used. */
+  table.inv .badge { display:inline-flex; align-items:center; justify-content:center; min-width:84px; height:22px;
+                     padding:0 9px; border-radius:6px; font-size:10px; font-weight:700; letter-spacing:.05em; border:0; }
+  table.inv .s-pending   { background:#fdf1d8; color:#8a5a0b; }
+  table.inv .s-none      { background:#eef1ef; color:#6b7570; border:0; }
+  table.inv .s-collected { background:#e2f1e7; color:#1f6b3d; }
+  @media (max-width:640px) {
+    .inv-wrap { max-height:calc(100vh - 170px); }
+    table.inv { min-width:900px; font-size:12px; }
+    table.inv th, table.inv td { padding-left:10px; padding-right:10px; }
+  }
   /* Seal with Customer: each run coloured by how much of it is scanned. */
   .scan-pill { display:inline-block; padding:3px 9px; border-radius:99px; font-size:10px; font-weight:900; white-space:nowrap; }
   .scan-none { background:#fef3c7; color:#92400e; }
@@ -238,7 +278,7 @@
         <input id="rp-q" class="inp" placeholder="Seal number, customer, AL or DO">
       </div>
     </div>
-    <div class="card p-5"><div id="rp-showing" class="flex flex-wrap items-center gap-2 mb-3 text-[11px] font-black text-slate-500"></div><div id="rp-table" class="overflow-x-auto text-sm font-bold text-slate-400">Loading…</div></div>
+    <div class="card p-5"><div id="rp-showing" class="flex flex-wrap items-center gap-2 mb-3 text-[11px] font-black text-slate-500"></div><div id="rp-table" class="text-sm font-bold text-slate-400">Loading…</div></div>
   </section>
 
   <!-- ═══════════════ SEAL AT HQ ═══════════════ -->
@@ -1514,14 +1554,14 @@ async function saveSealChange(e, c, kind) {
 // numbers is said, not skipped -- a seal nobody has a record of is the thing
 // to look at.
 const REPORT_STATUS = {
-  collected: { label: 'Used · on a DO',               cls: 's-collected' },
-  scanned:   { label: 'With customer · scanned',      cls: 's-scanned' },
-  pending:   { label: 'With customer · pending',      cls: 's-pending' },
-  in_stock:  { label: 'MJM Nursery cabinet',          cls: 's-in_stock' },
-  going:     { label: 'Delivering to MJM Nursery',    cls: 's-going' },
-  hq:        { label: 'HQ cabinet',                   cls: 's-hq' },
-  ordered:   { label: 'Pending receive at HQ',        cls: 's-ordered' },
-  none:      { label: 'No record',                    cls: 's-none' },
+  collected: { label: 'Used',            full: 'Used: on a DO',                    cls: 's-collected' },
+  scanned:   { label: 'Scanned',         full: 'With customer: scanned',           cls: 's-scanned' },
+  pending:   { label: 'Pending',         full: 'With customer: pending',           cls: 's-pending' },
+  in_stock:  { label: 'In cabinet',      full: 'MJM Nursery cabinet',              cls: 's-in_stock' },
+  going:     { label: 'Delivering',      full: 'Delivering to MJM Nursery',        cls: 's-going' },
+  hq:        { label: 'HQ cabinet',      full: 'HQ cabinet',                       cls: 's-hq' },
+  ordered:   { label: 'Ordered',         full: 'Pending receive at HQ',            cls: 's-ordered' },
+  none:      { label: 'No record',       full: 'No record of these seal numbers',  cls: 's-none' },
 };
 const REPORT_ORDER = ['ordered', 'hq', 'going', 'in_stock', 'pending', 'scanned', 'collected', 'none'];
 let reportRows = [];
@@ -1611,18 +1651,25 @@ function renderReport() {
   if (reportSort === 'desc') list.reverse();
   const box = document.getElementById('rp-table');
   if (!list.length) { box.innerHTML = '<div class="py-6 text-center text-slate-400">' + (reportRows.length ? 'Nothing matches.' : 'No seals in the system yet.') + '</div>'; return; }
-  box.innerHTML = '<table class="t grid"><thead><tr><th><button type="button" id="rp-sort" onclick="toggleReportSort()" class="uppercase tracking-[.12em] font-black" style="color:inherit" title="Sort by seal number">Seal range '
-    + (reportSort === 'asc' ? '▲' : '▼') + '</button></th><th class="text-right">Qty</th><th><button type="button" id="rp-status-btn" class="rp-filter-btn' + (reportFilter.size ? ' on' : '') + '" onclick="toggleStatusFilter(event)" title="Filter by status">Status'
+  // A seal range keeps its two numbers together on one line.
+  const seals = (a, b) => '<span class="seals">' + ((!b || sealShow(a) === sealShow(b)) ? esc(sealShow(a))
+    : esc(sealShow(a)) + '<span class="to"> – </span>' + esc(sealShow(b))) + '</span>';
+  const cell = (v, cls) => '<td class="' + (cls || '') + '" title="' + esc(v || '') + '">' + esc(v || '—') + '</td>';
+  box.innerHTML = '<div class="inv-wrap"><table class="inv">'
+    + '<colgroup><col style="width:190px"><col style="width:96px"><col style="width:132px"><col style="width:118px">'
+    + '<col style="width:210px"><col style="width:150px"><col style="width:118px"><col style="width:auto"></colgroup>'
+    + '<thead><tr><th class="c-range"><button type="button" id="rp-sort" onclick="toggleReportSort()" title="Sort by seal number">Seal range '
+    + (reportSort === 'asc' ? '▲' : '▼') + '</button></th><th class="c-num">Qty</th><th class="c-mid"><button type="button" id="rp-status-btn" class="rp-filter-btn' + (reportFilter.size ? ' on' : '') + '" onclick="toggleStatusFilter(event)" title="Filter by status">Status'
     + (reportFilter.size ? ' · ' + reportFilter.size : '') + ' <span aria-hidden="true">⏷</span></button></th><th>Order No.</th><th>Customer</th><th>DO number</th><th>DO date</th><th>Detail</th></tr></thead><tbody>'
-    + list.map((r) => '<tr><td class="mono font-black ' + (r.status === 'none' ? 'text-slate-400' : 'text-slate-800') + '">' + range(r.start, r.end) + '</td>'
-      + '<td class="text-right mono">' + fmt(r.qty) + '</td>'
-      + '<td><span class="badge ' + REPORT_STATUS[r.status].cls + '">' + REPORT_STATUS[r.status].label + '</span></td>'
-      + '<td class="mono">' + esc(r.al || '—') + '</td>'
-      + '<td>' + esc(r.who || '—') + '</td>'
-      + '<td class="mono">' + esc(r.doNo || '—') + '</td>'
+    + list.map((r) => '<tr><td class="c-range' + (r.status === 'none' ? ' none' : '') + '">' + seals(r.start, r.end) + '</td>'
+      + '<td class="c-num">' + fmt(r.qty) + '</td>'
+      + '<td class="c-mid"><span class="badge ' + REPORT_STATUS[r.status].cls + '" title="' + esc(REPORT_STATUS[r.status].full) + '">' + REPORT_STATUS[r.status].label + '</span></td>'
+      + cell(r.al, 'seals')
+      + cell(r.who)
+      + cell(r.doNo, 'seals')
       + '<td>' + (r.doNo ? fmtDate(r.doDate) : '—') + '</td>'
-      + '<td class="text-slate-500">' + esc(r.at || '') + '</td></tr>').join('')
-    + '</tbody></table>';
+      + '<td class="c-muted" title="' + esc(r.at || '') + '">' + esc(r.at || '') + '</td></tr>').join('')
+    + '</tbody></table></div>';
 }
 // The Status heading opens a list of ticks: All, or any mix of statuses.
 let reportTotals = {};
