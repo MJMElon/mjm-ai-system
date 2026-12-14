@@ -123,17 +123,17 @@
         const decided = st.some(s => s.culled || s.movedQty);
         const badge = decided ? '<span class="rn-badge rn-part">Partly decided</span>' : '<span class="rn-badge rn-wait">In RETURN area</span>';
         return `<tr data-rn="${esc(n.rn_number)}">
-          <td class="t-cust" style="font-family:'Courier New',monospace">${esc(n.rn_number)}</td>
-          <td>${esc(fmtDay(n.return_date))}</td>
-          <td style="font-family:'Courier New',monospace">${esc(n.do_number)}</td>
-          <td class="text-left">${esc(n.customer_name || '-')}<div class="t-sub">${esc(n.al_number || '')}${n.case_ref ? ' · case ' + esc(n.case_ref) : ''}</div></td>
-          <td>${num(ret)}</td>
-          <td>${left ? '<b>' + num(left) + '</b>' : '-'}</td>
-          <td>${badge}</td>
-          ${edit ? `<td style="white-space:nowrap">
-            ${left > 0 ? `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openDecide('${esc(n.rn_number)}')">Decide</button>` : ''}
+          <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
+          <td class="c">${esc(fmtDay(n.return_date))}</td>
+          <td class="l rn-mono">${esc(n.do_number)}</td>
+          <td class="l">${esc(n.customer_name || '-')}<div class="t-sub">${esc(n.al_number || '')}${n.case_ref ? ' · case ' + esc(n.case_ref) : ''}</div></td>
+          <td class="c">${num(ret)}</td>
+          <td class="c">${left ? '<b>' + num(left) + '</b>' : '-'}</td>
+          <td class="c">${badge}</td>
+          ${edit ? `<td class="r"><div class="rn-acts">
+            ${left > 0 ? `<button type="button" class="rn-btn rn-btn-go" onclick="MJMReturnTab.openDecide('${esc(n.rn_number)}')">Review</button>` : ''}
             ${decided ? '' : `<button type="button" class="rn-btn rn-btn-del" onclick="MJMReturnTab.remove('${esc(n.rn_number)}')">Delete</button>`}
-          </td>` : ''}</tr>`;
+          </div></td>` : ''}</tr>`;
       }).join('');
     }
 
@@ -148,18 +148,18 @@
       : outs.map(({ l, n }) => {
         const cull = l.transaction_type === RN().TYPES.CULLED;
         return `<tr data-rn="${esc(n.rn_number)}">
-          <td>${esc(fmtDay(l.transaction_date))}</td>
-          <td class="t-cust" style="font-family:'Courier New',monospace">${esc(n.rn_number)}</td>
-          <td class="text-left">${esc(n.customer_name || '-')}</td>
-          <td>${esc(l.batch_name || '-')}</td>
-          <td>${cull ? '<span class="rn-badge rn-cull">Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
-          <td><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
+          <td class="c">${esc(fmtDay(l.transaction_date))}</td>
+          <td class="l rn-mono rn-strong">${esc(n.rn_number)}</td>
+          <td class="l">${esc(n.customer_name || '-')}</td>
+          <td class="c">${esc(l.batch_name || '-')}</td>
+          <td class="c">${cull ? '<span class="rn-badge rn-cull">Culled</span>' : '<span class="rn-badge rn-done">To ' + esc(l.plot_name) + '</span>'}</td>
+          <td class="c"><b>${num(Math.abs(Number(l.quantity_change) || 0))}</b></td></tr>`;
       }).join('');
 
     // On the Return Note page the work starts at ONE big button: IN on the
     // left (a customer brought seedlings back) and OUT on the right (the
     // RETURN area is culled or moved to a -R plot). The list under it is the
-    // summary, with Decide and Delete on each row.
+    // summary, with Review and Delete on each row.
     const waiting = notes.filter(n => RN().statusOf(n.rn_number, ledger).some(s => s.left > 0));
     const inArea = notes.reduce((a, n) => a + RN().statusOf(n.rn_number, ledger).reduce((b, s) => b + s.left, 0), 0);
     const top = edit ? `
@@ -179,20 +179,22 @@
       </div>`;
     host.innerHTML = top + `
       <div class="rn-list-h">In RETURN area</div>
-      <div class="rounded-xl border border-slate-200 scroll-x-fade mb-6">
-        <table class="cust-table min-w-[900px]" id="rn-table">
+      <div class="rn-table-wrap scroll-x-fade mb-6">
+        <table class="cust-table rn-list-table min-w-[900px]" id="rn-table">
+          <colgroup>${(edit ? [13, 10, 13, 21, 8, 10, 11, 14] : [16, 12, 16, 26, 10, 10, 10]).map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
           <thead><tr>
-            <th class="h-cust">Return Note</th><th>Return date</th><th>DO number</th><th class="h-cust">Customer</th>
-            <th>Returned</th><th>In RETURN area</th><th>Status</th>${edit ? '<th></th>' : ''}
+            <th class="l">Return Note</th><th class="c">Return date</th><th class="l">DO number</th><th class="l">Customer</th>
+            <th class="c">Returned</th><th class="c">In RETURN area</th><th class="c">Status</th>${edit ? '<th class="r">Action</th>' : ''}
           </tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
       <div class="rn-list-h">To Plot Reserved / Culled</div>
-      <div class="rounded-xl border border-slate-200 scroll-x-fade">
-        <table class="cust-table min-w-[800px]" id="rn-out-table">
+      <div class="rn-table-wrap scroll-x-fade">
+        <table class="cust-table rn-list-table min-w-[800px]" id="rn-out-table">
+          <colgroup>${[12, 18, 30, 12, 16, 12].map(w => '<col style="width:' + w + '%">').join('')}</colgroup>
           <thead><tr>
-            <th>Date</th><th class="h-cust">Return Note</th><th class="h-cust">Customer</th><th>Batch</th><th>Went to</th><th>Qty</th>
+            <th class="c">Date</th><th class="l">Return Note</th><th class="l">Customer</th><th class="c">Batch</th><th class="c">Went to</th><th class="c">Qty</th>
           </tr></thead>
           <tbody>${outBody}</tbody>
         </table>
@@ -394,7 +396,7 @@
     deciding = { n, st };
     modal('rn-decide-modal', `
       <div class="flex items-center justify-between mb-1">
-        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">Decide ${esc(rn)}</div>
+        <div class="text-sm font-black text-slate-800 uppercase tracking-widest">Review ${esc(rn)}</div>
         <button type="button" class="text-slate-400 text-xl leading-none" onclick="MJMReturnTab.close('rn-decide-modal')">&times;</button>
       </div>
       <div class="text-[11px] text-slate-500 mb-3">${esc(n.customer_name || '')} · ${esc(n.do_number)}. Culled shows under 3rd Culling on the batch report, To Plot Reserved under Transfer. You may split a line.</div>
