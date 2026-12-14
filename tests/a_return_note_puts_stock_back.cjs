@@ -45,7 +45,14 @@ check('stage: partly decided', safe(() => R.stageOf(st), null), 'part');
 
 console.log('\n2. The reports and the stock readers know the three types');
 const reports = fs.readFileSync(path.join(ROOT, 'operation/operation_reports.html'), 'utf8');
-yes('the Summary Report has a Returned column', /key:\s*'retIn',\s*label:\s*'Returned'/.test(reports));
+yes('the Summary Report has no Returned column: the return takes back the sale', !/key:\s*'retIn'/.test(reports));
+yes('a return is matched to its plot and batch and comes off Sold', /col: 'sold', qty: -r\.qty/.test(reports));
+yes('the batch report takes returns off sales and off what is left to cull',
+  /salesMap\[k\] = \(salesMap\[k\] \|\| 0\) - q/.test(fs.readFileSync(path.join(ROOT, 'operation/operation_batch_detail.html'), 'utf8'))
+  && /- \(moved \|\| 0\) - retOut \+ lost/.test(fs.readFileSync(path.join(ROOT, 'operation/operation_batch_detail.html'), 'utf8')));
+const sql2 = fs.readFileSync(path.join(ROOT, 'shared/RUN_ME_return_on_the_original_plot.sql'), 'utf8');
+check('the DO SQL carries no backslash and no apostrophe or semicolon in a comment',
+  [/\\/.test(sql2), sql2.split('\n').filter(l => l.trim().startsWith('--') && /['’;]/.test(l)).length], [false, 0]);
 yes('a culled return lands in the 3rd Culled column', /t === 'Return_Culled'[\s\S]{0,200}'cull3'/.test(reports));
 yes('a moved return is a transfer in and out', /t === 'Cull3_Transfer' \|\| t === 'Return_Transfer'/.test(reports));
 const ss = fs.readFileSync(path.join(ROOT, 'operation/operation_stock_sales.js'), 'utf8');
@@ -97,6 +104,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
           list.forEach(r => data[table].push({ id: nextId++, created_at: new Date().toISOString(), ...r }));
           return { data: list, error: null };
         }
+        if (op === 'update') { const hit = rows(); hit.forEach(r => Object.assign(r, row)); return { data: hit, error: null }; }
         if (op === 'delete') { const gone = rows(); data[table] = data[table].filter(r => !gone.includes(r)); return { data: gone, error: null }; }
         return { data: rows(), error: null };
       };
@@ -105,6 +113,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
         if (k === 'maybeSingle' || k === 'single') return () => Promise.resolve(res()).then(r => ({ ...r, data: (r.data || [])[0] || null }));
         if (k === 'insert') return (r) => { op = 'insert'; row = r; return p; };
         if (k === 'delete') return () => { op = 'delete'; return p; };
+        if (k === 'update') return (r) => { op = 'update'; row = r; return p; };
         if (k === 'eq') return (c, v) => { f.push(r => String(r[c]) === String(v)); return p; };
         if (k === 'in') return (c, v) => { f.push(r => v.includes(r[c])); return p; };
         if (k === 'ilike') return (c, v) => { f.push(r => String(r[c] || '').toUpperCase() === String(v).toUpperCase()); return p; };
@@ -127,6 +136,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
     body: `window.MJMAccess = new Proxy({}, { get(t, k) {
       if (k === 'user') return () => ({ id: 'u1', email: 'coco@mjmnursery.com' });
       if (k === 'load') return async () => true;
+      if (k === 'isAdminOf') return () => !window.__notAdmin;
       if (k === 'then') return undefined;
       return () => true; } });` }));
   await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ status: 200, body: '' }));
@@ -167,7 +177,7 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   await page.waitForTimeout(200);
   yes('it says the DO is cancelled', /cancelled/i.test(await page.textContent('#rn-do-out').catch(() => '')));
 
-  console.log('\n5. A Return Note puts the seedlings into the RETURN area at once');
+  console.log('\n5. A Return Note puts the seedlings back onto the plot they were sold from');
   await page.fill('#rn-do', 'do-2fd8c502').catch(() => {});
   await page.evaluate(() => MJMReturnTab.findDo()).catch(() => {});
   await page.waitForSelector('#rn-q-0', { timeout: 3000 }).catch(() => {});
@@ -182,12 +192,12 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   await page.waitForTimeout(300);
   const db1 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__db)));
   check('one note, numbered off the DO', db1.shared_return_notes.map(n => [n.rn_number, n.total_qty, n.customer_name]), [['RN-DO-2FD8C502', 140, 'TESTING 123 SDN BHD']]);
-  check('two Return_In rows, onto each line nursery RETURN area, batch as on the DO',
+  check('two Return_In rows, back onto each DO line plot, batch as on the DO',
     db1.shared_inventory_logs.map(l => [l.transaction_type, l.plot_name, l.batch_name, l.quantity_change]),
-    [['Return_In', 'RETURN-BNN', '271', 100], ['Return_In', 'RETURN-UNN1', '259 (U3)', 40]]);
+    [['Return_In', 'B3', '271', 100], ['Return_In', 'U4', '259 (U3)', 40]]);
   check('the DO is not touched', db1.shared_do_records.length === 2 && db1.shared_do_records[0].total_qty, 300);
   const row1 = await page.textContent('#rn-table tbody').catch(() => '');
-  yes('the list shows it waiting in the RETURN area', /RN-DO-2FD8C502/.test(row1) && /In RETURN area/.test(row1));
+  yes('the list shows it waiting review', /RN-DO-2FD8C502/.test(row1) && /Waiting review/.test(row1));
 
   console.log('\n6. One DO, one Return Note');
   await page.click('#rn-new-btn').catch(() => {});
@@ -225,15 +235,53 @@ const PLOTS = [{ plot_name: 'B3', nursery_name: 'BNN' }, { plot_name: 'B3-R', nu
   const db2 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__db)));
   check('a Return_Culled and two Return_Transfer rows were written',
     db2.shared_inventory_logs.filter(l => l.transaction_type !== 'Return_In').map(l => [l.transaction_type, l.plot_name, l.batch_name, l.quantity_change]),
-    [['Return_Culled', 'RETURN-BNN', '271', 60], ['Return_Transfer', 'B3-R', '271', 40], ['Return_Transfer', 'U4-R', '259 (U3)', 40]]);
-  yes('a transfer names the RETURN area it left, in the shape every transfer reader parses',
-    db2.shared_inventory_logs.some(l => /From: \[RETURN-BNN\|return\] To: \[B3-R\]/.test(l.remark)));
+    [['Return_Culled', 'B3', '271', 60], ['Return_Transfer', 'B3-R', '271', 40], ['Return_Transfer', 'U4-R', '259 (U3)', 40]]);
+  yes('a transfer names the plot it left, in the shape every transfer reader parses',
+    db2.shared_inventory_logs.some(l => /From: \[B3\|return\] To: \[B3-R\]/.test(l.remark)));
   const row2 = await page.textContent('#rn-table tbody').catch(() => '');
-  yes('a note with nothing left leaves the RETURN area list', !/RN-DO-2FD8C502/.test(row2));
+  yes('a note with nothing left leaves the waiting list', !/RN-DO-2FD8C502/.test(row2));
   const out2 = await page.textContent('#rn-out-table tbody').catch(() => '');
   yes('and its moves are on the Plot Reserved / Culling list', /Culling/.test(out2) && /To B3-R/.test(out2) && /To U4-R/.test(out2));
   check('one row per move', await page.locator('#rn-out-table tbody tr').count(), 3);
   check('and no Delete is offered once decided', await page.locator('.rn-btn-del').count(), 0);
+
+  console.log('\n7b. Approve locks a row, an admin may unlock and edit, a normal user nothing');
+  const outId = (t, plot) => page.evaluate(([t, plot]) => (window.__db.shared_inventory_logs.find(l => l.transaction_type === t && l.plot_name === plot) || {}).id, [t, plot]);
+  const cullId = await outId('Return_Culled', 'B3');
+  yes('an unapproved row offers Approve and Edit', await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
+    .then(t => t.join('|') === 'Approve|Edit').catch(() => false));
+  await page.evaluate(id => MJMReturnTab.approveOut(id), cullId).catch(() => {});
+  await page.waitForTimeout(200);
+  const rem = await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId);
+  yes('Approve writes the approval on the row', /\[APPROVED by .+ on \d{4}-\d{2}-\d{2}\]$/.test(rem));
+  yes('an approved row reads Approved and offers only Unlock', await page.locator(`#rn-out-table tr[data-out="${cullId}"]`).textContent()
+    .then(t => /Approved/.test(t)).catch(() => false) && await page.locator(`#rn-out-table tr[data-out="${cullId}"] button`).allTextContents()
+    .then(t => t.join('|') === 'Unlock').catch(() => false));
+  await page.evaluate(id => MJMReturnTab.editOut(id), cullId).catch(() => {});
+  check('an approved row cannot be edited', await page.locator('#rn-edit-modal').count(), 0);
+  await page.evaluate(id => MJMReturnTab.unlockOut(id), cullId).catch(() => {});
+  await page.waitForTimeout(200);
+  yes('Unlock takes the approval off', !/APPROVED/.test(await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId)));
+  await page.evaluate(id => MJMReturnTab.editOut(id), cullId).catch(() => {});
+  await page.waitForSelector('#rn-e-qty', { timeout: 3000 }).catch(() => {});
+  await page.fill('#rn-e-qty', '70').catch(() => {});
+  await page.evaluate(() => MJMReturnTab.saveEdit()).catch(() => {});
+  yes('Edit refuses more than the row can hold', /more than the 60/.test(await page.textContent('#rn-e-err').catch(() => '')));
+  await page.selectOption('#rn-e-kind', 'move').catch(() => {});
+  await page.evaluate(() => MJMReturnTab.editKind()).catch(() => {});
+  await page.fill('#rn-e-qty', '50').catch(() => {});
+  await page.evaluate(() => MJMReturnTab.saveEdit()).catch(() => {});
+  await page.waitForTimeout(300);
+  const ed = await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id), cullId);
+  check('Edit turns the culling into a move of 50 to the reserved plot',
+    [ed.transaction_type, ed.plot_name, ed.quantity_change, /From: \[B3\|return\] To: \[B3-R\]/.test(ed.remark)], ['Return_Transfer', 'B3-R', 50, true]);
+  await page.evaluate(() => { window.__notAdmin = true; return MJMReturnTab.reload(); }).catch(() => {});
+  await page.waitForTimeout(200);
+  check('a normal user sees no button on a reviewed row', await page.locator('#rn-out-table button').count(), 0);
+  await page.evaluate(id => MJMReturnTab.approveOut(id), cullId).catch(() => {});
+  await page.waitForTimeout(200);
+  yes('and the writer refuses in code', !/APPROVED/.test(await page.evaluate(id => window.__db.shared_inventory_logs.find(l => l.id === id).remark, cullId)));
+  await page.evaluate(() => { window.__notAdmin = false; });
 
   console.log('\n8. Seedling Sales Control draws no write button on a row');
   await page.goto('http://localhost:8777/operation/operation_stock_sales.html', { waitUntil: 'load' });
