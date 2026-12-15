@@ -9668,8 +9668,9 @@ row (`select *`, so a column a database lacks cannot refuse the read).
 the scan rows are read by DO number, and each run shows how many were
 scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)
 and not scanned at all (on the DO with no scan row, settled by Key DO), with
-View consent like Seal with Customer. Until that SQL is run every typed seal
-reads as scanned, because the FC Portal has nowhere to write the mark.
+View consent like Seal with Customer. That SQL was run on 15 Dec 2026
+(46,167 scan rows, none marked); a seal typed before then reads as scanned,
+because nothing recorded which it was.
 
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
