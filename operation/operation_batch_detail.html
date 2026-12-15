@@ -232,6 +232,45 @@
         
         .close-btn { background: #ffffff; border: 1.5px solid #e8dcc8; color: #8a7a68; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
         .close-btn:hover { background: #f8f4ec; color: #a83020; border-color: #a83020; transform: rotate(90deg); }
+        /* ‹ › either side of the batch number. Smaller than the close button
+           and in the title's own brown, because they belong to the title
+           rather than to the window: they move between batches, they do not
+           end anything.
+
+           AT THE END IT IS DIMMED, NEVER TAKEN AWAY. The same rule the bag
+           photo lightbox already follows — a button that comes and goes
+           under the thumb is one nobody trusts — and it is also what says
+           this is the first or the last batch on the list. */
+        .batch-step { flex: 0 0 auto; background: #ffffff; border: 1.5px solid #e8dcc8; color: #3d2610; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+        .batch-step:hover:not(:disabled) { background: #f3f9ec; border-color: #6aa83c; color: #4a7a2e; }
+        .batch-step:disabled { opacity: .3; cursor: default; }
+
+        /* THE VEIL OVER A BATCH THAT IS BEING READ.
+
+           It covers the WHOLE card, header included, and the header is
+           `sticky z-40` — so the title and the arrows paint ABOVE it and
+           stay live while the rest is covered. That is what lets the office
+           keep pressing ‹ while a batch is still coming, and it is why the
+           top is not measured: a number taken off the header's height is a
+           number that is wrong the day the header grows a line. */
+        #batch-loading { position: absolute; inset: 0; z-index: 30; border-radius: 2.5rem;
+            background: #f8f4ec; display: flex; flex-direction: column; align-items: center;
+            /* Below the header rather than in the middle of a card that can
+               be eight tabs tall — otherwise the spinner is off the screen. */
+            padding-top: 11rem; gap: 1.1rem; }
+        .bl-spin { width: 34px; height: 34px; border-radius: 50%;
+            border: 3px solid #e8dcc8; border-top-color: #6aa83c; animation: blspin .7s linear infinite; }
+        @keyframes blspin { to { transform: rotate(360deg); } }
+        .bl-say { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: .18em;
+            text-transform: uppercase; color: #8a7a68; }
+        /* A WALK IS NOT A WINDOW OPENING. .modal-window pops in on every
+           load, which on a stepped-to report reads as a new window each time
+           — the other half of what the office called a 转场. */
+        html.batch-stepped .modal-window { animation: none; }
+        @media (prefers-reduced-motion: reduce) {
+            .bl-spin { animation: none; }
+            .modal-window { animation: none; }
+        }
 
         /* --- STAGE TABS --- */
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -563,16 +602,86 @@
                  ever existed. The breed does not. -->
             <div class="sticky top-0 z-40 px-8 py-4 border-b border-[#e8dcc8] flex justify-between items-center bg-white rounded-t-[2.5rem] shadow-[0_6px_16px_-10px_rgba(26,21,13,0.5)]">
                 <div class="min-w-0">
-                    <h1 class="text-2xl font-black text-[#3d2610] uppercase tracking-widest leading-none" id="window-title">New Batch Record</h1>
+                    <!-- ‹ BATCH: 283 › — the office asked for it here, on the
+                         title, "我可以左右切换batch 不需要一直关掉".
+
+                         Both arrows are HIDDEN until the list has handed over
+                         an order that holds this batch, so a report opened
+                         from a bookmark or a deep link simply has none. -->
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" id="batch-prev" class="batch-step hidden"
+                                onclick="stepBatch(-1)" aria-label="Previous batch">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7"></path></svg>
+                        </button>
+                        <h1 class="text-2xl font-black text-[#3d2610] uppercase tracking-widest leading-none truncate" id="window-title">New Batch Record</h1>
+                        <button type="button" id="batch-next" class="batch-step hidden"
+                                onclick="stepBatch(1)" aria-label="Next batch">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7"></path></svg>
+                        </button>
+                    </div>
                     <p class="text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest mt-1 truncate" id="window-breed">—</p>
                 </div>
-                <button onclick="closeBatchRecord()" class="close-btn" title="Close and return">
+                <button onclick="closeBatchRecord(null)" class="close-btn" title="Close and return">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
 
-            <div class="p-8 pt-6">
-                
+            <!-- WHILE A BATCH IS BEING READ.
+
+                 Stepping ‹ › is a page load, and for the second or two it
+                 takes this report was showing its own empty markup: the title
+                 read NEW BATCH RECORD, the lifecycle read AWAITING ENTRY and
+                 every box was blank. The office saw that between every batch
+                 and called it a 转场 -- a scene change -- which is exactly
+                 what it looked like: a new blank record opening, then filling
+                 itself in.
+
+                 So it is covered, and the HEADER IS NOT: the title already
+                 says which batch (set below, before anything is read) and the
+                 arrows stay live, so the next batch can be pressed while this
+                 one is still coming.
+
+                 IT IS IN THE MARKUP SHOWING, not added by script. The form is
+                 parsed before the page's own script runs, so a veil switched
+                 on later is a veil that arrives one frame too late -- and one
+                 frame of NEW BATCH RECORD is the whole of what was reported.
+                 The script below takes it away for a new batch, which is the
+                 one case where the empty form IS the page. -->
+            <div id="batch-loading">
+                <div class="bl-spin"></div>
+                <p class="bl-say">Loading <span id="bl-batch">the batch</span>…</p>
+            </div>
+            <script>
+            /* Runs the moment it is parsed, which is before the form below it
+               — so the title says which batch from the FIRST frame rather
+               than after nine queries, and a new batch never sees the veil
+               at all. Deliberately not in the main script block, which is
+               thousands of lines further down the file. */
+            (function () {
+                try {
+                    var id = new URLSearchParams(location.search).get('id');
+                    var veil = document.getElementById('batch-loading');
+                    if (!id) { if (veil) veil.style.display = 'none'; return; }
+                    var t = document.getElementById('window-title');
+                    if (t) t.innerText = 'Batch: ' + id;
+                    var b = document.getElementById('bl-batch');
+                    if (b) b.textContent = 'batch ' + id;
+                    /* A STEP IS NOT A WINDOW OPENING. .modal-window pops in on
+                       every load, which reads as a new window each time — the
+                       other half of what the office called a 转场. Stepping
+                       keeps the card still; opening one from the list still
+                       pops. The flag is read ONCE and cleared, so a reload
+                       pops like any other fresh open. */
+                    if (sessionStorage.getItem('mjm_batch_stepped')) {
+                        sessionStorage.removeItem('mjm_batch_stepped');
+                        document.documentElement.classList.add('batch-stepped');
+                    }
+                } catch (_) {}
+            })();
+            </script>
+
+            <div class="p-8 pt-6" id="batch-body">
+
                 <div class="bg-white rounded-[2rem] p-8 pb-10 border border-[#e8dcc8] shadow-sm mb-6">
                     <h3 class="text-center text-xs font-black text-[#8a7a68] uppercase tracking-[0.2em] mb-10">Lifecycle Status</h3>
                     
@@ -4757,13 +4866,193 @@
         }
         window._unsavedOnTab = _unsavedOnTab;
 
+        /* WHERE LEAVING GOES. Null is back to the list, which is what the X
+           has always done; the ‹ › arrows set it to another batch's report.
+
+           It is a variable rather than an argument because the unsaved
+           dialog's own Leave button comes back through closeBatchRecord()
+           with no arguments to redraw the list of tabs, and a destination
+           carried as an argument would be lost there — the arrow would then
+           quietly close to the list instead. */
+        let _leaveTo = null;
+
         function _leaveBatchRecord() {
+            // A step still counting down must not fire after the X has won.
+            if (typeof _stepTimer !== 'undefined' && _stepTimer) { clearTimeout(_stepTimer); _stepTimer = null; }
             /* Cleared before navigating so the browser's own "Leave site?"
                prompt does not ask again about a question just answered. */
             Object.keys(_tabDirty).forEach(k => delete _tabDirty[k]);
             _seedAuditDirty = false;
             _t6DocsDirty = false;
-            window.location.href = 'operation_batch_record.html';
+            window.location.href = _leaveTo || 'operation_batch_record.html';
+        }
+
+        /* ── ‹ BATCH: 283 › ───────────────────────────────────────────────
+         *
+         * The office: "在batch: xxx 的左右两边加上 < batch: xxx > 我可以左右
+         * 切换batch 不需要一直关掉".
+         *
+         * STEPPING IS LEAVING, and that is the whole of why this is three
+         * lines rather than a navigation. This report is eight tabs deep and
+         * every one of them can be half keyed; an arrow that set
+         * window.location would throw that away without a word, which is the
+         * one thing this page has a guard for. So ‹ › go through the SAME
+         * closeBatchRecord the X goes through: each dirty tab is named and
+         * kept or dropped on its own, a save that cannot run is not offered,
+         * and Stay leaves somebody exactly where they were.
+         *
+         * THE ORDER IS THE LIST'S OWN, handed over in sessionStorage — see
+         * openBatchDetail in operation_batch_record.html, which says why it
+         * is handed over rather than worked out again here.
+         *
+         * IT CLAMPS, never wraps. The last batch rolling round to the first
+         * reads as a list that has started again, and somebody working down
+         * a deck of forty loses their place — the same choice the
+         * maintenance week stepper, the Verification Board and the bag photo
+         * lightbox all made.
+         *
+         * THERE IS NO KEYBOARD SHORTCUT, deliberately: this page is a form
+         * eight tabs deep, and ← → inside a date box or a figure belong to
+         * the box.
+         */
+        const _LIST_STATE = 'mjm_batchlist_state';
+
+        function _batchNav() {
+            let st = null;
+            try { st = JSON.parse(sessionStorage.getItem(_LIST_STATE) || 'null'); } catch (_) { return null; }
+            const order = st && Array.isArray(st.order) ? st.order : null;
+            if (!order || order.length < 2) return null;
+            const me = String(batchIdParam || '').trim();
+            if (!me) return null;
+            let i = order.indexOf(me);
+            // Both sides come off the same batch_name, so an exact hit is the
+            // ordinary case; the loose one is only so a stray space cannot
+            // take the arrows away.
+            if (i < 0) {
+                const k = me.toLowerCase();
+                i = order.findIndex(b => String(b || '').trim().toLowerCase() === k);
+            }
+            if (i < 0) return null;          // not on the list it came from
+            return { st, order, i, pageSize: Number(st.pageSize) || 0 };
+        }
+
+        /* `at` is where the arrows should READ as being — the batch somebody
+           has pressed their way to, which is not yet the one on screen. */
+        function _drawBatchNav(at) {
+            const prev = document.getElementById('batch-prev');
+            const next = document.getElementById('batch-next');
+            if (!prev || !next) return;
+            const nav = _batchNav();
+            if (!nav) {                       // nothing to step through at all
+                prev.classList.add('hidden');
+                next.classList.add('hidden');
+                return;
+            }
+            const n = nav.order.length;
+            const i = (at == null) ? nav.i : at;
+            [prev, next].forEach(b => b.classList.remove('hidden'));
+            prev.disabled = i <= 0;
+            next.disabled = i >= n - 1;
+            prev.title = prev.disabled ? 'This is the first batch on the list'
+                                       : 'Previous batch — ' + nav.order[i - 1];
+            next.title = next.disabled ? 'This is the last batch on the list'
+                                       : 'Next batch — ' + nav.order[i + 1];
+        }
+
+        /* ── PRESSING ‹ MANY TIMES IN A ROW ───────────────────────────────
+         *
+         * The office, after the arrows shipped: "我要丝滑到我可以连续按很多次
+         * 左边去其他batch".
+         *
+         * ONE PRESS CANNOT BE ONE PAGE LOAD. Each load is a second or two of
+         * nine queries, and a second press landing in the middle of it is a
+         * press against the batch that is leaving — so four presses went one
+         * batch back, four times over, and whichever load won decided where
+         * you ended up. That is the opposite of silky.
+         *
+         * SO THE PRESSES ADD UP AND THE LOAD HAPPENS ONCE. `_stepPending` is
+         * how far from here the office has pressed their way to; the title,
+         * the veil and the arrows follow it on the KEYSTROKE, so the answer
+         * is instant, and the reading only STARTS once they have stopped.
+         *
+         * THE FEEDBACK IS WHAT MAKES THE WAIT SAFE. The title says the batch
+         * they are going to, the veil covers the one they are leaving and
+         * names the one coming — so nothing on screen is ever a figure about
+         * a batch the title does not name, which on this page is the whole
+         * risk of showing an answer before it is read.
+         *
+         * STAY PUTS IT BACK. The unsaved dialog is raised when the load
+         * actually fires, not on the first press, so the presses are never
+         * interrupted — and saying Stay cancels the lot and redraws the batch
+         * that is really on screen.
+         */
+        const _STEP_QUIET_MS = 320;
+        let _stepPending = 0;
+        let _stepTimer = null;
+
+        function _stepVeil(show, name) {
+            const v = document.getElementById('batch-loading');
+            if (!v) return;
+            const b = document.getElementById('bl-batch');
+            if (b && name) b.textContent = 'batch ' + name;
+            v.style.display = show ? '' : 'none';
+        }
+
+        /* Everything the presses moved, put back — the batch on screen is the
+           batch the page actually holds. */
+        function _cancelStep() {
+            _stepPending = 0;
+            if (_stepTimer) { clearTimeout(_stepTimer); _stepTimer = null; }
+            const t = document.getElementById('window-title');
+            if (t && batchIdParam) t.innerText = 'Batch: ' + batchIdParam;
+            _stepVeil(false);
+            try { _drawBatchNav(); } catch (_) {}
+        }
+
+        function stepBatch(d) {
+            const nav = _batchNav();
+            if (!nav) return;
+            const n = nav.order.length;
+            const want = nav.i + _stepPending + Number(d || 0);
+            const j = Math.max(0, Math.min(n - 1, want));    // CLAMPED, never wraps
+            if (j === nav.i + _stepPending) return;          // already at that end
+            _stepPending = j - nav.i;
+
+            // Instant: this is what the office is pressing their way to.
+            const to = nav.order[j];
+            const t = document.getElementById('window-title');
+            if (t) t.innerText = 'Batch: ' + to;
+            _stepVeil(true, to);
+            _drawBatchNav(j);
+
+            if (_stepTimer) clearTimeout(_stepTimer);
+            _stepTimer = setTimeout(() => { _stepTimer = null; _goStep(); }, _STEP_QUIET_MS);
+        }
+        window.stepBatch = stepBatch;
+
+        function _goStep() {
+            const nav = _batchNav();
+            if (!nav || !_stepPending) return;
+            const j = Math.max(0, Math.min(nav.order.length - 1, nav.i + _stepPending));
+            const to = nav.order[j];
+            if (!to) return;
+            /* COMING BACK STILL LANDS ON THE BATCH. The list restores the
+               tab, page and scroll it was left on, and stepping past the
+               fifteenth batch moves to a page it was never on — so the
+               remembered page moves with it, and the scroll is only thrown
+               away where the page actually changed. */
+            try {
+                const st = nav.st || {};
+                if (nav.pageSize > 0) {
+                    const page = Math.floor(j / nav.pageSize) + 1;
+                    if (page !== st.page) { st.page = page; st.scrollY = 0; }
+                }
+                sessionStorage.setItem(_LIST_STATE, JSON.stringify(st));
+                // Read and cleared by the inline script at the top of the
+                // page: a stepped-to report does not pop in like a window.
+                sessionStorage.setItem('mjm_batch_stepped', '1');
+            } catch (_) {}
+            closeBatchRecord('operation_batch_detail.html?id=' + encodeURIComponent(to));
         }
 
         /* CLOSING WITH SOMETHING KEYED AND NOT SAVED.
@@ -4772,7 +5061,13 @@
            everything at once, so somebody with two tabs half-filled has to
            lose both or keep both. This names each tab and lets each one be
            kept or dropped on its own, which is the actual decision. */
-        function closeBatchRecord() {
+        function closeBatchRecord(dest) {
+            /* Given a destination, that is where Leave goes — the X passes
+               null explicitly so a step that was offered and then cancelled
+               cannot leave the next batch standing as the way out. Called
+               with NO arguments (the dialog redrawing itself) it keeps
+               whatever was decided. */
+            if (arguments.length) _leaveTo = dest || null;
             const dirty = _dirtyTabIndices();
             if (!dirty.length) return _leaveBatchRecord();
 
@@ -4920,6 +5215,12 @@
             if (!host) return;
             host.classList.add('hidden');
             host.classList.remove('flex');
+            /* STAY PUTS THE PRESSES BACK. The title, the veil and the arrows
+               were already showing the batch somebody had pressed their way
+               to; saying Stay means they are not going, so the screen has to
+               go back to naming the batch it actually holds. Harmless on the
+               Leave route, which calls this and then navigates. */
+            _cancelStep();
         }
 
         async function confirmCloseBatchRecord() {
@@ -4973,6 +5274,12 @@
         // ─────────────────────────────────────────────────────────
 
         async function initDetail() {
+            /* DRAWN BEFORE ANYTHING IS READ, and in a try of its own. The
+               arrows need only the address and what the list left in
+               sessionStorage, so a report that is still loading — or one
+               whose load failed — still has a way on to the next batch
+               rather than only a way out. */
+            try { _drawBatchNav(); } catch (e) { console.warn('[batch nav]', e); }
             try {
                 document.getElementById('f-datereceived').valueAsDate = new Date();
                 document.getElementById('t2-date').valueAsDate = new Date();
@@ -5152,6 +5459,15 @@
                     } else { alert("Batch record not found."); window.location.href = 'operation_batch_record.html'; }
                 } else { window.location.href = 'operation_batch_record.html'; }
             } catch(e) { console.error("Data load error:", e); alert("Database Error:\n" + e.message); }
+            finally {
+                /* THE VEIL LIFTS WHATEVER HAPPENED. A load that failed still
+                   has to hand the page back — a report stuck behind
+                   "Loading batch 283…" for ever is worse than one showing an
+                   empty form with an error over it. Not lifted while a step
+                   is counting down: that veil is about the batch being
+                   pressed to, not this one. */
+                if (!_stepPending) { try { _stepVeil(false); } catch (_) {} }
+            }
         }
 
         async function loadSavedPlantingData(batchId) {

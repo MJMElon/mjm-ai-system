@@ -9113,6 +9113,176 @@ code inline, so the PAGE is the deploy. That is a real exposure, and it is
 not an emergency: deploys to it demonstrably arrive. Add the three the day
 somebody needs a fix there in a hurry.
 
+### ‹ BATCH: 283 › — and STEPPING IS LEAVING
+
+The office, on the report's own title: *"在batch: xxx 的左右两边加上 < batch:
+xxx > 我可以左右切换batch 不需要一直关掉"*.
+
+**WHAT IT IS REALLY ABOUT IS THE UNSAVED GUARD, which is why this is three
+lines of navigation and a page of reasoning.** This report is eight tabs
+deep and every one of them can be half keyed; the X already names each dirty
+tab and lets it be kept or dropped on its own. An arrow that set
+`window.location` would throw a morning's counting away without a word — the
+one thing this page has a dialog for. So ‹ › go through the **SAME
+`closeBatchRecord`**, and Leave then goes to the next batch rather than out
+to the list.
+
+**THE DESTINATION IS A VARIABLE AND NOT AN ARGUMENT**, and that is the one
+thing to understand before touching it. The dialog's own Leave comes back
+through `closeBatchRecord()` **with no arguments** to redraw the list of tabs
+after a failed save, so a destination carried as an argument is lost exactly
+there and the arrow quietly closes to the list. `_leaveTo` is set only when
+`closeBatchRecord` is called WITH an argument, so the redraw keeps it — and
+**the X passes `null` explicitly**, because a step that was offered and then
+cancelled must not be left standing as the way out. Section 5 of the test is
+that trap and nothing else.
+
+**THE ORDER IS THE LIST'S OWN, HANDED OVER, never worked out again here.**
+`openBatchDetail` writes it into `mjm_batchlist_state` beside the tab, page
+and scroll it already remembered; `listOrder` is set by `renderLedgerTable`
+and by nothing else. Deriving it on the report would be a second copy of the
+tab filter, the search and the sort, and the one symptom of their drifting
+is an arrow that skips a batch or offers one the list does not show.
+
+Five things in it, and four are rules this file already has:
+
+- **IT IS THE WHOLE FILTERED LIST, NOT THE PAGE.** A page boundary is a fact
+  about the list screen and not about the batches; stopping at the fifteenth
+  would be closing the report, turning the page and opening it again, which
+  is the thing the office asked to stop doing. **The remembered page moves
+  with the step** so coming back still lands on the batch, and the
+  remembered scroll is dropped only where the page actually changed.
+- **IT CLAMPS, never wraps** — the last batch rolling round to the first
+  reads as a list that has started again, and somebody working down a deck
+  of forty loses their place. Same choice the maintenance week stepper, the
+  Verification Board and the bag photo lightbox all made.
+- **AT THE END THE ARROW IS DIMMED, not taken away**, and says which end it
+  is; a button that comes and goes under the thumb is one nobody trusts.
+  With no order at all — a bookmark, a deep link — there are **no arrows**,
+  there being nowhere to go.
+- **THE PAINT IS NOT THE GATE.** `disabled` greys it; `stepBatch` refuses
+  the step. The test calls it straight out of the console on the last batch.
+- **THEY ARE DRAWN BEFORE ANYTHING IS READ**, in a try of their own at the
+  top of `initDetail`: the arrows need only the address and sessionStorage,
+  so a report still loading — or one whose load failed — still has a way ON
+  rather than only a way out.
+
+**THERE IS NO KEYBOARD SHORTCUT, deliberately.** The bag photo lightbox has
+← → because it holds nothing; this page is a form eight tabs deep, and an
+arrow key inside a date box or a figure belongs to the box.
+
+#### AND THE STAGE WAS BEING DROPPED, which nobody had noticed
+
+Found while doing it, on live `main`. `openBatchDetail(batchName)` took ONE
+argument and every To Do / To Check row passes the first thing outstanding
+as a SECOND one — `openBatchDetail('241', 'cull_3')` — so **every one of
+those rows landed on Tab 1**. That is the whole of *"a list that names the
+report and does not open it has told somebody where to go without taking
+them"*, two sections up, working for nobody since the day the signature
+changed. The 2nd cull list writes its own `<a href>` and was never affected,
+which is why the fault was invisible: the one list that did deep-link worked.
+
+#### AND THE TRANSITION BETWEEN THEM WAS A NEW BLANK RECORD
+
+The office, over a screenshot of the report mid-load: *"我要丝滑切换 为什么一
+直有一个[图一]转场"* — a 转场, a scene change, between every batch.
+
+**THE PAGE'S OWN MARKUP WAS THE TRANSITION.** A step is a page load, and for
+the second or two the nine queries behind `initDetail` take, the report was
+showing what it ships with: the title **NEW BATCH RECORD**, the lifecycle
+**AWAITING ENTRY**, every box blank, *Loading breeds…*. So between every two
+batches the office watched a new empty record open and then fill itself in.
+
+Two things, and the first is the one that could not be done later:
+
+- **THE TITLE IS SET FROM THE URL, IN AN INLINE SCRIPT IN THE MARKUP**, not
+  in `initDetail`. The form is parsed before the page's own script block runs
+  thousands of lines down, so anything switched on there is one frame late —
+  and one frame of NEW BATCH RECORD is the whole of what was reported. For
+  the same reason **the veil ships SHOWING** and that script takes it away
+  for a new batch, which is the one case where the empty form IS the page.
+- **A STEP IS NOT A WINDOW OPENING.** `.modal-window` pops in on every load;
+  on a stepped-to report that reads as a new window each time. `stepBatch`
+  leaves a flag the inline script reads ONCE and clears, so a step is still
+  and a reload still pops.
+
+**THE VEIL COVERS THE WHOLE CARD AND THE HEADER PAINTS OVER IT** — the header
+is `sticky z-40` and the veil `z-30`, so the title and the arrows stay
+visible AND LIVE while the rest is covered. That is what lets the next press
+happen while a batch is still coming, and it is why the top is not measured:
+a number taken off the header's height is wrong the day the header grows a
+line. **The form stays in the flow underneath** (the veil is absolute over
+it, never `display:none`), so nothing that measures a box during load reads
+zero.
+
+#### AND ‹ IS PRESSED MANY TIMES IN A ROW: the presses ADD UP
+
+*"我要丝滑到我可以连续按很多次左边去其他batch"*.
+
+**ONE PRESS CANNOT BE ONE PAGE LOAD, and that is why this is not simply a
+faster veil.** Each load is a second or two, and a second press landing
+inside it is a press against the batch that is leaving — so four presses went
+one batch back, four times over, and whichever load won decided where you
+ended up.
+
+So `_stepPending` is how far from here the office has pressed their way to,
+and **the reading only starts once they have stopped** (`_STEP_QUIET_MS`,
+320). Four things in it:
+
+- **THE ANSWER IS INSTANT AND THE LOAD IS NOT.** The title, the veil's
+  sentence and both arrows follow the keystroke, so the screen names the
+  batch being pressed to before anything is read — and the arrows read from
+  THERE, so pressing ‹ to the first batch greys ‹ without a page load.
+- **NOTHING ON SCREEN IS EVER A FIGURE ABOUT A BATCH THE TITLE DOES NOT
+  NAME.** That is the whole risk of showing an answer before it is read, and
+  the veil is what answers it: the moment the title changes, the batch being
+  left is covered.
+- **IT STILL CLAMPS while they add up.** Four presses with two batches left
+  stop at the first.
+- **STAY PUTS THE PRESSES BACK.** The dialog is raised when the load fires,
+  not on the first press, so the presses are never interrupted —
+  `closeUnsavedModal` calls `_cancelStep`, which redraws the batch the page
+  actually holds. Harmless on the Leave route, which calls it and then
+  navigates. `_leaveBatchRecord` clears the timer, so a step counting down
+  cannot fire after the X has won.
+
+**WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
+what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
+and a dozen module-level stores (`t3_plotDocs`, `rowMaps`, the dirty flags,
+`syncOnce`'s own queue); a swap that left one of them holding the last
+batch's rows would put one batch's figures under another batch's name, on the
+page that writes the ledger. The load is what guarantees that cannot happen,
+and the presses adding up is what makes the load cheap enough.
+
+**Nothing to run in the database**, and no `?v=` to bump: both pages carry
+every line of their own code inline, so the PAGE is the deploy. Neither has
+the three no-cache metas, which is the exposure the section above already
+names.
+
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 45 checks over eight
+sections. **25 failed on the build before the arrows** and **13 on the build
+that had the arrows and not the smoothness**, every section asked both
+times. It drives the REAL `renderLedgerTable` over
+TWENTY batches — more than one page of 15 — because the one thing a fixture
+of five cannot see is whether the arrows stop at the page boundary, which is
+the thing they must not do. Two things it had to learn, and both made it
+pass or die for the wrong reason:
+
+- **A SEEDS ROW FOR EVERY BATCH ON THE LIST.** With only the one being
+  opened, the very next report finds nothing, alerts *Batch record not
+  found* and bounces to the list — so a step that had worked perfectly read
+  as a step that went to the list.
+- **A BUILD WITH NO `stepBatch` MUST STILL BE ASKED THE REST OF THE FILE.**
+  Waiting for it bare is a thirty-second throw that took the harness down
+  and left sections 4, 5 and 6 unasked — the house trap, met again. Every
+  reader goes through `guard` for the same reason: on a build where a press
+  navigates at once, an unguarded read dies on *Execution context was
+  destroyed* and takes the run with it.
+- **SECTION 8 NEEDS A SLOW READ.** The stub answers in a millisecond, so the
+  veil has lifted before anything can look at it and the check passed for
+  the wrong reason. That one navigation gets a 1.5s stub, which is what a
+  real read is — and is the whole of what the office was watching.
+
 ## `select.className = '...'` is how a row grows a second dropdown
 
 `shared/shared_cf_select.js` skins every `<select>` in the system: it draws a
@@ -9668,8 +9838,9 @@ row (`select *`, so a column a database lacks cannot refuse the read).
 the scan rows are read by DO number, and each run shows how many were
 scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)
 and not scanned at all (on the DO with no scan row, settled by Key DO), with
-View consent like Seal with Customer. Until that SQL is run every typed seal
-reads as scanned, because the FC Portal has nowhere to write the mark.
+View consent like Seal with Customer. That SQL was run on 15 Dec 2026
+(46,167 scan rows, none marked); a seal typed before then reads as scanned,
+because nothing recorded which it was.
 
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.

@@ -52,10 +52,15 @@ const DATA = {
     // Tailwind is refused here; .hidden is the one class the page shows and hides with.
     await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ contentType: 'text/javascript',
       body: "document.head.insertAdjacentHTML('beforeend','<style>.hidden{display:none!important}</style>');" }));
-    await page.route('**/@supabase/supabase-js**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.supabase={createClient:()=>window.__stub};' }));
+    /* Life of Plot reads each batch's Tab 6 in a hidden frame. That frame loads the batch
+       page with the same route, and gets an inert client (every call answers nothing), so
+       the frame finishes instead of throwing. Every other page keeps the stub it always had. */
+    const INERT = 'var P=function(){return new Proxy(function(){},{get:function(t,k){return k===\'then\'?function(res){res({data:[],error:null});}:P();},apply:function(){return P();}});};';
+    await page.route('**/@supabase/supabase-js**', r => r.fulfill({ contentType: 'text/javascript', body: INERT + 'window.supabase={createClient:function(){return /operation_batch_detail/.test(location.pathname)?P():window.__stub;}};' }));
     await page.route('**/shared/shared_staff_gate.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.route('**/shared/shared_access.js', r => r.fulfill({ contentType: 'text/javascript',
       body: `window.MJMAccess={load:async()=>{},user:()=>({email:'t@t'}),canOpenOperationPage:()=>true,isAdminOf:()=>!window.__notAdmin,canAccess:()=>true,canOpenPage:()=>true,permissions:()=>({}),canDo:()=>true};` }));
+    await page.addInitScript(() => { window.LP_NO_FRAMES = true; });
     await page.addInitScript((data) => {
       const q = (table) => {
         let rows = (data[table] || []).slice();

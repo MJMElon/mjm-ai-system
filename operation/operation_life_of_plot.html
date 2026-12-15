@@ -1886,6 +1886,137 @@
         }));
     }
 
+    /* TAB 6 AS THE BATCH REPORT SHOWS IT. The 3rd Culled (red) and the Drone Count (grey)
+       on each batch's Tab 6 are worked out on that page and are not stored, so Life of Plot
+       opens the batch's own page in a hidden frame, reads the figures it shows, and closes it.
+       The batch page is read here, never written to. A batch that is changed is read again
+       the moment its change reaches this page (Supabase realtime). */
+    const LP_T6 = new Map();            // batch key -> { plots: { plotKey: { red, drone } }, at }
+    const LP_T6_WAIT = [];              // batch names waiting to be read
+    const LP_T6_BUSY = new Set();
+    let LP_T6_RUNNING = 0;
+    const LP_T6_CONCURRENT = 2;
+    const lpT6Num = s => { const t = String(s == null ? '' : s).replace(/,/g, '').trim(); return /^-?\d+$/.test(t) ? Number(t) : null; };
+    function lpReadT6Frame(batch) {
+        return new Promise(resolve => {
+            const f = document.createElement('iframe');
+            f.setAttribute('aria-hidden', 'true');
+            f.style.cssText = 'position:absolute;width:1200px;height:800px;left:-10000px;top:0;border:0;visibility:hidden;';
+            f.src = 'operation_batch_detail.html?id=' + encodeURIComponent(batch);
+            document.body.appendChild(f);
+            let done = false, last = '', stable = 0, timer = null, poll = null;
+            const finish = val => {
+                if (done) return; done = true;
+                clearTimeout(timer); clearInterval(poll); f.remove(); resolve(val);
+            };
+            // A live batch page prewarms every tab before Tab 6 is stable, which can take
+            // longer than a minute on a phone signal. Wait up to five minutes, and say so.
+            timer = setTimeout(() => { console.warn('[LP] Tab 6 read timed out for batch ' + batch); finish(null); }, 300000);
+            poll = setInterval(() => {
+                let w, d;
+                try { w = f.contentWindow; d = f.contentDocument; } catch (e) { return finish(null); }
+                if (!w || !d || !d.body) return;
+                let rows;
+                try { rows = w.eval('typeof t6_plotData !== "undefined" ? t6_plotData : null'); } catch (e) { return; }
+                if (!Array.isArray(rows)) return;
+                // Wait until the page has drawn Tab 6 and the figures stop changing.
+                const sig = rows.map((r, i) => {
+                    const row = d.getElementById('t6-row-' + i);
+                    const el = row && (row.querySelector('.t6-culled-display') || row.querySelector('.t6-rcull-display'));
+                    return el ? el.textContent : '?';
+                }).join('|');
+                if (!rows.length) return finish({ plots: {} });
+                if (sig.indexOf('?') >= 0) return;
+                stable = sig === last ? stable + 1 : 0; last = sig;
+                if (stable < 2) return;
+                const plots = {};
+                rows.forEach((r, i) => {
+                    if (!r || r.isTransferRow || lpIsReplant(r.plot)) return;
+                    const row = d.getElementById('t6-row-' + i);
+                    const cull = row.querySelector('.t6-culled-display');
+                    const mq = row.querySelector('.t6-map-qty');
+                    const k = lpPlotKey(r.plot);
+                    const e = plots[k] || (plots[k] = { red: 0, drone: null });
+                    e.red += lpT6Num(cull ? cull.textContent : null) || 0;
+                    const dq = mq ? lpT6Num(mq.value) : null;
+                    if (dq != null) e.drone = (e.drone || 0) + dq;
+                });
+                finish({ plots });
+            }, 400);
+        });
+    }
+    function lpT6Enqueue(batch) {
+        const bk = lpBatchKey(batch);
+        if (!bk || LP_T6_BUSY.has(bk) || LP_T6_WAIT.some(x => lpBatchKey(x) === bk)) return;
+        LP_T6_WAIT.push(batch);
+        lpT6Pump();
+    }
+    async function lpT6Pump() {
+        while (LP_T6_RUNNING < LP_T6_CONCURRENT && LP_T6_WAIT.length) {
+            const batch = LP_T6_WAIT.shift(), bk = lpBatchKey(batch);
+            LP_T6_BUSY.add(bk); LP_T6_RUNNING++;
+            (async () => {
+                try {
+                    let r = await lpReadT6Frame(batch);
+                    if (!r) r = await lpReadT6Frame(batch);   // one retry before keeping the saved figures
+                    if (r) LP_T6.set(bk, { plots: r.plots, at: Date.now() });
+                    else console.warn('[LP] batch ' + batch + ' keeps its saved figures: Tab 6 could not be read');
+                    if (lpApplyT6()) lpRedrawPlot();
+                } catch (e) { console.warn('[LP] batch ' + batch + ' Tab 6 read failed: ' + e); }
+                finally { LP_T6_BUSY.delete(bk); LP_T6_RUNNING--; lpT6Pump(); }
+            })();
+        }
+    }
+    /* The batch figures on the model: pending cull and drone count from Tab 6 wherever
+       the batch page has been read; the saved figures stand for anything not read yet. */
+    function lpApplyT6() {
+        if (!MODEL) return false;
+        let changed = false;
+        MODEL.groups.forEach(g => g.plots.forEach(p => {
+            const pk = lpPlotKey(p.plot);
+            p.batches.forEach(b => {
+                const t = LP_T6.get(lpBatchKey(b.batch));
+                const e = t && t.plots[pk];
+                if (!e || !b.c3Has) return;
+                b.c3Qty = e.red || 0;
+                b.c3Map = e.drone;
+                changed = true;
+            });
+            p.c3 = p.batches.reduce((a, b) => a + (b.c3Qty || 0), 0);
+        }));
+        return changed;
+    }
+    function lpRedrawPlot() {
+        const d = document.getElementById('lp-detail');
+        if (!d || d.classList.contains('hidden') || CYC_EDIT) return;
+        const name = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
+        if (name && VIEW === 'plots') showPlot(name);
+    }
+    function lpT6All() {
+        if (!MODEL || window.LP_NO_FRAMES) return;   // the test harness turns the batch frames off
+        const names = new Map();
+        MODEL.groups.forEach(g => g.plots.forEach(p => p.batches.forEach(b => names.set(lpBatchKey(b.batch), b.batch))));
+        names.forEach(batch => lpT6Enqueue(batch));
+    }
+    /* A change to a batch reaches this page at once: its log rows, or a delivery order
+       that names it. Only the batches that changed are read again. */
+    function lpWatchT6() {
+        if (!_supabase || !_supabase.channel) return;
+        const T6_TYPES = ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card', 'Cull3_Transfer'];
+        const touched = (...names) => names.filter(Boolean).forEach(n => { LP_T6.delete(lpBatchKey(n)); lpT6Enqueue(n); });
+        try {
+            _supabase.channel('lp-t6-watch')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_inventory_logs' }, p => {
+                    const r = p.new && p.new.batch_name ? p.new : p.old;
+                    if (r && T6_TYPES.includes(r.transaction_type)) touched(r.batch_name);
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_do_records' }, p => {
+                    [p.new, p.old].filter(Boolean).forEach(d => touched(...[1, 2, 3, 4, 5].map(i => d['batch_' + i])));
+                })
+                .subscribe();
+        } catch (e) { /* no live feed: the page still reads every batch when it opens */ }
+    }
+
     async function load() {
         document.getElementById('lp-status').classList.remove('hidden');
         document.getElementById('lp-status').textContent = 'Loading…';
@@ -1904,6 +2035,8 @@
             MODEL = buildPlotHistory(plots, rows);
             await lpLoadCycles();
             lpApplyCycles();
+            lpWatchT6();
+            lpT6All();
             // With the map choosing the nursery there is no "All nurseries", so
             // the list opens on the nursery the map opens on.
             if (!NUR) { const k0 = NURSERY_ORDER.find(k => MAPS[k]); if (k0) NUR = k0; }

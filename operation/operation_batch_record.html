@@ -929,15 +929,42 @@
 
         // Open a batch, remembering where the list was (tab, page, scroll) so
         // coming back restores the exact spot instead of page 1 / top.
-        function openBatchDetail(batchName) {
+        /* THE ORDER THE LIST LAST DREW, handed over so the batch report can
+           step ‹ › between batches without closing — the office asked for it
+           on the report's own title.
+
+           IT IS HANDED OVER AND NEVER DERIVED. Working the order out again on
+           the other page would be a second copy of the tab filter, the search
+           and the sort, and the one symptom of their drifting is an arrow
+           that skips a batch or offers one the list does not show. Set by
+           `renderLedgerTable` and by nothing else: that is the only thing
+           here that draws a LIST of batches (Tray Status is a list of trays
+           and the 2nd cull list is a list of plot rows), so those two clear
+           it and the report draws no arrows. */
+        let listOrder = null;
+
+        function openBatchDetail(batchName, stage) {
             try {
                 sessionStorage.setItem('mjm_batchlist_state', JSON.stringify({
                     tab: currentListTab,
                     page: currentPage,
-                    scrollY: window.scrollY || window.pageYOffset || 0
+                    scrollY: window.scrollY || window.pageYOffset || 0,
+                    // What ‹ › step through, and how to work out which page a
+                    // batch stepped to is on, so coming back still lands on it.
+                    order: listOrder,
+                    pageSize: PAGE_SIZE
                 }));
             } catch (_) {}
-            window.location.href = 'operation_batch_detail.html?id=' + encodeURIComponent(batchName);
+            /* THE STAGE WAS BEING DROPPED. Every To Do / To Check row passes
+               the first thing outstanding as a second argument — that is the
+               whole of "a list that names the report and does not open it has
+               told somebody where to go without taking them" — and this
+               function took one argument, so every one of those rows landed
+               on Tab 1. The 2nd cull list never went through here and so was
+               never affected. */
+            window.location.href = 'operation_batch_detail.html?id='
+                + encodeURIComponent(batchName)
+                + (stage ? '&stage=' + encodeURIComponent(stage) : '');
         }
 
         /* The chip is in the markup, so it is HIDDEN rather than not drawn,
@@ -1523,6 +1550,11 @@
             const body = document.getElementById('ledger-body');
             body.innerHTML = '';
             setListSearchNote('');
+            /* Cleared FIRST, so the two early returns below leave it null:
+               neither Tray Status nor the 2nd cull list is a list of batches,
+               and the report must not step through an order drawn for a tab
+               nobody is on. */
+            listOrder = null;
 
             // Filter by tab, then by search query, then paginate.
             const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
@@ -1621,6 +1653,14 @@
             const matchQ   = (b) => (b.batch_name || '').toLowerCase().includes(query)
                                  || (b.breed_name || '').toLowerCase().includes(query);
             const searchFiltered = query ? tabFiltered.filter(matchQ) : tabFiltered;
+            /* THE WHOLE FILTERED LIST, not this page of it. A page boundary
+               is a fact about this screen and not about the batches, and
+               stopping ‹ › at the twentieth would be the office closing the
+               report, turning the page and opening it again — which is the
+               thing they asked to stop doing. The jump-to-the-other-tab path
+               below calls straight back in here, so the tab actually landed
+               on is what sets this last. */
+            listOrder = searchFiltered.map(b => b.batch_name).filter(Boolean);
 
             if (query && splitTab) {
                 const otherTab  = currentListTab === 'active' ? 'completed' : 'active';
