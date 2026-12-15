@@ -10,7 +10,6 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -67,11 +66,6 @@
     <span>Back to Operation Main Page</span>
   </a>
 
-  <!-- Where a Nelos case raised against this module will appear, the same
-       way it does on every other module's main page. hideIfEmpty, so a
-       clear list shows nothing at all rather than an "all clear" strip. -->
-  <div id="nelos-todo" class="mb-6"></div>
-
   <div class="tool-grid mb-8" id="tools">
     <a class="tool-btn tool-btn-access hidden" id="user-access-btn" href="../user_access.html">
       <span style="font-size:22px">🔐</span><span class="tl">User<br>Access</span>
@@ -121,16 +115,6 @@ const _supabase = supabase.createClient(SHARED_SUPA_URL, SHARED_SUPA_KEY);
       if (MJMAccess.canManageUsers()) document.getElementById('user-access-btn').classList.remove('hidden');
     } catch (_) { /* keep the page usable */ }
 
-    // Only for people who hold Nelos — the dock and this list are the same
-    // question asked twice otherwise.
-    if (MJMAccess.canAccess('nelos')) {
-      MJMNelos.init(_supabase, { root: '../' });
-      MJMNelos.mountTodo('#nelos-todo', {
-        module: 'stock',
-        title:  'Nelos To Do List',
-        hideIfEmpty: true
-      });
-    }
 
     document.getElementById('loading').classList.add('hidden');
     document.getElementById('main').classList.remove('hidden');
