@@ -675,6 +675,12 @@
                     if (sessionStorage.getItem('mjm_batch_stepped')) {
                         sessionStorage.removeItem('mjm_batch_stepped');
                         document.documentElement.classList.add('batch-stepped');
+                        /* Read ONCE and cleared, here, so it says exactly
+                           "this load is a step" — which is also the one
+                           condition under which the shared ledger reads are
+                           carried over rather than downloaded again. A
+                           reload is not a step and reads the database. */
+                        window.__steppedIn = true;
                     }
                 } catch (_) {}
             })();
@@ -4779,6 +4785,11 @@
                               'the tab first, or you do not have the Fill in report tick.', 'error');
                     return;
                 }
+                /* ANY SAVE MOVES THE LEDGER, so the copy the walk between
+                   batches is reusing is no longer what the database holds.
+                   Dropped here rather than in each of the seven saves,
+                   because this is the one wrapper they all go through. */
+                try { sessionStorage.removeItem(_WALK_CACHE); } catch (_) {}
                 let sawError = false;
                 const realToast = window.showToast;
                 window.showToast = function (m, t) { if (t === 'error') sawError = true; return realToast.apply(this, arguments); };
@@ -4916,6 +4927,69 @@
          * the box.
          */
         const _LIST_STATE = 'mjm_batchlist_state';
+
+        /* ── WHY STEPPING NEEDED A LOADING SCREEN AT ALL ──────────────────
+         *
+         * The office, looking at it: "为什么需要loading？"
+         *
+         * BECAUSE THE PAGE RE-READ THE WHOLE LEDGER FOR A BATCH IT ALREADY
+         * HAD. Not one of the nine queries `initDetail` opens with is
+         * filtered by batch: they are every breed, every batch name, every
+         * tray, every plot, every Planted row, every Transplanted row, every
+         * 1st Culling, every Stock Calibration and every delivery order. All
+         * of it is the same on batch 271 as on 272, and all of it was being
+         * downloaded again on each step.
+         *
+         * So a WALK between batches carries them. Four rules, and three of
+         * them are about not showing a stale ledger on the page that writes
+         * one:
+         *
+         *   · ONLY ON A STEP. A fresh open from the list, a reload, a typed
+         *     address — all read the database. The copy exists for the walk
+         *     and for nothing else, so F5 is always the way to a fresh page
+         *     and that is a rule somebody can hold in their head.
+         *   · IT EXPIRES (`_WALK_GOOD_FOR_MS`), measured in BOTH directions,
+         *     like the parked walk on the phone: a clock running ahead caches
+         *     in the future, and a one-sided test keeps exactly the copy it
+         *     should drop.
+         *   · ANY SAVE DROPS IT — see `_trackTabSave`, the one wrapper all
+         *     seven saves go through.
+         *   · A READ THAT FAILED IS NEVER STORED, and neither is the month
+         *     lock, which is not data but a module loading itself.
+         *
+         * IT COSTS NOTHING WHEN IT CANNOT BE STORED. sessionStorage has a
+         * few megabytes and a big ledger may not fit; the write is wrapped,
+         * a failure leaves no copy, and the next step reads the database
+         * exactly as it does today.
+         */
+        const _WALK_CACHE = 'mjm_batch_walk_cache';
+        const _WALK_GOOD_FOR_MS = 45000;
+
+        /* The nine shared reads, if this load is a step and the copy is
+           fresh. Anything else — and any doubt at all — answers null. */
+        function _walkCache() {
+            if (!window.__steppedIn) return null;
+            try {
+                const raw = sessionStorage.getItem(_WALK_CACHE);
+                if (!raw) return null;
+                const c = JSON.parse(raw);
+                const age = Date.now() - Number(c && c.at);
+                if (!(age >= 0) || age > _WALK_GOOD_FOR_MS) return null;
+                return Array.isArray(c.res) && c.res.length === 9 ? c.res : null;
+            } catch (_) { return null; }
+        }
+
+        function _saveWalkCache(res) {
+            try {
+                // A refusal is not an answer: storing one would carry an
+                // empty ledger onto the next batch and read as a nursery
+                // with nothing in it.
+                if (!Array.isArray(res) || res.some(r => !r || r.error)) return;
+                sessionStorage.setItem(_WALK_CACHE, JSON.stringify({ at: Date.now(), res }));
+            } catch (_) {
+                try { sessionStorage.removeItem(_WALK_CACHE); } catch (__) {}
+            }
+        }
 
         function _batchNav() {
             let st = null;
@@ -5285,7 +5359,14 @@
                 document.getElementById('t2-date').valueAsDate = new Date();
                 generateWorkerIcons();
 
-                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = await Promise.all([
+                /* THE NINE BELOW ARE THE SAME ON EVERY BATCH, so a step
+                   between batches carries them rather than downloading the
+                   whole ledger again — see _walkCache, which says what it
+                   refuses to carry and why. The month lock is NOT in it: it
+                   is a module loading itself, not data, so it is always
+                   asked. */
+                const _walked = _walkCache();
+                const _shared = _walked || await Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
                     _supabase.from('operation_trays').select('*'),
@@ -5313,8 +5394,12 @@
                     // Month Lock Calendar — Transplanting/Culling rows lock the
                     // same way DO/AL do, keyed to each row's own saved date.
                     // Tolerates the table not existing yet, same as elsewhere.
-                    MJMMonthLock.load(_supabase)
                 ]);
+                if (!_walked) _saveWalkCache(_shared);
+                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = _shared;
+                // Always asked: this one is a module reading its own rows in,
+                // not an answer that can be carried.
+                await MJMMonthLock.load(_supabase);
 
                 masterBatchesList = batchRes.data || [];
                 globalTrays = trayRes.data || [];

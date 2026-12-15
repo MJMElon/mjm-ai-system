@@ -9246,6 +9246,44 @@ and **the reading only starts once they have stopped** (`_STEP_QUIET_MS`,
   navigates. `_leaveBatchRecord` clears the timer, so a step counting down
   cannot fire after the X has won.
 
+##### AND THE LOADING SCREEN WAS THE WHOLE LEDGER, READ AGAIN
+
+The office, looking at it: *"为什么需要loading？"*
+
+**BECAUSE NOT ONE OF THE NINE QUERIES `initDetail` OPENS WITH IS ABOUT THE
+BATCH.** They are every breed, every batch name, every tray, every plot,
+every `Planted` row, every `Transplanted*` row, every `1st_Culling`, every
+`Stock_Calibration` and every delivery order — identical on batch 271 and
+272, and all of it downloaded again on every step. That was the loading
+screen.
+
+So a WALK between batches carries them (`_walkCache`). Four rules, and three
+are about never showing a stale ledger on the page that writes one:
+
+- **ONLY ON A STEP.** A fresh open from the list, a reload, a typed address
+  — all read the database. The copy exists for the walk and nothing else, so
+  **F5 is always the way to a fresh page**, which is a rule somebody can
+  hold in their head.
+- **IT EXPIRES** (45s), measured in BOTH directions like the parked walk on
+  the phone: a clock running ahead caches in the future, and a one-sided
+  test keeps exactly the copy it should drop.
+- **ANY SAVE DROPS IT**, in `_trackTabSave` — the one wrapper all seven
+  saves go through, rather than in each of them.
+- **A READ THAT FAILED IS NEVER STORED**, or an empty ledger rides onto the
+  next batch and reads as a nursery with nothing in it. The month lock is
+  not in it either: that is a module reading its own rows in, not an answer
+  that can be carried, so it is always asked.
+
+**IT COSTS NOTHING WHEN IT CANNOT BE STORED.** sessionStorage holds a few
+megabytes and a large ledger may not fit; the write is wrapped, a failure
+leaves no copy, and the next step reads the database exactly as before.
+
+Section 7b counts the reads through the stub rather than describing them: a
+cold open makes 42, a step makes 34. **At least eight fewer, and not
+exactly nine on purpose** — the per-batch loaders further down the page
+differ a little between a cold open and a stepped one, so pinning the number
+would pin the fixture rather than the rule.
+
 **WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
 what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
 and a dozen module-level stores (`t3_plotDocs`, `rowMaps`, the dirty flags,
@@ -9259,10 +9297,10 @@ every line of their own code inline, so the PAGE is the deploy. Neither has
 the three no-cache metas, which is the exposure the section above already
 names.
 
-`tests/the_batch_report_steps_to_the_next_batch.cjs` is 45 checks over eight
-sections. **25 failed on the build before the arrows** and **13 on the build
-that had the arrows and not the smoothness**, every section asked both
-times. It drives the REAL `renderLedgerTable` over
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 50 checks over nine
+sections. **25 failed on the build before the arrows**, **13 on the build
+that had the arrows and not the smoothness**, and **2 on the build before
+the ledger was carried**, every section asked each time. It drives the REAL `renderLedgerTable` over
 TWENTY batches — more than one page of 15 — because the one thing a fixture
 of five cannot see is whether the arrows stop at the page boundary, which is
 the thing they must not do. Two things it had to learn, and both made it

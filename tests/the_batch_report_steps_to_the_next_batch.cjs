@@ -75,12 +75,16 @@ process.on('unhandledRejection', e => {
        found" and bounces to the list -- so a step that worked read as a
        step that went to the list, which is the fault this file is about. */
     window.__SEEDS = rows;
-    function makeQuery() {
-      const st = { filters: {} };
+    window.__READS = [];
+    function makeQuery(table) {
+      const st = { filters: {}, table: table };
       const rows = () => st.filters.transaction_type === 'Seeds_Received'
         ? window.__SEEDS.filter(r => !st.filters.batch_name || r.batch_name === st.filters.batch_name)
         : [];
-      const res = () => Promise.resolve({ data: rows(), error: null });
+      const res = () => {
+        window.__READS.push(st.table + (st.filters.transaction_type ? ':' + st.filters.transaction_type : ''));
+        return Promise.resolve({ data: rows(), error: null });
+      };
       const q = new Proxy({}, { get(_, p) {
         if (p === 'then') return (a, b) => res().then(a, b);
         if (p === 'eq') return (c, v) => { st.filters[c] = v; return q; };
@@ -463,6 +467,65 @@ process.on('unhandledRejection', e => {
     ['Previous batch — 274', 'Next batch — 276']);
   check('and it did not go anywhere', here(),
     'operation_batch_detail.html?id=275');
+
+  /* ── 7b. why it needed a loading screen at all ─────────────────────── */
+  console.log('\n7b. a step does not read the whole ledger again\n');
+
+  /* The office: "为什么需要loading？" — because NONE of the nine queries
+     initDetail opens with is about the batch. They are every breed, tray,
+     plot, Planted row, Transplanted row, 1st Culling, Stock Calibration and
+     delivery order, and a step was downloading all of it again. */
+  const readsHere = () => guard(() => page.evaluate(() =>
+    (window.__READS || []).slice()), ['the page navigated']);
+
+  await page.evaluate(() => { try { sessionStorage.removeItem('mjm_batch_walk_cache'); } catch (_) {} });
+  await openReport('275');
+  const cold = await readsHere();
+  checkTrue('opening from the list reads the ledger', cold.length >= 5);
+
+  await safe('one step', async () => {
+    await Promise.all([
+      page.waitForURL(/id=276/, { timeout: 15000 }),
+      page.evaluate(() => stepBatch(1))
+    ]);
+  });
+  await page.waitForTimeout(600);
+  const warm = await readsHere();
+  checkTrue('a step reads far less — the ledger came with it',
+    Array.isArray(warm) && warm.length < cold.length, { cold: cold.length, warm: warm.length });
+  /* NINE FEWER, which is exactly the nine that are not about the batch.
+     Counted rather than named: the per-batch loaders further down the page
+     read some of the same TABLES on their own account, so a check that
+     forbade the table name would be forbidding work that has to happen. */
+  const saved = (cold || []).length - (warm || []).length;
+  console.log('       cold ' + (cold || []).length + ' reads, stepped ' + (warm || []).length + ' — ' + saved + ' saved');
+  /* AT LEAST EIGHT FEWER ROUND TRIPS. Not exactly nine: the per-batch
+     loaders further down the page differ a little between a cold open and a
+     stepped one, so pinning the number would be pinning the fixture rather
+     than the rule. The nine shared reads are what the drop is made of. */
+  check('…by the shared reads that were never about the batch', saved >= 8, true);
+
+  /* A RELOAD IS NOT A STEP. F5 is always the way to a fresh page, which is
+     the one rule somebody can hold in their head about this. */
+  await safe('reloading', () => page.reload({ waitUntil: 'load' }));
+  await page.waitForTimeout(900);
+  const reloaded = await readsHere();
+  checkTrue('a reload reads the database again',
+    Array.isArray(reloaded) && reloaded.length >= cold.length,
+    { cold: cold.length, reloaded: (reloaded || []).length });
+
+  /* ANY SAVE DROPS IT. The copy was taken before the save, so carrying it
+     would put a ledger that is missing somebody's own keying onto the next
+     batch. */
+  await openReport('275');
+  await safe('a save', () => page.evaluate(() => {
+    window.__fakeSave = function () { window.showToast('Saved.', 'success'); };
+    window._trackTabSave('__fakeSave', 1);
+    window.__fakeSave();
+  }));
+  check('a save throws the carried ledger away',
+    await guard(() => page.evaluate(() =>
+      sessionStorage.getItem('mjm_batch_walk_cache')), 'the page navigated'), null);
 
   /* ── 8. the transition the office called a 转场 ────────────────────── */
   console.log('\n8. no NEW BATCH RECORD between batches\n');
