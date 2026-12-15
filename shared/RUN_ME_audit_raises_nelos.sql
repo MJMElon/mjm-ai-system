@@ -14,6 +14,12 @@
 --   UNN1  Akbar
 --   UNN2  Azhar
 --
+-- The audit photo goes into the case as well (photo_url and photo_urls),
+-- so the Field Conductor sees what the auditor saw. A photo added to the
+-- audit later is added to its case too. Cases already raised before this
+-- file carried no photo and are filled from their audit, once, and only
+-- where the case has no photo of its own.
+--
 -- The feature starts on 1 December 2026. Only an audit dated on or after
 -- that day raises a case. Older Unsatisfactory audits keep no case, and
 -- an old audit changed to Unsatisfactory later raises none either.
@@ -35,7 +41,29 @@ DECLARE
   v_workers  TEXT;
   v_title    TEXT;
   v_body     TEXT;
+  v_photos   JSONB;
 BEGIN
+  -- Every photo link on the audit, as a list. One link today, but a list
+  -- written with commas is read the same way.
+  SELECT COALESCE(jsonb_agg(btrim(u)), '[]'::jsonb)
+    INTO v_photos
+    FROM unnest(string_to_array(COALESCE(NEW.photo_url, ''), ',')) AS u
+   WHERE btrim(u) <> '';
+
+  -- A photo added or changed on an audit that already has its case:
+  -- the new photos join the case, nothing already there is removed.
+  IF TG_OP = 'UPDATE' AND NEW.nelos_case_id IS NOT NULL
+     AND NEW.photo_url IS DISTINCT FROM OLD.photo_url
+     AND jsonb_array_length(v_photos) > 0 THEN
+    UPDATE public.nelos_cases c
+       SET photo_urls = (SELECT jsonb_agg(DISTINCT x)
+                           FROM jsonb_array_elements_text(
+                                  COALESCE(c.photo_urls, '[]'::jsonb) || v_photos) AS x),
+           photo_url  = COALESCE(NULLIF(c.photo_url, ''), v_photos ->> 0)
+     WHERE c.id = NEW.nelos_case_id;
+    RETURN NEW;
+  END IF;
+
   IF NEW.result IS DISTINCT FROM 'Unsatisfactory' THEN
     RETURN NEW;
   END IF;
@@ -87,11 +115,13 @@ BEGIN
   INSERT INTO public.nelos_cases
     (title, description, category, priority, status,
      source_module, assigned_module, nursery_name, plot_name,
-     assignee_id, assignee_name, raised_by)
+     assignee_id, assignee_name, raised_by, photo_url, photo_urls)
   VALUES
     (v_title, v_body, NULL, 'normal', 'open',
      'audit', 'nursery_ops', NEW.nursery, NEW.plot,
-     v_fc_id, v_fc_name, 'Maintenance audit (system)')
+     v_fc_id, v_fc_name, 'Maintenance audit (system)',
+     v_photos ->> 0,
+     CASE WHEN jsonb_array_length(v_photos) > 0 THEN v_photos END)
   RETURNING id INTO v_case;
 
   UPDATE public.audit_maintenance_audits
@@ -104,10 +134,23 @@ $$;
 
 DROP TRIGGER IF EXISTS audit_raise_nelos_trg ON public.audit_maintenance_audits;
 CREATE TRIGGER audit_raise_nelos_trg
-  AFTER INSERT OR UPDATE OF result ON public.audit_maintenance_audits
+  AFTER INSERT OR UPDATE OF result, photo_url ON public.audit_maintenance_audits
   FOR EACH ROW EXECUTE FUNCTION public.audit_raise_nelos();
 
 REVOKE ALL ON FUNCTION public.audit_raise_nelos() FROM PUBLIC, anon, authenticated;
+
+-- The cases raised before this file, filled from their audit photo.
+-- Only a case with no photo at all is touched, so a second run moves nothing.
+UPDATE public.nelos_cases c
+   SET photo_url  = btrim(split_part(a.photo_url, ',', 1)),
+       photo_urls = (SELECT jsonb_agg(btrim(u))
+                       FROM unnest(string_to_array(a.photo_url, ',')) AS u
+                      WHERE btrim(u) <> '')
+  FROM public.audit_maintenance_audits a
+ WHERE a.nelos_case_id = c.id
+   AND COALESCE(btrim(a.photo_url), '') <> ''
+   AND COALESCE(c.photo_url, '') = ''
+   AND c.photo_urls IS NULL;
 
 NOTIFY pgrst, 'reload schema';
 
@@ -117,6 +160,7 @@ NOTIFY pgrst, 'reload schema';
 --   unsat       N with case    Unsatisfactory audits that now carry a case
 --   unsat       0 without      any Unsatisfactory audit still without a case
 --                              (older audits before this file are expected here)
+--   with photo  N of N         system cases that carry the audit photo, should be all
 --   case        open or solved the cases raised by the system and their status
 SELECT 'column' AS check_name,
        CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns
@@ -140,6 +184,12 @@ SELECT 'unsat without case',
        count(*)::text
   FROM public.audit_maintenance_audits
  WHERE result = 'Unsatisfactory' AND nelos_case_id IS NULL
+UNION ALL
+SELECT 'system cases with photo',
+       count(*) FILTER (WHERE COALESCE(c.photo_url, '') <> '')::text || ' of ' || count(*)::text
+  FROM public.nelos_cases c
+ WHERE c.source_module = 'audit'
+   AND c.raised_by = 'Maintenance audit (system)'
 UNION ALL
 SELECT 'case ' || c.case_no || ' ' || c.plot_name || ' ' || COALESCE(c.assignee_name, 'nobody'),
        c.status
