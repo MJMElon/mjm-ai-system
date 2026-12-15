@@ -9182,14 +9182,87 @@ them"*, two sections up, working for nobody since the day the signature
 changed. The 2nd cull list writes its own `<a href>` and was never affected,
 which is why the fault was invisible: the one list that did deep-link worked.
 
+#### AND THE TRANSITION BETWEEN THEM WAS A NEW BLANK RECORD
+
+The office, over a screenshot of the report mid-load: *"我要丝滑切换 为什么一
+直有一个[图一]转场"* — a 转场, a scene change, between every batch.
+
+**THE PAGE'S OWN MARKUP WAS THE TRANSITION.** A step is a page load, and for
+the second or two the nine queries behind `initDetail` take, the report was
+showing what it ships with: the title **NEW BATCH RECORD**, the lifecycle
+**AWAITING ENTRY**, every box blank, *Loading breeds…*. So between every two
+batches the office watched a new empty record open and then fill itself in.
+
+Two things, and the first is the one that could not be done later:
+
+- **THE TITLE IS SET FROM THE URL, IN AN INLINE SCRIPT IN THE MARKUP**, not
+  in `initDetail`. The form is parsed before the page's own script block runs
+  thousands of lines down, so anything switched on there is one frame late —
+  and one frame of NEW BATCH RECORD is the whole of what was reported. For
+  the same reason **the veil ships SHOWING** and that script takes it away
+  for a new batch, which is the one case where the empty form IS the page.
+- **A STEP IS NOT A WINDOW OPENING.** `.modal-window` pops in on every load;
+  on a stepped-to report that reads as a new window each time. `stepBatch`
+  leaves a flag the inline script reads ONCE and clears, so a step is still
+  and a reload still pops.
+
+**THE VEIL COVERS THE WHOLE CARD AND THE HEADER PAINTS OVER IT** — the header
+is `sticky z-40` and the veil `z-30`, so the title and the arrows stay
+visible AND LIVE while the rest is covered. That is what lets the next press
+happen while a batch is still coming, and it is why the top is not measured:
+a number taken off the header's height is wrong the day the header grows a
+line. **The form stays in the flow underneath** (the veil is absolute over
+it, never `display:none`), so nothing that measures a box during load reads
+zero.
+
+#### AND ‹ IS PRESSED MANY TIMES IN A ROW: the presses ADD UP
+
+*"我要丝滑到我可以连续按很多次左边去其他batch"*.
+
+**ONE PRESS CANNOT BE ONE PAGE LOAD, and that is why this is not simply a
+faster veil.** Each load is a second or two, and a second press landing
+inside it is a press against the batch that is leaving — so four presses went
+one batch back, four times over, and whichever load won decided where you
+ended up.
+
+So `_stepPending` is how far from here the office has pressed their way to,
+and **the reading only starts once they have stopped** (`_STEP_QUIET_MS`,
+320). Four things in it:
+
+- **THE ANSWER IS INSTANT AND THE LOAD IS NOT.** The title, the veil's
+  sentence and both arrows follow the keystroke, so the screen names the
+  batch being pressed to before anything is read — and the arrows read from
+  THERE, so pressing ‹ to the first batch greys ‹ without a page load.
+- **NOTHING ON SCREEN IS EVER A FIGURE ABOUT A BATCH THE TITLE DOES NOT
+  NAME.** That is the whole risk of showing an answer before it is read, and
+  the veil is what answers it: the moment the title changes, the batch being
+  left is covered.
+- **IT STILL CLAMPS while they add up.** Four presses with two batches left
+  stop at the first.
+- **STAY PUTS THE PRESSES BACK.** The dialog is raised when the load fires,
+  not on the first press, so the presses are never interrupted —
+  `closeUnsavedModal` calls `_cancelStep`, which redraws the batch the page
+  actually holds. Harmless on the Leave route, which calls it and then
+  navigates. `_leaveBatchRecord` clears the timer, so a step counting down
+  cannot fire after the X has won.
+
+**WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
+what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
+and a dozen module-level stores (`t3_plotDocs`, `rowMaps`, the dirty flags,
+`syncOnce`'s own queue); a swap that left one of them holding the last
+batch's rows would put one batch's figures under another batch's name, on the
+page that writes the ledger. The load is what guarantees that cannot happen,
+and the presses adding up is what makes the load cheap enough.
+
 **Nothing to run in the database**, and no `?v=` to bump: both pages carry
 every line of their own code inline, so the PAGE is the deploy. Neither has
 the three no-cache metas, which is the exposure the section above already
 names.
 
-`tests/the_batch_report_steps_to_the_next_batch.cjs` is 27 checks and **25
-fail on the previous build**, every one of its six sections asked. It drives
-the REAL `renderLedgerTable` over
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 45 checks over eight
+sections. **25 failed on the build before the arrows** and **13 on the build
+that had the arrows and not the smoothness**, every section asked both
+times. It drives the REAL `renderLedgerTable` over
 TWENTY batches — more than one page of 15 — because the one thing a fixture
 of five cannot see is whether the arrows stop at the page boundary, which is
 the thing they must not do. Two things it had to learn, and both made it
@@ -9201,7 +9274,14 @@ pass or die for the wrong reason:
   as a step that went to the list.
 - **A BUILD WITH NO `stepBatch` MUST STILL BE ASKED THE REST OF THE FILE.**
   Waiting for it bare is a thirty-second throw that took the harness down
-  and left sections 4, 5 and 6 unasked — the house trap, met again.
+  and left sections 4, 5 and 6 unasked — the house trap, met again. Every
+  reader goes through `guard` for the same reason: on a build where a press
+  navigates at once, an unguarded read dies on *Execution context was
+  destroyed* and takes the run with it.
+- **SECTION 8 NEEDS A SLOW READ.** The stub answers in a millisecond, so the
+  veil has lifted before anything can look at it and the check passed for
+  the wrong reason. That one navigation gets a 1.5s stub, which is what a
+  real read is — and is the whole of what the office was watching.
 
 ## `select.className = '...'` is how a row grows a second dropdown
 

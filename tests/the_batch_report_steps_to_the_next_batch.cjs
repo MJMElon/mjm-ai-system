@@ -139,20 +139,24 @@ process.on('unhandledRejection', e => {
     await page.waitForTimeout(400);     // the load handler wraps the save functions
   }
 
-  const arrows = () => page.evaluate(() => {
+  const guard = async (fn, whenGone) => {
+    try { return await fn(); }
+    catch (e) { return /context was destroyed|Execution context/i.test(e.message) ? whenGone : 'threw: ' + e.message; }
+  };
+  const arrows = () => guard(() => page.evaluate(() => {
     const one = (id) => {
       const el = document.getElementById(id);
       if (!el) return 'no such button';
       return { shown: !el.classList.contains('hidden'), disabled: !!el.disabled, title: el.title };
     };
     return { prev: one('batch-prev'), next: one('batch-next') };
-  });
-  const titleText = () => page.evaluate(() =>
-    (document.getElementById('window-title') || {}).textContent || 'no title');
-  const modalOpen = () => page.evaluate(() => {
+  }), { prev: 'the page navigated', next: 'the page navigated' });
+  const titleText = () => guard(() => page.evaluate(() =>
+    (document.getElementById('window-title') || {}).textContent || 'no title'), 'the page navigated');
+  const modalOpen = () => guard(() => page.evaluate(() => {
     const m = document.getElementById('unsaved-modal');
     return m ? !m.classList.contains('hidden') : 'no modal';
-  });
+  }), 'the page navigated');
   const here = () => { const u = new URL(page.url()); return (u.pathname.split('/').pop()) + (u.search || ''); };
 
   /* ── 1. the list hands the order over ──────────────────────────────── */
@@ -305,7 +309,7 @@ process.on('unhandledRejection', e => {
     (await page.evaluate(() => window._dirtyTabNames())).length > 0);
 
   await safe('pressing ›', () => page.evaluate(() => stepBatch(1)));
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);       // the presses add up for a moment first
   check('› ASKS rather than navigating', await modalOpen(), true);
   check('…and the report has not moved', here(), 'operation_batch_detail.html?id=275');
 
@@ -333,7 +337,7 @@ process.on('unhandledRejection', e => {
   await page.waitForTimeout(250);
   await safe('pressing › then Stay', async () => {
     await page.evaluate(() => stepBatch(1));
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(700);     // past the quiet period, so the dialog is really up
     await page.evaluate(() => window.closeUnsavedModal());
     await page.waitForTimeout(150);
   });
@@ -367,6 +371,168 @@ process.on('unhandledRejection', e => {
   });
   check('the stage reaches the report', here(),
     'operation_batch_detail.html?id=281&stage=cull_3');
+
+  /* ── 7. pressing ‹ many times in a row ─────────────────────────────── */
+  console.log('\n7. the presses add up, and the page is read ONCE\n');
+
+  /* Every main-frame navigation, so "four presses, one load" is counted
+     rather than inferred from where it ended up. */
+  const navs = [];
+  page.on('framenavigated', f => { if (f === page.mainFrame()) navs.push(f.url()); });
+
+  await page.evaluate((order) => {
+    sessionStorage.setItem('mjm_batchlist_state',
+      JSON.stringify({ tab: 'active', page: 1, scrollY: 0, order, pageSize: 15 }));
+  }, NAMES);
+  await openReport('275');                      // index 5
+
+  navs.length = 0;
+  /* THE FIRST PRESS IS A REAL CLICK, with the rest sent straight after.
+     A real click proves the veil does not block the arrow — the header
+     paints over it, which is the whole point — and it has to go FIRST
+     because Playwright's own actionability wait is longer than the quiet
+     period, so a click sent last lands on the page that has already
+     started loading. */
+  await safe('a real click on ‹', () => page.click('#batch-prev', { timeout: 8000 }));
+  await safe('three more presses straight after', () => page.evaluate(() => {
+    stepBatch(-1); stepBatch(-1); stepBatch(-1);
+  }));
+
+  /* INSTANT, before anything is read: the title names where the presses
+     have got to, and the veil covers the batch being left. */
+  check('the title already names the batch pressed to', await titleText(), 'Batch: 271');
+  check('…and the veil is up over the one being left',
+    await guard(() => page.evaluate(() => {
+      const v = document.getElementById('batch-loading');
+      return v ? (v.style.display !== 'none') : 'no veil';
+    }), 'the page navigated'), true);
+  check('…saying which batch is coming',
+    await guard(() => page.evaluate(() =>
+      (document.getElementById('bl-batch') || {}).textContent || 'no span'), 'the page navigated'),
+    'batch 271');
+  a = await arrows();
+  check('…and the arrows read from THERE, not from the batch on screen',
+    [a.prev.title, a.next.title],
+    ['Previous batch — 270', 'Next batch — 272']);
+  check('nothing has been read yet', navs.length, 0);
+
+  await safe('the one load', () =>
+    page.waitForURL(/id=271/, { timeout: 15000 }));
+  check('four presses land four batches back', here(),
+    'operation_batch_detail.html?id=271');
+  check('…in ONE page load, not four', navs.length, 1, navs);
+
+  /* It still clamps while they add up — four presses with two batches left
+     stop at the first, rather than running off the end of the list. */
+  await openReport(NAMES[1]);                   // the second batch
+  await safe('four presses with two batches left', () => page.evaluate(() => {
+    stepBatch(-1); stepBatch(-1); stepBatch(-1); stepBatch(-1);
+  }));
+  check('the title stops at the first batch', await titleText(), 'Batch: ' + NAMES[0]);
+  await safe('…and goes there', () =>
+    page.waitForURL(new RegExp('id=' + NAMES[0]), { timeout: 15000 }));
+  check('…and that is where it lands', here(),
+    'operation_batch_detail.html?id=' + NAMES[0]);
+
+  /* STAY PUTS THE PRESSES BACK. The screen was already naming the batch
+     being pressed to; refusing to go means it has to name this one again. */
+  await openReport('275');
+  await page.fill('#f-dono', '014940');
+  await page.waitForTimeout(250);
+  await safe('two presses with a tab half keyed', async () => {
+    await page.evaluate(() => { stepBatch(-1); stepBatch(-1); });
+    await page.waitForTimeout(700);             // past the quiet period
+  });
+  check('it asks before going anywhere', await modalOpen(), true);
+  check('…about the batch the presses reached', await titleText(), 'Batch: 273');
+
+  await safe('Stay', async () => {
+    await page.evaluate(() => window.closeUnsavedModal());
+    await page.waitForTimeout(200);
+  });
+  check('Stay puts the title back to the batch really on screen',
+    await titleText(), 'Batch: 275');
+  check('…and takes the veil away',
+    await guard(() => page.evaluate(() => {
+      const v = document.getElementById('batch-loading');
+      return v ? (v.style.display === 'none') : 'no veil';
+    }), 'the page navigated'), true);
+  a = await arrows();
+  check('…and the arrows read from here again',
+    [a.prev.title, a.next.title],
+    ['Previous batch — 274', 'Next batch — 276']);
+  check('and it did not go anywhere', here(),
+    'operation_batch_detail.html?id=275');
+
+  /* ── 8. the transition the office called a 转场 ────────────────────── */
+  console.log('\n8. no NEW BATCH RECORD between batches\n');
+
+  /* The page's own markup says "New Batch Record" with an empty form, and
+     initDetail only corrects it after nine queries — so that was the screen
+     between every batch. The inline script at the top of the page is what
+     answers it, so this is read with the page still LOADING. */
+  await page.addInitScript(() => {
+    /* The stub answers in a millisecond, so the veil has already lifted
+       before a test can look. A real read is a second or two — which is the
+       whole of what the office was watching — so for this one navigation
+       every query takes 1.5s. Same shape as the stub above it; only `then`
+       is slow. */
+    const SLOW = 1500;
+    function makeSlowQuery() {
+      const st = { filters: {} };
+      const rows = () => st.filters.transaction_type === 'Seeds_Received'
+        ? window.__SEEDS.filter(r => !st.filters.batch_name || r.batch_name === st.filters.batch_name)
+        : [];
+      const wait = (v) => new Promise(r => setTimeout(() => r(v), SLOW));
+      const q = new Proxy({}, { get(_, p) {
+        if (p === 'then') return (a, b) => wait({ data: rows(), error: null }).then(a, b);
+        if (p === 'eq') return (c, v) => { st.filters[c] = v; return q; };
+        if (p === 'maybeSingle' || p === 'single')
+          return () => wait({ data: rows()[0] || null, error: null });
+        return () => q;
+      } });
+      return q;
+    }
+    const user = { id: 'u1', email: 'tester@mjmnursery.com' };
+    window.supabase = { createClient: () => ({
+      from: makeSlowQuery,
+      rpc: () => Promise.resolve({ data: [], error: null }),
+      auth: {
+        getUser: async () => ({ data: { user }, error: null }),
+        getSession: async () => ({ data: { session: { user } }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+        signOut: async () => ({ error: null })
+      },
+      storage: { from: () => ({
+        upload: async () => ({ data: { path: 'x' }, error: null }),
+        getPublicUrl: () => ({ data: { publicUrl: 'http://x/y.jpg' } }),
+        remove: async () => ({ error: null })
+      }) },
+      channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+      removeChannel: () => {}
+    }) };
+  });
+
+  const early = await safe('reading the page mid-load', async () => {
+    await page.goto(detailUrl('283'), { waitUntil: 'commit' });
+    // The first moment the header exists at all — long before the nine
+    // queries behind initDetail have answered.
+    await page.waitForSelector('#window-title', { timeout: 15000 });
+    return page.evaluate(() => ({
+      title: (document.getElementById('window-title') || {}).textContent || '',
+      veil: (() => {
+        const v = document.getElementById('batch-loading');
+        return v ? (getComputedStyle(v).display !== 'none') : 'no veil';
+      })(),
+      // The form IS there, under the veil, so nothing it measures is zero.
+      bodyStillInFlow: !!document.getElementById('batch-body')
+    }));
+  }, { title: '(not read)', veil: '(not read)', bodyStillInFlow: '(not read)' });
+
+  check('the title says which batch from the first frame', early.title, 'Batch: 283');
+  check('…and the empty form is covered, not shown', early.veil, true);
+  check('…but still in the flow, so nothing it measures is zero',
+    early.bodyStillInFlow, true);
 
   } catch (e) {
     fail++; console.log('\n  FAIL  the run stopped early: ' + (e && e.message || e));
