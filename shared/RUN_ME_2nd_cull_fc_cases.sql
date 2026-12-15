@@ -8,6 +8,10 @@
 -- drone case (Request Drone Terbang, Audit Portal seat 2) by itself.
 -- The FC Portal no longer has a 2nd cull done button.
 --
+-- The case now goes to the FC AND the Assistant FC of the nursery. That
+-- is RUN_ME_cases_go_to_fc_and_assistant.sql, which replaces the function
+-- below: run it again after this file, or the case goes back to the FC only.
+--
 -- Safe to run twice. Run RUN_ME_2nd_cull_status.sql first.
 --
 -- What a good result looks like, at the end: every line reads OK, and the
