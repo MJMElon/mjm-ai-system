@@ -1909,7 +1909,7 @@
             f.style.cssText = 'position:absolute;width:1200px;height:800px;left:-10000px;top:0;border:0;visibility:hidden;';
             f.src = 'operation_batch_detail.html?id=' + encodeURIComponent(batch);
             document.body.appendChild(f);
-            let done = false, last = '', stable = 0, timer = null, poll = null;
+            let done = false, last = '', stable = 0, timer = null, poll = null, emptySince = 0;
             const finish = val => {
                 if (done) return; done = true;
                 clearTimeout(timer); clearInterval(poll); f.remove(); resolve(val);
@@ -1930,7 +1930,14 @@
                     const el = row && (row.querySelector('.t6-culled-display') || row.querySelector('.t6-rcull-display'));
                     return el ? el.textContent : '?';
                 }).join('|');
-                if (!rows.length) return finish({ plots: {} });
+                // An empty Tab 6 is first a page still filling in, not a batch with nothing in it:
+                // a batch page reads its rows a moment after it loads. Only empty for a minute counts.
+                if (!rows.length) {
+                    if (!emptySince) emptySince = Date.now();
+                    if (Date.now() - emptySince > 60000) return finish({ plots: {} });
+                    return;
+                }
+                emptySince = 0;
                 if (sig.indexOf('?') >= 0) return;
                 stable = sig === last ? stable + 1 : 0; last = sig;
                 if (stable < 2) return;
