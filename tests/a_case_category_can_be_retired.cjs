@@ -223,10 +223,11 @@ console.log('\n── 1. Every row carries a cross ──');
   check('one per case category, in the office’s order',
         await page.locator('.rt-row .rt-x').evaluateAll((els) => els.map((e) => e.dataset.cat)),
         CC_ORDER(CATEGORIES.map((c) => c.name)));
-  /* The header gained a cell with them, or the five columns under it line
-     up against four above. */
+  /* The header has a cell for the cross, or the columns under it line up
+     against one fewer above. Four now: #, category, From System, the
+     cross. The PIC column went (the office, Dec 2026). */
   check('the header has a column for it, in each half of Case Control',
-        await page.locator('#routing .rt-sub span').count(), 5);
+        await page.locator('#routing .rt-sub span').count(), 4);
   check('Case Routing holds what is raised by hand, Case Automate what the system opens',
         await page.evaluate(() => ['routing', 'automate'].map((h) =>
           [...document.querySelectorAll('#' + h + ' .rt-x')].map((e) => e.dataset.cat))),

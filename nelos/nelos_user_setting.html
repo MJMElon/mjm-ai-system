@@ -314,7 +314,7 @@
      two-part band. There is one statement now ("these are the cases this
      portal solves"), so the band is a sentence rather than two headings. */
   .rt { padding:0 18px 16px; background:#fefbfd; }
-  .rt-sub, .rt-row { display:grid; grid-template-columns:38px 1fr 1.6fr .95fr 34px; gap:12px;
+  .rt-sub, .rt-row { display:grid; grid-template-columns:38px 1fr 1.6fr 34px; gap:12px;
                      align-items:center; }
   .rt-lead { padding:14px 0 9px; font-size:11.5px; font-weight:700; color:#64748b;
              line-height:1.5; border-bottom:2.5px solid #bc4996; }
@@ -433,7 +433,7 @@
     </section>
     <section id="cc-automate">
       <h2 class="cc-h">Case Automate</h2>
-      <p class="cc-sub">The categories the system opens by itself: which system each one lands with, and its PIC.</p>
+      <p class="cc-sub">The categories the system opens by itself: which system each one lands with.</p>
       <div class="card"><div id="automate"></div></div>
     </section>
   </div>
@@ -529,11 +529,30 @@ const seatName = (key, n) => n ? `${handlerLabel(key)} ${n}` : '';
    that way too, fixed on and not editable there, since Case Handlers is what sets
    it — so somebody seated in a system is never missing from its own list. */
 const eligibleFor = key => people.filter(p =>
-  p.primary_module === key || (p.access_modules || []).includes(key));
+  p.primary_module === key || extraSeatOf(p, key) !== undefined ||
+  (p.access_modules || []).includes(key));
 
-/* Everyone tagged to a system, in number order — the shape the list uses. */
+/* A PERSON MAY SIT IN SEVERAL SYSTEMS. Their HOME is primary_module and
+   seat_no on nelos_handlers, and every other seat is a row of
+   nelos_handler_seats (shared/RUN_ME_nelos_handler_many_systems.sql), read
+   back through nelos_people() as extra_seats. extraSeatOf answers the seat
+   they hold in a system that is not their home, undefined where they hold
+   none there. */
+let hasExtraSeats = false;   // the table is there, so a pick ADDS a seat
+const extraSeatOf = (p, key) => {
+  const e = (Array.isArray(p.extra_seats) ? p.extra_seats : []).find(x => x && x.module === key);
+  return e ? (e.seat == null ? null : Number(e.seat)) : undefined;
+};
+
+/* Everyone tagged to a system, in number order — the shape the list uses.
+   A person seated here as an EXTRA seat comes back as a copy carrying that
+   seat number and _extra, so every reader of seat_no reads the right one. */
 const peopleIn = key => people
-  .filter(p => p.primary_module === key)
+  .flatMap(p => {
+    if (p.primary_module === key) return [p];
+    const s = extraSeatOf(p, key);
+    return s === undefined ? [] : [{ ...p, seat_no: s, _extra: true }];
+  })
   .sort((a, b) => (a.seat_no || 99) - (b.seat_no || 99));
 /* `routes` is still LOADED and is deliberately not read here any more. A
    per-category row in nelos_routes is inert once the title names its own
@@ -554,9 +573,9 @@ const peopleIn = key => people
    could only answer by opening people one at a time until you found them.
 
    So a system is a list of numbered slots, each holding a name or empty,
-   and filling one is choosing from a list. Moving somebody is the same
-   act: picking them into a slot takes them out of wherever they were,
-   because a person handles one queue.
+   and filling one is choosing from a list. A person may sit in MORE THAN
+   ONE system: picking somebody whose home is elsewhere ADDS a seat here and
+   leaves their home seat alone. Emptying a slot takes that one seat away.
 
    Everything else about a person — which systems they may use, what they
    may do to a case — is on Module Assess Control. This tab is only the roster. */
@@ -591,8 +610,11 @@ function seatSlot(key, n) {
     // way to move anybody.
     const can = eligibleFor(key);
     const options = can.map(p => {
-      const where = p.primary_module && p.primary_module !== key
-        ? ` — now ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`
+      const here = p.primary_module === key || extraSeatOf(p, key) !== undefined;
+      const where = !here && p.primary_module
+        ? (hasExtraSeats
+            ? ` — also ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`
+            : ` — now ${seatName(p.primary_module, p.seat_no) || labelOf(p.primary_module)}`)
         : '';
       const sel = holder && holder.id === p.id ? 'selected' : '';
       return `<option value="${esc(p.id)}" ${sel}>${esc(p.full_name || p.email)}${esc(where)}</option>`;
@@ -643,14 +665,17 @@ async function moveSeat(key, fromSeat, toSeat) {
   const moved = order.slice();
   moved.splice(toIdx, 0, moved.splice(fromIdx, 1)[0]);
 
-  const rows = moved
+  const moving = moved
     .map((p, i) => ({ p, seat: i + 1 }))
-    .filter(x => x.p.seat_no !== x.seat)
-    .map(x => handlerRow(x.p, key, x.seat));
-  if (!rows.length) return;
+    .filter(x => x.p.seat_no !== x.seat);
+  if (!moving.length) return;
 
-  const { error } = await _supabase.from('nelos_handlers').upsert(rows, { onConflict: 'user_id' });
-  if (error) { toast('Could not save — ' + error.message, false); return; }
+  /* TWO PASSES. A seat number is held by one person in a system across BOTH
+     tables, and a swap would otherwise meet itself half way, so every seat
+     that moves is emptied first and then given its new number. */
+  const error = await writeSeats(key, moving.map(x => ({ p: x.p, seat: null })))
+             || await writeSeats(key, moving);
+  if (error) { toast('Could not save — ' + error.message, false); await load(); return; }
 
   const who = order[fromIdx];
   toast(`${who.full_name || who.email} is now ${seatName(key, toIdx + 1)}.`);
@@ -813,29 +838,75 @@ function handlerRow(p, mod, seat) {
   };
 }
 
+/* Write a list of { p, seat } for ONE system, each to the table that seat
+   lives in: a home seat to nelos_handlers, an extra seat to
+   nelos_handler_seats. Answers the first error, or null. */
+async function writeSeats(key, list) {
+  const home = list.filter(x => !x.p._extra).map(x => handlerRow(x.p, key, x.seat));
+  if (home.length) {
+    const { error } = await _supabase.from('nelos_handlers').upsert(home, { onConflict: 'user_id' });
+    if (error) return error;
+  }
+  for (const x of list.filter(y => y.p._extra)) {
+    const { error } = await _supabase.from('nelos_handler_seats')
+      .update({ seat_no: x.seat, updated_at: new Date().toISOString(), updated_by: me.name })
+      .eq('user_id', x.p.id).eq('module_key', key);
+    if (error) return error;
+  }
+  return null;
+}
+
 /* Put somebody in a system's numbered slot, or empty it.
 
-   Whoever was there leaves first, and so does whatever the incoming person
-   was holding — both are the same single row per person, so this is two
-   writes at most and never leaves two people on one number. */
+   Whoever was there leaves THAT seat first — an extra seat is deleted, a
+   home seat is emptied — and keeps every other seat they hold. Then the
+   incoming person:
+     • already in this system   — their number here changes;
+     • with no home anywhere    — this becomes their home;
+     • at home somewhere else   — this is ADDED as an extra seat, and their
+                                  home seat does not move.
+   Before shared/RUN_ME_nelos_handler_many_systems.sql has run there is no
+   extra-seat table, and picking somebody MOVES them as it always did. */
 async function setSeat(moduleKey, seatNo, userId) {
   if (!needSection('handlers')) { renderPeople(); return; }
-  const sitting = peopleIn(moduleKey).find(p => p.seat_no === seatNo) || null;
+  const here = peopleIn(moduleKey);
+  const sitting = here.find(p => p.seat_no === seatNo) || null;
   if (sitting && sitting.id === userId) { renderPeople(); return; }   // nothing changed
 
-  const rows = [];
-  if (sitting) rows.push(handlerRow(sitting, null, null));   // they step out
-
   const incoming = userId ? people.find(p => p.id === userId) : null;
-  if (incoming) rows.push(handlerRow(incoming, moduleKey, seatNo));
+  if (!sitting && !incoming) { renderPeople(); return; }
+  const now = new Date().toISOString();
+  const fail = e => { toast('Could not save — ' + e.message, false); return load(); };
 
-  if (!rows.length) { renderPeople(); return; }
+  if (sitting) {                                          // they step out of this seat
+    const { error } = sitting._extra
+      ? await _supabase.from('nelos_handler_seats').delete()
+          .eq('user_id', sitting.id).eq('module_key', moduleKey)
+      : await _supabase.from('nelos_handlers')
+          .upsert([handlerRow(sitting, null, null)], { onConflict: 'user_id' });
+    if (error) return fail(error);
+  }
 
-  const { error } = await _supabase.from('nelos_handlers').upsert(rows, { onConflict: 'user_id' });
-  if (error) { toast('Could not save — ' + error.message, false); return; }
+  let added = false;
+  if (incoming) {
+    const mine = here.find(p => p.id === incoming.id);   // already seated in this system
+    let error = null;
+    if (mine) {
+      error = await writeSeats(moduleKey, [{ p: mine, seat: seatNo }]);
+    } else if (!incoming.primary_module || !hasExtraSeats) {
+      ({ error } = await _supabase.from('nelos_handlers')
+        .upsert([handlerRow(incoming, moduleKey, seatNo)], { onConflict: 'user_id' }));
+    } else {
+      ({ error } = await _supabase.from('nelos_handler_seats').insert([{
+        user_id: incoming.id, email: incoming.email, full_name: incoming.full_name,
+        module_key: moduleKey, seat_no: seatNo, updated_at: now, updated_by: me.name }]));
+      added = true;
+    }
+    if (error) return fail(error);
+  }
 
   toast(incoming
-    ? `${incoming.full_name || incoming.email} is now ${seatName(moduleKey, seatNo)}.`
+    ? `${incoming.full_name || incoming.email} is now ${added ? 'also ' : ''}${seatName(moduleKey, seatNo)}.`
     : `${seatName(moduleKey, seatNo)} is empty.`);
   moreSeats = {};
   await load();
@@ -850,24 +921,8 @@ const draftKey = (mod, cat) => mod + '|' + cat;
 const draftOf = (mod, cat) => draft[draftKey(mod, cat)];
 const dirty = mod => Object.keys(draft).some(k => k.split('|')[0] === mod);
 
-/* FROM SYSTEM and PIC. Both read the pending edit if there is one, so the
-   row shows what Save would write. */
-/* A seat number, compared as a NUMBER whatever it arrived as.
-
-   A <select>'s value is always a string, so a seat staged from the dropdown
-   was "3" while the same seat read back from Postgres is 3 — and `===` said
-   they were different people. Nothing matched, no <option> carried `selected`,
-   and the browser fell back to the first one: the PIC read "Anyone" however
-   carefully it had been chosen. It came right only after Save, because saving
-   casts to Number and the reload then compared 3 with 3.
-
-   Both ends are fixed — staged as a number below, and compared as one here —
-   because either alone would leave the other free to bring it back. */
-function sameSeat(a, b) {
-  if (a == null || b == null || a === '' || b === '') return a == null && b == null;
-  return Number(a) === Number(b);
-}
-
+/* FROM SYSTEM reads the pending edit if there is one, so the row shows
+   what Save would write. */
 /* WHICH SYSTEMS MAY RAISE THIS TITLE. Three states and every one of them is
    used, so the cell has to be able to say all three:
 
@@ -889,29 +944,11 @@ function raiseListOf(mod, cat) {
   return (c && Array.isArray(c.raise_modules)) ? c.raise_modules : [ANY_SYSTEM];
 }
 
-function picSeatOf(mod, cat) {
-  const pend = draftOf(mod, cat);
-  if (pend) return pend.pic_seat_no;
-  const c = catRow(mod, cat);
-  if (c && c.pic_seat_no != null) return c.pic_seat_no;
-  /* AUTOMATE CASES NAMED A PERSON, not a seat (pic_user_id), and it was
-     merged into this tab. A title it pointed at somebody still reaches that
-     person, so the row shows the seat they hold here rather than reading
-     as Anyone. Saving the row writes the seat and clears the name. */
-  if (c && c.pic_user_id) {
-    const h = peopleIn(mod).find(p => p.user_id === c.pic_user_id && p.seat_no);
-    if (h) return h.seat_no;
-  }
-  return null;
-}
-
 function routeCells(mod, cat) {
   const picked = raiseListOf(mod, cat) || [];
   const any = picked.indexOf(ANY_SYSTEM) >= 0;
-  /* The PIC is a seat in THIS block, because this block is the system that
-     solves it. There is no destination to read first any more. */
-  const staff = peopleIn(mod).filter(p => p.seat_no);
-  const seat = picSeatOf(mod, cat);
+  /* NO PIC: the office took it off (Dec 2026). A case lands with the
+     system this block is, and every handler there sees it. */
   const shut = hasRaiseCol ? '' : 'disabled';
 
   const chip = (key, name, on, extra) =>
@@ -932,7 +969,7 @@ function routeCells(mod, cat) {
           esc(x.label)}</option>`).join('')}
       </select>
     </div>
-    ${picCell(mod, cat, staff, seat, shut)}`;
+    `;
   }
 
   const note = any
@@ -952,21 +989,9 @@ function routeCells(mod, cat) {
       </div>
       ${note}
     </div>
-    ${picCell(mod, cat, staff, seat, shut)}`;
+    `;
 }
 
-function picCell(mod, cat, staff, seat, shut) {
-  return `
-    <div class="cell">
-      <select class="inp r-pic" data-rule="${esc(mod)}" data-cat="${esc(cat)}"
-              ${staff.length ? shut : 'disabled'}>
-        <option value="">${staff.length ? 'Anyone here' : 'Nobody tagged'}</option>
-        ${staff.map(p => `<option value="${p.seat_no}" ${sameSeat(seat, p.seat_no) ? 'selected' : ''}>${
-          esc(seatName(mod, p.seat_no))} — ${esc(p.full_name || p.email)}</option>`).join('')}
-      </select>
-      ${staff.length ? '' : '<span class="cell-note warn-txt">' + NelosIcons.svg('warn', 13) + ' nobody tagged here</span>'}
-    </div>`;
-}
 
 /* Each system is a closed block holding its own case titles. Routing is set
    once and read rarely, so five systems' rules open at once was noise. */
@@ -1004,8 +1029,8 @@ function renderRouteList(host, kind) {
         Run <strong>shared/RUN_ME_nelos_routing_is_the_category.sql</strong> in Supabase.</div>
       <div style="font-size:11.5px;font-weight:700;color:#9a3412;margin-top:5px;line-height:1.5">
         Until it is run, each block below is still the system that RAISES these
-        titles rather than the one that solves them, and neither From System nor
-        the PIC has a column to be read out of — so both read as not set. The
+        titles rather than the one that solves them, and From System has no
+        column to be read out of — so it reads as not set. The
         rules already on the old screen are untouched and the SQL carries every
         one of them over. Nothing on this tab can be saved meanwhile, so nothing
         is written half way.</div>
@@ -1030,9 +1055,9 @@ function renderRouteList(host, kind) {
         <div class="rt">
           <div class="rt-lead">These are the cases <strong>${esc(m.label)}</strong> solves.
             <em>From System</em> is who may raise each one, and that is the Work list
-            they are offered when they add a case. <em>PIC</em> is who in
-            ${esc(m.label)} it lands on.</div>
-          <div class="rt-sub"><span>#</span><span>Case Category</span><span>From System</span><span>PIC</span><span></span></div>
+            they are offered when they add a case. Every handler in
+            ${esc(m.label)} sees it.</div>
+          <div class="rt-sub"><span>#</span><span>Case Category</span><span>From System</span><span></span></div>
           ${titles.map((cat, i) => {
             /* A category the SYSTEM raises by itself cannot be retired from
                here, and the cross says so rather than doing nothing. The
@@ -1101,8 +1126,8 @@ function renderRouteList(host, kind) {
      block, so unlike the old screen nothing here can move it out from under
      the person: changing who may raise a title does not change who solves
      it. */
-  const stage = (mod, cat, list, seatNo) => {
-    draft[draftKey(mod, cat)] = { raise_modules: list, pic_seat_no: seatNo };
+  const stage = (mod, cat, list) => {
+    draft[draftKey(mod, cat)] = { raise_modules: list };
     renderRouting();
   };
 
@@ -1110,7 +1135,6 @@ function renderRouteList(host, kind) {
     el.addEventListener('click', () => {
       const mod = el.dataset.rule, cat = el.dataset.cat, key = el.dataset.fsys;
       const cur = (raiseListOf(mod, cat) || []).slice();
-      const seat = picSeatOf(mod, cat);
       let next;
       if (key === ANY_SYSTEM) {
         /* Any system and a list of systems are two answers to one
@@ -1122,16 +1146,7 @@ function renderRouteList(host, kind) {
         next = cur.filter(k => k !== ANY_SYSTEM);
         next = next.indexOf(key) >= 0 ? next.filter(k => k !== key) : next.concat([key]);
       }
-      stage(mod, cat, next, seat);
-    }));
-
-  $(host).querySelectorAll('.r-pic').forEach(el =>
-    el.addEventListener('change', () => {
-      // A number, not the select's string, so the draft holds what the
-      // database holds and the row redraws with the person still chosen.
-      stage(el.dataset.rule, el.dataset.cat,
-            raiseListOf(el.dataset.rule, el.dataset.cat),
-            el.value ? Number(el.value) : null);
+      stage(mod, cat, next);
     }));
 
   $(host).querySelectorAll('.r-move').forEach(el =>
@@ -1168,7 +1183,7 @@ async function moveAuto(mod, cat, to, sel) {
     }
   } catch (e) { /* no access layer: the page gate already decided */ }
   if (!confirm('Send “' + cat + '” to ' + labelOf(to) + ' from now on?\n\n' +
-               'The PIC is cleared; choose one in ' + labelOf(to) + ' afterwards.')) {
+               'Every handler in ' + labelOf(to) + ' will see it.')) {
     sel.value = mod; return;
   }
   const c = catRow(mod, cat) || {};
@@ -1352,8 +1367,8 @@ async function saveBlock(mod) {
 async function saveRule(mod, cat, val) {
   const row = {
     raise_modules: Array.isArray(val.raise_modules) ? val.raise_modules : [],
-    pic_seat_no: val.pic_seat_no == null || val.pic_seat_no === ''
-      ? null : Number(val.pic_seat_no)
+    /* No PIC any more: saving a row clears any seat it still carried. */
+    pic_seat_no: null
   };
   /* A seat and a named person both reach a case, so writing one clears
      the other, or the case would land on two people. Only named where the
@@ -1427,6 +1442,13 @@ async function load() {
   }
 
   people = pplRes.data;
+  /* nelos_people() carries extra_seats once the SQL has run, which is the
+     same file that makes nelos_handler_seats — so its presence is the test. */
+  hasExtraSeats = people.some(p => p.extra_seats !== undefined);
+  if (!hasExtraSeats && !people.length) {
+    const probe = await _supabase.from('nelos_handler_seats').select('id').limit(1);
+    hasExtraSeats = !probe.error;
+  }
   renderPeople();
   renderRouting();
 }

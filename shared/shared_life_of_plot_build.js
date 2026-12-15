@@ -424,7 +424,9 @@
                catch-up DOs of Aug 2026). It counts in the CULLED month (the office:
                "可以", B2 225: 2,578 keyed in Aug, culled 11 Feb 2026). */
             (p.batches || []).forEach(b => {
-                const cd = String(b.c3Date || b.c3Sort || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
+                // Only a REAL 3rd culling date moves a sale. c3Sort falls back to the day the row was
+                // saved, which is not when the batch was culled: a Dec sale was moved to July that way.
+                const cd = String(b.c3Date || '').slice(0, 7), bk = lpBatchKey(b.batch), sb = (SB[k] || {})[bk];
                 if (!b.c3Has || cd.length !== 7 || !sb) return;
                 Object.keys(sb).filter(m => m > cd).forEach(m => {
                     const q = sb[m]; delete sb[m]; sb[cd] = (sb[cd] || 0) + q;
@@ -480,7 +482,6 @@
             const parts = cyc.map(cy => cy.trMonths.length ? cy.trMonths : [cy.start]);
             const due = [];   // due[i][j] = { s, e } window the j-th part of cycle i was expected in
             cyc.forEach((cy, i) => {
-                if (cy.first) salesLag[cy.first] = { lag: mDiff(cy.start, cy.first) - P.colMonths, from: cy.start };
                 due[i] = parts[i].map((A, j) => {
                     const prevA = i > 0 ? parts[i - 1][j] : null;
                     if (!prevA) return null;
@@ -557,6 +558,15 @@
             const ownS = (P.tgtSales || {})[k] || {};
             const salesOfSrc = key => ownS[key] || lpShiftYM(pieceDest[key], -1);
             const salesSrc = ym => pieces.filter(pc => salesOfSrc(pc.key) === ym).map(pc => pc.key);
+            // EARLY / LATE for sales (the office): the first actual sale of a cycle is compared with the
+            // SALES TARGET cell that its first batch sits in (moved or automatic), not with a fixed month.
+            cyc.forEach(cy => {
+                if (!cy.first) return;
+                const bks = new Set(cy.bs.map(b => lpBatchKey(b.batch)));
+                const firsts = pieces.filter(pc => bks.has(pc.b) && pc.A === cy.start).map(pc => salesOfSrc(pc.key)).sort();
+                if (!firsts.length) return;
+                salesLag[cy.first] = { lag: mDiff(firsts[0], cy.first), from: firsts[0] };
+            });
             const trLanded = (b, ym) => pieces.filter(pc => pc.b === b && pieceDest[pc.key] === ym).reduce((a, pc) => a + pc.amt, 0);
             const salesLanded = (b, ym) => pieces.filter(pc => pc.b === b && salesOfSrc(pc.key) === ym).reduce((a, pc) => a + pc.amt, 0);
             const srcs = ym => (srcOf[ym] || []).slice().sort();
@@ -573,7 +583,34 @@
                 // batch planted later in the round that has not sold yet is left out (the office: 底下算法加入了batch 241 算法不对).
                 const srcSet = new Set(Object.keys(fills).filter(b => salesLanded(b, ym) > 0));
                 const sellingSet = new Set(Object.keys(SB[k] || {}).filter(b => Object.keys(SB[k][b] || {}).some(m => m <= ym && SB[k][b][m] > 0)));
-                const colBatches = (rd.batches || []).filter(x => srcSet.has(x.batch) || sellingSet.has(x.batch)).map(x => { const m = pb[x.batch] || {};
+                // Every batch of this sales-target cell is listed, whatever round it is in (the office:
+                // the 90% target holds 228 and 229, so both show). Batches of the round are kept as before.
+                // The actual cell of a month is the sales-target group whose batches sold in this month (the
+                // office: 2%, sold in May on a target set in February, lists 228 and 229 both). It shows the
+                // group's cumulative sales over the group's transplant.
+                const tgtOfB = b => { const pc = pieces.find(p => p.b === b); return pc ? salesOfSrc(pc.key) : null; };
+                const grpCount = {}; Object.keys(SB[k] || {}).forEach(b => { const q = (SB[k][b] || {})[ym] || 0; const g = q > 0 ? tgtOfB(b) : null; if (g) grpCount[g] = (grpCount[g] || 0) + q; });
+                const grpYm = Object.keys(grpCount).sort((x, y) => grpCount[y] - grpCount[x])[0];
+                // A batch culled in an EARLIER month is out of every later cell, its own group included.
+                const culledBeforeG = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) < ym; };
+                const grpB = grpYm ? Object.keys(fills).filter(b => tgtOfB(b) === grpYm && !culledBeforeG(b)) : [];
+                const sumSold = b => Object.keys((SB[k] || {})[b] || {}).filter(m => m <= ym).reduce((a, m) => a + (Number(SB[k][b][m]) || 0), 0);
+                // A batch that is not yet 3rd culled stays in the cells after its own: it is carried into every
+                // later cell until its culling (the office: 234 and 237 not culled go down to the next month).
+                const isCulledBy = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) <= ym; };
+                const grpSetB = new Set(grpB);
+                // Culled in an EARLIER month stops the carry; a culling in this month still counts in this month.
+                const culledBefore = b => { const bb = pb[b] || {}; return !!bb.c3Has && !!bb.c3Date && String(bb.c3Date).slice(0, 7) < ym; };
+                const carryB = Object.keys(fills).filter(b => { const g = tgtOfB(b); return g && !grpSetB.has(b) && !culledBefore(b) && sumSold(b) > 0; });
+                const listB = grpB.concat(carryB);
+                const grpCumV = listB.reduce((a, b) => a + sumSold(b), 0), grpMineV = listB.reduce((a, b) => a + ((((SB[k] || {})[b] || {})[ym]) || 0), 0);
+                // The percentage is over the group's SALES TARGET, times the target % of its month (the office:
+                // 400 of 530 target = 75%, of the 7% target = 5.25%). Transplant is only the base of the target.
+                const grpTgtAmt = grpB.reduce((a, b) => a + salesLanded(b, grpYm) * P.colPct / 100, 0);
+                const grpTgtPct = grpYm ? pieces.filter(pc => salesOfSrc(pc.key) === grpYm && cyPct.colP[pc.key] != null).reduce((a, pc) => a + cyPct.colP[pc.key], 0) : 0;
+                const srcBatches = listB.map(b => ({ batch: b, sold: sumSold(b), total: Object.values(fills[b] || {}).reduce((a, q) => a + (Number(q) || 0), 0) }));
+                const extraBatches = [];
+                const colBatches = srcBatches.concat(extraBatches).map(x => { const m = pb[x.batch] || {};
                     /* Culled AS AT THIS MONTH (the office: "那时候sales还没结束哪里来的
                        culled?"): only once the card 3rd culling date has come. */
                     const cd = String(m.c3Date || m.c3Sort || '');
@@ -597,7 +634,7 @@
                         return { show: r.some(x => x.show), pct: r.reduce((a, x) => a + (Number(x.pct) || 0), 0) }; })(srcs(m));
                 const colPart = (() => { const bset = new Set((rd.batches || []).map(x => x.batch)); const sum = pieces.filter(pc => bset.has(pc.b)).reduce((a, pc) => a + (Number(pieceCol[pc.key]) || 0), 0);
                     return sum > 0 && P.colPct > 0 ? Math.min(100, sum / P.colPct * 100) : 100; })();
-                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: cum, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: rd.mine, colBatches,
+                months.push({ ym, future: !!todayYM && ym > todayYM, col, colCum: grpCumV, colPart, colOlder: rd.older, colOlderB: rd.olderB, colMine: grpMineV, colBatches,
                     // Over what THIS ROUND put in, not the max capacity (the office, over U1 230:
                     // "1,693 ÷ 2,080 = 81%"); a round with no went-in figure keeps the capacity.
                     // The sold percentage is sold over THIS MONTH'S SALES TARGET: the planned quantity the
@@ -789,7 +826,8 @@
                dragged onto another month, and a click opens the percentages for it. */
             const esc = v => String(v).replace(/"/g, '&quot;');
             const editOn = !!opt.editable && opt.editPlot === r.plot;
-            const tgtHere = new Set((r.tgtEdit || []).map(q => q.cur));
+            // A month is drawn as draggable when a transplant lands in it OR a sales target was moved into it.
+            const tgtHere = new Set((r.tgtEdit || []).flatMap(q => [q.cur, q.scur]));
             const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
             const undo = editOn && opt.undoCount > 0 ? `<button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change" aria-label="Undo the last target change"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
             let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
@@ -810,15 +848,17 @@
                 // The transplant target is the total alone (the office: "transplant
                 // target: xxxx (total 号码就好)").
                 const tipTT = x.trPlan > 0 ? `Transplant target: ${fmt(x.trPlan)}${x.trTarget && !x.trTarget.show ? ' (small month, not shown)' : ''}` : '';
-                const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
+                // A sales target moved into a small month is shown, or it could not be seen or dragged again.
+                const salesMoved = (r.tgtEdit || []).some(q => q.scur === x.ym && q.skeyed);
+                const tS = x.colPlan > 0 && (!x.colTarget || x.colTarget.show || salesMoved), tT = x.trPlan > 0 && (!x.trTarget || x.trTarget.show);
                 const tipT = !tS && !tT ? [tipTS, tipTT].filter(Boolean).join('&#10;') : '';
                 const tipT2 = tipT;
-                const tLine0 = tT ? `<span class="ln t" title="${tipTT}">${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
+                const tLine0 = tT ? `<span class="ln t"${editOn ? '' : ` title="${tipTT}"`}>${fig(x.trPlan, x.trTarget && x.trTarget.pct != null ? x.trTarget.pct : pctOf(x.trPlan), '🌱')}</span>` : '';
                 // In edit mode each batch is its own draggable chip (the office: 格子里要把两个批次分开, 我才能拖动各个批次).
                 // split the cell into two parts, sales on top and transplant below; otherwise the chips share one part.
                 const movable = editOn && (tgtHere.has(x.ym) || tgtHere.has(lpShiftYM(x.ym, 1)));
-                const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
-                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s" title="${tipTS}">${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
+                const drag = editOn ? ` tgt-edit${movable ? ' tgt-can' : ''}${(tS || tT) ? ' tgt-has' : ''}" data-tgt-drop="1" data-tgt-plot="${esc(r.plot)}" data-tgt-ym="${x.ym}"${movable ? ' draggable="true"' : ''}` : '"';
+                tg += `<div class="lp-rot-cc tgt lp-rot-top${fut}${z}${tS && tT ? ' two' : ''}${drag}${ga(R, 3 + mi)}${tipT2 && !editOn ? ` title="${tipT2}"` : ''}>${tS ? `<span class="ln s"${editOn ? '' : ` title="${tipTS}"`}>${fig(x.colPlan, x.colTarget ? x.colTarget.pct : pctOf(x.colPlan), '$')}</span>` : ''}${tLine0}</div>`;
                 /* The Actual hover, the office: one line a batch, sold so far over what
                    went in, then the balance, culled or still selling. */
                 const bl = x.colBatches || [];
@@ -833,7 +873,7 @@
                     const L = ['Batch&#9;Transplant qty&#9;Actual sales&#9;{span}Sold percentage']
                         .concat(bl.map(b => `${b.batch}&#9;${fmt(b.tr)}&#9;${fmt(b.sold)}&#9;`))
                         .concat(['—', `Total&#9;${fmt(bl.reduce((a, b) => a + b.tr, 0))}&#9;${fmt(sd)}&#9;${x.colPct != null ? x.colPct + '%' : ''}`]);
-                    if (!bl.every(b => b.culled)) return L.concat([`Balance ${fmt(bal)} (sales on going)`]).join('&#10;');
+                    if (!bl.every(b => b.culled)) return L.concat(['sales ongoing in following month']).join('&#10;');
                     /* The culled figure and rate are the Plots & cycles card own: its
                        3rd culling over its transplanted this cycle (B11 3,062, 25.26%). */
                     const ta = bl.reduce((a, b) => a + b.tAdj, 0), c3 = bl.reduce((a, b) => a + b.c3, 0);
@@ -852,7 +892,8 @@
                 // "只需要show plan和cumulative的").
                 // ONE colour for sales, never light to dark (the office: "sales我也不要
                 // 浅到深 固定一个颜色就好").
-                const sl = x.colMine > 0 ? `<span class="ln s s1" title="${tipASx}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
+                // A month with no batch of its own sales target has no actual figure (the office: B11 Aug has nothing).
+                const sl = x.colMine > 0 && (x.colBatches || []).length ? `<span class="ln s s1" title="${tipASx}">${fig(x.colCum, x.colPct, '$')}</span>` : '';
                 const tl = x.tr > 0 && !x.trHide ? `<span class="ln t t1" title="${tipAT}">${fig(x.tr, x.trPct != null ? x.trPct : pctOf(x.tr), '🌱')}</span>` : '';
                 const tipA = !sl && !tl ? [x.col > 0 ? tipASx : '', tipAT].filter(Boolean).join('&#10;') : '';
                 /* Fast or slow against the Settings months, under the figure it is about. */
@@ -862,7 +903,7 @@
                     const word = L.lag > 0 ? mo + ' late' : L.lag < 0 ? mo + ' early' : 'on time';
                     if (L.dueS) { const w = L.dueS === L.dueE ? L.dueS : L.dueS + ' to ' + L.dueE;
                         return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${what}: target ${w}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' late' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' early' : 'on time'}">${word}</span>`; }
-                    const tip = `${what}: due ${due} months after ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
+                    const tip = `${what}: sales target ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
                     return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${tip}">${word}</span>`;
                 };
                 // Each tag sits right under the figure it is about.

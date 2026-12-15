@@ -142,6 +142,10 @@ function reply(url) {
                                                    categories: null, is_admin: true }];
   if (url.includes('nelos_categories'))  return CATEGORIES;
   if (url.includes('nelos_modules'))     return MODULES;
+  /* The dock asks nelos_seat_holders first (every seat, home and extra,
+     RUN_ME_nelos_handler_many_systems.sql) in the columns nelos_handlers
+     has, so the same rows answer it. */
+  if (url.includes('nelos_seat_holders')) return HANDLERS;
   if (url.includes('nelos_handlers'))    return HANDLERS;
   if (url.includes('nelos_routes'))      return ROUTES;
   return [];
@@ -253,14 +257,15 @@ console.log('\n── 2. Choosing the work answers it, and shows the answer ─�
   let s = await state(page);
   check('the row arrives once the work is chosen',    s.destShown, true);
   check('filled in from the office’s rule',           s.to, 'mobile');
-  check('the PIC the rule names, too',                s.pic, 'u-admin2');
+  /* The office took the PIC off (Dec 2026): there is no box to fill. */
+  check('and there is NO PIC box at all',             s.pic, null);
 
   /* Picking the work is the later act, so it wins — and it has to move the
      answer every time, not only the first. */
   await pickWork(page, 'From Culling Calculator - Request Drone Flight');
   s = await state(page);
   check('a different work moves it again',            s.to, 'audit');
-  check('and its PIC with it',                        s.pic, 'u-auditor');
+  check('and still no PIC box',                       s.pic, null);
 
   /* The one title the FC Portal both raises and solves. */
   await pickWork(page, 'Repair Maintenance Work');
@@ -280,7 +285,7 @@ console.log('\n── 3. No rule falls back to the system that raised it ──'
   await pickWork(page, 'Nobody Set A Rule For This');
   const s = await state(page);
   check('a work with no rule stays with FC Portal',   s.to, 'scan');
-  check('and does not keep the last work’s PIC',      s.pic, '');
+  check('and still no PIC box',                       s.pic, null);
   check('the row is still on screen to be overridden', s.destShown, true);
   await page.close();
 }

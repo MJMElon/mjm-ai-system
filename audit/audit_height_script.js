@@ -840,7 +840,29 @@ window.openMultiBatchForm=openMultiBatchForm;   // legacy alias
 window.openPlotForm=openMultiBatchForm;
 
 /* Sample entry handler for the per-plot form. */
+/* A height is keyed as at most THREE DIGITS, the office ask: 999 cm is
+   far past any seedling, so a fourth digit is a slip (1417 for 141.7) and
+   is not let in. One decimal is kept after them, the 0.1 cm the box steps
+   by.
+   Asked on every keystroke in all three forms (one plot, a plot of several
+   batches, the single-record form) before the figure is read, so what is
+   stored is what the box shows. A box holding something the browser cannot
+   read yet (a lone dot) is left alone. */
+const HEIGHT_MAX_DIGITS = 3;
+function capHeight(el){
+  if(!el) return;
+  const v = String(el.value == null ? '' : el.value);
+  if(!v) return;
+  const parts = v.split('.');
+  const whole = parts[0].replace(/[^0-9]/g, '').slice(0, HEIGHT_MAX_DIGITS);
+  const dec = parts.length > 1 ? parts.slice(1).join('').replace(/[^0-9]/g, '').slice(0, 1) : null;
+  const next = dec != null && dec !== '' ? whole + '.' + dec : whole;
+  if(next !== v && !(dec === '' && next === whole)) el.value = next;
+}
+window.capHeight = capHeight;
+
 function onPlotHeightInput(n, el){
+  capHeight(el);
   plotFormState['s'+n]=el.value.trim();
   markHeightOver(el);
   const fb=document.getElementById('mf-s'+n+'-fb');
@@ -1114,6 +1136,7 @@ function _mfCardHtml(b){
 
 /* ── Per-batch handlers, all namespaced by batch on the state Map ── */
 function onMultiHeightInput(batch, n, el){
+  capHeight(el);
   const st=_mfGet(batch);
   st['s'+n]=el.value.trim();
   markHeightOver(el);
@@ -1677,6 +1700,7 @@ function populateForm(r){
   if(note){note.classList.remove('error');note.textContent=t('photo_3_req');}
 }
 function onHeightInput(n,el){
+  capHeight(el);
   formState['s'+n]=el.value.trim();updateAvg();
   markHeightOver(el);
   const fb=document.getElementById('s'+n+'-fb');

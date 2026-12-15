@@ -145,6 +145,59 @@
         .scroll-x-fade::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
 
         /* Customer order grid */
+        .rn-btn{font-size:11px;font-weight:800;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;}
+        .rn-btn:disabled{opacity:.5;cursor:default;}
+        .rn-btn-go{background:#f97316;border-color:#f97316;color:#fff;}
+        .rn-btn-del{color:#b91c1c;border-color:#fecaca;}
+        .rn-in{font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;outline:none;}
+        .rn-lbl{display:block;font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+        .rn-err{font-size:11px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;margin-bottom:10px;}
+        .rn-badge{display:inline-block;font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+        .rn-wait{background:#fef3c7;color:#92400e;} .rn-part{background:#dbeafe;color:#1d4ed8;} .rn-done{background:#dcfce7;color:#166534;} .rn-cull{background:#fee2e2;color:#b91c1c;}
+        .rn-list-h{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:#475569;margin:0 0 .5rem;}
+        /* RETURN NOTE LIST: one calm system. MJM green is the brand accent,
+           orange only marks OUT. Same block on operation_stock_sales.html. */
+        .rn-big{display:grid;grid-template-columns:1fr 1fr;gap:14px;border-radius:0;overflow:visible;box-shadow:none;margin:0 0 1.5rem;}
+        .rn-big-half{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:128px;padding:20px 16px;border-radius:18px;cursor:pointer;
+          backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 18px -10px rgba(15,23,42,.18),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .15s ease,box-shadow .15s ease;filter:none;}
+        .rn-big-half:hover{filter:none;transform:translateY(-1px);box-shadow:0 10px 22px -12px rgba(15,23,42,.22),inset 0 1px 0 rgba(255,255,255,.7);}
+        .rn-big-half:active{transform:translateY(0);}
+        .rn-big-in{background:linear-gradient(135deg,rgba(22,101,52,.10),rgba(22,101,52,.04));border:1px solid rgba(22,101,52,.22);color:#14532d;}
+        .rn-big-out{background:linear-gradient(135deg,rgba(194,110,50,.11),rgba(194,110,50,.04));border:1px solid rgba(194,110,50,.26);color:#7c3d12;}
+        .rn-big-arrow{font-size:22px;line-height:1;opacity:.75;}
+        .rn-big-word{font-size:26px;font-weight:900;letter-spacing:.18em;line-height:1.1;}
+        .rn-big-sub{font-size:11.5px;font-weight:700;opacity:.8;text-align:center;line-height:1.35;min-height:2.7em;display:flex;align-items:center;}
+        .rn-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;min-width:64px;padding:0 12px;font-size:11px;font-weight:800;letter-spacing:.02em;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;transition:background .15s,border-color .15s;}
+        .rn-btn-go{background:#166534;border-color:#166534;color:#fff;}
+        .rn-btn-go:hover{background:#14532d;border-color:#14532d;}
+        .rn-btn-del{background:#fff;color:#b91c1c;border-color:#e2e8f0;}
+        .rn-btn-del:hover{border-color:#fca5a5;background:#fef2f2;}
+        .rn-ic{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#334155;cursor:pointer;transition:background .15s,border-color .15s;}
+        .rn-ic:hover{background:#f8fafc;border-color:#cbd5e1;}
+        .rn-ic-approve{background:#166534;border-color:#166534;color:#fff;}
+        .rn-ic-approve:hover{background:#14532d;border-color:#14532d;}
+        .rn-ic-del{color:#b91c1c;}
+        .rn-ic-del:hover{background:#fef2f2;border-color:#fca5a5;}
+        .rn-ic-unlock{color:#b45309;}
+        .rn-ic-review{background:#166534;border-color:#166534;color:#fff;}
+        .rn-ic-review:hover{background:#14532d;border-color:#14532d;}
+        .rn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+        .rn-acts{display:inline-flex;flex-wrap:nowrap;white-space:nowrap;gap:6px;justify-content:flex-end;align-items:center;}
+        .rn-list-h{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:#475569;margin:0 0 .6rem;padding-left:10px;border-left:3px solid #166534;}
+        .rn-table-wrap{border:1px solid #e2e8f0;border-radius:14px;background:#fff;}
+        .rn-list-table{table-layout:fixed;font-size:12px;}
+        .rn-list-table thead th{background:#f8fafc;color:#64748b;font-size:10px;font-weight:800;letter-spacing:.07em;padding:10px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .rn-list-table tbody td{padding:0 12px;height:52px;border-bottom:1px solid #f1f5f9;color:#1e293b;font-weight:600;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;}
+        .rn-list-table tbody tr:last-child td{border-bottom:0;}
+        .rn-list-table tbody tr:hover{background:#f8fafc;}
+        .rn-list-table th.l,.rn-list-table td.l{text-align:left;}
+        .rn-list-table th.c,.rn-list-table td.c{text-align:center;}
+        .rn-list-table th.r,.rn-list-table td.r{text-align:right;}
+        .rn-list-table td .t-sub{font-weight:600;color:#64748b;font-size:10.5px;font-family:'Courier New',monospace;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .rn-list-table .rn-mono{font-family:'Courier New',monospace;}
+        .rn-list-table .rn-strong{font-weight:800;color:#14532d;}
+        .rn-list-table td[colspan]{height:auto;padding:24px 12px;}
+        .rn-badge{padding:3px 10px;}
         .cust-table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;}
         .cust-table thead th{background:#f8fafc;color:#475569;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;padding:8px 6px;text-align:center;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
         .cust-table thead th.h-cust{text-align:left;background:#eff6ff;color:#1e3a8a;}
@@ -496,6 +549,10 @@
    live in this page and not in a Tailwind class shared_responsive.css can
    reach. Generated: the list is every rule above under 11px. */
 @media (max-width:767.98px){
+  .rn-lbl,
+  .rn-badge,
+  .rn-list-table thead th,
+  .rn-list-table td .t-sub,
   .combo-switch-btn .csw-sub,
   .mat-table .mat-age,
   .mat-table thead th,
@@ -894,6 +951,7 @@
                 <div class="ph-tabs" id="cust-main-tabs">
                     <button type="button" class="ph-tab active" data-main-tab="booking" onclick="selectCustMainTab('booking')">📦 Booking</button>
                     <button type="button" class="ph-tab" data-main-tab="collection" onclick="selectCustMainTab('collection')">📥 Collection</button>
+                    <button type="button" class="ph-tab" data-main-tab="return" onclick="selectCustMainTab('return')">↩️ Return Note (RN)</button>
                 </div>
                 <input id="cust-search" type="text" placeholder="Search customer / order #" oninput="renderActiveCustView()"
                     class="text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500"
@@ -914,6 +972,10 @@
                     <span class="inline-block px-1 rounded" style="background:#fef3c7;color:#a16207;font-weight:900;border:1px dashed #fcd34d;">amber</span> = booked for collection
                 </div>
             </div>
+
+            <!-- Return Note: seedlings a customer brought back. Drawn by
+                 operation_return_notes.js, rules in shared_return_notes.js. -->
+            <div id="cust-view-return" class="hidden"></div>
 
             <div id="cust-view-collection" class="hidden">
                 <!-- Every month with a collection stays in the table forever —
@@ -1187,7 +1249,9 @@
 
 <script src="../shared/shared_stock_analysis.js?v=3"></script>
 <script src="../shared/shared_people.js?v=1"></script>
-<script src="operation_stock_sales.js?v=33"></script>
+<script src="../shared/shared_return_notes.js?v=4"></script>
+<script src="operation_stock_sales.js?v=35"></script>
+<script src="operation_return_notes.js?v=10"></script>
 <!-- Page-access guard: this page can be locked per user in the module's
      Module Assess Control (operation_user_access.html). Fails open on read errors. -->
 <script src="../shared/shared_supabase.js"></script>

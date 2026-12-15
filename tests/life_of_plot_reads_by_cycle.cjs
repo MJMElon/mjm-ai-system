@@ -350,7 +350,7 @@ const DATA = {
   ok(!capWords, 'the plot cell carries no capacity line', capWords);
   ok(R.tg[2] && R.tg[2].t === '100%', 'Transplant target March: what went in 10 months earlier (May 2025, 12,121, the whole of its cycle: 100%)', R.tg[2]);
   ok(R.ac[4] && R.ac[4].s === '14%', 'Actual sales May reads CUMULATIVE: 1,200 + 600 = 1,800 collected, 14% of the 12,121 the round put in (the office: over what this round put in, not the capacity)', R.ac[4]);
-  ok(R.ac[3] && R.ac[3].s === '13%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (13% of the 12,121 the round put in; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
+  ok(R.ac[3] && R.ac[3].s === '9%' && R.tg[1].s === '90%', 'Sales B11: April actual 1,200 (9% of the 12,121 its February target group put in; the cancelled DO left out), February target 90% of 12,121', [R.ac[3], R.tg[1]]);
   ok(R.ac[3] && R.ac[3].l === '2 mo late', 'FAST OR SLOW: the May 2025 cycle first sold in April 2026, the 11th month against 9, 2 months late', R.ac.map(c => c.l));
   ok(R.ac[6] && R.ac[6].l === '4 mo late', '…and the next cycle went in July 2026, 14 months after the last against 10, 4 months late', R.ac[6]);
   ok(R.ac.filter(c => c.l).length === 2, '…and only on the month it happened', R.ac.map(c => c.l));
@@ -625,13 +625,16 @@ const DATA = {
   await p10.click('#lp-ce-add').catch(() => {});
   const boxes10 = await p10.evaluate(() => document.querySelectorAll('.lp-ce-cyc').length);
   ok(before10 === 1 && boxes10 === 2, 'Edit cycles turns the cycle cards into drop targets; + Add cycle adds an empty one', [before10, boxes10]);
-  await p10.evaluate(() => {
-    const chip = document.querySelector('.lp-ce-cyc tr[data-b="275"]'), to = document.querySelector('.lp-ce-cyc[data-ci="1"]');
-    const dt = new DataTransfer();
-    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-    to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
-    to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-  });
+  // A real mouse drag: press the 275 row, move, release over the new (empty) cycle card.
+  {
+    const src = await p10.locator('.lp-ce-cyc tr[data-b="275"]').boundingBox();
+    const dst = await p10.locator('.lp-ce-cyc[data-ci="1"]').boundingBox();
+    await p10.mouse.move(src.x + 40, src.y + src.height / 2);
+    await p10.mouse.down();
+    await p10.mouse.move(src.x + 60, src.y + src.height / 2 + 10, { steps: 3 });
+    await p10.mouse.move(dst.x + 200, dst.y + 40, { steps: 12 });
+    await p10.mouse.up();
+  }
   if (process.env.SHOT) await p10.screenshot({ path: path.join(process.env.SHOT, 'lop_cycle_edit.png'), fullPage: true });
   const moved10 = await p10.evaluate(() => [...document.querySelectorAll('.lp-ce-cyc')].sort((a, b) => a.dataset.ci - b.dataset.ci).map(c => [...c.querySelectorAll('tbody tr[data-b]')].map(x => x.dataset.b).join()));
   ok(moved10.join('|') === '240,270|275', 'dragging the whole 275 row onto the new cycle moves it there', moved10);

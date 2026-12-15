@@ -425,7 +425,13 @@
     var u = me();
     var open = { unrestricted: true, home: null, cats: null, userId: u.id || null };
 
-    if (await isNelosAdmin(token)) return (_scope = open);
+    /* AN ADMIN OR AN HQ ACCOUNT STILL HAS SEATS. Seeing every case is a
+       permission and not a workload, so it used to end here with nothing
+       personally owed: with no PIC on a case any more (RUN_ME_nelos_no_pic
+       .sql), an HQ handler holding a seat in Nursery Operation had an empty
+       to-do list over a case routed to that system. So the seats are always
+       read, and only a person who holds NO seat anywhere keeps the empty
+       list. isNelosAdmin is no longer a shortcut past them. */
     if (!u.id) return (_scope = open);
 
     try {
@@ -440,15 +446,9 @@
       var rows = await res.json();
       var row = Array.isArray(rows) ? rows[0] : rows;
       if (!row) return (_scope = open);
-      if (row.is_admin) return (_scope = open);
-      if (row.sees_all) return (_scope = open);            // HQ system
-
-      // Kept in step with shared_nelos.js: never set up at all still sees
-      // everything, but once there IS a handler row it governs, empty or
-      // not. row.has_row arrives with migration_nelos_access.sql.
-      if (row.has_row === false || (row.has_row === undefined && !row.primary_module)) {
-        return (_scope = open);
-      }
+      var extra = extraSeatsOf(row);
+      // No seat anywhere: nothing is personally owed, whatever they may see.
+      if (!row.primary_module && !Object.keys(extra).length) return (_scope = open);
 
       var list = Array.isArray(row.categories) ? row.categories.filter(Boolean) : [];
       var cats = null;
@@ -460,6 +460,7 @@
         unrestricted: false,
         home: row.primary_module || null,
         seatNo: (row.seat_no === undefined ? null : row.seat_no),
+        extra: extra,
         cats: cats,
         userId: u.id
       });
@@ -494,12 +495,29 @@
     return Array.isArray(c.assignee_ids) && c.assignee_ids.some(function (x) { return String(x) === String(uid); });
   }
 
+  /* THE OTHER SEATS SOMEBODY HOLDS. A person may handle more than one system
+     (shared/RUN_ME_nelos_handler_many_systems.sql): their home is
+     primary_module and seat_no, and every other seat comes back from
+     nelos_my_scope() as extra_seats, a list of module and seat. Answers
+     { module: seat }. A database before that file answers {}. Kept in step
+     with shared_nelos.js, Mobile NelosBlock.jsx and FC-Portal lib/nelos.js. */
+  function extraSeatsOf(row) {
+    var out = {};
+    (Array.isArray(row && row.extra_seats) ? row.extra_seats : []).forEach(function (e) {
+      if (e && e.module) out[e.module] = (e.seat == null ? null : Number(e.seat));
+    });
+    return out;
+  }
+
   function isMine(c, sc) {
     var uid = sc && sc.userId;
     if (c.assignee_id) return isPic(c, uid);
     if (!sc || sc.unrestricted) return false;
-    if (!sc.home || queueOf(c) !== sc.home) return false;
-    if (c.assigned_seat_no != null && c.assigned_seat_no !== sc.seatNo) return false;
+    var q = queueOf(c);
+    var mySeat = (sc.home && q === sc.home) ? sc.seatNo
+      : (sc.extra && Object.prototype.hasOwnProperty.call(sc.extra, q) ? sc.extra[q] : undefined);
+    if (mySeat === undefined) return false;
+    if (c.assigned_seat_no != null && c.assigned_seat_no !== mySeat) return false;
     if (!sc.cats) return true;
     return !!c.category && !!sc.cats[c.category];
   }
@@ -518,14 +536,30 @@
 
     if (!me().id) return { rows: [], error: 'no-session' };
 
-    var query = function (cols) {
-      var q = CFG.url + '/rest/v1/nelos_cases' +
-              '?select=' + encodeURIComponent(cols) +
-              '&status=in.(' + statusIn + ')' +
-              '&order=' + (order || 'due_date.asc.nullslast,created_at.asc') +
-              '&limit=' + LIMIT;
-      if (OPT_SOURCE) q += '&source_module=eq.' + encodeURIComponent(OPT_SOURCE);
-      return fetch(q, { headers: authHeaders(token) });
+    /* EVERY open case is read, page by page, and only THEN narrowed to this
+       person. It used to read the first LIMIT cases of the whole company and
+       narrow those, so once more than LIMIT cases were open, a case assigned
+       to somebody by name could sit past the cut and never reach their dock
+       at all (the Pre Nursery auditor: his cases were rows 101 and 146 to
+       148 of 148, behind a read of 60). LIMIT now caps what is SHOWN. */
+    var PAGE = 500, MAX_PAGES = 20;
+    var query = async function (cols) {
+      var all = [];
+      for (var pg = 0; pg < MAX_PAGES; pg++) {
+        var q = CFG.url + '/rest/v1/nelos_cases' +
+                '?select=' + encodeURIComponent(cols) +
+                '&status=in.(' + statusIn + ')' +
+                '&order=' + (order || 'due_date.asc.nullslast,created_at.asc') + ',id.asc' +
+                '&limit=' + PAGE + '&offset=' + (pg * PAGE);
+        if (OPT_SOURCE) q += '&source_module=eq.' + encodeURIComponent(OPT_SOURCE);
+        var r = await fetch(q, { headers: authHeaders(token) });
+        if (!r.ok) return r;                     // the column fallback reads the status
+        var part = await r.json();
+        if (!Array.isArray(part)) return { ok: true, status: 200, json: async function () { return part; } };
+        all = all.concat(part);
+        if (part.length < PAGE) break;
+      }
+      return { ok: true, status: 200, json: async function () { return all; } };
     };
 
     try {
@@ -559,7 +593,7 @@
       });
       // Narrow to what this person is set up to see (User Setting page).
       var sc = await loadScope(token);
-      rows = rows.filter(function (c) { return isMine(c, sc); });
+      rows = rows.filter(function (c) { return isMine(c, sc); }).slice(0, LIMIT);
       return { rows: rows, error: null };
     } catch (e) {
       return { rows: [], error: 'network' };
@@ -1113,36 +1147,17 @@
             '<input class="nd-in" id="nd-f-title" maxlength="300" autocomplete="off" ' +
                    'placeholder="Choose a system first" disabled>' +
           '</div>' +
-          /* Who it goes to, on one row: the system, then the person in it.
-             They are one decision asked in two parts, the PIC list is
-             filled from whatever the system beside it says, and BOTH are
-             filled in by the routing rule when a work is chosen. Changing
-             either afterwards overrides the rule for this one case, which
-             is the whole reason they are still here and not a line of
-             text.
+          /* Who it goes to: the system. There is NO PIC — the office took
+             it off (PIC remove, Dec 2026). A case lands in the system and
+             every handler there sees it; nobody is named.
 
              AND THE ROW IS NOT ON SCREEN UNTIL IT HAS AN ANSWER — see
              showDest(). Standing open over an unchosen work it asked a
-             question the form was about to answer itself, which read as
-             two contradictory instructions: pick who solves this, over a
-             Work list full of jobs this system does not solve. */
-          '<div class="nd-fld nd-2" id="nd-f-dest" hidden>' +
-            '<div>' +
-              '<label class="nd-lbl" for="nd-f-to">Assign to</label>' +
-              '<select class="nd-in" id="nd-f-to">' +
-                '<option value="">— choose —</option></select>' +
-            '</div>' +
-            '<div>' +
-              '<label class="nd-lbl" for="nd-f-pic">PIC (up to 3)</label>' +
-              '<select class="nd-in" id="nd-f-pic" disabled>' +
-                '<option value="">Anyone</option></select>' +
-              /* Up to three people in charge (assignee_ids). The first box
-                 is the one the routing rule fills; the other two are extra. */
-              '<select class="nd-in nd-pic-x" id="nd-f-pic2" disabled style="margin-top:6px">' +
-                '<option value="">+ 2nd PIC (optional)</option></select>' +
-              '<select class="nd-in nd-pic-x" id="nd-f-pic3" disabled style="margin-top:6px">' +
-                '<option value="">+ 3rd PIC (optional)</option></select>' +
-            '</div>' +
+             question the form was about to answer itself. */
+          '<div class="nd-fld" id="nd-f-dest" hidden>' +
+            '<label class="nd-lbl" for="nd-f-to">Assign to</label>' +
+            '<select class="nd-in" id="nd-f-to">' +
+              '<option value="">— choose —</option></select>' +
           '</div>' +
           '<div class="nd-fld nd-2">' +
             '<div>' +
@@ -1880,9 +1895,17 @@
          `*` for the same reason the categories are: seat_no arrives with
          migration_nelos_seats.sql and naming it on a database without it
          empties the PIC list instead of leaving out one field. */
-      var res = await fetch(CFG.url + '/rest/v1/nelos_handlers' +
-                            '?select=*',
+      /* nelos_seat_holders first: every seat, home AND the other systems a
+         person sits in (shared/RUN_ME_nelos_handler_many_systems.sql), in
+         the columns nelos_handlers has. A database before that file has no
+         view, and the old table answers. */
+      var res = await fetch(CFG.url + '/rest/v1/nelos_seat_holders?select=*',
                             { headers: authHeaders(token) });
+      if (!res.ok) {
+        res = await fetch(CFG.url + '/rest/v1/nelos_handlers' +
+                          '?select=*',
+                          { headers: authHeaders(token) });
+      }
       if (!res.ok) return (_people = []);
       var rows = await res.json();
       return (_people = Array.isArray(rows) ? rows : []);
@@ -1950,41 +1973,6 @@
   function workRow(name) {
     if (!name) return null;
     return workList().filter(function (x) { return x.name === name; })[0] || null;
-  }
-
-  /* THE SEAT THE OFFICE SET FOR THE CHOSEN WORK, and only while the
-     destination is still the one the title names. Overriding Assign to
-     sends this one case to another system, where that number is a
-     different person or nobody at all — so the seat does not travel with
-     it, and the whole of the new queue takes the case. */
-  function seatOfWork() {
-    var row = workRow(formEl.querySelector('#nd-f-work').value);
-    if (!row || row.pic_seat_no == null) return null;
-    if (formEl.querySelector('#nd-f-to').value !== row.module_key) return null;
-    return Number(row.pic_seat_no);
-  }
-
-  /* WHO HOLDS A SEAT, e.g. who "Admin 2" is. The office sets the PIC on
-     Case Routing as a seat, because a seat is a job and outlasts whoever is
-     sitting in it; the box on this form names a person. Nobody in that
-     seat answers empty, which leaves the PIC unset — the whole queue takes
-     it, which is what no PIC has always meant. */
-  function seatHolder(moduleKey, seatNo) {
-    if (!moduleKey || seatNo == null || seatNo === '') return '';
-    var p = (_people || []).filter(function (x) {
-      return x.primary_module === moduleKey && Number(x.seat_no) === Number(seatNo);
-    })[0];
-    return p ? String(p.user_id) : '';
-  }
-
-  /* Sorted by name inside the system: the pin decides who is in the list,
-     the name decides the order. */
-  function picsFor(moduleKey) {
-    if (!moduleKey) return [];
-    return (_people || [])
-      .filter(function (p) { return p.primary_module === moduleKey; })
-      .map(function (p) { return { id: p.user_id, name: p.full_name || p.email || 'Unnamed' }; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
 
   /* Priority is no longer asked for. It is a property of the KIND of case,
@@ -2128,7 +2116,8 @@
              fact('Nursery (Plot)', where) +
              fact('Assigned to', esc(SOURCE_LABEL[f.assigned_module || f.source_module] ||
                                      f.assigned_module || f.source_module || '')) +
-             fact('PIC', f.assignee_name ? esc(f.assignee_name) : '<em>Unassigned</em>') +
+             /* Only an older case names a PIC; new ones never do. */
+             (f.assignee_name ? fact('PIC', esc(f.assignee_name)) : '') +
              /* Only where there is one. It is optional on the form, so a
                 dash here on every case that has none would be a row of
                 nothing on most of them. Opens the map, which is the only
@@ -2674,12 +2663,6 @@
         typed.disabled = false;
         typed.value = editing.title || '';
       }
-      var picsWas = Array.isArray(editing.assignee_ids) && editing.assignee_ids.length
-        ? editing.assignee_ids : (editing.assignee_id ? [editing.assignee_id] : []);
-      ['#nd-f-pic', '#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel, i) {
-        var x = formEl.querySelector(sel);
-        if (x) x.value = picsWas[i] ? String(picsWas[i]) : '';
-      });
       formEl.querySelector('#nd-f-nursery').value = editing.nursery_name || '';
       onNursery();
       formEl.querySelector('#nd-f-plot').value = editing.plot_name || '';
@@ -2700,17 +2683,14 @@
     }, 60);
   }
 
-  /* Changing the system invalidates the PIC, which is a list of the people
-     pinned to it.
-
-     THE WORK LIST IS NO LONGER ONE OF THEM. It is the titles the raising
+  /* Changing the system. The work list is the titles the raising
      system may raise, so the destination cannot change it — rebuilding it
      here writes the same options back, and that is deliberately left in
      rather than pulled apart: this runs on every path into the form, and a
      list drawn in one place is one place for it to be wrong. */
   function onAssignTo() {
     var key = formEl.querySelector('#nd-f-to').value;
-    var works = workList(), pics = picsFor(key);
+    var works = workList();
     var keep = formEl.querySelector('#nd-f-work').value;
 
     var sel = formEl.querySelector('#nd-f-work');
@@ -2737,29 +2717,6 @@
         : 'Choose a system first';
     }
 
-    var pic = formEl.querySelector('#nd-f-pic');
-    pic.disabled = !key;
-    pic.innerHTML = opt('', key && !pics.length ? 'Nobody pinned yet'
-                                                : 'Anyone') +
-      pics.map(function (p) { return opt(p.id, p.name); }).join('');
-    ['#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel, i) {
-      var x = formEl.querySelector(sel);
-      if (!x) return;
-      x.disabled = !key || !pics.length;
-      x.innerHTML = opt('', i ? '+ 3rd PIC (optional)' : '+ 2nd PIC (optional)') +
-        pics.map(function (p) { return opt(p.id, p.name); }).join('');
-    });
-  }
-
-  /* THE PICS CHOSEN, first box first, no blanks and no repeats. */
-  function chosenPics() {
-    var out = [];
-    ['#nd-f-pic', '#nd-f-pic2', '#nd-f-pic3'].forEach(function (sel) {
-      var x = formEl.querySelector(sel);
-      var v = x && x.value;
-      if (v && out.indexOf(v) < 0) out.push(v);
-    });
-    return out;
   }
 
   /* CHOOSING THE WORK SAYS WHERE IT GOES, because that is what the office
@@ -2815,19 +2772,9 @@
 
     if (to.value !== dest) {
       to.value = dest;
-      onAssignTo();                       // the PIC list belongs to the system
+      onAssignTo();
     }
 
-    /* THE PIC, where the office named one and the person has not already
-       chosen somebody themselves. The box is a PERSON and the setting is a
-       SEAT, so the seat is resolved to whoever holds it in that system —
-       and a seat nobody holds names nobody rather than clearing the list. */
-    var pic = formEl.querySelector('#nd-f-pic');
-    var wantId = row && row.pic_user_id ? String(row.pic_user_id) : seatHolder(dest, row && row.pic_seat_no);
-    if (wantId && !pic.value &&
-        Array.prototype.some.call(pic.options, function (o) { return o.value === wantId; })) {
-      pic.value = wantId;
-    }
     showDest();
   }
 
@@ -3145,11 +3092,6 @@ async function uploadPhoto(token) {
       return formError('Could not add the file — ' + (e && e.message ? e.message : 'try again') + '.');
     }
 
-    var picSel = formEl.querySelector('#nd-f-pic');
-    var picIds = chosenPics();
-    var picId  = picIds[0] || null;
-    var picName = picId ? (Array.prototype.filter.call(picSel.options, function (o) { return o.value === picId; })[0] || {}).text || null : null;
-
     var u = me();
     var row = {
       title:           title.slice(0, 300),
@@ -3168,32 +3110,13 @@ async function uploadPhoto(token) {
       source_ref:      sourceRef(),
       nursery_name:    formEl.querySelector('#nd-f-nursery').value || null,
       plot_name:       formEl.querySelector('#nd-f-plot').value || null,
-      assignee_id:     picId,
-      assignee_name:   picName,
       due_date:        dueFromWork(),
-      /* up to three PICs, RUN_ME_nelos_three_pics.sql; the database keeps
-         assignee_id the first of them and the name the whole list */
-      assignee_ids:    picIds.length ? picIds : null,
       raised_by:       u.name,
       raised_by_id:    u.id
     };
-    /* THE SEAT, so the office setting actually reaches the case. The
-       trigger cannot supply it: it returns early on a case that already
-       names its queue — "routing is the default, not a rule" — and this
-       form always names one, so a PIC set as "Admin 2" on Case Routing had
-       never once landed on a case raised from a form. isMine() reads
-       assigned_seat_no, and NULL there means the whole queue, which is
-       what no PIC means and stays the default.
-
-       Sent only when there is one, so a database that has not run the
-       routing migration still takes the insert. */
-    var seatNo = seatOfWork();
-    if (seatNo != null) row.assigned_seat_no = seatNo;
-    /* An EDIT that moved the work from a seated title to an unseated one
-       has to clear the old seat, or the case stays in a seat nobody chose.
-       Only on an edit of a listed work, so a fresh insert on a database
-       without the column is still never sent it. */
-    else if (was && fromList) row.assigned_seat_no = null;
+    /* NO PIC AND NO SEAT. The office took the PIC off (Dec 2026): a new
+       case names nobody and lands with the whole system. An EDIT sends
+       neither field, so an older case keeps whoever it already names. */
 
     // photo_url arrives with migration_nelos_case_tools.sql. Only send the
     // column when there is a photo, so a database without it still takes

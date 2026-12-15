@@ -209,7 +209,7 @@ if (F.rot) {
   ok(bb.map(b => b.batch + ':' + b.sold + '/' + b.total).join() === '228:2693/3074,229:5019/9047', 'Aug lists 228 and 229, sold over what went in', bb);
   if (F.grid) {
     const h = F.grid(rows, { year: 2026, todayYM: '2026-12', set: {}, hover: true });
-    ok(/Batch&#9;Transplant qty&#9;Actual sales&#9;\{span\}Sold percentage&#10;228&#9;3,074&#9;2,693&#9;&#10;229&#9;9,047&#9;5,019&#9;&#10;—&#10;Total&#9;12,121&#9;7,712&#9;\d+%&#10;Balance 4,409 \(sales on going\)/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
+    ok(/Batch&#9;Transplant qty&#9;Actual sales&#9;\{span\}Sold percentage&#10;228&#9;3,074&#9;2,693&#9;&#10;229&#9;9,047&#9;5,019&#9;&#10;—&#10;Total&#9;12,121&#9;7,712&#9;\d+%&#10;sales ongoing in following month/.test(h), 'the hover is a table: a row a batch, sold / put in, the total carrying the cell figure, then the balance', cellOf(h, '2026-08'));
   }
   // Once every batch of the round is 3rd culled the balance is the culling.
   model.groups[0].plots[0].batches.forEach(b => { if (b.batch === '228') Object.assign(b, { c3Has: true, c3Qty: 178, tAdj: 3074, c3Date: '2026-06-12' }); if (b.batch === '229') Object.assign(b, { c3Has: true, c3Qty: 2884, tAdj: 9047, c3Date: '2026-06-12' }); });
@@ -225,12 +225,12 @@ if (F.rot) {
     const sa = [['2026-07-05', '237', 653], ['2026-07-06', '241', 827], ['2026-08-05', '237', 300]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty }));
     const g = F.grid(F.rot(m1, 'BNN', 2026, sa, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
     const tip = ym => cellOf(g, ym);
-    ok(/sales on going/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
+    ok(/sales ongoing in following month/.test(tip('2026-07')) && !/culled/.test(tip('2026-07')), 'July: not every batch culled yet, so sales on going', tip('2026-07'));
     bs[0].xferByMonth = { '2026-05': 26 }; bs[1].xferByMonth = { '2026-05': 103 }; bs[2].xferByMonth = { '2026-10': 133 };  // keyed after the culling: still counts in August, the culled month
     const sa2 = sa.concat([['2026-08-06', '234', 103], ['2026-08-07', '237', 36]].map(([day, batch, qty]) => ({ plot: 'B1', day, batch, qty })));
     const g2 = F.grid(F.rot(m1, 'BNN', 2026, sa2, { B1: 2352 }, '2026-12', {}), { year: 2026, todayYM: '2026-12', set: {}, hover: true });
     const tip2 = cellOf(g2, '2026-08');
-    ok(/\{s\}Sold&#9;1,919&#9;81\.59%&#10;\{c\}Culled&#9;171&#9;7\.27%&#10;\{x\}Transferred to -R&#9;262&#9;11\.14%&#10;—&#10;Total&#9;2,352&#9;100\.00%/.test(tip2), 'August: culled 7.27% + sold 81.59% + transferred 11.14% = 100', tip2);
+    ok(/\{s\}Sold&#9;1,816&#9;81\.99%&#10;\{c\}Culled&#9;163&#9;7\.36%&#10;\{x\}Transferred to -R&#9;236&#9;10\.65%&#10;—&#10;Total&#9;2,215&#9;100\.00%/.test(tip2), 'August: 234 is culled in June so it is out; 237 and 241 (culled 2 Aug, still selling into August) carry: sold 81.99% + culled 7.36% + transferred 10.65% = 100', tip2);
   }
   // The transfer is filed under the -R plot it went to and read off the remark onto B1.
   if (F.hist) {

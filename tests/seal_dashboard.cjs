@@ -179,7 +179,11 @@ async function open(browser, port, level, tab) {
                         { id: 2, consent_id: 41, al_number: 'AL-1240', barcode: '010502', seal_no: 10502 },
                         { id: 3, consent_id: 41, al_number: 'AL-1240', barcode: '012005', seal_no: 12005 },
                         { id: 4, consent_id: 41, al_number: 'AL-1240', barcode: '013000', seal_no: 13000 },
-                        { id: 5, consent_id: 9, al_number: 'AL-9999', barcode: '010503', seal_no: 10503 }] };
+                        { id: 5, consent_id: 9, al_number: 'AL-9999', barcode: '010503', seal_no: 10503 },
+                        // Seal used: on DO-1234-01, two scanned, one keyed by hand, the rest went out unscanned.
+                        { id: 6, consent_id: 7, al_number: 'AL-1234', barcode: '009001', seal_no: 9001, do_number: 'DO-1234-01' },
+                        { id: 7, consent_id: 7, al_number: 'AL-1234', barcode: '009002', seal_no: 9002, do_number: 'DO-1234-01' },
+                        { id: 8, consent_id: 7, al_number: 'AL-1234', barcode: '009003', seal_no: 9003, do_number: 'DO-1234-01', keyed_by_hand: true }] };
     window.alert = () => {};
     window.confirm = () => true;
   }, { level, segs: SEGMENTS, probs: PROBLEMS, dels: DELIVERIES, rpc: RPCDATA, ords: ORDERS, hqr: HQ_RECEIPTS });
@@ -271,7 +275,9 @@ async function open(browser, port, level, tab) {
       [['012001 – 020000', '8,000']], 'pressing the cabinet lists what is in it');
     await page.click('#nb-used');
     is(await page.$$eval('#list-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()))),
-      [['009001 – 009600', '600', 'Ah Seng FarmAL-1234', 'DO-1234-01', '12 Oct 2026']], 'Seal used names the seals, the customer, the DO number and the DO date');
+      [['009001 – 009600', '600', '2 scanned1 keyed by hand597 not scanned', 'Ah Seng FarmAL-1234', 'DO-1234-01', '12 Oct 2026', '']],
+      'Seal used names the seals, how each went out (scanned, keyed by hand, not scanned), the customer, the DO number and the DO date');
+    is(await page.$eval('#list-table tbody tr', (r) => r.className), 'row-none', 'a used run with seals not scanned is marked amber, like Seal with Customer');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_used.png', fullPage: true });
     await page.click('#nb-cust');
 
@@ -425,16 +431,38 @@ async function open(browser, port, level, tab) {
     const rp = await page.$$eval('#rp-table tbody tr', (t) => t.map((r) => [r.children[0].textContent.trim(), r.children[2].textContent.trim()]));
     is(await page.$$eval('#rp-table thead th', (t) => t.map((h) => h.textContent.replace(/[▲▼⏷]/g, '').trim())),
       ['Seal range', 'Qty', 'Status', 'Order No.', 'Customer', 'DO number', 'DO date', 'Detail'], 'the report has the order number and the customer in columns of their own');
-    is(await page.$eval('#rp-table table', (t) => t.classList.contains('grid')), true, 'and is drawn as a grid');
+    is(await page.$eval('#rp-table table', (t) => t.classList.contains('inv') && !!t.closest('.inv-wrap')), true, 'and is drawn as the inventory table, in its own scroll box');
+    const look = await page.evaluate(() => {
+      const t = document.querySelector('#rp-table table'), th = t.querySelectorAll('thead th'), td = t.querySelector('tbody tr').children;
+      const cs = (e) => getComputedStyle(e);
+      return { headSticky: cs(th[0]).position, rangeSticky: cs(td[0]).position, rangeLeft: cs(td[0]).left,
+        qty: cs(td[1]).textAlign, qtyHead: cs(th[1]).textAlign, status: cs(td[2]).textAlign, statusHead: cs(th[2]).textAlign,
+        order: cs(td[3]).textAlign, customer: cs(td[4]).textAlign, date: cs(td[6]).whiteSpace, range: cs(td[0]).whiteSpace,
+        vborders: [...td].some((c) => parseFloat(cs(c).borderLeftWidth) > 0 || parseFloat(cs(c).borderRightWidth) > 0),
+        badgeH: td[2].querySelector('.badge').getBoundingClientRect().height,
+        rowH: [...t.querySelectorAll('tbody tr')].slice(0, -1).map((r) => Math.round(r.getBoundingClientRect().height)),
+        wrapScroll: cs(t.closest('.inv-wrap')).overflowX, wrapMax: cs(t.closest('.inv-wrap')).maxHeight };
+    });
+    if (process.env.SEAL_SHOTS) { await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_report.png' });
+      await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+      await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_report_phone.png' });
+      await page.setViewportSize({ width: 1280, height: 720 }); }
+    is([look.headSticky, look.rangeSticky, look.rangeLeft], ['sticky', 'sticky', '0px'], 'the header and the seal range column stay put while it scrolls');
+    is([look.qty, look.qtyHead, look.status, look.statusHead, look.order, look.customer], ['right', 'right', 'center', 'center', 'left', 'left'], 'qty right, status centred, text left, headings with their figures');
+    is([look.range, look.date], ['nowrap', 'nowrap'], 'a seal range and a DO date stay on one line');
+    is(look.vborders, false, 'no vertical borders between cells');
+    is(look.badgeH <= 24, true, 'the status badge is compact');
+    is(new Set(look.rowH).size === 1 && look.rowH[0] <= 48, true, 'every row is one height, and not oversized (' + [...new Set(look.rowH)].join('/') + 'px)');
+    is(look.wrapScroll === 'auto' && look.wrapMax !== 'none', true, 'the box scrolls itself, so its sideways bar is on screen');
     is(await page.$eval('#rp-table tbody tr', (r) => [r.children[3].textContent.trim(), r.children[4].textContent.trim()]), ['AL-1234', 'Ah Seng Farm'],
       'the order number and the customer each in their own cell');
-    is(rp[0], ['009001 – 009600', 'Used · on a DO'], 'the report starts at the first seal');
+    is(rp[0], ['009001 – 009600', 'Used'], 'the report starts at the first seal, its status simply Used');
     is(rp[rp.length - 1][0].endsWith('042500'), true, 'and runs to the latest ordered');
     const seen = new Set(rp.map((r) => r[1]));
-    is(['Used · on a DO', 'With customer · pending', 'MJM Nursery cabinet', 'Delivering to MJM Nursery', 'HQ cabinet', 'Pending receive at HQ', 'No record'].every((x) => seen.has(x)), true,
+    is(['Used', 'Pending', 'In cabinet', 'Delivering', 'HQ cabinet', 'Ordered', 'No record'].every((x) => seen.has(x)), true,
       'every place a seal can be is on it, and a gap with no record is said');
-    is(rp.some((r) => r[0] === '041001 – 042500' && r[1] === 'Pending receive at HQ'), true, 'an order part not yet received is pending receive');
-    is(rp.some((r) => r[0] === '029001 – 030000' && r[1] === 'Delivering to MJM Nursery'), true, 'a delivery not yet received at site is delivering');
+    is(rp.some((r) => r[0] === '041001 – 042500' && r[1] === 'Ordered'), true, 'an order part not yet received reads Ordered');
+    is(rp.some((r) => r[0] === '029001 – 030000' && r[1] === 'Delivering'), true, 'a delivery not yet received at site is delivering');
     const nums = await page.$$eval('#rp-table tbody tr', (t) => t.map((r) => r.children[0].textContent.split('–').map((x) => Number(x.trim()))));
     is(nums.every((r, i) => i === 0 || r[0] === nums[i - 1][nums[i - 1].length - 1] + 1), true, 'every number between the first and the latest is on exactly one row');
     await page.fill('#rp-q', '30500');
@@ -453,7 +481,7 @@ async function open(browser, port, level, tab) {
     await page.check('#rp-pop [data-rf="going"]');
     is(await page.$$eval('#rp-table tbody tr', (t) => t.length), 4, 'ticking a second shows both');
     is(await page.$eval('#rp-pop [data-rf="all"]', (c) => c.checked), false, 'and All is no longer ticked');
-    is(await page.$eval('#rp-showing', (e) => e.textContent.replace(/\s+/g, ' ').trim()), 'Showing: HQ cabinet ✕Delivering to MJM Nursery ✕Show all',
+    is(await page.$eval('#rp-showing', (e) => e.textContent.replace(/\s+/g, ' ').trim()), 'Showing: HQ cabinet ✕Delivering ✕Show all',
       'the line above the table says what is filtered');
     is(await page.$eval('#rp-status-btn', (b) => b.textContent.trim()), 'Status · 2 ⏷', 'and the heading carries the count');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_filter.png' });

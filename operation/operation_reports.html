@@ -22,6 +22,7 @@
 <!-- Is this batch finished? ONE rule, shared with the Batch Record list, so
      the two cannot disagree about which batches are Completed. -->
 <script src="../shared/shared_batch_completed.js"></script>
+<script src="../shared/shared_return_notes.js?v=4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -653,6 +654,15 @@
 <div id="mv-sales-tip" class="hidden fixed z-[9500] pointer-events-none bg-white border border-[#e8dcc8] rounded-2xl shadow-[0_12px_32px_rgba(26,21,13,0.25)] px-4 py-3 max-w-[340px]"></div>
 
 <script>
+/* A Return Note moves nothing on these reports until it is APPROVED
+   (shared/shared_return_notes.js, onlyApproved). If that file did not
+   load, no return counts, which is the safe direction. */
+function _rnOnlyApproved(rows) {
+  const R = window.MJMReturnNotes;
+  if (R && R.onlyApproved) return R.onlyApproved(rows || []);
+  return (rows || []).filter(r => !/^Return_/.test(String(r.transaction_type || '')));
+}
+
 const _supabase = supabase.createClient(SHARED_SUPA_URL, SHARED_SUPA_KEY);
 
 function fmtNum(n)   { return (n || 0).toLocaleString(); }
@@ -3192,7 +3202,7 @@ async function runLifeOfPlot() {
       // Seedlings) — it is never an event of a plot's life.
       .in('transaction_type', ['Seeds_Received', 'Transplanted', 'Transplanted_Premium',
           'Transplanted_DoubleTone', '3rd_Culling', 'Cull3_Transfer',
-          'Stock_Calibration'])
+          'Stock_Calibration', 'Return_In', 'Return_Culled', 'Return_Transfer'])
       .order('id', { ascending: true })),
     fetchAllRows(() => _supabase.from('shared_do_records')
       .select('do_number, al_number, delivery_date, status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
@@ -3200,6 +3210,7 @@ async function runLifeOfPlot() {
     fetchAllRows(() => _supabase.from('shared_al_orders').select('al_number, customer_name')),
     _supabase.from('shared_plots').select('plot_name, nursery_name'),
   ]);
+  if (logsRes.data) logsRes.data = _rnOnlyApproved(logsRes.data);
   if (logsRes.error || dosRes.error || plotsRes.error) {
     loading.classList.add('hidden');
     out.classList.remove('hidden');
@@ -3314,7 +3325,21 @@ async function runLifeOfPlot() {
       addEvent(l.plot_name, b, 'cull3', d, q, '');
       return;
     }
-    if (t === 'Cull3_Transfer') {
+    // A Return Note takes back that much of the sale on the plot it was
+    // sold from, and a return culled there is 3rd Culled, as on the
+    // Movement Report. See shared/shared_return_notes.js.
+    if (t === 'Return_In') {
+      if (!passLoc(l.plot_name)) return;
+      addEvent(l.plot_name, b, 'sold', d, -q, 'returned · ' + (((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || ''));
+      return;
+    }
+    if (t === 'Return_Culled') {
+      if (!passLoc(l.plot_name)) return;
+      addEvent(l.plot_name, b, 'cull3', d, q, 'return culled');
+      return;
+    }
+    // A Return Note moved onto a -R plot reads as a transfer in there.
+    if (t === 'Cull3_Transfer' || t === 'Return_Transfer') {
       const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
       if (passLoc(l.plot_name)) addEvent(l.plot_name, b, 'trIn', d, q, from ? 'from ' + from[1] : '');
       if (from && passLoc(from[1])) addEvent(from[1], b, 'trOut', d, q, 'to ' + l.plot_name);
@@ -4444,6 +4469,9 @@ const MOVE_COLS = {
   main: [
     { key: 'trIn',    label: 'Transfer In',           sign: +1, cls: 'text-[#3a7ab4]' },
     { key: 'transIn', label: 'Transplanted from PN',  sign: +1, cls: 'text-[#3a7ab4]' },
+    // Sold is the DO LESS what came back on a Return Note: the return goes
+    // back onto the plot and batch it was sold from, so 2 sold and 1
+    // returned reads 1 here. See shared/shared_return_notes.js.
     { key: 'sold',    label: 'Sold',                  sign: -1, cls: 'text-[#a83020]' },
     { key: 'cull3',   label: '3rd Culled',            sign: -1, cls: 'text-[#a83020]' },
     { key: 'trOut',   label: 'Transfer Out',          sign: -1, cls: 'text-[#a83020]' },
@@ -4598,6 +4626,9 @@ async function runMovementReportCombined(withCull2) {
           'Transplanted_Premium', 'Transplanted_DoubleTone', 'Damaged_Seeds',
           '1st_Culling', '2nd_Culling', '3rd_Culling', 'Cull3_Transfer',
           'Stock_Calibration', 'DTone_Nursery_Qty',
+          /* A Return Note: seedlings back in, then culled or moved to a -R
+             plot. See shared/shared_return_notes.js. */
+          'Return_In', 'Return_Culled', 'Return_Transfer',
           /* Not a figure on this report — it is what holds a batch out of
              Completed. See shared/shared_batch_completed.js. */
           'Review_Rejection'])
@@ -4611,6 +4642,7 @@ async function runMovementReportCombined(withCull2) {
     _supabase.from('shared_plots').select('plot_name, nursery_name'),
     _supabase.from('operation_trays').select('tray_name, nursery_name').then(r => r, () => ({ data: [] }))
   ]);
+  if (logsRes.data) logsRes.data = _rnOnlyApproved(logsRes.data);
   if (logsRes.error || dosRes.error || plotsRes.error) {
     loading.classList.add('hidden');
     out.classList.remove('hidden');
@@ -4623,6 +4655,13 @@ async function runMovementReportCombined(withCull2) {
   // ── Where each place belongs ──
   const plotToLoc = {};
   (plotsRes.data || []).forEach(p => { plotToLoc[p.plot_name] = p.nursery_name || 'Unassigned'; });
+  // The RETURN holding area of each nursery (a Return Note puts returned
+  // seedlings there: RETURN-BNN, RETURN-UNN1 ...) files under that nursery.
+  (plotsRes.data || []).forEach(p => {
+    if (!p.nursery_name) return;
+    const hk = 'RETURN-' + String(p.nursery_name).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!plotToLoc[hk]) plotToLoc[hk] = p.nursery_name;
+  });
   // Trays are pre-nursery whatever nursery they sit in; their own nursery is
   // kept only so the pre-nursery list can be read in the same order.
   const trayNames = new Set();
@@ -4660,6 +4699,7 @@ async function runMovementReportCombined(withCull2) {
   //    ledger instead of fetching (and re-deriving the lookups above)
   //    twice. Each section later reads only the events tagged its way. ──
   const ev = [];
+  const returnLines = [];   // Return_In rows, matched to their plot with the DO lines
   const push = (sc, date, place, batch, col, qty) => {
     if (!place || !qty) return;
     ev.push({ sc, date, place, batch: batch || '—', col, qty });
@@ -4773,7 +4813,24 @@ async function runMovementReportCombined(withCull2) {
       return;
     }
 
-    if (t === 'Cull3_Transfer') {
+    // A Return Note: the seedlings come back onto the plot and batch they
+    // were sold from, which takes the sale back (Sold reads less, matched
+    // below with the DO lines), and leave again culled (3rd Culled) or moved
+    // to a -R plot (Transfer Out / Transfer In, like a 3rd-culling transfer).
+    if (t === 'Return_In') {
+      returnLines.push({ plot: l.plot_name, batch: b, date: d, qty: q,
+        rn: ((l.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || 'Return',
+        doNumber: ((l.remark || '').match(/DO:\s*([A-Za-z0-9-]+)/) || [])[1] || '' });
+      return;
+    }
+    if (t === 'Return_Culled') {
+      if (passMain(l.plot_name)) {
+        push('main', d, l.plot_name, b, 'cull3', q);
+        pushDetail(l.plot_name, b, 'cull3', d, q, 'Return culled');
+      }
+      return;
+    }
+    if (t === 'Cull3_Transfer' || t === 'Return_Transfer') {
       const from = (l.remark || '').match(/From:\s*\[([^\]|]+)\|/);
       if (passMain(l.plot_name)) {
         push('main', d, l.plot_name, b, 'trIn', q);
@@ -4951,6 +5008,19 @@ async function runMovementReportCombined(withCull2) {
           delivery_date: d.delivery_date, status: d.status
         });
       }
+    });
+    // A return takes back that much of the sale, on the plot and batch it
+    // was sold from. A legacy RETURN-<nursery> row matches no plot and is
+    // left out, as it always was of Sold.
+    returnLines.forEach(r => {
+      if (!passMain(r.plot)) return;
+      const hit = (realRows.get(_mvPlotKey(r.plot)) || new Map()).get(_mvBatchKey(r.batch));
+      if (!hit) return;
+      ev.push({ sc: 'main', date: r.date || null, place: hit.place, batch: hit.batch, col: 'sold', qty: -r.qty });
+      const dk = hit.place + '::' + hit.batch;
+      (saleDetails[dk] = saleDetails[dk] || []).push({
+        doNumber: r.rn, date: r.date || null, customer: 'Returned', qty: -r.qty
+      });
     });
     const _byPB = {};
     _salesTrace.forEach(t => {

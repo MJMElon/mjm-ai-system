@@ -44,7 +44,7 @@
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
       all: 'All', pending: 'Pending', approved: 'Approved', rejected: 'Rejected', rejectedBy: 'Rejected', verified: 'Verified', autoOk: 'Auto · every time done',
       noneTab: 'Nothing here this month.',
-      time: 'Time', place: 'Location', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard', job: 'Night Watchman',
+      time: 'Time', place: 'Location', fcRemark: 'FC Remark', patrols: 'Patrols done', of: '{d} of {n}', name: 'Name', noneAct: 'No verified nights this month.', addGuard: 'Add guard', job: 'Night Watchman',
       complete: 'nights complete', none: 'No nights to report.',
       off: 'Mata Malam does not patrol {n}. It is switched off on System Setting > Mata Malam.',
       loading: 'Loading…',
@@ -58,7 +58,7 @@
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
       all: 'Semua', pending: 'Menunggu', approved: 'Diluluskan', rejected: 'Ditolak', rejectedBy: 'Ditolak', verified: 'Disahkan', autoOk: 'Auto · semua masa siap',
       noneTab: 'Tiada apa-apa di sini bulan ini.',
-      time: 'Masa', place: 'Lokasi', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal', job: 'Jaga Malam',
+      time: 'Masa', place: 'Lokasi', fcRemark: 'Catatan FC', patrols: 'Rondaan dibuat', of: '{d} daripada {n}', name: 'Nama', noneAct: 'Tiada malam yang disahkan bulan ini.', addGuard: 'Tambah pengawal', job: 'Jaga Malam',
       complete: 'malam lengkap', none: 'Tiada malam untuk dilaporkan.',
       off: 'Mata Malam tidak meronda {n}. Ia dimatikan di System Setting > Mata Malam.',
       loading: 'Memuatkan…',
@@ -392,19 +392,23 @@
 
     let h = `<thead>
       <tr><th class="wk-th" colspan="${3 + wk.length}">${escH(L('job'))}</th></tr>
-      <tr><th>${escH(L('date'))}</th><th>${escH(L('time'))}</th><th>${escH(L('place'))}</th>
+      <tr><th>${escH(L('date'))}</th><th>${escH(L('patrols'))}</th><th>${escH(L('fcRemark'))}</th>
         ${wk.map(w => `<th class="mm-wk">${escH(w)}</th>`).join('')}</tr>
     </thead><tbody>`;
     nights.forEach(r => {
       const on = tickedOn(got, loc, r.date);
-      const mine = got.logs.filter(l => l.shift_date === r.date && code(l.location) === loc && l.status !== 'missed');
-      const times = r.times.filter(t => t.done).map(t => clock(t.time));
-      const pins = [...new Set(mine.map(l => l.point).filter(Boolean))];
+      /* Done is the count, as the phone History shows it (4/5), and the third
+         column is why the night was approved: the FC remark, or the reason a
+         time could not be patrolled. The list of times and pins read long and
+         said what the count already says. */
+      const full = r.done === r.times.length;
+      const why = (r.check && String(r.check.remark || '').trim())
+        || [...new Set(r.times.filter(t => t.state === 'rain' && t.reason).map(t => t.reason))].join('; ');
       wk.forEach(w => { if (on.has(w)) totals[w] += 1; });
       h += `<tr>
         <td style="font-weight:600;white-space:nowrap;">${escH(r.date)}</td>
-        <td>${escH(times.length ? times.join(', ') : '-')}</td>
-        <td>${escH(pins.length ? pins.join(', ') : loc)}</td>
+        <td style="white-space:nowrap;font-weight:600;${full ? '' : 'color:var(--danger,#c0392b);'}">${escH(L('of', { d: r.done, n: r.times.length }))}</td>
+        <td>${escH(why || '-')}</td>
         ${wk.map(w => `<td class="check-td${on.has(w) ? ' ticked' : ''}" title="${escH(w)}" onclick="mmTick('${q(r.date)}','${q(w)}')"></td>`).join('')}
       </tr>`;
     });

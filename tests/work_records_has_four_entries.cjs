@@ -304,6 +304,10 @@ async function boot(browser) {
     const tabBtn = document.querySelector('[onclick^="switchTab(\'payroll\'"]');
     if (tabBtn) tabBtn.click();
     if (!document.getElementById('pn-subtab-mata_malam')) return { entry: false };
+    // A night NOT all done that the FC approved, with his reason: it is on
+    // the sheet as 1 / 2 and the remark is what the third column says.
+    window.__DB.mata_malam_night_checks.push({ location: 'BNN', shift_date: '2026-12-02', status: 'approved',
+      remark: 'Hujan lebat pada 21:00', verified_name: 'Amri', verified_by: 'amri@x', verified_at: '2026-12-03T01:00:00Z' });
     switchPayrollView('mata_malam');
     for (let i = 0; i < 40; i++) {
       const done = document.querySelector('#payroll-table thead');
@@ -334,12 +338,13 @@ async function boot(browser) {
   check('Worker Activity has a Mata Malam entry', A.entry, true);
   check('it is lit when pressed', A.lit, true);
   check('it is named for the work, Night Watchman, not the app', A.label, 'Night Watchman');
-  check('a column per guard who checked in this month, UNN 2 style rotation',
-        A.before && A.before.head, ['Date', 'Time', 'Location', 'Ali', 'Budi', 'Siti']);
+  check('Date, Done (a count, as the phone History shows it), FC Remark, then a column per guard',
+        A.before && A.before.head, ['Date', 'Patrols done', 'FC Remark', 'Ali', 'Budi', 'Siti']);
   check('a row per APPROVED night (verified, or every time done), ticked from who checked in',
-        A.before && A.before.rows, [['2026-12-01', '18:00, 21:00', 'Gate, Store', '', '', '✓'],
-          ['2026-12-04', '18:00, 21:00', 'Gate, Store', '', '✓', '']]);
-  check('the foot counts the nights each guard worked', A.before && A.before.foot, ['Days worked', '0', '1', '1']);
+        A.before && A.before.rows, [['2026-12-01', '2 of 2', '-', '', '', '✓'],
+          ['2026-12-02', '1 of 2', 'Hujan lebat pada 21:00', '✓', '', ''],
+          ['2026-12-04', '2 of 2', '-', '', '✓', '']]);
+  check('the foot counts the nights each guard worked', A.before && A.before.foot, ['Days worked', '1', '1', '1']);
   check('a tick adds a guard and keeps the one already there', A.after && A.after.rows[0].slice(3), ['✓', '', '✓']);
   check('and it is saved as the whole night', A.write, ['mata_malam', { '2026-12-01': { Siti: 1, Ali: 1 } }]);
   check('Add guard puts another column on', A.added && A.added.head.includes('Rahman'), true);

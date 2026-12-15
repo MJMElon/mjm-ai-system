@@ -95,6 +95,8 @@
         .lp-ce-row td.batch::before { content:'⠿'; color:#b9a88e; margin-right:8px; font-weight:400; }
         .lp-ce-row:hover td { background:#f2e5f3 !important; }
         .lp-ce-row.drag { opacity:.4; }
+        .lp-ce-ghost { position:fixed; z-index:60; pointer-events:none; background:#fff; color:#2b2116; border:1px solid #b9a88e; border-radius:8px; padding:4px 10px; font-size:13px; font-weight:700; box-shadow:0 6px 16px rgba(0,0,0,.18); opacity:.9; }
+        body.lp-ce-dragging, body.lp-ce-dragging * { user-select:none; cursor:grabbing !important; }
         .lp-ce-new { border:2px dashed #cfaed3; background:#fef9fe; }
         .lp-ce-drop { padding:22px; text-align:center; font-size:14px; font-weight:800; color:#a8957a; }
         .lp-ce-x { margin-left:auto; border:1px solid #e1cce4; background:#fff; color:#8a7a68; border-radius:8px; width:26px; height:26px; cursor:pointer; font-weight:900; }
@@ -269,12 +271,13 @@
         .tgt-chips { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:2px; max-width:100%; }
         .tgt-chip { display:inline-block; font-size:9px; font-weight:700; line-height:1.25; padding:0 3px; margin:0; white-space:nowrap; border-radius:4px; background:#fff; border:1px solid #94c000; color:#2d1b33; cursor:grab; white-space:nowrap; }
         .tgt-chip:active { cursor:grabbing; }
-        .lp-tgt-undo { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:6px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; }
+        .lp-tgt-undo { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; margin-left:1px; padding:0; border:0; border-radius:4px; background:transparent; color:#8a7a68; cursor:pointer; }
         .lp-tgt-undo:hover { color:#5b4a3a; background:rgba(91,74,58,.08); }
         .lp-tgt-pencil:hover { color:#5b4a3a; background:rgba(91,74,58,.08); }
         .lp-tgt-pencil.on { color:#5b4a3a; background:rgba(148,192,0,.35); }
         .lp-rot-cc.tgt.tgt-edit { cursor:pointer; }
-        .lp-rot-cc.tgt.tgt-can { cursor:grab; outline:2px solid #94c000; outline-offset:-2px; }
+        .lp-rot-cc.tgt.tgt-can { cursor:grab; }
+        .lp-rot-cc.tgt.tgt-has { outline:2px solid #94c000; outline-offset:-2px; }
         .lp-rot-cc.tgt.tgt-can:active { cursor:grabbing; }
         .lp-rot-cc.tgt.tgt-over { outline:2px dashed #5b4a3a; outline-offset:-2px; }
         #lp-tgt { position:fixed; inset:0; background:rgba(40,30,20,.35); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
@@ -399,7 +402,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=124"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=142"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -455,6 +458,9 @@
        the target is the plain split of the cycle, adding to exactly 100. */
     const LP_SET_DEFAULT = { est2: 4, est3: 9, soonMonth: 8, colMonths: 9, colPct: 90, trMonths: 10, trHideUnder: 0, trFullWithin: 0, trStep: 0, trCycleWithin: 5, trShowSmall: false, maxCap: {}, maxCapAt: {}, tgtMonth: {}, tgtSales: {}, tgtSplit: {}, tgtPct: {}, stages: {} };
     let LP_SET = JSON.parse(JSON.stringify(LP_SET_DEFAULT));
+    // Tells the Site Audit page (same site, another tab) that the plan or the cycles changed, so it redraws.
+    const LP_TELL = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('mjm-life-of-plot') : null;
+    function lpTellSiteAudit() { try { if (LP_TELL) LP_TELL.postMessage({ at: Date.now() }); } catch (_) {} }
     function lpApplySet(v) {
         const int = (x, d, lo, hi) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
         const D = LP_SET_DEFAULT, o = v || {};
@@ -484,6 +490,7 @@
             const b = LP_STAGES_BUILTIN[i], st = LP_SET.stages[x.key] || {};
             x.label = String(st.label || '').trim() || b.label;
         });
+        lpTellSiteAudit();
     }
     lpApplySet(null);
 
@@ -1152,24 +1159,60 @@
         h += cyc.slice().reverse().map(c => cycleHtml(c, p).replace('class="panel lp-cyc"', `class="panel lp-cyc lp-ce-cyc" data-ci="${c.n - 1}"`)).join('');
         box.innerHTML = h;
         lpBindTips(box);
-        let dragKey = null;
+        // Pointer drag, not the browser's native drag (that never reached the cards on this page):
+        // press a batch row and move; the card under the pointer lights up; release on it to move the batch.
+        let drag = null;
+        const cardAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.lp-ce-cyc') : null; };
+        const clearOver = () => box.querySelectorAll('.lp-ce-cyc.over').forEach(c => c.classList.remove('over'));
+        const placeGhost = (x, y) => { drag.ghost.style.left = (x + 12) + 'px'; drag.ghost.style.top = (y + 12) + 'px'; };
+        const onMove = e => {
+            if (!drag) return;
+            if (!drag.moved) {
+                if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+                drag.moved = true;
+                drag.tr.classList.add('drag');
+                drag.ghost = document.createElement('div');
+                drag.ghost.className = 'lp-ce-ghost';
+                const nm = drag.tr.querySelector('td.batch');
+                drag.ghost.textContent = nm ? nm.textContent.trim() : drag.key;
+                document.body.appendChild(drag.ghost);
+                document.body.classList.add('lp-ce-dragging');
+            }
+            placeGhost(e.clientX, e.clientY);
+            clearOver();
+            const c = cardAt(e.clientX, e.clientY);
+            if (c && +c.dataset.ci !== drag.from) c.classList.add('over');
+        };
+        const endDrag = e => {
+            if (!drag) return;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', endDrag);
+            window.removeEventListener('pointercancel', endDrag);
+            const d = drag; drag = null;
+            d.tr.classList.remove('drag');
+            if (d.ghost) d.ghost.remove();
+            document.body.classList.remove('lp-ce-dragging');
+            clearOver();
+            if (!d.moved || e.type !== 'pointerup') return;
+            const c = cardAt(e.clientX, e.clientY);
+            if (!c) return;
+            const to = +c.dataset.ci;
+            if (to === d.from || (CYC_EDIT.groups[to] && CYC_EDIT.groups[to].includes(d.key))) return;
+            CYC_EDIT.groups = CYC_EDIT.groups.map(g => g.filter(x => x !== d.key));
+            if (!CYC_EDIT.groups[to]) CYC_EDIT.groups[to] = [];
+            CYC_EDIT.groups[to].push(d.key);
+            lpDrawCycleEditor(p);
+        };
         box.querySelectorAll('.lp-ce-cyc tbody tr[data-b]').forEach(tr => {
-            tr.draggable = true; tr.classList.add('lp-ce-row');
-            tr.addEventListener('dragstart', e => { dragKey = tr.dataset.b; tr.classList.add('drag'); try { e.dataTransfer.setData('text/plain', dragKey); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
-            tr.addEventListener('dragend', () => tr.classList.remove('drag'));
-        });
-        box.querySelectorAll('.lp-ce-cyc').forEach(cy => {
-            cy.addEventListener('dragover', e => { e.preventDefault(); cy.classList.add('over'); });
-            cy.addEventListener('dragleave', e => { if (!cy.contains(e.relatedTarget)) cy.classList.remove('over'); });
-            cy.addEventListener('drop', e => {
-                e.preventDefault(); cy.classList.remove('over');
-                let k = dragKey; try { k = e.dataTransfer.getData('text/plain') || k; } catch (x) {}
-                if (!k) return;
-                const to = +cy.dataset.ci;
-                if (CYC_EDIT.groups[to] && CYC_EDIT.groups[to].includes(k)) return;
-                CYC_EDIT.groups = CYC_EDIT.groups.map(g => g.filter(x => x !== k));
-                CYC_EDIT.groups[to].push(k);
-                lpDrawCycleEditor(p);
+            tr.classList.add('lp-ce-row');
+            tr.addEventListener('pointerdown', e => {
+                if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                const cy = tr.closest('.lp-ce-cyc');
+                drag = { key: tr.dataset.b, tr, from: +cy.dataset.ci, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+                e.preventDefault(); // no text selection while dragging
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', endDrag);
+                window.addEventListener('pointercancel', endDrag);
             });
         });
         box.querySelectorAll('[data-cx]').forEach(x => x.addEventListener('click', () => { CYC_EDIT.groups.splice(+x.dataset.cx, 1); lpDrawCycleEditor(p); }));
@@ -1193,6 +1236,7 @@
             if (error) throw error;
             LP_CYC = all;
             lpApplyCycles();
+            lpTellSiteAudit();
             CYC_EDIT = null;
             showPlot(p.plot);
             lpRedecorate();
@@ -1255,6 +1299,8 @@
     }
     // Delivery orders and plot capacity are read the first time this view opens.
     let ROT = null, ROT_YEAR = '', ROT_P = null;
+    let ROT_SCROLL_KEY = null;
+    let ROT_HOLD_SCROLL = false;
     // ONE read of the delivery orders, shared by the map and the rotation view.
     const ensureRot = () => ROT_P || (ROT_P = loadRotation());
     async function loadRotation() {
@@ -1299,7 +1345,10 @@
         const seen = new Set();
         return (row && row.tgtEdit || []).filter(x => !seen.has(x.a) && seen.add(x.a)).sort((x, y) => x.a.localeCompare(y.a));
     }
+    // The target window is for editing: the native title tooltip of the target cells behind it is removed.
+    function lpStripTgtTitles() { document.querySelectorAll('#lp-rot .lp-rot-cc.tgt[title]').forEach(c => c.removeAttribute('title')); }
     function lpTgtOpen(plot, ym) {
+        lpStripTgtTitles();
         if (!lpMayEditSettings()) return;
         LP_TGT_YM = ym;
         // The sales column ym: every batch whose sales target is in this month, one line each.
@@ -1316,7 +1365,7 @@
         const totalHtml = `<tr class="tot"><td></td><td>Sales total ${sumPct}%</td></tr>`;
         document.getElementById('lp-tgt-body').innerHTML = `<h3 style="margin:0 0 10px;font-size:15px">${esc(plot)} - ${esc(lpTgtLabel(ym))}</h3>` +
             `<table><tbody>${rowsHtml}${totalHtml}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset>Reset to automatic</button><button type="button" data-tgt-cancel>Close</button></div>`;
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="sales">Reset sales</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     function lpTgtClose() { document.getElementById('lp-tgt').hidden = true; LP_TGT_PLOT = null; }
@@ -1325,6 +1374,7 @@
        a box to split off more. Parts and the remainder are dragged or put back here. */
     const lpTgtParts = (pk, A) => (((LP_SET.tgtSplit || {})[pk] || {})[A]) || [];
     function lpTgtOpenTr(plot, ym) {
+        lpStripTgtTitles();
         if (!lpMayEditSettings()) return;
         const items = lpTgtItems(plot).filter(x => x.cur === ym);
         if (!items.length) { if (!document.getElementById('lp-tgt').hidden) lpTgtClose(); return; }
@@ -1352,7 +1402,7 @@
             `<div style="font-size:14px;margin-bottom:10px"><b>${totalQty.toLocaleString('en-MY')}</b> <span class="muted">${totalPct}%</span></div>` +
             `<div class="muted" style="font-size:12px;margin-bottom:4px">Split to</div>` +
             `<table><tbody>${rows}</tbody></table><div class="lp-tgt-msg muted" style="min-height:1em;font-size:12px"></div>` +
-            `<div class="lp-tgt-foot"><button type="button" data-tgt-cancel>Close</button></div>`;
+            `<div class="lp-tgt-foot"><button type="button" data-tgt-reset="tr">Reset transplant</button><button type="button" data-tgt-cancel>Close</button></div>`;
         document.getElementById('lp-tgt').hidden = false;
     }
     async function lpTgtWriteSplit(plot, changes, pins) {
@@ -1402,7 +1452,9 @@
         });
         await lpTgtWriteSplit(plot, changes, pins);
     }
-    async function lpTgtSave(resetAll) {
+    // resetKind: undefined = Save; 'tr' = reset only the transplant; 'sales' = reset only the sales; true = both.
+    async function lpTgtSave(resetKind) {
+        const resetAll = !!resetKind, resetTr = resetKind === true || resetKind === 'tr', resetSales = resetKind === true || resetKind === 'sales';
         const box = document.getElementById('lp-tgt-body');
         const say = t => { const m = box.querySelector('.lp-tgt-msg'); if (m) m.textContent = t; };
         if (!lpMayEditSettings()) { say('Only an Operation admin can change targets.'); return; }
@@ -1413,14 +1465,15 @@
         // Reset returns every batch group this window shows to automatic: its transplant month, its
         // splits and its percentages. Month keys are the group (A), not the piece (A|...), so both are cleared.
         const resetGrps = resetAll ? new Set(items.filter(x => x.cur === LP_TGT_YM || x.scur === LP_TGT_YM).map(x => x.grp)) : new Set();
-        if (resetAll) {
-            Object.keys(m).forEach(k => { if ([...resetGrps].some(g => k === g || k.indexOf(g + '|') === 0)) delete m[k]; });
-            items.filter(x => resetGrps.has(x.grp)).forEach(x => { delete mp[x.a]; delete mp[x.grp]; });
-        }
+        // Clear only the chosen kind of a percentage record (tr or sales), dropping the record when empty.
+        const clearKind = (a, f) => { const rec = Object.assign({}, mp[a] || {}); delete rec[f]; if (Object.keys(rec).length) mp[a] = rec; else delete mp[a]; };
+        if (resetTr) Object.keys(m).forEach(k => { if ([...resetGrps].some(g => k === g || k.indexOf(g + '|') === 0)) delete m[k]; });
+        if (resetAll) items.filter(x => resetGrps.has(x.grp)).forEach(x => { if (resetTr) clearKind(x.a, 'tr'); if (resetSales) clearKind(x.a, 'sales'); if (resetTr) clearKind(x.grp, 'tr'); if (resetSales) clearKind(x.grp, 'sales'); });
         box.querySelectorAll('[data-tgt-a]').forEach(inp => {
             if (inp.dataset.tgtPct) return;
+            if (resetSales && !resetTr) return; // the sales reset leaves the transplant months alone
             const a = inp.dataset.tgtA, it = items.find(x => x.a === a) || {};
-            const v = resetAll ? '' : String(inp.value || '').trim();
+            const v = resetTr ? '' : String(inp.value || '').trim();
             if (!v || v === it.auto) { delete m[a]; return; }
             if (!/^\d{4}-\d{2}$/.test(v)) { bad = true; return; }
             if (v !== it.cur) m[a] = v;
@@ -1428,7 +1481,8 @@
         // Percentages: keyed only where they differ from the automatic figure; empty or equal drops the key.
         box.querySelectorAll('[data-tgt-pct]').forEach(inp => {
             const f = inp.dataset.tgtPct, a = inp.dataset.tgtA;
-            const raw = resetAll ? '' : String(inp.value || '').trim();
+            const clearThis = resetKind === true || resetKind === f;
+            const raw = clearThis ? '' : String(inp.value || '').trim();
             const rec = Object.assign({}, mp[a] || {});
             if (!raw) delete rec[f];
             else if (/^\d+$/.test(raw) && +raw <= 100) rec[f] = +raw;
@@ -1454,10 +1508,12 @@
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const np = Object.assign({}, curP); if (Object.keys(mp).length) np[pk] = mp; else delete np[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtMonth = nt; v.tgtPct = np;
-        if (resetAll) {
+        if (resetAll && resetSales) {
             const sm = JSON.parse(JSON.stringify(LP_SET.tgtSales || {}));
             if (sm[pk]) { items.filter(x => resetGrps.has(x.grp)).forEach(x => delete sm[pk][x.a]); if (!Object.keys(sm[pk]).length) delete sm[pk]; }
             v.tgtSales = sm;
+        }
+        if (resetAll && resetTr) {
             const sp = JSON.parse(JSON.stringify(LP_SET.tgtSplit || {}));
             if (sp[pk]) { resetGrps.forEach(g => delete sp[pk][g]); if (!Object.keys(sp[pk]).length) delete sp[pk]; }
             v.tgtSplit = sp;
@@ -1489,7 +1545,7 @@
         if (cell && LP_TGT_EDIT === cell.dataset.tgtPlot && t.closest && t.closest('.lp-rot-cc.tgt .ln.t')) { lpTgtOpenTr(cell.dataset.tgtPlot, cell.dataset.tgtYm); return; }
         if (t.closest && t.closest('[data-tgt-cancel]')) { lpTgtClose(); return; }
         if (t.closest && t.closest('[data-tgt-save]')) { lpTgtSave(false); return; }
-        if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(true); return; }
+        if (t.closest && t.closest('[data-tgt-reset]')) { lpTgtSave(t.closest('[data-tgt-reset]').dataset.tgtReset === 'sales' ? 'sales' : 'tr'); return; }
         if (t.id === 'lp-tgt') lpTgtClose();
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('lp-tgt').hidden) lpTgtClose(); });
@@ -1527,6 +1583,9 @@
         await lpTgtWriteSplit(plot, { [A]: list }, pins);
     });
     document.addEventListener('dragstart', e => {
+        // A grid cell holds a sales chip and a transplant chip: the drag shows the chip that was pressed.
+        const cellDrag = e.target && e.target.closest ? e.target.closest('.lp-rot-cc.tgt[data-tgt-drop]') : null;
+        if (cellDrag && e.dataTransfer) { const chip = cellDrag.querySelector(LP_TGT_PRESS === 'sales' ? '.ln.s' : '.ln.t'); if (chip) { try { e.dataTransfer.setDragImage(chip, 12, 10); } catch (_) {} } }
         const bt = e.target && e.target.closest ? e.target.closest('[data-tgt-batch]') : null;
         if (bt && bt.dataset.tgtMoves !== undefined) {
             LP_TGT_DRAG = { plot: LP_TGT_PLOT, from: bt.dataset.from, kind: 'tr', moves: JSON.parse(bt.dataset.tgtMoves || '[]') };
@@ -1575,10 +1634,16 @@
     // Moves the sales target of the batches in the sales column 'from' to the sales column 'to'. Independent of transplant.
     async function lpSalesMove(plot, from, to, batch) {
         if (!lpMayEditSettings()) return;
-        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.scur === from && (!batch || x.a === batch));
+        const pk = lpPlotKey(plot), allItems = lpTgtItems(plot), items = allItems.filter(x => x.scur === from && (!batch || x.a === batch));
         if (!items.length) return;
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtSales || {})), m = Object.assign({}, cur[pk] || {});
         items.forEach(x => { if (to === x.sauto) delete m[x.a]; else m[x.a] = to; });
+        // Moving a whole sales month moves the later sales months by the same number of months (the chain).
+        if (!batch) {
+            const mi = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7);
+            const delta = mi(to) - mi(from);
+            allItems.filter(x => x.scur > from && !items.includes(x)).forEach(x => { const ns = lpShiftYM(x.scur, delta); if (ns === x.sauto) delete m[x.a]; else m[x.a] = ns; });
+        }
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const v = JSON.parse(JSON.stringify(LP_SET)); v.tgtSales = nt;
         lpTgtRemember();
@@ -1595,15 +1660,23 @@
        so the month key is the one the engine reads. Sales are never touched here. */
     async function lpTgtMove(plot, from, to) {
         if (!lpMayEditSettings()) return;
-        const pk = lpPlotKey(plot), items = lpTgtItems(plot).filter(x => x.cur === from && x.part == null);
+        const pk = lpPlotKey(plot), allItems = lpTgtItems(plot).filter(x => x.part == null), items = allItems.filter(x => x.cur === from);
         if (!items.length) return;
-        const pins = lpTgtSalesPins(plot, items);
+        // Moving a transplant moves the transplants after it along the chain (the next one follows), but their
+        // sales stay where they are: the sales of every later batch are pinned to their current month.
+        const movedGrps = new Set(items.map(x => x.grp));
+        const later = allItems.filter(x => !movedGrps.has(x.grp) && x.grp > items[0].grp);
+        const pins = lpTgtSalesPins(plot, items.concat(later));
         const cur = JSON.parse(JSON.stringify(LP_SET.tgtMonth || {})), m = Object.assign({}, cur[pk] || {});
         [...new Set(items.map(x => x.grp))].forEach(A => {
             Object.keys(m).filter(k => k.indexOf(A + '|') === 0).forEach(k => delete m[k]);
             const auto = (items.find(x => x.grp === A) || {}).auto;
             if (to === auto) delete m[A]; else m[A] = to;
         });
+        // The chain: a transplant after the moved one follows it. A target keyed by hand on a LATER transplant
+        // is released so that it moves on from the one moved (move 1: 2, 3, 4 ... follow; move 3: only 4, 5 ... ).
+        const firstGrp = items[0].grp;
+        Object.keys(m).forEach(k => { const A = k.slice(0, 7); if (A > firstGrp && !movedGrps.has(A)) delete m[k]; });
         const nt = Object.assign({}, cur); if (Object.keys(m).length) nt[pk] = m; else delete nt[pk];
         const v = lpTgtWithPins(JSON.parse(JSON.stringify(LP_SET)), pk, pins); v.tgtMonth = nt;
         lpTgtRemember();
@@ -1660,8 +1733,15 @@
         grid.classList.toggle('scroll', !!all.length);
         ROT_NM = nM;
         lpRotSize();
+        // Redrawing after an edit keeps where the screen was: the view moves to a year only when the
+        // year or the nursery changes (a year chip, a new nursery), never because a target was dragged.
+        const wrapKeep = document.querySelector('#lp-rot .lp-rot-wrap'), keepLeft = wrapKeep ? wrapKeep.scrollLeft : 0;
+        const scrollKey = NUR + '|' + ROT_YEAR;
         grid.innerHTML = rows.length ? h : '<div class="lp-rot-mh" style="grid-column:1/-1">No plots for this nursery.</div>';
-        lpRotScrollTo(ROT_YEAR + '-01');
+        if (scrollKey === ROT_SCROLL_KEY && wrapKeep) wrapKeep.scrollLeft = keepLeft; else lpRotScrollTo(ROT_YEAR + '-01');
+        ROT_SCROLL_KEY = scrollKey;
+        // The redraw fires scroll events; they must not read a year off the screen (that moved the view to 2027).
+        ROT_HOLD_SCROLL = true; requestAnimationFrame(() => requestAnimationFrame(() => { ROT_HOLD_SCROLL = false; }));
         document.getElementById('lp-rot-note').textContent = ROT.missing.length ? 'Could not read: ' + ROT.missing.join('; ') + '. Those figures show as empty.' : '';
     }
     /* ONE YEAR AT A TIME (the office: "我不要一半一半的 我scroll到2027的时候就
@@ -1740,6 +1820,7 @@
         }, true);
         // A drag of the scroll bar comes to rest on a whole month.
         wrap.addEventListener('scroll', () => {
+            if (ROT_HOLD_SCROLL) return;
             lpRotYearOnScreen();
             clearTimeout(settle);
             settle = setTimeout(() => {
@@ -1748,6 +1829,7 @@
             }, 180);
         });
         window.addEventListener('resize', () => {
+            if (ROT_HOLD_SCROLL) return;
             const y = ROT_YEAR; lpRotSize(); if (y) lpRotScrollTo(y + '-01');
         });
     }

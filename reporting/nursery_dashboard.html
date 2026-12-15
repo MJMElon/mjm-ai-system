@@ -269,6 +269,26 @@
     #print-area .sa-prot { break-inside:auto; page-break-inside:auto; }
     #print-area .sa-prot > .card-head { break-after:avoid; page-break-after:avoid; }
     #print-area .sa-pplot { break-inside:avoid; page-break-inside:avoid; border-radius:10px; padding:0 2px 4px; }
+    #print-area .sa-pcard + .sa-pcard { break-before:page; page-break-before:always; }
+    #print-area .sa-pcard.sa-samepage { break-before:auto; page-break-before:auto; }
+    #print-area .lp-cyc-g { row-gap:1px; }
+    #print-area .lp-cyc-tr { height:10px; }
+    #print-area .lp-cyc-p { font-size:10px; line-height:11px; }
+    #print-area .lp-cyc-cs { display:none; }
+    #print-area .lp-cyc-ct { font-size:13px; }
+    #print-area .sa-pcard.sa-samepage .lp-cyc-chart { margin-bottom:6px; }
+    /* Each nursery's sales and transplant charts fill the page between them: two halves, the rows share each half. */
+    #print-area .sa-pcard.sa-half { box-sizing:border-box; height:134mm; display:flex; flex-direction:column; }
+    #print-area .sa-pcard.sa-half > .lp-cyc-chart { flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+    #print-area .sa-pcard.sa-half .lp-cyc-g { flex:1 1 0; min-height:0; grid-template-rows:auto; grid-auto-rows:1fr; row-gap:0; }
+    #print-area .sa-pcard.sa-half .lp-cyc-tr { height:auto; min-height:0; align-self:stretch; display:flex; align-items:center; }
+    #print-area .sa-pcard.sa-half .lp-cyc-p { align-self:center; }
+    #print-area .sa-pcard.sa-half .lp-cyc-b { top:18%; bottom:18%; }
+    #print-area .lp-rot-cc .lag { font-size:5.5px; line-height:1.05; white-space:normal; overflow-wrap:anywhere; padding:0 1px; }
+    #print-area .lp-rot-cc .ln { font-size:7px; line-height:1.1; }
+    #print-area .lp-rot-cc .lag { max-width:100%; }
+    #print-area .lp-rot-plot b { font-size:10px; padding-left:3px; }
+    #print-area .lp-rot-rl { font-size:6px; letter-spacing:.02em; padding:0 1px; }
     #print-area .sa-pplot.dk { background:#f8f2f9; }
     #print-area .sa-ptab { width:100%; border-collapse:collapse; }
     #print-area .sa-ptab td { padding:0; }
@@ -276,7 +296,7 @@
     #print-area .sa-ptab tr { break-inside:avoid; page-break-inside:avoid; }
     #print-area .sa-phead { text-align:center; font-family:'Times New Roman', Times, serif; font-weight:700; font-size:20px; line-height:1.25; color:#000; margin-bottom:12px; }
     #print-area .sa-phead .u { text-decoration:underline; font-size:18px; }
-    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; }
+    #print-area .sa-ptitle { font-family:'Times New Roman', Times, serif; font-weight:700; font-size:14px; color:#000; margin:14px 0 6px; break-after:avoid; page-break-after:avoid; text-align:center; }
     #print-area .sa-plegend { display:flex; justify-content:flex-end; margin-bottom:4px; }
     #print-area .sa-keep { break-inside:avoid; page-break-inside:avoid; }
     #print-area .sa-pcard .lp-cyc-chart { max-width:100%; }
@@ -291,7 +311,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=124"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=142"></script>
 </head>
 <body>
 
@@ -319,7 +339,7 @@
       <div>
         <div class="crumb" id="page-crumb">Nursery Management</div>
         <h1 class="h1" id="page-title" style="display:inline-block;vertical-align:middle">Dashboard</h1>
-        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" style="vertical-align:middle;margin-left:12px">Print</button>
+        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" title="Print" aria-label="Print" style="vertical-align:middle;margin-left:10px;width:34px;height:34px;padding:0;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
         <div class="h-sub" id="page-sub">Every report at a glance. Open one from its card or from the menu.</div>
       </div>
     </div>
@@ -1319,6 +1339,8 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
      PER PLOT on paper, each kept whole (break-inside:avoid), because a single
      grid breaks between a plot Target and Actual rows ("印一半一半的要解决").
      Only the first plot carries the month row; the rest line up under it. */
+  // The seedling height bars, one green per nursery on the printout (three nurseries share one page).
+  const SA_PRINT_GREEN = { BNN: '#3f8f6b', UNN1: '#7fb069', UNN2: '#1f6f50' };
   function saBuildPrint() {
     const area = $('print-area');
     /* The office own heading: "MEGA JUTAMAS SDN BHD / MJM NURSERY / Audit Tapak
@@ -1336,10 +1358,11 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       $('sa-nursery').value = v; saRender();
       const g = SA.printGrid, cyc = document.createElement('div');
       cyc.innerHTML = $('sa-cyc-charts').innerHTML;
-      const sc = cyc.querySelector('.lp-cyc-chart.s');
-      if (sc) { const t = sc.querySelector('.lp-cyc-ct'); if (t) t.remove(); }
+      const sc = cyc.querySelector('.lp-cyc-chart.s'), tc = cyc.querySelector('.lp-cyc-chart.t');
+      [sc, tc].forEach(c => { const t = c && c.querySelector('.lp-cyc-ct'); if (t) t.remove(); });
       got[v] = { g: g && g.lr && g.lr.length ? { lr: g.lr, opt: g.opt } : null, legend: $('sa-rot-legend').innerHTML,
-        cyc: sc ? sc.outerHTML : '<div class="empty">No plots for this nursery.</div>', h: $('sa-hchart').innerHTML };
+        cyc: sc ? sc.outerHTML : '<div class="empty">No plots for this nursery.</div>',
+        tr: tc ? tc.outerHTML : '<div class="empty">No plots for this nursery.</div>', h: $('sa-hchart').innerHTML.split('var(--green-2)').join(SA_PRINT_GREEN[v]).split('var(--green)').join(SA_PRINT_GREEN[v]) };
     });
     $('sa-nursery').value = keep; saRender();
     const sec = (t, body, cls) => `<div class="sa-pcard${cls ? ' ' + cls : ''}"><div class="sa-ptitle">${t}</div>${body}</div>`;
@@ -1356,8 +1379,9 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       + `<div class="grp"><div class="h">Disahkan Oleh</div><div class="row">${sig('Coco Lau')}${sig('Goh Poh Jee')}${sig('Ryan Lau')}${sig('Pui Yuh Tzer')}</div></div></div>`;
     area.innerHTML = `<div class="sa-pp"><div class="sa-phead"><div>MEGA JUTAMAS SDN BHD</div><div>MJM NURSERY</div><div class="u">Audit Tapak Semaian (${pm})</div></div>`
       + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
-      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep')).join('')
-      + NURS.map(([v, l]) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep')).join('')
+      + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep sa-half')
+          + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep sa-samepage sa-half')).join('')
+      + NURS.map(([v, l], i) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep' + (i ? ' sa-samepage' : ''))).join('')
       + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
     // Only the first plot carries the month row; the header cells sit on grid row 1.
@@ -1367,7 +1391,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     // would crop it: give it one off its own width and height.
     area.querySelectorAll('svg').forEach(v => { const w = v.getAttribute('width'), h = v.getAttribute('height');
       if (!v.getAttribute('viewBox') && +w && +h) { v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.setAttribute('width', '100%'); v.removeAttribute('height'); } });
-    area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '64px 56px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
+    area.querySelectorAll('.lp-rot-grid').forEach(g => { g.style.gridTemplateColumns = '30px 36px repeat(12, minmax(0,1fr))'; g.style.minWidth = '0'; });
     let st = document.getElementById('sa-print-page');
     if (!st) { st = document.createElement('style'); st.id = 'sa-print-page'; document.head.appendChild(st); }
     st.textContent = '@media print { @page { size: A4 portrait; margin: 8mm; } }';
@@ -1523,7 +1547,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       by: 'batch', aria: 'Average seedling height by plot', xTitle: 'Plot', yTitle: 'Height (m)',
       yFmt: v => v.toFixed(2), ref: null,
       max: gs => Math.max(SA_SUITABLE_M * 1.25, ...gs.map(g => g.v || 0)),
-      bar: g => ({ v: g.v || 0, color: (g.v || 0) >= SA_SUITABLE_M ? 'var(--green)' : 'var(--green-2)' }),
+      bar: g => ({ v: g.v || 0, color: 'var(--green-2)' }),
       labels: g => [{ text: g.v == null ? '—' : g.v.toFixed(2), color: 'var(--ink)', narrow: 'top' }],
       tipHtml: g => `<b>${esc(g.key)}</b>` + tipRow('', 'Average height', g.v == null ? 'Not audited' : g.v.toFixed(2) + ' m') + tipRow('', 'Suitable height', SA_SUITABLE_M.toFixed(2) + ' m'),
     });
@@ -1578,6 +1602,9 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     sel.dispatchEvent(new Event('change'));
   }));
   ['sa-nursery', 'sa-year', 'sa-hmonth'].forEach(id => $(id).addEventListener('change', () => { saStepSync(); if (SA.loaded) saRender(); }));
+  // Life of Plot saves its plan and cycles on another page of this site: when it does, this audit redraws itself.
+  let saTellTimer = null;
+  if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('mjm-life-of-plot').onmessage = () => { clearTimeout(saTellTimer); saTellTimer = setTimeout(() => saStart(), 400); };
   async function saStart() {
     try {
       await saLoad();

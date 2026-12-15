@@ -7833,6 +7833,74 @@ name (`saveRule`), so a case never lands on two people.
 Section 7 of `tests/a_case_category_can_be_retired.cjs`. Nothing to run in
 the database.
 
+### A Case Handler may sit in MORE THAN ONE system
+
+*"Case Handler can select multiple."* A person was one row of
+`nelos_handlers` (one system, one seat), so picking somebody into another
+system MOVED them, and Seedling Stock's PIC read *Nobody tagged* because
+nobody could sit there without leaving home.
+
+- **The HOME stays on `nelos_handlers`** (`primary_module`, `seat_no`,
+  and every right). Every OTHER seat is a row of **`nelos_handler_seats`**
+  (`shared/RUN_ME_nelos_handler_many_systems.sql`), one per person per
+  system. Two triggers keep a seat number to ONE person in a system across
+  both tables, and making a system somebody's home removes the extra seat
+  they had there.
+- **Case Handlers**: picking somebody whose home is elsewhere ADDS a seat
+  (the option reads *— also Admin Portal 1*); emptying a slot takes only
+  that seat. `peopleIn(key)` returns an extra seat as a copy with that
+  `seat_no` and `_extra`, so every reader (the PIC list included) reads the
+  right number; `writeSeats` writes each seat to its own table, and a
+  reorder is two passes (null, then the new number) because a swap across
+  the two tables would meet itself.
+- **Scope**: `nelos_my_scope()` and `nelos_people()` carry `extra_seats`;
+  a case in a system where somebody holds an extra seat is theirs on the
+  same seat rule as home. Four copies: `shared_nelos.js`,
+  `shared_nelos_dock.js`, Mobile `NelosBlock.jsx`, FC-Portal `lib/nelos.js`.
+- **The raise forms read the view `nelos_seat_holders`** (every seat, in
+  `nelos_handlers`' columns) and fall back to `nelos_handlers` where the
+  SQL has not run. Before the SQL, picking somebody still MOVES them.
+
+`tests/a_handler_sits_in_many_systems.cjs` (8 of 17 fail on the previous
+page).
+
+### There is NO PIC: a case goes to the SYSTEM, and every handler there sees it
+
+The office, Dec 2026: *"PIC remove. Just 1 person will do"*, then asked
+which of three readings they meant, and chose **keep several handlers per
+system, drop the PIC choice**. So no screen asks who solves a case:
+
+- **Case Routing** has no PIC column (`#, Case Category, From System, ×`).
+  Saving a row writes `pic_seat_no` NULL, and moving an automatic title no
+  longer says to choose one.
+- **All four raise forms** (the dock, the hub drawer, Mobile and FC-Portal
+  `NelosNewCase.jsx`) have no PIC box and send no `assignee_*` and no
+  `assigned_seat_no`. An EDIT sends neither, so an older case keeps whoever
+  it names.
+- **A case view shows a PIC only where an older case names one.** The hub
+  list column reads *Assigned to* (the system, then a name only if there is
+  one); nothing says *Unassigned* or *no PIC yet* any more.
+- **`inScope` needed nothing**: a case with no `assigned_seat_no` was
+  already *anyone in the system may take it*.
+- **`shared/RUN_ME_nelos_no_pic.sql`** clears the PICs already stored
+  (6 category seats and 9 section-default seats were live), because
+  `nelos_route_case()` still copies `pic_seat_no` / `to_seat_no` onto a
+  new case. It also takes the seat off the open cases pinned to one (2).
+  The 169 open cases that NAME a person keep the name; they are visible to
+  everybody in that system all the same.
+
+The columns are left in the tables, read by nothing. Multi-seat (above) is
+untouched: a person may still sit in several systems.
+
+**An HQ or admin account still owns the cases routed to its seats.** The
+office dock treated *sees every case* as *nothing is personally mine*, so
+with no PIC on a case an HQ handler (Joyce: home seat in Operation, an extra
+seat in Nursery Operation) read *Nothing pending for you* over NLS-0310,
+routed to Nursery Operation. `loadScope` in `shared_nelos_dock.js` now reads
+the seats for everybody; only somebody holding no seat anywhere owns
+nothing. The phone apps use `sees_all` only for what may be SEEN, so they
+were not affected. `tests/an_hq_handler_dock_lists_their_seats.cjs`.
+
 ### The case list was refined, and NOT recoloured
 
 The office asked for the NELOS dashboard refined while keeping its palette
@@ -9577,6 +9645,13 @@ across pending and scanned, so a range part-scanned still reads as one
 start and end, and its View consent opens the `mobile_consent_records`
 row (`select *`, so a column a database lacks cannot refuse the read).
 
+**Seal used says how each seal went out** (`loadUsedScans`, `usedCell`):
+the scan rows are read by DO number, and each run shows how many were
+scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)
+and not scanned at all (on the DO with no scan row, settled by Key DO), with
+View consent like Seal with Customer. Until that SQL is run every typed seal
+reads as scanned, because the FC Portal has nowhere to write the mark.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
@@ -9678,6 +9753,34 @@ consent ever signed has one. The terms are read off the form's own
 failing the download. `Mobile/tests/a_consent_downloads_as_a_pdf.cjs` drives
 the real jsPDF and reads the file back with `pdftotext`. Nothing to run in
 the database.
+
+## The consent is the office's eleven terms, in three languages
+
+From 12 Dec 2026 the Admin Portal sign form (`Mobile/src/pages/Consent.jsx`)
+carries the office's *Customer Consent Manual*: eleven terms, then the
+declaration, shown in 中文 / EN / BM (Chinese first). There is ONE tick, on
+the Customer Declaration (the office: one tick means agree to all above); the
+customer cannot sign until it is ticked. Nothing is in red. The words live ONCE in
+`Mobile/src/lib/consentTerms.js`, read by the form and the PDF.
+
+- **The PDF prints all three languages in one table**, the office's own
+  layout: No. | title and the Chinese, English and Malay paragraphs (no tick
+  column), then the green declaration box carrying the one ticked box. The table opens on its own page, a row is
+  never split, every title one size, and the last term goes over with the
+  declaration.
+- **jsPDF has no Chinese**, so `consentFont.js` embeds WenQuanYi Zen Hei cut to
+  the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
+  reworded needs the font cut again; the test fails on a missing character.
+  Both are loaded only when a PDF is made.
+- **A record signed before 12 Dec 2026 MYT still prints the old five terms**
+  (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
+  terms were shown, so the day decides. Nothing is stored per tick.
+- **The Sales Web's Customer Collection Policy tab shows the same 11 terms
+  and the declaration, in English only** (the office's choice),
+  `MJMNursery-Sales-Web/src/pages/shop/consentTerms.js` is a word-for-word
+  copy of the Mobile file; change one, change the other
+  (`tests/the_collection_policy_is_the_consent.cjs` there compares them).
+- Nothing to run in the database. `Mobile/tests/the_consent_is_the_eleven_terms.cjs`.
 
 ## Coming back to the portal is not signing in again
 
@@ -9784,6 +9887,16 @@ only inside the opened case (*"direct click location from the outside"*):
 `tests/a_case_can_carry_a_location.cjs` drives the real dock with a mocked
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
+
+## Planting Discrepancy is not an automatic case any more
+
+Case Control listed it as raised by the system when a planting report did
+not tally. Nothing had raised one (0 cases; only the retired
+`legacy/operation_batch_detail.html` had the code), and the office asked
+for it removed. `shared/RUN_ME_no_auto_planting_discrepancy.sql` clears its
+`auto_condition` and retires the title; nothing is deleted, and Add on Case
+Routing brings it back as an ordinary title. `migration_nelos_auto_conditions.sql`
+no longer puts the condition back on a re-run.
 
 ## A category nothing raises is a feature somebody stopped halfway
 
@@ -10512,6 +10625,12 @@ and `shared/shared_collection_slots.js` is the one rule.
 
 `tests/the_collection_slots_are_the_setting.cjs` drives the real booking
 page and the real settings card.
+
+**A day cell on the booking calendar shows PENDING bookings first.** Only
+two pills fit, so `pendingFirst()` puts the pending ones ahead of the rest
+(stable, each keeping its own order) before the cut to two; two pending
+means both pills are pending. The day board is unchanged (by time).
+`tests/pending_bookings_show_first.cjs`.
 ## Mata Malam is set in the office, and the app only follows
 
 Mata Malam (the night check-in app, repository `MataMalam`) keeps its data
@@ -15072,3 +15191,46 @@ and Clear; Download saves one file per tick through `runReport`, the same
 builder as a single press, and puts the row's choice back
 (`openReportDownload`, `repDlGo`). A row with nothing to choose (Loading
 Seedlings, Seed Planting) downloads at once. View and Print are unchanged.
+
+## A Return Note puts returned seedlings back into stock, and the DO stands
+
+Customer Order Monitoring → **Return Note**, the tab after AL beside DO and
+BA (`operation/operation_return_note.html`), is where a note is added and
+decided. Seedling Sales Control → Customer Order Monitoring → Return Note
+draws the SAME list read only (*"那边就show record就好"*): no +, no Decide,
+no Delete, and the writers refuse in code there too. `#rn-host` on the page
+is what lets `operation/operation_return_notes.js` write; rules in
+`shared/shared_return_notes.js`, table and view in
+`shared/RUN_ME_return_notes.sql`.
+
+- **One DO, one Return Note**, numbered `RN-` + the DO number
+  (`RN-DO-2FD8C502`); a unique index refuses a second. The office keys how
+  many came back per DO line, the date, a reason and photos, and may name the
+  Order Issue case it belongs to.
+- **Stock comes back at once, onto a holding area**: `Return_In` rows on
+  `RETURN-<nursery>` (RETURN-BNN, RETURN-UNN1 ...), batch as spelled on the DO
+  line. Counted, on no plot. No approval step (the office's choice).
+- **Then decided, in parts**: **Proceed Culling** writes `Return_Culled`
+  (3rd Culled column on the Summary Report, and under 3rd Culling on the batch
+  report's Tab 6); **To Plot Reserved** writes `Return_Transfer` into a -R
+  plot of that nursery (Transfer Out / In, the Plot-R tab, the maintenance
+  link, and under Transfer Data on Tab 6). Its remark is `From: [RETURN-BNN|return]
+  To: [B3-R]`, the shape every transfer reader already parses.
+- **Sales, the DO and the AL balance are NOT touched** (the office: keep sales
+  as is). The Summary Report shows the return in its own **Returned** column.
+- **Never a Cull3_Transfer.** Tab 6 replaces every Cull3_Transfer of a batch on
+  each save (`safeReplaceLogs`), so a return stored as one would be deleted by
+  the next save. Tab 6 shows returns READ ONLY (`renderT6Returns`).
+- **A note can be deleted only while nothing is decided**; its Return_In rows
+  go with it.
+- **The view `shared_plot_batch_balance` was rewritten with no regex** so the
+  file pastes; it was compared row for row with the live view (124 rows, 0
+  differences) before the three return branches were added.
+- **Not yet reading returns**: Life of Seedlings, Life of Plot cycles, and
+  Tab 6's P-R Culling rows (a -R plot that only a return reached is not
+  offered there for culling).
+- **EA numbering** for an approved Order Issue is already `EA-` + the order /
+  AL number, DOs `DO-EA-<order>01`... (`RUN_ME_ea_al_is_the_order_al.sql`,
+  live). A second exchange on the same order takes a letter: EA-2FD8C5B.
+
+`tests/a_return_note_puts_stock_back.cjs` drives the real tab.

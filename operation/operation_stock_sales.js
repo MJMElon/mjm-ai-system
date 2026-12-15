@@ -1,3 +1,9 @@
+/* A Return Note row (its remark names an RN-) counts only once approved:
+   approving stamps every row of the note. See shared/shared_return_notes.js. */
+function _retApproved(r) {
+    const rm = String((r && r.remark) || '');
+    return !/RN:\s*RN-/i.test(rm) || /\[APPROVED by [^\]]+ on [^\]]+\]/.test(rm);
+}
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -100,8 +106,12 @@
                 // landed in). Fed into the P-R tab below, not the month tabs.
                 fetchAllRows(() => _supabase.from('shared_inventory_logs')
                     .select('batch_name,plot_name,breed_name,quantity_change,created_at,transaction_date,remark')
-                    .eq('transaction_type', 'Cull3_Transfer')
-                    .order('id', { ascending: true })),
+                    // A Return Note moved to a -R plot (Return_Transfer) lands
+                    // here too: those seedlings are standing there to be sold.
+                    .in('transaction_type', ['Cull3_Transfer', 'Return_Transfer'])
+                    .order('id', { ascending: true }))
+                    // A Return Note counts only once approved (shared_return_notes.js).
+                    .then(r => (r && Array.isArray(r.data) ? Object.assign(r, { data: r.data.filter(_retApproved) }) : r)),
                 // What Batch Detail's P-R Culling tab has actually culled off
                 // each reserve plot — read, not recomputed: a plot's real
                 // remaining balance is what's left standing (a batch report
@@ -2555,16 +2565,19 @@
     });
 
     function selectCustMainTab(tab) {
-        _custMainTab = (tab === 'collection') ? 'collection' : 'booking';
+        _custMainTab = (tab === 'collection' || tab === 'return') ? tab : 'booking';
         document.querySelectorAll('#cust-main-tabs .ph-tab').forEach(b => b.classList.toggle('active', b.dataset.mainTab === _custMainTab));
         document.getElementById('cust-view-booking').classList.toggle('hidden', _custMainTab !== 'booking');
         document.getElementById('cust-view-collection').classList.toggle('hidden', _custMainTab !== 'collection');
+        const rv = document.getElementById('cust-view-return');
+        if (rv) rv.classList.toggle('hidden', _custMainTab !== 'return');
         renderActiveCustView();
     }
     window.selectCustMainTab = selectCustMainTab;
 
     function renderActiveCustView() {
         if (_custMainTab === 'collection') renderCollectionGrid();
+        else if (_custMainTab === 'return') { if (window.MJMReturnTab) window.MJMReturnTab.render(); }
         else renderCustomerGrid();
     }
     window.renderActiveCustView = renderActiveCustView;
@@ -4277,8 +4290,9 @@
                 _supabase.from('operation_nurseries').select('*').order('name'),
                 _supabase.from('shared_plots').select('*'),
                 _supabase.from('shared_inventory_logs')
-                    .select('batch_name,plot_name,breed_name,quantity_change')
-                    .in('transaction_type', ['Transplanted','Cull3_Transfer']),
+                    .select('batch_name,plot_name,breed_name,quantity_change,remark')
+                    .in('transaction_type', ['Transplanted','Cull3_Transfer','Return_Transfer'])
+                    .then(r => (r && Array.isArray(r.data) ? Object.assign(r, { data: r.data.filter(_retApproved) }) : r)),
                 _supabase.from('shared_collection_bookings')
                     .select('plot_name,nursery_name,batch_name,collection_qty,status')
                     .eq('status', 'completed'),
