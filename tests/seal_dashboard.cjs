@@ -179,7 +179,11 @@ async function open(browser, port, level, tab) {
                         { id: 2, consent_id: 41, al_number: 'AL-1240', barcode: '010502', seal_no: 10502 },
                         { id: 3, consent_id: 41, al_number: 'AL-1240', barcode: '012005', seal_no: 12005 },
                         { id: 4, consent_id: 41, al_number: 'AL-1240', barcode: '013000', seal_no: 13000 },
-                        { id: 5, consent_id: 9, al_number: 'AL-9999', barcode: '010503', seal_no: 10503 }] };
+                        { id: 5, consent_id: 9, al_number: 'AL-9999', barcode: '010503', seal_no: 10503 },
+                        // Seal used: on DO-1234-01, two scanned, one keyed by hand, the rest went out unscanned.
+                        { id: 6, consent_id: 7, al_number: 'AL-1234', barcode: '009001', seal_no: 9001, do_number: 'DO-1234-01' },
+                        { id: 7, consent_id: 7, al_number: 'AL-1234', barcode: '009002', seal_no: 9002, do_number: 'DO-1234-01' },
+                        { id: 8, consent_id: 7, al_number: 'AL-1234', barcode: '009003', seal_no: 9003, do_number: 'DO-1234-01', keyed_by_hand: true }] };
     window.alert = () => {};
     window.confirm = () => true;
   }, { level, segs: SEGMENTS, probs: PROBLEMS, dels: DELIVERIES, rpc: RPCDATA, ords: ORDERS, hqr: HQ_RECEIPTS });
@@ -271,7 +275,9 @@ async function open(browser, port, level, tab) {
       [['012001 – 020000', '8,000']], 'pressing the cabinet lists what is in it');
     await page.click('#nb-used');
     is(await page.$$eval('#list-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()))),
-      [['009001 – 009600', '600', 'Ah Seng FarmAL-1234', 'DO-1234-01', '12 Oct 2026']], 'Seal used names the seals, the customer, the DO number and the DO date');
+      [['009001 – 009600', '600', '2 scanned1 keyed by hand597 not scanned', 'Ah Seng FarmAL-1234', 'DO-1234-01', '12 Oct 2026', '']],
+      'Seal used names the seals, how each went out (scanned, keyed by hand, not scanned), the customer, the DO number and the DO date');
+    is(await page.$eval('#list-table tbody tr', (r) => r.className), 'row-none', 'a used run with seals not scanned is marked amber, like Seal with Customer');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_used.png', fullPage: true });
     await page.click('#nb-cust');
 

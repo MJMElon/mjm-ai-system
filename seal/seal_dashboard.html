@@ -199,6 +199,13 @@
   .scan-bar > i { display:block; height:100%; background:#22c55e; }
   tr.row-none td:first-child { box-shadow:inset 4px 0 0 #f59e0b; }
   tr.row-some td:first-child { box-shadow:inset 4px 0 0 #3b82f6; }
+  /* Seal used: how each seal came to be on the DO. */
+  .use-split { display:flex; flex-wrap:wrap; gap:4px; }
+  .use-pill { display:inline-block; padding:3px 8px; border-radius:99px; font-size:10px; font-weight:900; white-space:nowrap; }
+  .use-scan  { background:#dcfce7; color:#166534; }
+  .use-typed { background:#fee2e2; color:#b91c1c; }
+  .use-none  { background:#fef3c7; color:#92400e; }
+  tr.row-typed td:first-child { box-shadow:inset 4px 0 0 #ef4444; }
   tr.row-all  td:first-child { box-shadow:inset 4px 0 0 #22c55e; }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
@@ -1209,6 +1216,7 @@ async function loadList() {
     allRows = mergeRuns((all.data || []).filter((r) => CUSTOMER_STATES.includes(r.seg_status)));
   }
   await loadDoDates(rows.concat(allRows));
+  await loadUsedScans(rows);
   renderBlocks();
   renderList();
 }
@@ -1221,6 +1229,49 @@ async function loadDoDates(list) {
   if (error) return;
   (data || []).forEach((d) => { doDates[d.do_number] = d.delivery_date || d.created_at || null; });
 }
+
+// SEAL USED: how each seal reached its DO. A scan row names the DO it went
+// out on, so the scans are read by DO number: a seal with a scan row is
+// SCANNED, or KEYED BY HAND where the row carries keyed_by_hand (the FC
+// Portal Add dialog); a seal on the DO with no scan row at all went out
+// unscanned and was settled with Key DO. select(*) so a database without
+// keyed_by_hand answers rather than refusing the read.
+let usedScans = {};       // do_number -> Map(seal_no -> typed)
+let usedScansFailed = false;
+async function loadUsedScans(list) {
+  const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
+    .filter((d) => d && !(d in usedScans))));
+  for (let i = 0; i < want.length; i += 100) {
+    const part = want.slice(i, i + 100);
+    const r = await pageAll((f, t) => _supabase.from('fcportal_scan_records').select('*').in('do_number', part).range(f, t));
+    if (r.error) { usedScansFailed = true; return; }
+    part.forEach((d) => { usedScans[d] = new Map(); });
+    (r.data || []).forEach((x) => {
+      const n = x.seal_no != null && x.seal_no !== '' ? Number(x.seal_no) : sealNo(x.barcode);
+      if (n == null || !Number.isFinite(n)) return;
+      const m = usedScans[x.do_number];
+      // One seal scanned once and keyed once counts as keyed only if every record of it was keyed.
+      m.set(n, m.has(n) ? (m.get(n) && !!x.keyed_by_hand) : !!x.keyed_by_hand);
+    });
+  }
+}
+function usedSplit(r) {
+  const m = usedScans[r.do_number];
+  if (!m) return null;
+  let scan = 0, typed = 0;
+  m.forEach((t, n) => { if (n >= Number(r.start_no) && n <= Number(r.end_no)) { if (t) typed++; else scan++; } });
+  return { scan, typed, none: Math.max(0, Number(r.qty) - scan - typed) };
+}
+function usedCell(r) {
+  const u = usedSplit(r);
+  if (!u) return '<td class="text-slate-400 text-[11px] font-bold">' + (usedScansFailed ? 'Scan log could not be read' : '—') + '</td>';
+  const p = [];
+  if (u.scan) p.push('<span class="use-pill use-scan" title="Scanned at collection">' + fmt(u.scan) + ' scanned</span>');
+  if (u.typed) p.push('<span class="use-pill use-typed" title="Keyed by hand on the FC Portal Add dialog">' + fmt(u.typed) + ' keyed by hand</span>');
+  if (u.none) p.push('<span class="use-pill use-none" title="Went out without being scanned (settled with Key DO)">' + fmt(u.none) + ' not scanned</span>');
+  return '<td><div class="use-split">' + p.join('') + '</div></td>';
+}
+const usedRowCls = (r) => { const u = usedSplit(r); return !u ? '' : u.none ? 'row-none' : u.typed ? 'row-typed' : ''; };
 
 // The database splits a customer range wherever its status changes. Two
 // pieces that meet, with the same customer, status and DO, are one run and
@@ -1319,10 +1370,14 @@ function renderList() {
     return;
   }
   if (nurseryView === 'used') {
-    box.innerHTML = head('<th>Customer</th><th>DO number</th><th>DO date</th>')
-      + list.map((r) => '<tr>' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + custCell(r)
-        + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td></tr>').join('')
-      + '</tbody></table>';
+    box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>DO number</th><th>DO date</th><th></th>')
+      + list.map((r) => '<tr class="' + usedRowCls(r) + '">' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + usedCell(r) + custCell(r)
+        + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td>'
+        + '<td class="text-right whitespace-nowrap">' + (r.consent_ids && r.consent_ids.length
+          ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button>' : '') + '</td></tr>').join('')
+      + '</tbody></table>'
+      + '<div class="sl-key mt-2"><span class="use-pill use-scan">scanned</span> <span class="use-pill use-typed">keyed by hand</span> <span class="use-pill use-none">not scanned</span></div>';
+    box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
     return;
   }
   box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>Consent date</th><th></th>')
@@ -1538,7 +1593,7 @@ async function saveSealChange(e, c, kind) {
     const { error } = await _supabase.rpc('seal_consent_change', { p_id: c.id, p_kind: kind, p_ranges: ranges, p_reason: reason || null });
     if (error) { msg.innerHTML = '<span class="text-red-600">' + esc(missingSetup(error) ? 'Run shared/RUN_ME_seal_return_and_edit.sql first.' : error.message) + '</span>'; return; }
     toast(kind === 'return' ? fmt(n) + ' seals returned.' : 'Seal numbers corrected.');
-    allRows = [];
+    allRows = []; usedScans = {};
     loadList();
     if (loaded.report) loadReport();
     openConsent(consentIdsOpen);
@@ -1782,7 +1837,7 @@ async function saveSettle(e) {
     if (error) { msg.innerHTML = '<span class="text-red-600">' + esc(missingSetup(error) ? 'Run shared/RUN_ME_seal_missed_scan.sql first.' : error.message) + '</span>'; return; }
     toast(data || 'Settled.');
     closeModal();
-    allRows = [];
+    allRows = []; usedScans = {};
     loadList();
     if (loaded.report) loadReport();
   } finally { e.target.disabled = false; }

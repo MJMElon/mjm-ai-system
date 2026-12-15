@@ -9577,6 +9577,13 @@ across pending and scanned, so a range part-scanned still reads as one
 start and end, and its View consent opens the `mobile_consent_records`
 row (`select *`, so a column a database lacks cannot refuse the read).
 
+**Seal used says how each seal went out** (`loadUsedScans`, `usedCell`):
+the scan rows are read by DO number, and each run shows how many were
+scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)
+and not scanned at all (on the DO with no scan row, settled by Key DO), with
+View consent like Seal with Customer. Until that SQL is run every typed seal
+reads as scanned, because the FC Portal has nowhere to write the mark.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
