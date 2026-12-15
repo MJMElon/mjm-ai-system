@@ -1909,7 +1909,9 @@
                 if (done) return; done = true;
                 clearTimeout(timer); clearInterval(poll); f.remove(); resolve(val);
             };
-            timer = setTimeout(() => finish(null), 60000);
+            // A live batch page prewarms every tab before Tab 6 is stable, which can take
+            // longer than a minute on a phone signal. Wait up to five minutes, and say so.
+            timer = setTimeout(() => { console.warn('[LP] Tab 6 read timed out for batch ' + batch); finish(null); }, 300000);
             poll = setInterval(() => {
                 let w, d;
                 try { w = f.contentWindow; d = f.contentDocument; } catch (e) { return finish(null); }
@@ -1955,10 +1957,12 @@
             LP_T6_BUSY.add(bk); LP_T6_RUNNING++;
             (async () => {
                 try {
-                    const r = await lpReadT6Frame(batch);
+                    let r = await lpReadT6Frame(batch);
+                    if (!r) r = await lpReadT6Frame(batch);   // one retry before keeping the saved figures
                     if (r) LP_T6.set(bk, { plots: r.plots, at: Date.now() });
+                    else console.warn('[LP] batch ' + batch + ' keeps its saved figures: Tab 6 could not be read');
                     if (lpApplyT6()) lpRedrawPlot();
-                } catch (e) { /* this batch keeps its saved figures */ }
+                } catch (e) { console.warn('[LP] batch ' + batch + ' Tab 6 read failed: ' + e); }
                 finally { LP_T6_BUSY.delete(bk); LP_T6_RUNNING--; lpT6Pump(); }
             })();
         }
