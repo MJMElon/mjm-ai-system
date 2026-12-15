@@ -15662,3 +15662,7 @@ change that draws nothing at desktop:
 `shared_responsive.css`: deliberately left, since that file raises type
 sizes and the office asked for the design unchanged. **Nothing to run in the
 database.**
+
+**Seal Manage is 1600px wide on a desk**, not 1180 (*left and right is too
+empty*): `max-w-[1600px]` on `#main` and `#loading` in
+`seal/seal_dashboard.html`. The Settings cards stay 640 (forms). Layout only.
