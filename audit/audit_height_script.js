@@ -62,6 +62,54 @@ function calcAvg(s1,s2,s3){
   const v=[s1,s2,s3].map(x=>parseFloat(x)).filter(x=>!isNaN(x)&&x>0);
   return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null;
 }
+/* THE TALLEST A SAMPLE MAY READ — the office, in one line: 最多只可以填到
+   250cm.
+
+   It is a TYPO CATCH and nothing else. A seedling this module measures is
+   read in tens of centimetres, so 1100 is 110 with a finger one key over,
+   and 250 is well clear of anything standing in a nursery. The figure is
+   wanted at the box rather than at the batch report, because by then it is
+   an average three readings deep and nobody can see which of them is wrong.
+
+   ONE NUMBER AND ONE TEST, because this file has FOUR height forms — the
+   per-plot form, the per-batch cards, the single-batch form and the edit it
+   opens with — and a limit written four times is four limits that drift.
+
+   THE `max` ON THE INPUT IS THE PAINT, NOT THE GATE: it stops the stepper
+   and the number picker and does nothing whatever about typing, so every
+   save asks this as well. Same rule as the lock in the stylesheet. */
+const HEIGHT_MAX_CM = 250;
+
+/* Which samples read over the limit, as [1, 3].
+
+   A LIST, never a yes or no: the message names them, and a save refused
+   without saying WHICH box is a save nobody can put right — three samples
+   of one plot look alike on a phone. A blank box is not over, so an
+   unfinished card refuses for the reason it is unfinished and not for
+   this. */
+function heightsOver(st){
+  return [1,2,3].filter(n=>{
+    const v=parseFloat(st && st['s'+n]);
+    return !isNaN(v) && v>HEIGHT_MAX_CM;
+  });
+}
+
+/* The sentence, once, for all four forms. */
+function heightMaxMsg(over){
+  return (t('err_height_max')||'')
+    .replace('{max}', HEIGHT_MAX_CM)
+    .replace('{n}', over.join(', '));
+}
+
+/* Red while it reads over, at the moment it is typed. The save is what
+   refuses; this is so nobody carries a mis-keyed figure all the way to
+   Save Record and is turned back there. */
+function markHeightOver(el){
+  if(!el)return;
+  const v=parseFloat(el.value);
+  el.classList.toggle('over', !isNaN(v) && v>HEIGHT_MAX_CM);
+}
+
 function nextID(nursery){return 'HGT-'+nursery+'-'+pad(records.filter(r=>r.nursery===nursery).length+1);}
 
 /* --- UI --- */
@@ -743,7 +791,7 @@ function openMultiBatchForm(plot){
 
   /* Clear all sample + photo inputs to a fresh state. */
   ['1','2','3'].forEach(n=>{
-    const s=document.getElementById('mf-s'+n); if(s){s.value='';s.disabled=false;s.style.opacity='';}
+    const s=document.getElementById('mf-s'+n); if(s){s.value='';s.disabled=false;s.style.opacity='';markHeightOver(s);}
     const fb=document.getElementById('mf-s'+n+'-fb'); if(fb)fb.textContent='';
     _renderPlotSlot(n, null);
     const slot=document.getElementById('mf-photo-'+n);
@@ -774,6 +822,10 @@ function openMultiBatchForm(plot){
     ['1','2','3'].forEach(n=>{
       const fb=document.getElementById('mf-s'+n+'-fb');
       if(fb)fb.textContent=(plotFormState['s'+n]&&parseFloat(plotFormState['s'+n])>0)?'✓':'';
+      /* An amend opens on what is STORED, so a reading keyed before this
+         ceiling existed is red the moment the form is opened rather than
+         only when Save is pressed. */
+      markHeightOver(document.getElementById('mf-s'+n));
       _renderPlotSlot(n, plotFormState['p'+n]);
     });
     if(avg)avg.textContent=calcAvg(plotFormState.s1,plotFormState.s2,plotFormState.s3)||'—';
@@ -790,6 +842,7 @@ window.openPlotForm=openMultiBatchForm;
 /* Sample entry handler for the per-plot form. */
 function onPlotHeightInput(n, el){
   plotFormState['s'+n]=el.value.trim();
+  markHeightOver(el);
   const fb=document.getElementById('mf-s'+n+'-fb');
   if(fb)fb.textContent=(el.value && parseFloat(el.value)>0)?'✓':'';
   const avg=document.getElementById('mf-avg');
@@ -943,6 +996,8 @@ async function savePlotAudit(){
       showToast(t('err_height')||'⚠ Enter at least one height');
       return;
     }
+    const over=heightsOver(plotFormState);
+    if(over.length){ showToast(heightMaxMsg(over), 4000); return; }
     if(!(plotFormState.p1 && plotFormState.p2 && plotFormState.p3)){
       const note=document.getElementById('mf-photo-req-note');
       if(note){ note.style.color='#b91c1c'; note.textContent='⚠ All 3 photos are required'; }
@@ -1015,8 +1070,9 @@ function _mfCardHtml(b){
               + '<div class="sample-num">'+n+'</div>'
               + '<div class="sample-col-label">Sample '+n+'</div>'
               + '<div class="height-input-wrap">'
-                + '<input class="height-input" id="mf-s'+n+'-'+bId+'" type="number" '
-                  + 'inputmode="decimal" min="0" step="0.1" placeholder="0.0" '
+                + '<input class="height-input' + (heightsOver(st).indexOf(n)!==-1?' over':'')
+                  + '" id="mf-s'+n+'-'+bId+'" type="number" '
+                  + 'inputmode="decimal" min="0" max="'+HEIGHT_MAX_CM+'" step="0.1" placeholder="0.0" '
                   + 'value="'+(st['s'+n]||'')+'" '
                   + 'oninput="onMultiHeightInput(\''+b.batch+'\','+n+',this)"/>'
                 + '<span class="height-unit">cm</span>'
@@ -1060,6 +1116,7 @@ function _mfCardHtml(b){
 function onMultiHeightInput(batch, n, el){
   const st=_mfGet(batch);
   st['s'+n]=el.value.trim();
+  markHeightOver(el);
   const bId=String(batch).replace(/[^A-Za-z0-9_-]/g,'_');
   const fb=document.getElementById('mf-fb'+n+'-'+bId);
   if(fb)fb.textContent=(el.value && parseFloat(el.value)>0) ? '✓' : '';
@@ -1612,12 +1669,16 @@ function populateForm(r){
   document.getElementById('f-s2').value=formState.s2||'';
   document.getElementById('f-s3').value=formState.s3||'';
   updateAvg();
+  /* Same as the plot form: an edit opens on what is stored, so a reading
+     keyed before the ceiling existed shows red at once. */
+  [1,2,3].forEach(n=>markHeightOver(document.getElementById('f-s'+n)));
   [1,2,3].forEach(n=>renderSlot(n,formState['p'+n]));
   const note=document.getElementById('photo-req-note');
   if(note){note.classList.remove('error');note.textContent=t('photo_3_req');}
 }
 function onHeightInput(n,el){
   formState['s'+n]=el.value.trim();updateAvg();
+  markHeightOver(el);
   const fb=document.getElementById('s'+n+'-fb');
   if(fb)fb.textContent=(el.value&&parseFloat(el.value)>0)?'✓':'';
 }
@@ -1713,6 +1774,8 @@ async function saveRecord(){
   const declined = isSentinel(formState.p1) && isSentinel(formState.p2);
   if(!declined){
     if(!formState.s1&&!formState.s2&&!formState.s3){showToast(t('err_height'));return;}
+    const over=heightsOver(formState);
+    if(over.length){ showToast(heightMaxMsg(over), 4000); return; }
     if(!formState.p1||!formState.p2||!formState.p3){
       const note=document.getElementById('photo-req-note');
       if(note){note.classList.add('error');note.textContent='⚠ All 3 photos are required';}

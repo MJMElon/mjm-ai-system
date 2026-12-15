@@ -1354,6 +1354,74 @@ so** rather than dropped — a batch missing from the ledger is the thing
 somebody needs to see, and the section counts how many have no reading
 underneath the four averages. `tests/batch_height_by_age.cjs` holds all of it.
 
+### A sample cannot read more than 250 cm, and the `max` is the PAINT
+
+The office, over the Seedling Height Samples card: *"For 这个，最多只可以填到
+250cm"*.
+
+**IT IS A TYPO CATCH AND NOTHING ELSE.** A seedling this module measures is
+read in tens of centimetres, so 1100 is 110 with a finger one key over, and
+250 is well clear of anything standing in a nursery. It has to bite AT THE
+BOX, because by the time the figure reaches the batch report it is an average
+three readings deep — `buildBatchHeight` takes a plot as the mean of its
+readings and a batch as the mean of its plots — so one mis-keyed sample lifts
+an age group's average with nothing on any screen saying which reading did it.
+
+**ONE NUMBER AND ONE TEST.** `HEIGHT_MAX_CM` and `heightsOver(st)` in
+`audit/audit_height_script.js`, because that file has FOUR height forms — the
+per-plot form, the single-batch form, the amend it opens with, and a
+per-batch card path — and a limit written four times is four limits that
+drift.
+
+**THE `max` ON THE INPUT IS THE PAINT, NOT THE GATE.** It stops the stepper
+and the number picker and does nothing whatever about typing or about a call,
+so **both saves ask `heightsOver` as well** — the same lesson as the lock in
+the stylesheet, one module along.
+
+**NOTHING IS CLAMPED, and that is the decision rather than a detail of it.**
+Rewriting 1100 to 250 would store a reading NOBODY TOOK, dressed as one
+somebody did, and the auditor would never see their own typo. So the box
+keeps what was typed, goes red as it is typed (`.height-input.over`), and the
+SAVE refuses. The test asserts the un-clamped value as hard as it asserts the
+refusal.
+
+**THE MESSAGE NAMES THE SAMPLE** (`err_height_max`, `{max}` and `{n}`): three
+boxes of one plot look alike on a phone, and *too tall* with no box named is a
+refusal nobody can act on. A blank box is not over, so an unfinished card is
+still refused for being unfinished.
+
+**250 ITSELF IS ALLOWED** — 最多只可以填到 250 is at most 250, not under it.
+
+**AN AMEND OPENS SHOWING THE FAULT.** `populateForm` and the plot form's fill
+both call `markHeightOver`, so a reading keyed before this ceiling existed is
+red the moment the form opens rather than only when Save is pressed.
+
+**WHAT WAS FOUND WHILE DOING IT AND DELIBERATELY NOT TOUCHED: the per-batch
+card path is DEAD CODE.** `saveAllBatches`, `onMultiHeightInput` and the card
+renderer are called by nothing in any page, and `saveAllBatches` would throw
+on its first line anyway — **`multiState` is not declared anywhere in the
+file**; `_mfGet` is a stub returning `plotFormState`. A guard was written
+there and taken back out: a limit enforced in code that cannot run is a limit
+nobody can test, and its message would have read off the wrong state. The two
+one-line changes that path did keep (`max` on its generated input,
+`markHeightOver` in its handler) cost nothing and keep it consistent the day
+somebody revives it. **Deleting it is its own change and nobody asked.**
+
+**Nothing to run in the database.** `audit_height_records.sample_1..3` are
+plain numeric columns and no stored row is rewritten.
+
+`tests/a_height_cannot_be_more_than_250.cjs` is 20 checks and **14 fail on
+the previous build**, the headline one in the office's own terms: *a sample of
+1100 writes nothing → got ["audit_height_records:insert"]*. **Its CONTROL is
+what makes the rest mean anything**: a save refused for a missing plot or a
+missing photo also writes nothing, so each refusal is driven beside a GOOD
+record that must go in — the first run of this file passed its refusal checks
+over a form that was simply never fillable, because `openAddForm` had not been
+called and the plot dropdown was empty.
+
+The audit module is a machine-written MIRROR as well (see above), so the six
+changed `?v=` numbers and `audit_sw.js`'s `VER` moved with it.
+
 ## A stock adjustment counts once it is APPROVED, and that was tried the other way
 
 The approval step was taken out and put back inside one afternoon, and the

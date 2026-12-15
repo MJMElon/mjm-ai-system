@@ -398,6 +398,10 @@ const TRANSLATIONS = {
     record_detail:    'Record Detail',
     err_height:       '⚠ Please enter at least one height',
     err_all_samples:  '⚠ Please enter both height samples',
+    /* NAMES THE SAMPLE as well as the figure: three boxes of one plot look
+       alike on a phone, and "too tall" with no box named is a refusal
+       nobody can act on. */
+    err_height_max:   '⚠ A height cannot be more than {max} cm — check sample {n}',
     err_photos:       '⚠ Please upload both photos',
     nursery_lbl:      'Nursery:',
     plot_lbl:         'Plot:',
@@ -818,6 +822,7 @@ const TRANSLATIONS = {
     record_detail:    'Butiran Rekod',
     err_height:       '⚠ Sila masukkan sekurang-kurangnya satu ketinggian',
     err_all_samples:  '⚠ Sila masukkan kedua-dua sampel ketinggian',
+    err_height_max:   '⚠ Ketinggian tidak boleh melebihi {max} cm — semak sampel {n}',
     err_photos:       '⚠ Sila muat naik kedua-dua gambar',
     nursery_lbl:      'Nurseri:',
     plot_lbl:         'Plot:',
