@@ -232,11 +232,11 @@ const server = http.createServer((req, res) => {
     ok(['Disediakan oleh', 'Disahkan Oleh', 'Esther Wong', 'Joyce Yii', 'Coco Lau', 'Goh Poh Jee', 'Ryan Lau', 'Pui Yuh Tzer'].every(x => P.sign.includes(x)), 'the signatures close it', P.sign);
     ok(P.back, 'the nursery picked on screen is put back after printing');
   }
-  ok(G && G.months.join() === 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', 'twelve month columns, in English', G && G.months);
+  ok(G && G.months.join() === 'Jan,Feb,Mac,Apr,Mei,Jun,Jul,Ogos,Sep,Okt,Nov,Dis', 'twelve month columns, in Bahasa Malaysia', G && G.months);
   ok(G && G.plots[0] === 'B1' && G.plots.length === 2, 'B1 named by its plot only; two BNN plots', G && G.plots);
   if (G && G.b1) {
     const T = G.b1.tg, A = G.b1.ac;
-    ok(G.b1.lab.join() === 'Target,Actual', 'each plot is a Target row and an Actual row', G.b1.lab);
+    ok(G.b1.lab.join() === 'Sasaran,Sebenar', 'each plot is a Sasaran row and a Sebenar row', G.b1.lab);
     ok(!A[10].s && !A[10].t && !A[11].s && !A[11].t && T.length === 12, 'Month Oct: the Actual row stops at October, the Target row runs to December (the office: "actual部分就show到11月 但是target可以到12月")', { nov: A[10], dec: A[11] });
     // (this fixture has no culling, so B1 is ONE cycle of five transplants and each round
     // is only a PART of it: the cell is read as a share of that part, 100 for a whole cycle)

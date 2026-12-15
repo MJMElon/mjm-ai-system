@@ -6,6 +6,18 @@
    page that loads this defines NURSERY_LABEL and NURSERY_ORDER. The tests
    lift the block between the two markers. */
     // ── BEGIN build (pure: rows in, figures out — the test lifts this block) ──
+    /* The words the grid and the charts print. English is the default (Life of Plot); the Site Audit
+       page switches to Bahasa Malaysia with lpSetLang('bm'). Only the printed words change, never a figure. */
+    let LP_LANG = 'en';
+    const LP_BM = { 'Sales target': 'Sasaran Jualan', 'Transplant target': 'Sasaran Penanaman', 'Actual sales': 'Jualan Sebenar', 'Actual transplanted': 'Penanaman Sebenar',
+        'on time': 'tepat', 'early': 'awal', 'late': 'lewat', 'mo': 'bln',
+        'Target': 'Sasaran', 'Actual': 'Sebenar', 'Cycle': 'Kitaran', 'Sales cycle': 'Pusingan Jualan', 'Transplant cycle': 'Pusingan penanaman',
+        'Cycles that sold out of the plot in ': 'Pusingan Jualan Habis dari Plot ', 'Cycles transplanted into the plot in ': 'Pusingan Penanaman ke Plot ' };
+    const LP_MON_BM = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogos', 'Sep', 'Okt', 'Nov', 'Dis'];
+    const LP_MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function lpSetLang(l) { LP_LANG = l === 'bm' ? 'bm' : 'en'; }
+    const lpT = t => (LP_LANG === 'bm' && LP_BM[t] != null ? LP_BM[t] : t);
+    const lpMonName = i => (LP_LANG === 'bm' ? LP_MON_BM : LP_MON_EN)[i];
     function lpNurKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     function lpPlotKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(\d)/g, '$1$2'); }
     function lpIsReplant(s) { return /-R/i.test(String(s || '')); }
@@ -796,7 +808,7 @@
         const ga = (r, c, rs) => ` style="grid-area:${r}/${c}${rs ? '/span ' + rs : ''}"`;
         let bands = '';
         let h = `<div class="lp-rot-stk a" style="grid-area:1/1/span 1/span 2"></div><div class="lp-rot-stk b"${ga(1, 2)}></div>` + yms.map((ym, mi) => {
-            const m = MON[+ym.slice(5, 7) - 1];
+            const m = lpMonName(+ym.slice(5, 7) - 1);
             return `<div class="lp-rot-mh${ym === todayYM ? ' now' : ''}${multi && ym.endsWith('-01') ? ' jan' : ''}" data-ym="${ym}"${ga(1, 3 + mi)}>${multi && ym.endsWith('-01') ? `<small>${ym.slice(0, 4)}</small>` : multi ? '<small>&nbsp;</small>' : ''}${m}</div>`;
         }).join('');
         /* Each plot is two rows, the office: Target (sales target over transplant
@@ -820,7 +832,7 @@
             // No icon (the office: "把icon removed"): the colour says sales or
             // transplant, and lpRotLegendHtml says which colour is which.
             const fig = (v, pct) => `<b>${pct != null ? pct + '%' : fmt(v)}</b>`;
-            const MNP = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], ymP = v => MNP[+v.slice(5, 7) - 1] + ' ' + v.slice(0, 4);
+            const ymP = v => lpMonName(+v.slice(5, 7) - 1) + ' ' + v.slice(0, 4);
             /* Target editing (the office: 一按铅笔 整排target都unlock 可以随意drag). The pencil
                is left of the label; while this plot is in edit mode its target cells can be
                dragged onto another month, and a click opens the percentages for it. */
@@ -830,7 +842,7 @@
             const tgtHere = new Set((r.tgtEdit || []).flatMap(q => [q.cur, q.scur]));
             const pencil = opt.editable ? `<button type="button" class="lp-tgt-pencil${editOn ? ' on' : ''}" data-tgt-pencil="${esc(r.plot)}" title="${editOn ? 'Done editing targets' : 'Edit targets'}" aria-label="${editOn ? 'Done editing targets' : 'Edit targets'}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>` : '';
             const undo = editOn && opt.undoCount > 0 ? `<button type="button" class="lp-tgt-undo" data-tgt-undo title="Undo the last target change" aria-label="Undo the last target change"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
-            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}Target${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>Actual</div>`;
+            let tg = `<div class="lp-rot-rl lp-rot-stk b lp-rot-top${z}"${ga(R, 2)}>${pencil}${lpT('Target')}${undo}</div>`, ac = `<div class="lp-rot-rl lp-rot-stk b${z}"${ga(R + 1, 2)}>${lpT('Actual')}</div>`;
             r.months.forEach((x, mi) => {
                 const fut = x.future ? ' fut' : '';
                 /* opt.actualTo (a YYYY-MM): the Actual row stops there and the
@@ -899,8 +911,8 @@
                 /* Fast or slow against the Settings months, under the figure it is about. */
                 const lagTag = (L, what, due) => {
                     if (!L) return '';
-                    const n = Math.abs(L.lag), mo = n + ' mo';
-                    const word = L.lag > 0 ? mo + ' late' : L.lag < 0 ? mo + ' early' : 'on time';
+                    const n = Math.abs(L.lag), mo = n + ' ' + lpT('mo');
+                    const word = L.lag > 0 ? mo + ' ' + lpT('late') : L.lag < 0 ? mo + ' ' + lpT('early') : lpT('on time');
                     if (L.dueS) { const w = L.dueS === L.dueE ? L.dueS : L.dueS + ' to ' + L.dueE;
                         return `<span class="lag ${L.lag > 0 ? 'late' : L.lag < 0 ? 'early' : 'ok'}" title="${what}: target ${w}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' late' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' early' : 'on time'}">${word}</span>`; }
                     const tip = `${what}: sales target ${L.from}, ${L.lag > 0 ? n + ' month' + (n > 1 ? 's' : '') + ' later' : L.lag < 0 ? n + ' month' + (n > 1 ? 's' : '') + ' earlier' : 'on time'}`;
@@ -1005,7 +1017,7 @@
        加标注 什么颜色代表什么"), drawn the same on both pages. */
     function lpRotLegendHtml() {
         const it = (c, w) => `<span class="it"><span class="sw ${c}">%</span>${w}</span>`;
-        return `<div class="lp-rot-legend">${it('ts', 'Sales target')}${it('tt', 'Transplant target')}${it('as', 'Actual sales')}${it('at', 'Actual transplanted')}</div>`;
+        return `<div class="lp-rot-legend">${it('ts', lpT('Sales target'))}${it('tt', lpT('Transplant target'))}${it('as', lpT('Actual sales'))}${it('at', lpT('Actual transplanted'))}</div>`;
     }
     /* PUSINGAN PRINTED VERSION: two charts, Sales cycle and Transplant cycle.
        Each plot is one bar: what it sold (or took in) in the year divided by
@@ -1018,8 +1030,8 @@
            were transplanted in the year, and how many cycles sold in it. No
            figure column, the bar says it. */
         const kinds = [
-            { k: 's', title: 'Sales cycle', sub: 'Cycles that sold out of the plot in ' + year, n: r => r.cycSales || 0, word: 'sold in' },
-            { k: 't', title: 'Transplant cycle', sub: 'Cycles transplanted into the plot in ' + year, n: r => r.cycTr || 0, word: 'transplanted in' },
+            { k: 's', title: lpT('Sales cycle'), sub: lpT('Cycles that sold out of the plot in ') + year, n: r => r.cycSales || 0, word: 'sold in' },
+            { k: 't', title: lpT('Transplant cycle'), sub: lpT('Cycles transplanted into the plot in ') + year, n: r => r.cycTr || 0, word: 'transplanted in' },
         ];
         const N = 2;
         const lines = [50, 100];
@@ -1028,7 +1040,7 @@
             const ticks = [25, 75];
             const bg = `<div class="lp-cyc-bg">${ticks.map(p => `<i class="lp-cyc-tk" style="left:${p}%"></i>`).join('')}</div>`;
             let h = `<div class="lp-cyc-chart ${K.k}"><div class="lp-cyc-ct">${K.title} — ${lab}, ${year}</div><div class="lp-cyc-cs">${K.sub}</div>`
-                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">Cycle ${i + 1}</span>`).join('')}</div>`;
+                + `<div class="lp-cyc-g"><div></div><div class="lp-cyc-ax">${lines.map((p, i) => `<span style="left:${p}%">${lpT('Cycle')} ${i + 1}</span>`).join('')}</div>`;
             rows.forEach(r => {
                 const n = K.n(r);
                 const tip = `${r.plot} · ${n} cycle${n === 1 ? '' : 's'} ${K.word} ${year}`;

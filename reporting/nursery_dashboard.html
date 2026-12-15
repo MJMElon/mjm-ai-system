@@ -311,7 +311,7 @@
   }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
-<script src="../shared/shared_life_of_plot_build.js?v=142"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=145"></script>
 </head>
 <body>
 
@@ -339,7 +339,7 @@
       <div>
         <div class="crumb" id="page-crumb">Nursery Management</div>
         <h1 class="h1" id="page-title" style="display:inline-block;vertical-align:middle">Dashboard</h1>
-        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" title="Print" aria-label="Print" style="vertical-align:middle;margin-left:10px;width:34px;height:34px;padding:0;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
+        <button class="btn btn-primary sa-print-btn hidden" id="sa-print" type="button" title="Cetak" aria-label="Cetak" style="vertical-align:middle;margin-left:10px;width:34px;height:34px;padding:0;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
         <div class="h-sub" id="page-sub">Every report at a glance. Open one from its card or from the menu.</div>
       </div>
     </div>
@@ -362,7 +362,7 @@
           <span><span class="rep-stat-l">Variance</span><br><span class="rep-stat-v" id="card-seed-var">…</span></span>
           <span><span class="rep-stat-l">Seed damage</span><br><span class="rep-stat-v" id="card-seed-dmg">…</span></span>
         </span>
-        <span class="rep-open" id="card-seed-scope">Open report →</span>
+        <span class="rep-open" id="card-seed-scope">Buka laporan →</span>
       </button>
       <button class="rep-card" id="card-audit" data-open="audit">
         <span class="rep-top">
@@ -378,7 +378,7 @@
           <span><span class="rep-stat-l">Collected</span><br><span class="rep-stat-v" id="card-audit-col">…</span></span>
           <span><span class="rep-stat-l">Transplanted</span><br><span class="rep-stat-v" id="card-audit-tr">…</span></span>
         </span>
-        <span class="rep-open" id="card-audit-scope">Open report →</span>
+        <span class="rep-open" id="card-audit-scope">Buka laporan →</span>
       </button>
     </div>
   </section>
@@ -396,35 +396,35 @@
         </div>
         <!-- Year and Height month are steppers, pressed up and down (the office:
              "直接用那种 可以click上下的"). The hidden selects stay the values. -->
-        <div class="field"><span>Year</span><select id="sa-year" hidden></select>
+        <div class="field"><span>Tahun</span><select id="sa-year" hidden></select>
           <div class="sa-step" data-for="sa-year"><button type="button" data-step="-1" aria-label="Previous year">&#8249;</button><b></b><button type="button" data-step="1" aria-label="Next year">&#8250;</button></div></div>
-        <div class="field"><span>Month</span><select id="sa-hmonth" hidden></select>
+        <div class="field"><span>Bulan</span><select id="sa-hmonth" hidden></select>
           <div class="sa-step" data-for="sa-hmonth"><button type="button" data-step="-1" aria-label="Previous month">&#8249;</button><b></b><button type="button" data-step="1" aria-label="Next month">&#8250;</button></div></div>
         <div></div>
       </div>
     </div>
-    <div id="sa-msg" class="card"><div class="empty">Loading the site audit…</div></div>
+    <div id="sa-msg" class="card"><div class="empty">Memuatkan audit tapak…</div></div>
     <div id="sa-body" class="stack hidden">
       <!-- Pusingan Jualan & Transplant IS Life of Plot own grid, the same code
            (shared/shared_life_of_plot_build.js): the office, "site audit那的
            dashboard就=life of plot 不用重新计算 copy paste而已". -->
       <div class="card">
         <div class="card-head">
-          <div><h2 class="card-title" id="sa-rot-title">Pusingan Jualan &amp; Transplant</h2></div>
+          <div><h2 class="card-title" id="sa-rot-title">Pusingan Jualan &amp; Penanaman</h2></div>
           <div id="sa-rot-legend"></div>
         </div>
         <div class="sa-grid-wrap"><div class="lp-rot-grid" id="sa-rot-all"></div></div>
         <div class="note" id="sa-rot-note" style="margin-top:10px"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2 class="card-title" id="sa-cyc-t">Cycles per plot</h2></div></div>
+        <div class="card-head"><div><h2 class="card-title" id="sa-cyc-t">Pusingan dalam plot</h2></div></div>
         <div class="lp-cyc-charts" id="sa-cyc-charts"></div>
       </div>
       <div class="card">
         <div class="card-head">
-          <div><h2 class="card-title" id="sa-h-title">Seedling Height</h2>
-            <div class="card-sub">Average of each plot's readings on its last Seedling Height audit of the following month.</div></div>
-          <div class="legend"><span><i style="background:var(--green)"></i>Average height</span><span><i class="ln red"></i>Suitable height 1.5 m</span></div>
+          <div><h2 class="card-title" id="sa-h-title">Ketinggian Bibit</h2>
+</div>
+          <div class="legend"><span><i style="background:var(--green)"></i>Purata Ketinggian</span><span><i class="ln red"></i>Ketinggian yang Sesuai (1.5 m)</span></div>
         </div>
         <div class="chart" id="sa-hchart"></div>
       </div>
@@ -444,8 +444,8 @@
             <option value="supplier">Supplier</option>
           </select>
         </label>
-        <label class="field"><span>Year</span><select id="f-year"></select></label>
-        <label class="field"><span>Month</span><select id="f-month"></select></label>
+        <label class="field"><span>Tahun</span><select id="f-year"></select></label>
+        <label class="field"><span>Bulan</span><select id="f-month"></select></label>
         <label class="field"><span>Supplier</span><select id="f-supplier"></select></label>
         <label class="field"><span>Breed</span><select id="f-breed"></select></label>
         <label class="chk"><input type="checkbox" id="f-unplanted"> Include batches not planted yet</label>
@@ -604,11 +604,13 @@ function labelOf(key, by) {
      Transplanting plan = what was transplanted 10 months earlier
      Capacity       = the plot capacity keyed on Work Maintenance > Setting
                       (nops_maint_plot_qty), the sheet's  Kapasiti
-     Height         = Seedling Height audits (audit_height_records), a plot
+     Height         = Ketinggian Bibit audits (audit_height_records), a plot
                       being the mean of its readings on its LAST audit day of
                       the month, in metres against 1.5 m.
    Pure, so the test drives the real thing. */
 const SA_SUITABLE_M = 1.5;
+// The Site Audit reads in Bahasa Malaysia: the grid, legend, months and cycle charts (shared builder).
+if (typeof lpSetLang === 'function') lpSetLang('bm');
 /* The Life of Plot builder (shared/shared_life_of_plot_build.js) reads these. */
 const NURSERY_LABEL = { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Not in Seedling Stock' };
 const NURSERY_ORDER = ['BNN', 'UNN1', 'UNN2', 'OTHER'];
@@ -925,7 +927,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
         }
       }
       const lx = x0 + cw / 2, ly = T + ph + 18, lab = esc(xLabel(g, cfg.by));
-      s += rot ? `<text class="xtick" x="${lx}" y="${ly}" font-size="12" fill="var(--ink-2)" text-anchor="end" transform="rotate(-35 ${lx} ${ly})">${lab}</text>`
+      s += rot ? `<text class="xtick" x="${lx}" y="${ly}" font-size="12" font-style="normal" fill="var(--ink-2)" text-anchor="end" transform="rotate(-35 ${lx} ${ly})">${lab}</text>`
                : `<text class="xtick" x="${lx}" y="${ly}" font-size="12" fill="var(--ink-2)" text-anchor="middle">${lab}</text>`;
       if (!fixed) s += `<rect class="hit" data-i="${i}" x="${x0}" y="${T}" width="${cw}" height="${ph}" fill="transparent"/>`;
     });
@@ -1333,7 +1335,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
   }));
   addEventListener('beforeprint', () => { if (_built) return; if (!$('dash-audit').classList.contains('hidden')) saBuildPrint(); else if (LOADED) buildPrint(_lastMode); });
   /* SITE AUDIT PRINT (the office: "旁边做一个print button"): the page as it is on
-     screen, the Pusingan grid, the cycle charts and Seedling Height, on PORTRAIT
+     screen, the Pusingan grid, the cycle charts and Ketinggian Bibit, on PORTRAIT
      A4 (the office: "我要直的 不要横的"). It is drawn by the same code as the
      screen, so the paper cannot disagree with it. The Pusingan grid is ONE GRID
      PER PLOT on paper, each kept whole (break-inside:avoid), because a single
@@ -1361,12 +1363,12 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       const sc = cyc.querySelector('.lp-cyc-chart.s'), tc = cyc.querySelector('.lp-cyc-chart.t');
       [sc, tc].forEach(c => { const t = c && c.querySelector('.lp-cyc-ct'); if (t) t.remove(); });
       got[v] = { g: g && g.lr && g.lr.length ? { lr: g.lr, opt: g.opt } : null, legend: $('sa-rot-legend').innerHTML,
-        cyc: sc ? sc.outerHTML : '<div class="empty">No plots for this nursery.</div>',
-        tr: tc ? tc.outerHTML : '<div class="empty">No plots for this nursery.</div>', h: $('sa-hchart').innerHTML.split('var(--green-2)').join(SA_PRINT_GREEN[v]).split('var(--green)').join(SA_PRINT_GREEN[v]) };
+        cyc: sc ? sc.outerHTML : '<div class="empty">Tiada plot untuk nurseri ini.</div>',
+        tr: tc ? tc.outerHTML : '<div class="empty">Tiada plot untuk nurseri ini.</div>', h: $('sa-hchart').innerHTML.split('var(--green-2)').join(SA_PRINT_GREEN[v]).split('var(--green)').join(SA_PRINT_GREEN[v]) };
     });
     $('sa-nursery').value = keep; saRender();
     const sec = (t, body, cls) => `<div class="sa-pcard${cls ? ' ' + cls : ''}"><div class="sa-ptitle">${t}</div>${body}</div>`;
-    const grid = x => !x.g ? '<div class="empty">No plots for this nursery.</div>'
+    const grid = x => !x.g ? '<div class="empty">Tiada plot untuk nurseri ini.</div>'
       : `<div class="sa-plegend">${x.legend}</div>`
       /* A table, so the month row is its THEAD and is printed again at the top of
          every page; each plot is a row of its own and never split. */
@@ -1381,7 +1383,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       + NURS.map(([v, l]) => sec(`STATUS PUSINGAN JUALAN DAN PENANAMAN BIBIT (${l})`, grid(got[v]), 'sa-prot')).join('')
       + NURS.map(([v, l]) => sec(`PUSINGAN JUALAN DI ${l} (TAHUNAN)`, got[v].cyc, 'sa-keep sa-half')
           + sec(`PUSINGAN PENANAMAN DI ${l} (TAHUNAN)`, got[v].tr, 'sa-keep sa-samepage sa-half')).join('')
-      + NURS.map(([v, l], i) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">No Seedling Height audit in this month.</div>', 'sa-keep' + (i ? ' sa-samepage' : ''))).join('')
+      + NURS.map(([v, l], i) => sec(`KETINGGIAN BIBIT (${l})`, got[v].h || '<div class="empty">Tiada audit Ketinggian Bibit pada bulan ini.</div>', 'sa-keep' + (i ? ' sa-samepage' : ''))).join('')
       + sign + '</div>';
     area.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
     // Only the first plot carries the month row; the header cells sit on grid row 1.
@@ -1417,7 +1419,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     $('card-seed-var').textContent = pf(p.v);
     $('card-seed-dmg').textContent = pfu(p.d);
     $('card-seed-dmg').style.color = (p.d || 0) > MAX_DAMAGE_PCT ? '#B65252' : '';
-    $('card-seed-scope').textContent = (y ? y + ' · ' : '') + 'Open report →';
+    $('card-seed-scope').textContent = (y ? y + ' · ' : '') + 'Buka laporan →';
   }
 
   /* ═══ Site Audit: read, then draw ═══════════════════════════════════ */
@@ -1505,7 +1507,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
     const plots = saPlotsOf(SA.plots, nursery), caps = saCapsOf(nursery);
     const rows = SA.model ? lpRotation(SA.model, nursery, year, SA.sales, caps, todayYM, Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, SA.plan || {})) : [];
     const nurLabel = $('sa-nursery').selectedOptions[0].textContent;
-    // The month in the title, as on Seedling Height (the office: "这边要像heigh of seedling一样有月份").
+    // The month in the title, as on Ketinggian Bibit (the office: "这边要像heigh of seedling一样有月份").
     $('sa-rot-title').textContent = `Pusingan Jualan & Transplant — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
     // No tiles above the grid (the office: "site audit这里那四个tile不需要").
 
@@ -1524,32 +1526,32 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       saRotSize();
       SA.printGrid = window.saPrintGrid = { lr, opt: { year, todayYM, set: P, actualTo: year + '-' + $('sa-hmonth').value } };
       grid.innerHTML = lr.length ? lpRotationGridHtml(lr, SA.printGrid.opt)
-        : '<div class="empty" style="grid-column:1/-1">No plots for this nursery.</div>';
-      /* Cycles per plot, Life of Plot own charts (the office: "把cycles per plot
+        : '<div class="empty" style="grid-column:1/-1">Tiada plot untuk nurseri ini.</div>';
+      /* Pusingan dalam plot, Life of Plot own charts (the office: "把cycles per plot
          copy一份放进去 site audit"). */
-      $('sa-cyc-t').textContent = `Cycles per plot — ${nurLabel}, ${year}`;
-      $('sa-cyc-charts').innerHTML = lr.length ? lpCycleChartsHtml(lr, year, nurLabel) : '<div class="empty">No plots for this nursery.</div>';
+      $('sa-cyc-t').textContent = `Pusingan dalam plot — ${nurLabel}, ${year}`;
+      $('sa-cyc-charts').innerHTML = lr.length ? lpCycleChartsHtml(lr, year, nurLabel) : '<div class="empty">Tiada plot untuk nurseri ini.</div>';
     }
     $('sa-rot-note').textContent = SA.missing.length ? 'Could not read: ' + SA.missing.join('; ') + '. Those figures show as empty.' : '';
 
     // Seedling height: the month picked, one bar per plot, and the same month in a table.
-    /* Seedling Height is the month AFTER the one picked: the report made in
+    /* Ketinggian Bibit is the month AFTER the one picked: the report made in
        December is November for Pusingan, while the height is measured in
-       December (the office: "选 11 月时 Pusingan 显示到 11 月 Seedling Height 显示
+       December (the office: "选 11 月时 Pusingan 显示到 11 月 Ketinggian Bibit 显示
        12 月"). December reads the next January. */
     const hm = saShift(year + '-' + $('sa-hmonth').value, 1), H = buildHeights(SA.heights, nursery, hm.slice(0, 4));
     const hg = rows.map(r => ({ key: r.plot, v: (H[r.key] || {})[hm] }));
     // The title names the month PICKED, the figures are the month after (the office:
     // "我选了11月这里就要11月 但是seedling height拿12月的资料").
-    $('sa-h-title').textContent = `Seedling Height — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
-    if (!hg.some(g => g.v != null)) $('sa-hchart').innerHTML = '<div class="empty">No Seedling Height audit in this month.</div>';
+    $('sa-h-title').textContent = `Ketinggian Bibit — ${nurLabel}, ${MONTHS[+$('sa-hmonth').value - 1]} ${year}`;
+    if (!hg.some(g => g.v != null)) $('sa-hchart').innerHTML = '<div class="empty">Tiada audit Ketinggian Bibit pada bulan ini.</div>';
     else drawChart($('sa-hchart'), hg, {
-      by: 'batch', aria: 'Average seedling height by plot', xTitle: 'Plot', yTitle: 'Height (m)',
+      by: 'batch', aria: 'Average seedling height by plot', xTitle: 'Plot', yTitle: 'Ketinggian (m)',
       yFmt: v => v.toFixed(2), ref: null,
       max: gs => Math.max(SA_SUITABLE_M * 1.25, ...gs.map(g => g.v || 0)),
       bar: g => ({ v: g.v || 0, color: 'var(--green-2)' }),
       labels: g => [{ text: g.v == null ? '—' : g.v.toFixed(2), color: 'var(--ink)', narrow: 'top' }],
-      tipHtml: g => `<b>${esc(g.key)}</b>` + tipRow('', 'Average height', g.v == null ? 'Not audited' : g.v.toFixed(2) + ' m') + tipRow('', 'Suitable height', SA_SUITABLE_M.toFixed(2) + ' m'),
+      tipHtml: g => `<b>${esc(g.key)}</b>` + tipRow('', 'Purata Ketinggian', g.v == null ? 'Belum diaudit' : g.v.toFixed(2) + ' m') + tipRow('', 'Ketinggian yang Sesuai', SA_SUITABLE_M.toFixed(2) + ' m'),
     });
     // The suitable line, drawn over the chart in the same scale.
     const svg = $('sa-hchart').querySelector('svg');
@@ -1558,7 +1560,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       if (ticks.length > 1) {
         const a = ticks[0], b = ticks[ticks.length - 1], y = a.y + (SA_SUITABLE_M - a.v) * (b.y - a.y) / (b.v - a.v);
         const x1 = 86, x2 = (+svg.getAttribute('width') || svg.viewBox.baseVal.width) - 16;
-        svg.insertAdjacentHTML('beforeend', `<line class="suit" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${x2}" y="${y - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--neg)">Suitable ${SA_SUITABLE_M} m</text>`);
+        svg.insertAdjacentHTML('beforeend', `<line class="suit" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${x2}" y="${y - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--neg)">${SA_SUITABLE_M}m</text>`);
       }
     }
     /* No table under the chart: the office, "底下那两行不用了 看上面data也一样". */
@@ -1577,7 +1579,7 @@ if (typeof module !== 'undefined') module.exports = { buildBatches, groupRows, r
       n += rows.length; rows.forEach(r => r.months.forEach(m => { c += Number(m.col) || 0; t += Number(m.tr) || 0; }));
     });
     $('card-audit-n').textContent = nf(n); $('card-audit-col').textContent = nf(c); $('card-audit-tr').textContent = nf(t);
-    $('card-audit-scope').textContent = y + ' · Open report →';
+    $('card-audit-scope').textContent = y + ' · Buka laporan →';
   }
   /* A stepper moves its select one option up or down in value order, and
      shows the option it holds. */
