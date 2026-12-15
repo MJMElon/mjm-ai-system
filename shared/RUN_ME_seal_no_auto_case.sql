@@ -98,7 +98,7 @@ BEGIN
   VALUES
     (left(v_title, 300),
      v_body || ' Pending action: check the seals and correct the record.',
-     'Seal', 'high', 'open', 'seal', v_module,
+     'Check Seal', 'high', 'open', 'seal', v_module,
      '../seal/seal_dashboard.html?tab=problems&problem=' || pr.id,
      (SELECT site FROM public.seal_settings WHERE id = 1),
      'Seal check (system)')
@@ -120,7 +120,7 @@ END $$;
 
 UPDATE public.nelos_categories
    SET auto_condition = NULL
- WHERE lower(btrim(name)) = 'seal'
+ WHERE lower(btrim(name)) IN ('seal', 'check seal')
    AND auto_condition IS NOT NULL;
 
 NOTIFY pgrst, 'reload schema';
@@ -129,6 +129,6 @@ SELECT CASE WHEN s.nelos_cases THEN 'ON' ELSE 'off' END AS switch,
        CASE WHEN position('nelos_cases' in pg_get_functiondef('public.seal_raise_case(bigint)'::regprocedure)) > 0
             THEN 'yes' ELSE 'NO' END AS function_checks_the_switch,
        COALESCE((SELECT c.auto_condition FROM public.nelos_categories c
-                  WHERE lower(btrim(c.name)) = 'seal' LIMIT 1), 'none') AS seal_title_automatic
+                  WHERE lower(btrim(c.name)) IN ('seal', 'check seal') LIMIT 1), 'none') AS seal_title_automatic
   FROM public.seal_settings s
  WHERE s.id = 1;

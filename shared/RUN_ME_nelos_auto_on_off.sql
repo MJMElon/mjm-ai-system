@@ -30,7 +30,7 @@ UPDATE public.nelos_categories
                      || 'for another customer, or a seal collected on no consent',
        auto_on = COALESCE((SELECT (to_jsonb(s) ->> 'nelos_cases')::BOOLEAN
                              FROM public.seal_settings s WHERE s.id = 1), false)
- WHERE lower(btrim(name)) = 'seal'
+ WHERE lower(btrim(name)) IN ('seal', 'check seal')
    AND auto_condition IS NULL;
 
 CREATE OR REPLACE FUNCTION public.nelos_auto_is_off(p_category TEXT)
@@ -64,7 +64,7 @@ CREATE TRIGGER a_nelos_auto_gate
 CREATE OR REPLACE FUNCTION public.nelos_auto_seal_sync()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF lower(btrim(NEW.name)) = 'seal' AND to_regclass('public.seal_settings') IS NOT NULL
+  IF lower(btrim(NEW.name)) IN ('seal', 'check seal') AND to_regclass('public.seal_settings') IS NOT NULL
      AND EXISTS (SELECT 1 FROM information_schema.columns
                   WHERE table_schema = 'public' AND table_name = 'seal_settings'
                     AND column_name = 'nelos_cases') THEN

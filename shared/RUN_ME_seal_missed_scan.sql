@@ -132,7 +132,7 @@ BEGIN
   VALUES
     (left(v_title, 300),
      v_body || ' Pending action: check the seals and correct the record.',
-     'Seal', 'high', 'open', 'seal', v_module,
+     'Check Seal', 'high', 'open', 'seal', v_module,
      '../seal/seal_dashboard.html?tab=problems&problem=' || pr.id,
      (SELECT site FROM public.seal_settings WHERE id = 1),
      'Seal check (system)')
@@ -494,7 +494,7 @@ BEGIN
          SET auto_condition = 'A seal check finds a problem: a range given twice, a range never received, '
               'a range that could not be read, a range received twice, a seal collected for another '
               'customer, a seal collected on no consent, or seals never scanned between seals already on a DO'
-       WHERE lower(name) = 'seal'
+       WHERE lower(name) IN ('seal', 'check seal')
     $q$;
   END IF;
 END $cond$;

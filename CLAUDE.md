@@ -10187,6 +10187,17 @@ Automate tick, asked again at the write). Absent is Active.
   (`cullingSwitches.js`, failing open, last answer kept for no signal).
 - Cases already opened are never touched.
 
+## The seal case title is Check Seal
+
+The office asked for it on Case Automate: the title reads **Check Seal**, not
+Seal. `shared/RUN_ME_seal_title_is_check_seal.sql` renames the
+`nelos_categories` row (same id, system, condition and switch), refiles the
+cases under the old name, and makes `seal_raise_case` write Check Seal.
+`nelos_auto_seal_sync` and `seal_nelos_cases` accept BOTH names, and every
+older seal SQL file was changed the same way, so re-running one cannot put
+the old name back. A case carries its category by value: a fifth copy of the
+name anywhere must be changed with the rest.
+
 ## A category nothing raises is a feature somebody stopped halfway
 
 Automate Cases lists exactly the `nelos_categories` rows carrying an

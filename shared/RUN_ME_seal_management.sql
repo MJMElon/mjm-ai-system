@@ -288,7 +288,7 @@ BEGIN
   VALUES
     (left(v_title, 300),
      v_body || ' Pending action: check the seals and correct the record.',
-     'Seal', 'high', 'open', 'seal', v_module,
+     'Check Seal', 'high', 'open', 'seal', v_module,
      '../seal/seal_dashboard.html?tab=problems&problem=' || pr.id,
      (SELECT site FROM public.seal_settings WHERE id = 1),
      'Seal check (system)')
@@ -334,16 +334,16 @@ BEGIN
                       AND column_name='auto_condition') THEN
       EXECUTE $q$
         INSERT INTO public.nelos_categories (name, module_key, sort_order, default_priority, auto_condition)
-        SELECT 'Seal', 'seal', 90, 'high',
+        SELECT 'Check Seal', 'seal', 90, 'high',
                'A seal check finds a problem: a range given twice, a range never received, '
                'a range that could not be read, a range received twice, a seal collected '
                'for another customer, or a seal collected on no consent'
-         WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) = 'seal')
+         WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) IN ('seal', 'check seal'))
       $q$;
     ELSE
       INSERT INTO public.nelos_categories (name, sort_order, default_priority)
-      SELECT 'Seal', 90, 'high'
-       WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE name = 'Seal');
+      SELECT 'Check Seal', 90, 'high'
+       WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) IN ('seal', 'check seal'));
     END IF;
   END IF;
 END $cat$;
