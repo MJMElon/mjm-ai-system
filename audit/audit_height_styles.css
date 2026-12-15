@@ -145,6 +145,11 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-size:16px;background
 .height-input{width:100%;height:44px;padding:0 28px 0 8px;font-size:18px;font-weight:700;font-family:'DM Sans',sans-serif;border:1.5px solid var(--a100);border-radius:var(--r-md);background:var(--white);color:var(--a800);outline:none;text-align:center;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
 .height-input:focus{border-color:var(--a400);box-shadow:0 0 0 3px rgba(38,181,194,.15)}
 .height-input::placeholder{color:var(--text4);font-size:14px;font-weight:400}
+/* Over the 250 cm ceiling. Said at the box, as it is typed; the SAVE is
+   what refuses, and this is only so the mis-keyed figure is seen where it
+   was keyed rather than three screens later. */
+.height-input.over{border-color:#dc2626;color:#b91c1c;background:#fef2f2}
+.height-input.over:focus{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.15)}
 .height-unit{position:absolute;right:6px;font-size:10px;font-weight:600;color:var(--text4);pointer-events:none}
 .sample-filled{font-size:11px;color:var(--g600);font-weight:500;margin-top:6px;min-height:16px}
 .avg-bar{margin-top:12px;background:var(--g50);border:1px solid var(--g200);border-radius:var(--r-md);padding:10px 14px;display:flex;align-items:center;justify-content:space-between}

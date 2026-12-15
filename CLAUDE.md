@@ -1354,6 +1354,93 @@ so** rather than dropped — a batch missing from the ledger is the thing
 somebody needs to see, and the section counts how many have no reading
 underneath the four averages. `tests/batch_height_by_age.cjs` holds all of it.
 
+### A sample cannot read more than 250 cm, and the `max` is the PAINT
+
+The office, over the Seedling Height Samples card: *"For 这个，最多只可以填到
+250cm"*.
+
+**IT IS A TYPO CATCH AND NOTHING ELSE.** A seedling this module measures is
+read in tens of centimetres, so 1100 is 110 with a finger one key over, and
+250 is well clear of anything standing in a nursery. It has to bite AT THE
+BOX, because by the time the figure reaches the batch report it is an average
+three readings deep — `buildBatchHeight` takes a plot as the mean of its
+readings and a batch as the mean of its plots — so one mis-keyed sample lifts
+an age group's average with nothing on any screen saying which reading did it.
+
+**ONE NUMBER AND ONE TEST.** `HEIGHT_MAX_CM` and `heightsOver(st)` in
+`audit/audit_height_script.js`, because that file has FOUR height forms — the
+per-plot form, the single-batch form, the amend it opens with, and a
+per-batch card path — and a limit written four times is four limits that
+drift.
+
+**THE `max` ON THE INPUT IS THE PAINT, NOT THE GATE.** It stops the stepper
+and the number picker and does nothing whatever about typing or about a call,
+so **both saves ask `heightsOver` as well** — the same lesson as the lock in
+the stylesheet, one module along.
+
+**NOTHING IS CLAMPED, and that is the decision rather than a detail of it.**
+Rewriting 300 to 250 would store a reading NOBODY TOOK, dressed as one
+somebody did, and the auditor would never see their own figure. So the box
+keeps what was typed, goes red as it is typed (`.height-input.over`), and the
+SAVE refuses. The test asserts the un-clamped value as hard as it asserts the
+refusal.
+
+**TWO RULES SIT ON THIS BOX, AND THE ORDER IS THE WHOLE OF HOW THEY GET ON.**
+A parallel session shipped `capHeight` the same week, off a separate sentence
+from the office — *a sample is keyed as at most three digits* — and the two
+were merged rather than one replacing the other:
+
+| | |
+|---|---|
+| **`capHeight`**, first | a KEYBOARD guard. No fourth digit, one decimal. It SHORTENS: 1417 reads 141, 99999 reads 999. |
+| **`heightsOver`**, after | the CEILING. It REFUSES and never rewrites: 300 and 999 are three digits and still impossible. |
+
+Neither alone answers the office. `capHeight` lets 999 through, which is far
+over 250; the ceiling never sees a four-digit slip, because it has already
+been shortened. **WHAT THAT COSTS, named rather than left to be discovered: a
+four-digit slip IS silently shortened** — 1100 becomes 110 with nothing said,
+which is right for that one and loses the decimal on 1417. That is the other
+session's deliberate choice with the office and is not overruled here. The
+test drives a THREE-digit over-value for exactly that reason, and asserts the
+composition rather than leaving the next person to find it.
+
+**THE MESSAGE NAMES THE SAMPLE** (`err_height_max`, `{max}` and `{n}`): three
+boxes of one plot look alike on a phone, and *too tall* with no box named is a
+refusal nobody can act on. A blank box is not over, so an unfinished card is
+still refused for being unfinished.
+
+**250 ITSELF IS ALLOWED** — 最多只可以填到 250 is at most 250, not under it.
+
+**AN AMEND OPENS SHOWING THE FAULT.** `populateForm` and the plot form's fill
+both call `markHeightOver`, so a reading keyed before this ceiling existed is
+red the moment the form opens rather than only when Save is pressed.
+
+**WHAT WAS FOUND WHILE DOING IT AND DELIBERATELY NOT TOUCHED: the per-batch
+card path is DEAD CODE.** `saveAllBatches`, `onMultiHeightInput` and the card
+renderer are called by nothing in any page, and `saveAllBatches` would throw
+on its first line anyway — **`multiState` is not declared anywhere in the
+file**; `_mfGet` is a stub returning `plotFormState`. A guard was written
+there and taken back out: a limit enforced in code that cannot run is a limit
+nobody can test, and its message would have read off the wrong state. The two
+one-line changes that path did keep (`max` on its generated input,
+`markHeightOver` in its handler) cost nothing and keep it consistent the day
+somebody revives it. **Deleting it is its own change and nobody asked.**
+
+**Nothing to run in the database.** `audit_height_records.sample_1..3` are
+plain numeric columns and no stored row is rewritten.
+
+`tests/a_height_cannot_be_more_than_250.cjs` is 21 checks and **14 fail on
+the previous build**, the headline one in the office's own terms: *a sample of
+1100 writes nothing → got ["audit_height_records:insert"]*. **Its CONTROL is
+what makes the rest mean anything**: a save refused for a missing plot or a
+missing photo also writes nothing, so each refusal is driven beside a GOOD
+record that must go in — the first run of this file passed its refusal checks
+over a form that was simply never fillable, because `openAddForm` had not been
+called and the plot dropdown was empty.
+
+The audit module is a machine-written MIRROR as well (see above), so the six
+changed `?v=` numbers and `audit_sw.js`'s `VER` moved with it.
+
 ## A stock adjustment counts once it is APPROVED, and that was tried the other way
 
 The approval step was taken out and put back inside one afternoon, and the
@@ -7765,6 +7852,74 @@ name (`saveRule`), so a case never lands on two people.
 Section 7 of `tests/a_case_category_can_be_retired.cjs`. Nothing to run in
 the database.
 
+### A Case Handler may sit in MORE THAN ONE system
+
+*"Case Handler can select multiple."* A person was one row of
+`nelos_handlers` (one system, one seat), so picking somebody into another
+system MOVED them, and Seedling Stock's PIC read *Nobody tagged* because
+nobody could sit there without leaving home.
+
+- **The HOME stays on `nelos_handlers`** (`primary_module`, `seat_no`,
+  and every right). Every OTHER seat is a row of **`nelos_handler_seats`**
+  (`shared/RUN_ME_nelos_handler_many_systems.sql`), one per person per
+  system. Two triggers keep a seat number to ONE person in a system across
+  both tables, and making a system somebody's home removes the extra seat
+  they had there.
+- **Case Handlers**: picking somebody whose home is elsewhere ADDS a seat
+  (the option reads *— also Admin Portal 1*); emptying a slot takes only
+  that seat. `peopleIn(key)` returns an extra seat as a copy with that
+  `seat_no` and `_extra`, so every reader (the PIC list included) reads the
+  right number; `writeSeats` writes each seat to its own table, and a
+  reorder is two passes (null, then the new number) because a swap across
+  the two tables would meet itself.
+- **Scope**: `nelos_my_scope()` and `nelos_people()` carry `extra_seats`;
+  a case in a system where somebody holds an extra seat is theirs on the
+  same seat rule as home. Four copies: `shared_nelos.js`,
+  `shared_nelos_dock.js`, Mobile `NelosBlock.jsx`, FC-Portal `lib/nelos.js`.
+- **The raise forms read the view `nelos_seat_holders`** (every seat, in
+  `nelos_handlers`' columns) and fall back to `nelos_handlers` where the
+  SQL has not run. Before the SQL, picking somebody still MOVES them.
+
+`tests/a_handler_sits_in_many_systems.cjs` (8 of 17 fail on the previous
+page).
+
+### There is NO PIC: a case goes to the SYSTEM, and every handler there sees it
+
+The office, Dec 2026: *"PIC remove. Just 1 person will do"*, then asked
+which of three readings they meant, and chose **keep several handlers per
+system, drop the PIC choice**. So no screen asks who solves a case:
+
+- **Case Routing** has no PIC column (`#, Case Category, From System, ×`).
+  Saving a row writes `pic_seat_no` NULL, and moving an automatic title no
+  longer says to choose one.
+- **All four raise forms** (the dock, the hub drawer, Mobile and FC-Portal
+  `NelosNewCase.jsx`) have no PIC box and send no `assignee_*` and no
+  `assigned_seat_no`. An EDIT sends neither, so an older case keeps whoever
+  it names.
+- **A case view shows a PIC only where an older case names one.** The hub
+  list column reads *Assigned to* (the system, then a name only if there is
+  one); nothing says *Unassigned* or *no PIC yet* any more.
+- **`inScope` needed nothing**: a case with no `assigned_seat_no` was
+  already *anyone in the system may take it*.
+- **`shared/RUN_ME_nelos_no_pic.sql`** clears the PICs already stored
+  (6 category seats and 9 section-default seats were live), because
+  `nelos_route_case()` still copies `pic_seat_no` / `to_seat_no` onto a
+  new case. It also takes the seat off the open cases pinned to one (2).
+  The 169 open cases that NAME a person keep the name; they are visible to
+  everybody in that system all the same.
+
+The columns are left in the tables, read by nothing. Multi-seat (above) is
+untouched: a person may still sit in several systems.
+
+**An HQ or admin account still owns the cases routed to its seats.** The
+office dock treated *sees every case* as *nothing is personally mine*, so
+with no PIC on a case an HQ handler (Joyce: home seat in Operation, an extra
+seat in Nursery Operation) read *Nothing pending for you* over NLS-0310,
+routed to Nursery Operation. `loadScope` in `shared_nelos_dock.js` now reads
+the seats for everybody; only somebody holding no seat anywhere owns
+nothing. The phone apps use `sees_all` only for what may be SEEN, so they
+were not affected. `tests/an_hq_handler_dock_lists_their_seats.cjs`.
+
 ### The case list was refined, and NOT recoloured
 
 The office asked for the NELOS dashboard refined while keeping its palette
@@ -9509,6 +9664,13 @@ across pending and scanned, so a range part-scanned still reads as one
 start and end, and its View consent opens the `mobile_consent_records`
 row (`select *`, so a column a database lacks cannot refuse the read).
 
+**Seal used says how each seal went out** (`loadUsedScans`, `usedCell`):
+the scan rows are read by DO number, and each run shows how many were
+scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)
+and not scanned at all (on the DO with no scan row, settled by Key DO), with
+View consent like Seal with Customer. Until that SQL is run every typed seal
+reads as scanned, because the FC Portal has nowhere to write the mark.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
@@ -9610,6 +9772,34 @@ consent ever signed has one. The terms are read off the form's own
 failing the download. `Mobile/tests/a_consent_downloads_as_a_pdf.cjs` drives
 the real jsPDF and reads the file back with `pdftotext`. Nothing to run in
 the database.
+
+## The consent is the office's eleven terms, in three languages
+
+From 12 Dec 2026 the Admin Portal sign form (`Mobile/src/pages/Consent.jsx`)
+carries the office's *Customer Consent Manual*: eleven terms, then the
+declaration, shown in 中文 / EN / BM (Chinese first). There is ONE tick, on
+the Customer Declaration (the office: one tick means agree to all above); the
+customer cannot sign until it is ticked. Nothing is in red. The words live ONCE in
+`Mobile/src/lib/consentTerms.js`, read by the form and the PDF.
+
+- **The PDF prints all three languages in one table**, the office's own
+  layout: No. | title and the Chinese, English and Malay paragraphs (no tick
+  column), then the green declaration box carrying the one ticked box. The table opens on its own page, a row is
+  never split, every title one size, and the last term goes over with the
+  declaration.
+- **jsPDF has no Chinese**, so `consentFont.js` embeds WenQuanYi Zen Hei cut to
+  the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
+  reworded needs the font cut again; the test fails on a missing character.
+  Both are loaded only when a PDF is made.
+- **A record signed before 12 Dec 2026 MYT still prints the old five terms**
+  (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
+  terms were shown, so the day decides. Nothing is stored per tick.
+- **The Sales Web's Customer Collection Policy tab shows the same 11 terms
+  and the declaration, in English only** (the office's choice),
+  `MJMNursery-Sales-Web/src/pages/shop/consentTerms.js` is a word-for-word
+  copy of the Mobile file; change one, change the other
+  (`tests/the_collection_policy_is_the_consent.cjs` there compares them).
+- Nothing to run in the database. `Mobile/tests/the_consent_is_the_eleven_terms.cjs`.
 
 ## Coming back to the portal is not signing in again
 
@@ -9716,6 +9906,16 @@ only inside the opened case (*"direct click location from the outside"*):
 `tests/a_case_can_carry_a_location.cjs` drives the real dock with a mocked
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
+
+## Planting Discrepancy is not an automatic case any more
+
+Case Control listed it as raised by the system when a planting report did
+not tally. Nothing had raised one (0 cases; only the retired
+`legacy/operation_batch_detail.html` had the code), and the office asked
+for it removed. `shared/RUN_ME_no_auto_planting_discrepancy.sql` clears its
+`auto_condition` and retires the title; nothing is deleted, and Add on Case
+Routing brings it back as an ordinary title. `migration_nelos_auto_conditions.sql`
+no longer puts the condition back on a re-run.
 
 ## A category nothing raises is a feature somebody stopped halfway
 
@@ -10444,6 +10644,12 @@ and `shared/shared_collection_slots.js` is the one rule.
 
 `tests/the_collection_slots_are_the_setting.cjs` drives the real booking
 page and the real settings card.
+
+**A day cell on the booking calendar shows PENDING bookings first.** Only
+two pills fit, so `pendingFirst()` puts the pending ones ahead of the rest
+(stable, each keeping its own order) before the cut to two; two pending
+means both pills are pending. The day board is unchanged (by time).
+`tests/pending_bookings_show_first.cjs`.
 ## Mata Malam is set in the office, and the app only follows
 
 Mata Malam (the night check-in app, repository `MataMalam`) keeps its data

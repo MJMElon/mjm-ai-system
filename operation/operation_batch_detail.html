@@ -94,6 +94,7 @@
     <script src="../shared/shared_tray_stock.js"></script>
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
+    <script src="../shared/shared_return_notes.js?v=4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -9741,7 +9742,9 @@
                     .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
                     .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer'])
                     .order('id', { ascending: true });
-                rows = (data || []).filter(r => bKey(r.batch_name) === want);
+                // Only an APPROVED Return Note shows here (shared_return_notes.js).
+                rows = (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(data || []) : [])
+                    .filter(r => bKey(r.batch_name) === want);
             } catch (e) { return; }
             const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
             const rnOf = (r) => ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || '';
@@ -13955,6 +13958,14 @@ Thank you.`;
             const dead2Map = {}; // PLOT → 2nd-culling dead qty
             const salesMap = {}; // PLOT → sold qty from the D/O collection details
             const salesDOsByPlot = {}; // PLOT → the DO lines behind that qty (feeds the Sales click-through modal)
+            /* RETURNS on this batch, keyed like a sale. A Return Note puts the
+               seedlings back onto the plot they were sold from (Return_In), so
+               Sales reads LESS the return; they then leave again culled or
+               moved to a -R plot, and that is taken off what is left to cull:
+                 3rd culled = transplanted - 2nd culled - sales (net of
+                              returns) - returns culled - returns moved.
+               See shared/shared_return_notes.js. */
+            const retOutMap = {};   // PLOT → returns culled or moved off it
             if (batchId) {
                 const [c2Res, doRows, alRows] = await Promise.all([
                     _supabase.from('shared_inventory_logs')
@@ -14095,6 +14106,32 @@ Thank you.`;
                         });
                     }
                 });
+                try {
+                    const { data: retRows } = await _supabase.from('shared_inventory_logs')
+                        .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date')
+                        .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer']);
+                    // Only an APPROVED Return Note moves Tab 6 (shared_return_notes.js).
+                    (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(retRows || []) : []).forEach(r => {
+                        if (_normBatchKey(r.batch_name) !== _bt) return;
+                        const q = Math.abs(Number(r.quantity_change) || 0);
+                        if (!q) return;
+                        const rn = ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || 'Return';
+                        if (r.transaction_type === 'Return_In') {
+                            const k = _normPlotKey(r.plot_name);
+                            if (!k) return;
+                            salesMap[k] = (salesMap[k] || 0) - q;
+                            (salesDOsByPlot[k] = salesDOsByPlot[k] || []).push({
+                                doId: null, doNumber: rn, date: r.transaction_date,
+                                customer: 'Returned', qty: -q, fallback: false
+                            });
+                        } else {
+                            const from = r.transaction_type === 'Return_Culled' ? r.plot_name
+                                : (((r.remark || '').match(/From:\s*\[([^\]|]+)\|/) || [])[1] || '');
+                            const k = _normPlotKey(from);
+                            if (k) retOutMap[k] = (retOutMap[k] || 0) + q;
+                        }
+                    });
+                } catch (e) { console.warn('[t6:returns]', e); }
                 Object.keys(salesDOsByPlot).forEach(plot => {
                     const rows = salesDOsByPlot[plot];
                     const total = rows.reduce((s, r) => s + r.qty, 0);
@@ -14133,6 +14170,33 @@ Thank you.`;
                         breed:      log.breed_name || null
                     });
                 });
+                /* RETURNED SEEDLINGS MOVED TO A RESERVED PLOT land there like any
+                   transfer, so the -R plot gets its P-R Culling row and its qty.
+                   Only an APPROVED Return Note counts (shared_return_notes.js).
+                   Kept OUT of savedTransfers: this tab saves Cull3_Transfer by
+                   replacement, and a Return_Transfer is never written by it. */
+                t6_returnTransfers = [];
+                try {
+                    const { data: rtRows } = await _supabase.from('shared_inventory_logs')
+                        .select('transaction_type, plot_name, batch_name, quantity_change, remark, transaction_date, created_at')
+                        .in('transaction_type', ['Return_In', 'Return_Culled', 'Return_Transfer']);
+                    // The batch key of the sales block (_normBatchKey), out of its scope.
+                    const _rk = v => String(v == null ? '' : v).trim().toUpperCase()
+                        .replace(/^BATCH\s*:?\s*/, '').split(/[\s(,\[]/)[0].replace(/[^0-9A-Z]/g, '');
+                    const want = _rk(batchId);
+                    (window.MJMReturnNotes ? window.MJMReturnNotes.onlyApproved(rtRows || []) : []).forEach(r => {
+                        if (r.transaction_type !== 'Return_Transfer' || _rk(r.batch_name) !== want) return;
+                        const q = Math.abs(Number(r.quantity_change) || 0);
+                        if (!q || !r.plot_name) return;
+                        const from = ((r.remark || '').match(/From:\s*\[([^\]|]+)\|/) || [])[1] || '';
+                        const rn = ((r.remark || '').match(/RN:\s*(RN-[A-Za-z0-9-]+)/) || [])[1] || 'Return';
+                        t6_returnTransfers.push({
+                            target: r.plot_name, qty: q, source: from, rn,
+                            date: ((r.remark || '').match(/Date:\s*(\d{4}-\d{2}-\d{2})/) || [])[1]
+                                || r.transaction_date || String(r.created_at || '').slice(0, 10)
+                        });
+                    });
+                } catch (e) { console.warn('return transfers', e); t6_returnTransfers = []; }
                 // Oldest movement first, by the date it happened rather than
                 // the day it was keyed in — so a plot's list reads in the same
                 // order as the office sheet.
@@ -14147,7 +14211,9 @@ Thank you.`;
                 // they add up into one row. Giving each its own row would also
                 // count that plot's 2nd-culled and sales figures once per row.
                 const byTarget = new Map();
-                savedTransfers.forEach(t => {
+                savedTransfers.concat(t6_returnTransfers.map(t => ({
+                    target: t.target, qty: t.qty, source: t.source ? t.source + ' · ' + t.rn : t.rn
+                }))).forEach(t => {
                     const key = _t6PlotKey(t.target);
                     if (!key) return;
                     const cur = byTarget.get(key);
@@ -14203,6 +14269,7 @@ Thank you.`;
                         recordCount:   v.records,
                         dead2:         dead2Map[key] || 0,
                         sales:         salesMap[_t6SalesKey(v.plot)] || 0,
+                        retOut:        retOutMap[_t6SalesKey(v.plot)] || 0,
                         salesDOs:      salesDOsByPlot[_t6SalesKey(v.plot)] || [],
                         savedBalance:  saved.balance ?? null,
                         savedCulled:   saved.culled  ?? null,
@@ -14317,6 +14384,7 @@ Thank you.`;
                             destTypes:    Array.from(v.destTypes),
                             dead2:        dead2Map[key] || 0,
                             sales:        salesMap[_t6SalesKey(v.plot)] || 0,
+                            retOut:        retOutMap[_t6SalesKey(v.plot)] || 0,
                             salesDOs:     salesDOsByPlot[_t6SalesKey(v.plot)] || [],
                             savedBalance: balance,
                             savedCulled:  culled,
@@ -14924,8 +14992,9 @@ Thank you.`;
             const dead2 = p.dead2 || 0;
             const sales = p.sales || 0;
             const lost  = (typeof adjustPlotLoss === 'function') ? adjustPlotLoss(p.plot, '3rd Culling') : 0;
-            const bal   = Math.max(0, (p.qty || 0) - dead2 - sales - (moved || 0) + lost);
-            return { dead2, sales, bal, lost, culled: dead2 + bal };
+            const retOut = p.retOut || 0;   // returns culled or moved off this plot
+            const bal   = Math.max(0, (p.qty || 0) - dead2 - sales - (moved || 0) - retOut + lost);
+            return { dead2, sales, bal, lost, retOut, culled: dead2 + bal };
         }
 
         /* What a plot has left to MOVE, as opposed to what it has left to cull.
@@ -14935,7 +15004,7 @@ Thank you.`;
            was thought about. Taking it off again showed a plot as having less
            to give than it actually had. */
         function t6MoveBalance(p) {
-            return Math.max(0, (p.qty || 0) - (p.sales || 0));
+            return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0));
         }
 
         /* Every number on this report reads as money does — 9,607, not 9607.
@@ -15505,6 +15574,15 @@ Thank you.`;
                built from these movements were hidden for having no movement
                pointing at them, so P-R Culling came up empty on a batch whose
                transfers were all in the database. */
+            // Returned seedlings an approved Return Note moved here.
+            t6_returnTransfers.forEach(t => {
+                const key = _t6PlotKey(t.target);
+                if (!key) return;
+                const cur = by.get(key) || { plot: t.target, qty: 0, from: [] };
+                cur.qty += t.qty;
+                cur.from.push({ plot: (t.source ? t.source + ' · ' : '') + t.rn, qty: t.qty });
+                by.set(key, cur);
+            });
             t6_unplacedTransfers.forEach(t => {
                 const key = _t6PlotKey(t.target);
                 if (!key || !(t.qty > 0)) return;
@@ -15698,6 +15776,10 @@ Thank you.`;
            destination, written back unchanged by the save, and waiting for
            somebody to say which plot they left. */
         let t6_unplacedTransfers = [];
+        /* Approved Return Note moves into a reserved plot (Return_Transfer).
+           Read only here: they feed their destination row and are never saved
+           by this tab. */
+        let t6_returnTransfers = [];
 
         function t6UnplacedCardHtml() {
             if (!t6_unplacedTransfers.length) return '';

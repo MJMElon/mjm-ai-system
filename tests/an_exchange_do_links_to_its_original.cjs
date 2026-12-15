@@ -31,10 +31,20 @@ const ANSWER = {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(({ rows, answer }) => {
     window.__rpc = [];
+    const OK = ' [APPROVED by Joyce on 2026-12-14]';
+    window.__TABLES = {
+      shared_return_notes: [{ rn_number: 'RN-DO-2FD8C501', do_number: 'DO-2FD8C501', return_date: '2026-12-14', reason: 'Wrong size',
+        lines: [{ batch: '252', plot: 'B1', qty: 10 }], total_qty: 10 }],
+      shared_inventory_logs: [
+        { transaction_type: 'Return_Culled', plot_name: 'B1', batch_name: '252', quantity_change: 6, remark: 'Return culled. RN: RN-DO-2FD8C501. Date: 2026-12-14.' + OK },
+        { transaction_type: 'Return_Transfer', plot_name: 'B1-R', batch_name: '252', quantity_change: 4, remark: 'Return transfer. RN: RN-DO-2FD8C501. From: [B1|return] To: [B1-R] Qty: 4.' + OK }
+      ]
+    };
     const chain = (res) => { const s = { select(){return s;}, order(){return s;}, eq(){return s;}, ilike(){return s;}, in(){return s;}, maybeSingle(){return Promise.resolve({data:null,error:null});}, single(){return Promise.resolve({data:null,error:null});}, then(a,b){return Promise.resolve(res).then(a,b);} }; return s; };
     window.supabase = { createClient: () => ({
       from: (t) => {
         if (t === 'shared_do_records') { const q = { select(){return q;}, order(){ return Promise.resolve({ data: rows, error: null }); }, eq(){ return { maybeSingle: () => Promise.resolve({ data: null, error: null }) }; } }; return q; }
+        if (window.__TABLES && window.__TABLES[t]) return chain({ data: window.__TABLES[t], error: null });
         return chain({ data: [], error: null });
       },
       rpc: (fn, args) => { window.__rpc.push([fn, args]); return Promise.resolve({ data: fn === 'do_exchange_links' ? (answer[args.p_do] || null) : null, error: null }); },
@@ -65,6 +75,17 @@ const ANSWER = {
   check('the exchanged quantity counts the live DO only (20)', /Exchanged\s*20/.test(t), t);
   check('a cancelled EX DO is struck through', await page.evaluate(() => !!document.querySelector('#mng-do-exchange li.line-through')));
 
+  console.log('\n1b. The original DO shows its Return Note on the LEFT and its exchange on the RIGHT');
+  const rx = await page.evaluate(() => {
+    const ret = document.getElementById('mng-do-return'), ex = document.getElementById('mng-do-exchanges');
+    const r = ret && ret.getBoundingClientRect(), e = ex && ex.getBoundingClientRect();
+    return { ret: ret ? ret.textContent.replace(/\s+/g, ' ') : '', left: !!(r && e && r.left < e.left && Math.abs(r.top - e.top) < 4) };
+  });
+  check('a Return card', /RN-DO-2FD8C501/.test(rx.ret), rx.ret);
+  check('saying approved, culled 6, plot reserved B1-R 4 and returned 10',
+    /Approved/.test(rx.ret) && /Culling\s*6/.test(rx.ret) && /Plot Reserved B1-R\s*4/.test(rx.ret) && /Returned\s*10/.test(rx.ret), rx.ret);
+  check('return on the left, exchange on the right, side by side', rx.left);
+
   console.log('\n2. Clicking the EX DO opens it, and it points back');
   await page.evaluate(() => document.querySelector('#mng-do-exchange button[data-no="DO-EX-0001001"]').click()); await page.waitForTimeout(300);
   check('the window now shows the EX DO', (await page.inputValue('#mng-do-num')) === 'DO-EX-0001001');
@@ -77,6 +98,13 @@ const ANSWER = {
   console.log('\n3. A DO with no case draws nothing');
   await page.evaluate(() => window.openManageDOModal('d3')); await page.waitForTimeout(300);
   check('the Exchange box is empty', (await box()).trim() === '', await box());
+
+  console.log('\n4. A DO with only a Return Note still shows both columns');
+  await page.evaluate(() => { window.__TABLES.shared_return_notes[0].do_number = 'DO-99999901'; window.__TABLES.shared_return_notes[0].rn_number = 'RN-DO-99999901'; window.openManageDOModal('d3'); });
+  await page.waitForTimeout(300);
+  t = await box();
+  check('Return card with its RN, and "No exchange" on the right', /RN-DO-99999901/.test(t) && /No exchange/.test(t), t);
+  check('waiting review, since nothing has been reviewed under that RN', /Waiting review/.test(t), t);
 
   for (const e of errors) console.log('  [page error] ' + e);
   await browser.close();

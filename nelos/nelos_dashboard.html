@@ -15,7 +15,7 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js?v=20261202a"></script>
+<script src="../shared/shared_nelos.js?v=20261211a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
@@ -779,8 +779,8 @@
     <div class="th">
       <span>Created</span>
       <span>Case No</span>
-      <span class="th-f" data-col="pic">PIC<button class="th-fb" type="button"
-        title="Filter PIC" aria-label="Filter PIC"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <span class="th-f" data-col="pic">Assigned to<button class="th-fb" type="button"
+        title="Filter Assigned to" aria-label="Filter Assigned to"><svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3.5 5h17l-6.6 7.8v5.6l-3.8 2.1v-7.7z"/></svg></button></span>
       <span class="th-f" data-col="details">Case Details<button class="th-fb" type="button"
         title="Filter case details" aria-label="Filter case details"><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -986,10 +986,6 @@
         <div class="m-row">
           <div><label class="lbl" for="c-dest">System</label>
             <select id="c-dest" class="inp"></select></div>
-          <div><label class="lbl" for="c-pic">Person in charge (up to 3)</label>
-            <select id="c-pic" class="inp"></select>
-            <select id="c-pic2" class="inp" style="margin-top:6px"></select>
-            <select id="c-pic3" class="inp" style="margin-top:6px"></select></div>
         </div>
       </div>
 
@@ -1315,13 +1311,11 @@ function rowHtml(c) {
       <!-- Who it is with now, not where it came from: a case raised in the FC
            Portal and routed to the auditors is the auditors' work. -->
       <div class="td-stack">
-        <span class="cell-cap">PIC</span>
+        <span class="cell-cap">Assigned to</span>
         <span class="pic-top">
           <span class="sys-line">${esc(queueIn)}</span>
-          <span class="pic-dot">·</span>
-          <span class="pic-line">${c.assignee_name
-            ? esc(c.assignee_name)
-            : '<span class="pic-none">no PIC yet</span>'}</span>
+          ${c.assignee_name ? `<span class="pic-dot">·</span>
+          <span class="pic-line">${esc(c.assignee_name)}</span>` : ''}
         </span>
         <span class="by-line">Created by
           <b>${c.raised_by ? esc(withTier(c.raised_by, c.raised_by_id)) : 'unknown'}</b></span>
@@ -1403,7 +1397,7 @@ const FGROUPS = [
   { col:'pic', key:'system', title:'System',
     of: c => queueOf(c) || '', label: v => tierOf(v) || 'No system' },
   { col:'pic', key:'assignee', title:'Person',
-    of: c => c.assignee_name || '', label: v => v || 'No PIC yet' },
+    of: c => c.assignee_name || '', label: v => v || 'Nobody named' },
 
   { col:'details', key:'nursery', title:'Nursery',
     of: c => c.nursery_name || '', label: v => v || 'No nursery' },
@@ -2321,13 +2315,22 @@ async function loadPlaces() {
    nelos_people() would not, being admin-only. */
 
 async function loadHandlers() {
+  /* nelos_seat_holders is every seat, a person's home AND the other systems
+     they sit in (shared/RUN_ME_nelos_handler_many_systems.sql), in the
+     columns nelos_handlers has. A database before that file has no view, so
+     the old table answers instead. Home rows first, so withTier() reads a
+     person by their home system. */
+  const holders = await _supabase.from('nelos_seat_holders')
+    .select('user_id,full_name,email,primary_module,seat_no,is_home')
+    .then(r => r, e => ({ error: e }));
   const [hRes, rRes] = await Promise.all([
-    _supabase.from('nelos_handlers').select('user_id,full_name,email,primary_module,seat_no')
-      .then(r => r, () => ({ data: [] })),
+    !holders.error && holders.data ? holders
+      : _supabase.from('nelos_handlers').select('user_id,full_name,email,primary_module,seat_no')
+          .then(r => r, () => ({ data: [] })),
     _supabase.from('nelos_routes').select('source_module,category,to_module,to_seat_no')
       .then(r => r, () => ({ data: [] }))
   ]);
-  handlers = hRes.data || [];
+  handlers = (hRes.data || []).slice().sort((a, b) => (b.is_home !== false) - (a.is_home !== false));
   routes = rRes.data || [];
 }
 
@@ -2360,14 +2363,6 @@ function routedTo(systemKey, problem) {
   return systemKey === 'nelos' ? '' : systemKey;
 }
 
-/* The PIC the office set for a title, as a SEAT. Shown and saved the same
-   way the two raise forms do it, so a case opened from the hub lands on the
-   same person as the identical case opened from a module. */
-function seatForTitle(problem) {
-  const c = categories.find(x => x.name === problem && x.module_key);
-  return c && c.pic_seat_no != null ? Number(c.pic_seat_no) : null;
-}
-
 /* Draws the system list and selects `want`, or the placeholder if that is
    not one of them. Deciding what `want` should be is refreshDest's job —
    this one only renders, so a caller that knows the answer (an edit, say)
@@ -2386,56 +2381,8 @@ function fillDest(want) {
   $('c-dest').value = keep || '';
 }
 
-/* The people in the destination system. Left on the placeholder, the case
-   still goes to the lowest-numbered handler there — the #1 — which is what
-   a queue's #1 is for; the toast on Save names whoever that turned out to
-   be, so nothing is decided without being said. */
-function fillPics() {
-  const staff = handlersIn($('c-dest').value);
-  const keep = $('c-pic').value;
-
-  $('c-pic').innerHTML = '<option value="">— choose a PIC —</option>' +
-    staff.map(h => `<option value="${esc(h.user_id)}">#${h.seat_no || '—'} ${
-      esc(h.full_name || h.email)}</option>`).join('');
-  /* The 2nd and 3rd PIC: optional, from the same system. */
-  ['c-pic2', 'c-pic3'].forEach((id, i) => {
-    const k = $(id).value;
-    $(id).innerHTML = `<option value="">${i ? '+ 3rd PIC (optional)' : '+ 2nd PIC (optional)'}</option>` +
-      staff.map(h => `<option value="${esc(h.user_id)}">#${h.seat_no || '—'} ${
-        esc(h.full_name || h.email)}</option>`).join('');
-    if (staff.some(h => h.user_id === k)) $(id).value = k;
-  });
-  if (staff.some(h => h.user_id === keep)) { $('c-pic').value = keep; return; }
-
-  /* THE PIC THE OFFICE SET FOR THIS TITLE, where nobody has chosen one.
-     Without it this drawer falls to the #1 of the destination while both
-     raise forms honour the seat on Case Routing — the same case landing on
-     two different people depending on which screen it was opened from. Not
-     while editing: changing an open case's category must not quietly move
-     it out from under the person working it, the same guard
-     applyCategoryDefaults() makes. */
-  if (editingId) return;
-  const seat = seatForTitle(problemName());
-  const hit = seat == null ? null : staff.find(h => Number(h.seat_no) === seat);
-  if (hit) $('c-pic').value = hit.user_id;
-}
-
-/* Every PIC chosen, the first one first: the person picked (or the #1 the
-   drawer falls to) then the optional 2nd and 3rd, no repeats. */
-function pickedPicIds() {
-  const first = pickedPic();
-  const out = first ? [first.user_id] : [];
-  ['c-pic2', 'c-pic3'].forEach(id => { const v = $(id).value; if (v && !out.includes(v)) out.push(v); });
-  return out;
-}
-
-/* Who the case will actually go to: the person picked, or the #1 of the
-   destination system when the picker is left on Auto. */
-function pickedPic() {
-  const staff = handlersIn($('c-dest').value);
-  if (!staff.length) return null;
-  return staff.find(h => h.user_id === $('c-pic').value) || staff[0];
-}
+/* There is no Person in charge: the office took the PIC off (Dec 2026).
+   A case goes to the SYSTEM and every handler there sees it. */
 
 /* The linked systems. Everything active can be assigned to — a system with
    can_create off may not RAISE a case, which is a different question from
@@ -2453,8 +2400,6 @@ function clearDrawer() {
   ['c-desc', 'c-problem-other', 'c-nursery', 'c-plot', 'c-loc'].forEach(id => $(id).value = '');
   locSay('');
   $('c-problem').value = '';
-  $('c-pic').value = '';
-  $('c-pic2').value = ''; $('c-pic3').value = '';
   $('c-photo').value = '';
   $('c-doc').value = '';
   newSource = 'nelos';
@@ -2611,7 +2556,6 @@ function applyCategoryDefaults() {
 function refreshDest() {
   fillDest(destTouched ? $('c-dest').value
                        : (problemName() ? routedTo(newSource, problemName()) : ''));
-  fillPics();
 }
 
 async function openNew(prefill) {
@@ -2658,17 +2602,6 @@ async function openNew(prefill) {
   if (prefill && prefill.dest && [...$('c-dest').options].some(o => o.value === prefill.dest)) {
     destTouched = true;
     fillDest(prefill.dest);
-    fillPics();
-  }
-  /* The person, matched BY NAME. A module cannot carry a user id — ids
-     belong to this database and the module is naming a seat, "the Pre
-     Nursery auditor". Compared on letters and digits, so a rename that adds
-     a comma does not quietly drop the case back to nobody. */
-  if (prefill && prefill.pic) {
-    const want = _picKey(prefill.pic);
-    const hit = [...$('c-pic').options].find(o => o.value && _picKey(_picName(o.textContent)) === want);
-    if (hit) { $('c-pic').value = hit.value; fillPics(); }
-    else console.warn('[nelos] no person in charge called "' + prefill.pic + '" in this system');
   }
   if (prefill && prefill.desc) $('c-desc').value = prefill.desc;
 
@@ -2682,9 +2615,6 @@ async function openNew(prefill) {
   setTimeout(() => $('c-dest').focus(), 60);
 }
 
-/* "#2 Pre Nursery Auditor + Drone Operator" → the name, without the seat. */
-const _picName = (label) => String(label || '').replace(/^\s*#\S*\s*/, '').trim();
-const _picKey  = (v) => String(v == null ? '' : v).replace(/[^a-z0-9]/gi, '').toUpperCase();
 
 /* A data URL into the photo box. DataTransfer rather than a variable of our
    own, because then Save, Remove and the thumbnail all go on working
@@ -2744,14 +2674,6 @@ async function openEdit(c) {
   // Where it already sits, not where the rule would send it.
   destTouched = true;
   fillDest(c.assigned_module || c.source_module || '');
-  $('c-pic').value = ''; $('c-pic2').value = ''; $('c-pic3').value = '';
-  fillPics();
-  const picsWas = Array.isArray(c.assignee_ids) && c.assignee_ids.length
-    ? c.assignee_ids.map(String) : (c.assignee_id ? [String(c.assignee_id)] : []);
-  ['c-pic', 'c-pic2', 'c-pic3'].forEach((id, i) => {
-    if (picsWas[i] && [...$(id).options].some(o => o.value === picsWas[i])) $(id).value = picsWas[i];
-  });
-  fillPics();
 
   setPhoto(c.photo_url);
   setTimeout(() => $('c-problem').focus(), 60);
@@ -2787,14 +2709,12 @@ $('c-problem').addEventListener('change', () => {
 $('c-nursery').addEventListener('change', () => fillPlots());
 $('c-dest').addEventListener('change', () => {
   destTouched = true;
-  fillPics();
   /* The category list follows the system on the hub. A category already
      chosen that this system does not solve is dropped by fillProblems, so
      the case cannot carry a title filed under another queue. */
   fillProblems(newSource);
   applyCategoryDefaults();
 });
-$('c-pic').addEventListener('change', () => fillPics());
 
 $('c-photo').addEventListener('change', () => {
   const f = $('c-photo').files && $('c-photo').files[0];
@@ -2846,9 +2766,6 @@ $('c-save').addEventListener('click', async () => {
     return;
   }
 
-  // Who it goes to: the person picked under Assigned to, or the #1 of that
-  // system when the picker is left on Auto.
-  const pic = pickedPic();
   const listed = $('c-problem').value !== '__other';
 
   if (editingId) {
@@ -2861,10 +2778,7 @@ $('c-save').addEventListener('click', async () => {
       plot_name:     $('c-plot').value || null,
       batch_name:    quiet.batch,
       assigned_module:  $('c-dest').value || null,
-      assigned_seat_no: pic ? (pic.seat_no || null) : null,
-      assignee_id:   pic ? pic.user_id : null,
-      assignee_name: pic ? (pic.full_name || pic.email) : null,
-      assignee_ids:  pickedPicIds().length ? pickedPicIds() : null,
+      /* No PIC: an edit leaves whoever an older case already names. */
       due_date:      quiet.dueDate,
       updated_by:    me.name,
       updated_at:    new Date().toISOString()
@@ -2918,19 +2832,13 @@ $('c-save').addEventListener('click', async () => {
     lng:         loc ? loc.lng : null,
     batch:       quiet.batch,
     assignedModule:  $('c-dest').value || null,
-    assignedSeatNo:  pic ? pic.seat_no : null,
-    assigneeId:      pic ? pic.user_id : null,
-    assigneeName:    pic ? (pic.full_name || pic.email) : null,
-    assigneeIds:     pickedPicIds(),
     dueDate:     quiet.dueDate
   });
 
   btn.disabled = false; btn.textContent = wording;
   if (error) { toast('Could not create the case — ' + error.message, false); return; }
 
-  toast(pic
-    ? `Case ${data.case_no || ''} created — it is now in ${pic.full_name || pic.email}'s to-do list.`
-    : `Case ${data.case_no || ''} created.`);
+  toast(`Case ${data.case_no || ''} created — every handler in ${MJMNelos.SOURCE_LABEL[$('c-dest').value] || 'that system'} sees it.`);
   closeNew();
   clearDrawer();
   await loadCases();
@@ -3210,7 +3118,6 @@ function maySettings() {
         nursery: qs.get('nursery') || (handed && handed.nursery),
         title:   qs.get('title')   || (handed && handed.title),
         dest:    qs.get('dest')    || (handed && handed.dest),
-        pic:     qs.get('pic')     || (handed && handed.pic),
         desc:    qs.get('desc')    || (handed && handed.desc)
       }));
     }

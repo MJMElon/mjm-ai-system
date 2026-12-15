@@ -164,16 +164,11 @@ console.log('\n── 4. Choosing the work says where it goes ──');
             /function onWork\(\)[\s\S]{0,1200}var dest = row && row\.module_key/.test(dock));
   checkTrue('then the section default',
             /function onWork\(\)[\s\S]{0,1500}defaultRouteFor\(sourceModule\(\)\)/.test(dock));
-  checkTrue('and the PIC the office named, seat or person',
-            /function onWork\(\)[\s\S]{0,2200}seatHolder\(dest/.test(dock));
-
-  /* THE SEAT HAS TO REACH THE CASE. The trigger cannot supply it — it
-     returns early on a case that already names its queue, and this form
-     always names one — so a PIC set as "Admin 2" had never once landed on
-     a case raised from a form. */
-  checkTrue('the saved case carries the seat', /row\.assigned_seat_no = seatNo/.test(dock));
-  checkTrue('and the seat does not travel to an overridden destination',
-            /function seatOfWork\(\)[\s\S]{0,400}!== row\.module_key\) return null/.test(dock));
+  /* NO PIC (the office, Dec 2026): a case lands with the system and every
+     handler there sees it, so the form names nobody and no seat. */
+  check('there is no PIC box on the form', /id="nd-f-pic/.test(dock), false);
+  check('and the saved case carries no seat', /row\.assigned_seat_no\s*=/.test(dock), false);
+  check('and names no person', /assignee_id:\s/.test(dock), false);
 
   /* WORK IS ASKED FIRST, because the destination follows from it. Asked
      after, the form would move an answer the person had just given. */
@@ -198,10 +193,9 @@ console.log('\n── 5. The Admin Portal’s own form is in step ──');
               /const defaultRouteFor = \(\)/.test(phone));
     checkTrue('choosing the work moves the destination off the title',
               /function pickWork\(name\)[\s\S]{0,700}row\?\.module_key/.test(phone));
-    checkTrue('and resolves the seat to whoever holds it',
-              /function pickWork\(name\)[\s\S]{0,1800}seatHolder\(dest/.test(phone));
-    checkTrue('the saved case carries the seat here too',
-              /row\.assigned_seat_no = seatNo/.test(phone));
+    check('there is no PIC box here either', /id="nnc-pic"/.test(phone), false);
+    check('and the saved case carries no seat or person',
+          /row\.assigned_seat_no\s*=|assignee_id:\s/.test(phone), false);
     checkTrue('and the select calls it rather than setting the work raw',
               /onChange=\{\(e\) => pickWork\(e\.target\.value\)\}/.test(phone));
     /* Both copies say the other exists. A shared decision with no comment

@@ -116,24 +116,13 @@ CREATE TRIGGER nelos_cases_route
 -- ────────────────────────────────────────────────────────────────
 -- PART 4: The conditions that exist today
 --
--- One, honestly. operation_batch_detail.html raises "Planting Discrepancy"
--- when a planting report is saved and its quantities do not reconcile
--- (dedupe:true, so re-saving the same unbalanced batch does not file a
--- second). Nothing else in this system opens a case on its own yet.
+-- None from this file. Planting Discrepancy used to be listed here, but
+-- the planting report stopped raising it and the office asked for the
+-- automatic raise to be removed (RUN_ME_no_auto_planting_discrepancy.sql),
+-- so this file no longer puts that condition back on a re-run.
 --
 -- Add a line here when a module gains one, and it appears on the page.
 -- ────────────────────────────────────────────────────────────────
-INSERT INTO nelos_categories (name, module_key, auto_condition, default_priority, sort_order)
-VALUES ('Planting Discrepancy', 'operation',
-        'A planting report is saved and its planted quantities do not reconcile',
-        'high', 10)
-ON CONFLICT DO NOTHING;
-
-UPDATE nelos_categories
-   SET auto_condition = 'A planting report is saved and its planted quantities do not reconcile'
- WHERE module_key = 'operation'
-   AND lower(name) = 'planting discrepancy'
-   AND auto_condition IS NULL;
 
 -- ── Check it landed ─────────────────────────────────────────────
 SELECT m.label AS system, c.name AS work, c.auto_condition,

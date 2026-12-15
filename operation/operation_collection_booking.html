@@ -1329,6 +1329,10 @@ function renderMonth() {
         var safeNote = escAttr(String(override.external_note).trim());
         pillsHtml += '<div class="full-remark" title="' + safeNote + '">' + safeNote + '</div>';
       }
+      // Pending first: only two pills fit, and a booking still waiting
+      // to be confirmed is the one somebody has to act on. Stable, so
+      // the order within pending and within the rest is unchanged.
+      bks = pendingFirst(bks);
       bks.slice(0, 2).forEach(function(b) {
         var cls = b.status === 'completed' ? 'completed' : b.status === 'pending' ? 'pending' : 'booked';
         pillsHtml += '<div class="booking-pill ' + cls + '" style="font-size:9px;padding:2px 5px;" onclick="event.stopPropagation();openDayModal(\'' + ds + '\')">' +
@@ -2019,6 +2023,12 @@ async function confirmPendingBooking() {
 // DAY DETAIL MODAL — NURSERY ALLOCATION BOARD
 var dayModalDate = null;
 var dayBookings = [];
+
+// Pending bookings first, the rest after, each in its own order.
+function pendingFirst(list) {
+  return (list || []).filter(function(b) { return b.status === 'pending'; })
+    .concat((list || []).filter(function(b) { return b.status !== 'pending'; }));
+}
 
 async function openDayModal(ds) {
   dayModalDate = ds;
