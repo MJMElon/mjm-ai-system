@@ -1959,9 +1959,10 @@
                 try {
                     let r = await lpReadT6Frame(batch);
                     if (!r) r = await lpReadT6Frame(batch);   // one retry before keeping the saved figures
-                    if (r) LP_T6.set(bk, { plots: r.plots, at: Date.now() });
+                    if (r) { LP_T6.set(bk, { plots: r.plots, at: Date.now() }); console.info('[LP] Tab 6 read batch ' + batch + ': ' + JSON.stringify(r.plots)); }
                     else console.warn('[LP] batch ' + batch + ' keeps its saved figures: Tab 6 could not be read');
-                    if (lpApplyT6()) lpRedrawPlot();
+                    const applied = lpApplyT6(); console.info('[LP] applied to model: ' + applied);
+                    if (applied) lpRedrawPlot();
                 } catch (e) { console.warn('[LP] batch ' + batch + ' Tab 6 read failed: ' + e); }
                 finally { LP_T6_BUSY.delete(bk); LP_T6_RUNNING--; lpT6Pump(); }
             })();
