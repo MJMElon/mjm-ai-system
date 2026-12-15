@@ -10138,6 +10138,30 @@ back. Absent reads as off, so re-running an older seal file cannot switch
 it on. The guard is in all four copies of `seal_raise_case`. To turn it
 back on: `UPDATE seal_settings SET nelos_cases = true WHERE id = 1`.
 
+## Case Automate: each automatic title is Active or Inactive
+
+*"Case automate那边能够不能够做一个Activate / inactivate, 只要关掉，这个Function就不会Works了"*.
+Every title on Case Control, Case Automate carries a switch
+(`nelos_categories.auto_on`, `shared/RUN_ME_nelos_auto_on_off.sql`), written at
+once by `switchAuto` in `nelos/nelos_user_setting.html` (gated on the Case
+Automate tick, asked again at the write). Absent is Active.
+
+- **The DATABASE is the gate**: `a_nelos_auto_gate`, BEFORE INSERT on
+  `nelos_cases`, named to fire first. A case under an Inactive automatic title
+  raised by the system itself (`raised_by` ending `(system)`: the 2nd cull
+  cases, the seal check) is quietly not written, so the work that raised it
+  goes on. A case a person presses a button for (the Culling Calculator) is
+  REFUSED with `NELOS_AUTO_OFF`, so the phone says it did not go.
+- **Seal is back on Case Automate, Inactive**, and its row IS
+  `seal_settings.nelos_cases`: `nelos_auto_seal_sync` writes the seal switch
+  when the Seal row is flipped, so there is one answer.
+- **A 2nd cull month switched off is skipped for good**: its
+  `nops_2nd_cull_fc_case` row is written with no case, so switching back on
+  opens the next month, not that one.
+- **The FC Portal greys a switched-off culling button and says why**
+  (`cullingSwitches.js`, failing open, last answer kept for no signal).
+- Cases already opened are never touched.
+
 ## A category nothing raises is a feature somebody stopped halfway
 
 Automate Cases lists exactly the `nelos_categories` rows carrying an

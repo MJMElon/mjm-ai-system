@@ -301,6 +301,17 @@
                text-transform:uppercase; color:#e4a0ce; }
   .auto-tag { font-size:9px; font-weight:700; letter-spacing:.08em; padding:2px 7px; border-radius:999px;
               background:#ede9fe; color:#6d28d9; margin-left:6px; vertical-align:middle; }
+  .auto-sw-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .auto-sw { position:relative; width:38px; height:22px; border-radius:999px; border:none;
+             background:#cbd5e1; cursor:pointer; padding:0; flex-shrink:0; transition:background .15s; }
+  .auto-sw.on { background:#16a34a; }
+  .auto-sw:disabled { cursor:not-allowed; opacity:.5; }
+  .auto-sw-knob { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%;
+                  background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:left .15s; }
+  .auto-sw.on .auto-sw-knob { left:19px; }
+  .auto-sw-txt { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#15803d; }
+  .auto-sw-txt.off { color:#94a3b8; }
+  .auto-tag.auto-off { background:#f1f5f9; color:#64748b; }
   .auto-when { display:block; font-weight:700; color:#64748b; margin-top:3px; }
   .hq-tag { font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
             padding:2px 8px; border-radius:999px; background:#dcfce7; color:#15803d; }
@@ -508,6 +519,12 @@ const ANY_SYSTEM = '*';
 const autoOf = (key, name) => {
   const c = categories.find(x => x.module_key === key && x.name === name);
   return (c && c.auto_condition) || '';
+};
+/* Active or Inactive (RUN_ME_nelos_auto_on_off.sql). Absent is Active,
+   which is what every automatic title was before the switch existed. */
+const autoOnOf = (key, name) => {
+  const c = categories.find(x => x.module_key === key && x.name === name);
+  return !c || c.auto_on !== false;
 };
 /* The SHORT name a system goes by (migration_nelos_short_labels.sql) —
    what the From System chips are spelled with, because a row of chips
@@ -961,8 +978,18 @@ function routeCells(mod, cat) {
      before that page was merged into this tab. Nobody raises it by hand, so
      chips for who may raise it would be a question with no answer. */
   if (autoOf(mod, cat)) {
+    const on = autoOnOf(mod, cat);
     return `
     <div class="cell">
+      <div class="auto-sw-row">
+        <button type="button" class="auto-sw${on ? ' on' : ''}" data-rule="${esc(mod)}" data-cat="${esc(cat)}"
+                aria-pressed="${on}" ${shut}
+                title="${on ? 'Active: the system opens this case. Press to switch it off.'
+                            : 'Inactive: the system opens no case under this title. Press to switch it on.'}">
+          <span class="auto-sw-knob"></span>
+        </button>
+        <span class="auto-sw-txt${on ? '' : ' off'}">${on ? 'Active' : 'Inactive'}</span>
+      </div>
       <span class="cell-note">Opened by the system itself. It lands with:</span>
       <select class="inp r-move" data-rule="${esc(mod)}" data-cat="${esc(cat)}" ${shut}>
         ${modules.map(x => `<option value="${esc(x.key)}"${x.key === mod ? ' selected' : ''}>${
@@ -1069,7 +1096,7 @@ function renderRouteList(host, kind) {
             return `
             <div class="rt-row${draftOf(m.key, cat) ? ' is-pend' : ''}">
               <span class="rt-n">${i + 1}.</span>
-              <span class="rt-cat">${esc(cat)}${auto ? ' <span class="auto-tag">AUTO</span>' : ''}
+              <span class="rt-cat">${esc(cat)}${auto ? ' <span class="auto-tag">AUTO</span>' : ''}${auto && !autoOnOf(m.key, cat) ? ' <span class="auto-tag auto-off">INACTIVE</span>' : ''}
                 ${auto ? `<span class="cell-note auto-when">${esc(auto)}</span>` : ''}
                 ${draftOf(m.key, cat) ? '<span class="cell-note pend">unsaved</span>' : ''}</span>
               ${routeCells(m.key, cat)}
@@ -1149,6 +1176,9 @@ function renderRouteList(host, kind) {
       stage(mod, cat, next);
     }));
 
+  $(host).querySelectorAll('.auto-sw').forEach(el =>
+    el.addEventListener('click', () => switchAuto(el.dataset.rule, el.dataset.cat)));
+
   $(host).querySelectorAll('.r-move').forEach(el =>
     el.addEventListener('change', () => moveAuto(el.dataset.rule, el.dataset.cat, el.value, el)));
 
@@ -1166,6 +1196,34 @@ function renderRouteList(host, kind) {
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); addCategory(el.dataset.mod); }
     }));
+}
+
+/* ── Switching an automatic title on or off ──────────────────────────
+   Written at once, like a move. The DATABASE is the gate
+   (a_nelos_auto_gate on nelos_cases): while a title is Inactive the
+   system opens no case under it, whatever app or version tries. This
+   button only writes the switch, and asks the permission again. */
+async function switchAuto(mod, cat) {
+  try {
+    if (!maySection('automate')) {
+      toast('Only a Nelos admin, or somebody ticked for Case Automate on Module Assess Control, can switch an automatic category.', false);
+      return;
+    }
+  } catch (e) { /* no access layer: the page gate already decided */ }
+  const c = catRow(mod, cat) || {};
+  if (!('auto_on' in c)) {
+    toast('Run shared/RUN_ME_nelos_auto_on_off.sql in Supabase first.', false);
+    return;
+  }
+  const to = c.auto_on === false;
+  if (!confirm(to
+      ? 'Switch “' + cat + '” ON?\n\nThe system opens this case again from now on.'
+      : 'Switch “' + cat + '” OFF?\n\nThe system opens no case under it until it is switched on again. Cases already opened are not touched.')) return;
+  const { error } = await _supabase.from('nelos_categories')
+    .update({ auto_on: to }).eq('module_key', mod).eq('name', cat);
+  if (error) { toast('Could not switch — ' + error.message, false); return; }
+  toast('“' + cat + '” is now ' + (to ? 'Active.' : 'Inactive.'));
+  await load();
 }
 
 /* ── Moving an automatic title to another system ─────────────────────

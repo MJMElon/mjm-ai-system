@@ -20,6 +20,10 @@
 -- file carried no photo and are filled from their audit, once, and only
 -- where the case has no photo of its own.
 --
+-- The case now goes to the FC AND the Assistant FC of the nursery. That
+-- is RUN_ME_cases_go_to_fc_and_assistant.sql, which replaces the function
+-- below: run it again after this file, or the case goes back to the FC only.
+--
 -- The feature starts on 1 December 2026. Only an audit dated on or after
 -- that day raises a case. Older Unsatisfactory audits keep no case, and
 -- an old audit changed to Unsatisfactory later raises none either.
@@ -109,7 +113,7 @@ BEGIN
   v_body := 'Audit ' || COALESCE(NEW.audit_id, '') || ' on '
             || COALESCE(to_char(NEW.date, 'DD Mon YYYY'), '?')
             || ' by ' || COALESCE(NULLIF(NEW.auditor_name, ''), 'auditor') || '.'
-            || chr(10) || 'Workers on the work record: ' || COALESCE(v_workers, 'not recorded') || '.'
+            || chr(10) || 'Worker: ' || COALESCE(v_workers, 'not recorded') || '.'
             || chr(10) || 'Auditor remark: ' || COALESCE(NULLIF(NEW.remarks, ''), '(none)');
 
   INSERT INTO public.nelos_cases

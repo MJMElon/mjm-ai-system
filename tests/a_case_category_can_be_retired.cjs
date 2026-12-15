@@ -52,10 +52,10 @@ const checkTrue = (name, got) => check(name, !!got, true);
 const CATEGORIES = [
   { id: 1, module_key: 'scan', name: 'From Culling Calculator - Request Drone Flight',
     sort_order: 10, active: true, raise_modules: [],
-    auto_condition: 'a culling report asks HQ for a drone flight' },
+    auto_condition: 'a culling report asks HQ for a drone flight', auto_on: true },
   { id: 2, module_key: 'scan', name: 'From Culling Calculator - Request Final Check For Pokok Inang',
     sort_order: 20, active: true, raise_modules: [],
-    auto_condition: 'a culling report asks for a final check' },
+    auto_condition: 'a culling report asks for a final check', auto_on: false },
   { id: 3, module_key: 'scan', name: 'Request Transplanting Signboard', sort_order: 30, active: true, raise_modules: ['*'] },
   { id: 4, module_key: 'scan', name: 'Repair Maintenance Work', sort_order: 40, active: true, raise_modules: ['*'] },
 ];
@@ -379,6 +379,37 @@ console.log('\n── 7. Automate Cases is merged in: an automatic title is mark
   check('and the box reads the system it is still in',
         await p2.evaluate(() => document.querySelector('.r-move[data-cat*="Final Check"]').value), 'scan');
   await p2.close();
+  await page.close();
+}
+
+console.log('\n── 8. Case Automate: Active / Inactive, written at once ──');
+{
+  /* The office: an Active / Inactive switch on each automatic title, and
+     switched off the function does not work. The DATABASE refuses the case
+     (RUN_ME_nelos_auto_on_off.sql); this is the switch that sets it. */
+  const page = await open(browser);
+  const sw = await page.locator('#automate .auto-sw').evaluateAll((els) => els.map((e) => ({
+    cat: e.dataset.cat, on: e.classList.contains('on'),
+    txt: e.parentElement.querySelector('.auto-sw-txt').textContent })));
+  check('every automatic title carries the switch, reading its state', sw.map((x) => x.on + '/' + x.txt),
+        ['true/Active', 'false/Inactive']);
+  checkTrue('an Inactive title is tagged INACTIVE',
+            await page.locator('#automate .auto-tag.auto-off').count() === 1);
+  checkTrue('a hand-raised title has no switch',
+            await page.locator('#routing .auto-sw').count() === 0);
+  await page.evaluate(() => { window.__writes = []; });
+  await page.click('#automate .auto-sw[data-cat*="Drone Flight"]');
+  await page.waitForTimeout(500);
+  const w = await writes(page);
+  check('ONE write: auto_on off, on the row it names',
+        w.map((x) => x.table + ':' + x.op + ':' + JSON.stringify(x.patch)),
+        ['nelos_categories:update:{"auto_on":false}']);
+  check('on the row it names', w[0] && w[0].where,
+        { module_key: 'scan', name: 'From Culling Calculator - Request Drone Flight' });
+  await page.evaluate(() => { window.__answer = false; window.__writes = []; });
+  await page.click('#automate .auto-sw[data-cat*="Final Check"]');
+  await page.waitForTimeout(300);
+  check('a cancelled switch writes nothing', await writes(page), []);
   await page.close();
 }
 
