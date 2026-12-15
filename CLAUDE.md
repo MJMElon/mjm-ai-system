@@ -14671,7 +14671,9 @@ Capacity Heatmap (the heatmap was on top; they asked for the two swapped).
   when; a locked row is orange end to end (`tr.mat-row-locked`), so
   everybody sees the plot cannot be given to anybody else.
 - **The table fits the screen**: no minimum width, column widths in PER
-  CENT (`MAT_COL_W`), tighter padding. The test measures no sideways
+  CENT (`MAT_COL_W`), tighter padding. **Under 900px it is 1080px wide and scrolls
+  sideways inside `.mat-scroll`** (the office, on a phone: every column was
+  a few letters wide). The test measures no sideways
   overflow at 1280 and 1440 wide.
 - **The waiting list has four statuses**: Waiting, Contacted, Confirmed,
   Cancelled (`shared/RUN_ME_waiting_list_four_statuses.sql`). A row saved
