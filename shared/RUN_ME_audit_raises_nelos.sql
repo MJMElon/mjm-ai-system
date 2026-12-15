@@ -107,6 +107,17 @@ BEGIN
      WHERE f.id = NEW.task_id;
   END IF;
 
+  -- Case Control, Case Automate: the title says which system the case lands
+  -- with, and its Active switch is the gate (a_nelos_auto_gate).
+  v_land := NULL;
+  IF to_regclass('public.nelos_categories') IS NOT NULL THEN
+    SELECT c.module_key INTO v_land
+      FROM public.nelos_categories c
+     WHERE lower(btrim(c.name)) = 'audit work maintenance' AND c.active
+     ORDER BY c.id LIMIT 1;
+  END IF;
+  v_land := COALESCE(NULLIF(v_land, ''), 'audit');
+
   v_title := 'Maintenance ' || COALESCE(NEW.task_type, 'job') || ' unsatisfied: '
              || COALESCE(NEW.plot, '?') || ' (' || COALESCE(NEW.nursery, '?') || ')';
 
@@ -121,8 +132,8 @@ BEGIN
      source_module, assigned_module, nursery_name, plot_name,
      assignee_id, assignee_name, raised_by, photo_url, photo_urls)
   VALUES
-    (v_title, v_body, NULL, 'normal', 'open',
-     'audit', 'nursery_ops', NEW.nursery, NEW.plot,
+    (v_title, v_body, 'Audit Work Maintenance', 'normal', 'open',
+     'audit', v_land, NEW.nursery, NEW.plot,
      v_fc_id, v_fc_name, 'Maintenance audit (system)',
      v_photos ->> 0,
      CASE WHEN jsonb_array_length(v_photos) > 0 THEN v_photos END)
