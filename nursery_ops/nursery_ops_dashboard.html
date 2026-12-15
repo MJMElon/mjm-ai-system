@@ -172,6 +172,10 @@
   .chalk-tray { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin-top:14px; padding-top:12px;
                 border-top:2px solid rgba(255,255,255,.12); }
   .last-update { font-family:'Caveat', cursive; font-size:18px; color:rgba(242,234,216,.7); }
+/* Below desktop a NELOS case title wraps instead of running off the screen.
+   The title is an inline span, so the nowrap + ellipsis in shared_nelos.js never
+   clips it. Set here and not in that file: the Audit back office loads it too. */
+@media (max-width:1023.98px){ .nelos-row .nelos-row-main .nelos-row-title{ white-space:normal; overflow-wrap:anywhere; } }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>

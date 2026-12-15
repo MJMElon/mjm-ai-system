@@ -2043,6 +2043,10 @@ table.perf-table{border-collapse:collapse;width:100%;min-width:1240px;font-size:
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+/* The hidden word is absolute, so it is placed against the nearest POSITIONED
+   ancestor. With none inside the table's scroll frame it escaped the frame and
+   made a phone page 1,118px wide. Its own button holds it now. */
+button:has(> .sr-only){position:relative;}
 
 /* ── The head: compact, one control height ── */
 .sm-head{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--wr-line);}

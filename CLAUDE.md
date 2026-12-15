@@ -15523,3 +15523,36 @@ is what lets `operation/operation_return_notes.js` write; rules in
   live). A second exchange on the same order takes a letter: EA-2FD8C5B.
 
 `tests/a_return_note_puts_stock_back.cjs` drives the real tab.
+
+## The five office modules fit every screen, and the fix is LAYOUT ONLY
+
+The office asked for Seedling Stock (`operation/`), Operation (`nursery_ops/`),
+Case Log (`nelos/`), Reporting (`reporting/`, `npayroll/`) and Seal Manage
+(`seal/`) to fit desktop, tablet and phone, portrait and landscape, with the
+design untouched; 555 Team (`scan/`), the Audit System (`audit/`) and the
+Sales Web were NOT to change. All 38 pages were measured at 1440, 1024x768,
+768x1024, 844x390 and 390x844 (document scrollWidth against the window).
+Nearly all already fit. Five faults, each fixed with a media query or a
+change that draws nothing at desktop:
+
+- **Life of Plot** went to 2,779px on a phone: `.lp-shell` was `1fr` below
+  900px, which lets a wide table size the column. `minmax(0,1fr)` and
+  `.lp-main{min-width:0}`; the tables scroll inside their own frames.
+- **PALMS stages**: 468px of fixed grid columns; narrowed under 560px.
+- **Nursery Maintenance** was 1,118px wide on a phone, and nothing visible
+  overflowed: the `.sr-only` word on each Work Records icon button is
+  `position:absolute`, and with no positioned ancestor inside the table's
+  scroll frame it escaped the frame. `button:has(> .sr-only){position:relative}`.
+  **An absolute element is clipped only by an overflow box it is positioned
+  inside**; the same trap will turn up wherever a hidden label sits in a
+  scrolling table.
+- **The NELOS to-do list** on both dashboards: `.nelos-row-title` is an
+  inline span, so its nowrap ellipsis never clips and a long case title
+  pushes the page wide. Below 1024px it wraps. Set on the two pages, not in
+  `shared/shared_nelos.js`, because the Audit back office loads that file.
+- **Collection Time Slot lunch row** on Seedling Stock Settings: `flex-wrap`.
+
+`the_two_modules_fit_a_phone.cjs` still fails on Life of Plot not linking
+`shared_responsive.css`: deliberately left, since that file raises type
+sizes and the office asked for the design unchanged. **Nothing to run in the
+database.**
