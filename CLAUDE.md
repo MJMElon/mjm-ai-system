@@ -9917,6 +9917,18 @@ for it removed. `shared/RUN_ME_no_auto_planting_discrepancy.sql` clears its
 Routing brings it back as an ordinary title. `migration_nelos_auto_conditions.sql`
 no longer puts the condition back on a re-run.
 
+## Seal checks open NO NELOS case, for now
+
+The office, Dec 2026: *"seal auto 开 Case的逻辑先清除。之后有更好的方法再执行。"*
+`shared/RUN_ME_seal_no_auto_case.sql` adds `seal_settings.nelos_cases`
+(OFF) and `seal_raise_case` returns at once while it is off. Every seal
+check still writes its `seal_problems` row, so Seal Manage still shows the
+problem; only the case is not opened. The Seal title lost its
+`auto_condition`, and `RUN_ME_seal_case_category.sql` no longer puts it
+back. Absent reads as off, so re-running an older seal file cannot switch
+it on. The guard is in all four copies of `seal_raise_case`. To turn it
+back on: `UPDATE seal_settings SET nelos_cases = true WHERE id = 1`.
+
 ## A category nothing raises is a feature somebody stopped halfway
 
 Automate Cases lists exactly the `nelos_categories` rows carrying an

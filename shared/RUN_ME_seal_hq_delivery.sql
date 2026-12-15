@@ -205,6 +205,13 @@ DECLARE
   v_body    TEXT;
 BEGIN
   IF to_regclass('public.nelos_cases') IS NULL THEN RETURN NULL; END IF;
+  -- The office switched seal cases OFF (Dec 2026) until there is a better
+  -- way. The problem row is still kept and shown on Seal Manage. Absent is
+  -- off, so re-running an older file cannot switch it back on.
+  IF NOT COALESCE((SELECT (to_jsonb(s) ->> 'nelos_cases')::BOOLEAN
+                     FROM public.seal_settings s WHERE s.id = 1), false) THEN
+    RETURN NULL;
+  END IF;
   SELECT * INTO pr FROM public.seal_problems WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
 
