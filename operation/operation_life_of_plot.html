@@ -1903,6 +1903,7 @@
             f.setAttribute('aria-hidden', 'true');
             f.style.cssText = 'position:absolute;width:1200px;height:800px;left:-10000px;top:0;border:0;visibility:hidden;';
             f.src = 'operation_batch_detail.html?id=' + encodeURIComponent(batch);
+            document.body.appendChild(f);
             let done = false, last = '', stable = 0, timer = null, poll = null;
             const finish = val => {
                 if (done) return; done = true;
@@ -1988,7 +1989,7 @@
         if (name && VIEW === 'plots') showPlot(name);
     }
     function lpT6All() {
-        if (!MODEL) return;
+        if (!MODEL || window.LP_NO_FRAMES) return;   // the test harness turns the batch frames off
         const names = new Map();
         MODEL.groups.forEach(g => g.plots.forEach(p => p.batches.forEach(b => names.set(lpBatchKey(b.batch), b.batch))));
         names.forEach(batch => lpT6Enqueue(batch));
