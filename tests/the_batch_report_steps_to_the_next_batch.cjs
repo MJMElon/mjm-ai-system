@@ -76,19 +76,31 @@ process.on('unhandledRejection', e => {
        step that went to the list, which is the fault this file is about. */
     window.__SEEDS = rows;
     window.__READS = [];
+    /* EVERY READ ANSWERS INSTANTLY UNLESS A SECTION SAYS OTHERWISE. A stub
+       with no latency cannot see the fault section 7c is about — seven
+       questions asked one after another and seven asked together take the
+       same nought milliseconds — so `__READ_MS` puts the nursery signal
+       back in. `maybeSingle` waits too: three of the seed audit's four
+       reads come back that way, and a chain with three free links is not
+       the chain. */
     function makeQuery(table) {
       const st = { filters: {}, table: table };
       const rows = () => st.filters.transaction_type === 'Seeds_Received'
         ? window.__SEEDS.filter(r => !st.filters.batch_name || r.batch_name === st.filters.batch_name)
         : [];
+      const slow = (out) => {
+        const ms = Number(window.__READ_MS) || 0;
+        return ms ? new Promise(r => setTimeout(() => r(out), ms)) : Promise.resolve(out);
+      };
       const res = () => {
         window.__READS.push(st.table + (st.filters.transaction_type ? ':' + st.filters.transaction_type : ''));
-        return Promise.resolve({ data: rows(), error: null });
+        return slow({ data: rows(), error: null });
       };
       const q = new Proxy({}, { get(_, p) {
         if (p === 'then') return (a, b) => res().then(a, b);
         if (p === 'eq') return (c, v) => { st.filters[c] = v; return q; };
-        if (p === 'maybeSingle' || p === 'single') return () => Promise.resolve({ data: rows()[0] || null, error: null });
+        // Not recorded, as it never has been — only delayed.
+        if (p === 'maybeSingle' || p === 'single') return () => slow({ data: rows()[0] || null, error: null });
         return () => q;
       } });
       return q;
@@ -526,6 +538,83 @@ process.on('unhandledRejection', e => {
   check('a save throws the carried ledger away',
     await guard(() => page.evaluate(() =>
       sessionStorage.getItem('mjm_batch_walk_cache')), 'the page navigated'), null);
+
+  /* ── 7c. the questions go out TOGETHER ───────────────────────────── */
+  console.log('\n7c. the batch is asked everything at once, not in a queue\n');
+
+  /* The office, a third time: "能够顺滑嘛 不要一直load".
+   *
+   * COUNTING THE READS IS NOT MEASURING THE WAIT, and 7b above can only
+   * count. The nine shared reads were one `Promise.all` — nine questions
+   * and ONE round trip — so carrying them took the biggest payloads off
+   * and barely moved the clock. What was left was a CHAIN: the seeds row,
+   * the month lock, the planting report, the empty holes, the seed audit,
+   * the double-tone figure and the transplant check, each awaited before
+   * the next was asked, so the page waited for the signal seven times in
+   * a row. That is the loading.
+   *
+   * So this section is the only one in the file that measures TIME, and
+   * it is the only honest way to ask the office's question. Every read is
+   * given a fixed latency and the veil is timed from the new document's
+   * own navigation start — which leaves the 320ms the presses are
+   * deliberately given out of it. One round trip is the answer; seven is
+   * the fault. */
+  /* 300ms a read, which is about what a bar of signal in a nursery costs.
+     TWO ROUNDS IS THE LIMIT and one is the answer: measured, the page
+     draws in one read plus about 105ms of parsing, so a build that waited
+     for the signal even TWICE fails here. On the chain it was eight — a
+     step measured 976ms at 120ms a read and would be 2.4 seconds at this
+     one, which is the office's own "一直load". */
+  const READ_MS = 300;
+  const ROUNDS_ALLOWED = 2;
+
+  await page.addInitScript((ms) => {
+    window.__READ_MS = ms;
+    /* Stamped from INSIDE the page, at document start, because with the
+       chain fixed the veil can be gone before a test's own evaluate
+       lands. performance.now() is measured from this document's
+       navigation, so the number IS the load. */
+    window.__VEIL_GONE = null;
+    const tick = () => {
+      const v = document.getElementById('batch-loading');
+      if (v && v.style.display === 'none') { window.__VEIL_GONE = performance.now(); return; }
+      if (performance.now() > 25000) return;
+      setTimeout(tick, 5);
+    };
+    setTimeout(tick, 0);
+  }, READ_MS);
+
+  const veilMs = () => guard(() => page.evaluate(() => new Promise(r => {
+    const t = setInterval(() => {
+      if (window.__VEIL_GONE != null) { clearInterval(t); r(window.__VEIL_GONE); }
+    }, 10);
+    setTimeout(() => { clearInterval(t); r(null); }, 25000);
+  })), null);
+
+  await page.evaluate(() => { try { sessionStorage.removeItem('mjm_batch_walk_cache'); } catch (_) {} });
+  await safe('a cold open with the signal back', () => openReport('275'));
+  const coldMs = await veilMs();
+  console.log('       a read takes ' + READ_MS + 'ms; ' + ROUNDS_ALLOWED + ' rounds is '
+    + (READ_MS * ROUNDS_ALLOWED) + 'ms');
+  console.log('       cold open: ' + (coldMs == null ? 'the veil never lifted' : Math.round(coldMs) + 'ms'));
+  const under = (ms) => (ms == null ? 'the veil never lifted'
+    : ms < READ_MS * ROUNDS_ALLOWED ? 'under ' + (READ_MS * ROUNDS_ALLOWED) + 'ms'
+    : Math.round(ms) + 'ms');
+  check('a cold open asks everything at once too',
+    under(coldMs), 'under ' + (READ_MS * ROUNDS_ALLOWED) + 'ms');
+
+  await safe('one step with the signal back', async () => {
+    await Promise.all([
+      page.waitForURL(/id=276/, { timeout: 20000 }),
+      page.evaluate(() => stepBatch(1))
+    ]);
+  });
+  const stepMs = await veilMs();
+  console.log('       a step:    ' + (stepMs == null ? 'the veil never lifted' : Math.round(stepMs) + 'ms'));
+  /* SEVEN SEQUENTIAL READS CANNOT PASS THIS. At 120ms each the chain is
+     840ms before the page has drawn anything; one round trip is 120. */
+  check('a step waits for the signal ONCE, not seven times',
+    under(stepMs), 'under ' + (READ_MS * ROUNDS_ALLOWED) + 'ms');
 
   /* ── 8. the transition the office called a 转场 ────────────────────── */
   console.log('\n8. no NEW BATCH RECORD between batches\n');

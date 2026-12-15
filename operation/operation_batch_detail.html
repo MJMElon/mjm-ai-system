@@ -4991,6 +4991,154 @@
             }
         }
 
+        /* ── AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS ───────────
+         *
+         * The office, a third time: "能够顺滑嘛 不要一直load".
+         *
+         * CARRYING THE LEDGER TOOK THE BIGGEST READS OFF AND NOT THE WAIT,
+         * and the reason is worth reading twice because it is the opposite
+         * of what the figures suggest. The nine shared reads were one
+         * `Promise.all` — nine questions and ONE round trip, however many
+         * rows came back. The seven reads AFTER them were a chain: the seeds
+         * row, the month lock, the planting report, the empty holes, the
+         * seed audit, the double-tone figure and the transplant check, each
+         * `await`ed before the next was asked. **So the page waited for the
+         * nursery signal seven times in a row, and that is the loading** —
+         * on a bar of signal it is most of two seconds, with nothing between
+         * the questions but the asking of them.
+         *
+         * NOT ONE OF THE SEVEN NEEDS AN ANSWER FROM ANY OTHER. Every one of
+         * them is keyed on the batch number out of the ADDRESS, so all seven
+         * questions can be asked at once and the chain is one round trip.
+         *
+         * THE READ MOVES AND THE APPLY DOES NOT, which is the whole of why
+         * this is safe to do on the page that writes the ledger. Each loader
+         * is still CALLED exactly where it was called before and still
+         * writes to the screen in the same order — it simply no longer waits
+         * for the network, because the question went out while the shared
+         * walk was going out. "A tab's sync must never run twice at once" is
+         * the scar this file carries from running these concurrently, and
+         * nothing here runs twice or out of turn: `loadEmptyHoles` is still
+         * strictly after `loadSavedPlantingData`, which is the one ordering
+         * that was ever written down.
+         *
+         * THE QUERY IS WRITTEN ONCE, in a `_read…` of its own, and the
+         * loader reads it. A prefetch that restated the query would be the
+         * thinner copy this file is full of — two questions that come to
+         * differ, with the loader's one being the one nobody reads.
+         *
+         * A FAILED READ IS STILL A FAILED READ, AND A DROPPED LINE IS STILL
+         * TOLD APART FROM A REFUSAL. A promise nobody awaits goes unhandled,
+         * and a batch whose seeds row is missing alerts and leaves with the
+         * other six never read — so `_tolerant` has to catch. What it must
+         * NOT do is flatten the two kinds of failure into one, because the
+         * old code treated them differently on purpose: a REJECTION (a
+         * dropped line) propagated out of these loaders, and a resolved
+         * `{ error }` (a refusal, a table that is not there) was ignored by
+         * several of them. So a caught rejection is marked `_threw`, and
+         * every call site that used to let one through re-raises exactly
+         * that and nothing else. Read as "no rows" instead, a dropped line
+         * would say a batch had no planting report — which `loadEmptyHoles`
+         * says in its own words is a different claim.
+         *
+         * NOTHING IS CACHED HERE. These are the one batch's own rows and
+         * they must be the database's answer about THIS batch, every time;
+         * the only thing that moved is the moment the question leaves.
+         */
+        function _tolerant(q) {
+            return Promise.resolve(q).then(r => r, e => ({ data: null, error: e || new Error('read failed'), _threw: true }));
+        }
+
+        // What a rejection did before: out of the loader and up to the caller.
+        function _raiseIfThrew(r) { if (r && r._threw) throw r.error; return r || {}; }
+
+        function _readSeeds(batch) {
+            // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
+            // duplicate Seeds_Received rows from repeated Tab 1 saves
+            // before the duplicate-guard existed — maybeSingle() throws
+            // "JSON object requested, multiple rows returned" and the
+            // whole page dies. Match the list page: newest row wins.
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('*')
+                .eq('transaction_type', 'Seeds_Received')
+                .eq('batch_name', batch)
+                .order('created_at', { ascending: false })
+                .limit(1));
+        }
+
+        function _readPlanting(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('*')
+                .eq('batch_name', batch)
+                .in('transaction_type', ['Planted', 'Damaged_Seeds']));
+        }
+
+        function _readEmptyHoles(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('plot_name, remark, created_at')
+                .eq('batch_name', batch)
+                .eq('transaction_type', 'Empty_Hole')
+                .order('created_at', { ascending: true }));
+        }
+
+        function _readSeedAudit(batch) {
+            return Promise.all([
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('*').eq('batch_name', batch).eq('transaction_type', 'Seed_Audit')
+                    .order('created_at', { ascending: true })),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('created_at, transaction_date, last_edited_at')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Email')
+                    .maybeSingle()),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('remark')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Note')
+                    .maybeSingle()),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('transaction_date, remark')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Action')
+                    .maybeSingle())
+            ]);
+        }
+
+        function _readDtone(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('quantity_change, transaction_date, created_at')
+                .eq('batch_name', batch)
+                .eq('transaction_type', 'DTone_Nursery_Qty')
+                .order('created_at', { ascending: false })
+                .limit(1));
+        }
+
+        function _readTransplanted(batch) {
+            // Check if transplant data exists → advance lifecycle to Main Nursery
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('id')
+                .eq('batch_name', batch)
+                .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
+                .limit(1));
+        }
+
+        /* Every question this batch has to ask, asked at once. The month
+           lock is in it too — it is a module loading itself rather than
+           data, which is why the walk refuses to CARRY it, and that is a
+           different thing from asking it early. */
+        function _preBatch(batch) {
+            return {
+                /* It HOLDS its error rather than rejecting, so a promise
+                   nobody awaits cannot go unhandled — and the caller throws
+                   it, which is exactly what awaiting the bare call did. */
+                lock:   Promise.resolve(MJMMonthLock.load(_supabase))
+                            .then(() => null, e => e || new Error('month lock failed')),
+                seeds:  _readSeeds(batch),
+                plant:  _readPlanting(batch),
+                holes:  _readEmptyHoles(batch),
+                audit:  _readSeedAudit(batch),
+                dtone:  _readDtone(batch),
+                tlogs:  _readTransplanted(batch)
+            };
+        }
+
         function _batchNav() {
             let st = null;
             try { st = JSON.parse(sessionStorage.getItem(_LIST_STATE) || 'null'); } catch (_) { return null; }
@@ -5366,6 +5514,12 @@
                    is a module loading itself, not data, so it is always
                    asked. */
                 const _walked = _walkCache();
+                /* AND THE BATCH'S OWN SEVEN GO OUT NOW, beside the shared
+                   walk rather than one after another behind it — see
+                   _preBatch. On a step, where the walk is already in hand,
+                   this is the whole of the load: one round trip instead of
+                   seven. */
+                const _pre = (!isNewBatch && batchIdParam) ? _preBatch(batchIdParam) : null;
                 const _shared = _walked || await Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
@@ -5397,9 +5551,15 @@
                 ]);
                 if (!_walked) _saveWalkCache(_shared);
                 const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = _shared;
-                // Always asked: this one is a module reading its own rows in,
-                // not an answer that can be carried.
-                await MJMMonthLock.load(_supabase);
+                /* Always asked — a module reading its own rows in, not an
+                   answer that can be carried — but asked ALONGSIDE the walk
+                   rather than after it. A failure is still RAISED, exactly
+                   as it was before: the prefetched promise only holds the
+                   error rather than rejecting, so nothing goes unhandled on
+                   a batch whose seeds row turns out to be missing. A new
+                   batch has no _pre and asks here, as it always did. */
+                if (_pre) { const _lockErr = await _pre.lock; if (_lockErr) throw _lockErr; }
+                else await MJMMonthLock.load(_supabase);
 
                 masterBatchesList = batchRes.data || [];
                 globalTrays = trayRes.data || [];
@@ -5445,17 +5605,9 @@
                     handleNewBatchSetup(); // Show latest batch number even when editing
                     document.getElementById('window-title').innerText = `Batch: ${batchIdParam}`;
                     
-                    // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
-                    // duplicate Seeds_Received rows from repeated Tab 1 saves
-                    // before the duplicate-guard existed — maybeSingle() throws
-                    // "JSON object requested, multiple rows returned" and the
-                    // whole page dies. Match the list page: newest row wins.
-                    const { data: srRows, error } = await _supabase.from('shared_inventory_logs')
-                        .select('*')
-                        .eq('transaction_type', 'Seeds_Received')
-                        .eq('batch_name', batchIdParam)
-                        .order('created_at', { ascending: false })
-                        .limit(1);
+                    // Asked at the top with the rest of this batch's questions
+                    // — see _readSeeds, which is where the query itself lives.
+                    const { data: srRows, error } = await (_pre ? _pre.seeds : _readSeeds(batchIdParam));
                     if (error) throw error;
                     const data = (srRows && srRows[0]) || null;
                     if (data) {
@@ -5515,28 +5667,29 @@
                         document.getElementById('time-received').innerText = 'Rec: ' + new Date(data.created_at).toLocaleDateString('en-MY', {day: '2-digit', month: 'short', year: 'numeric'});
                         updateTracker(1); // default: Received done, Pre-Nursery active
 
-                        await loadSavedPlantingData(batchIdParam);
+                        /* EVERY await BELOW IS ON A QUESTION ALREADY ASKED,
+                           so the order here is the order these write to the
+                           screen and nothing more — it is no longer the
+                           order the network is spoken to in. */
+                        await loadSavedPlantingData(batchIdParam, _pre && _pre.plant);
                         // The planting report's Empty Holes figure is counted from
                         // these, so they have to be in before it is worked out.
-                        await loadEmptyHoles(batchIdParam);
-                        await loadSeedAuditData(batchIdParam);
+                        await loadEmptyHoles(batchIdParam, _pre && _pre.holes);
+                        await loadSeedAuditData(batchIdParam, _pre && _pre.audit);
                         addTransplantRow();
                         // Pre-warm Audit Trail summary so its tab pie reflects audit progress immediately.
                         syncTab7();
                         // 1st Culling's allocation reads this and cannot wait for
                         // somebody to open Transplanting — see loadDtoneNurseryQty.
-                        await loadDtoneNurseryQty(batchIdParam);
+                        await loadDtoneNurseryQty(batchIdParam, _pre && _pre.dtone);
                         // …and every other tab, for the same reason (see prewarmAllTabs).
                         prewarmAllTabs();
                         // Populate "Last Edit" remark on every editable tab.
                         loadAllEditMeta(batchIdParam);
 
                         // Check if transplant data exists → advance lifecycle to Main Nursery
-                        const { data: transplantLogs } = await _supabase.from('shared_inventory_logs')
-                            .select('id')
-                            .eq('batch_name', batchIdParam)
-                            .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
-                            .limit(1);
+                        const { data: transplantLogs } =
+                            _raiseIfThrew(await (_pre ? _pre.tlogs : _readTransplanted(batchIdParam)));
                         if (transplantLogs && transplantLogs.length > 0) {
                             updateTracker(2); // Main Nursery stage
                         }
@@ -5555,17 +5708,16 @@
             }
         }
 
-        async function loadSavedPlantingData(batchId) {
+        async function loadSavedPlantingData(batchId, pre) {
             /* A different batch: forget the last one's reason, or its lock
                travels to a batch that has none. */
             _t2GapSaved = ''; _t2GapEditing = false; _t2GapBy = null;
             const gapBox0 = document.getElementById('t2-gap-note');
             if (gapBox0) gapBox0.value = '';
             syncT2GapLock();
-            const { data: logData } = await _supabase.from('shared_inventory_logs')
-                .select('*')
-                .eq('batch_name', batchId)
-                .in('transaction_type', ['Planted', 'Damaged_Seeds']);
+            // The query lives in _readPlanting; initDetail asks it at the top
+            // and hands the answer in, so this does not wait for the network.
+            const { data: logData } = _raiseIfThrew(await (pre || _readPlanting(batchId)));
 
             if (logData && logData.length > 0) {
                 document.getElementById('tray-rows-container').innerHTML = '';
@@ -7102,7 +7254,7 @@
 
            So it is loaded once at page load, before any tab is opened, and
            re-read by syncTab3 when that tab actually renders. */
-        async function loadDtoneNurseryQty(batch) {
+        async function loadDtoneNurseryQty(batch, pre) {
             const input = document.getElementById('t3-dtone-nursery-qty');
             const dateEl = document.getElementById('t3-dtone-nursery-date');
             if (!input) return;
@@ -7111,12 +7263,10 @@
             if (dateEl) dateEl.value = '';
             if (!b || b === '—') return;
             try {
-                const { data: dtRows } = await _supabase.from('shared_inventory_logs')
-                    .select('quantity_change, transaction_date, created_at')
-                    .eq('batch_name', b)
-                    .eq('transaction_type', 'DTone_Nursery_Qty')
-                    .order('created_at', { ascending: false })
-                    .limit(1);
+                // The query lives in _readDtone. A prefetched answer is for
+                // the batch initDetail asked about, so it is only taken
+                // where this is still that batch.
+                const { data: dtRows } = _raiseIfThrew(await ((pre && b === batchIdParam) ? pre : _readDtone(b)));
                 if (dtRows && dtRows[0] && dtRows[0].quantity_change != null) {
                     input.value = dtRows[0].quantity_change;
                     /* The day it was counted. A row saved before this box
@@ -8657,7 +8807,7 @@
             if (which === 'empty') renderEmptyHoles();
         }
 
-        async function loadEmptyHoles(batchId) {
+        async function loadEmptyHoles(batchId, pre) {
             const batch = (batchId || document.getElementById('f-batchno')?.value || '').trim();
             t2_emptyHoles = {};
             _t2EhLoadedFor = batch || null;
@@ -8668,11 +8818,10 @@
             if (!applyEmptyHoleVisibility()) { _t2EhLoadedFor = null; renderEmptyHoles(); return; }
             if (!batch) { renderEmptyHoles(); return; }
             try {
-                const { data, error } = await _supabase.from('shared_inventory_logs')
-                    .select('plot_name, remark, created_at')
-                    .eq('batch_name', batch)
-                    .eq('transaction_type', 'Empty_Hole')
-                    .order('created_at', { ascending: true });
+                // The query lives in _readEmptyHoles. A prefetched answer is
+                // for the batch initDetail asked about, so it is only taken
+                // where this is still that batch.
+                const { data, error } = await ((pre && batch === batchIdParam) ? pre : _readEmptyHoles(batch));
                 if (error) throw error;
                 (data || []).forEach(r => {
                     const k = _ehKey(r.plot_name);
@@ -12594,7 +12743,7 @@ Thank you.`;
         function printSeedAuditPdf() { return _printSeedDoc('audit'); }
         function printPlantingDamagePdf() { return _printSeedDoc('planting'); }
 
-        async function loadSeedAuditData(batchId) {
+        async function loadSeedAuditData(batchId, pre) {
             document.getElementById('t8-bag-rows-container').innerHTML = '';
             document.getElementById('t8-batch-remark').value = '';
             seedAuditRowCount = 0;
@@ -12602,23 +12751,10 @@ Thank you.`;
             loadFilledPackingList(batchId);
 
             try {
-                const [auditRes, emailRes, noteRes, actionRes] = await Promise.all([
-                    _supabase.from('shared_inventory_logs')
-                        .select('*').eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit')
-                        .order('created_at', { ascending: true }),
-                    _supabase.from('shared_inventory_logs')
-                        .select('created_at, transaction_date, last_edited_at')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Email')
-                        .maybeSingle(),
-                    _supabase.from('shared_inventory_logs')
-                        .select('remark')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Note')
-                        .maybeSingle(),
-                    _supabase.from('shared_inventory_logs')
-                        .select('transaction_date, remark')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Action')
-                        .maybeSingle()
-                ]);
+                // The four queries live in _readSeedAudit; initDetail asks
+                // them at the top and hands the answers in.
+                const [auditRes, emailRes, noteRes, actionRes] =
+                    (await (pre || _readSeedAudit(batchId))).map(_raiseIfThrew);
 
                 const auditLogs = auditRes.data || [];
                 if (auditLogs.length > 0) {

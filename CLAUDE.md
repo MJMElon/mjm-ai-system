@@ -9279,10 +9279,96 @@ megabytes and a large ledger may not fit; the write is wrapped, a failure
 leaves no copy, and the next step reads the database exactly as before.
 
 Section 7b counts the reads through the stub rather than describing them: a
-cold open makes 42, a step makes 34. **At least eight fewer, and not
+cold open makes 43, a step makes 34. **At least eight fewer, and not
 exactly nine on purpose** — the per-batch loaders further down the page
 differ a little between a cold open and a stepped one, so pinning the number
 would pin the fixture rather than the rule.
+
+###### AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS, which counting could not see
+
+The office, a third time: *"能够顺滑嘛 不要一直load"*.
+
+**CARRYING THE LEDGER TOOK THE BIGGEST READS OFF AND BARELY MOVED THE CLOCK,
+and the reason is the opposite of what the figures above suggest.** The nine
+shared reads were ONE `Promise.all` — nine questions and **one** round trip,
+however many rows came back — so the thing section 7b measured was never the
+thing the office was feeling. What was left was a **CHAIN**: the seeds row,
+the month lock, the planting report, the empty holes, the seed audit, the
+double-tone figure and the transplant check, each `await`ed before the next
+was asked. **So the page waited for the nursery signal eight times in a row**,
+with nothing between the questions but the asking of them.
+
+**A COUNT IS NOT A WAIT, and that is the lesson rather than the fix.** Seven
+questions asked one after another and seven asked together are the same
+seven reads; 7b was green on both and could not have said otherwise. **At
+120ms a read the chain measured 976ms and one round trip measures 240ms**,
+which on a bar of signal is two and a half seconds against a half.
+
+**NOT ONE OF THE SEVEN NEEDS AN ANSWER FROM ANY OTHER.** Every one is keyed
+on the batch number out of the ADDRESS, so `_preBatch` asks all of them at
+once, beside the shared walk rather than behind it.
+
+Six things in it, and three are rules this file already has:
+
+- **THE READ MOVES AND THE APPLY DOES NOT**, which is the whole of why this
+  is safe on the page that writes the ledger. Each loader is still CALLED
+  where it was called before and still writes to the screen in the same
+  order — it simply no longer waits for the network. *"A tab's sync must
+  never run twice at once"* is the scar this file carries from running these
+  concurrently, and nothing here runs twice or out of turn: `loadEmptyHoles`
+  is still strictly after `loadSavedPlantingData`, which is the one ordering
+  that was ever written down.
+- **THE QUERY IS WRITTEN ONCE**, in a `_read…` of its own, and the loader
+  reads it. A prefetch that restated the query would be the thinner copy
+  this file is full of — two questions that come to differ, with the
+  loader's being the one nobody reads.
+- **A DROPPED LINE IS STILL TOLD APART FROM A REFUSAL.** `_tolerant` has to
+  catch, or a promise nobody awaits goes unhandled — a batch whose seeds row
+  is missing alerts and leaves with the other six never read. What it must
+  not do is flatten the two, because the old code treated them differently
+  **on purpose**: a REJECTION propagated out of these loaders, and a resolved
+  `{ error }` was ignored by several of them. So a caught rejection is marked
+  `_threw` and `_raiseIfThrew` re-raises exactly that. Read as "no rows"
+  instead, a dropped line would say a batch had no planting report — which
+  `loadEmptyHoles` says in its own words is a different claim.
+- **A PREFETCHED ANSWER IS FOR THE BATCH THE ADDRESS NAMES**, so
+  `loadEmptyHoles` and `loadDtoneNurseryQty` — which both fall back to the
+  form's own batch field — take it only while that is still the batch.
+- **NOTHING IS CACHED.** These are the one batch's own rows and must be the
+  database's answer about THIS batch every time; only the moment the question
+  leaves has moved. **Prefetching the NEXT batch was considered and refused**
+  for the same reason the walk cache refuses to carry a failed read: it is a
+  ledger nobody opened, on the page that writes one.
+- **A NEW BATCH HAS NO `_pre`** and asks exactly as it always did.
+
+**AND IT COST ONE TEST ITS LUCK, which is worth reading before anybody
+reports it as a regression.** `cull2_not_doubled.cjs` slept a fixed
+`DELAY * 10` and then saved; with the chain gone that sleep lands INSIDE a
+sync rather than after it, and `saveTab5` reads `t5_plotData` — which a run
+CLEARS before its two reads and assigns only at the end — so it read empty
+and the save wrote **`?` for every plot** with the figures correct. The old
+pass was luck: the hazard is older than this change and does not depend on
+it. It **waits on `_tabSyncChain[5]` now**, which is the queue `syncOnce`
+keeps, so the check is about the doubling and not about the clock, and it is
+green on both builds. The DEAD-box checks are untouched and did not need it
+— they read the SCREEN, which only changes when a run renders, so a sleep
+landing mid-run merely reads the render before it.
+
+**AND THE HAZARD IT SURFACED HAS NEVER HAPPENED**, which was read off the
+live database rather than reasoned about: **nought `2nd_Culling` rows carry
+`?` or an empty plot**, ever. The types that do are batch-level by
+construction (`Damaged_Seeds`, the three `Seed_Audit_*` notes). So it is left
+as a known latent thing rather than repaired: closing it means either a guard
+that refuses a Save, or taking the plot off the row instead of the array, and
+neither is what the office asked for.
+
+**Section 7c is the only check in the file that measures TIME**, and it is
+the only honest way to ask the office's question: every read is given 300ms,
+**two rounds is the limit and one is the answer**, and the veil is timed from
+the new document's own navigation start so the 320ms the presses are
+deliberately given is out of it. Measured, the page draws in one read plus
+about 105ms of parsing. **Both of its checks fail on the previous build**,
+naming the figure.
 
 **WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
 what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
@@ -9297,13 +9383,14 @@ every line of their own code inline, so the PAGE is the deploy. Neither has
 the three no-cache metas, which is the exposure the section above already
 names.
 
-`tests/the_batch_report_steps_to_the_next_batch.cjs` is 50 checks over nine
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 52 checks over ten
 sections. **25 failed on the build before the arrows**, **13 on the build
-that had the arrows and not the smoothness**, and **2 on the build before
-the ledger was carried**, every section asked each time. It drives the REAL `renderLedgerTable` over
+that had the arrows and not the smoothness**, **2 on the build before
+the ledger was carried** and **2 on the build before the chain was undone**,
+every section asked each time. It drives the REAL `renderLedgerTable` over
 TWENTY batches — more than one page of 15 — because the one thing a fixture
 of five cannot see is whether the arrows stop at the page boundary, which is
-the thing they must not do. Two things it had to learn, and both made it
+the thing they must not do. Four things it had to learn, and each made it
 pass or die for the wrong reason:
 
 - **A SEEDS ROW FOR EVERY BATCH ON THE LIST.** With only the one being
@@ -9320,6 +9407,14 @@ pass or die for the wrong reason:
   veil has lifted before anything can look at it and the check passed for
   the wrong reason. That one navigation gets a 1.5s stub, which is what a
   real read is — and is the whole of what the office was watching.
+- **AND SECTION 7c NEEDS THE SIGNAL PUT BACK, which is the same lesson one
+  turn further on.** A stub with no latency cannot see a chain at all: seven
+  questions in a row and seven at once both take nought milliseconds. So
+  `__READ_MS` gives every read 300ms, **`maybeSingle` included** — three of
+  the seed audit's four reads come back that way, and a chain with three free
+  links is not the chain. The moment the veil lifts is stamped from INSIDE
+  the page, at document start, because with the chain undone it can be gone
+  before an `evaluate` from the test even lands.
 
 ## `select.className = '...'` is how a row grows a second dropdown
 

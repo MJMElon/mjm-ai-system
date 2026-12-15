@@ -147,6 +147,28 @@ const dead = (page) => page.evaluate(() =>
     return plot + ':' + (r.querySelector('.t5-dead')?.value ?? '');
   }).sort());
 
+/* THE SYNC IS WAITED FOR, NEVER SLEPT THROUGH, and this is the one place in
+   the file that has to be: the DEAD-box checks read the SCREEN, which only
+   changes when a run renders, so a sleep landing mid-run merely reads the
+   render before it. The save reads `t5_plotData` ITSELF — and a run clears
+   that array before its two reads and assigns it only at the end, so a sleep
+   that happens to land in between sees it EMPTY and `saveTab5` writes "?"
+   for every plot. The figures are right either way, which is what makes it
+   the quiet kind of wrong.
+
+   `_tabSyncChain[5]` is the queue `syncOnce` keeps, so awaiting it is exactly
+   "the runs are done". It is awaited AGAIN while something has queued another
+   behind it — prewarmAllTabs queues one per tab and the tail moves — and a
+   tab nothing has ever synced answers undefined, which settles at once. */
+const settled = (page) => page.evaluate(async () => {
+  for (let i = 0; i < 40; i++) {
+    const p = _tabSyncChain[5];
+    await p;
+    if (_tabSyncChain[5] === p) return i;
+  }
+  return 'never settled';
+});
+
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
@@ -205,7 +227,8 @@ const dead = (page) => page.evaluate(() =>
   {
     const page = await boot(browser);
     await page.evaluate(() => { syncOnce(5, syncTab5); syncOnce(5, syncTab5); });
-    await page.waitForTimeout(DELAY * 10);
+    await settled(page);
+    await page.waitForTimeout(DELAY);
     const written = await page.evaluate(async () => {
       window.__INSERTS = [];
       await saveTab5();
