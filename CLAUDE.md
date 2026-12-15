@@ -9975,6 +9975,17 @@ View consent like Seal with Customer. That SQL was run on 15 Dec 2026
 (46,167 scan rows, none marked); a seal typed before then reads as scanned,
 because nothing recorded which it was.
 
+**A used seal is edited or deleted on Seal used, and only there** (the
+Admin Portal consent history is View and Download only now). The pencil
+and bin on a Seal used row call `seal_used_change(al, from, to, new_from,
+reason)` (`shared/RUN_ME_seal_used_edit_delete.sql`), which changes the
+consent `seal_ranges`, the FC scan log, the DO `seal_ranges` and any
+`seal_settled_scans` together, and logs `seal_consent_changes` (kind
+`edit` or `delete`). Delete takes the seal off the consent and drops its
+qty by one per seal, so the number is free to be keyed again. Edit keeps
+the count and refuses a new number already on any consent, scan or
+settled record. Gated on `maySettleSeal()` and staff in the database.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
@@ -10210,6 +10221,20 @@ only inside the opened case (*"direct click location from the outside"*):
 `tests/a_case_can_carry_a_location.cjs` drives the real dock with a mocked
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
+
+### On the hub, the SYSTEM is chosen first and only then the Case Category
+
+The office, Dec 2026: *"Nelos add new case, you must select the system
+first, only come out the case category for selection."* On the hub drawer
+(`nelos_dashboard.html`, Add New Case) the Case category step is not drawn
+until a system is chosen under Assigned To (`syncProblemStep`); emptying
+the system hides it again, and every open starts with no system. The list
+is then what that system solves (`hubSolverOf` reads the system whether or
+not it was picked by hand). An edit fills the system before the category
+list, so an existing case keeps its category. The FC Portal and Admin
+Portal raise forms and the dock are NOT changed: they ask the work first
+and work the system out from it. `tests/nelos_new_case_asks_the_system_first.cjs`
+(3 of 8 fail on the previous page). Nothing to run in the database.
 
 ## Planting Discrepancy is not an automatic case any more
 
@@ -15593,3 +15618,36 @@ is what lets `operation/operation_return_notes.js` write; rules in
   live). A second exchange on the same order takes a letter: EA-2FD8C5B.
 
 `tests/a_return_note_puts_stock_back.cjs` drives the real tab.
+
+## The five office modules fit every screen, and the fix is LAYOUT ONLY
+
+The office asked for Seedling Stock (`operation/`), Operation (`nursery_ops/`),
+Case Log (`nelos/`), Reporting (`reporting/`, `npayroll/`) and Seal Manage
+(`seal/`) to fit desktop, tablet and phone, portrait and landscape, with the
+design untouched; 555 Team (`scan/`), the Audit System (`audit/`) and the
+Sales Web were NOT to change. All 38 pages were measured at 1440, 1024x768,
+768x1024, 844x390 and 390x844 (document scrollWidth against the window).
+Nearly all already fit. Five faults, each fixed with a media query or a
+change that draws nothing at desktop:
+
+- **Life of Plot** went to 2,779px on a phone: `.lp-shell` was `1fr` below
+  900px, which lets a wide table size the column. `minmax(0,1fr)` and
+  `.lp-main{min-width:0}`; the tables scroll inside their own frames.
+- **PALMS stages**: 468px of fixed grid columns; narrowed under 560px.
+- **Nursery Maintenance** was 1,118px wide on a phone, and nothing visible
+  overflowed: the `.sr-only` word on each Work Records icon button is
+  `position:absolute`, and with no positioned ancestor inside the table's
+  scroll frame it escaped the frame. `button:has(> .sr-only){position:relative}`.
+  **An absolute element is clipped only by an overflow box it is positioned
+  inside**; the same trap will turn up wherever a hidden label sits in a
+  scrolling table.
+- **The NELOS to-do list** on both dashboards: `.nelos-row-title` is an
+  inline span, so its nowrap ellipsis never clips and a long case title
+  pushes the page wide. Below 1024px it wraps. Set on the two pages, not in
+  `shared/shared_nelos.js`, because the Audit back office loads that file.
+- **Collection Time Slot lunch row** on Seedling Stock Settings: `flex-wrap`.
+
+`the_two_modules_fit_a_phone.cjs` still fails on Life of Plot not linking
+`shared_responsive.css`: deliberately left, since that file raises type
+sizes and the office asked for the design unchanged. **Nothing to run in the
+database.**

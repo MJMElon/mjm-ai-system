@@ -60,9 +60,16 @@
   .btn { padding:10px 18px; border-radius:12px; font-weight:900; font-size:12px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
   .btn:disabled { opacity:.4; cursor:not-allowed; }
   .btn-main { background:#0d9488; color:white; }
+  .btn-danger { background:#dc2626; color:white; }
+  .btn-danger:hover:not(:disabled) { background:#b91c1c; }
   .btn-main:hover:not(:disabled) { background:#0f766e; }
   .btn-soft { background:white; color:#0f766e; border:1.5px solid #99f6e4; }
   .btn-sm { padding:6px 12px; font-size:10px; }
+  .used-acts { display:inline-flex; gap:6px; justify-content:flex-end; }
+  .ico-btn { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1.5px solid #e2e8f0; background:#fff; color:#475569; cursor:pointer; }
+  .ico-btn:hover { background:#f1f5f9; }
+  .ico-btn.ico-edit { border-color:#bfdbfe; color:#1d4ed8; background:#eff6ff; }
+  .ico-btn.ico-del { border-color:#fecaca; color:#b91c1c; background:#fef2f2; }
   .step-no { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:99px;
              background:#0d9488; color:white; font-size:12px; font-weight:900; margin-right:8px; }
   table.t { width:100%; border-collapse:collapse; font-size:12px; }
@@ -1373,11 +1380,16 @@ function renderList() {
     box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>DO number</th><th>DO date</th><th></th>')
       + list.map((r) => '<tr class="' + usedRowCls(r) + '">' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + usedCell(r) + custCell(r)
         + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td>'
-        + '<td class="text-right whitespace-nowrap">' + (r.consent_ids && r.consent_ids.length
-          ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button>' : '') + '</td></tr>').join('')
+        + '<td class="text-right whitespace-nowrap"><div class="used-acts">' + (r.consent_ids && r.consent_ids.length
+          ? '<button class="ico-btn" data-consent="' + esc(r.consent_ids.join(',')) + '" title="View consent" aria-label="View consent">' + ICON_EYE + '</button>' : '')
+        + (maySettleSeal() ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
+          + '<button class="ico-btn ico-del" data-used-del="' + list.indexOf(r) + '" title="Delete seal" aria-label="Delete seal">' + ICON_BIN + '</button>' : '')
+        + '</div></td></tr>').join('')
       + '</tbody></table>'
       + '<div class="sl-key mt-2"><span class="use-pill use-scan">scanned</span> <span class="use-pill use-typed">keyed by hand</span> <span class="use-pill use-none">not scanned</span></div>';
     box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
+    box.querySelectorAll('[data-used-edit]').forEach((b) => b.addEventListener('click', () => openUsedChange(list[Number(b.dataset.usedEdit)], 'edit')));
+    box.querySelectorAll('[data-used-del]').forEach((b) => b.addEventListener('click', () => openUsedChange(list[Number(b.dataset.usedDel)], 'delete')));
     return;
   }
   box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>Consent date</th><th></th>')
@@ -1522,13 +1534,82 @@ async function openConsent(ids) {
   body.querySelectorAll('[data-sc-return]').forEach((b) => b.addEventListener('click', () => openSealChange(b.dataset.scReturn, 'return')));
 }
 
+/* SEAL USED: edit a seal number, or delete the seal. One call to
+   seal_used_change() (shared/RUN_ME_seal_used_edit_delete.sql) changes the
+   consent (Admin Portal), the FC scan log, the DO and any settled record
+   together, so every screen reads the same number. A deleted seal comes off
+   the consent (its qty drops by one per seal) and is free to be keyed again.
+   An edit to a number already on any consent, scan or settled record is
+   refused by the database, which names who has it. */
+const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICON_PEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const ICON_BIN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+function openUsedChange(r, kind) {
+  if (!r) return;
+  const edit = kind === 'edit';
+  openModal(edit ? 'Edit seal number' : 'Delete seal',
+    '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">'
+    + '<div><div class="lbl">Customer</div><div class="font-black text-slate-800">' + esc(r.customer_name || '—') + '</div></div>'
+    + '<div><div class="lbl">AL</div><div class="font-black mono text-slate-800">' + esc(r.al_number || '—') + '</div></div>'
+    + '<div><div class="lbl">DO</div><div class="font-black mono text-slate-800">' + esc(r.do_number || '—') + '</div></div>'
+    + '<div><div class="lbl">This run</div><div class="font-black mono text-slate-800">' + esc(range(r.start_code, r.end_code)) + '</div></div></div>'
+    + '<div class="grid grid-cols-2 gap-3">'
+    + '<div><label class="lbl">' + (edit ? 'Old seal from' : 'Seal from') + '</label><input id="uc-from" class="inp mono" inputmode="numeric" maxlength="6" value="' + esc(sealCode(Number(r.start_no), 6)) + '"></div>'
+    + '<div><label class="lbl">' + (edit ? 'Old seal to' : 'Seal to') + '</label><input id="uc-to" class="inp mono" inputmode="numeric" maxlength="6" value="' + esc(sealCode(Number(r.end_no), 6)) + '"></div>'
+    + (edit ? '<div><label class="lbl">New seal from</label><input id="uc-new" class="inp mono" inputmode="numeric" maxlength="6" placeholder="000000"></div>'
+      + '<div><label class="lbl">New seal to</label><div id="uc-new-to" class="inp mono" style="background:#f8fafc">—</div></div>' : '')
+    + '</div>'
+    + '<div class="text-[12px] font-bold text-slate-500 mt-3">' + (edit
+      ? 'The seals change on the consent (Admin Portal), the FC scan log and the DO together. A new number already given, scanned or settled anywhere is refused.'
+      : 'The seals come off the consent (its qty drops by the same number), the FC scan log and the DO. The numbers are then free to be keyed in again.') + '</div>'
+    + '<div class="mt-3"><label class="lbl">Reason</label><textarea id="uc-reason" class="inp" rows="2" style="resize:vertical" placeholder="' + (edit ? 'e.g. keyed wrong at collection' : 'e.g. scanned by mistake') + '"></textarea></div>'
+    + '<div id="uc-msg" class="text-[12px] font-bold mt-3"></div>'
+    + '<div class="flex justify-end gap-2 mt-4"><button class="btn btn-soft" id="uc-cancel">Cancel</button><button class="btn ' + (edit ? 'btn-main' : 'btn-danger') + '" id="uc-save">' + (edit ? 'Save' : 'Delete') + '</button></div>');
+  const v = (id) => (document.getElementById(id) || {}).value ? document.getElementById(id).value.trim() : '';
+  const showNewTo = () => {
+    const el = document.getElementById('uc-new-to'); if (!el) return;
+    const a = sealNo(v('uc-from')), b = sealNo(v('uc-to') || v('uc-from')), n = sealNo(v('uc-new'));
+    el.textContent = a != null && b != null && n != null && v('uc-new').length === 6 ? sealCode(n + Math.abs(b - a), 6) : '—';
+  };
+  ['uc-from', 'uc-to', 'uc-new'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', showNewTo); });
+  document.getElementById('uc-cancel').addEventListener('click', closeModal);
+  document.getElementById('uc-save').addEventListener('click', (e) => saveUsedChange(e, r, kind));
+}
+async function saveUsedChange(e, r, kind) {
+  const msg = document.getElementById('uc-msg');
+  const bad = (t) => { msg.innerHTML = '<span class="text-red-600">' + esc(t) + '</span>'; };
+  if (!maySettleSeal()) return bad('Not allowed — ask an admin to grant it on Module Assess Control.');
+  const from = document.getElementById('uc-from').value.trim();
+  const to = document.getElementById('uc-to').value.trim() || from;
+  const nw = kind === 'edit' ? document.getElementById('uc-new').value.trim() : null;
+  const six = (x) => /^[0-9]{6}$/.test(x);
+  if (!six(from) || !six(to) || (kind === 'edit' && !six(nw))) return bad(SEAL_SIX_MSG);
+  const a = sealNo(from), b = sealNo(to);
+  if (a < Number(r.start_no) || b > Number(r.end_no) || b < a) return bad('Key seals inside this run, ' + range(r.start_code, r.end_code) + ', the first no higher than the last.');
+  const n = b - a + 1;
+  const what = n === 1 ? 'seal ' + from : fmt(n) + ' seals ' + from + ' – ' + to;
+  if (!confirm(kind === 'edit'
+    ? 'Change ' + what + ' to ' + (n === 1 ? nw : nw + ' – ' + sealCode(sealNo(nw) + n - 1, 6)) + ' on the consent, the FC scan log and the DO?'
+    : 'Delete ' + what + ' of ' + (r.customer_name || r.al_number) + '? It comes off the consent (qty drops by ' + fmt(n) + '), the FC scan log and the DO.')) return;
+  e.target.disabled = true;
+  try {
+    const { error } = await _supabase.rpc('seal_used_change', { p_al: r.al_number, p_from: from, p_to: to, p_new_from: nw, p_reason: document.getElementById('uc-reason').value.trim() || null });
+    if (error) return bad(missingSetup(error) ? 'Run shared/RUN_ME_seal_used_edit_delete.sql first.' : error.message);
+    toast(kind === 'edit' ? 'Seal number changed.' : fmt(n) + (n === 1 ? ' seal deleted.' : ' seals deleted.'));
+    closeModal();
+    allRows = []; usedScans = {};
+    loadList();
+    if (loaded.report) loadReport();
+  } finally { e.target.disabled = false; }
+}
+
 // Every return and correction on a consent, newest first.
 function changesHtml(list) {
   if (!list.length) return '';
   return '<div class="mb-4"><div class="lbl">Seal changes</div><table class="t grid"><thead><tr><th>When</th><th>What</th><th>Seals</th><th class="text-right">Seedlings</th><th>By</th><th>Reason</th></tr></thead><tbody>'
     + list.map((h) => '<tr><td>' + fmtDate(h.created_at) + '</td>'
-      + '<td>' + (h.kind === 'return' ? '<span class="badge s-pending">Returned ' + fmt(h.qty) + '</span>' : '<span class="badge s-scanned">Corrected</span>') + '</td>'
-      + '<td class="mono">' + (h.kind === 'return' ? rangesHtml(h.ranges, ', ') : rangesHtml(h.before_ranges, ', ') + ' → ' + rangesHtml(h.after_ranges, ', ')) + '</td>'
+      + '<td>' + (h.kind === 'return' ? '<span class="badge s-pending">Returned ' + fmt(h.qty) + '</span>' : h.kind === 'delete' ? '<span class="badge s-none">Deleted ' + fmt(h.qty) + '</span>' : '<span class="badge s-scanned">Corrected</span>') + '</td>'
+      + '<td class="mono">' + (h.kind === 'return' || h.kind === 'delete' ? rangesHtml(h.ranges, ', ') : rangesHtml(h.before_ranges, ', ') + ' → ' + rangesHtml(h.after_ranges, ', ')) + '</td>'
       + '<td class="text-right mono">' + (h.qty_before === h.qty_after ? fmt(h.qty_after) : fmt(h.qty_before) + ' → ' + fmt(h.qty_after)) + '</td>'
       + '<td>' + esc(h.by_name || '—') + '</td><td>' + esc(h.reason || '') + '</td></tr>').join('')
     + '</tbody></table></div>';

@@ -125,7 +125,12 @@
         #lp-palms-frame, #lp-palms-frame-st { display:block; width:100%; height:calc(100vh - 190px); min-height:620px; border:0; border-radius:2rem; background:#fff; }
         #lp-palms-frame.hidden, #lp-palms-frame-st.hidden { display:none; }
         @media (max-width: 900px) {
-            .lp-shell { grid-template-columns:1fr; }
+            /* minmax(0,1fr), never 1fr: a plain 1fr is as wide as the widest
+               table inside it, and that pushed the whole page sideways on a
+               phone and a portrait tablet. A wide table scrolls in its own
+               panel instead (see the rule below). */
+            .lp-shell { grid-template-columns:minmax(0,1fr); }
+            .lp-main { min-width:0; }
             .lp-side { position:static; flex-direction:row; flex-wrap:wrap; }
             .lp-side-h { display:none; }
         }
