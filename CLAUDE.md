@@ -9113,6 +9113,96 @@ code inline, so the PAGE is the deploy. That is a real exposure, and it is
 not an emergency: deploys to it demonstrably arrive. Add the three the day
 somebody needs a fix there in a hurry.
 
+### ‹ BATCH: 283 › — and STEPPING IS LEAVING
+
+The office, on the report's own title: *"在batch: xxx 的左右两边加上 < batch:
+xxx > 我可以左右切换batch 不需要一直关掉"*.
+
+**WHAT IT IS REALLY ABOUT IS THE UNSAVED GUARD, which is why this is three
+lines of navigation and a page of reasoning.** This report is eight tabs
+deep and every one of them can be half keyed; the X already names each dirty
+tab and lets it be kept or dropped on its own. An arrow that set
+`window.location` would throw a morning's counting away without a word — the
+one thing this page has a dialog for. So ‹ › go through the **SAME
+`closeBatchRecord`**, and Leave then goes to the next batch rather than out
+to the list.
+
+**THE DESTINATION IS A VARIABLE AND NOT AN ARGUMENT**, and that is the one
+thing to understand before touching it. The dialog's own Leave comes back
+through `closeBatchRecord()` **with no arguments** to redraw the list of tabs
+after a failed save, so a destination carried as an argument is lost exactly
+there and the arrow quietly closes to the list. `_leaveTo` is set only when
+`closeBatchRecord` is called WITH an argument, so the redraw keeps it — and
+**the X passes `null` explicitly**, because a step that was offered and then
+cancelled must not be left standing as the way out. Section 5 of the test is
+that trap and nothing else.
+
+**THE ORDER IS THE LIST'S OWN, HANDED OVER, never worked out again here.**
+`openBatchDetail` writes it into `mjm_batchlist_state` beside the tab, page
+and scroll it already remembered; `listOrder` is set by `renderLedgerTable`
+and by nothing else. Deriving it on the report would be a second copy of the
+tab filter, the search and the sort, and the one symptom of their drifting
+is an arrow that skips a batch or offers one the list does not show.
+
+Five things in it, and four are rules this file already has:
+
+- **IT IS THE WHOLE FILTERED LIST, NOT THE PAGE.** A page boundary is a fact
+  about the list screen and not about the batches; stopping at the fifteenth
+  would be closing the report, turning the page and opening it again, which
+  is the thing the office asked to stop doing. **The remembered page moves
+  with the step** so coming back still lands on the batch, and the
+  remembered scroll is dropped only where the page actually changed.
+- **IT CLAMPS, never wraps** — the last batch rolling round to the first
+  reads as a list that has started again, and somebody working down a deck
+  of forty loses their place. Same choice the maintenance week stepper, the
+  Verification Board and the bag photo lightbox all made.
+- **AT THE END THE ARROW IS DIMMED, not taken away**, and says which end it
+  is; a button that comes and goes under the thumb is one nobody trusts.
+  With no order at all — a bookmark, a deep link — there are **no arrows**,
+  there being nowhere to go.
+- **THE PAINT IS NOT THE GATE.** `disabled` greys it; `stepBatch` refuses
+  the step. The test calls it straight out of the console on the last batch.
+- **THEY ARE DRAWN BEFORE ANYTHING IS READ**, in a try of their own at the
+  top of `initDetail`: the arrows need only the address and sessionStorage,
+  so a report still loading — or one whose load failed — still has a way ON
+  rather than only a way out.
+
+**THERE IS NO KEYBOARD SHORTCUT, deliberately.** The bag photo lightbox has
+← → because it holds nothing; this page is a form eight tabs deep, and an
+arrow key inside a date box or a figure belongs to the box.
+
+#### AND THE STAGE WAS BEING DROPPED, which nobody had noticed
+
+Found while doing it, on live `main`. `openBatchDetail(batchName)` took ONE
+argument and every To Do / To Check row passes the first thing outstanding
+as a SECOND one — `openBatchDetail('241', 'cull_3')` — so **every one of
+those rows landed on Tab 1**. That is the whole of *"a list that names the
+report and does not open it has told somebody where to go without taking
+them"*, two sections up, working for nobody since the day the signature
+changed. The 2nd cull list writes its own `<a href>` and was never affected,
+which is why the fault was invisible: the one list that did deep-link worked.
+
+**Nothing to run in the database**, and no `?v=` to bump: both pages carry
+every line of their own code inline, so the PAGE is the deploy. Neither has
+the three no-cache metas, which is the exposure the section above already
+names.
+
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 27 checks and **25
+fail on the previous build**, every one of its six sections asked. It drives
+the REAL `renderLedgerTable` over
+TWENTY batches — more than one page of 15 — because the one thing a fixture
+of five cannot see is whether the arrows stop at the page boundary, which is
+the thing they must not do. Two things it had to learn, and both made it
+pass or die for the wrong reason:
+
+- **A SEEDS ROW FOR EVERY BATCH ON THE LIST.** With only the one being
+  opened, the very next report finds nothing, alerts *Batch record not
+  found* and bounces to the list — so a step that had worked perfectly read
+  as a step that went to the list.
+- **A BUILD WITH NO `stepBatch` MUST STILL BE ASKED THE REST OF THE FILE.**
+  Waiting for it bare is a thirty-second throw that took the harness down
+  and left sections 4, 5 and 6 unasked — the house trap, met again.
+
 ## `select.className = '...'` is how a row grows a second dropdown
 
 `shared/shared_cf_select.js` skins every `<select>` in the system: it draws a
