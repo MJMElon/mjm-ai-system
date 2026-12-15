@@ -10127,6 +10127,20 @@ only inside the opened case (*"direct click location from the outside"*):
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
 
+### On the hub, the SYSTEM is chosen first and only then the Case Category
+
+The office, Dec 2026: *"Nelos add new case, you must select the system
+first, only come out the case category for selection."* On the hub drawer
+(`nelos_dashboard.html`, Add New Case) the Case category step is not drawn
+until a system is chosen under Assigned To (`syncProblemStep`); emptying
+the system hides it again, and every open starts with no system. The list
+is then what that system solves (`hubSolverOf` reads the system whether or
+not it was picked by hand). An edit fills the system before the category
+list, so an existing case keeps its category. The FC Portal and Admin
+Portal raise forms and the dock are NOT changed: they ask the work first
+and work the system out from it. `tests/nelos_new_case_asks_the_system_first.cjs`
+(3 of 8 fail on the previous page). Nothing to run in the database.
+
 ## Planting Discrepancy is not an automatic case any more
 
 Case Control listed it as raised by the system when a planting report did
