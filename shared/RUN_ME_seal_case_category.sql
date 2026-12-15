@@ -93,14 +93,9 @@ BEGIN
   IF NOT has_auto THEN
     RAISE NOTICE '2. SKIPPED -- nelos_categories has no auto_condition column.';
   ELSE
-    EXECUTE format($q$
-      UPDATE public.nelos_categories
-         SET auto_condition = %L
-       WHERE lower(name) = 'seal'
-         AND auto_condition IS NULL
-    $q$, cond);
-    GET DIAGNOSTICS n = ROW_COUNT;
-    RAISE NOTICE '2. Seal marked as raised by the system: % row(s).', n;
+    -- Seal cases are switched off (RUN_ME_seal_no_auto_case.sql), so the
+    -- title is no longer marked as raised by the system. Nothing to do.
+    RAISE NOTICE '2. SKIPPED -- seal cases are switched off.';
   END IF;
 END $seal$;
 
