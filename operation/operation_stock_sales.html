@@ -94,6 +94,10 @@
         .mat-table tfoot td{padding-left:6px;padding-right:6px;}
         .mat-table tbody td.col-prod,.mat-table tbody td.col-plot,
         .mat-table tfoot td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        /* On a phone the percent widths shrink every column to a few letters,
+           so below 900px the table keeps a desk width and scrolls sideways
+           inside its own frame (mat-scroll) instead. */
+        @media (max-width:899.98px){ .mat-table{min-width:1080px;} }
         /* The two groups can be swapped by dragging their heading. The
            separator follows whichever group is now in the middle. */
         .mat-group-drag{cursor:grab;user-select:none;}
