@@ -9182,17 +9182,215 @@ them"*, two sections up, working for nobody since the day the signature
 changed. The 2nd cull list writes its own `<a href>` and was never affected,
 which is why the fault was invisible: the one list that did deep-link worked.
 
+#### AND THE TRANSITION BETWEEN THEM WAS A NEW BLANK RECORD
+
+The office, over a screenshot of the report mid-load: *"我要丝滑切换 为什么一
+直有一个[图一]转场"* — a 转场, a scene change, between every batch.
+
+**THE PAGE'S OWN MARKUP WAS THE TRANSITION.** A step is a page load, and for
+the second or two the nine queries behind `initDetail` take, the report was
+showing what it ships with: the title **NEW BATCH RECORD**, the lifecycle
+**AWAITING ENTRY**, every box blank, *Loading breeds…*. So between every two
+batches the office watched a new empty record open and then fill itself in.
+
+Two things, and the first is the one that could not be done later:
+
+- **THE TITLE IS SET FROM THE URL, IN AN INLINE SCRIPT IN THE MARKUP**, not
+  in `initDetail`. The form is parsed before the page's own script block runs
+  thousands of lines down, so anything switched on there is one frame late —
+  and one frame of NEW BATCH RECORD is the whole of what was reported. For
+  the same reason **the veil ships SHOWING** and that script takes it away
+  for a new batch, which is the one case where the empty form IS the page.
+- **A STEP IS NOT A WINDOW OPENING.** `.modal-window` pops in on every load;
+  on a stepped-to report that reads as a new window each time. `stepBatch`
+  leaves a flag the inline script reads ONCE and clears, so a step is still
+  and a reload still pops.
+
+**THE VEIL COVERS THE WHOLE CARD AND THE HEADER PAINTS OVER IT** — the header
+is `sticky z-40` and the veil `z-30`, so the title and the arrows stay
+visible AND LIVE while the rest is covered. That is what lets the next press
+happen while a batch is still coming, and it is why the top is not measured:
+a number taken off the header's height is wrong the day the header grows a
+line. **The form stays in the flow underneath** (the veil is absolute over
+it, never `display:none`), so nothing that measures a box during load reads
+zero.
+
+#### AND ‹ IS PRESSED MANY TIMES IN A ROW: the presses ADD UP
+
+*"我要丝滑到我可以连续按很多次左边去其他batch"*.
+
+**ONE PRESS CANNOT BE ONE PAGE LOAD, and that is why this is not simply a
+faster veil.** Each load is a second or two, and a second press landing
+inside it is a press against the batch that is leaving — so four presses went
+one batch back, four times over, and whichever load won decided where you
+ended up.
+
+So `_stepPending` is how far from here the office has pressed their way to,
+and **the reading only starts once they have stopped** (`_STEP_QUIET_MS`,
+320). Four things in it:
+
+- **THE ANSWER IS INSTANT AND THE LOAD IS NOT.** The title, the veil's
+  sentence and both arrows follow the keystroke, so the screen names the
+  batch being pressed to before anything is read — and the arrows read from
+  THERE, so pressing ‹ to the first batch greys ‹ without a page load.
+- **NOTHING ON SCREEN IS EVER A FIGURE ABOUT A BATCH THE TITLE DOES NOT
+  NAME.** That is the whole risk of showing an answer before it is read, and
+  the veil is what answers it: the moment the title changes, the batch being
+  left is covered.
+- **IT STILL CLAMPS while they add up.** Four presses with two batches left
+  stop at the first.
+- **STAY PUTS THE PRESSES BACK.** The dialog is raised when the load fires,
+  not on the first press, so the presses are never interrupted —
+  `closeUnsavedModal` calls `_cancelStep`, which redraws the batch the page
+  actually holds. Harmless on the Leave route, which calls it and then
+  navigates. `_leaveBatchRecord` clears the timer, so a step counting down
+  cannot fire after the X has won.
+
+##### AND THE LOADING SCREEN WAS THE WHOLE LEDGER, READ AGAIN
+
+The office, looking at it: *"为什么需要loading？"*
+
+**BECAUSE NOT ONE OF THE NINE QUERIES `initDetail` OPENS WITH IS ABOUT THE
+BATCH.** They are every breed, every batch name, every tray, every plot,
+every `Planted` row, every `Transplanted*` row, every `1st_Culling`, every
+`Stock_Calibration` and every delivery order — identical on batch 271 and
+272, and all of it downloaded again on every step. That was the loading
+screen.
+
+So a WALK between batches carries them (`_walkCache`). Four rules, and three
+are about never showing a stale ledger on the page that writes one:
+
+- **ONLY ON A STEP.** A fresh open from the list, a reload, a typed address
+  — all read the database. The copy exists for the walk and nothing else, so
+  **F5 is always the way to a fresh page**, which is a rule somebody can
+  hold in their head.
+- **IT EXPIRES** (45s), measured in BOTH directions like the parked walk on
+  the phone: a clock running ahead caches in the future, and a one-sided
+  test keeps exactly the copy it should drop.
+- **ANY SAVE DROPS IT**, in `_trackTabSave` — the one wrapper all seven
+  saves go through, rather than in each of them.
+- **A READ THAT FAILED IS NEVER STORED**, or an empty ledger rides onto the
+  next batch and reads as a nursery with nothing in it. The month lock is
+  not in it either: that is a module reading its own rows in, not an answer
+  that can be carried, so it is always asked.
+
+**IT COSTS NOTHING WHEN IT CANNOT BE STORED.** sessionStorage holds a few
+megabytes and a large ledger may not fit; the write is wrapped, a failure
+leaves no copy, and the next step reads the database exactly as before.
+
+Section 7b counts the reads through the stub rather than describing them: a
+cold open makes 43, a step makes 34. **At least eight fewer, and not
+exactly nine on purpose** — the per-batch loaders further down the page
+differ a little between a cold open and a stepped one, so pinning the number
+would pin the fixture rather than the rule.
+
+###### AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS, which counting could not see
+
+The office, a third time: *"能够顺滑嘛 不要一直load"*.
+
+**CARRYING THE LEDGER TOOK THE BIGGEST READS OFF AND BARELY MOVED THE CLOCK,
+and the reason is the opposite of what the figures above suggest.** The nine
+shared reads were ONE `Promise.all` — nine questions and **one** round trip,
+however many rows came back — so the thing section 7b measured was never the
+thing the office was feeling. What was left was a **CHAIN**: the seeds row,
+the month lock, the planting report, the empty holes, the seed audit, the
+double-tone figure and the transplant check, each `await`ed before the next
+was asked. **So the page waited for the nursery signal eight times in a row**,
+with nothing between the questions but the asking of them.
+
+**A COUNT IS NOT A WAIT, and that is the lesson rather than the fix.** Seven
+questions asked one after another and seven asked together are the same
+seven reads; 7b was green on both and could not have said otherwise. **At
+120ms a read the chain measured 976ms and one round trip measures 240ms**,
+which on a bar of signal is two and a half seconds against a half.
+
+**NOT ONE OF THE SEVEN NEEDS AN ANSWER FROM ANY OTHER.** Every one is keyed
+on the batch number out of the ADDRESS, so `_preBatch` asks all of them at
+once, beside the shared walk rather than behind it.
+
+Six things in it, and three are rules this file already has:
+
+- **THE READ MOVES AND THE APPLY DOES NOT**, which is the whole of why this
+  is safe on the page that writes the ledger. Each loader is still CALLED
+  where it was called before and still writes to the screen in the same
+  order — it simply no longer waits for the network. *"A tab's sync must
+  never run twice at once"* is the scar this file carries from running these
+  concurrently, and nothing here runs twice or out of turn: `loadEmptyHoles`
+  is still strictly after `loadSavedPlantingData`, which is the one ordering
+  that was ever written down.
+- **THE QUERY IS WRITTEN ONCE**, in a `_read…` of its own, and the loader
+  reads it. A prefetch that restated the query would be the thinner copy
+  this file is full of — two questions that come to differ, with the
+  loader's being the one nobody reads.
+- **A DROPPED LINE IS STILL TOLD APART FROM A REFUSAL.** `_tolerant` has to
+  catch, or a promise nobody awaits goes unhandled — a batch whose seeds row
+  is missing alerts and leaves with the other six never read. What it must
+  not do is flatten the two, because the old code treated them differently
+  **on purpose**: a REJECTION propagated out of these loaders, and a resolved
+  `{ error }` was ignored by several of them. So a caught rejection is marked
+  `_threw` and `_raiseIfThrew` re-raises exactly that. Read as "no rows"
+  instead, a dropped line would say a batch had no planting report — which
+  `loadEmptyHoles` says in its own words is a different claim.
+- **A PREFETCHED ANSWER IS FOR THE BATCH THE ADDRESS NAMES**, so
+  `loadEmptyHoles` and `loadDtoneNurseryQty` — which both fall back to the
+  form's own batch field — take it only while that is still the batch.
+- **NOTHING IS CACHED.** These are the one batch's own rows and must be the
+  database's answer about THIS batch every time; only the moment the question
+  leaves has moved. **Prefetching the NEXT batch was considered and refused**
+  for the same reason the walk cache refuses to carry a failed read: it is a
+  ledger nobody opened, on the page that writes one.
+- **A NEW BATCH HAS NO `_pre`** and asks exactly as it always did.
+
+**AND IT COST ONE TEST ITS LUCK, which is worth reading before anybody
+reports it as a regression.** `cull2_not_doubled.cjs` slept a fixed
+`DELAY * 10` and then saved; with the chain gone that sleep lands INSIDE a
+sync rather than after it, and `saveTab5` reads `t5_plotData` — which a run
+CLEARS before its two reads and assigns only at the end — so it read empty
+and the save wrote **`?` for every plot** with the figures correct. The old
+pass was luck: the hazard is older than this change and does not depend on
+it. It **waits on `_tabSyncChain[5]` now**, which is the queue `syncOnce`
+keeps, so the check is about the doubling and not about the clock, and it is
+green on both builds. The DEAD-box checks are untouched and did not need it
+— they read the SCREEN, which only changes when a run renders, so a sleep
+landing mid-run merely reads the render before it.
+
+**AND THE HAZARD IT SURFACED HAS NEVER HAPPENED**, which was read off the
+live database rather than reasoned about: **nought `2nd_Culling` rows carry
+`?` or an empty plot**, ever. The types that do are batch-level by
+construction (`Damaged_Seeds`, the three `Seed_Audit_*` notes). So it is left
+as a known latent thing rather than repaired: closing it means either a guard
+that refuses a Save, or taking the plot off the row instead of the array, and
+neither is what the office asked for.
+
+**Section 7c is the only check in the file that measures TIME**, and it is
+the only honest way to ask the office's question: every read is given 300ms,
+**two rounds is the limit and one is the answer**, and the veil is timed from
+the new document's own navigation start so the 320ms the presses are
+deliberately given is out of it. Measured, the page draws in one read plus
+about 105ms of parsing. **Both of its checks fail on the previous build**,
+naming the figure.
+
+**WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
+what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
+and a dozen module-level stores (`t3_plotDocs`, `rowMaps`, the dirty flags,
+`syncOnce`'s own queue); a swap that left one of them holding the last
+batch's rows would put one batch's figures under another batch's name, on the
+page that writes the ledger. The load is what guarantees that cannot happen,
+and the presses adding up is what makes the load cheap enough.
+
 **Nothing to run in the database**, and no `?v=` to bump: both pages carry
 every line of their own code inline, so the PAGE is the deploy. Neither has
 the three no-cache metas, which is the exposure the section above already
 names.
 
-`tests/the_batch_report_steps_to_the_next_batch.cjs` is 27 checks and **25
-fail on the previous build**, every one of its six sections asked. It drives
-the REAL `renderLedgerTable` over
+`tests/the_batch_report_steps_to_the_next_batch.cjs` is 52 checks over ten
+sections. **25 failed on the build before the arrows**, **13 on the build
+that had the arrows and not the smoothness**, **2 on the build before
+the ledger was carried** and **2 on the build before the chain was undone**,
+every section asked each time. It drives the REAL `renderLedgerTable` over
 TWENTY batches — more than one page of 15 — because the one thing a fixture
 of five cannot see is whether the arrows stop at the page boundary, which is
-the thing they must not do. Two things it had to learn, and both made it
+the thing they must not do. Four things it had to learn, and each made it
 pass or die for the wrong reason:
 
 - **A SEEDS ROW FOR EVERY BATCH ON THE LIST.** With only the one being
@@ -9201,7 +9399,22 @@ pass or die for the wrong reason:
   as a step that went to the list.
 - **A BUILD WITH NO `stepBatch` MUST STILL BE ASKED THE REST OF THE FILE.**
   Waiting for it bare is a thirty-second throw that took the harness down
-  and left sections 4, 5 and 6 unasked — the house trap, met again.
+  and left sections 4, 5 and 6 unasked — the house trap, met again. Every
+  reader goes through `guard` for the same reason: on a build where a press
+  navigates at once, an unguarded read dies on *Execution context was
+  destroyed* and takes the run with it.
+- **SECTION 8 NEEDS A SLOW READ.** The stub answers in a millisecond, so the
+  veil has lifted before anything can look at it and the check passed for
+  the wrong reason. That one navigation gets a 1.5s stub, which is what a
+  real read is — and is the whole of what the office was watching.
+- **AND SECTION 7c NEEDS THE SIGNAL PUT BACK, which is the same lesson one
+  turn further on.** A stub with no latency cannot see a chain at all: seven
+  questions in a row and seven at once both take nought milliseconds. So
+  `__READ_MS` gives every read 300ms, **`maybeSingle` included** — three of
+  the seed audit's four reads come back that way, and a chain with three free
+  links is not the chain. The moment the veil lifts is stamped from INSIDE
+  the page, at document start, because with the chain undone it can be gone
+  before an `evaluate` from the test even lands.
 
 ## `select.className = '...'` is how a row grows a second dropdown
 
@@ -9762,6 +9975,17 @@ View consent like Seal with Customer. That SQL was run on 15 Dec 2026
 (46,167 scan rows, none marked); a seal typed before then reads as scanned,
 because nothing recorded which it was.
 
+**A used seal is edited or deleted on Seal used, and only there** (the
+Admin Portal consent history is View and Download only now). The pencil
+and bin on a Seal used row call `seal_used_change(al, from, to, new_from,
+reason)` (`shared/RUN_ME_seal_used_edit_delete.sql`), which changes the
+consent `seal_ranges`, the FC scan log, the DO `seal_ranges` and any
+`seal_settled_scans` together, and logs `seal_consent_changes` (kind
+`edit` or `delete`). Delete takes the seal off the consent and drops its
+qty by one per seal, so the number is free to be keyed again. Edit keeps
+the count and refuses a new number already on any consent, scan or
+settled record. Gated on `maySettleSeal()` and staff in the database.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
@@ -9998,6 +10222,20 @@ only inside the opened case (*"direct click location from the outside"*):
 geolocation and runs all four parsers over the same inputs; **31 of its 43
 checks fail on the previous code**, each by name.
 
+### On the hub, the SYSTEM is chosen first and only then the Case Category
+
+The office, Dec 2026: *"Nelos add new case, you must select the system
+first, only come out the case category for selection."* On the hub drawer
+(`nelos_dashboard.html`, Add New Case) the Case category step is not drawn
+until a system is chosen under Assigned To (`syncProblemStep`); emptying
+the system hides it again, and every open starts with no system. The list
+is then what that system solves (`hubSolverOf` reads the system whether or
+not it was picked by hand). An edit fills the system before the category
+list, so an existing case keeps its category. The FC Portal and Admin
+Portal raise forms and the dock are NOT changed: they ask the work first
+and work the system out from it. `tests/nelos_new_case_asks_the_system_first.cjs`
+(3 of 8 fail on the previous page). Nothing to run in the database.
+
 ## Planting Discrepancy is not an automatic case any more
 
 Case Control listed it as raised by the system when a planting report did
@@ -10019,6 +10257,41 @@ problem; only the case is not opened. The Seal title lost its
 back. Absent reads as off, so re-running an older seal file cannot switch
 it on. The guard is in all four copies of `seal_raise_case`. To turn it
 back on: `UPDATE seal_settings SET nelos_cases = true WHERE id = 1`.
+
+## Case Automate: each automatic title is Active or Inactive
+
+*"Case automate那边能够不能够做一个Activate / inactivate, 只要关掉，这个Function就不会Works了"*.
+Every title on Case Control, Case Automate carries a switch
+(`nelos_categories.auto_on`, `shared/RUN_ME_nelos_auto_on_off.sql`), written at
+once by `switchAuto` in `nelos/nelos_user_setting.html` (gated on the Case
+Automate tick, asked again at the write). Absent is Active.
+
+- **The DATABASE is the gate**: `a_nelos_auto_gate`, BEFORE INSERT on
+  `nelos_cases`, named to fire first. A case under an Inactive automatic title
+  raised by the system itself (`raised_by` ending `(system)`: the 2nd cull
+  cases, the seal check) is quietly not written, so the work that raised it
+  goes on. A case a person presses a button for (the Culling Calculator) is
+  REFUSED with `NELOS_AUTO_OFF`, so the phone says it did not go.
+- **Seal is back on Case Automate, Inactive**, and its row IS
+  `seal_settings.nelos_cases`: `nelos_auto_seal_sync` writes the seal switch
+  when the Seal row is flipped, so there is one answer.
+- **A 2nd cull month switched off is skipped for good**: its
+  `nops_2nd_cull_fc_case` row is written with no case, so switching back on
+  opens the next month, not that one.
+- **The FC Portal greys a switched-off culling button and says why**
+  (`cullingSwitches.js`, failing open, last answer kept for no signal).
+- Cases already opened are never touched.
+
+## The seal case title is Check Seal
+
+The office asked for it on Case Automate: the title reads **Check Seal**, not
+Seal. `shared/RUN_ME_seal_title_is_check_seal.sql` renames the
+`nelos_categories` row (same id, system, condition and switch), refiles the
+cases under the old name, and makes `seal_raise_case` write Check Seal.
+`nelos_auto_seal_sync` and `seal_nelos_cases` accept BOTH names, and every
+older seal SQL file was changed the same way, so re-running one cannot put
+the old name back. A case carries its category by value: a fifth copy of the
+name anywhere must be changed with the rest.
 
 ## A category nothing raises is a feature somebody stopped halfway
 
@@ -15356,3 +15629,36 @@ is what lets `operation/operation_return_notes.js` write; rules in
   live). A second exchange on the same order takes a letter: EA-2FD8C5B.
 
 `tests/a_return_note_puts_stock_back.cjs` drives the real tab.
+
+## The five office modules fit every screen, and the fix is LAYOUT ONLY
+
+The office asked for Seedling Stock (`operation/`), Operation (`nursery_ops/`),
+Case Log (`nelos/`), Reporting (`reporting/`, `npayroll/`) and Seal Manage
+(`seal/`) to fit desktop, tablet and phone, portrait and landscape, with the
+design untouched; 555 Team (`scan/`), the Audit System (`audit/`) and the
+Sales Web were NOT to change. All 38 pages were measured at 1440, 1024x768,
+768x1024, 844x390 and 390x844 (document scrollWidth against the window).
+Nearly all already fit. Five faults, each fixed with a media query or a
+change that draws nothing at desktop:
+
+- **Life of Plot** went to 2,779px on a phone: `.lp-shell` was `1fr` below
+  900px, which lets a wide table size the column. `minmax(0,1fr)` and
+  `.lp-main{min-width:0}`; the tables scroll inside their own frames.
+- **PALMS stages**: 468px of fixed grid columns; narrowed under 560px.
+- **Nursery Maintenance** was 1,118px wide on a phone, and nothing visible
+  overflowed: the `.sr-only` word on each Work Records icon button is
+  `position:absolute`, and with no positioned ancestor inside the table's
+  scroll frame it escaped the frame. `button:has(> .sr-only){position:relative}`.
+  **An absolute element is clipped only by an overflow box it is positioned
+  inside**; the same trap will turn up wherever a hidden label sits in a
+  scrolling table.
+- **The NELOS to-do list** on both dashboards: `.nelos-row-title` is an
+  inline span, so its nowrap ellipsis never clips and a long case title
+  pushes the page wide. Below 1024px it wraps. Set on the two pages, not in
+  `shared/shared_nelos.js`, because the Audit back office loads that file.
+- **Collection Time Slot lunch row** on Seedling Stock Settings: `flex-wrap`.
+
+`the_two_modules_fit_a_phone.cjs` still fails on Life of Plot not linking
+`shared_responsive.css`: deliberately left, since that file raises type
+sizes and the office asked for the design unchanged. **Nothing to run in the
+database.**

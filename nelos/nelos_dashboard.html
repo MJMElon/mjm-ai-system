@@ -2206,7 +2206,16 @@ function mayRaiseFrom(c, key) {
    A deep link naming a real raising system keeps the From System rule,
    and so does the drawer before any system is chosen. */
 function hubSolverOf() {
-  return (newSource === 'nelos' && destTouched && $('c-dest').value) || '';
+  return (newSource === 'nelos' && $('c-dest').value) || '';
+}
+/* THE SYSTEM IS ASKED FIRST, AND THE CATEGORY ONLY THEN (the office, Dec
+   2026: select the system first, only then the case category). Until a
+   system is chosen the category step is not drawn at all, so nobody picks
+   a title the system does not solve. */
+function syncProblemStep() {
+  const on = !!$('c-dest').value;
+  $('step-problem').classList.toggle('hidden', !on);
+  if (!on && !editingId) { $('c-problem').value = ''; $('c-problem-other').value = ''; syncOther(); }
 }
 function mayOffer(c, systemKey) {
   const solver = hubSolverOf();
@@ -2400,6 +2409,7 @@ function clearDrawer() {
   ['c-desc', 'c-problem-other', 'c-nursery', 'c-plot', 'c-loc'].forEach(id => $(id).value = '');
   locSay('');
   $('c-problem').value = '';
+  $('c-dest').value = '';
   $('c-photo').value = '';
   $('c-doc').value = '';
   newSource = 'nelos';
@@ -2604,6 +2614,14 @@ async function openNew(prefill) {
     fillDest(prefill.dest);
   }
   if (prefill && prefill.desc) $('c-desc').value = prefill.desc;
+  fillProblems(newSource);
+  if (prefill && prefill.title && $('c-problem').value !== '__other'
+      && ![...$('c-problem').options].some(o => o.value === prefill.title)) {
+    $('c-problem').value = '__other';
+    $('c-problem-other').value = prefill.title;
+    syncOther();
+  }
+  syncProblemStep();
 
   /* A picture the module drew — the audit sheet an empty-hole case is
      about. Put into the file box exactly as a chosen file would be, so Save
@@ -2651,6 +2669,9 @@ async function openEdit(c) {
     dueDate:  c.due_date || null,
     batch:    c.batch_name || null
   };
+  /* The system first, so the category list is that system list. */
+  destTouched = true;
+  fillDest(c.assigned_module || c.source_module || '');
   fillProblems(newSource);
 
   // A category that has since been renamed or removed is still this case's
@@ -2674,6 +2695,7 @@ async function openEdit(c) {
   // Where it already sits, not where the rule would send it.
   destTouched = true;
   fillDest(c.assigned_module || c.source_module || '');
+  syncProblemStep();
 
   setPhoto(c.photo_url);
   setTimeout(() => $('c-problem').focus(), 60);
@@ -2714,6 +2736,7 @@ $('c-dest').addEventListener('change', () => {
      the case cannot carry a title filed under another queue. */
   fillProblems(newSource);
   applyCategoryDefaults();
+  syncProblemStep();
 });
 
 $('c-photo').addEventListener('change', () => {
@@ -2733,13 +2756,13 @@ $('c-doc').addEventListener('change', () => {
 $('c-doc-drop').addEventListener('click', () => { $('c-doc').value = ''; setDoc(null); });
 
 $('c-save').addEventListener('click', async () => {
+  if (!$('c-dest').value) { toast('Choose which system this goes to first.', false); $('c-dest').focus(); return; }
   const problem = problemName();
   if (!problem) {
     toast('Choose the case category.', false);
     ($('c-problem').value === '__other' ? $('c-problem-other') : $('c-problem')).focus();
     return;
   }
-  if (!$('c-dest').value) { toast('Choose which system this goes to.', false); $('c-dest').focus(); return; }
   if (!$('c-nursery').value) { toast('Choose which nursery.', false); $('c-nursery').focus(); return; }
 
   /* OPTIONAL, and a wrong one is not: empty is no location, and

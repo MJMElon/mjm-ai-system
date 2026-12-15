@@ -77,10 +77,10 @@ BEGIN
     EXECUTE $q$
       UPDATE public.nelos_categories c
          SET module_key = 'seal'
-       WHERE lower(c.name) = 'seal'
+       WHERE lower(c.name) IN ('seal', 'check seal')
          AND COALESCE(c.module_key, '') = ''
          AND NOT EXISTS (SELECT 1 FROM public.nelos_categories c2
-                          WHERE c2.module_key = 'seal' AND lower(c2.name) = 'seal')
+                          WHERE c2.module_key = 'seal' AND lower(c2.name) IN ('seal', 'check seal'))
     $q$;
     GET DIAGNOSTICS n = ROW_COUNT;
     RAISE NOTICE '1. Seal filed under Seal Management: % row(s) moved.', n;

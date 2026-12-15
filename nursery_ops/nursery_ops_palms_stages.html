@@ -116,6 +116,11 @@
   .iw-del:hover { background:#fff1f2; }
   .iw-del svg { width:14px; height:14px; display:block; }
   .hidden { display:none !important; }
+  /* A phone has no room for 468px of fixed columns: the name column takes
+     what is left and every other column narrows. Desk and tablet untouched. */
+  @media (max-width:560px){
+    .iw-row, .iw-head { grid-template-columns:18px 26px minmax(0,1fr) 40px 78px 24px; gap:8px 6px; }
+  }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
