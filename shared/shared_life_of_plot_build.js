@@ -11,7 +11,7 @@
     let LP_LANG = 'en';
     const LP_BM = { 'Sales target': 'Sasaran Jualan', 'Transplant target': 'Sasaran Penanaman', 'Actual sales': 'Jualan Sebenar', 'Actual transplanted': 'Penanaman Sebenar',
         'on time': 'tepat', 'early': 'awal', 'late': 'lewat', 'mo': 'bln',
-        'Target': 'Sasaran', 'Actual': 'Sebenar', 'Cycle': 'Kitaran', 'Sales cycle': 'Pusingan Jualan', 'Transplant cycle': 'Pusingan penanaman',
+        'Target': 'Sasaran', 'Actual': 'Sebenar', 'Cycle': 'Pusingan', 'Sales cycle': 'Pusingan Jualan', 'Transplant cycle': 'Pusingan penanaman',
         'Cycles that sold out of the plot in ': 'Pusingan Jualan Habis dari Plot ', 'Cycles transplanted into the plot in ': 'Pusingan Penanaman ke Plot ' };
     const LP_MON_BM = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogos', 'Sep', 'Okt', 'Nov', 'Dis'];
     const LP_MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
