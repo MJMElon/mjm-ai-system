@@ -150,29 +150,37 @@ function check(name, got, want) {
         plotForm.over.toasts.some((m) => m.includes('250') && m.includes('1')), true);
 
   console.log('\n5. The box says so as it is typed — and NOTHING is clamped');
+  /* TWO RULES SIT ON THIS BOX, in this order, and they were asked for in two
+     separate sentences:
+
+       capHeight    a KEYBOARD guard — no fourth digit, one decimal. Shortens.
+       heightsOver  the CEILING — 250 cm. Refuses, and never rewrites.
+
+     So the over-value driven here is THREE DIGITS (300), which is the case
+     this rule owns: a four-digit slip never reaches it, capHeight having
+     shortened it first. The composition is asserted below rather than left
+     to be discovered. */
   const typed = await page.evaluate(() => {
     const el = document.getElementById('f-s2');
-    el.value = '1100';
-    window.onHeightInput(2, el);
-    const over = { cls: el.classList.contains('over'), value: el.value,
-                   border: getComputedStyle(el).borderColor };
-    el.value = '250';
-    window.onHeightInput(2, el);
-    const at = { cls: el.classList.contains('over'), value: el.value };
-    el.value = '';
-    window.onHeightInput(2, el);
-    return { over, at, cleared: el.classList.contains('over') };
+    const put = (v) => { el.value = v; window.onHeightInput(2, el);
+                         return { cls: el.classList.contains('over'), value: el.value,
+                                  border: getComputedStyle(el).borderColor }; };
+    return { over: put('300'), four: put('1100'), at: put('250'), cleared: put('') };
   });
   check('over the ceiling the box goes red', typed.over.cls, true);
   check('…really red, not a class with no rule behind it',
         typed.over.border, 'rgb(220, 38, 38)');
-  /* THE WHOLE OF WHY THIS IS NOT A CLAMP. 1100 rewritten to 250 is a
-     reading nobody took, stored as one somebody did; the auditor has to see
-     their own typo to correct it to 110. */
+  /* THE WHOLE OF WHY THIS IS NOT A CLAMP. 300 rewritten to 250 is a reading
+     nobody took, stored as one somebody did; the auditor has to see their own
+     figure to correct it. */
   check('WHAT WAS TYPED IS STILL THERE — nothing was rewritten to 250',
-        typed.over.value, '1100');
+        typed.over.value, '300');
+  /* The two compose: the keyboard guard takes the fourth digit, and what is
+     left is under the ceiling, so it is not also marked. */
+  check('a FOUR-digit slip is shortened by the keyboard guard first',
+        [typed.four.value, typed.four.cls], ['110', false]);
   check('250 is not red', typed.at.cls, false);
-  check('clearing the box clears the mark', typed.cleared, false);
+  check('clearing the box clears the mark', typed.cleared.cls, false);
 
   console.log('\n6. An old reading over the ceiling is red the moment it is opened');
   /* THE REAL FILL, not a hand-set class: populateForm is what an amend and

@@ -1379,11 +1379,30 @@ so **both saves ask `heightsOver` as well** — the same lesson as the lock in
 the stylesheet, one module along.
 
 **NOTHING IS CLAMPED, and that is the decision rather than a detail of it.**
-Rewriting 1100 to 250 would store a reading NOBODY TOOK, dressed as one
-somebody did, and the auditor would never see their own typo. So the box
+Rewriting 300 to 250 would store a reading NOBODY TOOK, dressed as one
+somebody did, and the auditor would never see their own figure. So the box
 keeps what was typed, goes red as it is typed (`.height-input.over`), and the
 SAVE refuses. The test asserts the un-clamped value as hard as it asserts the
 refusal.
+
+**TWO RULES SIT ON THIS BOX, AND THE ORDER IS THE WHOLE OF HOW THEY GET ON.**
+A parallel session shipped `capHeight` the same week, off a separate sentence
+from the office — *a sample is keyed as at most three digits* — and the two
+were merged rather than one replacing the other:
+
+| | |
+|---|---|
+| **`capHeight`**, first | a KEYBOARD guard. No fourth digit, one decimal. It SHORTENS: 1417 reads 141, 99999 reads 999. |
+| **`heightsOver`**, after | the CEILING. It REFUSES and never rewrites: 300 and 999 are three digits and still impossible. |
+
+Neither alone answers the office. `capHeight` lets 999 through, which is far
+over 250; the ceiling never sees a four-digit slip, because it has already
+been shortened. **WHAT THAT COSTS, named rather than left to be discovered: a
+four-digit slip IS silently shortened** — 1100 becomes 110 with nothing said,
+which is right for that one and loses the decimal on 1417. That is the other
+session's deliberate choice with the office and is not overruled here. The
+test drives a THREE-digit over-value for exactly that reason, and asserts the
+composition rather than leaving the next person to find it.
 
 **THE MESSAGE NAMES THE SAMPLE** (`err_height_max`, `{max}` and `{n}`): three
 boxes of one plot look alike on a phone, and *too tall* with no box named is a
@@ -1410,7 +1429,7 @@ somebody revives it. **Deleting it is its own change and nobody asked.**
 **Nothing to run in the database.** `audit_height_records.sample_1..3` are
 plain numeric columns and no stored row is rewritten.
 
-`tests/a_height_cannot_be_more_than_250.cjs` is 20 checks and **14 fail on
+`tests/a_height_cannot_be_more_than_250.cjs` is 21 checks and **14 fail on
 the previous build**, the headline one in the office's own terms: *a sample of
 1100 writes nothing → got ["audit_height_records:insert"]*. **Its CONTROL is
 what makes the rest mean anything**: a save refused for a missing plot or a
