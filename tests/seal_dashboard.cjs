@@ -279,6 +279,32 @@ async function open(browser, port, level, tab) {
       'Seal used names the seals, how each went out (scanned, keyed by hand, not scanned), the customer, the DO number and the DO date');
     is(await page.$eval('#list-table tbody tr', (r) => r.className), 'row-none', 'a used run with seals not scanned is marked amber, like Seal with Customer');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_used.png', fullPage: true });
+    is(await page.$$eval('#list-table tbody tr:first-child .ico-btn', (b) => b.map((x) => x.title).filter((t) => t !== 'View consent')), ['Edit seal number', 'Delete seal'],
+      'a Seal used row offers Edit and Delete as icons, beside View consent where the run has a consent');
+    await page.click('[data-used-edit="0"]');
+    await page.fill('#uc-from', '009003'); await page.fill('#uc-to', '009004'); await page.fill('#uc-new', '070001');
+    is(await page.$eval('#uc-new-to', (e) => e.textContent), '070002', 'Edit works out the new last seal from the count');
+    page.once('dialog', (d) => d.accept());
+    await page.click('#uc-save');
+    await page.waitForFunction(() => window.__RPC.some((c) => c.fn === 'seal_used_change'), null, { timeout: 3000 }).catch(() => {});
+    is(await page.evaluate(() => window.__RPC.filter((c) => c.fn === 'seal_used_change').map((c) => [c.args.p_al, c.args.p_from, c.args.p_to, c.args.p_new_from])),
+      [['AL-1234', '009003', '009004', '070001']], 'Edit is one call to seal_used_change, old range and the new first seal');
+    await page.click('#nb-used');
+    await page.waitForSelector('[data-used-del="0"]', { timeout: 3000 });
+    await page.click('[data-used-del="0"]');
+    await page.fill('#uc-from', '009600'); await page.fill('#uc-to', '009600');
+    page.once('dialog', (d) => d.accept());
+    await page.click('#uc-save');
+    await page.waitForFunction(() => window.__RPC.filter((c) => c.fn === 'seal_used_change').length > 1, null, { timeout: 3000 }).catch(() => {});
+    is(await page.evaluate(() => window.__RPC.filter((c) => c.fn === 'seal_used_change').map((c) => [c.args.p_from, c.args.p_to, c.args.p_new_from])[1]),
+      ['009600', '009600', null], 'Delete is the same call with no new number');
+    await page.click('#nb-used');
+    await page.waitForSelector('[data-used-del="0"]', { timeout: 3000 });
+    await page.click('[data-used-del="0"]');
+    await page.fill('#uc-from', '008000');
+    await page.click('#uc-save');
+    is(await page.$eval('#uc-msg', (e) => e.textContent.includes('inside this run')), true, 'a seal outside the run is refused before anything is sent');
+    await page.evaluate(() => closeModal());
     await page.click('#nb-cust');
 
     await page.fill('#q', '9655');

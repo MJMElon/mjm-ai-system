@@ -9880,6 +9880,17 @@ View consent like Seal with Customer. That SQL was run on 15 Dec 2026
 (46,167 scan rows, none marked); a seal typed before then reads as scanned,
 because nothing recorded which it was.
 
+**A used seal is edited or deleted on Seal used, and only there** (the
+Admin Portal consent history is View and Download only now). The pencil
+and bin on a Seal used row call `seal_used_change(al, from, to, new_from,
+reason)` (`shared/RUN_ME_seal_used_edit_delete.sql`), which changes the
+consent `seal_ranges`, the FC scan log, the DO `seal_ranges` and any
+`seal_settled_scans` together, and logs `seal_consent_changes` (kind
+`edit` or `delete`). Delete takes the seal off the consent and drops its
+qty by one per seal, so the number is free to be keyed again. Edit keeps
+the count and refuses a new number already on any consent, scan or
+settled record. Gated on `maySettleSeal()` and staff in the database.
+
 **Report is every number from the first to the latest**, each run with
 where it is now, built in the page from what the other tabs already read.
 A seal is where its LATEST step put it, so the layers are laid in that
