@@ -1219,11 +1219,23 @@ async function switchAuto(mod, cat) {
   if (!confirm(to
       ? 'Switch “' + cat + '” ON?\n\nThe system opens this case again from now on.'
       : 'Switch “' + cat + '” OFF?\n\nThe system opens no case under it until it is switched on again. Cases already opened are not touched.')) return;
-  const { error } = await _supabase.from('nelos_categories')
-    .update({ auto_on: to }).eq('module_key', mod).eq('name', cat);
+  const { data: hit, error } = await _supabase.from('nelos_categories')
+    .update({ auto_on: to }).eq('module_key', mod).eq('name', cat).select('id');
   if (error) { toast('Could not switch — ' + error.message, false); return; }
+  if (notWritten(hit)) return;
   toast('“' + cat + '” is now ' + (to ? 'Active.' : 'Inactive.'));
   await load();
+}
+
+/* AN UPDATE ROW LEVEL SECURITY REFUSES COMES BACK WITH NO ERROR AND NO
+   ROW, so a write is read back and nought rows is a refusal. Without this
+   the page said a move had worked over a database that kept the old value
+   (a login with the Case Automate tick and no Nelos admin level). */
+function notWritten(rows) {
+  if (Array.isArray(rows) && rows.length) return false;
+  toast('Not saved. The database did not take this change from your login. ' +
+        'Ask the office to run shared/RUN_ME_nelos_setting_ticks_can_write.sql.', false);
+  return true;
 }
 
 /* ── Moving an automatic title to another system ─────────────────────
@@ -1248,8 +1260,9 @@ async function moveAuto(mod, cat, to, sel) {
   const patch = { module_key: to, pic_seat_no: null };
   if ('pic_user_id' in c)   patch.pic_user_id = null;
   if ('pic_user_name' in c) patch.pic_user_name = null;
-  const { error } = await _supabase.from('nelos_categories')
-    .update(patch).eq('module_key', mod).eq('name', cat);
+  const { data: hit, error } = await _supabase.from('nelos_categories')
+    .update(patch).eq('module_key', mod).eq('name', cat).select('id');
+  if (!error && notWritten(hit)) { sel.value = mod; return; }
   if (error) {
     toast(error.code === '23505'
       ? labelOf(to) + ' already has a case called “' + cat + '”.'
@@ -1319,10 +1332,11 @@ async function retireCategory(mod, cat) {
                '\n\nIt stops being offered when somebody raises a case. ' +
                'Adding the same title again brings it back, with its routing rule.')) return;
 
-  const { error } = await _supabase.from('nelos_categories')
+  const { data: hit, error } = await _supabase.from('nelos_categories')
     .update({ active: false })
-    .eq('module_key', mod).eq('name', cat);
+    .eq('module_key', mod).eq('name', cat).select('id');
   if (error) { toast('Could not remove — ' + error.message, false); return; }
+  if (notWritten(hit)) return;
 
   // A staged edit on a row that is gone would be written back by Save.
   delete draft[draftKey(mod, cat)];
@@ -1356,9 +1370,10 @@ async function addCategory(mod) {
     .ilike('name', name).limit(1);
 
   if (gone && gone.length) {
-    const { error } = await _supabase.from('nelos_categories')
-      .update({ active: true }).eq('id', gone[0].id);
+    const { data: hit, error } = await _supabase.from('nelos_categories')
+      .update({ active: true }).eq('id', gone[0].id).select('id');
     if (error) { toast('Could not bring it back — ' + error.message, false); return; }
+    if (notWritten(hit)) return;
     if (box) box.value = '';
     toast(`Brought “${gone[0].name}” back to ${labelOf(mod)}, with its routing rule.`);
     await load();
@@ -1434,9 +1449,10 @@ async function saveRule(mod, cat, val) {
   const c = catRow(mod, cat) || {};
   if ('pic_user_id' in c)   row.pic_user_id = null;
   if ('pic_user_name' in c) row.pic_user_name = null;
-  const { error } = await _supabase.from('nelos_categories')
-    .update(row).eq('module_key', mod).eq('name', cat);
+  const { data: hit, error } = await _supabase.from('nelos_categories')
+    .update(row).eq('module_key', mod).eq('name', cat).select('id');
   if (error) { toast('Could not save — ' + error.message, false); return false; }
+  if (notWritten(hit)) return false;
   return true;
 }
 

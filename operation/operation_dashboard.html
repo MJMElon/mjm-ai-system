@@ -12,7 +12,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../shared/shared_staff_gate.js"></script>
     <script src="../shared/shared_access.js"></script>
-    <script src="../shared/shared_nelos.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -85,10 +84,6 @@
         .nature-critter{position:absolute;font-size:1.5rem;pointer-events:none;opacity:0;z-index:50;animation:floatSlow 8s ease-in-out forwards;}
         @keyframes floatSlow{0%{transform:translate(0,0) scale(.6) rotate(-10deg);opacity:0}20%{opacity:.9}80%{opacity:.9}100%{transform:translate(var(--tx),var(--ty)) scale(1.2) rotate(10deg);opacity:0}}
         .no-scrollbar::-webkit-scrollbar{display:none;}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}
-/* Below desktop a NELOS case title wraps instead of running off the screen.
-   The title is an inline span, so the nowrap + ellipsis in shared_nelos.js never
-   clips it. Set here and not in that file: the Audit back office loads it too. */
-@media (max-width:1023.98px){ .nelos-row .nelos-row-main .nelos-row-title{ white-space:normal; overflow-wrap:anywhere; } }
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -160,11 +155,6 @@
 
     <div class="max-w-[1400px] mx-auto px-6 py-8 space-y-8">
 
-        <!-- Nelos To-Do: the cases this module raised that are still pending.
-             Rendered by shared/shared_nelos.js; it removes itself if Nelos is
-             unreachable or nothing is outstanding, so this dashboard behaves
-             exactly as it did before Nelos existed. -->
-        <div id="nelos-todo"></div>
 
         <!-- System Modules -->
         <div>
@@ -457,16 +447,6 @@
                 const el = document.querySelector(`[data-card-key="${k}"]`);
                 if (el && !MJMAccess.canOpenOperationPage(k)) el.style.display = 'none';
             });
-            // Pending Nelos cases raised from this module. Only for people who
-            // actually hold Nelos — everyone else never sees the strip.
-            if (MJMAccess.canAccess('nelos')) {
-                MJMNelos.init(_supabase, { root: '../' });
-                MJMNelos.mountTodo('#nelos-todo', {
-                    module: 'operation',
-                    title:  'Nelos — Cases For This Module',
-                    hideIfEmpty: false
-                });
-            }
         } catch (e) { /* ignore — cards stay hidden */ }
     }
 

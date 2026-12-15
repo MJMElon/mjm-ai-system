@@ -15652,10 +15652,10 @@ change that draws nothing at desktop:
   **An absolute element is clipped only by an overflow box it is positioned
   inside**; the same trap will turn up wherever a hidden label sits in a
   scrolling table.
-- **The NELOS to-do list** on both dashboards: `.nelos-row-title` is an
-  inline span, so its nowrap ellipsis never clips and a long case title
-  pushes the page wide. Below 1024px it wraps. Set on the two pages, not in
-  `shared/shared_nelos.js`, because the Audit back office loads that file.
+- **The NELOS to-do strip is GONE** from the Seedling Stock, Operation and
+  Stock dashboards (the office: *Remove this*). The floating NELOS dock is
+  how a case is seen and raised there now. The Audit back office keeps its
+  own Auditor NELOS list.
 - **Collection Time Slot lunch row** on Seedling Stock Settings: `flex-wrap`.
 
 `the_two_modules_fit_a_phone.cjs` still fails on Life of Plot not linking

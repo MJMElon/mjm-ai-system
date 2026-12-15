@@ -18,7 +18,6 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
-<script src="../shared/shared_nelos.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -172,10 +171,6 @@
   .chalk-tray { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin-top:14px; padding-top:12px;
                 border-top:2px solid rgba(255,255,255,.12); }
   .last-update { font-family:'Caveat', cursive; font-size:18px; color:rgba(242,234,216,.7); }
-/* Below desktop a NELOS case title wraps instead of running off the screen.
-   The title is an inline span, so the nowrap + ellipsis in shared_nelos.js never
-   clips it. Set here and not in that file: the Audit back office loads it too. */
-@media (max-width:1023.98px){ .nelos-row .nelos-row-main .nelos-row-title{ white-space:normal; overflow-wrap:anywhere; } }
 </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -192,11 +187,6 @@
 
 <div id="main" class="max-w-[980px] mx-auto px-4 md:px-6 py-8 hidden">
 
-  <!-- Nelos To-Do: cases raised against nursery operations that are still
-       open. shared_nelos.js removes the strip if Nelos is unreachable or
-       nothing is pending, so the chalkboard below is never pushed down for
-       an empty widget. -->
-  <div id="nelos-todo" class="mb-6"></div>
 
   <!-- Live chalkboard: the month's work schedule -->
   <div class="board-frame">
@@ -577,17 +567,6 @@ $('next-month').addEventListener('click', () => { boardMonth = shiftMonth(boardM
       if (MJMAccess.isAdminOf('nursery_ops') || MJMAccess.canManageUsers()) document.getElementById('user-access-btn').classList.remove('hidden');
     } catch (_) { /* keep the dashboard usable */ }
 
-    // Pending Nelos cases for this module. Only for people who hold Nelos;
-    // hideIfEmpty so a clear board shows nothing at all rather than an
-    // "all clear" strip above the chalkboard.
-    if (MJMAccess.canAccess('nelos')) {
-      MJMNelos.init(_supabase, { root: '../' });
-      MJMNelos.mountTodo('#nelos-todo', {
-        module: 'nursery_ops',
-        title:  'Nelos To Do List',
-        hideIfEmpty: true
-      });
-    }
     const now = new Date();
     boardMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     await loadBoard();
