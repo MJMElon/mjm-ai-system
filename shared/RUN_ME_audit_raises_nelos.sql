@@ -113,7 +113,7 @@ BEGIN
   v_body := 'Audit ' || COALESCE(NEW.audit_id, '') || ' on '
             || COALESCE(to_char(NEW.date, 'DD Mon YYYY'), '?')
             || ' by ' || COALESCE(NULLIF(NEW.auditor_name, ''), 'auditor') || '.'
-            || chr(10) || 'Workers on the work record: ' || COALESCE(v_workers, 'not recorded') || '.'
+            || chr(10) || 'Worker: ' || COALESCE(v_workers, 'not recorded') || '.'
             || chr(10) || 'Auditor remark: ' || COALESCE(NULLIF(NEW.remarks, ''), '(none)');
 
   INSERT INTO public.nelos_cases

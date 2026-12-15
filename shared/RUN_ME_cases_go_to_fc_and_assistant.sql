@@ -15,6 +15,8 @@
 -- differently the office has said who is who, and that is kept in
 -- nops_worker_login (Hamdan is the login Handan, Amri 2 is the login Amri).
 --
+-- The line naming the workers on the case reads Worker.
+--
 -- The cases still OPEN today are given the Assistant FC as well, once.
 -- Nothing else on a case changes. Safe to run twice.
 --
@@ -160,7 +162,7 @@ BEGIN
   v_body := 'Audit ' || COALESCE(NEW.audit_id, '') || ' on '
             || COALESCE(to_char(NEW.date, 'DD Mon YYYY'), '?')
             || ' by ' || COALESCE(NULLIF(NEW.auditor_name, ''), 'auditor') || '.'
-            || chr(10) || 'Workers on the work record: ' || COALESCE(v_workers, 'not recorded') || '.'
+            || chr(10) || 'Worker: ' || COALESCE(v_workers, 'not recorded') || '.'
             || chr(10) || 'Auditor remark: ' || COALESCE(NULLIF(NEW.remarks, ''), '(none)');
 
   INSERT INTO public.nelos_cases
@@ -247,6 +249,12 @@ UPDATE public.nelos_cases c
    AND c.raised_by IN ('Maintenance audit (system)', '2nd cull (system)')
    AND public.nops_nursery_pics(c.nursery_name) IS NOT NULL
    AND NOT (public.nops_nursery_pics(c.nursery_name) <@ coalesce(c.assignee_ids, ARRAY[]::UUID[]));
+
+-- The line naming the workers reads Worker, on the cases already open too.
+UPDATE public.nelos_cases
+   SET description = replace(description, 'Workers on the work record: ', 'Worker: ')
+ WHERE raised_by = 'Maintenance audit (system)'
+   AND position('Workers on the work record: ' IN coalesce(description, '')) > 0;
 
 NOTIFY pgrst, 'reload schema';
 
