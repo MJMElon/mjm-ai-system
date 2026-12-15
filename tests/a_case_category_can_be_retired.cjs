@@ -108,15 +108,20 @@ function mock(page) {
                it is for. And it has to apply at all: a stub that records a
                write and then answers the next read as though it never
                happened cannot tell a revive from a second insert. */
+            /* The page reads an update back, and NOUGHT rows is a refusal
+               (row level security answers no error), so the stub hands
+               back the rows it matched, the way PostgREST does. */
+            const hit = [];
             if (name === 'nelos_categories') {
               cats.forEach((c) => {
                 const byId   = self._eq.id !== undefined && c.id === self._eq.id;
                 const byName = self._eq.name !== undefined &&
                                c.module_key === self._eq.module_key && c.name === self._eq.name;
-                if (byId || byName) Object.assign(c, self._write.patch);
+                if (window.__refuse) return;   /* row level security: no error, no row */
+                if (byId || byName) { Object.assign(c, self._write.patch); hit.push({ id: c.id }); }
               });
             }
-            return { data: null, error: null };
+            return { data: self._write.op === 'update' ? hit : null, error: null };
           }
           if (name === 'nelos_modules')    return { data: MODULES, error: null };
           if (name === 'nelos_routes')     return { data: ROUTES, error: null };
@@ -410,6 +415,26 @@ console.log('\n── 8. Case Automate: Active / Inactive, written at once ─�
   await page.click('#automate .auto-sw[data-cat*="Final Check"]');
   await page.waitForTimeout(300);
   check('a cancelled switch writes nothing', await writes(page), []);
+  await page.close();
+}
+
+console.log('\n── 9. A move the database refuses is SAID, never reported as done ──');
+{
+  /* The office moved Audit Work Maintenance to FC Portal, the page said it
+     worked, and it stayed where it was: row level security refuses an
+     update with no error and no row. */
+  const page = await open(browser);
+  await page.evaluate(() => { window.__refuse = true; window.__writes = []; });
+  await page.evaluate(() => {
+    const el = document.querySelector('.r-move[data-cat*="Drone Flight"]'); el.value = 'mobile';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForTimeout(500);
+  const txt = await page.evaluate(() => [...document.querySelectorAll('#toast')].map(t => t.textContent).join(' / '));
+  checkTrue('the page says Not saved', txt.indexOf('Not saved') >= 0);
+  checkTrue('and does not say it moved', txt.indexOf('now lands with') < 0);
+  check('the box reads the system it is still in',
+        await page.evaluate(() => document.querySelector('.r-move[data-cat*="Drone Flight"]').value), 'scan');
   await page.close();
 }
 
