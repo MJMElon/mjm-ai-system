@@ -95,6 +95,9 @@
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
     <script src="../shared/shared_return_notes.js?v=4"></script>
+    <!-- The one rule for "ready to sell" — 10 months or 1.5 m — shared with the
+         Stock Analysis Dashboard and the AI agent. Lights the lifecycle ring. -->
+    <script src="../shared/shared_stock_analysis.js?v=3"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -623,7 +626,10 @@
                                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                 </div>
                                 <p class="mt-4 text-[13px] font-bold text-[#8a7a68] uppercase tracking-wide">Ready for Sale</p>
-                                <p class="text-[9px] text-[#a39584] font-bold uppercase mt-1 leading-tight tracking-wider">&gt;1.5m / 12mo</p>
+                                <!-- 10mo, not 12: the office's own rule for available
+                                     stock, which is what lights this node. See
+                                     _readyForSale. -->
+                                <p class="text-[9px] text-[#a39584] font-bold uppercase mt-1 leading-tight tracking-wider">&gt;1.5m / 10mo</p>
                             </div>
                         </div>
                     </div>
@@ -4988,6 +4994,46 @@
         }
         // ─────────────────────────────────────────────────────────
 
+        /* ── READY FOR SALE ───────────────────────────────────────────────
+           The ring had NO WAY to reach its last stop: updateTracker is only
+           ever called with 0, 1 or 2, and the line that would have moved it
+           said "Ready for Sale (stage 3) will be triggered by the Audit
+           module (future)". So every batch ever transplanted has sat on MAIN
+           NURSERY for good -- the office, over batch 226: "这个lifecycle
+           status都不动".
+
+           WHAT MOVES IT IS THE COMPANY'S ONE RULE FOR READY TO SELL, not a
+           second one invented here: 10 MONTHS OLD OR 1.5 m TALL, the office's
+           own sentence ("available stock must show 10 months and above
+           seedlings and also 1.5 m or above plot qty"). It is read out of
+           shared_stock_analysis.js -- the same file the Stock Analysis
+           Dashboard and the boss's AI agent read -- so the ring cannot come
+           to disagree with the figure those two quote. The node's own label
+           said ">1.5m / 12mo" and is corrected to 10mo with it, or the ring
+           would light over a label saying it is not ready yet.
+
+           AGE IS OFF THE KEYED SEED-IN DATE, like everything else that counts
+           a batch's months.
+
+           IT IS ASKED OF THE WHOLE BATCH, where classify asks per plot and
+           batch: the ring is one batch, so any plot of it at 1.5 m is ready,
+           while the dashboard sums the rows. Two readings of one rule, each
+           right for its own unit.
+
+           A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING. The ring
+           is a picture and not a gate: a login that may not read the audit
+           table, or a dropped line, must not take the card down, and the
+           worst it can do is leave a tall young batch reading Main Nursery --
+           the ring lagging the dashboard, never claiming more than it. */
+        function _readyForSale(seedIn, heightRows) {
+            const SA = window.MJMStockAnalysis;
+            if (!SA) return false;              // the shared rule is the only rule
+            const ready = SA.readyDate(seedIn);
+            if (ready && ready <= new Date()) return true;
+            const h = SA.latestHeights(heightRows || []);
+            return Object.keys(h).some(k => h[k].avg != null && h[k].avg >= SA.HEIGHT_CM);
+        }
+
         async function initDetail() {
             try {
                 document.getElementById('f-datereceived').valueAsDate = new Date();
@@ -5136,7 +5182,18 @@
                         }
                         calculateTotalSeeds();
                         updateT1Completion();
-                        document.getElementById('time-received').innerText = 'Rec: ' + new Date(data.created_at).toLocaleDateString('en-MY', {day: '2-digit', month: 'short', year: 'numeric'});
+                        /* THE DAY THE SEEDS CAME IN, which is the day somebody
+                           KEYED on Tab 1 and never the day they pressed Save.
+                           This line read created_at while the save beside it
+                           (updateTracker(1), further down) writes the keyed
+                           date — so saving showed one day and reloading showed
+                           another. On batch 226 that is 02 Jan 2025 against
+                           12 Jul 2026, eighteen months out, and 22 of the 61
+                           batches differ. The Batch Record list and
+                           processBatchLogic have anchored on the keyed date
+                           all along; this card was the one that had not. */
+                        const seedInDate = data.transaction_date || data.created_at;
+                        document.getElementById('time-received').innerText = 'Rec: ' + new Date(seedInDate).toLocaleDateString('en-MY', {day: '2-digit', month: 'short', year: 'numeric'});
                         updateTracker(1); // default: Received done, Pre-Nursery active
 
                         await loadSavedPlantingData(batchIdParam);
@@ -5163,8 +5220,16 @@
                             .limit(1);
                         if (transplantLogs && transplantLogs.length > 0) {
                             updateTracker(2); // Main Nursery stage
+                            // …and on to Ready for Sale on the company's own
+                            // rule — see _readyForSale. Its own try, because a
+                            // picture must not stop the card being built.
+                            try {
+                                const hr = await _supabase.from('audit_height_records')
+                                    .select('plot, batch, sample_1, sample_2, sample_3, date')
+                                    .eq('batch', batchIdParam);
+                                if (_readyForSale(seedInDate, hr && hr.data)) updateTracker(3);
+                            } catch (_) {}
                         }
-                        // NOTE: Ready for Sale (stage 3) will be triggered by the Audit module (future).
                     } else { alert("Batch record not found."); window.location.href = 'operation_batch_record.html'; }
                 } else { window.location.href = 'operation_batch_record.html'; }
             } catch(e) { console.error("Data load error:", e); alert("Database Error:\n" + e.message); }

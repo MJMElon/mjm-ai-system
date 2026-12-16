@@ -10298,6 +10298,139 @@ Automate tick, asked again at the write). Absent is Active.
   (`cullingSwitches.js`, failing open, last answer kept for no signal).
 - Cases already opened are never touched.
 
+## The lifecycle ring could never reach its last stop
+
+The office, over batch 226: *"然后这个lifecycle status都不动"*. **Two faults
+on one card, and the second is why the first was never obvious.**
+
+**`updateTracker` IS ONLY EVER CALLED WITH 0, 1 OR 2.** Nothing anywhere
+called it with 3, and the line where it would have said so read *"NOTE:
+Ready for Sale (stage 3) will be triggered by the Audit module (future)"*.
+So every batch ever transplanted has sat on MAIN NURSERY for good — the ring
+was not slow, it had no last step.
+
+**AND THE DATE UNDER IT WAS THE DAY SOMEBODY PRESSED SAVE.** The load path
+read `data.created_at` while the SAVE beside it (`updateTracker(1)`, seven
+thousand lines down) writes the day somebody KEYED on Tab 1 — so saving
+showed one day and reloading showed another, and nothing on the card said
+which. On 226 that is **02 Jan 2025 against 12 Jul 2026**, eighteen months,
+so the card called a **23-month-old** batch five months old. Read off the
+live ledger rather than reasoned about: **22 of the 61 batches** have a keyed
+date that differs from the save day, and **nought** have no keyed date at
+all. The Batch Record list and `processBatchLogic` have anchored on the keyed
+date all along — *"SEEDS IN AND PLANTED ARE TWO DAYS"*, above — and this card
+was the one that had not.
+
+**WHAT LIGHTS THE LAST NODE IS THE COMPANY'S OWN RULE, READ AND NEVER
+COPIED.** `shared_stock_analysis.js` already answers *is this ready to sell*
+for the Stock Analysis Dashboard and for the boss's AI agent, in the office's
+own sentence — **10 months old OR 1.5 m tall**. The page loads that file and
+`_readyForSale` asks `readyDate`, `latestHeights` and `HEIGHT_CM` off it, so
+the ring cannot come to disagree with the figure those two quote. A second
+rule written here would be the fault this file keeps finding.
+
+Five things in it, and three are rules this file already has:
+
+- **THE LABEL MOVED WITH IT.** The node read **">1.5m / 12mo"** — a leftover
+  from before the office said *"available stock must show 10 months and
+  above"* — so the ring would have lit over a label saying it is not ready.
+  It reads `>1.5m / 10mo`, and the test asserts the 12 is GONE as hard as it
+  asserts the 10 is there.
+- **THE HEIGHT IS ONE READ, BY BATCH.** `audit_height_records` carries a
+  `batch` column, which is what makes a batch-level answer a plain read
+  rather than the plot join `buildBatchHeight` needs. It is asked only once
+  the batch has a transplant, so a Pre-Nursery batch asks nothing.
+- **A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING.** The ring is
+  a PICTURE and not a gate, so a login that may not read the audit table, or
+  a dropped line, must not take the card down — it has a try of its own. The
+  worst that then happens is a tall young batch reading Main Nursery: the
+  ring LAGGING the dashboard, never claiming more than it.
+- **IT IS ASKED OF THE WHOLE BATCH, where `classify` asks per plot and
+  batch.** The ring is one batch, so any plot of it at 1.5 m is ready; the
+  dashboard sums the rows. Two readings of one rule, each right for its own
+  unit.
+- **WHAT IT MOVES: 33 of the 61 batches light up today**, 15 of them still
+  carrying a plot balance.
+
+**Nothing to run in the database.** `audit_height_records` has been there all
+along and this module already reads it on the Inventory Map, and the page
+carries every line of its own code inline, so there is no `?v=` to bump.
+
+`tests/the_lifecycle_reaches_ready_for_sale.cjs` is 14 checks and **9 fail on
+the previous page**, each by NAME — every reader is guarded, so a build with
+no `_readyForSale` answers a sentence rather than taking the harness down.
+**The 5 that pass on both are the controls**, and section 4 is what makes the
+rest mean anything: a young batch nobody has measured, a batch never
+transplanted however old, and a refused height read. Without them every check
+above would pass just as green on a ring that is simply always on.
+
+## The 2nd cull case lists work that is NOT done, and a date cannot know
+
+From the 7th, one Nelos case per nursery names the plots and batches due
+their 2nd cull, and when all three are Resolved or Closed the database opens
+the drone case by itself (`shared/RUN_ME_2nd_cull_fc_cases.sql`). The due
+rule is a DATE — the fourth month after a batch was first transplanted into
+a plot — and the office found what a date cannot know: *"U13 虽然schedule上
+是12月的2nd cull, 但实际上我11月已经提早做了, 你看日期 我是填11月12日 … 所以
+当你开case的时候 加一个条件 如果该月的list里面有batch in a plot 已经verify了
+就要remove"*.
+
+**THE RECORD IS ASKED, at the moment the case is opened.** A batch in a plot
+carrying a `2nd_Culling` row is work that is DONE, and the case is a list of
+work that is not. December's own fifteen rows bear the shape out: U13's 256
+was culled on **12 Nov**, before the case opened on the 7th; the other nine
+were culled on the **14th**, which is the FC answering the case. Only the
+first should ever have been left off.
+
+**IT IS THE SAME TEST THE LIST BESIDE IT CALLS "VERIFIED"**, which is the
+test on the office's own screen when they say 已经verify了 — `r.logged`, a
+`2nd_Culling` row for that batch and plot. Reading the `Row_Verification`
+sign-off instead would put back a plot whose figure is saved and whose
+verification write failed, which `saveCull2Row` warns about in a toast: that
+is somebody walking a plot for work already recorded. Checked against the
+live ledger before choosing, and the two have never differed — every one of
+the fifteen reads 1 and 1, or 0 and 0.
+
+**THE UNIT IS THE OFFICE'S OWN WORDS, "batch in a plot".** A plot with one
+batch culled and one not keeps its row, carrying only the batch still owed.
+A nursery left with nothing falls into the path that already existed for a
+nursery with nothing due: the row is written with no case, so the month is
+still whole and the drone trigger still fires.
+
+**IT IS FILTERED IN THE CASE OPENER, NEVER IN `c2DueFor`.** That function is
+shared with the office's own 2nd cull LIST, which must go on showing a done
+plot — read-only and marked Verified — because *"some plots are done early
+(B4 259) and the office must be able to see at a glance that they are
+filled"*, which that file has said since it was written. The control in the
+test is exactly this: it comes off the CASE and stays on the LIST.
+
+**A READ THAT FAILED OPENS NOTHING, and that is the one place this does not
+fail open.** The case opens ONCE a month and `nops_2nd_cull_open_fc` returns
+early ever after, so a list that could not be checked is a list that is wrong
+for the month with no way back. Throwing leaves the month unopened; the
+five-minute sweep and the next page load ask again.
+
+**BOTH WRITERS NEEDED IT.** The office page and the FC Portal both call
+`nops_2nd_cull_open_fc`, and whichever runs first is the one that stands —
+`secondCull.js` already says so in its own words. The phone's half is
+`culledKeys` / `withoutCulled` there, pure, and `SecondCullCard.jsx` reads
+the rows. **It reads EVERY 2nd cull row rather than scoping by an `in` on the
+due batches**: the key rule is `batchKey`/`plotKey`, so a scoped read matches
+the column only while every `batch_name` happens to be plain alphanumeric —
+true of all 658 transplant and cull rows today, and luck rather than a rule.
+It is one cull per batch per plot, about fifteen a month, and the read is
+paged. The office page scopes by batch because its own key does not
+normalise, so it is internally consistent; the two sides are checked against
+each other by nothing but these notes, as always.
+
+**Nothing to run in the database**, and nothing to repair for December:
+NLS-0316 is already **resolved**, so the flight has happened and rewriting a
+settled case would be rewriting history. The rule takes effect from January.
+
+`tests/second_cull_opens_a_case_per_nursery.cjs` is 21 checks and **4 fail on
+the previous page**; `Barcode_Counter/tests/second_cull_shows_from_the_7th
+.cjs` is 24 and **10 fail**, each by NAME, every reader guarded. The first
+file's two CONTROLS pass on both builds, which is what they are for.
 ## Seal Manage reads the scan split in ONE request
 
 Seal used shows how each seal went out (scanned, keyed by hand, not
