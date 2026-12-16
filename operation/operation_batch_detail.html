@@ -5019,17 +5019,17 @@
         function _dropSnaps() {
             try {
                 const dead = [];
-                for (let i = 0; i < sessionStorage.length; i++) {
-                    const k = sessionStorage.key(i);
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
                     if (k && k.indexOf(_SNAP_PREFIX) === 0) dead.push(k);
                 }
-                dead.forEach(k => sessionStorage.removeItem(k));
+                dead.forEach(k => localStorage.removeItem(k));
             } catch (_) {}
         }
 
         function _snapCache(id) {
             try {
-                const raw = sessionStorage.getItem(_snapKey(id));
+                const raw = localStorage.getItem(_snapKey(id));
                 if (!raw) return null;
                 const c = JSON.parse(raw);
                 const age = Date.now() - Number(c && c.at);
@@ -5055,11 +5055,23 @@
                 if (!Array.isArray(shared) || shared.some(r => !r || r.error)) return;
                 const p = await _preResults(pre);
                 if (!p) return;
-                sessionStorage.setItem(_snapKey(id), JSON.stringify({ at: Date.now(), shared, pre: p }));
+                localStorage.setItem(_snapKey(id), JSON.stringify({ at: Date.now(), shared, pre: p }));
             } catch (_) {
                 // Too big for the store: keep nothing rather than half of it.
                 _dropSnaps();
             }
+        }
+
+        /* A comparable fingerprint of what a load read. Rows come back in no
+           promised order, so each result's rows are sorted before they are
+           compared — otherwise the same data reads as changed every time and
+           the page would reload itself on every open. */
+        function _snapSig(shared, pre) {
+            const rowsOf = r => (r && Array.isArray(r.data) ? r.data.map(x => JSON.stringify(x)).sort() : null);
+            return JSON.stringify({
+                shared: (shared || []).map(rowsOf),
+                pre: Object.keys(pre || {}).sort().map(k => [k, rowsOf(pre[k])])
+            });
         }
 
         function _setSnapStatus(text) {
@@ -5090,7 +5102,7 @@
                 const p = await _preResults(pre);
                 _setSnapStatus('');
                 if (!p || !Array.isArray(shared) || shared.some(r => !r || r.error)) return;
-                const same = JSON.stringify({ shared, pre: p }) === JSON.stringify({ shared: snap.shared, pre: snap.pre });
+                const same = _snapSig(shared, p) === _snapSig(snap.shared, snap.pre);
                 if (same) return;
                 await _writeSnap(id, shared, p);
                 _reloadForSnap(true);
