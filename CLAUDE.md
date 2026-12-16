@@ -10296,6 +10296,18 @@ back to the old path, with no setup banner, so nothing breaks before the
 SQL is run. The index on `fcportal_scan_records.do_number` is in the same
 file. `tests/seal_dashboard.cjs` holds both paths.
 
+### A consent with no allocation is on no tab of Seal Manage
+
+DO-2FD8C501 was in the database, scanned, and missing from Seal Manage:
+its consent carried seals and had NO row in `seal_allocations`, which is
+what `seal_segments` builds every list from. Four consents were like that,
+all test orders (2FD8C5, EA-DFF001, 539046, ABWST0). The trigger is on and
+correct and nothing records why the rows went, most likely a hand clean-up
+of test data. `shared/RUN_ME_rebuild_missing_seal_allocations.sql` sweeps
+every such consent and sets its ranges to empty and back, so the trigger
+writes the allocation the ordinary way (run 16 Dec 2026). A clash it finds
+is a seal problem like any other, below 050001 it is dropped.
+
 ## The seal case title is Check Seal
 
 The office asked for it on Case Automate: the title reads **Check Seal**, not
