@@ -14627,6 +14627,18 @@ Delivery add and delete, `mobile/mobile_do_signing.html`) or in the Admin
 Portal send. The FC Portal and the Sales Web still send one; the trigger
 replaces it. `Mobile/tests/the_al_balance_is_the_booking_figure.cjs`.
 
+## A closed AL can be reopened
+
+Review AL Details on `operation_booking.html`: a Closed AL shows **Reopen
+AL** (`reopenAL`, the same `al_manage` tick as Close AL) where Close was.
+It sets the AL back to Unverified and writes the remark `[REOPENED by X on
+<when>] Was closed: <reason>`, so the close stays on record (Close had
+replaced the whole remark with `[CLOSED] reason`). The linked Sales Web
+order, if it reads Closed, goes back to the last status before Closed on
+its own `salesweb_order_timeline`, with a timeline line saying why; with no
+earlier status it is left Closed and the alert says so.
+`tests/a_closed_al_can_be_reopened.cjs`. Nothing to run in the database.
+
 ## A maturity row says how old its seedlings are
 
 Under each Maturity Date on Monthly Maturity Allocation, small and muted:

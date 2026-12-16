@@ -296,6 +296,7 @@
                 <button id="edit-btn" onclick="enableEditMode()" class="flex-1 p-4 rounded-2xl bg-amber-100 text-amber-700 font-bold text-xs uppercase tracking-widest hover:bg-amber-200 shadow-sm relative z-40">Edit Details</button>
                 <button id="lock-btn" onclick="toggleLockAL()" class="hidden flex-1 p-4 rounded-2xl bg-purple-100 text-purple-700 font-bold text-xs uppercase tracking-widest hover:bg-purple-200 shadow-sm border border-purple-300 relative z-40">&#128274; Lock Record</button>
                 <button onclick="cancelAL()" id="cancel-btn" class="flex-1 p-4 rounded-2xl bg-red-100 text-red-700 font-bold text-xs uppercase tracking-widest hover:bg-red-200 shadow-sm border border-red-300 relative z-40">Cancel AL</button>
+                <button onclick="reopenAL()" id="reopen-btn" class="hidden flex-1 p-4 rounded-2xl bg-emerald-100 text-emerald-700 font-bold text-xs uppercase tracking-widest hover:bg-emerald-200 shadow-sm border border-emerald-300 relative z-40">&#8634; Reopen AL</button>
                 <button onclick="restoreAL()" id="restore-btn" class="hidden flex-1 p-4 rounded-2xl bg-emerald-100 text-emerald-700 font-bold text-xs uppercase tracking-widest hover:bg-emerald-200 shadow-sm border border-emerald-300 relative z-40">&#8634; Restore AL</button>
                 <button onclick="verifyAL()" id="verify-btn" class="flex-1 p-4 rounded-2xl bg-indigo-100 text-indigo-700 font-bold text-xs uppercase tracking-widest hover:bg-indigo-200 shadow-sm relative z-40">Admin Verify AL</button>
                 <button onclick="saveEditAL()" id="save-edit-btn" class="hidden w-full p-4 rounded-2xl btn-al text-xs tracking-widest mt-2 relative z-40">Save Changes Securely</button>
@@ -909,6 +910,8 @@
             document.getElementById('cancel-btn').style.display = isTerminal ? 'none' : 'block';
             const closeBtnEl = document.getElementById('close-al-btn');
             if (closeBtnEl) closeBtnEl.style.display = isTerminal ? 'none' : 'block';
+            const reopenBtnEl = document.getElementById('reopen-btn');
+            if (reopenBtnEl) reopenBtnEl.classList.toggle('hidden', stat !== 'Closed');
             const restoreBtnEl = document.getElementById('restore-btn');
             if (restoreBtnEl) {
                 if (stat === 'Cancelled') restoreBtnEl.classList.remove('hidden');
@@ -1343,6 +1346,69 @@
 
                 alert("AL Closed successfully!");
                 closeModal('close-al-modal');
+                closeModal('manage-modal');
+                fetchData();
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        }
+
+        // Reopen AL -- the way back from Close AL. Same tick as Close
+        // (al_manage). The AL goes back to Unverified (active), and its
+        // remark keeps who reopened it and why it had been closed, so the
+        // close is a record rather than a thing that silently vanished.
+        // The linked Sales Web order, if Close set it to Closed, goes back to
+        // the status it had just before, read off its own timeline.
+        async function reopenAL() {
+            if (typeof MJMAccess !== 'undefined' && !MJMAccess.requireOperationAction('orders', 'al_manage')) return;
+            if (!currentManageAL) return;
+            const alId = document.getElementById('edit-id').value;
+            if (!alId) return;
+            if (!confirm("Reopen this closed AL? It goes back to ACTIVE (Unverified) and can take DOs again.")) return;
+            try {
+                const { data: { session } } = await _supabase.auth.getSession();
+                const who = session?.user?.email || 'Admin';
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit'});
+                const raw = currentManageAL.remark || '';
+                const wasReason = raw.replace(/\[CLOSED\]\s*/g, '').trim();
+                const newRemark = `[REOPENED by ${who} on ${dateStr}]` + (wasReason ? ` Was closed: ${wasReason}` : '');
+
+                const { data: alRow } = await _supabase.from('shared_al_orders')
+                    .select('al_number, order_number').eq('id', alId).maybeSingle();
+                const { error } = await _supabase.from('shared_al_orders')
+                    .update({ status: 'Unverified', remark: newRemark }).eq('id', alId);
+                if (error) { alert("Database Error: " + error.message); return; }
+
+                let orderNote = '';
+                if (alRow && alRow.order_number) {
+                    try {
+                        const { data: orderRow } = await _supabase.from('salesweb_customer_orders')
+                            .select('id, status').eq('order_number', alRow.order_number).maybeSingle();
+                        if (orderRow && orderRow.status === 'Closed') {
+                            const { data: tl } = await _supabase.from('salesweb_order_timeline')
+                                .select('status, created_at').eq('order_id', orderRow.id)
+                                .order('created_at', { ascending: false });
+                            const prev = (tl || []).find(t => t.status && t.status !== 'Closed');
+                            if (prev) {
+                                await _supabase.from('salesweb_customer_orders')
+                                    .update({ status: prev.status, updated_at: now.toISOString() }).eq('id', orderRow.id);
+                                await _supabase.from('salesweb_order_timeline').insert([{
+                                    order_id: orderRow.id, status: prev.status,
+                                    note: 'Reopened because linked AL ' + alRow.al_number + ' was reopened in AI system.',
+                                    changed_by: 'ai-system'
+                                }]);
+                                orderNote = '\nThe Sales Web order is back to ' + prev.status + '.';
+                            } else {
+                                orderNote = '\nThe Sales Web order is still Closed: its earlier status could not be read. Change it on the Sales Web.';
+                            }
+                        }
+                    } catch (propErr) {
+                        console.warn('Order-link reopen failed (AL reopen succeeded):', propErr);
+                        orderNote = '\nThe Sales Web order could not be reopened. Change it on the Sales Web.';
+                    }
+                }
+                alert("AL reopened." + orderNote);
                 closeModal('manage-modal');
                 fetchData();
             } catch (err) {
