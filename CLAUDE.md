@@ -9279,7 +9279,7 @@ megabytes and a large ledger may not fit; the write is wrapped, a failure
 leaves no copy, and the next step reads the database exactly as before.
 
 Section 7b counts the reads through the stub rather than describing them: a
-cold open makes 44, a step makes 35. **At least eight fewer, and not
+cold open makes 43, a step makes 34. **At least eight fewer, and not
 exactly nine on purpose** — the per-batch loaders further down the page
 differ a little between a cold open and a stepped one, so pinning the number
 would pin the fixture rather than the rule.
@@ -9369,73 +9369,6 @@ the new document's own navigation start so the 320ms the presses are
 deliberately given is out of it. Measured, the page draws in one read plus
 about 105ms of parsing. **Both of its checks fail on the previous build**,
 naming the figure.
-
-###### AND THE LIFECYCLE RING COULD NEVER REACH ITS LAST STOP
-
-The office, over batch 226 on that same card: *"然后这个lifecycle status
-都不动"*. **Two faults, and the second is why the first was never obvious.**
-
-**`updateTracker` IS ONLY EVER CALLED WITH 0, 1 OR 2.** Nothing anywhere
-called it with 3, and the line where it would have said so read *"NOTE:
-Ready for Sale (stage 3) will be triggered by the Audit module (future)"*.
-So every batch ever transplanted has sat on MAIN NURSERY for good — the
-ring was not slow, it had no last step.
-
-**AND THE DATE UNDER IT WAS THE DAY SOMEBODY PRESSED SAVE.** The load path
-read `data.created_at` while the SAVE beside it (`updateTracker(1)`, nine
-thousand lines down) writes the day somebody KEYED on Tab 1 — so saving
-showed one day and reloading showed another, and nothing on the card said
-which. On 226 that is **02 Jan 2025 against 12 Jul 2026**, eighteen months,
-so the card called a **23-month-old** batch five months old. Read off the
-live ledger rather than reasoned about: **22 of the 61 batches** have a
-keyed date that differs from the save day, and **nought** have no keyed date
-at all. The Batch Record list and `processBatchLogic` have anchored on the
-keyed date all along — *"SEEDS IN AND PLANTED ARE TWO DAYS"*, above — and
-this card was the one that had not.
-
-**WHAT LIGHTS THE LAST NODE IS THE COMPANY'S OWN RULE, READ AND NEVER
-COPIED.** `shared_stock_analysis.js` already answers *is this ready to
-sell* for the Stock Analysis Dashboard and for the boss's AI agent, in the
-office's own sentence — **10 months old OR 1.5 m tall**. The page loads that
-file and `_readyForSale` asks `readyDate`, `latestHeights` and `HEIGHT_CM`
-off it, so the ring cannot come to disagree with the figure those two quote.
-A second rule written here would be the fault this file keeps finding.
-
-Five things in it, and three are rules this file already has:
-
-- **THE LABEL MOVED WITH IT.** The node read **">1.5m / 12mo"** — a leftover
-  from before the office said *"available stock must show 10 months and
-  above"* — so the ring would have lit over a label saying it is not ready.
-  It reads `>1.5m / 10mo`, and the test asserts the 12 is GONE as hard as it
-  asserts the 10 is there.
-- **THE HEIGHT RIDES WITH THE OTHER SEVEN.** `_readHeights` is in
-  `_preBatch`, so it costs no round trip: 7b went from 43 reads to 44 and
-  7c still measures ONE read round. `audit_height_records` carries a `batch`
-  column, which is what makes a batch-level answer a plain read rather than
-  the plot join `buildBatchHeight` needs.
-- **A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING.** The ring is
-  a PICTURE and not a gate, so a login that may not read the audit table, or
-  a dropped line, must not take the card down — it has a try of its own. The
-  worst that then happens is a tall young batch reading Main Nursery: the
-  ring LAGGING the dashboard, never claiming more than it.
-- **IT IS ASKED OF THE WHOLE BATCH, where `classify` asks per plot and
-  batch.** The ring is one batch, so any plot of it at 1.5 m is ready; the
-  dashboard sums the rows. Two readings of one rule, each right for its own
-  unit.
-- **WHAT IT MOVES: 33 of the 61 batches light up today**, 15 of them still
-  carrying a plot balance.
-
-**Nothing to run in the database.** `audit_height_records` has been there all
-along and this module already reads it on the Inventory Map, and both pages
-carry every line of their own code inline, so there is no `?v=` to bump.
-
-`tests/the_lifecycle_reaches_ready_for_sale.cjs` is 14 checks and **9 fail on
-the previous page**, each by NAME — every reader is guarded, so a build with
-no `_readyForSale` answers a sentence rather than taking the harness down.
-**The 5 that pass on both are the controls**, and section 4 is what makes
-the rest mean anything: a young batch nobody has measured, a batch never
-transplanted however old, and a refused height read. Without them every
-check above would pass just as green on a ring that is simply always on.
 
 **WHAT WAS DELIBERATELY NOT DONE is swapping the batch IN PLACE**, which is
 what 丝滑 would mean taken to its end. This page is eight tabs, ~19,000 lines
@@ -10365,7 +10298,72 @@ Automate tick, asked again at the write). Absent is Active.
   (`cullingSwitches.js`, failing open, last answer kept for no signal).
 - Cases already opened are never touched.
 
-<<<<<<< HEAD
+## The lifecycle ring could never reach its last stop
+
+The office, over batch 226: *"然后这个lifecycle status都不动"*. **Two faults
+on one card, and the second is why the first was never obvious.**
+
+**`updateTracker` IS ONLY EVER CALLED WITH 0, 1 OR 2.** Nothing anywhere
+called it with 3, and the line where it would have said so read *"NOTE:
+Ready for Sale (stage 3) will be triggered by the Audit module (future)"*.
+So every batch ever transplanted has sat on MAIN NURSERY for good — the ring
+was not slow, it had no last step.
+
+**AND THE DATE UNDER IT WAS THE DAY SOMEBODY PRESSED SAVE.** The load path
+read `data.created_at` while the SAVE beside it (`updateTracker(1)`, seven
+thousand lines down) writes the day somebody KEYED on Tab 1 — so saving
+showed one day and reloading showed another, and nothing on the card said
+which. On 226 that is **02 Jan 2025 against 12 Jul 2026**, eighteen months,
+so the card called a **23-month-old** batch five months old. Read off the
+live ledger rather than reasoned about: **22 of the 61 batches** have a keyed
+date that differs from the save day, and **nought** have no keyed date at
+all. The Batch Record list and `processBatchLogic` have anchored on the keyed
+date all along — *"SEEDS IN AND PLANTED ARE TWO DAYS"*, above — and this card
+was the one that had not.
+
+**WHAT LIGHTS THE LAST NODE IS THE COMPANY'S OWN RULE, READ AND NEVER
+COPIED.** `shared_stock_analysis.js` already answers *is this ready to sell*
+for the Stock Analysis Dashboard and for the boss's AI agent, in the office's
+own sentence — **10 months old OR 1.5 m tall**. The page loads that file and
+`_readyForSale` asks `readyDate`, `latestHeights` and `HEIGHT_CM` off it, so
+the ring cannot come to disagree with the figure those two quote. A second
+rule written here would be the fault this file keeps finding.
+
+Five things in it, and three are rules this file already has:
+
+- **THE LABEL MOVED WITH IT.** The node read **">1.5m / 12mo"** — a leftover
+  from before the office said *"available stock must show 10 months and
+  above"* — so the ring would have lit over a label saying it is not ready.
+  It reads `>1.5m / 10mo`, and the test asserts the 12 is GONE as hard as it
+  asserts the 10 is there.
+- **THE HEIGHT IS ONE READ, BY BATCH.** `audit_height_records` carries a
+  `batch` column, which is what makes a batch-level answer a plain read
+  rather than the plot join `buildBatchHeight` needs. It is asked only once
+  the batch has a transplant, so a Pre-Nursery batch asks nothing.
+- **A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING.** The ring is
+  a PICTURE and not a gate, so a login that may not read the audit table, or
+  a dropped line, must not take the card down — it has a try of its own. The
+  worst that then happens is a tall young batch reading Main Nursery: the
+  ring LAGGING the dashboard, never claiming more than it.
+- **IT IS ASKED OF THE WHOLE BATCH, where `classify` asks per plot and
+  batch.** The ring is one batch, so any plot of it at 1.5 m is ready; the
+  dashboard sums the rows. Two readings of one rule, each right for its own
+  unit.
+- **WHAT IT MOVES: 33 of the 61 batches light up today**, 15 of them still
+  carrying a plot balance.
+
+**Nothing to run in the database.** `audit_height_records` has been there all
+along and this module already reads it on the Inventory Map, and the page
+carries every line of its own code inline, so there is no `?v=` to bump.
+
+`tests/the_lifecycle_reaches_ready_for_sale.cjs` is 14 checks and **9 fail on
+the previous page**, each by NAME — every reader is guarded, so a build with
+no `_readyForSale` answers a sentence rather than taking the harness down.
+**The 5 that pass on both are the controls**, and section 4 is what makes the
+rest mean anything: a young batch nobody has measured, a batch never
+transplanted however old, and a refused height read. Without them every check
+above would pass just as green on a ring that is simply always on.
+
 ## The 2nd cull case lists work that is NOT done, and a date cannot know
 
 From the 7th, one Nelos case per nursery names the plots and batches due
@@ -10433,7 +10431,6 @@ settled case would be rewriting history. The rule takes effect from January.
 the previous page**; `Barcode_Counter/tests/second_cull_shows_from_the_7th
 .cjs` is 24 and **10 fail**, each by NAME, every reader guarded. The first
 file's two CONTROLS pass on both builds, which is what they are for.
-=======
 ## Seal Manage reads the scan split in ONE request
 
 Seal used shows how each seal went out (scanned, keyed by hand, not
@@ -10493,7 +10490,6 @@ cases under the old name, and makes `seal_raise_case` write Check Seal.
 older seal SQL file was changed the same way, so re-running one cannot put
 the old name back. A case carries its category by value: a fifth copy of the
 name anywhere must be changed with the rest.
->>>>>>> origin/main
 
 ## A category nothing raises is a feature somebody stopped halfway
 

@@ -235,47 +235,6 @@
         
         .close-btn { background: #ffffff; border: 1.5px solid #e8dcc8; color: #8a7a68; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
         .close-btn:hover { background: #f8f4ec; color: #a83020; border-color: #a83020; transform: rotate(90deg); }
-        /* ‹ › either side of the batch number. Smaller than the close button
-           and in the title's own brown, because they belong to the title
-           rather than to the window: they move between batches, they do not
-           end anything.
-
-           AT THE END IT IS DIMMED, NEVER TAKEN AWAY. The same rule the bag
-           photo lightbox already follows — a button that comes and goes
-           under the thumb is one nobody trusts — and it is also what says
-           this is the first or the last batch on the list. */
-        .batch-step { flex: 0 0 auto; background: #ffffff; border: 1.5px solid #e8dcc8; color: #3d2610; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
-        .batch-step:hover:not(:disabled) { background: #f3f9ec; border-color: #6aa83c; color: #4a7a2e; }
-        .batch-step:disabled { opacity: .3; cursor: default; }
-
-        /* THE VEIL OVER A BATCH THAT IS BEING READ.
-
-           It covers the WHOLE card, header included, and the header is
-           `sticky z-40` — so the title and the arrows paint ABOVE it and
-           stay live while the rest is covered. That is what lets the office
-           keep pressing ‹ while a batch is still coming, and it is why the
-           top is not measured: a number taken off the header's height is a
-           number that is wrong the day the header grows a line. */
-        #snap-status { position: fixed; left: 16px; bottom: 16px; z-index: 60;
-            background: #1f3d2b; color: #f8f4ec; font-size: 12px; padding: 6px 12px; border-radius: 999px; }
-        #batch-loading { position: absolute; inset: 0; z-index: 30; border-radius: 2.5rem;
-            background: #f8f4ec; display: flex; flex-direction: column; align-items: center;
-            /* Below the header rather than in the middle of a card that can
-               be eight tabs tall — otherwise the spinner is off the screen. */
-            padding-top: 11rem; gap: 1.1rem; }
-        .bl-spin { width: 34px; height: 34px; border-radius: 50%;
-            border: 3px solid #e8dcc8; border-top-color: #6aa83c; animation: blspin .7s linear infinite; }
-        @keyframes blspin { to { transform: rotate(360deg); } }
-        .bl-say { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: .18em;
-            text-transform: uppercase; color: #8a7a68; }
-        /* A WALK IS NOT A WINDOW OPENING. .modal-window pops in on every
-           load, which on a stepped-to report reads as a new window each time
-           — the other half of what the office called a 转场. */
-        html.batch-stepped .modal-window { animation: none; }
-        @media (prefers-reduced-motion: reduce) {
-            .bl-spin { animation: none; }
-            .modal-window { animation: none; }
-        }
 
         /* --- STAGE TABS --- */
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -607,93 +566,16 @@
                  ever existed. The breed does not. -->
             <div class="sticky top-0 z-40 px-8 py-4 border-b border-[#e8dcc8] flex justify-between items-center bg-white rounded-t-[2.5rem] shadow-[0_6px_16px_-10px_rgba(26,21,13,0.5)]">
                 <div class="min-w-0">
-                    <!-- ‹ BATCH: 283 › — the office asked for it here, on the
-                         title, "我可以左右切换batch 不需要一直关掉".
-
-                         Both arrows are HIDDEN until the list has handed over
-                         an order that holds this batch, so a report opened
-                         from a bookmark or a deep link simply has none. -->
-                    <div class="flex items-center gap-2 min-w-0">
-                        <button type="button" id="batch-prev" class="batch-step hidden"
-                                onclick="stepBatch(-1)" aria-label="Previous batch">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7"></path></svg>
-                        </button>
-                        <h1 class="text-2xl font-black text-[#3d2610] uppercase tracking-widest leading-none truncate" id="window-title">New Batch Record</h1>
-                        <button type="button" id="batch-next" class="batch-step hidden"
-                                onclick="stepBatch(1)" aria-label="Next batch">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7"></path></svg>
-                        </button>
-                    </div>
+                    <h1 class="text-2xl font-black text-[#3d2610] uppercase tracking-widest leading-none" id="window-title">New Batch Record</h1>
                     <p class="text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest mt-1 truncate" id="window-breed">—</p>
                 </div>
-                <button onclick="closeBatchRecord(null)" class="close-btn" title="Close and return">
+                <button onclick="closeBatchRecord()" class="close-btn" title="Close and return">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
 
-            <!-- WHILE A BATCH IS BEING READ.
-
-                 Stepping ‹ › is a page load, and for the second or two it
-                 takes this report was showing its own empty markup: the title
-                 read NEW BATCH RECORD, the lifecycle read AWAITING ENTRY and
-                 every box was blank. The office saw that between every batch
-                 and called it a 转场 -- a scene change -- which is exactly
-                 what it looked like: a new blank record opening, then filling
-                 itself in.
-
-                 So it is covered, and the HEADER IS NOT: the title already
-                 says which batch (set below, before anything is read) and the
-                 arrows stay live, so the next batch can be pressed while this
-                 one is still coming.
-
-                 IT IS IN THE MARKUP SHOWING, not added by script. The form is
-                 parsed before the page's own script runs, so a veil switched
-                 on later is a veil that arrives one frame too late -- and one
-                 frame of NEW BATCH RECORD is the whole of what was reported.
-                 The script below takes it away for a new batch, which is the
-                 one case where the empty form IS the page. -->
-            <div id="snap-status" style="display:none">Updating…</div>
-            <div id="batch-loading">
-                <div class="bl-spin"></div>
-                <p class="bl-say">Loading <span id="bl-batch">the batch</span>…</p>
-            </div>
-            <script>
-            /* Runs the moment it is parsed, which is before the form below it
-               — so the title says which batch from the FIRST frame rather
-               than after nine queries, and a new batch never sees the veil
-               at all. Deliberately not in the main script block, which is
-               thousands of lines further down the file. */
-            (function () {
-                try {
-                    var id = new URLSearchParams(location.search).get('id');
-                    var veil = document.getElementById('batch-loading');
-                    if (!id) { if (veil) veil.style.display = 'none'; return; }
-                    var t = document.getElementById('window-title');
-                    if (t) t.innerText = 'Batch: ' + id;
-                    var b = document.getElementById('bl-batch');
-                    if (b) b.textContent = 'batch ' + id;
-                    /* A STEP IS NOT A WINDOW OPENING. .modal-window pops in on
-                       every load, which reads as a new window each time — the
-                       other half of what the office called a 转场. Stepping
-                       keeps the card still; opening one from the list still
-                       pops. The flag is read ONCE and cleared, so a reload
-                       pops like any other fresh open. */
-                    if (sessionStorage.getItem('mjm_batch_stepped')) {
-                        sessionStorage.removeItem('mjm_batch_stepped');
-                        document.documentElement.classList.add('batch-stepped');
-                        /* Read ONCE and cleared, here, so it says exactly
-                           "this load is a step" — which is also the one
-                           condition under which the shared ledger reads are
-                           carried over rather than downloaded again. A
-                           reload is not a step and reads the database. */
-                        window.__steppedIn = true;
-                    }
-                } catch (_) {}
-            })();
-            </script>
-
-            <div class="p-8 pt-6" id="batch-body">
-
+            <div class="p-8 pt-6">
+                
                 <div class="bg-white rounded-[2rem] p-8 pb-10 border border-[#e8dcc8] shadow-sm mb-6">
                     <h3 class="text-center text-xs font-black text-[#8a7a68] uppercase tracking-[0.2em] mb-10">Lifecycle Status</h3>
                     
@@ -4794,12 +4676,6 @@
                               'the tab first, or you do not have the Fill in report tick.', 'error');
                     return;
                 }
-                /* ANY SAVE MOVES THE LEDGER, so the copy the walk between
-                   batches is reusing is no longer what the database holds.
-                   Dropped here rather than in each of the seven saves,
-                   because this is the one wrapper they all go through. */
-                try { sessionStorage.removeItem(_WALK_CACHE); } catch (_) {}
-                _dropSnaps();
                 let sawError = false;
                 const realToast = window.showToast;
                 window.showToast = function (m, t) { if (t === 'error') sawError = true; return realToast.apply(this, arguments); };
@@ -4887,592 +4763,13 @@
         }
         window._unsavedOnTab = _unsavedOnTab;
 
-        /* WHERE LEAVING GOES. Null is back to the list, which is what the X
-           has always done; the ‹ › arrows set it to another batch's report.
-
-           It is a variable rather than an argument because the unsaved
-           dialog's own Leave button comes back through closeBatchRecord()
-           with no arguments to redraw the list of tabs, and a destination
-           carried as an argument would be lost there — the arrow would then
-           quietly close to the list instead. */
-        let _leaveTo = null;
-
         function _leaveBatchRecord() {
-            // A step still counting down must not fire after the X has won.
-            if (typeof _stepTimer !== 'undefined' && _stepTimer) { clearTimeout(_stepTimer); _stepTimer = null; }
             /* Cleared before navigating so the browser's own "Leave site?"
                prompt does not ask again about a question just answered. */
             Object.keys(_tabDirty).forEach(k => delete _tabDirty[k]);
             _seedAuditDirty = false;
             _t6DocsDirty = false;
-            window.location.href = _leaveTo || 'operation_batch_record.html';
-        }
-
-        /* ── ‹ BATCH: 283 › ───────────────────────────────────────────────
-         *
-         * The office: "在batch: xxx 的左右两边加上 < batch: xxx > 我可以左右
-         * 切换batch 不需要一直关掉".
-         *
-         * STEPPING IS LEAVING, and that is the whole of why this is three
-         * lines rather than a navigation. This report is eight tabs deep and
-         * every one of them can be half keyed; an arrow that set
-         * window.location would throw that away without a word, which is the
-         * one thing this page has a guard for. So ‹ › go through the SAME
-         * closeBatchRecord the X goes through: each dirty tab is named and
-         * kept or dropped on its own, a save that cannot run is not offered,
-         * and Stay leaves somebody exactly where they were.
-         *
-         * THE ORDER IS THE LIST'S OWN, handed over in sessionStorage — see
-         * openBatchDetail in operation_batch_record.html, which says why it
-         * is handed over rather than worked out again here.
-         *
-         * IT CLAMPS, never wraps. The last batch rolling round to the first
-         * reads as a list that has started again, and somebody working down
-         * a deck of forty loses their place — the same choice the
-         * maintenance week stepper, the Verification Board and the bag photo
-         * lightbox all made.
-         *
-         * THERE IS NO KEYBOARD SHORTCUT, deliberately: this page is a form
-         * eight tabs deep, and ← → inside a date box or a figure belong to
-         * the box.
-         */
-        const _LIST_STATE = 'mjm_batchlist_state';
-
-        /* ── WHY STEPPING NEEDED A LOADING SCREEN AT ALL ──────────────────
-         *
-         * The office, looking at it: "为什么需要loading？"
-         *
-         * BECAUSE THE PAGE RE-READ THE WHOLE LEDGER FOR A BATCH IT ALREADY
-         * HAD. Not one of the nine queries `initDetail` opens with is
-         * filtered by batch: they are every breed, every batch name, every
-         * tray, every plot, every Planted row, every Transplanted row, every
-         * 1st Culling, every Stock Calibration and every delivery order. All
-         * of it is the same on batch 271 as on 272, and all of it was being
-         * downloaded again on each step.
-         *
-         * So a WALK between batches carries them. Four rules, and three of
-         * them are about not showing a stale ledger on the page that writes
-         * one:
-         *
-         *   · ONLY ON A STEP. A fresh open from the list, a reload, a typed
-         *     address — all read the database. The copy exists for the walk
-         *     and for nothing else, so F5 is always the way to a fresh page
-         *     and that is a rule somebody can hold in their head.
-         *   · IT EXPIRES (`_WALK_GOOD_FOR_MS`), measured in BOTH directions,
-         *     like the parked walk on the phone: a clock running ahead caches
-         *     in the future, and a one-sided test keeps exactly the copy it
-         *     should drop.
-         *   · ANY SAVE DROPS IT — see `_trackTabSave`, the one wrapper all
-         *     seven saves go through.
-         *   · A READ THAT FAILED IS NEVER STORED, and neither is the month
-         *     lock, which is not data but a module loading itself.
-         *
-         * IT COSTS NOTHING WHEN IT CANNOT BE STORED. sessionStorage has a
-         * few megabytes and a big ledger may not fit; the write is wrapped,
-         * a failure leaves no copy, and the next step reads the database
-         * exactly as it does today.
-         */
-        const _WALK_CACHE = 'mjm_batch_walk_cache';
-        const _WALK_GOOD_FOR_MS = 45000;
-
-        /* The nine shared reads, if this load is a step and the copy is
-           fresh. Anything else — and any doubt at all — answers null. */
-        function _walkCache() {
-            if (!window.__steppedIn) return null;
-            try {
-                const raw = sessionStorage.getItem(_WALK_CACHE);
-                if (!raw) return null;
-                const c = JSON.parse(raw);
-                const age = Date.now() - Number(c && c.at);
-                if (!(age >= 0) || age > _WALK_GOOD_FOR_MS) return null;
-                return Array.isArray(c.res) && c.res.length === 9 ? c.res : null;
-            } catch (_) { return null; }
-        }
-
-        function _saveWalkCache(res) {
-            try {
-                // A refusal is not an answer: storing one would carry an
-                // empty ledger onto the next batch and read as a nursery
-                // with nothing in it.
-                if (!Array.isArray(res) || res.some(r => !r || r.error)) return;
-                sessionStorage.setItem(_WALK_CACHE, JSON.stringify({ at: Date.now(), res }));
-            } catch (_) {
-                try { sessionStorage.removeItem(_WALK_CACHE); } catch (__) {}
-            }
-        }
-
-        /* ── A BATCH OPENS FROM ITS LAST SNAPSHOT, AND IS CHECKED BEHIND IT ─
-         *
-         * Opening a batch from the list read the whole ledger and the batch's
-         * own reads before one figure could show, behind a full-card veil.
-         * The snapshot is what the last load of THIS batch saw, kept per
-         * batch in sessionStorage. A cold open shows it at once; the same
-         * reads run behind it, and if the database now says something else a
-         * banner offers a reload. The page itself is never swapped under
-         * somebody's hands.
-         *
-         * Any save or sign-off drops every snapshot (_dropSnaps), so this
-         * page never shows its own old figures. A refused read is not an
-         * answer and is never stored. A snapshot too big for the store is
-         * not kept at all.
-         */
-        const _SNAP_PREFIX = 'mjm_batch_snap:';
-        const _SNAP_MAX_MS = 12 * 3600 * 1000;
-        const _SNAP_PRE_KEYS = ['seeds', 'plant', 'holes', 'audit', 'dtone', 'tlogs'];
-
-        function _snapKey(id) { return _SNAP_PREFIX + String(id); }
-
-        function _dropSnaps() {
-            try {
-                const dead = [];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const k = localStorage.key(i);
-                    if (k && k.indexOf(_SNAP_PREFIX) === 0) dead.push(k);
-                }
-                dead.forEach(k => localStorage.removeItem(k));
-            } catch (_) {}
-        }
-
-        function _snapCache(id) {
-            try {
-                const raw = localStorage.getItem(_snapKey(id));
-                if (!raw) return null;
-                const c = JSON.parse(raw);
-                const age = Date.now() - Number(c && c.at);
-                if (!(age >= 0) || age > _SNAP_MAX_MS) return null;
-                if (!c || !Array.isArray(c.shared) || c.shared.length !== 9 || !c.pre) return null;
-                return c;
-            } catch (_) { return null; }
-        }
-
-        /* The six batch reads as plain results, or null if any was refused. */
-        async function _preResults(pre) {
-            const out = {};
-            for (const k of _SNAP_PRE_KEYS) {
-                const r = await pre[k];
-                if (!r || typeof r !== 'object' || r.error || r._threw) return null;
-                out[k] = r;
-            }
-            return out;
-        }
-
-        async function _writeSnap(id, shared, pre) {
-            try {
-                if (!Array.isArray(shared) || shared.some(r => !r || r.error)) return;
-                const p = await _preResults(pre);
-                if (!p) return;
-                localStorage.setItem(_snapKey(id), JSON.stringify({ at: Date.now(), shared, pre: p }));
-            } catch (_) {
-                // Too big for the store: keep nothing rather than half of it.
-                _dropSnaps();
-            }
-        }
-
-        /* A comparable fingerprint of what a load read. Rows come back in no
-           promised order, so each result's rows are sorted before they are
-           compared — otherwise the same data reads as changed every time and
-           the page would reload itself on every open. */
-        function _snapSig(shared, pre) {
-            const rowsOf = r => (r && Array.isArray(r.data) ? r.data.map(x => JSON.stringify(x)).sort() : null);
-            return JSON.stringify({
-                shared: (shared || []).map(rowsOf),
-                pre: Object.keys(pre || {}).sort().map(k => [k, rowsOf(pre[k])])
-            });
-        }
-
-        function _setSnapStatus(text) {
-            const el = document.getElementById('snap-status');
-            if (!el) return;
-            if (!text) { el.style.display = 'none'; return; }
-            el.textContent = text;
-            el.style.display = '';
-        }
-
-        /* Behind a snapshot open: the same reads again, compared with what
-           was shown. Same → quiet. Different → the newer copy is kept for the
-           next open and the banner offers a reload. */
-        async function _refreshSnap(id) {
-            const snap = _snapCache(id);
-            if (!snap) return;
-            _setSnapStatus('Updating…');
-            try {
-                const shared = await _readShared();
-                const pre = {
-                    seeds:  _readSeeds(id),
-                    plant:  _readPlanting(id),
-                    holes:  _readEmptyHoles(id),
-                    audit:  _readSeedAudit(id),
-                    dtone:  _readDtone(id),
-                    tlogs:  _readTransplanted(id)
-                };
-                const p = await _preResults(pre);
-                _setSnapStatus('');
-                if (!p || !Array.isArray(shared) || shared.some(r => !r || r.error)) return;
-                const same = _snapSig(shared, p) === _snapSig(snap.shared, snap.pre);
-                if (same) return;
-                await _writeSnap(id, shared, p);
-                _reloadForSnap(true);
-            } catch (_) {
-                _setSnapStatus('');
-            }
-        }
-
-        /* Changed underneath an open batch: reload by itself, so the figures
-           are the database's. Left alone while somebody has unsaved typing —
-           the next open reads the newer copy saved above. */
-        function _reloadForSnap(auto) {
-            let dirty = true;
-            try {
-                dirty = Object.values(_tabDirty).some(Boolean)
-                    || !!(typeof _seedAuditDirty !== 'undefined' && _seedAuditDirty)
-                    || !!_t6DocsDirty;
-            } catch (_) {}
-            if (dirty) return;
-            if (auto) { setTimeout(() => location.reload(), 300); return; }
-            location.reload();
-        }
-
-        /* ── AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS ───────────
-         *
-         * The office, a third time: "能够顺滑嘛 不要一直load".
-         *
-         * CARRYING THE LEDGER TOOK THE BIGGEST READS OFF AND NOT THE WAIT,
-         * and the reason is worth reading twice because it is the opposite
-         * of what the figures suggest. The nine shared reads were one
-         * `Promise.all` — nine questions and ONE round trip, however many
-         * rows came back. The seven reads AFTER them were a chain: the seeds
-         * row, the month lock, the planting report, the empty holes, the
-         * seed audit, the double-tone figure and the transplant check, each
-         * `await`ed before the next was asked. **So the page waited for the
-         * nursery signal seven times in a row, and that is the loading** —
-         * on a bar of signal it is most of two seconds, with nothing between
-         * the questions but the asking of them.
-         *
-         * NOT ONE OF THE SEVEN NEEDS AN ANSWER FROM ANY OTHER. Every one of
-         * them is keyed on the batch number out of the ADDRESS, so all seven
-         * questions can be asked at once and the chain is one round trip.
-         *
-         * THE READ MOVES AND THE APPLY DOES NOT, which is the whole of why
-         * this is safe to do on the page that writes the ledger. Each loader
-         * is still CALLED exactly where it was called before and still
-         * writes to the screen in the same order — it simply no longer waits
-         * for the network, because the question went out while the shared
-         * walk was going out. "A tab's sync must never run twice at once" is
-         * the scar this file carries from running these concurrently, and
-         * nothing here runs twice or out of turn: `loadEmptyHoles` is still
-         * strictly after `loadSavedPlantingData`, which is the one ordering
-         * that was ever written down.
-         *
-         * THE QUERY IS WRITTEN ONCE, in a `_read…` of its own, and the
-         * loader reads it. A prefetch that restated the query would be the
-         * thinner copy this file is full of — two questions that come to
-         * differ, with the loader's one being the one nobody reads.
-         *
-         * A FAILED READ IS STILL A FAILED READ, AND A DROPPED LINE IS STILL
-         * TOLD APART FROM A REFUSAL. A promise nobody awaits goes unhandled,
-         * and a batch whose seeds row is missing alerts and leaves with the
-         * other six never read — so `_tolerant` has to catch. What it must
-         * NOT do is flatten the two kinds of failure into one, because the
-         * old code treated them differently on purpose: a REJECTION (a
-         * dropped line) propagated out of these loaders, and a resolved
-         * `{ error }` (a refusal, a table that is not there) was ignored by
-         * several of them. So a caught rejection is marked `_threw`, and
-         * every call site that used to let one through re-raises exactly
-         * that and nothing else. Read as "no rows" instead, a dropped line
-         * would say a batch had no planting report — which `loadEmptyHoles`
-         * says in its own words is a different claim.
-         *
-         * NOTHING IS CACHED HERE. These are the one batch's own rows and
-         * they must be the database's answer about THIS batch, every time;
-         * the only thing that moved is the moment the question leaves.
-         */
-        function _tolerant(q) {
-            return Promise.resolve(q).then(r => r, e => ({ data: null, error: e || new Error('read failed'), _threw: true }));
-        }
-
-        // What a rejection did before: out of the loader and up to the caller.
-        function _raiseIfThrew(r) { if (r && r._threw) throw r.error; return r || {}; }
-
-        function _readSeeds(batch) {
-            // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
-            // duplicate Seeds_Received rows from repeated Tab 1 saves
-            // before the duplicate-guard existed — maybeSingle() throws
-            // "JSON object requested, multiple rows returned" and the
-            // whole page dies. Match the list page: newest row wins.
-            return _tolerant(_supabase.from('shared_inventory_logs')
-                .select('*')
-                .eq('transaction_type', 'Seeds_Received')
-                .eq('batch_name', batch)
-                .order('created_at', { ascending: false })
-                .limit(1));
-        }
-
-        function _readPlanting(batch) {
-            return _tolerant(_supabase.from('shared_inventory_logs')
-                .select('*')
-                .eq('batch_name', batch)
-                .in('transaction_type', ['Planted', 'Damaged_Seeds']));
-        }
-
-        function _readEmptyHoles(batch) {
-            return _tolerant(_supabase.from('shared_inventory_logs')
-                .select('plot_name, remark, created_at')
-                .eq('batch_name', batch)
-                .eq('transaction_type', 'Empty_Hole')
-                .order('created_at', { ascending: true }));
-        }
-
-        function _readSeedAudit(batch) {
-            return Promise.all([
-                _tolerant(_supabase.from('shared_inventory_logs')
-                    .select('*').eq('batch_name', batch).eq('transaction_type', 'Seed_Audit')
-                    .order('created_at', { ascending: true })),
-                _tolerant(_supabase.from('shared_inventory_logs')
-                    .select('created_at, transaction_date, last_edited_at')
-                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Email')
-                    .maybeSingle()),
-                _tolerant(_supabase.from('shared_inventory_logs')
-                    .select('remark')
-                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Note')
-                    .maybeSingle()),
-                _tolerant(_supabase.from('shared_inventory_logs')
-                    .select('transaction_date, remark')
-                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Action')
-                    .maybeSingle())
-            ]);
-        }
-
-        function _readDtone(batch) {
-            return _tolerant(_supabase.from('shared_inventory_logs')
-                .select('quantity_change, transaction_date, created_at')
-                .eq('batch_name', batch)
-                .eq('transaction_type', 'DTone_Nursery_Qty')
-                .order('created_at', { ascending: false })
-                .limit(1));
-        }
-
-        /* Every height audit of this batch, for the READY FOR SALE ring. The
-           audit form is plot by plot, so one batch has a row per plot per day
-           and MJMStockAnalysis.latestHeights pools each plot's newest day. */
-        function _readHeights(batch) {
-            return _tolerant(_supabase.from('audit_height_records')
-                .select('plot, batch, sample_1, sample_2, sample_3, date')
-                .eq('batch', batch));
-        }
-
-        function _readTransplanted(batch) {
-            // Check if transplant data exists → advance lifecycle to Main Nursery
-            return _tolerant(_supabase.from('shared_inventory_logs')
-                .select('id')
-                .eq('batch_name', batch)
-                .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
-                .limit(1));
-        }
-
-        /* Every question this batch has to ask, asked at once. The month
-           lock is in it too — it is a module loading itself rather than
-           data, which is why the walk refuses to CARRY it, and that is a
-           different thing from asking it early. */
-        function _preBatch(batch, snap) {
-            /* A snapshot answers the six batch reads from what the last load
-               of this batch saw; the lock is never carried — it is asked. */
-            const pick = (k, live) => (snap && snap.pre && snap.pre[k] !== undefined)
-                ? Promise.resolve(snap.pre[k]) : live();
-            return {
-                /* It HOLDS its error rather than rejecting, so a promise
-                   nobody awaits cannot go unhandled — and the caller throws
-                   it, which is exactly what awaiting the bare call did. */
-                lock:   Promise.resolve(MJMMonthLock.load(_supabase))
-                            .then(() => null, e => e || new Error('month lock failed')),
-                seeds:  pick('seeds', () => _readSeeds(batch)),
-                plant:  pick('plant', () => _readPlanting(batch)),
-                holes:  pick('holes', () => _readEmptyHoles(batch)),
-                audit:  pick('audit', () => _readSeedAudit(batch)),
-                dtone:  pick('dtone', () => _readDtone(batch)),
-                tlogs:  pick('tlogs', () => _readTransplanted(batch)),
-                /* DELIBERATELY NOT IN `_SNAP_PRE_KEYS`, so this one is always
-                   asked live. `_preResults` keeps NO snapshot at all when any
-                   of its keys was refused, and the heights are the one read a
-                   login may legitimately not have — putting them in the list
-                   would make a picture cost the whole snapshot, which is the
-                   same mistake as letting the ring gate the card. It goes
-                   through `pick` all the same, so adding it to that list is
-                   the only change needed if it is ever wanted. */
-                heights: pick('heights', () => _readHeights(batch))
-            };
-        }
-
-        /* ── READY FOR SALE ───────────────────────────────────────────────
-           The ring had NO WAY to reach its last stop: updateTracker is only
-           ever called with 0, 1 or 2, and the line that would have moved it
-           said "Ready for Sale (stage 3) will be triggered by the Audit
-           module (future)". So every batch ever transplanted has sat on MAIN
-           NURSERY for good -- the office, over batch 226: "这个lifecycle
-           status都不动".
-
-           WHAT MOVES IT IS THE COMPANY'S ONE RULE FOR READY TO SELL, not a
-           second one invented here: 10 MONTHS OLD OR 1.5 m TALL, the office's
-           own sentence ("available stock must show 10 months and above
-           seedlings and also 1.5 m or above plot qty"). It is read out of
-           shared_stock_analysis.js -- the same file the Stock Analysis
-           Dashboard and the boss's AI agent read -- so the ring cannot come
-           to disagree with the figure those two quote. The node's own label
-           said ">1.5m / 12mo" and is corrected to 10mo with it, or the ring
-           would light over a label saying it is not ready yet.
-
-           AGE IS OFF THE KEYED SEED-IN DATE, like everything else that counts
-           a batch's months.
-
-           A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING. The ring
-           is a picture and not a gate: a login that may not read the audit
-           table, or a dropped line, must not take the card down, and the
-           worst it can do is leave a tall young batch reading Main Nursery --
-           the ring lagging the dashboard, never claiming more than it. */
-        function _readyForSale(seedIn, heightRows) {
-            const SA = window.MJMStockAnalysis;
-            if (!SA) return false;              // the shared rule is the only rule
-            const ready = SA.readyDate(seedIn);
-            if (ready && ready <= new Date()) return true;
-            const h = SA.latestHeights(heightRows || []);
-            return Object.keys(h).some(k => h[k].avg != null && h[k].avg >= SA.HEIGHT_CM);
-        }
-
-        function _batchNav() {
-            let st = null;
-            try { st = JSON.parse(sessionStorage.getItem(_LIST_STATE) || 'null'); } catch (_) { return null; }
-            const order = st && Array.isArray(st.order) ? st.order : null;
-            if (!order || order.length < 2) return null;
-            const me = String(batchIdParam || '').trim();
-            if (!me) return null;
-            let i = order.indexOf(me);
-            // Both sides come off the same batch_name, so an exact hit is the
-            // ordinary case; the loose one is only so a stray space cannot
-            // take the arrows away.
-            if (i < 0) {
-                const k = me.toLowerCase();
-                i = order.findIndex(b => String(b || '').trim().toLowerCase() === k);
-            }
-            if (i < 0) return null;          // not on the list it came from
-            return { st, order, i, pageSize: Number(st.pageSize) || 0 };
-        }
-
-        /* `at` is where the arrows should READ as being — the batch somebody
-           has pressed their way to, which is not yet the one on screen. */
-        function _drawBatchNav(at) {
-            const prev = document.getElementById('batch-prev');
-            const next = document.getElementById('batch-next');
-            if (!prev || !next) return;
-            const nav = _batchNav();
-            if (!nav) {                       // nothing to step through at all
-                prev.classList.add('hidden');
-                next.classList.add('hidden');
-                return;
-            }
-            const n = nav.order.length;
-            const i = (at == null) ? nav.i : at;
-            [prev, next].forEach(b => b.classList.remove('hidden'));
-            prev.disabled = i <= 0;
-            next.disabled = i >= n - 1;
-            prev.title = prev.disabled ? 'This is the first batch on the list'
-                                       : 'Previous batch — ' + nav.order[i - 1];
-            next.title = next.disabled ? 'This is the last batch on the list'
-                                       : 'Next batch — ' + nav.order[i + 1];
-        }
-
-        /* ── PRESSING ‹ MANY TIMES IN A ROW ───────────────────────────────
-         *
-         * The office, after the arrows shipped: "我要丝滑到我可以连续按很多次
-         * 左边去其他batch".
-         *
-         * ONE PRESS CANNOT BE ONE PAGE LOAD. Each load is a second or two of
-         * nine queries, and a second press landing in the middle of it is a
-         * press against the batch that is leaving — so four presses went one
-         * batch back, four times over, and whichever load won decided where
-         * you ended up. That is the opposite of silky.
-         *
-         * SO THE PRESSES ADD UP AND THE LOAD HAPPENS ONCE. `_stepPending` is
-         * how far from here the office has pressed their way to; the title,
-         * the veil and the arrows follow it on the KEYSTROKE, so the answer
-         * is instant, and the reading only STARTS once they have stopped.
-         *
-         * THE FEEDBACK IS WHAT MAKES THE WAIT SAFE. The title says the batch
-         * they are going to, the veil covers the one they are leaving and
-         * names the one coming — so nothing on screen is ever a figure about
-         * a batch the title does not name, which on this page is the whole
-         * risk of showing an answer before it is read.
-         *
-         * STAY PUTS IT BACK. The unsaved dialog is raised when the load
-         * actually fires, not on the first press, so the presses are never
-         * interrupted — and saying Stay cancels the lot and redraws the batch
-         * that is really on screen.
-         */
-        const _STEP_QUIET_MS = 320;
-        let _stepPending = 0;
-        let _stepTimer = null;
-
-        function _stepVeil(show, name) {
-            const v = document.getElementById('batch-loading');
-            if (!v) return;
-            const b = document.getElementById('bl-batch');
-            if (b && name) b.textContent = 'batch ' + name;
-            v.style.display = show ? '' : 'none';
-        }
-
-        /* Everything the presses moved, put back — the batch on screen is the
-           batch the page actually holds. */
-        function _cancelStep() {
-            _stepPending = 0;
-            if (_stepTimer) { clearTimeout(_stepTimer); _stepTimer = null; }
-            const t = document.getElementById('window-title');
-            if (t && batchIdParam) t.innerText = 'Batch: ' + batchIdParam;
-            _stepVeil(false);
-            try { _drawBatchNav(); } catch (_) {}
-        }
-
-        function stepBatch(d) {
-            const nav = _batchNav();
-            if (!nav) return;
-            const n = nav.order.length;
-            const want = nav.i + _stepPending + Number(d || 0);
-            const j = Math.max(0, Math.min(n - 1, want));    // CLAMPED, never wraps
-            if (j === nav.i + _stepPending) return;          // already at that end
-            _stepPending = j - nav.i;
-
-            // Instant: this is what the office is pressing their way to.
-            const to = nav.order[j];
-            const t = document.getElementById('window-title');
-            if (t) t.innerText = 'Batch: ' + to;
-            _stepVeil(true, to);
-            _drawBatchNav(j);
-
-            if (_stepTimer) clearTimeout(_stepTimer);
-            _stepTimer = setTimeout(() => { _stepTimer = null; _goStep(); }, _STEP_QUIET_MS);
-        }
-        window.stepBatch = stepBatch;
-
-        function _goStep() {
-            const nav = _batchNav();
-            if (!nav || !_stepPending) return;
-            const j = Math.max(0, Math.min(nav.order.length - 1, nav.i + _stepPending));
-            const to = nav.order[j];
-            if (!to) return;
-            /* COMING BACK STILL LANDS ON THE BATCH. The list restores the
-               tab, page and scroll it was left on, and stepping past the
-               fifteenth batch moves to a page it was never on — so the
-               remembered page moves with it, and the scroll is only thrown
-               away where the page actually changed. */
-            try {
-                const st = nav.st || {};
-                if (nav.pageSize > 0) {
-                    const page = Math.floor(j / nav.pageSize) + 1;
-                    if (page !== st.page) { st.page = page; st.scrollY = 0; }
-                }
-                sessionStorage.setItem(_LIST_STATE, JSON.stringify(st));
-                // Read and cleared by the inline script at the top of the
-                // page: a stepped-to report does not pop in like a window.
-                sessionStorage.setItem('mjm_batch_stepped', '1');
-            } catch (_) {}
-            closeBatchRecord('operation_batch_detail.html?id=' + encodeURIComponent(to));
+            window.location.href = 'operation_batch_record.html';
         }
 
         /* CLOSING WITH SOMETHING KEYED AND NOT SAVED.
@@ -5481,13 +4778,7 @@
            everything at once, so somebody with two tabs half-filled has to
            lose both or keep both. This names each tab and lets each one be
            kept or dropped on its own, which is the actual decision. */
-        function closeBatchRecord(dest) {
-            /* Given a destination, that is where Leave goes — the X passes
-               null explicitly so a step that was offered and then cancelled
-               cannot leave the next batch standing as the way out. Called
-               with NO arguments (the dialog redrawing itself) it keeps
-               whatever was decided. */
-            if (arguments.length) _leaveTo = dest || null;
+        function closeBatchRecord() {
             const dirty = _dirtyTabIndices();
             if (!dirty.length) return _leaveBatchRecord();
 
@@ -5635,12 +4926,6 @@
             if (!host) return;
             host.classList.add('hidden');
             host.classList.remove('flex');
-            /* STAY PUTS THE PRESSES BACK. The title, the veil and the arrows
-               were already showing the batch somebody had pressed their way
-               to; saying Stay means they are not going, so the screen has to
-               go back to naming the batch it actually holds. Harmless on the
-               Leave route, which calls this and then navigates. */
-            _cancelStep();
         }
 
         async function confirmCloseBatchRecord() {
@@ -5693,10 +4978,53 @@
         }
         // ─────────────────────────────────────────────────────────
 
-        /* The nine shared reads. One function so a cold open, a step and the
-           background refresh of a snapshot all ask the SAME question. */
-        function _readShared() {
-            return Promise.all([
+        /* ── READY FOR SALE ───────────────────────────────────────────────
+           The ring had NO WAY to reach its last stop: updateTracker is only
+           ever called with 0, 1 or 2, and the line that would have moved it
+           said "Ready for Sale (stage 3) will be triggered by the Audit
+           module (future)". So every batch ever transplanted has sat on MAIN
+           NURSERY for good -- the office, over batch 226: "这个lifecycle
+           status都不动".
+
+           WHAT MOVES IT IS THE COMPANY'S ONE RULE FOR READY TO SELL, not a
+           second one invented here: 10 MONTHS OLD OR 1.5 m TALL, the office's
+           own sentence ("available stock must show 10 months and above
+           seedlings and also 1.5 m or above plot qty"). It is read out of
+           shared_stock_analysis.js -- the same file the Stock Analysis
+           Dashboard and the boss's AI agent read -- so the ring cannot come
+           to disagree with the figure those two quote. The node's own label
+           said ">1.5m / 12mo" and is corrected to 10mo with it, or the ring
+           would light over a label saying it is not ready yet.
+
+           AGE IS OFF THE KEYED SEED-IN DATE, like everything else that counts
+           a batch's months.
+
+           IT IS ASKED OF THE WHOLE BATCH, where classify asks per plot and
+           batch: the ring is one batch, so any plot of it at 1.5 m is ready,
+           while the dashboard sums the rows. Two readings of one rule, each
+           right for its own unit.
+
+           A HEIGHT THAT CANNOT BE READ LEAVES THE AGE HALF STANDING. The ring
+           is a picture and not a gate: a login that may not read the audit
+           table, or a dropped line, must not take the card down, and the
+           worst it can do is leave a tall young batch reading Main Nursery --
+           the ring lagging the dashboard, never claiming more than it. */
+        function _readyForSale(seedIn, heightRows) {
+            const SA = window.MJMStockAnalysis;
+            if (!SA) return false;              // the shared rule is the only rule
+            const ready = SA.readyDate(seedIn);
+            if (ready && ready <= new Date()) return true;
+            const h = SA.latestHeights(heightRows || []);
+            return Object.keys(h).some(k => h[k].avg != null && h[k].avg >= SA.HEIGHT_CM);
+        }
+
+        async function initDetail() {
+            try {
+                document.getElementById('f-datereceived').valueAsDate = new Date();
+                document.getElementById('t2-date').valueAsDate = new Date();
+                generateWorkerIcons();
+
+                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = await Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
                     _supabase.from('operation_trays').select('*'),
@@ -5724,49 +5052,8 @@
                     // Month Lock Calendar — Transplanting/Culling rows lock the
                     // same way DO/AL do, keyed to each row's own saved date.
                     // Tolerates the table not existing yet, same as elsewhere.
-            ]);
-        }
-
-        async function initDetail() {
-            /* DRAWN BEFORE ANYTHING IS READ, and in a try of its own. The
-               arrows need only the address and what the list left in
-               sessionStorage, so a report that is still loading — or one
-               whose load failed — still has a way on to the next batch
-               rather than only a way out. */
-            try { _drawBatchNav(); } catch (e) { console.warn('[batch nav]', e); }
-            try {
-                document.getElementById('f-datereceived').valueAsDate = new Date();
-                document.getElementById('t2-date').valueAsDate = new Date();
-                generateWorkerIcons();
-
-                /* THE NINE BELOW ARE THE SAME ON EVERY BATCH, so a step
-                   between batches carries them rather than downloading the
-                   whole ledger again — see _walkCache, which says what it
-                   refuses to carry and why. The month lock is NOT in it: it
-                   is a module loading itself, not data, so it is always
-                   asked. */
-                const _walked = _walkCache();
-                /* AND THE BATCH'S OWN SEVEN GO OUT NOW, beside the shared
-                   walk rather than one after another behind it — see
-                   _preBatch. On a step, where the walk is already in hand,
-                   this is the whole of the load: one round trip instead of
-                   seven. */
-                const _snap = (!_walked && !isNewBatch && batchIdParam) ? _snapCache(batchIdParam) : null;
-                const _pre = (!isNewBatch && batchIdParam) ? _preBatch(batchIdParam, _snap) : null;
-                const _shared = _walked || (_snap ? _snap.shared : await _readShared());
-                if (!_walked) _saveWalkCache(_shared);
-                if (!_snap && !isNewBatch && batchIdParam) _writeSnap(batchIdParam, _shared, _pre);
-                if (_snap) _refreshSnap(batchIdParam);
-                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = _shared;
-                /* Always asked — a module reading its own rows in, not an
-                   answer that can be carried — but asked ALONGSIDE the walk
-                   rather than after it. A failure is still RAISED, exactly
-                   as it was before: the prefetched promise only holds the
-                   error rather than rejecting, so nothing goes unhandled on
-                   a batch whose seeds row turns out to be missing. A new
-                   batch has no _pre and asks here, as it always did. */
-                if (_pre) { const _lockErr = await _pre.lock; if (_lockErr) throw _lockErr; }
-                else await MJMMonthLock.load(_supabase);
+                    MJMMonthLock.load(_supabase)
+                ]);
 
                 masterBatchesList = batchRes.data || [];
                 globalTrays = trayRes.data || [];
@@ -5812,9 +5099,17 @@
                     handleNewBatchSetup(); // Show latest batch number even when editing
                     document.getElementById('window-title').innerText = `Batch: ${batchIdParam}`;
                     
-                    // Asked at the top with the rest of this batch's questions
-                    // — see _readSeeds, which is where the query itself lives.
-                    const { data: srRows, error } = await (_pre ? _pre.seeds : _readSeeds(batchIdParam));
+                    // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
+                    // duplicate Seeds_Received rows from repeated Tab 1 saves
+                    // before the duplicate-guard existed — maybeSingle() throws
+                    // "JSON object requested, multiple rows returned" and the
+                    // whole page dies. Match the list page: newest row wins.
+                    const { data: srRows, error } = await _supabase.from('shared_inventory_logs')
+                        .select('*')
+                        .eq('transaction_type', 'Seeds_Received')
+                        .eq('batch_name', batchIdParam)
+                        .order('created_at', { ascending: false })
+                        .limit(1);
                     if (error) throw error;
                     const data = (srRows && srRows[0]) || null;
                     if (data) {
@@ -5885,63 +5180,56 @@
                         document.getElementById('time-received').innerText = 'Rec: ' + new Date(seedInDate).toLocaleDateString('en-MY', {day: '2-digit', month: 'short', year: 'numeric'});
                         updateTracker(1); // default: Received done, Pre-Nursery active
 
-                        /* EVERY await BELOW IS ON A QUESTION ALREADY ASKED,
-                           so the order here is the order these write to the
-                           screen and nothing more — it is no longer the
-                           order the network is spoken to in. */
-                        await loadSavedPlantingData(batchIdParam, _pre && _pre.plant);
+                        await loadSavedPlantingData(batchIdParam);
                         // The planting report's Empty Holes figure is counted from
                         // these, so they have to be in before it is worked out.
-                        await loadEmptyHoles(batchIdParam, _pre && _pre.holes);
-                        await loadSeedAuditData(batchIdParam, _pre && _pre.audit);
+                        await loadEmptyHoles(batchIdParam);
+                        await loadSeedAuditData(batchIdParam);
                         addTransplantRow();
                         // Pre-warm Audit Trail summary so its tab pie reflects audit progress immediately.
                         syncTab7();
                         // 1st Culling's allocation reads this and cannot wait for
                         // somebody to open Transplanting — see loadDtoneNurseryQty.
-                        await loadDtoneNurseryQty(batchIdParam, _pre && _pre.dtone);
+                        await loadDtoneNurseryQty(batchIdParam);
                         // …and every other tab, for the same reason (see prewarmAllTabs).
                         prewarmAllTabs();
                         // Populate "Last Edit" remark on every editable tab.
                         loadAllEditMeta(batchIdParam);
 
                         // Check if transplant data exists → advance lifecycle to Main Nursery
-                        const { data: transplantLogs } =
-                            _raiseIfThrew(await (_pre ? _pre.tlogs : _readTransplanted(batchIdParam)));
+                        const { data: transplantLogs } = await _supabase.from('shared_inventory_logs')
+                            .select('id')
+                            .eq('batch_name', batchIdParam)
+                            .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
+                            .limit(1);
                         if (transplantLogs && transplantLogs.length > 0) {
                             updateTracker(2); // Main Nursery stage
                             // …and on to Ready for Sale on the company's own
                             // rule — see _readyForSale. Its own try, because a
                             // picture must not stop the card being built.
                             try {
-                                const hr = _pre ? await _pre.heights : await _readHeights(batchIdParam);
+                                const hr = await _supabase.from('audit_height_records')
+                                    .select('plot, batch, sample_1, sample_2, sample_3, date')
+                                    .eq('batch', batchIdParam);
                                 if (_readyForSale(seedInDate, hr && hr.data)) updateTracker(3);
                             } catch (_) {}
                         }
                     } else { alert("Batch record not found."); window.location.href = 'operation_batch_record.html'; }
                 } else { window.location.href = 'operation_batch_record.html'; }
             } catch(e) { console.error("Data load error:", e); alert("Database Error:\n" + e.message); }
-            finally {
-                /* THE VEIL LIFTS WHATEVER HAPPENED. A load that failed still
-                   has to hand the page back — a report stuck behind
-                   "Loading batch 283…" for ever is worse than one showing an
-                   empty form with an error over it. Not lifted while a step
-                   is counting down: that veil is about the batch being
-                   pressed to, not this one. */
-                if (!_stepPending) { try { _stepVeil(false); } catch (_) {} }
-            }
         }
 
-        async function loadSavedPlantingData(batchId, pre) {
+        async function loadSavedPlantingData(batchId) {
             /* A different batch: forget the last one's reason, or its lock
                travels to a batch that has none. */
             _t2GapSaved = ''; _t2GapEditing = false; _t2GapBy = null;
             const gapBox0 = document.getElementById('t2-gap-note');
             if (gapBox0) gapBox0.value = '';
             syncT2GapLock();
-            // The query lives in _readPlanting; initDetail asks it at the top
-            // and hands the answer in, so this does not wait for the network.
-            const { data: logData } = _raiseIfThrew(await (pre || _readPlanting(batchId)));
+            const { data: logData } = await _supabase.from('shared_inventory_logs')
+                .select('*')
+                .eq('batch_name', batchId)
+                .in('transaction_type', ['Planted', 'Damaged_Seeds']);
 
             if (logData && logData.length > 0) {
                 document.getElementById('tray-rows-container').innerHTML = '';
@@ -7478,7 +6766,7 @@
 
            So it is loaded once at page load, before any tab is opened, and
            re-read by syncTab3 when that tab actually renders. */
-        async function loadDtoneNurseryQty(batch, pre) {
+        async function loadDtoneNurseryQty(batch) {
             const input = document.getElementById('t3-dtone-nursery-qty');
             const dateEl = document.getElementById('t3-dtone-nursery-date');
             if (!input) return;
@@ -7487,10 +6775,12 @@
             if (dateEl) dateEl.value = '';
             if (!b || b === '—') return;
             try {
-                // The query lives in _readDtone. A prefetched answer is for
-                // the batch initDetail asked about, so it is only taken
-                // where this is still that batch.
-                const { data: dtRows } = _raiseIfThrew(await ((pre && b === batchIdParam) ? pre : _readDtone(b)));
+                const { data: dtRows } = await _supabase.from('shared_inventory_logs')
+                    .select('quantity_change, transaction_date, created_at')
+                    .eq('batch_name', b)
+                    .eq('transaction_type', 'DTone_Nursery_Qty')
+                    .order('created_at', { ascending: false })
+                    .limit(1);
                 if (dtRows && dtRows[0] && dtRows[0].quantity_change != null) {
                     input.value = dtRows[0].quantity_change;
                     /* The day it was counted. A row saved before this box
@@ -9031,7 +8321,7 @@
             if (which === 'empty') renderEmptyHoles();
         }
 
-        async function loadEmptyHoles(batchId, pre) {
+        async function loadEmptyHoles(batchId) {
             const batch = (batchId || document.getElementById('f-batchno')?.value || '').trim();
             t2_emptyHoles = {};
             _t2EhLoadedFor = batch || null;
@@ -9042,10 +8332,11 @@
             if (!applyEmptyHoleVisibility()) { _t2EhLoadedFor = null; renderEmptyHoles(); return; }
             if (!batch) { renderEmptyHoles(); return; }
             try {
-                // The query lives in _readEmptyHoles. A prefetched answer is
-                // for the batch initDetail asked about, so it is only taken
-                // where this is still that batch.
-                const { data, error } = await ((pre && batch === batchIdParam) ? pre : _readEmptyHoles(batch));
+                const { data, error } = await _supabase.from('shared_inventory_logs')
+                    .select('plot_name, remark, created_at')
+                    .eq('batch_name', batch)
+                    .eq('transaction_type', 'Empty_Hole')
+                    .order('created_at', { ascending: true });
                 if (error) throw error;
                 (data || []).forEach(r => {
                     const k = _ehKey(r.plot_name);
@@ -12967,7 +12258,7 @@ Thank you.`;
         function printSeedAuditPdf() { return _printSeedDoc('audit'); }
         function printPlantingDamagePdf() { return _printSeedDoc('planting'); }
 
-        async function loadSeedAuditData(batchId, pre) {
+        async function loadSeedAuditData(batchId) {
             document.getElementById('t8-bag-rows-container').innerHTML = '';
             document.getElementById('t8-batch-remark').value = '';
             seedAuditRowCount = 0;
@@ -12975,10 +12266,23 @@ Thank you.`;
             loadFilledPackingList(batchId);
 
             try {
-                // The four queries live in _readSeedAudit; initDetail asks
-                // them at the top and hands the answers in.
-                const [auditRes, emailRes, noteRes, actionRes] =
-                    (await (pre || _readSeedAudit(batchId))).map(_raiseIfThrew);
+                const [auditRes, emailRes, noteRes, actionRes] = await Promise.all([
+                    _supabase.from('shared_inventory_logs')
+                        .select('*').eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit')
+                        .order('created_at', { ascending: true }),
+                    _supabase.from('shared_inventory_logs')
+                        .select('created_at, transaction_date, last_edited_at')
+                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Email')
+                        .maybeSingle(),
+                    _supabase.from('shared_inventory_logs')
+                        .select('remark')
+                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Note')
+                        .maybeSingle(),
+                    _supabase.from('shared_inventory_logs')
+                        .select('transaction_date, remark')
+                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Action')
+                        .maybeSingle()
+                ]);
 
                 const auditLogs = auditRes.data || [];
                 if (auditLogs.length > 0) {
@@ -19183,7 +18487,6 @@ Thank you.`;
 
       async function verify(tabIdx) {
         if (!isVerifier && !isAdmin) return;
-        _dropSnaps();
         const batch = currentBatchId();
         if (!batch) { alert('Save Tab 1 first to assign a batch number.'); return; }
         if (_denySignOffUnsaved(tabIdx, 'verified', 'verify')) return;
@@ -19210,7 +18513,6 @@ Thank you.`;
 
       async function unverify(tabIdx) {
         if (!isVerifier && !isAdmin) return;
-        _dropSnaps();
         const batch = currentBatchId();
         if (!batch) return;
         const stage = STAGE_BY_TAB[tabIdx];
@@ -19392,7 +18694,6 @@ Thank you.`;
       // ── Per-row verify / unverify / clear (tabs 3–6) ─────────────
       async function rowVerify(tabIdx, keyEnc) {
         if (!isVerifier && !isAdmin) return;
-        _dropSnaps();
         const key   = decodeURIComponent(keyEnc);
         const batch = currentBatchId();
         if (!batch || !key) return;
@@ -19434,7 +18735,6 @@ Thank you.`;
          nothing else, so verifying the LAST row left the ring and the tick
          showing the state before it until somebody reloaded. */
       function _afterRowSignOff(tabIdx) {
-        _dropSnaps();
         if (tabIdx === 3 && typeof window.calcTransplanting === 'function') {
           try { window.calcTransplanting(); } catch (e) { console.warn(e); }
         }
