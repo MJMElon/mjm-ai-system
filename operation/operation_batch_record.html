@@ -148,7 +148,6 @@
                 <button id="tab-completed" class="list-tab-btn list-tab-inactive" onclick="switchListTab('completed')" title="A batch moves here automatically once every plot has nothing left standing in it — 3rd culled less drone map quantity is nought. A plot all sold out is nought either way. Any plot still carrying a balance keeps the batch in Active.">Completed</button>
                 <button id="tab-amendment" class="list-tab-btn list-tab-inactive" onclick="switchListTab('amendment')" title="Work waiting to be DONE on a batch: a report HQ sent back, or a figure the report itself is asking about — a drone map that does not tally, a planting gap with no reason against it. Open one and it lands on the tab that needs it. Once it is answered the batch moves to the To Check List.">To Do List</button>
                 <button id="tab-tocheck" class="list-tab-btn list-tab-inactive" onclick="switchListTab('tocheck')" title="Reports that are filled in and still waiting for somebody to check them: Seeds In, Seed Audit, Planting &amp; Damage, Transplanting and 1st Culling. 2nd and 3rd Culling are not counted here.">To Check List</button>
-                <button id="tab-tray" class="list-tab-btn list-tab-inactive" onclick="switchListTab('tray')" title="Every pre-nursery tray: how many holes are free, and which batch is taking up the rest. A tray frees up as its seedlings are culled or transplanted out.">Tray Status</button>
             </div>
 
             <!-- 2nd Cull lives here: its month bar and the month status line. Shown only on that tab. -->
@@ -1093,6 +1092,9 @@
             /* A tab somebody may not open is not opened, however they got
                here — a restored session, a stale button, the address bar. */
             if ((tabName === 'tocheck' || tabName === 'cull2') && !canReview) tabName = 'active';
+            /* Tray Status was taken off the list (the office, Dec 2026). A session
+               remembered on it opens Active instead. */
+            if (tabName === 'tray') tabName = 'active';
             currentListTab = tabName;
             currentPage = 1;
 

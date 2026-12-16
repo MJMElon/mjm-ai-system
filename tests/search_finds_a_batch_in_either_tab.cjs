@@ -124,8 +124,8 @@ const ROWS = {
     filterLedger();
     await new Promise(r => setTimeout(r, 250));
     const note = document.getElementById('list-search-note');
-    const lit  = ['active', 'completed', 'amendment', 'tocheck', 'tray']
-      .find(n => document.getElementById('tab-' + n).className.includes('list-tab-active'));
+    const lit  = ['active', 'completed', 'amendment', 'tocheck']
+      .find(n => document.getElementById('tab-' + n) && document.getElementById('tab-' + n).className.includes('list-tab-active'));
     return {
       /* The tab that is LIT, not the one asked for -- a search may have moved
          the page, and the lit chip is what somebody looking at it would say
@@ -152,7 +152,7 @@ const ROWS = {
   const amend235   = await look('amendment', '235');
   const amend237   = await look('amendment', '237');
   const check236   = await look('tocheck', '236');
-  const tray235    = await look('tray', '235');
+  const noTrayTab  = await page.evaluate(() => !document.getElementById('tab-tray'));
 
   const names = (r) => r.rows.map(x => x[0]);
   const first = (r) => (r.rows[0] || []);
@@ -200,7 +200,7 @@ const ROWS = {
     ['the To Do List does not move', amend235.tab === 'amendment' && !names(amend235).includes('235')],
     ['it still answers its own question', names(amend237).includes('237')],
     ['To Check does not move either', check236.tab === 'tocheck' && !names(check236).includes('236')],
-    ['and Tray Status is left alone', tray235.tab === 'tray' && !names(tray235).includes('235')],
+    ['there is no Tray Status tab (the office took it off)', noTrayTab],
 
     ['no page errors', errs.length === 0]
   ];
