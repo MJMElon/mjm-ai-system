@@ -56,7 +56,8 @@ for (let n = 30101; n <= 30115; n++) scans.push({ consent_id: 7, barcode: '0' + 
 scans.push({ consent_id: 7, barcode: '030116', keyed_by_hand: true, do_number: 'DO-BG8WA101', scanned_at: '2026-11-06T02:05:00Z' });
 for (let n = 30801; n <= 30805; n++) scans.push({ consent_id: 99, barcode: '0' + n, do_number: 'DO-BG8WA102', scanned_at: '2026-11-08T02:00:00Z' });
 const d = ctx.__d(c, scans, []);
-ok(d.total === 30 && d.scanned === 20 && d.typed === 1 && d.missing === 9, '30 given, 20 scanned, 1 keyed by hand, 9 not scanned', [d.total, d.scanned, d.typed, d.missing]);
+// On the PDF a keyed-by-hand seal counts as scanned (green); the screen still shows it apart.
+ok(d.total === 30 && d.scanned === 21 && d.missing === 9 && d.typed === undefined, '30 given, 21 scanned (the keyed one included), 9 not scanned', [d.total, d.scanned, d.typed, d.missing]);
 ok(d.groups.length === 2 && d.groups[0].do === 'DO-BG8WA101' && d.groups[0].qty === 16, 'grouped by DO, oldest first, the keyed seal counted on its DO', d.groups);
 ok(d.groups[0].runs === '030101 – 030116' && d.groups[1].runs === '030801 – 030805', 'seal numbers as runs', d.groups.map((g) => g.runs));
 
@@ -76,7 +77,7 @@ else {
       ok(/SEAL SCAN RECORD/.test(txt) && /BG8WA1/.test(txt) && /LEE YOK JIN/.test(txt), 'the title, the order and the customer are on it');
       ok(/DO-BG8WA101/.test(txt) && /DO-BG8WA102/.test(txt), 'every DO is on it');
       ok(/030120/.test(txt) && /030810/.test(txt), 'every seal given is on it');
-      ok(/Keyed by hand/.test(txt) && /Not scanned/.test(txt), 'the key names all three states');
+      ok(/Scanned/.test(txt) && /Not scanned/.test(txt) && !/Keyed by hand/i.test(txt), 'the key is Scanned and Not scanned, no keyed by hand on the paper');
     }
     console.log(bad ? '\n' + bad + ' FAILED' : '\nall passed'); process.exit(bad ? 1 : 0);
   })().catch((e) => { console.log('FAIL  ' + e.message); process.exit(1); });

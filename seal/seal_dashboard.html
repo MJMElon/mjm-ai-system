@@ -1542,9 +1542,9 @@ function sealLogHtml(c, scans, siblings) {
 /* SEAL SCAN RECORD: the PDF a customer is given as proof of which seals were
    scanned on their order. Built from the SAME match as the seal log above
    (sealScanMap), so the paper cannot disagree with the screen. Read only:
-   nothing is written. Keyed by hand is shown as its own colour, because a
-   seal whose label would not read was not scanned and the proof should not
-   say it was. */
+   nothing is written. On the PDF a seal with a scan record of any kind is
+   green, keyed by hand included, and a seal with none is grey (the office:
+   keyed by hand is for the system only, the screen still shows it). */
 let _jspdfLoad = null;
 function loadJsPDF() {
   if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
@@ -1573,8 +1573,7 @@ function sealScanRecordData(c, scans, siblings) {
   const seals = [];
   issued.forEach((r) => { for (let n = r.s; n <= r.e; n++) seals.push({ n, code: sealCode(n, r.w), hit: byNo.get(n) || null }); });
   const total = seals.length;
-  const scanned = seals.filter((x) => x.hit && !x.hit.typed).length;
-  const typed = seals.filter((x) => x.hit && x.hit.typed).length;
+  const scanned = seals.filter((x) => x.hit).length;
   const byDo = new Map();
   seals.forEach((x) => {
     if (!x.hit) return;
@@ -1591,7 +1590,7 @@ function sealScanRecordData(c, scans, siblings) {
   };
   const groups = [...byDo.values()].sort((a, b) => (a.do === '') - (b.do === '') || String(a.at).localeCompare(String(b.at)))
     .map((g) => ({ do: g.do, at: g.at, qty: g.list.length, runs: runsOf(g.list) }));
-  return { seals, total, scanned, typed, missing: total - scanned - typed, groups };
+  return { seals, total, scanned, missing: total - scanned, groups };
 }
 async function downloadSealScanRecord(id, btn) {
   const c = (consentsOpen || []).find((x) => String(x.id) === String(id));
@@ -1635,8 +1634,7 @@ async function downloadSealScanRecord(id, btn) {
     y += field('Seals given', normRanges(c.seal_ranges || []).map((r) => r.s === r.e ? sealCode(r.s, r.w) : sealCode(r.s, r.w) + ' – ' + sealCode(r.e, r.w)).join(', '), M, y, W - 2 * M) + 3;
     // Summary tiles.
     const tiles = [['Seals given', d.total, [241, 245, 249], [30, 41, 59]], ['Scanned', d.scanned, [220, 252, 231], [21, 128, 61]]];
-    if (d.typed) tiles.push(['Keyed by hand', d.typed, [254, 243, 199], [180, 83, 9]]);
-    tiles.push(['Not scanned', d.missing, [255, 255, 255], [100, 116, 139]]);
+    tiles.push(['Not scanned', d.missing, [241, 245, 249], [100, 116, 139]]);
     const tw = (W - 2 * M - (tiles.length - 1) * 4) / tiles.length;
     tiles.forEach((t, i) => {
       const x = M + i * (tw + 4);
@@ -1680,9 +1678,8 @@ async function downloadSealScanRecord(id, btn) {
       if (col === 0 && i > 0) y += bh + gap;
       if (col === 0) need(bh);
       const bx = M + col * (bw + gap);
-      if (x.hit && !x.hit.typed) { doc.setFillColor(220, 252, 231); doc.setDrawColor(74, 222, 128); doc.setTextColor(21, 101, 52); }
-      else if (x.hit) { doc.setFillColor(254, 243, 199); doc.setDrawColor(251, 191, 36); doc.setTextColor(146, 64, 14); }
-      else { doc.setFillColor(255, 255, 255); doc.setDrawColor(203, 213, 225); doc.setTextColor(148, 163, 184); }
+      if (x.hit) { doc.setFillColor(220, 252, 231); doc.setDrawColor(74, 222, 128); doc.setTextColor(21, 101, 52); }
+      else { doc.setFillColor(226, 232, 240); doc.setDrawColor(203, 213, 225); doc.setTextColor(100, 116, 139); }
       doc.roundedRect(bx, y, bw, bh, 1.2, 1.2, 'FD');
       doc.text(x.code, bx + bw / 2, y + 4.2, { align: 'center' });
     });
@@ -1690,8 +1687,7 @@ async function downloadSealScanRecord(id, btn) {
     // Key.
     need(8);
     const keys = [[[220, 252, 231], [74, 222, 128], 'Scanned']];
-    if (d.typed) keys.push([[254, 243, 199], [251, 191, 36], 'Keyed by hand (label could not be read)']);
-    keys.push([[255, 255, 255], [203, 213, 225], 'Not scanned']);
+    keys.push([[226, 232, 240], [203, 213, 225], 'Not scanned']);
     let kx = M;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...grey);
     keys.forEach((k) => {
