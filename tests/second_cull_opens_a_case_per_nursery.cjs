@@ -27,7 +27,7 @@ const LOGS = [
   { id: 4, transaction_type: 'Transplanted', plot_name: 'B9-R', batch_name: '263', transaction_date: '2026-08-06', quantity_change: 100 },
 ];
 
-async function open(browser, day, status) {
+async function open(browser, day, status, culls) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   await page.addInitScript(([logs, day, status]) => {
     const RealDate = Date;
@@ -59,7 +59,7 @@ async function open(browser, day, status) {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'u1', email: 't@t' } } } }),
         getUser: async () => ({ data: { user: { id: 'u1', email: 't@t' } } }),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };
-  }, [LOGS, day, status]);
+  }, [LOGS.concat(culls || []), day, status]);
   await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
   await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   await page.route('**/@supabase/supabase-js**', r => r.fulfill({ contentType: 'text/javascript',
@@ -88,6 +88,41 @@ const row = (n, o) => Object.assign({ nursery: n, opened: false, nelos_case_id: 
   is(/B9-R/.test(bnn.p_body || ''), false, 'a -R plot is not on it');
   const u2 = opens.find(a => a.p_nursery === 'UNN2') || {};
   is(u2.p_body, '', 'a nursery with nothing due is recorded with no case');
+  await page.close();
+
+  /* A PLOT ALREADY CULLED IS NOT ASKED FOR AGAIN -- the office's own U13.
+     "U13 虽然schedule上是12月的2nd cull, 但实际上我11月已经提早做了, 你看日期
+      我是填11月12日 ... 如果该月的list里面有batch in a plot 已经verify了 就要
+      remove". The due rule is a date and cannot know somebody went early. */
+  const CULLED = [
+    { id: 90, transaction_type: '2nd_Culling', plot_name: 'B3', batch_name: '260',
+      quantity_change: 0, remark: '2nd Culling. Alive: 100, Dead: 0, Cull: 0%. Transplanted: 100. CullDate: 2026-11-12' },
+    { id: 91, transaction_type: '2nd_Culling', plot_name: 'U2', batch_name: '262',
+      quantity_change: 3, remark: '2nd Culling. Alive: 97, Dead: 3, Cull: 3%. Transplanted: 100. CullDate: 2026-11-20' },
+  ];
+  page = await open(browser, 8, [row('BNN'), row('UNN1'), row('UNN2')], CULLED);
+  opens = await page.evaluate(() => window.__calls.filter(c => c.fn === 'nops_2nd_cull_open_fc').map(c => c.args));
+  const bnnC = opens.find(a => a.p_nursery === 'BNN') || {};
+  is(/B3: batch 261/.test(bnnC.p_body || ''), true, 'the batch of the plot still owed is on the case');
+  is(/260/.test(bnnC.p_body || ''), false, 'the batch culled in November is not');
+  is(bnnC.p_plots, 'B3', 'the plot stays while one of its two batches is owed');
+  const unn1C = opens.find(a => a.p_nursery === 'UNN1') || {};
+  is(unn1C.p_body, '', 'a nursery whose only due batch is culled is recorded with no case');
+  is(unn1C.p_plots, '', 'and so names no plot for the drone case either');
+  /* THE CONTROL: it comes off the CASE and stays on the office's own list,
+     where it reads Verified. A removal that took it off both would hide work
+     the office has to be able to see at a glance. */
+  const listed = await page.evaluate(async () => {
+    switchListTab('cull2');
+    for (let i = 0; i < 60 && (typeof cull2Rows === 'undefined' || cull2Rows === null); i++)
+      await new Promise(r => setTimeout(r, 100));
+    return [...document.querySelectorAll('#ledger-body tr')]
+      .map(tr => tr.innerText.replace(/\s+/g, ' ').trim());
+  });
+  is(listed.some(t => /\bU2\b/.test(t) && /Verified/i.test(t)), true,
+     'the list beside it still shows the culled plot, read-only and Verified');
+  is(listed.some(t => /\bB3\b/.test(t) && /\b261\b/.test(t)), true,
+     'and still offers the batch that is owed');
   await page.close();
 
   // 5 December: nothing is opened.

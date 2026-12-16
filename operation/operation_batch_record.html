@@ -1030,10 +1030,36 @@
                 const todo = (st || []).filter(r => !r.opened).map(r => r.nursery);
                 if (!todo.length) return;
                 const due = await c2DueFor(month);
+                /* A PLOT ALREADY CULLED IS NOT ASKED FOR AGAIN. The office,
+                   over U13 on the December case: "U13 虽然schedule上是12月的
+                   2nd cull, 但实际上我11月已经提早做了 … 如果该月的list里面有
+                   batch in a plot 已经verify了 就要remove". The due rule is a
+                   date — the fourth month after the first transplant — and it
+                   cannot know somebody went early. So the record is asked:
+                   a batch in a plot carrying a 2nd cull row is work that is
+                   done, and the case is a list of work that is NOT.
+
+                   IT IS THE SAME TEST THE LIST BESIDE IT CALLS "VERIFIED",
+                   so the case and the list cannot say different things about
+                   one row. Saving on that list writes the Row_Verification
+                   too, and a save whose verification failed says so in a
+                   toast — reading the sign-off instead would put such a plot
+                   back on the case, which is somebody walking a plot for work
+                   already recorded.
+
+                   A READ THAT FAILED OPENS NOTHING. The case opens ONCE a
+                   month and the database returns early ever after, so a list
+                   that could not be checked is a list that is wrong for the
+                   month with no way back. Throwing leaves the month unopened
+                   and the five-minute sweep asks again. */
+                const culled = new Set(
+                    (await c2ReadCull2([...new Set(due.map(d => d.batch))]))
+                        .map(l => c2LogKey(l.batch_name, l.plot_name)));
+                const left = due.filter(d => !culled.has(c2LogKey(d.batch, d.plot)));
                 const numOf = (b) => parseInt(String(b).replace(/\D/g, ''), 10) || 0;
                 for (const n of todo) {
                     const byPlot = new Map();
-                    due.filter(d => d.nursery === n).forEach(d => {
+                    left.filter(d => d.nursery === n).forEach(d => {
                         if (!byPlot.has(d.plot)) byPlot.set(d.plot, []);
                         byPlot.get(d.plot).push(d.batch);
                     });
@@ -1209,6 +1235,12 @@
         }
         function c2MonthLabel(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }); }
         function c2PlotKey(p) { return String(p || '').trim().split(/\s+/)[0].toUpperCase(); }
+        /* THE KEY A 2ND CULL RECORD IS MATCHED ON: one plot AND one batch,
+           which is the unit the office named — "batch in a plot". A plot with
+           one batch culled and one not keeps its row on the case, carrying
+           only the batch still owed. Spelled once: the list below matches its
+           saved figures on it and the case opener drops its plots by it. */
+        function c2LogKey(batch, plot) { return String(batch || '').trim() + '#' + c2PlotKey(plot); }
         function c2NurseryOf(plot) {
             if (plot.startsWith('B')) return 'BNN';
             if (plot.startsWith('U')) return 'UNN1';
@@ -1261,6 +1293,20 @@
                 return due;
         }
 
+        /* THE 2ND CULL ALREADY RECORDED for these batches. ONE READ, TWO
+           READERS: the list below draws each saved figure out of it, and the
+           case opener drops the plots it names. Two reads of one fact drift,
+           and the drift here is a case listing a plot the list beside it
+           already shows as done. */
+        async function c2ReadCull2(batches) {
+            if (!batches.length) return [];
+            return await c2ReadAll(() => _supabase.from('shared_inventory_logs')
+                .select('id, plot_name, batch_name, quantity_change, remark')
+                .eq('transaction_type', '2nd_Culling')
+                .in('batch_name', batches)
+                .order('id', { ascending: true }));
+        }
+
         async function loadCull2Month(month) {
             cull2Month = month;
             const bar = document.getElementById('cull2-month-input');
@@ -1276,13 +1322,9 @@
                 const transMap = new Map();
                 const breedOf = new Map();
                 if (dueBatches.length) {
-                    const logs = await c2ReadAll(() => _supabase.from('shared_inventory_logs')
-                        .select('id, plot_name, batch_name, quantity_change, remark')
-                        .eq('transaction_type', '2nd_Culling')
-                        .in('batch_name', dueBatches)
-                        .order('id', { ascending: true }));
+                    const logs = await c2ReadCull2(dueBatches);
                     logs.forEach(l => {
-                        const k = String(l.batch_name || '').trim() + '#' + c2PlotKey(l.plot_name);
+                        const k = c2LogKey(l.batch_name, l.plot_name);
                         const rem = String(l.remark || '');
                         const cd = rem.match(/CullDate:\s*(\d{4}-\d{2}-\d{2})/);
                         const mu = rem.match(/MapUrl:(\S+)/);
@@ -1300,7 +1342,7 @@
                         .order('id', { ascending: true }));
                     trans.forEach(t => {
                         const b = String(t.batch_name || '').trim();
-                        const k = b + '#' + c2PlotKey(t.plot_name);
+                        const k = c2LogKey(b, t.plot_name);
                         transMap.set(k, (transMap.get(k) || 0) + (Number(t.quantity_change) || 0));
                         if (!breedOf.has(b) && t.breed_name) breedOf.set(b, t.breed_name);
                     });
@@ -1308,7 +1350,7 @@
                 const [y, m] = month.split('-').map(Number);
                 const dueText = new Date(y, m - 1, 14).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
                 due.forEach(d => {
-                    const k = d.batch + '#' + d.plot;
+                    const k = c2LogKey(d.batch, d.plot);
                     const lg = logMap.get(k);
                     d.dueText = dueText;
                     d.transplanted = transMap.get(k) || 0;
