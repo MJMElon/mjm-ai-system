@@ -339,6 +339,19 @@
       <div id="mm-map">The map is loading…</div>
       <div id="mm-pin-list" style="margin-top:10px;"></div>
 
+      <div class="mm-h">Alert (the clock)</div>
+      <div class="muted" style="margin-bottom:8px;">A guard holds the clock on Mata Malam for 2 seconds. The phones of that nursery's workers, the FC and Assistant FC set below and the office list are told at once, every minute, until an FC or Assistant FC presses OK. With no answer it goes to every nursery after the first number, and stops after the second. The guard's screen offers the numbers below.</div>
+      <div class="mm-timing">
+        <label>Tell every nursery after (minutes)
+          <input class="mm-in" type="number" id="mm-al-esc" min="0" max="30" step="1" oninput="mmDirty()"></label>
+        <label>Stop after (minutes)
+          <input class="mm-in" type="number" id="mm-al-max" min="1" max="60" step="1" oninput="mmDirty()"></label>
+      </div>
+      <div id="mm-al-phones" style="margin-top:8px;"></div>
+      <div class="muted" style="margin:10px 0 6px;">Who is told besides the workers. An FC or Assistant FC of a nursery is told about that nursery first and may press OK. The office is told every time and cannot answer. Each person switches on the alert once on their phone in the FC Portal.</div>
+      <div id="mm-al-people"></div>
+      <button type="button" class="btn" style="margin-top:6px;background:#fff;color:#4c1d95;border:1.5px dashed #c4b5fd;" onclick="mmAlAdd()">+ Add person</button>
+
       <div class="flex items-center gap-3" style="margin-top:16px;">
         <button class="btn" id="mm-save" onclick="mmSave()">Save Mata Malam</button>
         <span id="mm-status" class="muted"></span>
@@ -1112,9 +1125,88 @@ function mmNpAdd() {
   const all = $('mm-np-reasons').querySelectorAll('input');
   if (all.length) all[all.length - 1].focus();
 }
+/* ── The alert (the clock): who is told and the numbers to ring ──
+   Kept in the same row under settings.alert. The database reads it
+   (shared/RUN_ME_mata_malam_alert.sql), so the keys are that file's:
+   escalateMinutes, maxMinutes, phones { CODE: [number] },
+   people [ { user_id, name, kind fc or office, nursery } ]. */
+let mmStaff = [];        // [{ id, name }] the staff accounts a person can be picked from
+function mmAlDefault() { return { escalateMinutes: 3, maxMinutes: 10, phones: {}, people: [] }; }
+function mmAlRead(saved) {
+  const a = (saved && saved.alert) || {};
+  const out = mmAlDefault();
+  if (Number.isInteger(a.escalateMinutes) && a.escalateMinutes >= 0) out.escalateMinutes = a.escalateMinutes;
+  if (Number.isInteger(a.maxMinutes) && a.maxMinutes >= 1) out.maxMinutes = a.maxMinutes;
+  Object.entries(a.phones || {}).forEach(([k, v]) => { if (Array.isArray(v)) out.phones[k] = v.map(String); });
+  (Array.isArray(a.people) ? a.people : []).forEach(x => {
+    if (x && x.user_id) out.people.push({ user_id: String(x.user_id), name: String(x.name || ''),
+      kind: x.kind === 'office' ? 'office' : 'fc', nursery: x.nursery || '' });
+  });
+  return out;
+}
+async function mmAlLoadStaff() {
+  try {
+    const { data, error } = await _supabase.from('shared_profiles').select('id, full_name, email, user_type').order('full_name');
+    if (error) throw error;
+    mmStaff = (data || []).filter(p => String(p.user_type || '').toLowerCase() !== 'customer')
+      .map(p => ({ id: p.id, name: (p.full_name || p.email || p.id).trim() }));
+  } catch (e) { mmStaff = []; }
+}
+function mmAlRender() {
+  if (!mm) return;
+  $('mm-al-esc').value = mm.alert.escalateMinutes;
+  $('mm-al-max').value = mm.alert.maxMinutes;
+  const ph = $('mm-al-phones');
+  ph.innerHTML = '';
+  mmLocs.filter(l => mm.locations[l.code] && mm.locations[l.code].active).forEach(l => {
+    const row = document.createElement('label');
+    row.className = 'flex items-center gap-2';
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
+    row.innerHTML = '<span style="min-width:70px;font-weight:700;"></span><input class="mm-in" type="text" maxlength="60" placeholder="FC phone number, more than one with a comma" style="flex:1;max-width:360px;">';
+    row.querySelector('span').textContent = l.name;
+    const inp = row.querySelector('input');
+    inp.value = (mm.alert.phones[l.code] || []).join(', ');
+    inp.oninput = () => {
+      mm.alert.phones[l.code] = inp.value.split(',').map(x => x.replace(/[^0-9+]/g, '')).filter(Boolean);
+      mmDirty();
+    };
+    ph.appendChild(row);
+  });
+  const box = $('mm-al-people');
+  box.innerHTML = '';
+  const kinds = mmLocs.filter(l => mm.locations[l.code] && mm.locations[l.code].active)
+    .map(l => ({ v: 'fc|' + l.code, t: 'FC / Assistant FC of ' + l.name }))
+    .concat([{ v: 'office|', t: 'Office (every alert)' }]);
+  mm.alert.people.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
+    row.innerHTML = '<select class="mm-in" style="flex:1;max-width:240px;"></select><select class="mm-in" style="flex:1;max-width:240px;"></select><button type="button" class="btn" style="background:#fff;color:#b91c1c;border:1.5px solid #fecaca;padding:6px 10px;" title="Remove">✕</button>';
+    const [who, kind] = row.querySelectorAll('select');
+    const opts = mmStaff.slice();
+    if (p.user_id && !opts.some(o => o.id === p.user_id)) opts.unshift({ id: p.user_id, name: p.name || p.user_id });
+    who.innerHTML = '<option value="">Pick a person</option>' + opts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');
+    who.value = p.user_id || '';
+    kind.innerHTML = kinds.map(k => `<option value="${esc(k.v)}">${esc(k.t)}</option>`).join('');
+    kind.value = p.kind === 'office' ? 'office|' : 'fc|' + (p.nursery || '');
+    if (!kind.value) kind.value = kinds[0] ? kinds[0].v : 'office|';
+    who.onchange = () => { const o = opts.find(x => x.id === who.value); p.user_id = who.value; p.name = o ? o.name : ''; mmDirty(); };
+    kind.onchange = () => { const [k, n] = kind.value.split('|'); p.kind = k; p.nursery = n || ''; mmDirty(); };
+    if (!p.kind) kind.onchange();
+    row.querySelector('button').onclick = () => { mm.alert.people.splice(i, 1); mmDirty(); mmAlRender(); };
+    box.appendChild(row);
+  });
+}
+function mmAlAdd() {
+  if (!mm) return;
+  mm.alert.people.push({ user_id: '', name: '', kind: '', nursery: '' });
+  mmDirty();
+  mmAlRender();
+}
 const MM_MAX_SLOTS = 12;
 const MM_COLORS = ['#16a34a', '#d97706', '#7c3aed', '#db2777', '#2563eb'];
 let mm = null;            // the draft on screen
+let mmSavedRaw = {};      // the row as read, so a key this card does not draw is saved back untouched
 let mmLocs = [];          // [{ code, name }]
 let mmSel = null;         // the location a click on the map adds a pin to
 let mmPinSel = -1;        // the pin that is highlighted, as an index into mm.pins
@@ -1174,7 +1266,7 @@ function mmRenderLocs() {
   }).join('') || '<div class="muted">No location is listed yet. They come from the Location card above.</div>';
 }
 
-function mmSetActive(i, on) { mm.locations[mmLocs[i].code].active = !!on; mmDirty(); mmRenderLocs(); mmRenderPins(); }
+function mmSetActive(i, on) { mm.locations[mmLocs[i].code].active = !!on; mmDirty(); mmRenderLocs(); mmRenderPins(); mmAlRender(); }
 function mmSetTime(i, j, el) {
   const box = el.closest('.mm-time');
   const v = box.querySelector('.mm-hh').value + ':' + box.querySelector('.mm-mi').value;
@@ -1400,7 +1492,9 @@ async function loadMataMalam() {
     mmLocs.sort((a, b) => (mmIsMain(a.code) ? 0 : 1) - (mmIsMain(b.code) ? 0 : 1) || a.code.localeCompare(b.code, 'en', { numeric: true }));
 
     const saved = (set.data && set.data.settings) || {};
-    mm = { locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [], noPatrol: { seconds: MM_DEFAULT_NO_PATROL.seconds, reasons: MM_DEFAULT_NO_PATROL.reasons.slice() } };
+    mmSavedRaw = saved;
+    if (!mmStaff.length) await mmAlLoadStaff();
+    mm = { alert: mmAlRead(saved), locations: {}, timing: { ...MM_DEFAULT_TIMING }, pins: [], noPatrol: { seconds: MM_DEFAULT_NO_PATROL.seconds, reasons: MM_DEFAULT_NO_PATROL.reasons.slice() } };
     mmPinSel = -1;
     mmLocs.forEach(l => {
       const s = (saved.locations || {})[l.code] || {};
@@ -1440,6 +1534,7 @@ async function loadMataMalam() {
     if (Array.isArray(np.reasons)) mm.noPatrol.reasons = np.reasons.map(r => String(r || '').trim()).filter(Boolean).slice(0, 20);
     $('mm-np-secs').value = mm.noPatrol.seconds;
     mmNpRender();
+    mmAlRender();
     mmCanSave = true;
     mmUnsaved = false;
     note.textContent = set.data && set.data.updated_at
@@ -1488,6 +1583,14 @@ async function mmSave() {
     });
     if (twin) problem = `${twin.name} has two pins with the same name. Each pin is its own check-in on the phone, so give each a name of its own.`;
   }
+  const alEsc = Number($('mm-al-esc').value), alMax = Number($('mm-al-max').value);
+  if (!problem) {
+    if (!Number.isInteger(alEsc) || alEsc < 0 || alEsc > 30) problem = 'Tell every nursery after must be between 0 and 30 minutes.';
+    else if (!Number.isInteger(alMax) || alMax < 1 || alMax > 60) problem = 'Stop after must be between 1 and 60 minutes.';
+    else if (alMax <= alEsc) problem = 'Stop after must be longer than Tell every nursery after.';
+    else if (mm.alert.people.some(p => !p.user_id)) problem = 'An alert person has no name picked. Pick one or remove the row with the ×.';
+    else if (new Set(mm.alert.people.map(p => p.user_id)).size !== mm.alert.people.length) problem = 'The same person is on the alert list twice.';
+  }
   if (problem) { status.innerHTML = `<span style="color:#b91c1c">${esc(problem)}</span>`; return; }
 
   const settings = { locations: {}, timing: { opensBeforeMinutes: opens, windowMinutes: win, pinRangeMeters: pinRange, minTrackMeters: minTrack, historyDays }, pins: [],
@@ -1498,6 +1601,11 @@ async function mmSave() {
     mmPinsOf(l.code).forEach(p => settings.pins.push({
       name: String(p.name || '').trim() || l.name, location: l.code, lat: p.lat, lng: p.lng }));
   });
+  /* The alert keys, and any key this card does not draw, ride along: the row is written whole. */
+  const alert = { escalateMinutes: alEsc, maxMinutes: alMax, phones: {}, people: mm.alert.people.map(p => ({
+    user_id: p.user_id, name: p.name, kind: p.kind === 'office' ? 'office' : 'fc', ...(p.kind === 'office' ? {} : { nursery: p.nursery }) })) };
+  Object.entries(mm.alert.phones).forEach(([k, v]) => { if (v && v.length) alert.phones[k] = v; });
+  Object.assign(settings, Object.fromEntries(Object.entries(mmSavedRaw || {}).filter(([k]) => !(k in settings))), { alert });
   const btn = $('mm-save');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
