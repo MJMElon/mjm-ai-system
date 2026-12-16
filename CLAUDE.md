@@ -10070,6 +10070,21 @@ Seal with Customer opens NEWEST FIRST (`nurserySortOf`); the cabinet and Seal
 used still rise, and each list keeps its own direction. A customer run is
 still joined by `mergeRuns` wherever the numbers are consecutive.
 
+## A Seal Scan Record is the customer copy of what was scanned
+
+Seal Manage → Signed consent carries a download ICON (no words; the
+tooltip and `aria-label` say Download Seal Scan Record). It saves a PDF
+for the customer, proof of which seals were scanned on their order: the
+customer, AL, signed date, seedlings, seals given, four tiles (given,
+scanned, keyed by hand, not scanned), one line per DO (date, count, seal
+runs) and every seal given as a box, green scanned, amber keyed by hand
+(the label could not be read; the proof does not call it scanned), white
+not scanned. It is built off `sealScanMap`, the SAME match the Seal log on
+screen uses (`sealLogHtml` reads it too), so paper and screen cannot
+differ. Read only, nothing stored; jsPDF 2.5.1 loads from cdnjs on the
+first press. `tests/the_seal_scan_record_downloads.cjs` (needs
+`JSPDF=` an installed jspdf). Nothing to run in the database.
+
 ## A consent downloads as a PDF, built from the saved row
 
 The Admin Portal's Customer Consent history carries a **PDF** button on every
