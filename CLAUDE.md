@@ -15717,3 +15717,29 @@ database.**
 **Seal Manage is 1600px wide on a desk**, not 1180 (*left and right is too
 empty*): `max-w-[1600px]` on `#main` and `#loading` in
 `seal/seal_dashboard.html`. The Settings cards stay 640 (forms). Layout only.
+
+## The Mata Malam alert (the clock): the database decides who rings
+
+A guard holds the clock on Mata Malam for 2 seconds (`mmRaise` in MataMalam
+`app.js`). `shared/RUN_ME_mata_malam_alert.sql` is the whole rule (run Dec
+2026): `mm_alerts` and `mm_push_subs`, and `mm_alert_due` is the one place
+that says who is told. Minute 0 is that nursery's active workers, the FC /
+Assistant FC accounts set for it and the office list; after
+`escalateMinutes` (3) every nursery; once a minute until an FC or AFC
+presses OK (`mm_alert_ack`, refused for anybody else); it stops at
+`maxMinutes` (10); an answered or ended alert sends ONE "done" push.
+`mm_alert_reaches` is the same rule read by `mm_alert_current`, so a portal
+opened early shows exactly what its phone is about to be told.
+
+- **The settings are `mata_malam_settings.settings.alert`**, written by the
+  Alert section of the Mata Malam card on System Setting. That card writes the
+  row WHOLE, so it now carries every key it does not draw (`mmSavedRaw`).
+- **The push is sent by the Edge Function `mm-alert`** (`verify_jwt` off),
+  called by the database through pg_net at the press and by pg_cron
+  (`mm-alert-tick`) every minute while anything is open. The database proves
+  itself with the Vault key `mm_alert_hook_key`; the private push key is the
+  Vault secret `mm_vapid_private`, read with that key. The public half is in
+  the function and in FC-Portal `src/lib/mmPush.js`. Change both together.
+- **A worker is identified by PIN token, an office or FC account by its
+  login** (`mm_alert_viewer`). Staff accounts cannot be matched to the
+  register by name, so the FC/AFC/office people are picked on the card.
