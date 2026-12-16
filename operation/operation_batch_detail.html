@@ -589,8 +589,12 @@
                     <h3 class="text-center text-xs font-black text-[#8a7a68] uppercase tracking-[0.2em] mb-10">Lifecycle Status</h3>
                     
                     <div class="relative w-full max-w-4xl mx-auto px-6">
-                        <div class="absolute top-[26px] left-[10%] right-[10%] h-2 prog-line-bg z-0 rounded-full"></div>
-                        <div id="prog-line-active" class="absolute top-[26px] left-[10%] h-2 prog-line-fill z-0 rounded-full transition-all duration-1000" style="width: 0%;"></div>
+                        <!-- The line stops at the centre of the Ready for Sale icon (right edge of
+                             the row less half that node's width), so it never runs past it.
+                             The fill is a child of the track, so its % is of the track itself. -->
+                        <div class="absolute top-[26px] left-[10%] right-[5.5rem] md:right-[6rem] h-2 prog-line-bg z-0 rounded-full overflow-hidden">
+                            <div id="prog-line-active" class="absolute top-0 bottom-0 left-0 prog-line-fill rounded-full transition-all duration-1000" style="width: 0%;"></div>
+                        </div>
 
                         <div class="flex justify-between items-start relative z-10 w-full text-center">
                             <div class="prog-node-container">
