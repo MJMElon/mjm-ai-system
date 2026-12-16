@@ -253,6 +253,8 @@
            keep pressing ‹ while a batch is still coming, and it is why the
            top is not measured: a number taken off the header's height is a
            number that is wrong the day the header grows a line. */
+        #snap-status { position: fixed; left: 16px; bottom: 16px; z-index: 60;
+            background: #1f3d2b; color: #f8f4ec; font-size: 12px; padding: 6px 12px; border-radius: 999px; }
         #batch-loading { position: absolute; inset: 0; z-index: 30; border-radius: 2.5rem;
             background: #f8f4ec; display: flex; flex-direction: column; align-items: center;
             /* Below the header rather than in the middle of a card that can
@@ -647,6 +649,7 @@
                  frame of NEW BATCH RECORD is the whole of what was reported.
                  The script below takes it away for a new batch, which is the
                  one case where the empty form IS the page. -->
+            <div id="snap-status" style="display:none">Updating…</div>
             <div id="batch-loading">
                 <div class="bl-spin"></div>
                 <p class="bl-say">Loading <span id="bl-batch">the batch</span>…</p>
@@ -4790,6 +4793,7 @@
                    Dropped here rather than in each of the seven saves,
                    because this is the one wrapper they all go through. */
                 try { sessionStorage.removeItem(_WALK_CACHE); } catch (_) {}
+                _dropSnaps();
                 let sawError = false;
                 const realToast = window.showToast;
                 window.showToast = function (m, t) { if (t === 'error') sawError = true; return realToast.apply(this, arguments); };
@@ -4991,6 +4995,125 @@
             }
         }
 
+        /* ── A BATCH OPENS FROM ITS LAST SNAPSHOT, AND IS CHECKED BEHIND IT ─
+         *
+         * Opening a batch from the list read the whole ledger and the batch's
+         * own reads before one figure could show, behind a full-card veil.
+         * The snapshot is what the last load of THIS batch saw, kept per
+         * batch in sessionStorage. A cold open shows it at once; the same
+         * reads run behind it, and if the database now says something else a
+         * banner offers a reload. The page itself is never swapped under
+         * somebody's hands.
+         *
+         * Any save or sign-off drops every snapshot (_dropSnaps), so this
+         * page never shows its own old figures. A refused read is not an
+         * answer and is never stored. A snapshot too big for the store is
+         * not kept at all.
+         */
+        const _SNAP_PREFIX = 'mjm_batch_snap:';
+        const _SNAP_MAX_MS = 12 * 3600 * 1000;
+        const _SNAP_PRE_KEYS = ['seeds', 'plant', 'holes', 'audit', 'dtone', 'tlogs'];
+
+        function _snapKey(id) { return _SNAP_PREFIX + String(id); }
+
+        function _dropSnaps() {
+            try {
+                const dead = [];
+                for (let i = 0; i < sessionStorage.length; i++) {
+                    const k = sessionStorage.key(i);
+                    if (k && k.indexOf(_SNAP_PREFIX) === 0) dead.push(k);
+                }
+                dead.forEach(k => sessionStorage.removeItem(k));
+            } catch (_) {}
+        }
+
+        function _snapCache(id) {
+            try {
+                const raw = sessionStorage.getItem(_snapKey(id));
+                if (!raw) return null;
+                const c = JSON.parse(raw);
+                const age = Date.now() - Number(c && c.at);
+                if (!(age >= 0) || age > _SNAP_MAX_MS) return null;
+                if (!c || !Array.isArray(c.shared) || c.shared.length !== 9 || !c.pre) return null;
+                return c;
+            } catch (_) { return null; }
+        }
+
+        /* The six batch reads as plain results, or null if any was refused. */
+        async function _preResults(pre) {
+            const out = {};
+            for (const k of _SNAP_PRE_KEYS) {
+                const r = await pre[k];
+                if (!r || typeof r !== 'object' || r.error || r._threw) return null;
+                out[k] = r;
+            }
+            return out;
+        }
+
+        async function _writeSnap(id, shared, pre) {
+            try {
+                if (!Array.isArray(shared) || shared.some(r => !r || r.error)) return;
+                const p = await _preResults(pre);
+                if (!p) return;
+                sessionStorage.setItem(_snapKey(id), JSON.stringify({ at: Date.now(), shared, pre: p }));
+            } catch (_) {
+                // Too big for the store: keep nothing rather than half of it.
+                _dropSnaps();
+            }
+        }
+
+        function _setSnapStatus(text) {
+            const el = document.getElementById('snap-status');
+            if (!el) return;
+            if (!text) { el.style.display = 'none'; return; }
+            el.textContent = text;
+            el.style.display = '';
+        }
+
+        /* Behind a snapshot open: the same reads again, compared with what
+           was shown. Same → quiet. Different → the newer copy is kept for the
+           next open and the banner offers a reload. */
+        async function _refreshSnap(id) {
+            const snap = _snapCache(id);
+            if (!snap) return;
+            _setSnapStatus('Updating…');
+            try {
+                const shared = await _readShared();
+                const pre = {
+                    seeds:  _readSeeds(id),
+                    plant:  _readPlanting(id),
+                    holes:  _readEmptyHoles(id),
+                    audit:  _readSeedAudit(id),
+                    dtone:  _readDtone(id),
+                    tlogs:  _readTransplanted(id)
+                };
+                const p = await _preResults(pre);
+                _setSnapStatus('');
+                if (!p || !Array.isArray(shared) || shared.some(r => !r || r.error)) return;
+                const same = JSON.stringify({ shared, pre: p }) === JSON.stringify({ shared: snap.shared, pre: snap.pre });
+                if (same) return;
+                await _writeSnap(id, shared, p);
+                _reloadForSnap(true);
+            } catch (_) {
+                _setSnapStatus('');
+            }
+        }
+
+        /* Changed underneath an open batch: reload by itself, so the figures
+           are the database's. Left alone while somebody has unsaved typing —
+           the next open reads the newer copy saved above. */
+        function _reloadForSnap(auto) {
+            let dirty = true;
+            try {
+                dirty = Object.values(_tabDirty).some(Boolean)
+                    || !!(typeof _seedAuditDirty !== 'undefined' && _seedAuditDirty)
+                    || !!_t6DocsDirty;
+            } catch (_) {}
+            if (dirty) return;
+            if (auto) { setTimeout(() => location.reload(), 300); return; }
+            location.reload();
+        }
+
         /* ── AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS ───────────
          *
          * The office, a third time: "能够顺滑嘛 不要一直load".
@@ -5123,19 +5246,23 @@
            lock is in it too — it is a module loading itself rather than
            data, which is why the walk refuses to CARRY it, and that is a
            different thing from asking it early. */
-        function _preBatch(batch) {
+        function _preBatch(batch, snap) {
+            /* A snapshot answers the six batch reads from what the last load
+               of this batch saw; the lock is never carried — it is asked. */
+            const pick = (k, live) => (snap && snap.pre && snap.pre[k] !== undefined)
+                ? Promise.resolve(snap.pre[k]) : live();
             return {
                 /* It HOLDS its error rather than rejecting, so a promise
                    nobody awaits cannot go unhandled — and the caller throws
                    it, which is exactly what awaiting the bare call did. */
                 lock:   Promise.resolve(MJMMonthLock.load(_supabase))
                             .then(() => null, e => e || new Error('month lock failed')),
-                seeds:  _readSeeds(batch),
-                plant:  _readPlanting(batch),
-                holes:  _readEmptyHoles(batch),
-                audit:  _readSeedAudit(batch),
-                dtone:  _readDtone(batch),
-                tlogs:  _readTransplanted(batch)
+                seeds:  pick('seeds', () => _readSeeds(batch)),
+                plant:  pick('plant', () => _readPlanting(batch)),
+                holes:  pick('holes', () => _readEmptyHoles(batch)),
+                audit:  pick('audit', () => _readSeedAudit(batch)),
+                dtone:  pick('dtone', () => _readDtone(batch)),
+                tlogs:  pick('tlogs', () => _readTransplanted(batch))
             };
         }
 
@@ -5495,32 +5622,10 @@
         }
         // ─────────────────────────────────────────────────────────
 
-        async function initDetail() {
-            /* DRAWN BEFORE ANYTHING IS READ, and in a try of its own. The
-               arrows need only the address and what the list left in
-               sessionStorage, so a report that is still loading — or one
-               whose load failed — still has a way on to the next batch
-               rather than only a way out. */
-            try { _drawBatchNav(); } catch (e) { console.warn('[batch nav]', e); }
-            try {
-                document.getElementById('f-datereceived').valueAsDate = new Date();
-                document.getElementById('t2-date').valueAsDate = new Date();
-                generateWorkerIcons();
-
-                /* THE NINE BELOW ARE THE SAME ON EVERY BATCH, so a step
-                   between batches carries them rather than downloading the
-                   whole ledger again — see _walkCache, which says what it
-                   refuses to carry and why. The month lock is NOT in it: it
-                   is a module loading itself, not data, so it is always
-                   asked. */
-                const _walked = _walkCache();
-                /* AND THE BATCH'S OWN SEVEN GO OUT NOW, beside the shared
-                   walk rather than one after another behind it — see
-                   _preBatch. On a step, where the walk is already in hand,
-                   this is the whole of the load: one round trip instead of
-                   seven. */
-                const _pre = (!isNewBatch && batchIdParam) ? _preBatch(batchIdParam) : null;
-                const _shared = _walked || await Promise.all([
+        /* The nine shared reads. One function so a cold open, a step and the
+           background refresh of a snapshot all ask the SAME question. */
+        function _readShared() {
+            return Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
                     _supabase.from('operation_trays').select('*'),
@@ -5548,8 +5653,39 @@
                     // Month Lock Calendar — Transplanting/Culling rows lock the
                     // same way DO/AL do, keyed to each row's own saved date.
                     // Tolerates the table not existing yet, same as elsewhere.
-                ]);
+            ]);
+        }
+
+        async function initDetail() {
+            /* DRAWN BEFORE ANYTHING IS READ, and in a try of its own. The
+               arrows need only the address and what the list left in
+               sessionStorage, so a report that is still loading — or one
+               whose load failed — still has a way on to the next batch
+               rather than only a way out. */
+            try { _drawBatchNav(); } catch (e) { console.warn('[batch nav]', e); }
+            try {
+                document.getElementById('f-datereceived').valueAsDate = new Date();
+                document.getElementById('t2-date').valueAsDate = new Date();
+                generateWorkerIcons();
+
+                /* THE NINE BELOW ARE THE SAME ON EVERY BATCH, so a step
+                   between batches carries them rather than downloading the
+                   whole ledger again — see _walkCache, which says what it
+                   refuses to carry and why. The month lock is NOT in it: it
+                   is a module loading itself, not data, so it is always
+                   asked. */
+                const _walked = _walkCache();
+                /* AND THE BATCH'S OWN SEVEN GO OUT NOW, beside the shared
+                   walk rather than one after another behind it — see
+                   _preBatch. On a step, where the walk is already in hand,
+                   this is the whole of the load: one round trip instead of
+                   seven. */
+                const _snap = (!_walked && !isNewBatch && batchIdParam) ? _snapCache(batchIdParam) : null;
+                const _pre = (!isNewBatch && batchIdParam) ? _preBatch(batchIdParam, _snap) : null;
+                const _shared = _walked || (_snap ? _snap.shared : await _readShared());
                 if (!_walked) _saveWalkCache(_shared);
+                if (!_snap && !isNewBatch && batchIdParam) _writeSnap(batchIdParam, _shared, _pre);
+                if (_snap) _refreshSnap(batchIdParam);
                 const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = _shared;
                 /* Always asked — a module reading its own rows in, not an
                    answer that can be carried — but asked ALONGSIDE the walk
@@ -18959,6 +19095,7 @@ Thank you.`;
 
       async function verify(tabIdx) {
         if (!isVerifier && !isAdmin) return;
+        _dropSnaps();
         const batch = currentBatchId();
         if (!batch) { alert('Save Tab 1 first to assign a batch number.'); return; }
         if (_denySignOffUnsaved(tabIdx, 'verified', 'verify')) return;
@@ -18985,6 +19122,7 @@ Thank you.`;
 
       async function unverify(tabIdx) {
         if (!isVerifier && !isAdmin) return;
+        _dropSnaps();
         const batch = currentBatchId();
         if (!batch) return;
         const stage = STAGE_BY_TAB[tabIdx];
@@ -19166,6 +19304,7 @@ Thank you.`;
       // ── Per-row verify / unverify / clear (tabs 3–6) ─────────────
       async function rowVerify(tabIdx, keyEnc) {
         if (!isVerifier && !isAdmin) return;
+        _dropSnaps();
         const key   = decodeURIComponent(keyEnc);
         const batch = currentBatchId();
         if (!batch || !key) return;
@@ -19207,6 +19346,7 @@ Thank you.`;
          nothing else, so verifying the LAST row left the ring and the tick
          showing the state before it until somebody reloaded. */
       function _afterRowSignOff(tabIdx) {
+        _dropSnaps();
         if (tabIdx === 3 && typeof window.calcTransplanting === 'function') {
           try { window.calcTransplanting(); } catch (e) { console.warn(e); }
         }
