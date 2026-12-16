@@ -55,6 +55,7 @@ window.supabase = { createClient: function () {
     b.in = function (c, vs) { b._in[c] = (vs || []).map(String); return b; };
     b.single = b.maybeSingle = function () { b._one = true; return b; };
     b._settle = function () {
+      (window.__FROMS = window.__FROMS || []).push(table);
       var rows = table === 'shared_profiles' ? [window.__FAKE_PROFILE] : ((window.__ROWS || {})[table] || []);
       rows = rows.filter(function (r) {
         for (var k in b._eq) if (String(r[k]) !== String(b._eq[k])) return false;
@@ -79,6 +80,13 @@ window.supabase = { createClient: function () {
     rpc: function (fn, args) {
       window.__RPC.push({ fn: fn, args: args });
       var d = (window.__RPCDATA || {})[fn];
+      // seal_used_runs is the scan log grouped into runs: one run per scan row
+      // is the same answer, the page adds up the overlap.
+      if (d === undefined && fn === 'seal_used_runs') {
+        if (window.__NO_USED_RUNS) return Promise.resolve({ data: null, error: { message: 'Could not find the function public.seal_used_runs without parameters in the schema cache', code: 'PGRST202' } });
+        d = ((window.__ROWS || {}).fcportal_scan_records || []).filter(function (x) { return x.do_number; })
+          .map(function (x) { return { do_number: x.do_number, start_no: x.seal_no, end_no: x.seal_no, typed: !!x.keyed_by_hand }; });
+      }
       if (typeof d === 'function') d = d(args);
       if (d && d.__error) return Promise.resolve({ data: null, error: { message: d.__error } });
       return Promise.resolve({ data: d || [], error: null });
@@ -277,6 +285,9 @@ async function open(browser, port, level, tab) {
     is(await page.$$eval('#list-table tbody tr', (t) => t.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()))),
       [['009001 – 009600', '600', '2 scanned1 keyed by hand597 not scanned', 'Ah Seng FarmAL-1234', 'DO-1234-01', '12 Oct 2026', '']],
       'Seal used names the seals, how each went out (scanned, keyed by hand, not scanned), the customer, the DO number and the DO date');
+    is(await page.evaluate(() => [window.__RPC.some((c) => c.fn === 'seal_used_runs'), typeof usedRunsMissing === 'boolean' && !usedRunsMissing,
+      Object.values(usedScans).length > 0 && Object.values(usedScans).every((v) => Array.isArray(v))]),
+      [true, true, true], 'the scan split is ONE call to seal_used_runs, and the scan log is not paged row by row (that was the slow load)');
     is(await page.$eval('#list-table tbody tr', (r) => r.className), 'row-none', 'a used run with seals not scanned is marked amber, like Seal with Customer');
     if (process.env.SEAL_SHOTS) await page.screenshot({ path: process.env.SEAL_SHOTS + '/seal_used.png', fullPage: true });
     is(await page.$$eval('#list-table tbody tr:first-child .ico-btn', (b) => b.map((x) => x.title).filter((t) => t !== 'View consent')), ['Edit seal number', 'Delete seal'],
@@ -568,6 +579,21 @@ async function open(browser, port, level, tab) {
     is(await page.$eval('#tab-settings-btn', (b) => [!!b.querySelector('svg'), b.getAttribute('title'), Math.round(b.getBoundingClientRect().height)]), [true, 'Settings', 44],
       'as a gear icon the height of the tabs');
     await page.close();
+
+  // ── a database without seal_used_runs still answers, the old slow way ──
+    {
+    const fp = await open(browser, port, 'normal', 'nursery');
+    await fp.waitForSelector('#nb-used', { timeout: 5000 }).catch(() => {});
+    await fp.waitForTimeout(300);
+    await fp.evaluate(() => { window.__NO_USED_RUNS = true; window.__FROMS = []; usedScans = {}; usedRunsMissing = false; return loadList(); }).catch(() => {});
+    await fp.click('#nb-used').catch(() => {});
+    is(await fp.$$eval('#list-table tbody tr', (t) => t.map((r) => r.children[2] && r.children[2].textContent.replace(/\s+/g, ' ').trim())),
+      ['2 scanned1 keyed by hand597 not scanned'], 'with no seal_used_runs the page falls back and still counts the scans');
+    is(await fp.evaluate(() => (window.__FROMS || []).includes('fcportal_scan_records') && !document.getElementById('setup-missing').classList.contains('hidden') === false), true,
+      'the fallback reads the scan log, and raises no setup banner over a page that still answers');
+    await fp.close();
+  }
+
   } finally {
     await browser.close();
     server.close();

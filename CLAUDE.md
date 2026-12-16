@@ -10282,6 +10282,20 @@ Automate tick, asked again at the write). Absent is Active.
   (`cullingSwitches.js`, failing open, last answer kept for no signal).
 - Cases already opened are never touched.
 
+## Seal Manage reads the scan split in ONE request
+
+Seal used shows how each seal went out (scanned, keyed by hand, not
+scanned). `loadUsedScans` worked that out by paging EVERY scan row of every
+DO, about 37,000 rows, 1,000 a request, one request after another, on a
+column with no index: that was the slow load the office saw every time.
+`seal_used_runs()` (`shared/RUN_ME_seal_used_runs.sql`) answers it in one
+request, grouped into runs (a DO, first and last seal, keyed or not), about
+1,100 rows in 120 ms, and `usedSplit` adds up the overlap. The DO dates and
+the split are asked at the same time. A database without the function falls
+back to the old path, with no setup banner, so nothing breaks before the
+SQL is run. The index on `fcportal_scan_records.do_number` is in the same
+file. `tests/seal_dashboard.cjs` holds both paths.
+
 ## The seal case title is Check Seal
 
 The office asked for it on Case Automate: the title reads **Check Seal**, not

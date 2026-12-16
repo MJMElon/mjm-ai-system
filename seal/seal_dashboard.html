@@ -1222,8 +1222,8 @@ async function loadList() {
     const all = await _supabase.rpc('seal_list', { p_search: null, p_status: null });
     allRows = mergeRuns((all.data || []).filter((r) => CUSTOMER_STATES.includes(r.seg_status)));
   }
-  await loadDoDates(rows.concat(allRows));
-  await loadUsedScans(rows);
+  // The DO dates and the scan split are independent: ask both at once.
+  await Promise.all([loadDoDates(rows.concat(allRows)), loadUsedScans(rows)]);
   renderBlocks();
   renderList();
 }
@@ -1245,7 +1245,35 @@ async function loadDoDates(list) {
 // keyed_by_hand answers rather than refusing the read.
 let usedScans = {};       // do_number -> Map(seal_no -> typed)
 let usedScansFailed = false;
+// FAST PATH: seal_used_runs() (shared/RUN_ME_seal_used_runs.sql) answers
+// the same question in ONE request, grouped into runs, where the old path
+// paged every scan row of every DO -- about 37,000 rows, 1,000 a request,
+// one after another, which is what made the page slow. A database without
+// the function falls back to the old path.
+let usedRunsMissing = false;
 async function loadUsedScans(list) {
+  if (!usedRunsMissing) {
+    const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
+      .filter((d) => d && !(d in usedScans))));
+    if (!want.length) return;
+    const r = await _supabase.rpc('seal_used_runs').then((x) => x, (e) => ({ error: e }));
+    if (!r.error) {
+      want.forEach((d) => { usedScans[d] = []; });
+      (r.data || []).forEach((x) => {
+        if (!(x.do_number in usedScans) || !Array.isArray(usedScans[x.do_number])) usedScans[x.do_number] = [];
+        usedScans[x.do_number].push({ s: Number(x.start_no), e: Number(x.end_no), t: !!x.typed });
+      });
+      return;
+    }
+    // Not missingSetup(): that raises the setup banner, and the slow path
+    // below still answers in full.
+    const msg = String((r.error && (r.error.message || r.error.code)) || '');
+    if (!/does not exist|PGRST202|42883|schema cache/i.test(msg)) { usedScansFailed = true; return; }
+    usedRunsMissing = true;
+  }
+  return loadUsedScansSlow(list);
+}
+async function loadUsedScansSlow(list) {
   const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
     .filter((d) => d && !(d in usedScans))));
   for (let i = 0; i < want.length; i += 100) {
@@ -1266,6 +1294,14 @@ function usedSplit(r) {
   const m = usedScans[r.do_number];
   if (!m) return null;
   let scan = 0, typed = 0;
+  if (Array.isArray(m)) {
+    const a = Number(r.start_no), b = Number(r.end_no);
+    m.forEach((x) => {
+      const n = Math.min(b, x.e) - Math.max(a, x.s) + 1;
+      if (n > 0) { if (x.t) typed += n; else scan += n; }
+    });
+    return { scan, typed, none: Math.max(0, Number(r.qty) - scan - typed) };
+  }
   m.forEach((t, n) => { if (n >= Number(r.start_no) && n <= Number(r.end_no)) { if (t) typed++; else scan++; } });
   return { scan, typed, none: Math.max(0, Number(r.qty) - scan - typed) };
 }
