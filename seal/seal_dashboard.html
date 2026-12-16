@@ -137,6 +137,9 @@
   .rp-filter-btn { display:inline-flex; align-items:center; gap:5px; text-transform:uppercase; letter-spacing:.12em; font-weight:900; color:inherit; }
   .rp-filter-btn.on { color:#0f766e; }
   .s-none { background:white; color:#94a3b8; border:1px dashed #cbd5e1; }
+  .ssr-dl{width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:#16a34a;color:#fff;border:0;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .ssr-dl:hover{background:#15803d}
+  .ssr-dl.busy{opacity:.55;cursor:wait}
   /* Seal log on View consent: green = scanned, red NUMBER = keyed by hand,
      plain = issued and not scanned yet, amber = scanned but not issued here. */
   .sl-grid { display:flex; flex-wrap:wrap; gap:6px; }
@@ -1222,8 +1225,8 @@ async function loadList() {
     const all = await _supabase.rpc('seal_list', { p_search: null, p_status: null });
     allRows = mergeRuns((all.data || []).filter((r) => CUSTOMER_STATES.includes(r.seg_status)));
   }
-  await loadDoDates(rows.concat(allRows));
-  await loadUsedScans(rows);
+  // The DO dates and the scan split are independent: ask both at once.
+  await Promise.all([loadDoDates(rows.concat(allRows)), loadUsedScans(rows)]);
   renderBlocks();
   renderList();
 }
@@ -1245,7 +1248,35 @@ async function loadDoDates(list) {
 // keyed_by_hand answers rather than refusing the read.
 let usedScans = {};       // do_number -> Map(seal_no -> typed)
 let usedScansFailed = false;
+// FAST PATH: seal_used_runs() (shared/RUN_ME_seal_used_runs.sql) answers
+// the same question in ONE request, grouped into runs, where the old path
+// paged every scan row of every DO -- about 37,000 rows, 1,000 a request,
+// one after another, which is what made the page slow. A database without
+// the function falls back to the old path.
+let usedRunsMissing = false;
 async function loadUsedScans(list) {
+  if (!usedRunsMissing) {
+    const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
+      .filter((d) => d && !(d in usedScans))));
+    if (!want.length) return;
+    const r = await _supabase.rpc('seal_used_runs').then((x) => x, (e) => ({ error: e }));
+    if (!r.error) {
+      want.forEach((d) => { usedScans[d] = []; });
+      (r.data || []).forEach((x) => {
+        if (!(x.do_number in usedScans) || !Array.isArray(usedScans[x.do_number])) usedScans[x.do_number] = [];
+        usedScans[x.do_number].push({ s: Number(x.start_no), e: Number(x.end_no), t: !!x.typed });
+      });
+      return;
+    }
+    // Not missingSetup(): that raises the setup banner, and the slow path
+    // below still answers in full.
+    const msg = String((r.error && (r.error.message || r.error.code)) || '');
+    if (!/does not exist|PGRST202|42883|schema cache/i.test(msg)) { usedScansFailed = true; return; }
+    usedRunsMissing = true;
+  }
+  return loadUsedScansSlow(list);
+}
+async function loadUsedScansSlow(list) {
   const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
     .filter((d) => d && !(d in usedScans))));
   for (let i = 0; i < want.length; i += 100) {
@@ -1266,6 +1297,14 @@ function usedSplit(r) {
   const m = usedScans[r.do_number];
   if (!m) return null;
   let scan = 0, typed = 0;
+  if (Array.isArray(m)) {
+    const a = Number(r.start_no), b = Number(r.end_no);
+    m.forEach((x) => {
+      const n = Math.min(b, x.e) - Math.max(a, x.s) + 1;
+      if (n > 0) { if (x.t) typed += n; else scan += n; }
+    });
+    return { scan, typed, none: Math.max(0, Number(r.qty) - scan - typed) };
+  }
   m.forEach((t, n) => { if (n >= Number(r.start_no) && n <= Number(r.end_no)) { if (t) typed++; else scan++; } });
   return { scan, typed, none: Math.max(0, Number(r.qty) - scan - typed) };
 }
@@ -1354,6 +1393,12 @@ function scanCell(r) {
   return '<td><span class="scan-pill scan-' + st + '">' + label + '</span><div class="scan-bar"><i style="width:' + pct + '%"></i></div></td>';
 }
 
+/* A seal scanned on an order whose consent never named it (an order from
+   before seals were keyed on the consent, or a seal outside its range) is
+   listed with no allocation, so a search finds it. Edit, Delete and Key DO
+   all work through the consent, so they are not offered on it.
+   (shared/RUN_ME_every_scanned_seal_is_listed.sql) */
+const onNoConsent = (r) => r.allocation_id === null;
 // The list of whichever block is pressed.
 function renderList() {
   const view = NURSERY_VIEW[nurseryView];
@@ -1382,7 +1427,7 @@ function renderList() {
         + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td>'
         + '<td class="text-right whitespace-nowrap"><div class="used-acts">' + (r.consent_ids && r.consent_ids.length
           ? '<button class="ico-btn" data-consent="' + esc(r.consent_ids.join(',')) + '" title="View consent" aria-label="View consent">' + ICON_EYE + '</button>' : '')
-        + (maySettleSeal() ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
+        + (maySettleSeal() && !onNoConsent(r) ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
           + '<button class="ico-btn ico-del" data-used-del="' + list.indexOf(r) + '" title="Delete seal" aria-label="Delete seal">' + ICON_BIN + '</button>' : '')
         + '</div></td></tr>').join('')
       + '</tbody></table>'
@@ -1397,7 +1442,8 @@ function renderList() {
       + '<td>' + fmtDate(r.consent_at) + '</td>'
       + '<td class="text-right whitespace-nowrap">' + (r.consent_ids.length
         ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button> ' : '')
-      + '<button class="btn btn-soft btn-sm" data-keydo="' + list.indexOf(r) + '" title="Seals that went out without being scanned">Key DO</button></td></tr>').join('')
+      + (onNoConsent(r) ? '<span class="text-[11px] text-slate-400" title="Scanned on an order whose consent does not name these seals">Not on consent</span>'
+        : '<button class="btn btn-soft btn-sm" data-keydo="' + list.indexOf(r) + '" title="Seals that went out without being scanned">Key DO</button>') + '</td></tr>').join('')
     + '</tbody></table>';
   box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
   box.querySelectorAll('[data-keydo]').forEach((b) => b.addEventListener('click', () => {
@@ -1434,9 +1480,9 @@ const SEAL_LOG_MAX_BOXES = 2000;
 function issuedHas(c, n) {
   return normRanges(Array.isArray(c.seal_ranges) ? c.seal_ranges : []).some((r) => n >= r.s && n <= r.e);
 }
-function sealLogHtml(c, scans, siblings) {
-  if (scans === null) return '<div class="mb-4"><div class="lbl">Seal log</div>'
-    + '<div class="text-[12px] font-bold text-red-600">The scan log could not be read.</div></div>';
+/* Which issued seal was scanned: one rule for the seal log on screen and the
+   Seal Scan Record PDF the customer is given, so the two cannot differ. */
+function sealScanMap(c, scans, siblings) {
   const issued = normRanges(Array.isArray(c.seal_ranges) ? c.seal_ranges : []);
   const byNo = new Map();
   // The scans are every scan of this AL, matched by SEAL NUMBER: a phone
@@ -1456,8 +1502,15 @@ function sealLogHtml(c, scans, siblings) {
     const prev = byNo.get(n);
     // One seal scanned once and keyed once is still one seal; it counts as
     // keyed only if every record of it was keyed.
-    byNo.set(n, { code: s.barcode, typed: prev ? (prev.typed && !!s.keyed_by_hand) : !!s.keyed_by_hand });
+    byNo.set(n, { code: s.barcode, typed: prev ? (prev.typed && !!s.keyed_by_hand) : !!s.keyed_by_hand,
+      do: (prev && prev.do) || s.do_number || '', at: (prev && prev.at && prev.at < (s.scanned_at || '')) ? prev.at : (s.scanned_at || (prev && prev.at) || '') });
   });
+  return { issued, byNo };
+}
+function sealLogHtml(c, scans, siblings) {
+  if (scans === null) return '<div class="mb-4"><div class="lbl">Seal log</div>'
+    + '<div class="text-[12px] font-bold text-red-600">The scan log could not be read.</div></div>';
+  const { issued, byNo } = sealScanMap(c, scans, siblings);
   const total = issued.reduce((t, r) => t + r.e - r.s + 1, 0);
   if (!total && !byNo.size) return '';
   const boxes = [];
@@ -1486,6 +1539,181 @@ function sealLogHtml(c, scans, siblings) {
     + '</details>';
 }
 
+/* SEAL SCAN RECORD: the PDF a customer is given as proof of which seals were
+   scanned on their order. Built from the SAME match as the seal log above
+   (sealScanMap), so the paper cannot disagree with the screen. Read only:
+   nothing is written. On the PDF a seal with a scan record of any kind is
+   green, keyed by hand included, and a seal with none is grey (the office:
+   keyed by hand is for the system only, the screen still shows it). */
+let _jspdfLoad = null;
+function loadJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!_jspdfLoad) _jspdfLoad = new Promise((ok, no) => {
+    const t = document.createElement('script');
+    t.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    t.onload = () => (window.jspdf && window.jspdf.jsPDF) ? ok(window.jspdf.jsPDF) : no(new Error('PDF library did not load'));
+    t.onerror = () => { _jspdfLoad = null; no(new Error('PDF library could not be downloaded. Check the line and try again.')); };
+    document.head.appendChild(t);
+  });
+  return _jspdfLoad;
+}
+async function logoDataUrl() {
+  try {
+    const b = await fetch('../shared/mjm_nursery_logo.png').then((r) => r.ok ? r.blob() : null);
+    if (!b) return null;
+    return await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); });
+  } catch (_) { return null; }
+}
+function imgSize(url) {
+  return new Promise((ok) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => ok(null); i.src = url; });
+}
+// The scanned seals of one consent: rows in issued order, then grouped by DO.
+function sealScanRecordData(c, scans, siblings) {
+  const { issued, byNo } = sealScanMap(c, scans, siblings);
+  const seals = [];
+  issued.forEach((r) => { for (let n = r.s; n <= r.e; n++) seals.push({ n, code: sealCode(n, r.w), hit: byNo.get(n) || null }); });
+  const total = seals.length;
+  const scanned = seals.filter((x) => x.hit).length;
+  const byDo = new Map();
+  seals.forEach((x) => {
+    if (!x.hit) return;
+    const k = x.hit.do || '';
+    if (!byDo.has(k)) byDo.set(k, { do: k, at: x.hit.at || '', list: [] });
+    const g = byDo.get(k);
+    if (x.hit.at && (!g.at || x.hit.at < g.at)) g.at = x.hit.at;
+    g.list.push(x);
+  });
+  const runsOf = (list) => {
+    const out = [];
+    list.forEach((x) => { const l = out[out.length - 1]; if (l && x.n === l.e + 1) { l.e = x.n; l.ec = x.code; } else out.push({ s: x.n, e: x.n, sc: x.code, ec: x.code }); });
+    return out.map((r) => r.s === r.e ? r.sc : r.sc + ' – ' + r.ec).join(', ');
+  };
+  const groups = [...byDo.values()].sort((a, b) => (a.do === '') - (b.do === '') || String(a.at).localeCompare(String(b.at)))
+    .map((g) => ({ do: g.do, at: g.at, qty: g.list.length, runs: runsOf(g.list) }));
+  return { seals, total, scanned, missing: total - scanned, groups };
+}
+async function downloadSealScanRecord(id, btn) {
+  const c = (consentsOpen || []).find((x) => String(x.id) === String(id));
+  const ctx = scanCtx[id];
+  if (!c || !ctx || !ctx.scans) { alert('The scan log could not be read, so the record cannot be made.'); return; }
+  if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+  try {
+    const JsPDF = await loadJsPDF();
+    const d = sealScanRecordData(c, ctx.scans, ctx.siblings);
+    const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const W = 210, H = 297, M = 15, FOOT = 14;
+    const ink = [27, 67, 50], grey = [100, 116, 139], line = [226, 232, 240];
+    let y = M;
+    const logo = await logoDataUrl();
+    if (logo) {
+      const sz = await imgSize(logo);
+      const lw = 34, lh = sz ? lw * sz.h / sz.w : 18;
+      doc.addImage(logo, 'PNG', M, y, lw, lh);
+    }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...ink);
+    doc.text('SEAL SCAN RECORD', W - M, y + 6, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...grey);
+    doc.text('MJM Nursery · Mega Jutamas Sdn Bhd', W - M, y + 11.5, { align: 'right' });
+    doc.text('Issued ' + fmtDate(new Date().toISOString()), W - M, y + 16, { align: 'right' });
+    y += 24;
+    doc.setDrawColor(...line); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); y += 7;
+    // Order details, two columns.
+    const field = (lab, val, x, yy, w) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...grey); doc.text(lab.toUpperCase(), x, yy);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(30, 41, 59);
+      const ls = doc.splitTextToSize(String(val || '—'), w); doc.text(ls, x, yy + 5);
+      return 5 + ls.length * 4.6;
+    };
+    const cw = (W - 2 * M) / 2;
+    let h1 = field('Customer', c.customer_name, M, y, cw - 4);
+    let h2 = field('Order (AL)', c.al_number, M + cw, y, cw - 4);
+    y += Math.max(h1, h2) + 3;
+    h1 = field('Consent signed', fmtDate(c.created_at), M, y, cw - 4);
+    h2 = field('Seedlings', fmt(c.consent_qty), M + cw, y, cw - 4);
+    y += Math.max(h1, h2) + 3;
+    y += field('Seals given', normRanges(c.seal_ranges || []).map((r) => r.s === r.e ? sealCode(r.s, r.w) : sealCode(r.s, r.w) + ' – ' + sealCode(r.e, r.w)).join(', '), M, y, W - 2 * M) + 3;
+    // Summary tiles.
+    const tiles = [['Seals given', d.total, [241, 245, 249], [30, 41, 59]], ['Scanned', d.scanned, [220, 252, 231], [21, 128, 61]]];
+    tiles.push(['Not scanned', d.missing, [241, 245, 249], [100, 116, 139]]);
+    const tw = (W - 2 * M - (tiles.length - 1) * 4) / tiles.length;
+    tiles.forEach((t, i) => {
+      const x = M + i * (tw + 4);
+      doc.setFillColor(...t[2]); doc.setDrawColor(...line); doc.roundedRect(x, y, tw, 15, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...grey); doc.text(t[0].toUpperCase(), x + 3.5, y + 5);
+      doc.setFontSize(13); doc.setTextColor(...t[3]); doc.text(fmt(t[1]), x + 3.5, y + 12);
+    });
+    y += 22;
+    const need = (h) => { if (y + h > H - FOOT) { doc.addPage(); y = M; return true; } return false; };
+    const heading = (t) => { need(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...ink); doc.text(t, M, y); y += 2.5; doc.setDrawColor(...line); doc.line(M, y, W - M, y); y += 5; };
+    // Collections, one line per DO.
+    if (d.groups.length) {
+      heading('SCANNED BY COLLECTION');
+      const cols = [{ t: 'DO number', w: 34 }, { t: 'Date', w: 26 }, { t: 'Seals', w: 16 }, { t: 'Seal numbers', w: W - 2 * M - 76 }];
+      const head = () => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...grey);
+        let x = M; cols.forEach((k) => { doc.text(k.t.toUpperCase(), x + 1, y); x += k.w; }); y += 4;
+      };
+      head();
+      d.groups.forEach((g) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        const ls = doc.splitTextToSize(g.runs, cols[3].w - 2);
+        const rh = Math.max(6, ls.length * 3.8 + 2.4);
+        if (need(rh)) head();
+        doc.setTextColor(30, 41, 59); doc.setFont('helvetica', 'bold');
+        doc.text(g.do || 'DO not issued yet', M + 1, y + 3.6);
+        doc.setFont('helvetica', 'normal');
+        doc.text(g.at ? fmtDate(g.at) : '—', M + cols[0].w + 1, y + 3.6);
+        doc.text(fmt(g.qty), M + cols[0].w + cols[1].w + 1, y + 3.6);
+        doc.text(ls, M + cols[0].w + cols[1].w + cols[2].w + 1, y + 3.6);
+        y += rh; doc.setDrawColor(...line); doc.line(M, y - 0.8, W - M, y - 0.8);
+      });
+      y += 5;
+    }
+    // Every seal given, coloured by what happened to it.
+    heading('EVERY SEAL GIVEN');
+    const per = 10, gap = 1.6, bw = (W - 2 * M - (per - 1) * gap) / per, bh = 6.2;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+    d.seals.forEach((x, i) => {
+      const col = i % per;
+      if (col === 0 && i > 0) y += bh + gap;
+      if (col === 0) need(bh);
+      const bx = M + col * (bw + gap);
+      if (x.hit) { doc.setFillColor(220, 252, 231); doc.setDrawColor(74, 222, 128); doc.setTextColor(21, 101, 52); }
+      else { doc.setFillColor(226, 232, 240); doc.setDrawColor(203, 213, 225); doc.setTextColor(100, 116, 139); }
+      doc.roundedRect(bx, y, bw, bh, 1.2, 1.2, 'FD');
+      doc.text(x.code, bx + bw / 2, y + 4.2, { align: 'center' });
+    });
+    y += bh + 5;
+    // Key.
+    need(8);
+    const keys = [[[220, 252, 231], [74, 222, 128], 'Scanned']];
+    keys.push([[226, 232, 240], [203, 213, 225], 'Not scanned']);
+    let kx = M;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...grey);
+    keys.forEach((k) => {
+      doc.setFillColor(...k[0]); doc.setDrawColor(...k[1]); doc.roundedRect(kx, y - 3, 5, 3.6, 0.8, 0.8, 'FD');
+      doc.text(k[2], kx + 6.5, y); kx += 9 + doc.getTextWidth(k[2]);
+    });
+    // Footer on every page.
+    const pages = doc.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(...line); doc.line(M, H - 11, W - M, H - 11);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...grey);
+      doc.text('Seal Scan Record · ' + (c.al_number || '') + ' · Generated from the MJM Nursery seal system', M, H - 7);
+      doc.text('Page ' + p + ' of ' + pages, W - M, H - 7, { align: 'right' });
+    }
+    const safe = (v) => String(v || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    // Seal Scan Record _ customer _ the seals given, each run as first-last.
+    const sealPart = normRanges(c.seal_ranges || []).map((r) => r.s === r.e ? sealCode(r.s, r.w) : sealCode(r.s, r.w) + '-' + sealCode(r.e, r.w)).join('_').slice(0, 120);
+    doc.save('Seal_Scan_Record_' + (safe(c.customer_name).slice(0, 40) || safe(c.al_number) || 'customer') + (sealPart ? '_' + sealPart : '') + '.pdf');
+  } catch (e) {
+    alert(e && e.message ? e.message : String(e));
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
+  }
+}
+
 async function openConsent(ids) {
   openModal('Signed consent', '<div class="text-sm font-bold text-slate-400">Loading…</div>');
   // select('*') on the scan log too, so a database without keyed_by_hand
@@ -1502,6 +1730,7 @@ async function openConsent(ids) {
     _supabase.from('mobile_consent_records').select('id,al_number,seal_ranges').in('al_number', als).then((r) => r, (e) => ({ error: e })),
   ]) : [{ data: [] }, { data: [] }];
   consentIdsOpen = ids;
+  scanCtx = {};
   const changesOf = (id) => (hres && !hres.error) ? (hres.data || []).filter((h) => String(h.consent_id) === String(id)) : [];
   const { data, error } = cres;
   const scansOf = (c) => (sres && !sres.error) ? (sres.data || []).filter((s) => s.al_number === c.al_number) : null;
@@ -1515,6 +1744,7 @@ async function openConsent(ids) {
     + '<img src="' + esc(u) + '" alt="' + label + '" class="max-h-56 rounded-xl border-[1.5px] border-slate-200 bg-white"></a></div>' : '';
   body.innerHTML = list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map((c) =>
     '<div class="mb-5 last:mb-0">'
+    + (scansOf(c) ? '<div class="flex justify-end -mb-2"><button class="ssr-dl" data-ssr="' + esc(c.id) + '" title="Download Seal Scan Record (PDF)" aria-label="Download Seal Scan Record (PDF)">' + ICON_DL + '</button></div>' : '')
     + '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">'
     +   '<div><div class="lbl">Customer</div><div class="font-black text-slate-800">' + esc(c.customer_name || '—') + '</div></div>'
     +   '<div><div class="lbl">AL</div><div class="font-black mono text-slate-800">' + esc(c.al_number || '—') + '</div></div>'
@@ -1530,6 +1760,8 @@ async function openConsent(ids) {
     + '<div class="flex flex-wrap gap-4">' + img(c.signature_data, 'Signature') + img(c.photo_url, 'Photo') + img(c.seal_photo_url, 'Seal photo') + '</div>'
     + '</div>').join('<hr class="my-4 border-slate-100">');
   consentsOpen = list;
+  list.forEach((c) => { scanCtx[c.id] = { scans: scansOf(c), siblings: siblingsOf(c) }; });
+  body.querySelectorAll('[data-ssr]').forEach((b) => b.addEventListener('click', () => downloadSealScanRecord(b.dataset.ssr, b)));
   body.querySelectorAll('[data-sc-edit]').forEach((b) => b.addEventListener('click', () => openSealChange(b.dataset.scEdit, 'edit')));
   body.querySelectorAll('[data-sc-return]').forEach((b) => b.addEventListener('click', () => openSealChange(b.dataset.scReturn, 'return')));
 }
@@ -1541,6 +1773,7 @@ async function openConsent(ids) {
    the consent (its qty drops by one per seal) and is free to be keyed again.
    An edit to a number already on any consent, scan or settled record is
    refused by the database, which names who has it. */
+const ICON_DL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>';
 const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICON_PEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const ICON_BIN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
@@ -1622,6 +1855,7 @@ function changesHtml(list) {
    seals are free again in the MJM Nursery cabinet. */
 let consentIdsOpen = [];
 let consentsOpen = [];
+let scanCtx = {};   // consent id -> { scans, siblings } of the consent open
 let sealChangeBox = null;
 function openSealChange(id, kind) {
   const c = consentsOpen.find((x) => String(x.id) === String(id));
