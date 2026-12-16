@@ -564,6 +564,18 @@
             <div class="sticky top-0 z-40 px-8 py-4 border-b border-[#e8dcc8] flex justify-between items-center bg-white rounded-t-[2.5rem] shadow-[0_6px_16px_-10px_rgba(26,21,13,0.5)]">
                 <div class="min-w-0">
                     <h1 class="text-2xl font-black text-[#3d2610] uppercase tracking-widest leading-none" id="window-title">New Batch Record</h1>
+                    <script>
+                    /* Set the title from the address BEFORE the first frame, so an
+                       existing batch never flashes "New Batch Record" while its
+                       figures load. A new batch has no id and keeps the default. */
+                    (function () {
+                        try {
+                            var id = new URLSearchParams(location.search).get('id');
+                            var t = document.getElementById('window-title');
+                            if (id && t) t.innerText = 'Batch: ' + id;
+                        } catch (_) {}
+                    })();
+                    </script>
                     <p class="text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest mt-1 truncate" id="window-breed">—</p>
                 </div>
                 <button onclick="closeBatchRecord()" class="close-btn" title="Close and return">
