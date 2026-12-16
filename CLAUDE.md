@@ -10137,6 +10137,22 @@ Seal with Customer opens NEWEST FIRST (`nurserySortOf`); the cabinet and Seal
 used still rise, and each list keeps its own direction. A customer run is
 still joined by `mergeRuns` wherever the numbers are consecutive.
 
+## A Seal Scan Record is the customer copy of what was scanned
+
+Seal Manage → Signed consent carries a download ICON (no words; the
+tooltip and `aria-label` say Download Seal Scan Record). It saves a PDF
+for the customer, proof of which seals were scanned on their order: the
+customer, AL, signed date, seedlings, seals given, four tiles (given,
+scanned, keyed by hand, not scanned), one line per DO (date, count, seal
+runs) and every seal given as a box: GREEN for any seal with a scan record,
+keyed by hand included, and GREY for one with none (the office: keyed by
+hand is for the system only, so the PDF says Scanned and Not scanned while
+the Seal log on screen still shows keyed by hand apart). It is built off `sealScanMap`, the SAME match the Seal log on
+screen uses (`sealLogHtml` reads it too), so paper and screen cannot
+differ. Read only, nothing stored; jsPDF 2.5.1 loads from cdnjs on the
+first press. `tests/the_seal_scan_record_downloads.cjs` (needs
+`JSPDF=` an installed jspdf). Nothing to run in the database.
+
 ## A consent downloads as a PDF, built from the saved row
 
 The Admin Portal's Customer Consent history carries a **PDF** button on every
@@ -10349,6 +10365,7 @@ Automate tick, asked again at the write). Absent is Active.
   (`cullingSwitches.js`, failing open, last answer kept for no signal).
 - Cases already opened are never touched.
 
+<<<<<<< HEAD
 ## The 2nd cull case lists work that is NOT done, and a date cannot know
 
 From the 7th, one Nelos case per nursery names the plots and batches due
@@ -10416,6 +10433,67 @@ settled case would be rewriting history. The rule takes effect from January.
 the previous page**; `Barcode_Counter/tests/second_cull_shows_from_the_7th
 .cjs` is 24 and **10 fail**, each by NAME, every reader guarded. The first
 file's two CONTROLS pass on both builds, which is what they are for.
+=======
+## Seal Manage reads the scan split in ONE request
+
+Seal used shows how each seal went out (scanned, keyed by hand, not
+scanned). `loadUsedScans` worked that out by paging EVERY scan row of every
+DO, about 37,000 rows, 1,000 a request, one request after another, on a
+column with no index: that was the slow load the office saw every time.
+`seal_used_runs()` (`shared/RUN_ME_seal_used_runs.sql`) answers it in one
+request, grouped into runs (a DO, first and last seal, keyed or not), about
+1,100 rows in 120 ms, and `usedSplit` adds up the overlap. The DO dates and
+the split are asked at the same time. A database without the function falls
+back to the old path, with no setup banner, so nothing breaks before the
+SQL is run. The index on `fcportal_scan_records.do_number` is in the same
+file. `tests/seal_dashboard.cjs` holds both paths.
+
+### A consent with no allocation is on no tab of Seal Manage
+
+DO-2FD8C501 was in the database, scanned, and missing from Seal Manage:
+its consent carried seals and had NO row in `seal_allocations`, which is
+what `seal_segments` builds every list from. Four consents were like that,
+all test orders (2FD8C5, EA-DFF001, 539046, ABWST0). The trigger is on and
+correct and nothing records why the rows went, most likely a hand clean-up
+of test data. `shared/RUN_ME_rebuild_missing_seal_allocations.sql` sweeps
+every such consent and sets its ranges to empty and back, so the trigger
+writes the allocation the ordinary way (run 16 Dec 2026). A clash it finds
+is a seal problem like any other, below 050001 it is dropped.
+
+### Every seal really scanned is on a list, consent or no consent
+
+*"search order name or seal number but it doesn't appear even it really been
+scanned"*. `seal_segments` built every list from `seal_allocations`, so a scan
+was shown only inside the range its consent names. The sweep found **5,237
+seals on 63 orders** (scanned Aug to Nov 2026) whose consent has `seal_ranges`
+NULL (signed before seals were keyed on the consent), plus 14 scans outside
+their consent range: on no tab, and no search found them.
+
+`shared/RUN_ME_every_scanned_seal_is_listed.sql`:
+- **`seal_segments` lists such a scan on its own row, `allocation_id` NULL**,
+  collected when the scan carries a DO, scanned when not. Customer and consent
+  are the latest consent of that AL (else its allocation). Six-digit numbers
+  only: more than 999999 is a product barcode, not a seal.
+- **`seal_find_missed` skips those rows**, so they never make a false gap.
+- **A scan of that kind with no DO is linked to the first DO of its AL issued
+  at or after the scan** (cancelled ones skipped; median 24 minutes later).
+  An AL with no DO is left alone and stays Seal with Customer.
+- The page offers no Edit, Delete or Key DO on such a row (`onNoConsent`,
+  `allocation_id === null`), because those work through the consent; it reads
+  *Not on consent*. `seal_segments` is still word for word in
+  `RUN_ME_seal_management.sql` and `RUN_ME_seal_missed_scan.sql`.
+
+## The seal case title is Check Seal
+
+The office asked for it on Case Automate: the title reads **Check Seal**, not
+Seal. `shared/RUN_ME_seal_title_is_check_seal.sql` renames the
+`nelos_categories` row (same id, system, condition and switch), refiles the
+cases under the old name, and makes `seal_raise_case` write Check Seal.
+`nelos_auto_seal_sync` and `seal_nelos_cases` accept BOTH names, and every
+older seal SQL file was changed the same way, so re-running one cannot put
+the old name back. A case carries its category by value: a fifth copy of the
+name anywhere must be changed with the rest.
+>>>>>>> origin/main
 
 ## A category nothing raises is a feature somebody stopped halfway
 
@@ -14686,6 +14764,18 @@ Delivery add and delete, `mobile/mobile_do_signing.html`) or in the Admin
 Portal send. The FC Portal and the Sales Web still send one; the trigger
 replaces it. `Mobile/tests/the_al_balance_is_the_booking_figure.cjs`.
 
+## A closed AL can be reopened
+
+Review AL Details on `operation_booking.html`: a Closed AL shows **Reopen
+AL** (`reopenAL`, the same `al_manage` tick as Close AL) where Close was.
+It sets the AL back to Unverified and writes the remark `[REOPENED by X on
+<when>] Was closed: <reason>`, so the close stays on record (Close had
+replaced the whole remark with `[CLOSED] reason`). The linked Sales Web
+order, if it reads Closed, goes back to the last status before Closed on
+its own `salesweb_order_timeline`, with a timeline line saying why; with no
+earlier status it is left Closed and the alert says so.
+`tests/a_closed_al_can_be_reopened.cjs`. Nothing to run in the database.
+
 ## A maturity row says how old its seedlings are
 
 Under each Maturity Date on Monthly Maturity Allocation, small and muted:
@@ -14795,7 +14885,9 @@ Capacity Heatmap (the heatmap was on top; they asked for the two swapped).
   when; a locked row is orange end to end (`tr.mat-row-locked`), so
   everybody sees the plot cannot be given to anybody else.
 - **The table fits the screen**: no minimum width, column widths in PER
-  CENT (`MAT_COL_W`), tighter padding. The test measures no sideways
+  CENT (`MAT_COL_W`), tighter padding. **Under 900px it is 1080px wide and scrolls
+  sideways inside `.mat-scroll`** (the office, on a phone: every column was
+  a few letters wide). The test measures no sideways
   overflow at 1280 and 1440 wide.
 - **The waiting list has four statuses**: Waiting, Contacted, Confirmed,
   Cancelled (`shared/RUN_ME_waiting_list_four_statuses.sql`). A row saved
@@ -15776,13 +15868,43 @@ change that draws nothing at desktop:
   **An absolute element is clipped only by an overflow box it is positioned
   inside**; the same trap will turn up wherever a hidden label sits in a
   scrolling table.
-- **The NELOS to-do list** on both dashboards: `.nelos-row-title` is an
-  inline span, so its nowrap ellipsis never clips and a long case title
-  pushes the page wide. Below 1024px it wraps. Set on the two pages, not in
-  `shared/shared_nelos.js`, because the Audit back office loads that file.
+- **The NELOS to-do strip is GONE** from the Seedling Stock, Operation and
+  Stock dashboards (the office: *Remove this*). The floating NELOS dock is
+  how a case is seen and raised there now. The Audit back office keeps its
+  own Auditor NELOS list.
 - **Collection Time Slot lunch row** on Seedling Stock Settings: `flex-wrap`.
 
 `the_two_modules_fit_a_phone.cjs` still fails on Life of Plot not linking
 `shared_responsive.css`: deliberately left, since that file raises type
 sizes and the office asked for the design unchanged. **Nothing to run in the
 database.**
+
+**Seal Manage is 1600px wide on a desk**, not 1180 (*left and right is too
+empty*): `max-w-[1600px]` on `#main` and `#loading` in
+`seal/seal_dashboard.html`. The Settings cards stay 640 (forms). Layout only.
+
+## The Mata Malam alert (the clock): the database decides who rings
+
+A guard holds the clock on Mata Malam for 2 seconds (`mmRaise` in MataMalam
+`app.js`). `shared/RUN_ME_mata_malam_alert.sql` is the whole rule (run Dec
+2026): `mm_alerts` and `mm_push_subs`, and `mm_alert_due` is the one place
+that says who is told. Minute 0 is that nursery's active workers, the FC /
+Assistant FC accounts set for it and the office list; after
+`escalateMinutes` (3) every nursery; once a minute until an FC or AFC
+presses OK (`mm_alert_ack`, refused for anybody else); it stops at
+`maxMinutes` (10); an answered or ended alert sends ONE "done" push.
+`mm_alert_reaches` is the same rule read by `mm_alert_current`, so a portal
+opened early shows exactly what its phone is about to be told.
+
+- **The settings are `mata_malam_settings.settings.alert`**, written by the
+  Alert section of the Mata Malam card on System Setting. That card writes the
+  row WHOLE, so it now carries every key it does not draw (`mmSavedRaw`).
+- **The push is sent by the Edge Function `mm-alert`** (`verify_jwt` off),
+  called by the database through pg_net at the press and by pg_cron
+  (`mm-alert-tick`) every minute while anything is open. The database proves
+  itself with the Vault key `mm_alert_hook_key`; the private push key is the
+  Vault secret `mm_vapid_private`, read with that key. The public half is in
+  the function and in FC-Portal `src/lib/mmPush.js`. Change both together.
+- **A worker is identified by PIN token, an office or FC account by its
+  login** (`mm_alert_viewer`). Staff accounts cannot be matched to the
+  register by name, so the FC/AFC/office people are picked on the card.

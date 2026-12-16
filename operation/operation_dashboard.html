@@ -12,7 +12,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../shared/shared_staff_gate.js"></script>
     <script src="../shared/shared_access.js"></script>
-    <script src="../shared/shared_nelos.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -85,10 +84,6 @@
         .nature-critter{position:absolute;font-size:1.5rem;pointer-events:none;opacity:0;z-index:50;animation:floatSlow 8s ease-in-out forwards;}
         @keyframes floatSlow{0%{transform:translate(0,0) scale(.6) rotate(-10deg);opacity:0}20%{opacity:.9}80%{opacity:.9}100%{transform:translate(var(--tx),var(--ty)) scale(1.2) rotate(10deg);opacity:0}}
         .no-scrollbar::-webkit-scrollbar{display:none;}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}
-/* Below desktop a NELOS case title wraps instead of running off the screen.
-   The title is an inline span, so the nowrap + ellipsis in shared_nelos.js never
-   clips it. Set here and not in that file: the Audit back office loads it too. */
-@media (max-width:1023.98px){ .nelos-row .nelos-row-main .nelos-row-title{ white-space:normal; overflow-wrap:anywhere; } }
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -160,11 +155,6 @@
 
     <div class="max-w-[1400px] mx-auto px-6 py-8 space-y-8">
 
-        <!-- Nelos To-Do: the cases this module raised that are still pending.
-             Rendered by shared/shared_nelos.js; it removes itself if Nelos is
-             unreachable or nothing is outstanding, so this dashboard behaves
-             exactly as it did before Nelos existed. -->
-        <div id="nelos-todo"></div>
 
         <!-- System Modules -->
         <div>
@@ -180,14 +170,6 @@
                     <h3 class="font-black text-lg text-indigo-900 uppercase tracking-widest mb-2">Batch Records<br><span style="font-size:0.7em;opacity:0.7">(Life of Seedling)</span></h3>
                     <p class="text-xs text-slate-500 font-semibold leading-relaxed">Track seed batches through every lifecycle stage from reception to sale.</p>
                     <div class="mt-auto pt-5 flex items-center text-[10px] font-bold text-indigo-600 uppercase tracking-widest group-hover:translate-x-2 transition-transform">Enter Module <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg></div>
-                </a>
-                <a data-card-key="lifeplot" href="operation_life_of_plot.html" class="block dash-card p-7 group hover:border-teal-400 hover:shadow-xl hover:shadow-teal-100 transition-all duration-300 decoration-transparent border border-transparent">
-                    <div class="w-12 h-12 bg-teal-100 rounded-2xl flex items-center justify-center text-teal-700 mb-5 group-hover:bg-teal-500 group-hover:text-white transition-all">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v18M5 4h9l-2 4 2 4H5M14 13c2 0 3 1 5 1s3-1 3-3V7"/></svg>
-                    </div>
-                    <h3 class="font-black text-lg text-teal-900 uppercase tracking-widest mb-2">Life of Plot</h3>
-                    <p class="text-xs text-slate-500 font-semibold leading-relaxed">Seedlings transplanted into each plot, month by month, by nursery.</p>
-                    <div class="mt-auto pt-5 flex items-center text-[10px] font-bold text-teal-700 uppercase tracking-widest group-hover:translate-x-2 transition-transform">Enter Module <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg></div>
                 </a>
                 <a data-card-key="orders" href="operation_delivery.html" class="block dash-card p-7 group hover:border-emerald-400 hover:shadow-xl hover:shadow-emerald-100 transition-all duration-300 decoration-transparent border border-transparent">
                     <div class="w-12 h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 mb-5 group-hover:bg-emerald-500 group-hover:text-white transition-all">
@@ -461,20 +443,10 @@
             // one "Open Page" switch — 'orders' and 'stock' — with their
             // sub-parts as ticks inside an open page rather than sections
             // of their own, so the same plain open/closed check covers them.
-            ['batch', 'settings', 'orders', 'stock', 'lifeplot'].forEach(k => {
+            ['batch', 'settings', 'orders', 'stock'].forEach(k => {
                 const el = document.querySelector(`[data-card-key="${k}"]`);
                 if (el && !MJMAccess.canOpenOperationPage(k)) el.style.display = 'none';
             });
-            // Pending Nelos cases raised from this module. Only for people who
-            // actually hold Nelos — everyone else never sees the strip.
-            if (MJMAccess.canAccess('nelos')) {
-                MJMNelos.init(_supabase, { root: '../' });
-                MJMNelos.mountTodo('#nelos-todo', {
-                    module: 'operation',
-                    title:  'Nelos — Cases For This Module',
-                    hideIfEmpty: false
-                });
-            }
         } catch (e) { /* ignore — cards stay hidden */ }
     }
 

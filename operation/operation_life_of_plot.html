@@ -1909,7 +1909,7 @@
             f.style.cssText = 'position:absolute;width:1200px;height:800px;left:-10000px;top:0;border:0;visibility:hidden;';
             f.src = 'operation_batch_detail.html?id=' + encodeURIComponent(batch);
             document.body.appendChild(f);
-            let done = false, last = '', stable = 0, timer = null, poll = null;
+            let done = false, last = '', stable = 0, timer = null, poll = null, emptySince = 0;
             const finish = val => {
                 if (done) return; done = true;
                 clearTimeout(timer); clearInterval(poll); f.remove(); resolve(val);
@@ -1930,7 +1930,14 @@
                     const el = row && (row.querySelector('.t6-culled-display') || row.querySelector('.t6-rcull-display'));
                     return el ? el.textContent : '?';
                 }).join('|');
-                if (!rows.length) return finish({ plots: {} });
+                // An empty Tab 6 is first a page still filling in, not a batch with nothing in it:
+                // a batch page reads its rows a moment after it loads. Only empty for a minute counts.
+                if (!rows.length) {
+                    if (!emptySince) emptySince = Date.now();
+                    if (Date.now() - emptySince > 60000) return finish({ plots: {} });
+                    return;
+                }
+                emptySince = 0;
                 if (sig.indexOf('?') >= 0) return;
                 stable = sig === last ? stable + 1 : 0; last = sig;
                 if (stable < 2) return;
@@ -1950,6 +1957,23 @@
             }, 400);
         });
     }
+    /* The last figures read from each batch page are kept on this browser, so the
+       page can show them at once on opening while the batch pages are read again
+       in the background. A figure read from a batch page is never invented here. */
+    const LP_T6_CACHE_KEY = 'mjm_lp_t6_cache_v1';
+    function lpSaveT6Cache() {
+        try {
+            const o = {};
+            LP_T6.forEach((v, k) => { o[k] = v; });
+            localStorage.setItem(LP_T6_CACHE_KEY, JSON.stringify(o));
+        } catch (e) { /* storage blocked: the page still reads the batch pages */ }
+    }
+    function lpLoadT6Cache() {
+        try {
+            const o = JSON.parse(localStorage.getItem(LP_T6_CACHE_KEY) || '{}') || {};
+            Object.keys(o).forEach(k => { if (o[k] && o[k].plots && !LP_T6.has(k)) LP_T6.set(k, o[k]); });
+        } catch (e) { /* unreadable cache: nothing shown from it */ }
+    }
     function lpT6Enqueue(batch) {
         const bk = lpBatchKey(batch);
         if (!bk || LP_T6_BUSY.has(bk) || LP_T6_WAIT.some(x => lpBatchKey(x) === bk)) return;
@@ -1964,9 +1988,10 @@
                 try {
                     let r = await lpReadT6Frame(batch);
                     if (!r) r = await lpReadT6Frame(batch);   // one retry before keeping the saved figures
-                    if (r) LP_T6.set(bk, { plots: r.plots, at: Date.now() });
+                    if (r) { LP_T6.set(bk, { plots: r.plots, at: Date.now() }); lpSaveT6Cache(); console.info('[LP] Tab 6 read batch ' + batch + ': ' + JSON.stringify(r.plots)); }
                     else console.warn('[LP] batch ' + batch + ' keeps its saved figures: Tab 6 could not be read');
-                    if (lpApplyT6()) lpRedrawPlot();
+                    const applied = lpApplyT6(); console.info('[LP] applied to model: ' + applied);
+                    if (applied) lpRedrawPlot();
                 } catch (e) { console.warn('[LP] batch ' + batch + ' Tab 6 read failed: ' + e); }
                 finally { LP_T6_BUSY.delete(bk); LP_T6_RUNNING--; lpT6Pump(); }
             })();
@@ -2040,6 +2065,8 @@
             MODEL = buildPlotHistory(plots, rows);
             await lpLoadCycles();
             lpApplyCycles();
+            lpLoadT6Cache();
+            lpApplyT6();
             lpWatchT6();
             lpT6All();
             // With the map choosing the nursery there is no "All nurseries", so

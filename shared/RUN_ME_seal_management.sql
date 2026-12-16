@@ -288,7 +288,7 @@ BEGIN
   VALUES
     (left(v_title, 300),
      v_body || ' Pending action: check the seals and correct the record.',
-     'Seal', 'high', 'open', 'seal', v_module,
+     'Check Seal', 'high', 'open', 'seal', v_module,
      '../seal/seal_dashboard.html?tab=problems&problem=' || pr.id,
      (SELECT site FROM public.seal_settings WHERE id = 1),
      'Seal check (system)')
@@ -334,16 +334,16 @@ BEGIN
                       AND column_name='auto_condition') THEN
       EXECUTE $q$
         INSERT INTO public.nelos_categories (name, module_key, sort_order, default_priority, auto_condition)
-        SELECT 'Seal', 'seal', 90, 'high',
+        SELECT 'Check Seal', 'seal', 90, 'high',
                'A seal check finds a problem: a range given twice, a range never received, '
                'a range that could not be read, a range received twice, a seal collected '
                'for another customer, or a seal collected on no consent'
-         WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) = 'seal')
+         WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) IN ('seal', 'check seal'))
       $q$;
     ELSE
       INSERT INTO public.nelos_categories (name, sort_order, default_priority)
-      SELECT 'Seal', 90, 'high'
-       WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE name = 'Seal');
+      SELECT 'Check Seal', 90, 'high'
+       WHERE NOT EXISTS (SELECT 1 FROM public.nelos_categories WHERE lower(name) IN ('seal', 'check seal'));
     END IF;
   END IF;
 END $cat$;
@@ -747,6 +747,35 @@ BEGIN
         a.end_no - cur + 1, a.al_number, a.customer_name, a.consent_id, a.consent_at, NULL::TEXT, a.id, NULL::BIGINT;
     END IF;
   END LOOP;
+
+
+  -- A seal scanned on an order whose consent never named it -- an order from
+  -- before seals were keyed on the consent, or a seal outside the consent
+  -- range -- went out all the same. It is listed on its own, with no
+  -- allocation, so a search by seal or by order still finds it.
+  RETURN QUERY
+    SELECT CASE WHEN q.dn IS NULL THEN 'scanned' ELSE 'collected' END,
+           public.seal_code(min(q.seal_no), 6), public.seal_code(max(q.seal_no), 6),
+           min(q.seal_no), max(q.seal_no), count(*)::BIGINT,
+           q.al, c.customer_name, c.id, c.created_at, q.dn, NULL::BIGINT, NULL::BIGINT
+      FROM (SELECT o.al, o.seal_no, o.dn,
+                   o.seal_no - dense_rank() OVER (PARTITION BY o.al, COALESCE(o.dn, '') ORDER BY o.seal_no) AS grp
+              FROM (SELECT DISTINCT ON (x.al_number, x.seal_no) x.al_number AS al, x.seal_no, x.do_number AS dn
+                      FROM public.fcportal_scan_records x
+                     WHERE x.seal_no BETWEEN 1 AND 999999
+                       AND (p_al IS NULL OR x.al_number = p_al)
+                       AND NOT EXISTS (SELECT 1 FROM public.seal_allocations y
+                                        WHERE y.al_number = x.al_number
+                                          AND x.seal_no BETWEEN y.start_no AND y.end_no)
+                     ORDER BY x.al_number, x.seal_no, x.do_number NULLS LAST) o) q
+      LEFT JOIN LATERAL (SELECT k.id, k.customer_name, k.created_at
+                           FROM (SELECT m.id::TEXT AS id, m.customer_name, m.created_at, 1 AS pick
+                                   FROM public.mobile_consent_records m WHERE m.al_number = q.al
+                                 UNION ALL
+                                 SELECT y.consent_id, y.customer_name, y.consent_at, 2
+                                   FROM public.seal_allocations y WHERE y.al_number = q.al) k
+                          ORDER BY k.pick, k.created_at DESC NULLS LAST LIMIT 1) c ON true
+     GROUP BY q.al, q.dn, q.grp, c.id, c.customer_name, c.created_at;
 
   IF p_al IS NOT NULL THEN RETURN; END IF;
 

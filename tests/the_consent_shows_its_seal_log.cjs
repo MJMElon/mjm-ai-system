@@ -31,7 +31,7 @@ function lift(startToken) {
 let code;
 try {
   code = ['function sealNo(', 'function sealWidth(', 'const SEAL_MIN_WIDTH', 'function sealCode(', 'function sealShow(',
-          'function normRanges(', 'const SEAL_LOG_MAX_BOXES', 'function issuedHas(', 'function sealLogHtml('].map(lift).join('\n');
+          'function normRanges(', 'const SEAL_LOG_MAX_BOXES', 'function issuedHas(', 'function sealScanMap(', 'function sealLogHtml('].map(lift).join('\n');
 } catch (e) { console.log('FAIL  ' + e.message); process.exit(1); }
 const ctx = vm.createContext({
   esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'),

@@ -71,6 +71,9 @@
   .btn-save:hover { background:#6d28d9; }
   .btn-save:disabled { opacity:.55; cursor:default; }
   .btn-ghost { background:white; color:#64748b; border-color:#e2e8f0; }
+  .btn-del { background:white; color:#b91c1c; border-color:#fecaca; }
+  .btn-del:hover { background:#fef2f2; }
+  .btn-del:disabled { opacity:.55; cursor:default; }
 
   /* The expanded panel. Inline under the name, not a drawer over the page —
      you are setting up one person while looking at the list of people. */
@@ -873,6 +876,7 @@ function panelHtml() {
     AREAS.map(areaBlockHtml).join('') +
     otherModulesBlockHtml() +
     `<div class="save-bar">
+       ${isMe(openUid) ? '' : '<button class="btn btn-del" id="del-acct-btn" type="button">Delete account</button>'}
        <span class="count ${n ? 'has' : ''}" id="change-count">${n ? n + (n === 1 ? ' change' : ' changes') : 'No changes'}</span>
        <button class="btn btn-ghost" data-cancel="1">Cancel</button>
        <button class="btn btn-save" id="save-btn" ${n ? '' : 'disabled'}>Save${n ? ' (' + n + ')' : ''}</button>
@@ -1303,6 +1307,31 @@ function openRow(uid) {
   baseline = snapshot(draft);
   render();
 }
+function isMe(uid) { const me = MJMAccess.user(); return !!(me && uid && me.id === uid); }
+
+/* Delete account: for a login opened by mistake. A browser cannot remove an
+   Auth login, so the database function staff_delete_account does it and
+   decides who may (shared/RUN_ME_delete_login_account.sql). The button is
+   not offered on your own row, and the function refuses it too. */
+async function deleteAccount() {
+  const p = profiles.find((x) => x.id === openUid);
+  if (!p || isMe(p.id)) return;
+  const who = (p.full_name || p.email || '').trim();
+  if (!confirm('Delete the login account of ' + who + ' (' + (p.email || '') + ') for good?\n\n'
+      + 'They will no longer be able to sign in, and this cannot be undone.')) return;
+  const btn = $('del-acct-btn');
+  if (btn) btn.disabled = true;
+  const { error } = await _supabase.rpc('staff_delete_account', { p_id: p.id });
+  if (error) {
+    if (btn) btn.disabled = false;
+    const missing = /staff_delete_account|schema cache|does not exist/i.test(error.message || '');
+    alert(missing ? 'Delete is not switched on yet. Run shared/RUN_ME_delete_login_account.sql in Supabase first.'
+                  : 'Could not delete ' + who + '.\n\n' + (error.message || error));
+    return;
+  }
+  profiles = profiles.filter((x) => x.id !== p.id);
+  closeRow();
+}
 function closeRow() { openUid = null; draft = null; baseline = null; render(); }
 
 document.addEventListener('click', (e) => {
@@ -1310,6 +1339,7 @@ document.addEventListener('click', (e) => {
   if (edit) { const uid = edit.dataset.edit; return uid === openUid ? closeRow() : openRow(uid); }
   if (e.target.closest('[data-cancel]')) return closeRow();
   if (e.target.id === 'save-btn') return save();
+  if (e.target.id === 'del-acct-btn') return deleteAccount();
   const fold = e.target.closest('[data-fold]');
   if (fold && draft) {
     const k = fold.dataset.fold;

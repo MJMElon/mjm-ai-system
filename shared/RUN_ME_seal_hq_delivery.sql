@@ -269,7 +269,7 @@ BEGIN
   VALUES
     (left(v_title, 300),
      v_body || ' Pending action: check the seals and correct the record.',
-     'Seal', 'high', 'open', 'seal', v_module,
+     'Check Seal', 'high', 'open', 'seal', v_module,
      '../seal/seal_dashboard.html?tab=problems&problem=' || pr.id,
      (SELECT site FROM public.seal_settings WHERE id = 1),
      'Seal check (system)')
@@ -322,7 +322,7 @@ BEGIN
              'for another customer, a seal collected on no consent, a range received at HQ '
              'twice, a range sent to site twice, or a delivery that site received '
              'differently from what HQ sent'
-       WHERE lower(name) = 'seal'
+       WHERE lower(name) IN ('seal', 'check seal')
     $q$;
   END IF;
 END $mod$;
@@ -647,7 +647,7 @@ BEGIN
       FROM public.nelos_cases c
       LEFT JOIN public.nelos_modules m ON m.key = c.assigned_module
       LEFT JOIN public.shared_profiles p ON p.id::TEXT = (to_jsonb(c) ->> 'assignee_id')
-     WHERE c.source_module = 'seal' OR lower(COALESCE(c.category, '')) = 'seal'
+     WHERE c.source_module = 'seal' OR lower(COALESCE(c.category, '')) IN ('seal', 'check seal')
      ORDER BY c.created_at DESC
      LIMIT 1000;
 END $$;
