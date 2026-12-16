@@ -9,19 +9,19 @@
 --                   office list
 --   minute 3 on     every worker, every FC and Assistant FC account, and the
 --                   office list
---   every minute    told again while nobody has answered
+--   every 10 s      told again while nobody has answered (repeatSeconds)
 --   minute 10       it stops. The guard screen offers the phone number.
 -- Only an FC or Assistant FC can answer (OK). One answer stops it for
 -- everybody.
 --
 -- The settings live in mata_malam_settings.settings, key alert, written by
 -- the Mata Malam card on System Setting:
---   escalateMinutes (3), maxMinutes (10),
+--   repeatSeconds (10, from 10 to 60), escalateMinutes (3), maxMinutes (10),
 --   people  [ { user_id, name, kind fc or office, nursery } ]
 --   phones  { BNN: [ number ], UNN1: [ number ] }
 --
 -- The phones are told by the Edge Function mm-alert, which this file calls
--- straight away on a press and once a minute while an alert is open. The key
+-- straight away on a press and every 10 seconds while an alert is open. The key
 -- that lets the database call it is made here, in Vault, and never leaves
 -- the database.
 --
@@ -279,7 +279,7 @@ BEGIN
 END $$;
 
 -- 8. For the Edge Function only: the phones to tell right now, and what to say.
--- An open alert is told once a minute, wider after escalateMinutes, and runs out
+-- An open alert is told again every repeatSeconds (10 to 60, default 10), wider after escalateMinutes, and runs out
 -- after maxMinutes. An answered or ended one is told once more, so the
 -- notification on every phone changes and the ringing stops.
 CREATE OR REPLACE FUNCTION public.mm_alert_due(p_key TEXT)
@@ -290,6 +290,7 @@ DECLARE
   st JSONB := public.mm_alert_setting();
   esc INTEGER := GREATEST(COALESCE((st ->> 'escalateMinutes')::INTEGER, 3), 0);
   mx  INTEGER := GREATEST(COALESCE((st ->> 'maxMinutes')::INTEGER, 10), 1);
+  rep INTEGER := LEAST(GREATEST(COALESCE((st ->> 'repeatSeconds')::INTEGER, 10), 10), 60);
   a public.mm_alerts;
   x_a public.mm_alerts;
   wide BOOLEAN;
@@ -305,7 +306,7 @@ BEGIN
 
   FOR a IN
     SELECT * FROM public.mm_alerts x
-     WHERE (x.status = 'open' AND (x.last_push_at IS NULL OR x.last_push_at <= now() - INTERVAL '50 seconds'))
+     WHERE (x.status = 'open' AND (x.last_push_at IS NULL OR x.last_push_at <= now() - make_interval(secs => rep - 3)))
         OR (x.status <> 'open' AND NOT x.done_pushed AND x.pushes > 0)
      ORDER BY x.id
      FOR UPDATE
@@ -370,7 +371,8 @@ END $$;
 REVOKE ALL ON FUNCTION public.mm_alert_vapid(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mm_alert_vapid(TEXT) TO service_role;
 
--- 9. Once a minute, only while there is something to tell
+-- 9. Every 10 seconds, only while there is something to tell. The tick is one
+-- EXISTS when nothing is open, so running it this often costs nothing.
 CREATE OR REPLACE FUNCTION public.mm_alert_tick()
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -383,9 +385,10 @@ REVOKE ALL ON FUNCTION public.mm_alert_tick() FROM PUBLIC, anon, authenticated;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'mm-alert-tick') THEN
-    PERFORM cron.schedule('mm-alert-tick', '* * * * *', 'select public.mm_alert_tick()');
+  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'mm-alert-tick') THEN
+    PERFORM cron.unschedule('mm-alert-tick');
   END IF;
+  PERFORM cron.schedule('mm-alert-tick', '10 seconds', 'select public.mm_alert_tick()');
 END $$;
 
 GRANT EXECUTE ON FUNCTION public.mm_push_subscribe(UUID, JSONB) TO anon, authenticated;
