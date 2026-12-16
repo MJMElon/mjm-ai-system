@@ -184,4 +184,4 @@ UNION ALL SELECT 'seals scanned still on no list (should be 0)',
 UNION ALL SELECT 'old-order scans with no DO (order has none)',
   (SELECT count(*) FROM public.fcportal_scan_records x WHERE x.do_number IS NULL AND x.seal_no BETWEEN 1 AND 999999
      AND NOT EXISTS (SELECT 1 FROM public.seal_allocations y WHERE y.al_number = x.al_number AND x.seal_no BETWEEN y.start_no AND y.end_no))::TEXT
-UNION ALL SELECT 'false gaps now', (SELECT count(*) FROM public.seal_find_missed(NULL))::TEXT;
+UNION ALL SELECT 'missed-scan gaps waiting for Key DO (as before, not new)', (SELECT count(*) FROM public.seal_find_missed(NULL))::TEXT;
