@@ -18506,6 +18506,11 @@ Thank you.`;
         const batch = currentBatchId();
         if (!batch) { alert('Save Tab 1 first to assign a batch number.'); return; }
         if (_denySignOffUnsaved(tabIdx, 'verified', 'verify')) return;
+        const undated = _undatedRows(tabIdx);
+        if (undated.length) {
+          alert(undated.length + ' row(s) have no date and nothing typed into them, so this tab cannot be verified.\n\nAdd the date (or the figure) to those rows first.');
+          return;
+        }
         const stage = STAGE_BY_TAB[tabIdx];
         const u = MJMAccess.user() || {};
         const payload = {
@@ -18708,11 +18713,48 @@ Thank you.`;
       }
 
       // ── Per-row verify / unverify / clear (tabs 3–6) ─────────────
+      /* ── A ROW WITHOUT A DATE OR A KEYED FIGURE CANNOT BE VERIFIED ──────────
+         Rule (Dec 2026): on Transplant, 1st, 2nd and 3rd Culling a row needs
+         either a date or something typed into it. A row with neither is an
+         empty row, and signing it would sign nothing. Checked for every row
+         a tab's Verify would sign, and by Verify on that row. */
+      const _VERIFY_DATE_TABS = [3, 4, 5, 6];
+      function _rowHasDateOrKeying(tabIdx, el) {
+        if (!el) return false;
+        if (tabIdx === 3) {
+          // Tab 3 card: the date is printed in its header, after the "Date" label.
+          const lab = Array.from(el.querySelectorAll('div')).find(d => d.textContent.trim() === 'Date');
+          const day = lab && lab.nextElementSibling ? lab.nextElementSibling.textContent.trim() : '';
+          if (day && day !== '—' && day !== '-') return true;
+        } else {
+          const dateInput = el.querySelector('.cull-date, .t5-cull-date, .t6-cull-date');
+          if (dateInput && dateInput.value) return true;
+        }
+        // Anything typed into the row counts as keyed by hand.
+        return Array.from(el.querySelectorAll('input, select, textarea')).some(i =>
+          i.type !== 'file' && i.type !== 'hidden' && i.type !== 'checkbox' && i.type !== 'radio'
+          && i.type !== 'date' && String(i.value || '').trim() !== '' && String(i.value).trim() !== '0');
+      }
+      function _undatedRows(tabIdx) {
+        if (!_VERIFY_DATE_TABS.includes(tabIdx)) return [];
+        const cfg = ROW_TAB_CONFIG[tabIdx];
+        if (!cfg) return [];
+        return cfg().filter(r => !r.optional && r.key && !_rowHasDateOrKeying(tabIdx, r.el));
+      }
+
       async function rowVerify(tabIdx, keyEnc) {
         if (!isVerifier && !isAdmin) return;
         const key   = decodeURIComponent(keyEnc);
         const batch = currentBatchId();
         if (!batch || !key) return;
+        if (_VERIFY_DATE_TABS.includes(tabIdx)) {
+          const cfgRow = (ROW_TAB_CONFIG[tabIdx] && ROW_TAB_CONFIG[tabIdx]()) || [];
+          const me = cfgRow.find(r => r.key === key);
+          if (me && !_rowHasDateOrKeying(tabIdx, me.el)) {
+            alert('This row has no date and nothing typed into it, so it cannot be verified.\n\nAdd the date (or the figure) first, then verify.');
+            return;
+          }
+        }
         if (_denySignOffUnsaved(tabIdx, 'verified', 'verify')) return;
         const stage   = STAGE_BY_TAB[tabIdx];
         const mapKey  = stage + '::' + key;
