@@ -1704,7 +1704,9 @@ async function downloadSealScanRecord(id, btn) {
       doc.text('Page ' + p + ' of ' + pages, W - M, H - 7, { align: 'right' });
     }
     const safe = (v) => String(v || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-    doc.save('Seal_Scan_Record_' + (safe(c.al_number) || 'order') + (safe(c.customer_name) ? '_' + safe(c.customer_name).slice(0, 40) : '') + '.pdf');
+    // Seal Scan Record _ customer _ the seals given, each run as first-last.
+    const sealPart = normRanges(c.seal_ranges || []).map((r) => r.s === r.e ? sealCode(r.s, r.w) : sealCode(r.s, r.w) + '-' + sealCode(r.e, r.w)).join('_').slice(0, 120);
+    doc.save('Seal_Scan_Record_' + (safe(c.customer_name).slice(0, 40) || safe(c.al_number) || 'customer') + (sealPart ? '_' + sealPart : '') + '.pdf');
   } catch (e) {
     alert(e && e.message ? e.message : String(e));
   } finally {

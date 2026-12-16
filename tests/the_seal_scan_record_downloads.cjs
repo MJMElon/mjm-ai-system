@@ -68,7 +68,7 @@ else {
   vm.runInContext('consentsOpen = globalThis.consentsOpen; scanCtx = globalThis.scanCtx;', ctx);
   (async () => {
     await ctx.__dl('7', null);
-    ok(saved.length === 1 && /^Seal_Scan_Record_BG8WA1_LEE_YOK_JIN/.test(saved[0].name), 'one file, named for the order and customer', saved.map((s) => s.name));
+    ok(saved.length === 1 && saved[0].name === 'Seal_Scan_Record_LEE_YOK_JIN_CONTRACTOR_SDN_BHD_030101-030120_030801-030810.pdf', 'one file, named Seal Scan Record, customer, seal numbers', saved.map((s) => s.name));
     ok(saved[0] && saved[0].buf.slice(0, 5).toString() === '%PDF-', 'and it is a PDF');
     let txt = '';
     try { const f = path.join(require('os').tmpdir(), 'ssr_test.pdf'); fs.writeFileSync(f, saved[0].buf); txt = execFileSync('pdftotext', ['-layout', f, '-']).toString(); } catch (_) { txt = null; }
