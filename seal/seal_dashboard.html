@@ -1390,6 +1390,12 @@ function scanCell(r) {
   return '<td><span class="scan-pill scan-' + st + '">' + label + '</span><div class="scan-bar"><i style="width:' + pct + '%"></i></div></td>';
 }
 
+/* A seal scanned on an order whose consent never named it (an order from
+   before seals were keyed on the consent, or a seal outside its range) is
+   listed with no allocation, so a search finds it. Edit, Delete and Key DO
+   all work through the consent, so they are not offered on it.
+   (shared/RUN_ME_every_scanned_seal_is_listed.sql) */
+const onNoConsent = (r) => r.allocation_id === null;
 // The list of whichever block is pressed.
 function renderList() {
   const view = NURSERY_VIEW[nurseryView];
@@ -1418,7 +1424,7 @@ function renderList() {
         + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td>'
         + '<td class="text-right whitespace-nowrap"><div class="used-acts">' + (r.consent_ids && r.consent_ids.length
           ? '<button class="ico-btn" data-consent="' + esc(r.consent_ids.join(',')) + '" title="View consent" aria-label="View consent">' + ICON_EYE + '</button>' : '')
-        + (maySettleSeal() ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
+        + (maySettleSeal() && !onNoConsent(r) ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
           + '<button class="ico-btn ico-del" data-used-del="' + list.indexOf(r) + '" title="Delete seal" aria-label="Delete seal">' + ICON_BIN + '</button>' : '')
         + '</div></td></tr>').join('')
       + '</tbody></table>'
@@ -1433,7 +1439,8 @@ function renderList() {
       + '<td>' + fmtDate(r.consent_at) + '</td>'
       + '<td class="text-right whitespace-nowrap">' + (r.consent_ids.length
         ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button> ' : '')
-      + '<button class="btn btn-soft btn-sm" data-keydo="' + list.indexOf(r) + '" title="Seals that went out without being scanned">Key DO</button></td></tr>').join('')
+      + (onNoConsent(r) ? '<span class="text-[11px] text-slate-400" title="Scanned on an order whose consent does not name these seals">Not on consent</span>'
+        : '<button class="btn btn-soft btn-sm" data-keydo="' + list.indexOf(r) + '" title="Seals that went out without being scanned">Key DO</button>') + '</td></tr>').join('')
     + '</tbody></table>';
   box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
   box.querySelectorAll('[data-keydo]').forEach((b) => b.addEventListener('click', () => {

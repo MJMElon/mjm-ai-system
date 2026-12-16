@@ -10308,6 +10308,29 @@ every such consent and sets its ranges to empty and back, so the trigger
 writes the allocation the ordinary way (run 16 Dec 2026). A clash it finds
 is a seal problem like any other, below 050001 it is dropped.
 
+### Every seal really scanned is on a list, consent or no consent
+
+*"search order name or seal number but it doesn't appear even it really been
+scanned"*. `seal_segments` built every list from `seal_allocations`, so a scan
+was shown only inside the range its consent names. The sweep found **5,237
+seals on 63 orders** (scanned Aug to Nov 2026) whose consent has `seal_ranges`
+NULL (signed before seals were keyed on the consent), plus 14 scans outside
+their consent range: on no tab, and no search found them.
+
+`shared/RUN_ME_every_scanned_seal_is_listed.sql`:
+- **`seal_segments` lists such a scan on its own row, `allocation_id` NULL**,
+  collected when the scan carries a DO, scanned when not. Customer and consent
+  are the latest consent of that AL (else its allocation). Six-digit numbers
+  only: more than 999999 is a product barcode, not a seal.
+- **`seal_find_missed` skips those rows**, so they never make a false gap.
+- **A scan of that kind with no DO is linked to the first DO of its AL issued
+  at or after the scan** (cancelled ones skipped; median 24 minutes later).
+  An AL with no DO is left alone and stays Seal with Customer.
+- The page offers no Edit, Delete or Key DO on such a row (`onNoConsent`,
+  `allocation_id === null`), because those work through the consent; it reads
+  *Not on consent*. `seal_segments` is still word for word in
+  `RUN_ME_seal_management.sql` and `RUN_ME_seal_missed_scan.sql`.
+
 ## The seal case title is Check Seal
 
 The office asked for it on Case Automate: the title reads **Check Seal**, not

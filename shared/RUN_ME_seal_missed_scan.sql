@@ -204,6 +204,35 @@ BEGIN
     END IF;
   END LOOP;
 
+
+  -- A seal scanned on an order whose consent never named it -- an order from
+  -- before seals were keyed on the consent, or a seal outside the consent
+  -- range -- went out all the same. It is listed on its own, with no
+  -- allocation, so a search by seal or by order still finds it.
+  RETURN QUERY
+    SELECT CASE WHEN q.dn IS NULL THEN 'scanned' ELSE 'collected' END,
+           public.seal_code(min(q.seal_no), 6), public.seal_code(max(q.seal_no), 6),
+           min(q.seal_no), max(q.seal_no), count(*)::BIGINT,
+           q.al, c.customer_name, c.id, c.created_at, q.dn, NULL::BIGINT, NULL::BIGINT
+      FROM (SELECT o.al, o.seal_no, o.dn,
+                   o.seal_no - dense_rank() OVER (PARTITION BY o.al, COALESCE(o.dn, '') ORDER BY o.seal_no) AS grp
+              FROM (SELECT DISTINCT ON (x.al_number, x.seal_no) x.al_number AS al, x.seal_no, x.do_number AS dn
+                      FROM public.fcportal_scan_records x
+                     WHERE x.seal_no BETWEEN 1 AND 999999
+                       AND (p_al IS NULL OR x.al_number = p_al)
+                       AND NOT EXISTS (SELECT 1 FROM public.seal_allocations y
+                                        WHERE y.al_number = x.al_number
+                                          AND x.seal_no BETWEEN y.start_no AND y.end_no)
+                     ORDER BY x.al_number, x.seal_no, x.do_number NULLS LAST) o) q
+      LEFT JOIN LATERAL (SELECT k.id, k.customer_name, k.created_at
+                           FROM (SELECT m.id::TEXT AS id, m.customer_name, m.created_at, 1 AS pick
+                                   FROM public.mobile_consent_records m WHERE m.al_number = q.al
+                                 UNION ALL
+                                 SELECT y.consent_id, y.customer_name, y.consent_at, 2
+                                   FROM public.seal_allocations y WHERE y.al_number = q.al) k
+                          ORDER BY k.pick, k.created_at DESC NULLS LAST LIMIT 1) c ON true
+     GROUP BY q.al, q.dn, q.grp, c.id, c.customer_name, c.created_at;
+
   IF p_al IS NOT NULL THEN RETURN; END IF;
 
   -- What was received and is on no consent is in stock.
@@ -249,7 +278,7 @@ BEGIN
              lag(g.seg_status) OVER w AS p_st, lag(g.end_no) OVER w AS p_end, lag(g.do_number) OVER w AS p_do,
              lead(g.seg_status) OVER w AS n_st, lead(g.start_no) OVER w AS n_start, lead(g.do_number) OVER w AS n_do
         FROM public.seal_segments(p_al) g
-       WHERE g.al_number IS NOT NULL
+       WHERE g.al_number IS NOT NULL AND g.allocation_id IS NOT NULL
       WINDOW w AS (PARTITION BY g.al_number ORDER BY g.start_no)
     )
     SELECT s.al_number::TEXT, s.customer_name::TEXT, s.start_code::TEXT, s.end_code::TEXT,

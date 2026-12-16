@@ -594,6 +594,33 @@ async function open(browser, port, level, tab) {
     await fp.close();
   }
 
+  // ── a seal scanned on an order whose consent never named it is still listed ──
+  // seal_segments lists it with allocation_id null (RUN_ME_every_scanned_seal_is_listed.sql).
+  // It must be on a list, and the buttons that work through the consent must not be offered.
+  {
+    const op = await open(browser, port, 'normal', 'nursery');
+    await op.waitForSelector('#nb-used', { timeout: 5000 }).catch(() => {});
+    await op.waitForTimeout(300);
+    await op.evaluate(() => {
+      window.__RPCDATA.seal_list = window.__RPCDATA.seal_list.concat([
+        { seg_status: 'collected', start_code: '001001', end_code: '001005', start_no: 1001, end_no: 1005, qty: 5, al_number: 'OLD-1', customer_name: 'Bala Estate', consent_id: 'c-old', consent_at: '2026-09-01T00:00:00Z', do_number: 'DO-OLD-101', allocation_id: null, receipt_id: null, open_problems: 0 },
+        { seg_status: 'scanned', start_code: '002001', end_code: '002001', start_no: 2001, end_no: 2001, qty: 1, al_number: 'NODO-1', customer_name: 'Chan Farm', consent_id: 'c-nodo', consent_at: '2026-09-01T00:00:00Z', do_number: null, allocation_id: null, receipt_id: null, open_problems: 0 }]);
+      return loadList();
+    }).catch(() => {});
+    await op.click('#nb-used').catch(() => {});
+    const used = await op.$$eval('#list-table tbody tr', (t) => t.map((r) => [r.children[0].textContent.replace(/\s+/g, ' ').trim(),
+      [...r.querySelectorAll('.ico-btn')].map((b) => b.title)])).catch(() => []);
+    const old = used.find((u) => u[0].startsWith('001001'));
+    is(!!old && !old[1].includes('Edit seal number') && !old[1].includes('Delete seal'), true,
+      'a seal scanned on an order whose consent never named it is on Seal used, with no Edit or Delete');
+    await op.click('#nb-cust').catch(() => {});
+    const cust = await op.$$eval('#list-table tbody tr', (t) => t.map((r) => r.textContent.replace(/\s+/g, ' ').trim())).catch(() => []);
+    const nodo = cust.find((c) => c.includes('002001'));
+    is(!!nodo && nodo.includes('Not on consent') && !nodo.includes('Key DO'), true,
+      'one still with the customer is on Seal with Customer, saying it is not on the consent, with no Key DO');
+    await op.close();
+  }
+
   } finally {
     await browser.close();
     server.close();
