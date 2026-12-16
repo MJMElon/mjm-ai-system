@@ -1146,9 +1146,14 @@ function mmAlRead(saved) {
 }
 async function mmAlLoadStaff() {
   try {
-    const { data, error } = await _supabase.from('shared_profiles').select('id, full_name, email, user_type').order('full_name');
+    const { data, error } = await _supabase.from('shared_profiles').select('id, full_name, email, user_type, permissions').order('full_name');
     if (error) throw error;
+    /* Only the people Module Assess Control lists: the same six modules
+       scan_user_access.html filters its people on. Change one, change the other. */
+    const MODS = ['scan', 'mobile', 'audit', 'stock', 'training', 'demo555'];
     mmStaff = (data || []).filter(p => String(p.user_type || '').toLowerCase() !== 'customer')
+      .filter(p => { const m = (p.permissions || {}).modules || {};
+        return MODS.some(k => m[k] && String(m[k]).toLowerCase() !== 'none'); })
       .map(p => ({ id: p.id, name: (p.full_name || p.email || p.id).trim() }));
   } catch (e) { mmStaff = []; }
 }

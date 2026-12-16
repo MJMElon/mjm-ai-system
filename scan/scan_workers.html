@@ -468,10 +468,11 @@
       <div class="frow"><label>Remark</label><textarea id="wf-remark" rows="2"></textarea></div>
     </div>
     <div class="modal-foot">
-      <!-- No Remove Worker. Somebody who has left is marked Inactive with
-           their last day, which keeps their name against the work they did
-           and their pay entries where they are; deleting the row took those
-           with it. Nothing on this screen deletes a worker any more. -->
+      <!-- Delete Worker is for an account opened by mistake. Somebody who
+           has left is marked Inactive with their last day instead, which
+           keeps their name against the work they did. The confirm says what
+           goes with the row (see deleteWorker). -->
+      <button class="btn btn-danger hidden" id="wf-delete" onclick="deleteWorker()">Delete Worker</button>
       <!-- Why Save Worker is not there. A form with its fields greyed and
            nothing saying why reads as a broken screen, and the one thing
            somebody needs is the sentence that tells them where the lever
@@ -1719,6 +1720,7 @@ function wfApplyReadOnly() {
   document.querySelectorAll('#worker-modal .wf-photo-btn')
     .forEach(b => b.classList.toggle('hidden', ro));
   $('wf-save').classList.toggle('hidden', ro);
+  $('wf-delete').classList.toggle('hidden', ro || !editWorkerId);
   $('wf-ro-note').classList.toggle('hidden', !ro);
   // Nothing has been keyed, so there is nothing to cancel — it is a Close.
   $('wf-close').textContent = ro ? 'Close' : 'Cancel';
@@ -1897,11 +1899,36 @@ async function saveWorker() {
   } finally { $('wf-save').disabled = false; }
 }
 
-/* removeWorkerFromForm() and removeWorker() are gone with the buttons that
-   called them. Deleting a worker deleted their work entries with them, and
-   there was never a reason to: somebody who has left is marked Inactive with
-   their last day, which keeps the record against the work they did. Nothing
-   on this screen deletes a worker. */
+/* Delete Worker: for an account opened by mistake (the office asked for it,
+   Dec 2026). Inactive means somebody who has left, and a wrong account is
+   not that. The row is removed for good, and the database removes with it
+   everything keyed to its id (pay entries, payroll lines, Mata Malam
+   check-ins, its logins), so the confirm says so. Work recorded under the
+   NAME elsewhere is not touched. The gate is asked here as well as on the
+   button, which is only a paint. */
+async function deleteWorker() {
+  const w = workers.find(x => x.id === editWorkerId);
+  if (!w) return;
+  if (_wfReadOnly || !editHere()) { alert('Workers are changed on the Worker Namelist.'); return; }
+  if (!mayDo('workers', 'manage',
+      'You do not have permission to delete a worker. Ask an admin to grant it in Module Assess Control.')) return;
+  if (!confirm('Delete ' + w.full_name + ' for good?\n\n'
+      + 'Use this only for an account opened by mistake. Somebody who has left should be '
+      + 'set Inactive instead.\n\n'
+      + 'This cannot be undone. Anything saved against this account (pay entries, '
+      + 'Mata Malam check-ins, logins) is deleted with it.')) return;
+  $('wf-delete').disabled = true;
+  try {
+    const { error } = await _supabase.from('mjmnpayroll_workers').delete().eq('id', w.id);
+    if (error) throw error;
+    closeModal('worker-modal');
+    await loadWorkers();
+    resolveMaintWorkers();
+    renderWorkers();
+  } catch (e) {
+    alert('Could not delete ' + w.full_name + '.\n\n' + (e.message || e));
+  } finally { $('wf-delete').disabled = false; }
+}
 
 
 (async () => {
