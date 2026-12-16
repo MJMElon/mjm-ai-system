@@ -1163,7 +1163,9 @@ function mmAlRender() {
   $('mm-al-max').value = mm.alert.maxMinutes;
   const ph = $('mm-al-phones');
   ph.innerHTML = '';
-  mmLocs.filter(l => mm.locations[l.code] && mm.locations[l.code].active).forEach(l => {
+  /* EVERY location, not only the ones on patrol: a guard or worker filed
+     under PN or UNE can hold the clock too, and their FC has to be told. */
+  mmLocs.forEach(l => {
     const row = document.createElement('label');
     row.className = 'flex items-center gap-2';
     row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
@@ -1179,7 +1181,7 @@ function mmAlRender() {
   });
   const box = $('mm-al-people');
   box.innerHTML = '';
-  const kinds = mmLocs.filter(l => mm.locations[l.code] && mm.locations[l.code].active)
+  const kinds = mmLocs
     .map(l => ({ v: 'fc|' + l.code, t: 'FC / Assistant FC of ' + l.name }))
     .concat([{ v: 'office|', t: 'Office (every alert)' }]);
   mm.alert.people.forEach((p, i) => {
