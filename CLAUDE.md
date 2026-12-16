@@ -254,6 +254,89 @@ that says how many saves a row went through, so the second division has to
 come from the office or the paper — `RUN_ME_undouble_cull2_252_again.sql`
 names its two rows rather than guessing a rule.
 
+### And the other half of that race is the PLOT, which went in as `?`
+
+Serialising the syncs fixed the syncs. It did nothing about **a SAVE
+pressed while one is in flight**, and that is the same window seen from the
+other side: `t6_plotData` is CLEARED at the top of `syncTab6` and filled in
+again only at the end, while the rows it drew are still on the screen. A
+Save in that second or two reads every figure off the SCREEN — which is why
+the figures all came out right — and every plot out of the empty ARRAY,
+which is `t6_plotData[rowIdx]?.plot || '?'`.
+
+**IT HAPPENED, 16 Dec 2026 at 15:27, to batch 249.** The office asked
+*"batch249发生什么事情"* and then *"资料全部消失"*. One press stored seven
+`3rd_Culling` rows and five `Cull3_Transfer` rows against a plot called
+**`?`**, which exists nowhere, plus `From: [?|main]` on every movement. The
+sweep is exact: those twelve were the only rows in the whole database
+carrying no plot on a type that needs one, and all twelve were saved that
+afternoon.
+
+**NOTHING WAS DELETED AND THAT IS NOT THE SAME AS NOTHING BEING WRONG.**
+Three things, and the third is what the office saw:
+
+- **the culling came off NOTHING.** `shared_plot_batch_balance` keys on the
+  plot, so U7, B9, N17 and N19 went on reading as though every seedling
+  were still standing — on the Movement Report, on Life of Plot, and on the
+  **Work Maintenance capacity link, which is the piece-rate money**. The
+  transfers did not leave their source plots either.
+- **the batch could never be Completed**, that rule asking whether every
+  plot the batch used has been 3rd culled and signed.
+- **and on the next reload the page could not match a single stored row to
+  a plot, so it drew the drone maps and the cull dates EMPTY.** That is the
+  screen the office was looking at, and **one more Save would have written
+  those blanks over the figures for good** — which is the only way this
+  fault can actually destroy anything, and it had not happened yet.
+
+**THE OFFICE GAVE THE RULE IN ONE LINE** — *"verify过的东西不可以不见！
+lock了unlock的也不可以不见！"* — and they are right about the shape:
+`safeReplaceLogs` clears every row of the type for the batch on every save,
+so three rows carrying Esther Wong's own signature were replaced by rows
+filed against no plot, and nothing anywhere said so.
+
+`plotNamesAreReady(tabKey, rowSelector, plotOf, tabLabel)` is the gate,
+asked by `saveTab5` and `saveTab6` alike. Five things in it:
+
+- **IT DOES TWO THINGS BECAUSE NEITHER ALONE IS ENOUGH.** It **waits** for
+  that tab's own `_tabSyncChain`, which CLOSES the window rather than
+  guarding it; and it then **refuses** a row it still cannot name, because
+  a window closed by waiting is one that reopens the day somebody adds
+  another writer of that array.
+- **IT REFUSES THE WHOLE SAVE AND NEVER THE ONE ROW.** Dropping the row it
+  could not name would let `safeReplaceLogs` delete what is stored and put
+  nothing back — the same loss, quietly.
+- **IT IS ASKED BEFORE THE DUPLICATE-MOVEMENT QUESTION AND BEFORE ANY
+  UPLOAD**, so a save that is going to be refused leaves no files in
+  storage behind it.
+- **IT IS AN `error` AND NOT A `warn`**, which on this page means exactly
+  one thing: what you keyed is not in the database. Here it is not.
+- **TAB 5 IS GATED THOUGH IT HAS NEVER FIRED.** The shape is identical, and
+  the tab it DID fire on was the one nobody had guarded either.
+
+**THE `|| '?'` IS LEFT STANDING ON PURPOSE**, in both saves. It is
+unreachable through the gate, and the test asserts the gate rather than the
+fallback — but a save that silently stored a blank plot instead would be
+the same fault wearing a different character.
+
+`shared/RUN_ME_a_row_must_name_its_plot.sql` is the repair, and it **does
+not guess**: it reads the `Transplanted:` figure out of each row's own
+remark and takes the ONE plot of that batch whose transplants, or transfers
+in, come to exactly that. None, or more than one, is **NAMED and left
+alone**. On batch 249 all seven are unambiguous, and the two carrying a
+drone map land on B9 and N17 — which is what their upload paths
+(`cull3_docs/249/B9-…`) say independently, so the rule is confirmed by
+something it does not read. For a movement it repairs only `<X>-R` from
+`<X>` where the batch really was in X; **B7-R is named for the office**,
+because batch 249 was never in B7 and which plot those seedlings came off
+is not a thing a file should decide.
+
+`tests/a_row_must_name_its_plot.cjs` is 17 checks and **10 fail on the
+previous build**, the headline one reproducing the office's own press —
+`got ["?","?","?","?"]` from a Save pressed 200ms into a slow sync.
+**Section 1 is the CONTROL** and the rest means nothing without it: an
+ordinary settled save must still store its rows, or a gate that simply
+refused everything would pass every check below it.
+
 ## A row that reads "No photo" is THREE different things
 
 The office: *"FC 说自己每个plot都有拍照 但是现在有一部分HQ看不到 FC说拿不到
@@ -9354,13 +9437,20 @@ green on both builds. The DEAD-box checks are untouched and did not need it
 — they read the SCREEN, which only changes when a run renders, so a sleep
 landing mid-run merely reads the render before it.
 
-**AND THE HAZARD IT SURFACED HAS NEVER HAPPENED**, which was read off the
-live database rather than reasoned about: **nought `2nd_Culling` rows carry
-`?` or an empty plot**, ever. The types that do are batch-level by
-construction (`Damaged_Seeds`, the three `Seed_Audit_*` notes). So it is left
-as a known latent thing rather than repaired: closing it means either a guard
-that refuses a Save, or taking the plot off the row instead of the array, and
-neither is what the office asked for.
+**AND THE HAZARD IT SURFACED THEN HAPPENED, ON THE TAB NOBODY ASKED
+ABOUT.** This paragraph read *"it has never happened"* for a month, and it
+was true of the tab it was looking at: **nought `2nd_Culling` rows carry
+`?` or an empty plot**, ever. **Tab 6 was never asked**, and on 16 Dec 2026
+it fired there — twelve rows of batch 249, every plot `?`. It is closed now,
+on BOTH tabs; the section below is the whole of it.
+
+**A SWEEP IS ONLY AS WIDE AS THE QUESTION IT ASKS**, which is the lesson
+rather than the fault: the check was run against `2nd_Culling` because that
+is the save the test had surfaced, and the identical `|| '?'` eleven
+thousand lines down was left to be found by the office. The types that
+genuinely carry no plot are batch-level by construction (`Damaged_Seeds`,
+the three `Seed_Audit_*` notes), and those are what the repair file leaves
+alone.
 
 **Section 7c is the only check in the file that measures TIME**, and it is
 the only honest way to ask the office's question: every read is given 300ms,

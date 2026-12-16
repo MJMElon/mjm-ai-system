@@ -2802,6 +2802,54 @@
             return next;
         }
 
+        /* A ROW THAT CANNOT NAME ITS PLOT IS NEVER STORED.
+
+           Both culling tabs read a row's plot out of their own array by the
+           row's own number, and that array is CLEARED at the top of its sync
+           and filled in again only at the end — so for the second or two a
+           sync is in flight it is empty while the rows it drew are still on
+           the screen. A Save pressed in that window reads every figure off
+           the screen, which is right, and every PLOT out of the empty array,
+           which gives "?" on every row.
+
+           IT HAPPENED, on 16 Dec 2026, to batch 249's 3rd Culling: seven
+           culling rows and five movements stored against a plot called "?",
+           which exists nowhere — so the culling came off nothing and four
+           plots went on reading as though the seedlings were still standing,
+           on the Movement Report, on Life of Plot, and on the Work
+           Maintenance capacity link, which is the piece-rate money. Three of
+           those rows had the office's signature on them.
+           shared/RUN_ME_a_row_must_name_its_plot.sql is the repair.
+
+           TWO THINGS, because neither alone is enough:
+
+           - the save WAITS for that tab's own sync, so the window is CLOSED
+             rather than merely guarded;
+           - and it REFUSES a row it still cannot name, because a window
+             closed by waiting is one that reopens the day somebody adds
+             another writer of that array.
+
+           IT REFUSES THE WHOLE SAVE AND NEVER THE ONE ROW. safeReplaceLogs
+           clears every row of the type for the batch, so a save that dropped
+           the row it could not name would delete what is stored and put
+           nothing back — the same loss, quietly. Nothing is written and
+           nothing is deleted.
+
+           It is an ERROR and not a warning: what is on screen is not in the
+           database, which is the one thing that word means here. */
+        async function plotNamesAreReady(tabKey, rowSelector, plotOf, tabLabel) {
+            try { await _tabSyncChain[tabKey]; } catch (_) {}
+            const rows = Array.from(document.querySelectorAll(rowSelector));
+            const bad  = rows.filter((row, i) => !String(plotOf(row, i) || '').trim());
+            if (!bad.length) return true;
+            showToast(
+                `${tabLabel} did NOT save. ${bad.length} of the ${rows.length} row(s) ` +
+                `could not say which plot they are for, and a row filed against no plot ` +
+                `comes off no plot. Nothing has been written and nothing has been lost — ` +
+                `open the tab again and save once it has finished loading.`, 'error');
+            return false;
+        }
+
         /* Work out every tab's figures once, at load, instead of the first
            time somebody opens that tab.
 
@@ -13740,6 +13788,16 @@ Thank you.`;
                 const breed   = document.getElementById('f-brand').value;
                 if (!batchId) throw new Error('No batch number. Complete Tab 1 first.');
 
+                // The same gate, one tab along. This one has never fired —
+                // see plotNamesAreReady — and it is here because the shape is
+                // identical and the tab it DID fire on was the one nobody had
+                // guarded either.
+                if (!await plotNamesAreReady(5, '.t5-plot-row',
+                        (row, i) => (t5_plotData[i] || {}).plot, '2nd Culling')) {
+                    btn.innerText = originalText; btn.disabled = false;
+                    return;
+                }
+
                 let logsToInsert = [];
                 let uploadFailures = 0;
                 // for-of so we can await per-row drone-map uploads.
@@ -17374,6 +17432,16 @@ Thank you.`;
                 const batchId = document.getElementById('f-batchno').value.trim();
                 const breed   = document.getElementById('f-brand').value;
                 if (!batchId) throw new Error('No batch number. Complete Tab 1 first.');
+
+                // Asked FIRST, before the duplicate-movement question and
+                // before a single drone map is uploaded: a save that is going
+                // to be refused must not leave files in storage behind it.
+                if (!await plotNamesAreReady(6, '.t6-plot-row',
+                        (row) => (t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] || {}).plot,
+                        '3rd Culling')) {
+                    btn.innerText = originalText; btn.disabled = false;
+                    return;
+                }
 
                 let logsToInsert = [];
                 let transferLogs = [];
