@@ -8458,11 +8458,9 @@
                     </div>
                     <div>
                         <label class="label-style !text-[#a83020]">Empty Holes</label>
-                        <!-- Locked and counted from the Empty Hole tab wherever that
-                             tab has records for this tray — see syncEmptyHolesToPlanting.
-                             Left keyable where it has none, because a batch counted
-                             before that tab existed has a real figure and no records
-                             behind it. -->
+                        <!-- From batch 284 this is always read-only: the count of Empty
+                             records on the Empty Hole tab for this tray (0 when there are
+                             none). Batches 276–283 keep the old rule. See syncEmptyHolesToPlanting. -->
                         <input type="text" inputmode="numeric" class="input-style t-empty !text-[#a83020]" oninput="formatNumericInput(this); calcTrayRow('${rowId}')">
                         <div class="t-empty-hint hidden mt-1 text-[9px] font-black text-[#3a7ab4] uppercase tracking-wider"></div>
                     </div>
@@ -8558,7 +8556,7 @@
         function t2EhCountFor(tray) {
             const recs = t2_emptyHoles[_ehKey(tray)] || [];
             if (!emptyHoleResultMode()) return recs.length;
-            return recs.filter(r => r.result === 'no').length;
+            return recs.filter(r => r.result !== 'yes').length;
         }
 
         function t2EhTotal() {
@@ -8611,7 +8609,7 @@
                     (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({
                         row:  rowM  ? rowM[1].trim()  : '',
                         hole: holeM ? holeM[1].trim() : '',
-                        result: resM ? resM[1].toLowerCase() : '',
+                        result: resM ? resM[1].toLowerCase() : 'no',
                         note
                     });
                 });
@@ -8721,20 +8719,26 @@
                 if (!box) return;
                 const n = t2EhCountFor(tray);
                 const hint = row.querySelector('.t-empty-hint');
-                if (n > 0) {
+                if (emptyHoleResultMode()) {
+                    // Batch 284 onward: Empty Holes is ALWAYS the count from the
+                    // Empty Hole tab, never typed. No records means 0.
                     box.value = n.toLocaleString();
-                    // Remember that THIS number came from the records, so that
-                    // removing them all can clear it again (see the else below).
                     box.dataset.fromEh = '1';
                     box.readOnly = true;
                     box.classList.add('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = 'Counted from the Empty Hole tab — add or remove a record there';
-                    if (hint) { hint.innerText = `${n} record${n === 1 ? '' : 's'} on Empty Hole`; hint.classList.remove('hidden'); }
+                } else if (n > 0) {
+                    box.value = n.toLocaleString();
+                    // Batches 276–283: remember that THIS number came from the records,
+                    // so that removing them all can clear it again.
+                    box.dataset.fromEh = '1';
+                    box.readOnly = true;
+                    box.classList.add('bg-[#f8f4ec]', 'cursor-not-allowed');
+                    box.title = 'Counted from the Empty Hole tab — add or remove a record there';
                 } else {
-                    /* The number was counted from records that have since been
-                       removed, so it has to go too — otherwise the box keeps the
-                       old figure and the planting report saves it. A figure that
-                       was typed by hand (no mark) is left as it is. */
+                    /* Batches 276–283: the number was counted from records that have
+                       since been removed, so it has to go too. A figure typed by hand
+                       (no mark) is left as it is. */
                     if (box.dataset.fromEh === '1') {
                         box.value = '';
                         delete box.dataset.fromEh;
@@ -8742,8 +8746,8 @@
                     box.readOnly = false;
                     box.classList.remove('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = '';
-                    if (hint) hint.classList.add('hidden');
                 }
+                if (hint) hint.classList.add('hidden');
                 calcTrayRow(row.id);
             });
         }
@@ -8800,7 +8804,7 @@
                     // A record that does not say WHERE is the whole point
                     // missed — it would count towards the total and tell
                     // nobody anything.
-                    if (!rowNo || !holeNo || (resultMode && !r.result)) { incomplete++; return; }
+                    if (!rowNo || !holeNo) { incomplete++; return; }
                     rows.push(withEditMeta({
                         transaction_type: 'Empty_Hole',
                         batch_name: batch,
@@ -8808,13 +8812,13 @@
                         plot_name: tray,
                         quantity_change: 1,
                         remark: resultMode
-                            ? `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. Result: ${r.result}.`
+                            ? `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. Result: ${r.result === 'yes' ? 'yes' : 'no'}.`
                             : `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. ${String(r.note || '').trim()}`.trim()
                     }));
                 });
             });
             if (incomplete) {
-                showToast(`${incomplete} record${incomplete === 1 ? '' : 's'} still missing a row, hole number or result.`, 'error');
+                showToast(`${incomplete} record${incomplete === 1 ? '' : 's'} still missing a row or hole number.`, 'error');
                 return;
             }
 
