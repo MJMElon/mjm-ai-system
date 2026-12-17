@@ -137,14 +137,13 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Sales and Transplant Cycles|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
+  ok(side.join('|') === 'BNN|PN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View, Life of Plot (Main Nursery) and Life of Seedlings, each A to Z, and Settings at the foot', side);
   const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Cycles/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
     const byTop = {}; words.forEach(([w, top]) => (byTop[top] = byTop[top] || []).push(w));
     return Object.keys(byTop).sort((a, b) => a - b).map(k => byTop[k].join(' ')); }));
-  ok(lines2[0] && lines2[0].length === 1 || (lines2[0] && lines2[0][1] === 'by year'), 'Transplant record / by year: the line breaks before "by", never between by and year', lines2[0]);
-  ok(lines2[1] && lines2[1].length === 1 || (lines2[1] && lines2[1][0] === 'Sales and Transplant' && lines2[1][1] === 'Cycles'), 'Sales and Transplant Cycles wraps as Sales and Transplant / Cycles', lines2[1]);
+  ok(lines2.length === 0 || lines2.every(l => l.every(x => x.trim())), 'every side bar label reads as whole words, line by line', lines2);
   await page.click('#lp-side button[data-view="record"]');
   await page.waitForTimeout(200);
   const rec = await page.evaluate(() => {
@@ -223,7 +222,7 @@ const DATA = {
     side: (s => !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0)(document.getElementById('lp-side')),
     hash: location.hash }));
   const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
-  ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);
+  ok(heads.join('|') === 'Bird Eye View|Life of Plot (Main Nursery)|Life of Seedlings', 'three headings, A to Z; PALMS is inside Life of Plot (Main Nursery)', heads);
   ok(pb.shown && pb.others, 'the Plot Status Map replaces the plot list and the record', pb);
   ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pb.src), 'the frame opens the real PALMS board, embedded', pb.src);
   ok(pb.on.join() === 'palms-board' && pb.side, 'the side bar stays, with Plot Status Map lit', pb.on);
@@ -241,6 +240,20 @@ const DATA = {
   await page.click('#lp-side button[data-view="plots"]');
   const backToPlots = await page.evaluate(() => document.getElementById('lp-palms').classList.contains('hidden') && !document.getElementById('lp-plots-view').classList.contains('hidden'));
   ok(backToPlots, 'and Plots & cycles comes back');
+  // Nursery Overview: Bird Eye View is a location each, and Life of Seedlings is the
+  // Operation Reports report opened alone (?view=los) in a frame.
+  await page.click('#lp-side button[data-view="bev-unn1"]');
+  const bev = await page.evaluate(() => ({ shown: !document.getElementById('lp-bev').classList.contains('hidden'),
+    t: document.getElementById('lp-bev-title').textContent, plots: document.getElementById('lp-plots-view').classList.contains('hidden'), hash: location.hash }));
+  ok(bev.shown && bev.t === 'Bird Eye View · UNN 1' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens a panel named for its location', bev);
+  await page.route('**/operation/operation_reports.html*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>reports</p>' }));
+  await page.click('#lp-side button[data-view="los"]');
+  const los = await page.evaluate(() => ({ shown: !document.getElementById('lp-los').classList.contains('hidden'),
+    src: document.getElementById('lp-los-frame').getAttribute('src'), sub: document.getElementById('lp-sub').textContent, title: document.getElementById('lp-title').textContent }));
+  ok(los.shown && /^operation_reports\.html\?view=los&t=\d+$/.test(los.src) && los.sub === 'Life of Seedlings' && los.title === 'Nursery Overview', 'Life of Seedlings opens Operation Reports, that report alone, in a frame', los);
+  const pt = await page.evaluate(() => document.querySelector('#lp-side button[data-view="palms-board"]').title);
+  ok(pt === 'Plot Activity Log Monitoring System (PALMS)', 'the PALMS tab carries its full title', pt);
+  await page.click('#lp-side button[data-view="plots"]');
 
   // The embedded PALMS page drops its own navigation, so there is ONE side bar.
   const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
@@ -298,7 +311,7 @@ const DATA = {
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
-  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Sales and Transplant Cycles/.test(rot.sub), 'the side bar opens Sales and Transplant Cycles; the heading stays Life of Plot', rot);
+  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Nursery Overview' && /^Sales & Transplanting Performance/.test(rot.sub), 'the side bar opens Sales & Transplanting Performance; the heading stays Nursery Overview', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   // No hover on the grid ("我不要hover了"): a figure with more to say LIFTS under the

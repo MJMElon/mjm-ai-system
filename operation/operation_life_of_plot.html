@@ -6,7 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
     <meta http-equiv="Pragma" content="no-cache"/>
     <meta http-equiv="Expires" content="0"/>
-    <title>Life of Plot · MJM Nursery</title>
+    <title>Nursery Overview · MJM Nursery</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%234a7a2e%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27system-ui,sans-serif%27 font-size=%2715%27 font-weight=%27900%27 fill=%27%23fff%27 text-anchor=%27middle%27%3EAI%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -507,7 +507,12 @@
         .lp-page table.lp-mc td.p, .lp-page table.lp-mc tfoot td { color:var(--ink); }
         .lp-page table.lp-mc tfoot td { border-top-color:var(--g-200); }
         .lp-page .lp-palms-box { overflow:hidden; padding:0; }
-        #lp-palms-frame, #lp-palms-frame-st { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
+        #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
+        #lp-los-frame { display:block; width:100%; border:0; background:#fff; }
+        #lp-side .lp-side-h { white-space:normal; line-height:1.35; }
+        .lp-bev-box { padding:28px; }
+        .lp-bev-box h2 { margin:0 0 6px; font-size:18px; font-weight:700; color:var(--ink); }
+        .lp-bev-soon { margin:0; color:var(--muted); font-size:14px; }
 
         /* ---- tablet: the side bar stays, the gutters tighten ---- */
         @media (max-width: 1199.98px) {
@@ -535,7 +540,11 @@
             .lp-page .lp-x-wrap { max-height:calc(100vh - 170px); }
             .lp-page .lp-cyc-cap { margin-left:0; width:100%; }
             .lp-page .lp-tab { min-width:0; padding:0 12px; }
-            #lp-palms-frame, #lp-palms-frame-st { height:calc(100vh - 190px); min-height:420px; }
+            #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 190px); min-height:420px; }
+            /* Eleven entries do not fit across a phone: the bar scrolls sideways. */
+            #lp-side { overflow-x:auto; overflow-y:hidden; flex-wrap:nowrap; }
+            #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-b,
+            #lp-side .lp-side-a, html.lp-collapsed #lp-side .lp-side-a { flex:0 0 66px; }
         }
         @media print {
             body.lp-app { padding:0 !important; }
@@ -551,14 +560,22 @@
      the ONE navigation for every view of this page, PALMS and Settings
      included, which open in frames under it. Folded or not is kept per
      device; on a phone it is a bar along the foot of the screen. -->
-<aside class="lp-side panel" id="lp-side" aria-label="Life of Plot">
+<aside class="lp-side panel" id="lp-side" aria-label="Nursery Overview">
     <div class="lp-brand"><img src="../shared/mjm_nursery_logo.png" alt="MJM Nursery"><span class="lp-brand-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span></div>
     <a id="lp-back" href="operation_dashboard.html" class="lp-side-a lp-back" data-short="Back" title="Back to Operation"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>Back</a>
-    <div class="lp-side-h">Life of Plot</div>
-        <button type="button" class="lp-side-b on" data-view="plots" data-short="Plots" title="Plots & cycles"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Plots &amp; cycles</button>
-        <button type="button" class="lp-side-b" data-view="record" data-short="Record" title="Transplant record by year"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg></span>Transplant record by&nbsp;year</button>
-        <button type="button" class="lp-side-b" data-view="rotation" data-short="Cycles" title="Sales and Transplant Cycles"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></span>Sales and Transplant Cycles</button>
-        <button type="button" class="lp-side-b" data-view="palms-board" data-short="PALMS" title="PALMS"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span>PALMS</button>
+    <!-- Every group, and every entry in it, runs A to Z (the office). -->
+    <div class="lp-side-h">Bird Eye View</div>
+        <button type="button" class="lp-side-b" data-view="bev-bnn" data-short="BNN" title="BNN"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>BNN</button>
+        <button type="button" class="lp-side-b" data-view="bev-pn" data-short="PN" title="PN"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>PN</button>
+        <button type="button" class="lp-side-b" data-view="bev-unn1" data-short="UNN 1" title="UNN 1"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>UNN 1</button>
+        <button type="button" class="lp-side-b" data-view="bev-unn2" data-short="UNN 2" title="UNN 2"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>UNN 2</button>
+    <div class="lp-side-h">Life of Plot (Main Nursery)</div>
+        <button type="button" class="lp-side-b" data-view="record" data-short="Annual" title="Annual Transplanting Records"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg></span>Annual Transplanting Records</button>
+        <button type="button" class="lp-side-b" data-view="palms-board" data-short="PALMS" title="Plot Activity Log Monitoring System (PALMS)"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span>PALMS</button>
+        <button type="button" class="lp-side-b on" data-view="plots" data-short="Plots" title="Plot & Cycle Records"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Plot &amp; Cycle Records</button>
+        <button type="button" class="lp-side-b" data-view="rotation" data-short="Sales" title="Sales & Transplanting Performance"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></span>Sales &amp; Transplanting Performance</button>
+    <div class="lp-side-h">Life of Seedlings</div>
+        <button type="button" class="lp-side-b" data-view="los" data-short="Seedlings" title="Life of Seedlings"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 12C12 7.5 8.5 4.5 4 4.5c0 4.5 3.5 7.5 8 7.5z"/><path d="M12 12c0-3.5 3-6.5 8-6.5 0 3.5-3 6.5-8 6.5z"/></svg></span>Life of Seedlings</button>
     <!-- Settings is the whole module's, so it sits apart at the foot. -->
         <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages" data-short="Settings" title="Settings"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Settings</button>
 </aside>
@@ -597,7 +614,7 @@
          The heading is ALWAYS Life of Plot; the line under it says which view. -->
     <header class="lp-head">
         <div class="lp-head-l">
-            <h1 id="lp-title">Life of Plot</h1>
+            <h1 id="lp-title">Nursery Overview</h1>
             <p id="lp-sub"></p>
         </div>
         <!-- ONE nursery choice for the whole page: the plot map and PALMS both
@@ -617,6 +634,12 @@
          Site Audit (the printed copy) reads the same row. -->
     <div id="lp-set" class="hidden"></div>
 
+    <!-- Bird Eye View: one panel, named for the location picked. Its content
+         is still to be set up with the office. -->
+    <div id="lp-bev" class="hidden"><div class="panel lp-bev-box"><h2 id="lp-bev-title">Bird Eye View</h2><p class="lp-bev-soon">Coming soon.</p></div></div>
+    <!-- Life of Seedlings is the Operation Reports report, opened alone
+         (?view=los): one builder, which the Seed In Report shares. -->
+    <div id="lp-los" class="hidden"><div class="panel lp-palms-box"><iframe id="lp-los-frame" title="Life of Seedlings" src="about:blank"></iframe></div></div>
     <div id="lp-palms" class="hidden">
         <div class="panel lp-palms-box"><iframe id="lp-palms-frame" title="PALMS" src="about:blank"></iframe><iframe id="lp-palms-frame-st" class="hidden" title="PALMS stages" src="about:blank"></iframe></div>
     </div>
@@ -999,7 +1022,7 @@
         if (first) return showPlot(first);
         fillPlotSelect('');
         document.getElementById('lp-detail').classList.add('hidden');
-        document.getElementById('lp-title').textContent = 'Life of Plot';
+        document.getElementById('lp-title').textContent = 'Nursery Overview';
         document.getElementById('lp-sub').textContent = '';
     }
 
@@ -1222,7 +1245,7 @@
         document.getElementById('lp-detail').classList.remove('hidden');
         // The heading is ALWAYS Life of Plot (the office: "标题永远都是life of plot");
         // which plot or view is open is the line under it.
-        document.getElementById('lp-title').textContent = 'Life of Plot';
+        document.getElementById('lp-title').textContent = 'Nursery Overview';
         const nurLabel = NURSERY_LABEL[p.nursery];
         document.getElementById('lp-sub').textContent = p.plot + ' · ' + nurLabel;
         history.replaceState(null, '', '#plot=' + encodeURIComponent(p.plot));
@@ -1534,20 +1557,25 @@
        through a hard reload of the page around it. */
     const LP_LOAD = Date.now();
     const PALMS_PAGES = {
-        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'PALMS', sub: 'every plot and the stage it is on.' },
+        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'Plot Activity Log Monitoring System (PALMS)', sub: 'every plot and the stage it is on.' },
         'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
+    const LOS_HREF = 'operation_reports.html?view=los&t=' + LP_LOAD;
+    const BEV = { 'bev-bnn': 'BNN', 'bev-pn': 'PN', 'bev-unn1': 'UNN 1', 'bev-unn2': 'UNN 2' };
+    const knownView = v => v === 'record' || v === 'rotation' || v === 'rotprint' || v === 'los' || !!BEV[v] || !!PALMS_PAGES[v];
     function setView(v, quiet) {
         // #view=rotprint (the old side bar entry) opens the grid at its printed version.
         const toPrint = v === 'rotprint';
         if (toPrint) v = 'rotation';
-        VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
+        VIEW = (v === 'record' || v === 'rotation' || v === 'los' || BEV[v]) ? v : (PALMS_PAGES[v] ? v : 'plots');
         document.querySelectorAll('#lp-side .lp-side-b').forEach(b => b.classList.toggle('on', b.dataset.view === VIEW));
         document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
         document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
+        document.getElementById('lp-bev').classList.toggle('hidden', !BEV[VIEW]);
+        document.getElementById('lp-los').classList.toggle('hidden', VIEW !== 'los');
         if (VIEW === 'palms-stages') renderSettings();
         if (MODEL) renderHeadTabs();
         if (PALMS_PAGES[VIEW]) {
@@ -1559,19 +1587,30 @@
             document.getElementById('lp-palms-frame').classList.toggle('hidden', st);
             document.getElementById('lp-palms-frame-st').classList.toggle('hidden', !st);
             if (fr.getAttribute('src') !== pg.href) fr.setAttribute('src', pg.href);
-            document.getElementById('lp-title').textContent = 'Life of Plot';
+            document.getElementById('lp-title').textContent = 'Nursery Overview';
             document.getElementById('lp-sub').textContent = pg.title;
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             syncPalmsNursery();
+        } else if (BEV[VIEW]) {
+            document.getElementById('lp-title').textContent = 'Nursery Overview';
+            document.getElementById('lp-sub').textContent = 'Bird Eye View · ' + BEV[VIEW];
+            document.getElementById('lp-bev-title').textContent = 'Bird Eye View · ' + BEV[VIEW];
+            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
+        } else if (VIEW === 'los') {
+            const fr = document.getElementById('lp-los-frame');
+            if (fr.getAttribute('src') !== LOS_HREF) fr.setAttribute('src', LOS_HREF);
+            document.getElementById('lp-title').textContent = 'Nursery Overview';
+            document.getElementById('lp-sub').textContent = 'Life of Seedlings';
+            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
         } else if (VIEW === 'rotation') {
-            document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = 'Sales and Transplant Cycles';
+            document.getElementById('lp-title').textContent = 'Nursery Overview';
+            document.getElementById('lp-sub').textContent = 'Sales & Transplanting Performance';
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             const done = renderRotation();
             if (toPrint) Promise.resolve(done).then(() => { const el = document.getElementById('lp-rotp'); if (el) el.scrollIntoView({ block: 'start' }); });
         } else if (VIEW === 'record') {
-            document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+            document.getElementById('lp-title').textContent = 'Nursery Overview';
+            document.getElementById('lp-sub').textContent = 'Annual Transplanting Records ' + REC_YEAR;
             if (!quiet) history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
             renderRecord();
         } else if (!quiet) {
@@ -2135,8 +2174,8 @@
         [nowY, String(+nowY + 1)].forEach(y => { if (!years.includes(y)) years.push(y); });
         years.sort();
         if (!REC_YEAR || !years.includes(REC_YEAR)) REC_YEAR = years.includes(nowY) ? nowY : years[years.length - 1];
-        document.getElementById('lp-title').textContent = 'Life of Plot';
-        document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+        document.getElementById('lp-title').textContent = 'Nursery Overview';
+        document.getElementById('lp-sub').textContent = 'Annual Transplanting Records ' + REC_YEAR;
         document.getElementById('lp-year-row').innerHTML = years.slice().reverse().map(y => chip('year', y, y, y === REC_YEAR)).join('');
         const R = buildTransplantYear(MODEL, REC_YEAR);
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -2366,9 +2405,9 @@
             lpRedecorate();
             const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
             REC_YEAR = (location.hash.match(/year=(\d{4})/) || [])[1] || '';
-            const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+            const viewIn = (location.hash.match(/view=([a-z0-9-]+)/) || [])[1] || '';
             if (deep) showPlot(deep);
-            else if (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn]) setView(viewIn);
+            else if (knownView(viewIn)) setView(viewIn);
             else showList();
         } catch (e) {
             document.getElementById('lp-status').textContent = 'Could not read the plot records: ' + (e && e.message ? e.message : e);
@@ -2411,9 +2450,9 @@
     });
     window.addEventListener('hashchange', () => {
         const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
-        const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+        const viewIn = (location.hash.match(/view=([a-z0-9-]+)/) || [])[1] || '';
         if (MODEL && deep) showPlot(deep);
-        else if (MODEL && (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn])) setView(viewIn);
+        else if (MODEL && knownView(viewIn)) setView(viewIn);
         else if (MODEL) showList();
     });
 
@@ -2422,7 +2461,7 @@
             await MJMAccess.load(_supabase);
             if (!MJMAccess.user()) { window.location.href = 'operation_dashboard.html'; return; }
             if (!MJMAccess.canOpenOperationPage('lifeplot')) {
-                document.getElementById('lp-status').textContent = 'You do not have access to Life of Plot.';
+                document.getElementById('lp-status').textContent = 'You do not have access to Nursery Overview.';
                 return;
             }
             await load();

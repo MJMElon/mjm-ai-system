@@ -15098,6 +15098,31 @@ as Pending.
 
 `tests/an_added_job_is_a_section_of_its_own.cjs`.
 
+## Life of Plot is now NURSERY OVERVIEW, and Life of Seedlings lives in it
+
+The office renamed the page and regrouped its side bar (Dec 2026). The file is
+still `operation/operation_life_of_plot.html` and its page tick is still
+`lifeplot` (labelled Nursery Overview on Operation User Access): a label may
+move, a key must not. **Every group, and every entry in it, runs A to Z**:
+
+| Bird Eye View | BNN, PN, UNN 1, UNN 2 (`bev-*`); one panel named for the location, content still to be set up with the office |
+|---|---|
+| Life of Plot (Main Nursery) | Annual Transplanting Records (`record`), PALMS (`palms-board`, full title *Plot Activity Log Monitoring System (PALMS)* on its tooltip and under the heading), Plot & Cycle Records (`plots`), Sales & Transplanting Performance (`rotation`) |
+| Life of Seedlings | `los` |
+| Settings | at the foot, as before |
+
+The view keys did not move, so every old `#view=` link still opens.
+
+**Life of Seedlings is MOVED, not copied.** It is still built by Operation
+Reports, because its builder is shared with the Seed In Report: Nursery
+Overview frames `operation_reports.html?view=los`, which shows that one report
+with no page header and no tab bar (`LOS_ONLY`, `rp-los-only`), and the
+ordinary Operation Reports no longer offers it (`reportsShown()`); it opens on
+Nursery Report. A login holding Nursery Overview but not Operation Reports sees
+the frame refuse, which is that page's own gate. Tests that open Life of
+Seedlings use `?view=los`. On a phone the side bar is a bottom bar that scrolls
+sideways. Nothing to run in the database.
+
 ## Operation Reports has no Life of Plot report any more
 
 The office took it off (Dec 2026): Life of Plot is its own page

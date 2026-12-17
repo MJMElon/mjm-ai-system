@@ -372,7 +372,12 @@
   .los-split > span,
   .los-split .los-fig { font-size:11px; }
 }
+/* ?view=los: Life of Seedlings alone, inside Nursery Overview. The page
+   header and the tab bar belong to Operation Reports, not to it. */
+html.rp-los-only #rp-head, html.rp-los-only #f-report-tabs { display:none !important; }
+html.rp-los-only body { padding-top:0 !important; }
 </style>
+<script>if (/[?&]view=los\b/.test(location.search)) { document.documentElement.classList.add('rp-los-only'); window.NELOS_DOCK_OFF = true; }</script>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
 <body class="min-h-screen p-4 md:p-8">
@@ -594,7 +599,7 @@
 <div class="w-full max-w-[1600px] mx-auto z-10 space-y-6 py-4">
 
   <!-- Header -->
-  <div class="glass-panel p-6 rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-4 !border-[#3d2610]">
+  <div id="rp-head" class="glass-panel p-6 rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-4 !border-[#3d2610]">
     <button onclick="window.location.href='operation_dashboard.html'" class="no-print text-[10px] font-bold text-[#8a7a68] hover:text-[#3d2610] uppercase tracking-widest bg-[#f8f4ec] hover:bg-[#e8dcc8] px-5 py-3 rounded-xl flex items-center gap-2 shadow-sm">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
       Back
@@ -3161,10 +3166,20 @@ const NURSERY_SUB_REPORTS = [
 // it in sync now, instead of a dropdown. Styled as one connected tab strip
 // (.report-tab-bar / .report-tab, see <style>) — dividers between tabs and
 // an underline on the active one, not separate pill buttons with gaps.
+/* Life of Seedlings MOVED to Nursery Overview (the office, Dec 2026). It is
+   still built here, one copy of the builder that the Seed In Report shares:
+   Nursery Overview opens this page as ?view=los, which shows that one report
+   with no tab bar and no page header, and the ordinary page no longer
+   offers it. */
+const LOS_ONLY = (() => { try { return new URLSearchParams(location.search).get('view') === 'los'; } catch (e) { return false; } })();
+function reportsShown() {
+  return REPORTS.filter(r => LOS_ONLY ? r.value === 'life_of_seedlings' : r.value !== 'life_of_seedlings');
+}
+if (LOS_ONLY) document.documentElement.classList.add('rp-los-only');
 function renderReportTabs() {
   const rep  = document.getElementById('f-report').value;
   const wrap = document.getElementById('f-report-tabs');
-  wrap.innerHTML = REPORTS.map(o => `
+  wrap.innerHTML = reportsShown().map(o => `
     <button type="button" onclick="selectReport('${o.value}')" title="${o.hint || ''}"
       class="report-tab${o.value === rep ? ' active' : ''}">${o.label}</button>
   `).join('');
@@ -3215,7 +3230,7 @@ function _rememberLocations(locs) {
 
 function selectReport(report) {
   document.getElementById('f-report').value = report;
-  _rememberReport(report);
+  if (!LOS_ONLY) _rememberReport(report);
   // Both movement tabs start with every Location unticked — picked fresh
   // each time, not left however they were from a previous report/visit.
   if (report === 'movement_report' || report === 'nursery_report') document.querySelectorAll('.f-nurs-cb').forEach(cb => cb.checked = false);
@@ -6021,10 +6036,10 @@ async function bootstrap() {
   // that before anything reads f-report.value. Reopens whichever tab was
   // last selected (see selectReport()) — a refresh used to always land
   // back on Production Summary regardless of what was actually open.
-  let DEFAULT_REPORT = 'life_of_seedlings';
-  try {
+  let DEFAULT_REPORT = LOS_ONLY ? 'life_of_seedlings' : 'nursery_report';
+  if (!LOS_ONLY) try {
     const remembered = localStorage.getItem(LAST_REPORT_KEY);
-    if (remembered && REPORTS.some(r => r.value === remembered)) DEFAULT_REPORT = remembered;
+    if (remembered && reportsShown().some(r => r.value === remembered)) DEFAULT_REPORT = remembered;
   } catch (e) { /* private mode, etc — falls back to the plain default */ }
   document.getElementById('f-report').value = DEFAULT_REPORT;
   renderReportTabs();

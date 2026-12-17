@@ -218,7 +218,7 @@ async function open(breakVer) {
   page.on('pageerror', e => { errs.push(e.message); console.log('  [err]', e.message.slice(0, 220)); });
   await route(page);
   await stub(page, breakVer);
-  await page.goto(B + '/operation/operation_reports.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(B + '/operation/operation_reports.html?view=los', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
   return { page, errs };
 }
