@@ -30,6 +30,10 @@
         /* Ledger Table Styles */
         #ledger-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #8a7a68; padding: 12px 16px; border-bottom: 2px solid #e8dcc8; }
         #ledger-table td { font-size: 13px; font-weight: 600; color: #1a150d; padding: 16px; border-bottom: 1px solid #f8f4ec; vertical-align: middle; }
+        /* The month before's rows, while the new month is read. They keep the
+           page's height — which is the whole point — and they are not the
+           answer, so they are not to be read off or keyed into. */
+        #ledger-body.c2-reading { opacity: .45; pointer-events: none; }
         
         /* Bar Chart Animation */
         .chart-bar { transition: height 1s ease-out; }
@@ -164,6 +168,9 @@
                 <div id="sc2-strip" class="hidden mb-4 rounded-2xl border border-[#e8dcc8] bg-white px-4 py-3">
                     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <span class="text-[10px] font-black uppercase tracking-widest text-[#8a7a68]">2nd Cull &middot; <span id="sc2-month"></span></span>
+                        <!-- The status of the month ON THE STEPPER, in a slot of its own so
+                             the strip keeps its height while the list is being read. -->
+                        <span id="sc2-status" class="inline-flex items-center h-7"></span>
                         <span id="sc2-cells" class="flex flex-wrap items-baseline gap-x-6 gap-y-1"></span>
                         <span id="sc2-error" class="text-[11px] font-bold text-[#a83020]"></span>
                     </div>
@@ -196,6 +203,10 @@
                     </div>
                     <button type="button" id="c2m-next" onclick="c2mStep(1)" aria-label="Next month" title="Next month"
                             class="h-9 w-9 rounded-xl border border-[#e8dcc8] bg-white text-[#3d2610] font-black hover:border-[#6aa83c]">&rsaquo;</button>
+                    <!-- Said where the press happened, not in the table: the rows
+                         below are kept while the new month is read, so this is the
+                         one thing that says they are not the answer yet. -->
+                    <span id="c2m-reading" class="text-[11px] font-bold text-[#8a7a68]"></span>
                 </div>
             </div>
 
@@ -1108,15 +1119,27 @@
                 _sc2Opening = false;
             }
         }
-        async function loadSecondCullStrip() {
+        /* THE STRIP IS ABOUT THE MONTH ON THE STEPPER, not about today. The
+           office, over a January list: "我如果换Jan 2027 上面也要换 然后写
+           not yet complete". It read sc2Month(now) and said December over a
+           January list, with December's COMPLETED pill on top of it — which
+           is a figure under the wrong label, the fault this file keeps
+           finding. The month, the cases and the status all follow cull2Month
+           now, and a month already read is not read again (sc2Cache), so
+           stepping back is instant and a step costs at most one small RPC.  */
+        const sc2Cache = new Map();   // 'YYYY-MM' -> the cells of that month
+        async function loadSecondCullStrip(month, fresh) {
             const strip = document.getElementById('sc2-strip');
             if (!strip || typeof _supabase === 'undefined') return;
-            const now = new Date();
-            const month = sc2Month(now);
-            document.getElementById('sc2-month').innerText = now.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+            const ym = month || cull2Month || c2DefaultMonth();
+            const el = document.getElementById('sc2-month');
+            if (el) el.innerText = c2MonthLabel(ym);
+            strip.classList.remove('hidden');
             const err = document.getElementById('sc2-error');
+            if (fresh) sc2Cache.delete(ym);
+            if (sc2Cache.has(ym)) { c2mRenderStatus(); return; }
             try {
-                const { data, error } = await _supabase.rpc('nops_2nd_cull_status', { p_month: month });
+                const { data, error } = await _supabase.rpc('nops_2nd_cull_status', { p_month: ym });
                 if (error) throw error;
                 const rows = data || [];
                 const drone = rows.find(r => r.drone_case_id);
@@ -1124,27 +1147,38 @@
                 if (drone) {
                     cells = [sc2CaseLink(drone.drone_case_id, drone.drone_case_no, drone.drone_status, 'Drone')];
                 } else {
+                    /* A month whose cases are not open yet is waiting for the day;
+                       one that has gone by without them never had a case at all,
+                       and "Opens on the 7th" about September is a promise nothing
+                       is going to keep. */
+                    const now = new Date(), thisYm = sc2Month(now);
+                    const toCome = ym > thisYm || (ym === thisYm && now.getDate() < SC2_DAY);
                     cells = rows.map(r => r.nelos_case_id
                         ? sc2CaseLink(r.nelos_case_id, r.case_no, r.case_status, r.nursery)
                         : `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${r.nursery}</span>` +
-                          `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : 'Opens on the ' + sc2DayWord(SC2_DAY)}</span></span>`);
+                          `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : toCome ? 'Opens on the ' + sc2DayWord(SC2_DAY) : 'No case'}</span></span>`);
                 }
-                sc2LastCells = cells.join('');
-                sc2LastMonth = month;
-                document.getElementById('sc2-cells').innerHTML = (cull2Month === month && c2mIsDone())
-                    ? SC2_COMPLETED : sc2LastCells;
-                err.innerText = '';
-                strip.classList.toggle('hidden', !cells.length);
+                sc2Cache.set(ym, cells.join(''));
+                if (err) err.innerText = '';
+                c2mRenderStatus();
             } catch (e) {
-                document.getElementById('sc2-cells').innerHTML = '';
-                err.innerText = '2nd cull status could not be read: ' + (e.message || e);
-                strip.classList.remove('hidden');
+                sc2Cache.delete(ym);
+                const cells = document.getElementById('sc2-cells');
+                if (cells) cells.innerHTML = '';
+                if (err) err.innerText = '2nd cull status could not be read: ' + (e.message || e);
             }
         }
         window.addEventListener('load', async () => {
             await sc2OpenCases();
             loadSecondCullStrip();
-            setInterval(async () => { await sc2OpenCases(); loadSecondCullStrip(); }, 5 * 60 * 1000);
+            /* The refresh re-reads the month ON SCREEN, not today's: today's is
+               what sc2OpenCases is about. It also drops the transplant ledger,
+               which is what bounds how stale a month step's answer can be. */
+            setInterval(async () => {
+                c2Ledger = null;
+                await sc2OpenCases();
+                loadSecondCullStrip(cull2Month, true);
+            }, 5 * 60 * 1000);
         });
 
         function switchListTab(tabName) {
@@ -1296,14 +1330,28 @@
 
         /* Which batch+plot falls due its 2nd cull in a month, per the rule
            above. Shared by the list below and by the case opener. */
+        /* THE TRANSPLANT LEDGER IS READ ONCE, NOT ONCE A MONTH. The office,
+           on stepping from one month to the next: "只需要底下data变就好 不需要
+           整个页面重新loading". Every month step read the WHOLE transplant
+           ledger again (paged, a thousand rows at a time) and then read the
+           same rows a SECOND time for their quantity and breed — the same
+           answer every month, and the seconds the office was watching. It is
+           read once, with the columns both passes need, and the five-minute
+           sweep is what makes it fresh again. */
+        let c2Ledger = null;
+        async function c2TransplantRows() {
+            if (c2Ledger) return c2Ledger;
+            c2Ledger = await c2ReadAll(() => _supabase.from('shared_inventory_logs')
+                .select('id, plot_name, batch_name, transaction_date, created_at, remark, quantity_change, breed_name')
+                .in('transaction_type', C2_TRANSPLANT_TYPES)
+                .order('id', { ascending: true }));
+            return c2Ledger;
+        }
         async function c2DueFor(month) {
                 // Every transplant of these plots, dated the way Tab 5 dates it: the remark's Date
                 // first, then transaction_date, then created_at. A row with no transaction_date
                 // (B.264 U12 has none) must still count, or its 2nd cull never appears.
-                const allT = await c2ReadAll(() => _supabase.from('shared_inventory_logs')
-                    .select('id, plot_name, batch_name, transaction_date, created_at, remark')
-                    .in('transaction_type', C2_TRANSPLANT_TYPES)
-                    .order('id', { ascending: true }));
+                const allT = await c2TransplantRows();
                 // The first transplant of each plot and batch decides the month.
                 const first = new Map();
                 for (const r of allT) {
@@ -1350,19 +1398,41 @@
             if (btn) btn.textContent = ym ? c2MonthLabel(ym) : 'Choose month';
         }
         /* Completed = the month has due rows and every one is logged. */
-        /* The status strip shows the drone case for ITS month. When the month
-           on the list has every due 2nd cull filled in, that cell reads
-           Completed instead. */
-        let sc2LastCells = null, sc2LastMonth = null;   // what the strip last drew
-        const SC2_COMPLETED = '<span class="inline-flex items-center h-7 px-3 rounded-full bg-[#e6f3d9] border border-[#9dd458] text-[11px] font-black uppercase tracking-widest text-[#4a7a2e]">Completed</span>';
-        function c2mIsDone() {
-            return Array.isArray(cull2Rows) && !cull2Loading && cull2Rows.length > 0
-                && cull2Rows.every(r => r.logged);
+        /* THE PILL IS THE ANSWER TO "is this month done", so it is always
+           drawn and always in the same place — right after the month, where
+           the office already reads it. THREE answers, and the third is why
+           "not yet complete" could not simply be the other half of a boolean:
+           a month with NOTHING DUE has nothing to complete, and telling the
+           office it is not yet complete would send them looking for work that
+           does not exist. While the list is being read the slot says NOTHING
+           rather than carrying the month before's answer over — the pill
+           flickering between Completed and the drone case on every press is
+           half of what the office filmed — and the slot keeps its height so
+           the strip cannot move under the press.
+           Inline colours, like sc2CaseLink, so they do not depend on the
+           Tailwind CDN having answered. */
+        const SC2_PILL = (bg, bd, ink, txt) =>
+            `<span class="inline-flex items-center h-7 px-3 rounded-full border text-[11px] font-black uppercase tracking-widest" ` +
+            `style="background:${bg};border-color:${bd};color:${ink}">${txt}</span>`;
+        const SC2_COMPLETED = SC2_PILL('#e6f3d9', '#9dd458', '#4a7a2e', 'Completed');
+        const SC2_OPEN      = SC2_PILL('#fdf1dc', '#e0b464', '#8a5410', 'Not yet complete');
+        const SC2_NONE      = SC2_PILL('#f8f4ec', '#e8dcc8', '#8a7a68', 'Nothing due');
+        function c2mStatus() {
+            if (cull2Loading || !Array.isArray(cull2Rows)) return '';
+            if (!cull2Rows.length) return 'none';
+            return cull2Rows.every(r => r.logged) ? 'done' : 'open';
         }
-        function c2mRenderDone() {
+        function c2mRenderStatus() {
+            const st = document.getElementById('sc2-status');
             const cells = document.getElementById('sc2-cells');
-            if (!cells || sc2LastCells === null || cull2Month !== sc2LastMonth) return;
-            cells.innerHTML = c2mIsDone() ? SC2_COMPLETED : sc2LastCells;
+            const s = c2mStatus();
+            if (st) st.innerHTML = s === 'done' ? SC2_COMPLETED : s === 'open' ? SC2_OPEN : s === 'none' ? SC2_NONE : '';
+            /* The cases belong to the month as much as the pill does, so a
+               month the strip has not read yet shows none rather than the
+               month before's. Completed drops them: every case is resolved by
+               then and the drone case it would draw is the one the pill
+               replaces. */
+            if (cells) cells.innerHTML = s === 'done' ? '' : (sc2Cache.get(cull2Month || c2DefaultMonth()) || '');
         }
         function c2mStep(delta) {
             const base = cull2Month || c2DefaultMonth();
@@ -1399,12 +1469,50 @@
             if (!panel.parentElement.contains(e.target)) c2mTogglePanel(false);
         });
 
+        /* A MONTH STEP CHANGES THE ROWS AND NOTHING ELSE. The office filmed
+           it — "不要按下一个就跳" — and then said what they meant: "只需要底下
+           data变就好 不需要整个页面重新loading".
+
+           Fifteen rows were replaced by ONE "Reading…" row, so the document
+           lost several hundred pixels, the browser clamped the scroll, and
+           the view jumped to the top of the page; the rows then landed, the
+           page grew back, and the table was below the fold again. So the rows
+           ON SCREEN ARE KEPT until the new month's land. Nothing is removed,
+           so nothing can collapse, and there is no height to reserve.
+
+           WHAT THAT COSTS is a second in which the rows are the month before's
+           while the stepper already reads the new one, so they are dimmed and
+           the bar says which month is being read — a figure under the wrong
+           label is the fault this file keeps finding, and the dim is what
+           stops these being one. Said only once the read is SLOW enough to be
+           worth saying (C2_SLOW_MS): with the ledger read once rather than
+           once a month, most steps are over before it fires. */
+        const C2_SLOW_MS = 180;
+        let c2SlowTimer = null;
+        function c2SetReading(on, month) {
+            if (c2SlowTimer) { clearTimeout(c2SlowTimer); c2SlowTimer = null; }
+            const paint = (yes) => {
+                const body = document.getElementById('ledger-body');
+                const say  = document.getElementById('c2m-reading');
+                if (body) body.classList.toggle('c2-reading', yes);
+                if (say) say.textContent = yes ? `Reading ${c2MonthLabel(month)}…` : '';
+            };
+            if (!on) { paint(false); return; }
+            c2SlowTimer = setTimeout(() => { c2SlowTimer = null; paint(true); }, C2_SLOW_MS);
+        }
         async function loadCull2Month(month) {
             cull2Month = month;
             const bar = document.getElementById('cull2-month-input');
             if (bar && bar.value !== month) bar.value = month;
             c2mRenderBtn(month);
-            cull2Rows = null; cull2Error = ''; cull2Loading = true;
+            /* cull2Rows is LEFT ALONE: the rows on screen stay until the new
+               ones land. cull2Loading is what says they are not the answer,
+               and it is set BEFORE the strip is asked — a month already in
+               the strip's cache draws at once and would otherwise draw the
+               month before's pill under the new label. */
+            cull2Error = ''; cull2Loading = true;
+            c2SetReading(true, month);
+            loadSecondCullStrip(month);
             renderLedgerTable();
             try {
                 const due = await c2DueFor(month);
@@ -1428,11 +1536,11 @@
                         if (mu) e.mapUrl = mu[1];
                         logMap.set(k, e);
                     });
-                    const trans = await c2ReadAll(() => _supabase.from('shared_inventory_logs')
-                        .select('plot_name, batch_name, quantity_change, breed_name')
-                        .in('transaction_type', C2_TRANSPLANT_TYPES)
-                        .in('batch_name', dueBatches)
-                        .order('id', { ascending: true }));
+                    /* The same rows c2DueFor has already read, filtered here
+                       rather than fetched again. */
+                    const want = new Set(dueBatches);
+                    const trans = (await c2TransplantRows())
+                        .filter(t => want.has(String(t.batch_name || '').trim()));
                     trans.forEach(t => {
                         const b = String(t.batch_name || '').trim();
                         const k = c2LogKey(b, t.plot_name);
@@ -1466,6 +1574,7 @@
                 cull2Error = e.message || String(e);
             } finally {
                 cull2Loading = false;
+                c2SetReading(false);
                 renderLedgerTable();
             }
         }
@@ -1623,8 +1732,11 @@
         }
 
         function renderCull2Table(body, query) {
-            c2mRenderDone();
-            if (cull2Loading || cull2Rows === null) {
+            c2mRenderStatus();
+            /* ONLY when there is nothing on screen to keep — the first read
+               after switching to this tab. A month STEP keeps its rows and
+               falls through, so the page does not move under the press. */
+            if (cull2Rows === null) {
                 body.innerHTML = `<tr><td colspan="9" class="text-center p-16 text-[#8a7a68] font-bold">Reading the 2nd cull for ${cull2Month ? c2MonthLabel(cull2Month) : 'this month'}…</td></tr>`;
                 updatePagination(0, 1);
                 return;
