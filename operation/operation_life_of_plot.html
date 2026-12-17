@@ -541,7 +541,7 @@
         .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
         .lp-pn-card.h { flex-direction:row; }
         .lp-pn-hd { flex:0 0 26px; display:flex; align-items:center; justify-content:center; gap:4px; font-weight:800; font-size:12.5px; color:#fff; background:var(--g-700); white-space:nowrap; position:relative; }
-        .lp-pn-card.h .lp-pn-hd { flex:0 0 58px; flex-direction:column; }
+        .lp-pn-card.h .lp-pn-hd { flex:0 0 58px; flex-direction:column; white-space:normal; text-align:center; font-size:11px; line-height:1.15; padding:0 3px; overflow-wrap:anywhere; }
         .lp-pn-card.empty .lp-pn-hd { background:#8a978f; }
         .lp-pn-cells { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; }
         .lp-pn-card.h .lp-pn-cells { flex-direction:row; }
@@ -551,7 +551,6 @@
         .lp-pn-cell .q { font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; }
         .lp-pn-cell .d { color:var(--muted); font-size:10.5px; }
         .lp-pn-cell .a { display:inline-block; min-width:28px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
-        .lp-pn-cell.none { color:var(--faint); }
         .lp-pn-canvas.editing .lp-pn-card { cursor:grab; outline:2px dashed var(--g-600); outline-offset:1px; touch-action:none; }
         .lp-pn-canvas.editing .lp-pn-card.drag { cursor:grabbing; z-index:5; box-shadow:0 8px 20px rgba(16,40,24,.25); }
         .lp-pn-rot { display:none; position:absolute; right:3px; top:3px; width:20px; height:20px; border:0; border-radius:5px; background:rgba(255,255,255,.9); color:var(--g-800); font-size:12px; line-height:20px; padding:0; cursor:pointer; }
@@ -862,20 +861,31 @@
        top and P31 to P52 along the bottom, upright, anything else in a row under. */
     const PN_CELL_V = 86, PN_HEAD_V = 26, PN_W_V = 118, PN_CELL_H = 118, PN_HEAD_H = 58, PN_H_H = 88, PN_GAP = 8;
     const pnNum = t => { const m = String(t || '').trim().toUpperCase().match(/^P0*(\d+)$/); return m ? +m[1] : null; };
+    // As many cells as batches standing, and no empty ones (the office: "有的话才出现，
+    // 不然就不需要有空格"): an empty tray is its name alone.
     function pnSize(o, n) {
-        const k = Math.max(3, n);
+        const k = Math.max(0, n);
         return o === 'h' ? { w: PN_HEAD_H + k * PN_CELL_H, h: PN_H_H } : { w: PN_W_V, h: PN_HEAD_V + k * PN_CELL_V };
     }
+    /* The sheet own places. The trays are whatever Pre-Nursery Settings, Manage
+       Trays lists (operation_trays), so a tray added there appears and one
+       deleted there goes; this only says where one starts out. */
     function pnDefault(trays) {
         const pos = {}; let other = 0;
         const left = PN_HEAD_H + 3 * PN_CELL_H + 24, colX = n => left + n * (PN_W_V + PN_GAP);
-        const topH = PN_HEAD_V + 3 * PN_CELL_V;
+        const topH = PN_HEAD_V + 3 * PN_CELL_V, rowH = PN_H_H + PN_GAP;
+        const lowY = 6 * rowH, numY = lowY + topH + 16, restY = numY + topH + 16;
+        let holding = 0;
         trays.forEach(t => {
-            const n = pnNum(t.tray), k = lpNurKey(t.tray);
-            if (n != null && n >= 1 && n <= 8) pos[k] = { x: 0, y: (n - 1) * (PN_H_H + PN_GAP), o: 'h' };
+            const n = pnNum(t.tray), k = lpNurKey(t.tray), bare = /^\d+$/.test(String(t.tray).trim()) ? +String(t.tray).trim() : null;
+            if (n != null && n >= 1 && n <= 8) pos[k] = { x: 0, y: (n - 1) * rowH, o: 'h' };
             else if (n != null && n >= 9 && n <= 30) pos[k] = { x: colX(n - 9), y: 0, o: 'v' };
-            else if (n != null && n >= 31 && n <= 52) pos[k] = { x: colX(n - 31), y: 6 * (PN_H_H + PN_GAP), o: 'v' };
-            else { pos[k] = { x: colX(other), y: 6 * (PN_H_H + PN_GAP) + topH + 40, o: 'v' }; other++; }
+            else if (n != null && n >= 31 && n <= 52) pos[k] = { x: colX(n - 31), y: lowY, o: 'v' };
+            // the numbered trays: the black row 1, 2, 3 ... under P31 to P52
+            else if (bare != null && bare >= 1 && bare <= 22) pos[k] = { x: colX(bare - 1), y: numY, o: 'v' };
+            // Premium Care and Double-Tone (PDT): under P8, down the left
+            else if (/PREMIUM|DOUBLE|PDT/i.test(t.tray)) { pos[k] = { x: 0, y: (8 + holding) * rowH, o: 'h' }; holding++; }
+            else { pos[k] = { x: colX(other), y: restY, o: 'v' }; other++; }
         });
         return pos;
     }
@@ -900,7 +910,6 @@
             const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
                 + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Sown">${r.planted ? bevDay(r.planted) : '–'}</span><span class="d" title="Matures">${r.matured ? 'Matures ' + bevMonth(r.matured) : '–'}</span>`
                 + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div>`);
-            while (cells.length < 3) cells.push('<div class="lp-pn-cell none">–</div>');
             return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
                 + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
         }).join('') || '<p class="lp-bev-soon" style="padding:14px">No trays set up.</p>';

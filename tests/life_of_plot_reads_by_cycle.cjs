@@ -287,10 +287,16 @@ const DATA = {
   ok(BE.plus3Month('2026-07-18') === '2026-10' && BE.plus3Month('2026-11-30') === '2027-02', 'a PN tray matures the month it was sown plus three, the 30th included');
   const pnBE = BE.build({ trays: [{ tray: 'P1', batches: [{ batch: '271', qty: 2560 }] }], planted: [{ plot_name: 'P1', batch_name: '271', transaction_date: '2026-07-18' }] });
   ok(pnBE[0].nursery === 'PN' && pnBE[0].matured === '2026-10' && pnBE[0].planted === '2026-07-18', 'a PN row carries its sown day and its maturity', pnBE);
-  const pnLay = await page.evaluate(() => pnDefault([{ tray: 'P1' }, { tray: 'P8' }, { tray: 'P9' }, { tray: 'P30' }, { tray: 'P31' }, { tray: '2' }]));
+  const pnLay = await page.evaluate(() => pnDefault([{ tray: 'P1' }, { tray: 'P8' }, { tray: 'P9' }, { tray: 'P10' }, { tray: 'P30' }, { tray: 'P31' }, { tray: '1' }, { tray: '2' }, { tray: 'PREMIUM CARE' }, { tray: 'DOUBLE-TONE' }, { tray: 'X9' }]));
   ok(pnLay.P1.o === 'h' && pnLay.P1.x === 0 && pnLay.P8.o === 'h' && pnLay.P8.y > pnLay.P1.y && pnLay.P9.o === 'v' && pnLay.P9.y === 0 && pnLay.P30.x > pnLay.P9.x
      && pnLay.P31.o === 'v' && pnLay.P31.y > pnLay.P9.y && pnLay.P31.x === pnLay.P9.x && pnLay['2'].y > pnLay.P31.y,
      'PN is laid out like the office sheet: P1 to P8 across down the left, P9 to P30 upright along the top, P31 to P52 under them, the rest below', pnLay);
+  ok(pnLay['1'].x === pnLay.P31.x && pnLay['2'].x === pnLay.P10.x && pnLay['1'].y > pnLay.P31.y && pnLay.PREMIUMCARE.o === 'h' && pnLay.PREMIUMCARE.y > pnLay.P8.y
+     && pnLay.DOUBLETONE.y > pnLay.PREMIUMCARE.y && pnLay.DOUBLETONE.x === 0 && pnLay.X9.y > pnLay['1'].y,
+     'the numbered trays 1, 2 ... in their own row under P31, Premium Care and Double-Tone across under P8, anything else below', pnLay);
+  const pnCells = await page.evaluate(() => { BEV_TRAYS = [{ tray: 'P1', batches: [] }, { tray: 'P9', batches: [] }]; renderBevPn();
+    return [...document.querySelectorAll('.lp-pn-card')].map(c => c.dataset.tray + ':' + c.querySelectorAll('.lp-pn-cell').length + ':' + c.offsetHeight); });
+  ok(pnCells.length === 2 && pnCells.every(c => c.split(':')[1] === '0'), 'an empty tray carries no empty cells, only its name', pnCells);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);
   const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
