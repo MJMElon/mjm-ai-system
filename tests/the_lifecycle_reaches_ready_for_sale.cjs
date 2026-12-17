@@ -25,6 +25,7 @@
    Run: NODE_PATH=/opt/node-tools/node_modules node tests/the_lifecycle_reaches_ready_for_sale.cjs
    with `python3 -m http.server 8777` serving the repository root.        */
 const { chromium } = require('playwright');
+const fs = require('fs');
 
 const HOST = 'http://localhost:8777';
 let pass = 0, fail = 0;
@@ -252,6 +253,50 @@ const HEIGHT = (b, plot, cm, d) => ({
       return SA ? { months: SA.AGE_MONTHS, cm: SA.HEIGHT_CM } : 'MJMStockAnalysis is not on the page';
     }), 'the page did not load');
     check('the page reads the shared stock rule', shared, { months: 10, cm: 150 });
+
+    /* ── 7. The two stubs of line are the same length ──────────────────
+       The office, over this ring: "超出received的线 和 超出ready for sales
+       的线 不一样长".
+
+       IT IS A SOURCE CHECK AND NOT A MEASUREMENT, deliberately. The ring is
+       laid out entirely by Tailwind, which this harness serves as an empty
+       body because the CDN is unreachable here -- so in this browser the
+       track is not positioned at all and there is nothing to measure. What
+       the real layout does was measured once, against the page's own
+       Tailwind 3.4.19 built locally from the page itself:
+
+           vw 1400   containers 212/212/212/212   left 40.4   right 34.0
+           vw 1024   containers 203 each          left 39.5   right 29.5
+           vw  700   containers 122 each          left 31.4   right -3.0
+
+       -- so at 700px the track ENDED BEFORE the last node's centre. The
+       cause is two different UNITS on the two sides, and the three things
+       below are what the symmetry rests on. */
+    console.log('\n7. the two stubs are the same length');
+    const src = fs.readFileSync(__dirname + '/../operation/operation_batch_detail.html', 'utf8');
+    const trackTag = (src.match(/<div class="([^"]*prog-line-bg[^"]*)"/) || [])[1] || '';
+    const offsets = (side) => {
+      const re = new RegExp('(?:^|\\s)([a-z]+:)?' + side + '-\\[([^\\]]+)\\]', 'g');
+      const out = []; let m;
+      while ((m = re.exec(trackTag))) out.push((m[1] || '') + m[2]);
+      return out;
+    };
+    const L = offsets('left'), R = offsets('right');
+    check('the track names exactly one left offset', L.length, 1);
+    /* Printed as the two lists, so a failure reads ["6rem","md:6rem"] against
+       ["10%"] rather than a bare false. */
+    check('and the right offset is the same value, in the same unit', R, L);
+
+    /* The four nodes have to come out EQUAL, or their centres are not
+       symmetric about the box and an equal left/right would not give equal
+       stubs. `flex: 1` is a basis of 0, which is what makes them equal --
+       and is also why a width class on one of them does nothing. */
+    const nodeTags = (src.match(/class="prog-node-container[^"]*"/g) || [])
+      .map(t => t.replace(/^class="|"$/g, '').trim());
+    check('every node container is drawn alike, so the centres stay symmetric',
+      nodeTags, nodeTags.map(() => 'prog-node-container'));
+    const nodeRule = (src.match(/\.prog-node-container\s*\{[^}]*\}/) || [''])[0];
+    check('and they share the row equally', /flex:\s*1\b/.test(nodeRule), true);
 
     await page.close();
   } catch (e) {

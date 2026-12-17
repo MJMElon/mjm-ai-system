@@ -592,10 +592,26 @@
                     <h3 class="text-center text-xs font-black text-[#8a7a68] uppercase tracking-[0.2em] mb-10">Lifecycle Status</h3>
                     
                     <div class="relative w-full max-w-4xl mx-auto px-6">
-                        <!-- The line stops at the centre of the Ready for Sale icon (right edge of
-                             the row less half that node's width), so it never runs past it.
+                        <!-- THE TRACK IS SYMMETRIC BECAUSE THE ROW IS. The four nodes are
+                             `flex: 1` with a basis of 0, so they come out EQUAL at every
+                             width (measured: 212/212/212/212 at 1400px, 122 each at 700) and
+                             the first and last centres sit the same distance in from the two
+                             edges. So left and right must be the SAME value, and in the same
+                             UNIT, or the stub of line past Received and the stub past Ready
+                             for Sale are different lengths -- the office, over this ring:
+                             "超出received的线 和 超出ready for sales的线 不一样长".
+
+                             It was `left-[10%]` against `right-[6rem]`, a percentage on one
+                             side and a fixed length on the other, so the two diverged as the
+                             window narrowed: 40.4 against 34 at 1400px, and at 700px the
+                             track ENDED 3px SHORT of the Ready for Sale centre, leaving the
+                             line detached from the last node.
+
+                             The w-32/md:w-36 that used to sit on the last node is gone with
+                             it: a flex basis of 0 ignores width, so it was dead, and it is
+                             what the old comment here worked its arithmetic from.
                              The fill is a child of the track, so its % is of the track itself. -->
-                        <div class="absolute top-[26px] left-[10%] right-[5.5rem] md:right-[6rem] h-2 prog-line-bg z-0 rounded-full overflow-hidden">
+                        <div class="absolute top-[26px] left-[10%] right-[10%] h-2 prog-line-bg z-0 rounded-full overflow-hidden">
                             <div id="prog-line-active" class="absolute top-0 bottom-0 left-0 prog-line-fill rounded-full transition-all duration-1000" style="width: 0%;"></div>
                         </div>
 
@@ -621,7 +637,7 @@
                                 <p class="mt-4 text-[13px] font-bold text-[#8a7a68] uppercase tracking-wide">Main Nursery</p>
                                 <p class="text-[9px] text-[#a39584] font-bold uppercase mt-1 leading-tight tracking-wider">4-9 mo</p>
                             </div>
-                            <div class="prog-node-container w-32 md:w-36">
+                            <div class="prog-node-container">
                                 <div id="node-sale" class="prog-icon-bg prog-node-locked">
                                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                 </div>

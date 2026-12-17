@@ -10454,6 +10454,66 @@ rest mean anything: a young batch nobody has measured, a batch never
 transplanted however old, and a refused height read. Without them every check
 above would pass just as green on a ring that is simply always on.
 
+### AND THE TRACK WAS NOT SYMMETRIC, because the two sides were in two units
+
+The office, over the same ring: *"超出received的线 和 超出ready for sales的线
+不一样长"* — the stub of line sticking out past Received and the stub past
+Ready for Sale are different lengths.
+
+**THE ROW IS SYMMETRIC AND THE TRACK WAS NOT.** The four nodes are `flex: 1`
+with a basis of nought, so they come out EQUAL at every width and the first
+and last centres sit the same distance in from the two edges. The track over
+them read `left-[10%]` against `right-[5.5rem] md:right-[6rem]` — **a
+percentage on one side and a fixed length on the other** — so the two
+diverged the moment the window was not the one it was eyeballed at.
+
+**IT WAS MEASURED RATHER THAN REASONED ABOUT**, which is this file's own rule
+for a layout, and the measurement is what showed it is worse than the office
+reported:
+
+| | | |
+|---|---|---|
+| **1400px** | left 40.4 | right 34.0 |
+| **1024px** | left 39.5 | right 29.5 |
+| **820px** | left 34.4 | right **4.0** |
+| **700px** | left 31.4 | right **−3.0** |
+
+**A NEGATIVE RIGHT STUB IS THE TRACK ENDING BEFORE THE LAST NODE'S CENTRE**,
+so under about 840px the line visibly detached from the Ready for Sale circle
+— a fault nobody had reported, on the half of the ring the office was not
+pointing at.
+
+**Measuring it needed the REAL Tailwind**, which the harness serves as an
+empty body because the CDN is unreachable from here. It was built locally out
+of the page itself with `node_modules/.bin/tailwindcss` from the phone
+repository — **the same 3.4.19 the CDN ships** — so what was measured is the
+page's own stylesheet and not a hand-written stand-in of it. That is a
+throwaway step and nothing of it is committed; see below for what is.
+
+**The fix is one value on both sides** (`left-[10%] right-[10%]`), and it
+costs nothing: the LEFT stub, which the office was happy with, is unchanged
+to the tenth of a pixel at every width, and the right one comes up to meet
+it. 0.0 difference at 1400, 1200, 1024, 820 and 700.
+
+**AND `w-32 md:w-36` ON THE LAST NODE WAS DEAD**, which the same measurement
+proved (212/212/212/212 at 1400px, 122 each at 700): a flex basis of nought
+ignores width. It is gone — and it is **what the old comment there worked its
+arithmetic from**, claiming *"the line stops at the centre of the Ready for
+Sale icon … so it never runs past it"* over a track that ran 34px past it.
+A comment asserting a rule the code does not have, the trap this file keeps
+meeting.
+
+**Section 7 of the test is a SOURCE check and says so in its own words**, with
+the measured figures written into it: there is no Tailwind in that harness, so
+the track is not positioned and there is nothing to measure. It holds the
+three things the symmetry rests on — one left offset, a right offset that is
+the same value in the same unit, and four node containers drawn alike over a
+`flex: 1` — and **2 of its 4 checks fail on the previous markup**, printing
+`["5.5rem","md:6rem"]` against `["10%"]`.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and already has the three no-cache metas.
+
 ## The 2nd cull case lists work that is NOT done, and a date cannot know
 
 From the 7th, one Nelos case per nursery names the plots and batches due
