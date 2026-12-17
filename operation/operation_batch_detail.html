@@ -8654,13 +8654,13 @@
                         </div>
                         ${resultMode ? `
                         <div>
-                            <label class="label-style">Result *</label>
-                            <select class="input-style !py-2.5 !text-sm t2-eh-result"
-                                onchange="setEmptyHoleResult(${ti}, ${ri}, this.value)">
-                                <option value="" ${r.result ? '' : 'selected'} disabled>Choose…</option>
-                                <option value="no" ${r.result === 'no' ? 'selected' : ''}>No</option>
-                                <option value="yes" ${r.result === 'yes' ? 'selected' : ''}>Yes</option>
-                            </select>
+                            <label class="label-style">Occupied / Empty *</label>
+                            <button type="button" role="switch" aria-checked="${r.result === 'yes'}"
+                                class="t2-eh-switch w-full flex items-center justify-between px-4 py-2 rounded-xl border-2 text-[11px] font-black uppercase tracking-widest transition-colors ${r.result === 'yes' ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white' : 'bg-[#a83020] border-[#a83020] text-white'}"
+                                onclick="setEmptyHoleResult(${ti}, ${ri}, '${r.result === 'yes' ? 'no' : 'yes'}')">
+                                <span>${r.result === 'yes' ? 'Occupied' : 'Empty'}</span>
+                                <span class="inline-block w-9 h-5 rounded-full bg-white/40 relative"><span class="absolute top-0.5 ${r.result === 'yes' ? 'right-0.5' : 'left-0.5'} w-4 h-4 rounded-full bg-white"></span></span>
+                            </button>
                         </div>` : `
                         <div>
                             <label class="label-style">Remark</label>
@@ -8752,7 +8752,7 @@
             const tray = t2EhTrays()[trayIdx];
             if (!tray) return;
             const k = _ehKey(tray);
-            (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({ row: '', hole: '', note: '' });
+            (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({ row: '', hole: '', note: '', result: 'no' });
             renderEmptyHoles();
             // Put the cursor on the first thing to answer.
             const cards = document.querySelectorAll('#t2-eh-trays > div');
