@@ -15263,6 +15263,11 @@ a card dropped ON another card swaps places with it** (*"drag去隔壁，隔壁�
 位置"*), the other one lit orange while it is under; dropped on empty floor it stays
 where it is let go. Nothing to run in the database.
 
+**THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
+the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
+an age card shows its own group, an empty group says so, and pressing the open card again closes it.
+The pick survives the once-a-minute LIVE redraw. Nothing to run in the database.
+
 **A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
 Matures came off the card). The height is the tray latest audit day averaged, `? cm`
 where the tray was never measured. **Under the plan sits a summary by age**, 0m, 1m,

@@ -557,6 +557,10 @@
         .lp-pns-card .v { font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2; }
         .lp-pns-card .s { font-size:12px; color:var(--muted); }
         .lp-pns-card.tot { background:#f3f7f3; }
+        .lp-pns-card { cursor:pointer; transition:box-shadow .15s, transform .15s, border-color .15s; }
+        .lp-pns-card:hover { box-shadow:0 4px 12px rgba(0,0,0,.08); transform:translateY(-1px); }
+        .lp-pns-card.on { border-color:var(--g-700); box-shadow:0 0 0 2px var(--g-700) inset; }
+        .lp-pns-none { padding:14px; color:var(--muted); font-size:13px; }
         .lp-pns-tbl { width:100%; border-collapse:collapse; font-size:13px; }
         .lp-pns-tbl th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
         .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); }
@@ -957,26 +961,41 @@
        seed-in date has no age and is counted on its own, never dropped. */
     const PN_BUCKETS = [{ k: '0', t: '0m' }, { k: '1', t: '1m' }, { k: '2', t: '2m' }, { k: '3', t: '3m' }, { k: '4', t: '> 3m' }];
     const pnBucket = a => (a == null ? 'x' : a > 3 ? '4' : String(Math.max(0, a)));
+    /* The details under the age cards show only once a card is pressed (the office:
+       "我要能Click这些Card，然后下面才看到details"). Total shows every group; pressing
+       the card that is open again closes the details. */
+    let PN_SUM_PICK = null;
     function renderPnSummary() {
         const box = document.getElementById('lp-bev-pnsum');
+        if (!box.dataset.wired) {
+            box.dataset.wired = '1';
+            box.addEventListener('click', e => {
+                const c = e.target.closest('.lp-pns-card'); if (!c) return;
+                PN_SUM_PICK = PN_SUM_PICK === c.dataset.bucket ? null : c.dataset.bucket;
+                renderPnSummary();
+            });
+        }
         const rows = bevRowsOf('PN');
         if (!rows.length) { box.innerHTML = ''; return; }
         const groups = {};
         rows.forEach(r => { (groups[pnBucket(r.age)] = groups[pnBucket(r.age)] || []).push(r); });
         const list = PN_BUCKETS.concat(groups.x ? [{ k: 'x', t: 'No age' }] : []);
         const bgOf = k => PN_AGE_BG(k === 'x' ? null : k === '4' ? 4 : +k);
+        const on = k => (PN_SUM_PICK === k ? ' on' : '');
         const cards = list.map(b => { const g = groups[b.k] || [];
-            return `<div class="lp-pns-card" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
+            return `<div class="lp-pns-card${on(b.k)}" role="button" tabindex="0" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
                 + `<div class="v">${nf(g.reduce((t, r) => t + r.qty, 0)) || 0}</div><div class="s">seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</div></div>`; }).join('');
-        const body = list.filter(b => (groups[b.k] || []).length).map(b => { const g = groups[b.k].slice()
+        const body = list.filter(b => (groups[b.k] || []).length && (PN_SUM_PICK === 'all' || PN_SUM_PICK === b.k)).map(b => { const g = groups[b.k].slice()
                 .sort((x, y) => (pnNum(x.plot) || 999) - (pnNum(y.plot) || 999) || lpNatural(x.plot, y.plot) || lpNatural(x.batch, y.batch));
             return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</td></tr>`
                 + g.map(r => `<tr><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
                     + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${pnCm(r)}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td></tr>`).join(''); }).join('');
         const all = rows.reduce((t, r) => t + r.qty, 0);
-        const total = `<div class="lp-pns-card tot" data-bucket="all" style="--c:var(--g-700)"><div class="k">Total seedlings</div><div class="v">${nf(all) || 0}</div><div class="s">${rows.length} ${rows.length === 1 ? 'batch' : 'batches'}</div></div>`;
+        const total = `<div class="lp-pns-card tot${on('all')}" role="button" tabindex="0" data-bucket="all" style="--c:var(--g-700)"><div class="k">Total seedlings</div><div class="v">${nf(all) || 0}</div><div class="s">${rows.length} ${rows.length === 1 ? 'batch' : 'batches'}</div></div>`;
+        const picked = PN_SUM_PICK === 'all' || list.some(b => b.k === PN_SUM_PICK);
+        if (!picked) PN_SUM_PICK = null;
         box.innerHTML = `<div class="lp-pns-grid">${total}${cards}</div>`
-            + `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th></tr></thead><tbody>${body}</tbody></table></div>`;
+            + (!PN_SUM_PICK ? '' : !body ? '<div class="panel lp-pns-none">No batches in this age group.</div>' : `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th></tr></thead><tbody>${body}</tbody></table></div>`);
     }
     function renderBevPn() {
         const cv = document.getElementById('lp-pn-canvas');
