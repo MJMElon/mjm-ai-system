@@ -181,7 +181,8 @@
         qty: qty,
         matured: pre ? plus3Month(sown[k]) : (g && g.mature && !isNaN(g.mature) ? ym(g.mature) : null),
         height: h,
-        age: ageFrom(seedIn[b], now),
+        // PN: from the day the tray was sown (the office: PN的Age从Planting date算).
+        age: pre ? ageFrom(sown[k], now) : ageFrom(seedIn[b], now),
         planted: pre ? (sown[k] || null) : null
       });
     }

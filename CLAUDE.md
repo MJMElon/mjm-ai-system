@@ -15175,7 +15175,7 @@ card has a cell per batch standing and no empty cells** (*"有的话才出现，
 left就去Left的那种"*): it is grabbed and dragged (`pnPan`, a translate on the
 canvas, kept from leaving the screen); in Edit layout a card is moved instead. Nothing to run in the database.
 
-**A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
+**PN AGE COUNTS FROM THE PLANTING DATE** (*"PN的Age从Planting date算"*): the tray earliest Planted log, so the cell, the summary buckets and the details table all read it; BNN / UNN still count from seed in (the Monthly Maturity Allocation rule). **A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
 Matures came off the card). The height is the tray latest audit day averaged, `? cm`
 where the tray was never measured. **Under the plan sits a summary by age**, 0m, 1m,
 2m, 3m and `> 3m` (batches and seedlings each; a batch with no seed-in date is a

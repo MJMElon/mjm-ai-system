@@ -276,6 +276,13 @@ const DATA = {
   const BE = globalThis.MJMBirdEye;
   const agree = ['2026-02-01', '2025-05-31T10:00:00Z', '2024-12-31', '2026-12-01'].every(d => mmaAge(d) === BE.ageFrom(d));
   ok(agree, 'Age is the Monthly Maturity Allocation age (seedlingAgeMonths), on every date tried');
+  // PN age counts from the day the tray was sown (the office: PN的Age从Planting date算); BNN/UNN from seed in.
+  const pnAge = BE.build({ seeds: [{ batch_name: '280', transaction_date: '2026-06-01' }],
+    planted: [{ batch_name: '280', plot_name: 'P1', transaction_date: '2026-10-10' }],
+    trays: [{ tray: 'P1', batches: [{ batch: '280', qty: 500 }] }],
+    plots: [{ plot_name: 'U1', nursery_name: 'UNN 1' }], balance: [{ plot_name: 'U1', batch_name: '280', qty: 100 }] }, '2026-12-17');
+  const pnR = pnAge.find(r => r.nursery === 'PN'), mnR = pnAge.find(r => r.plot === 'U1');
+  ok(pnR && pnR.age === 2 && mnR && mnR.age === 6, 'PN age from its planting date (2m), a main-nursery row from seed in (6m)', pnAge.map(r => r.plot + ':' + r.age));
   const mmaMat = d => { const m = new Date(d); m.setMonth(m.getMonth() + 9); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
   const ymOf = d => { const m = BE.plus9(d); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
   ok(['2026-09-20', '2026-05-31', '2025-12-31'].every(d => mmaMat(d) === ymOf(d)), 'Matured is the Monthly Maturity Allocation maturity date (first transplant, setMonth + 9), 31 May included');
