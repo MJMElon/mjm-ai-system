@@ -91,7 +91,7 @@
          shared/shared_empty_hole_report.js. -->
     <script src="../shared/shared_empty_hole_report.js?v=1"></script>
     <!-- Tray occupancy — the same rule the batch list's Tray Status tab uses. -->
-    <script src="../shared/shared_tray_stock.js"></script>
+    <script src="../shared/shared_tray_stock.js?v=2"></script>
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
     <script src="../shared/shared_return_notes.js?v=4"></script>
@@ -5104,7 +5104,7 @@
                 document.getElementById('t2-date').valueAsDate = new Date();
                 generateWorkerIcons();
 
-                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = await Promise.all([
+                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes, trayDtRes] = await Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
                     _supabase.from('operation_trays').select('*'),
@@ -5129,6 +5129,11 @@
                     _supabase.from('shared_do_records')
                         .select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
                         .then(r => r, () => ({ data: [] })),
+                    // The keyed Double-Tone count fills the DOUBLE-TONE tray.
+                    _supabase.from('shared_inventory_logs')
+                        .select('batch_name, quantity_change, created_at')
+                        .eq('transaction_type', 'DTone_Nursery_Qty')
+                        .then(r => r, () => ({ data: [] })),
                     // Month Lock Calendar — Transplanting/Culling rows lock the
                     // same way DO/AL do, keyed to each row's own saved date.
                     // Tolerates the table not existing yet, same as elsewhere.
@@ -5148,7 +5153,8 @@
                     transplanted: transplantedRes.data || [],
                     cull1:        cull1Res.data || [],
                     calibrations: (trayCalRes && trayCalRes.data) || [],
-                    sales:        MJMTrayStock.salesLinesOf((trayDoRes && trayDoRes.data) || [])
+                    sales:        MJMTrayStock.salesLinesOf((trayDoRes && trayDoRes.data) || []),
+                    dtone:        (trayDtRes && trayDtRes.data) || []
                 });
                 trayUsageMap    = trayStock.usage;
                 trayCapMap      = trayStock.capacity;

@@ -807,7 +807,7 @@
 
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
 <script src="../shared/shared_plot_map.js?v=4"></script>
-<script src="../shared/shared_tray_stock.js?v=1"></script>
+<script src="../shared/shared_tray_stock.js?v=2"></script>
 <script src="../shared/shared_bird_eye.js?v=5"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
@@ -867,11 +867,12 @@
             soft(L(['Cull3_Transfer', 'Return_Transfer'])),
             _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_KEY).maybeSingle().then(r => r, () => ({})),
             soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
-        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos]) => {
+            soft(L(['DTone_Nursery_Qty'])),
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos, dtone]) => {
             try { BEV_PN_LAYOUT = (lay && lay.data && lay.data.txt_value) ? (JSON.parse(lay.data.txt_value).byTray || {}) : {}; } catch (e) { BEV_PN_LAYOUT = {}; }
             let trayRows = [];
             try {
-                trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos) }).rows;
+                trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos), dtone }).rows;
             } catch (e) { console.warn('[bird eye] trays', e); }
             // Matured and Age are the Monthly Maturity Allocation own (shared_bird_eye.js).
             // a Return Note counts once approved: _retApproved in operation_stock_sales.js

@@ -5206,6 +5206,24 @@ one, and the term columns say which of them is doing it.
 `tests/a_tray_loses_every_way_they_leave.cjs` drives the shipped file with
 230's own figures and holds the before and the after side by side.
 
+### And the keyed Double-Tone count is a way IN
+
+Bird Eye View PN read **83,052** against the Summary Report's Pre Nursery
+balance of **83,589**, and the whole 537 was two batches: 275 (323) and 276
+(214), their keyed *Double Tone Quantity in Nursery* (`DTone_Nursery_Qty`).
+The report fills DOUBLE-TONE with that figure (`dtoneNewest`), and Tabs 3 and
+4 add it to the planted total, because those seedlings are EXTRA to what was
+planted. The tray rule did not know it, so a transplant out of DOUBLE-TONE
+took the batch 323 below what it has and the trim took that off P45.
+
+`compute()` takes `dtone` (the `DTone_Nursery_Qty` rows, newest per batch
+wins) and puts it into the tray whose letters read DOUBLETONE; a
+`Transplanted_DoubleTone` arrival is not counted beside a keyed figure, the
+report rule. **All three callers pass it** (batch report, batch list, Bird
+Eye View), `?v=2` on all three. `shared/CHECK_bird_eye_pn_against_the_report.sql`
+compares the two per batch: a TOTAL row and nothing under it is right (it
+read 83,589 both sides after the fix). Nothing to run in the database.
+
 ## A typo must not lock the row that would fix it
 
 A date box takes four digits for the year and somebody keyed two, so a 3rd
