@@ -350,6 +350,19 @@ const DATA = {
   await pm.click('#lp-side button[data-view="bev-pn"]'); await pm.waitForTimeout(300);
   const zpc = await zv('#lp-pn-zoom');
   ok(z1c === '150%' && zp === '90%' && zpc === '90%', 'and both keep it after a reload', [z1c, zp, zpc]);
+  /* LIVE on every map (the office: "每个Map上面有一个Live的闪闪闪的东西"), with the
+     time it was read, and the figures read again once a minute has gone by. */
+  const lv = await pm.evaluate(() => [...document.querySelectorAll('#lp-bev-pnbox [data-live], #lp-bev-mapbox [data-live]')].map(el => ({
+    vis: el.offsetParent !== null, t: el.textContent.trim(), anim: getComputedStyle(el.querySelector('.lp-live-dot')).animationName })));
+  ok(lv.length === 2 && lv.some(x => x.vis && /^LIVE · \d\d:\d\d$/.test(x.t) && x.anim === 'lpLiveBlink'), 'the PN plan carries a flashing LIVE with the time it was read', lv);
+  await pm.click('#lp-side button[data-view="bev-bnn"]'); await pm.waitForTimeout(300);
+  const lm = await pm.evaluate(() => { const el = document.querySelector('#lp-bev-mapbox [data-live]'); const r = el.getBoundingClientRect(), m = document.getElementById('lp-bev-mapbox').getBoundingClientRect();
+    return { vis: el.offsetParent !== null, t: el.textContent.trim(), inside: r.left >= m.left && r.top >= m.top && r.right <= m.right }; });
+  ok(lm.vis && /^LIVE/.test(lm.t) && lm.inside, 'and so does the BNN map, on the map itself', lm);
+  const at0 = await pm.evaluate(() => { BEV_AT = Date.now() - 60000; return BEV_AT; });
+  await pm.waitForFunction(a => BEV_AT > a + 30000, at0, { timeout: 20000 }).catch(() => {});
+  const at1 = await pm.evaluate(() => BEV_AT);
+  ok(at1 > at0 + 30000, 'a minute on, the figures are read again by themselves', [at0, at1]);
   await pm.goto(B + '/operation/operation_life_of_plot.html');
   await pm.waitForSelector('#lp-head-nur button', { timeout: 8000 }).catch(() => {});
   const nr = await pm.evaluate(() => ({ row: getComputedStyle(document.getElementById('lp-nursery-row')).display,

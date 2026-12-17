@@ -15175,6 +15175,13 @@ card has a cell per batch standing and no empty cells** (*"有的话才出现，
 left就去Left的那种"*): it is grabbed and dragged (`pnPan`, a translate on the
 canvas, kept from leaving the screen); in Edit layout a card is moved instead. Nothing to run in the database.
 
+**EVERY BIRD EYE VIEW MAP SAYS LIVE** (*"每个Map上面有一个Live的闪闪闪的东西"*): a
+pulsing red dot, LIVE and the time the figures were read (`.lp-live`, `bevLiveStamp`),
+top left on the BNN / UNN map and beside the Pre Nursery plan title. To make the word
+true, the figures are read again once a minute has gone by while a Bird Eye View is on
+screen (a 15s timer checks `BEV_AT`), skipped while a card is pinned, the PN layout is
+being edited, or the tab is hidden. Still under reduced motion.
+
 **A ZOOM IS KEPT** (*"Zoom到多少%, 那个%一直都Remain"*): the BNN / UNN map, the
 PN plan and the PALMS board map open at the zoom and pan last left on them, after
 another tab, leaving the page or a reload. It is per machine, in localStorage
