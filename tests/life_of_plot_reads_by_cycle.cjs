@@ -167,6 +167,14 @@ const DATA = {
   ok(rec.totBNN && rec.totBNN[6] === '8,972' && rec.totBNN[12] === '12,275', 'BNN has a total row', rec.totBNN);
   ok(rec.sum26 && rec.sum26[0] === '6,872' && rec.sum25 && rec.sum25[4] === '12,121', 'summary on top: 2026 by month, and 2025 beside it', [rec.sum26, rec.sum25]);
   { const ny = new Date().getFullYear(); ok(rec.years[0] === String(ny + 1) && rec.years[1] === ny + '*' && rec.years.includes('2025'), 'the year dropdown beside the location: next year too, this year picked', rec.years); ok(rec.yearBox, 'the year is a dropdown in the header, beside the location', rec.yearBox); }
+  { const sk = await page.evaluate(() => { const w = document.querySelector('#lp-head-year-wrap .cf-wrap'); const b = w && w.querySelector('.cf-btn');
+      return { skinned: !!b, label: b ? b.textContent.trim() : '', nativeHidden: getComputedStyle(document.getElementById('lp-head-year')).display === 'none' }; });
+    ok(sk.skinned && sk.nativeHidden && sk.label === String(new Date().getFullYear()), 'the Year dropdown wears the Customer Order Documentation skin (shared_cf_select)', sk); }
+  { await page.click('#lp-head-year-wrap .cf-btn'); await page.waitForTimeout(150);
+    const op = await page.evaluate(() => { const m = document.querySelector('#lp-head-year-wrap .cf-menu'); if (!m) return 'no menu'; const r = m.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + 12); return { h: Math.round(r.height), onTop: !!(at && m.contains(at)) }; });
+    ok(op && op.h > 20 && op.onTop, 'the Year menu opens over the page, not cut off by the header card', op);
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 900); }
   if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'lop_record.png'), fullPage: true });
   const frz = await page.evaluate(() => {
     const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
@@ -195,7 +203,7 @@ const DATA = {
   ok(frz && frz.scrolled > 0 && Math.abs(frz.gap) <= 2, 'the month row stays at the top while the record scrolls', frz);
   await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
 
-  await page.selectOption('#lp-head-year', '2025');
+  await page.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2025');
   const b11_25 = await page.evaluate(() => { const tr = document.querySelector('#lp-rec-table tbody tr.plotrow[data-plot="B11"]'); return [...tr.children].slice(1).map(td => td.textContent.trim()); });
   ok(b11_25[4] === '12,121', 'picking 2025 shows May 2025: 12,121', b11_25);
   const maxB11 = await page.evaluate(() => { const s = document.querySelector('#lp-rec-table tr.plotrow[data-plot="B11"] td.batch .lp-maxcap'); return s ? s.textContent : null; });
@@ -498,7 +506,7 @@ const DATA = {
     nops_maint_plot_qty: [{ nursery: 'BNN', plot: 'B11', qty: 12000 }] }), re);
   await pr.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
   await pr.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
-  await pr.selectOption('#lp-head-year', '2026').catch(() => {});
+  await pr.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   const rot = await pr.evaluate(() => {
     const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent], yms }; };
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
@@ -552,7 +560,7 @@ const DATA = {
   ok(wh[6] === wh[5], 'the wheel is left to scroll the page', wh);
   wh[4] = wh[4];
   ok(wh[4] && wh[4].length === 0, 'no month column is cut in half at either edge', wh[4]);
-  await pr.selectOption('#lp-head-year', '2026').catch(() => {});
+  await pr.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
   ok(R.lab.map(x => x.replace(/\s*Edit$/, '')).join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
@@ -757,7 +765,7 @@ const DATA = {
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
   await p9.reload();
   await p9.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
-  await p9.selectOption('#lp-head-year', '2026').catch(() => {});
+  await p9.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; });
   ok(rot9 && rot9.tg[3].t === '100%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');

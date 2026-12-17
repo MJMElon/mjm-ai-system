@@ -15501,6 +15501,12 @@ summary rows too), where it showed every nursery; with no nursery map there are
 no tabs and it shows every nursery as before. Plot & Cycle Records keeps the
 full-width card. Nothing to run in the database.
 
+**The Year dropdown wears the Customer Order Documentation skin** (the office
+asked for it to match): the page loads `shared_cf_select.js?v=3`, the year select
+is the only select on it, and the header card is `overflow:visible` with a
+z-index, or the menu opens under the card edge and is cut off (`overflow:hidden`
+was clipping it, and the test opens the menu and asks what is on top).
+
 **The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds
 the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.
