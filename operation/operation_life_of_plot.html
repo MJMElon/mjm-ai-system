@@ -550,6 +550,20 @@
         .lp-pn-btn:disabled { opacity:.5; cursor:default; }
         .lp-pn-scroll { position:relative; overflow:hidden; height:calc(100vh - 200px); min-height:360px; background:#f6f8f7; cursor:grab; touch-action:none; user-select:none; }
         .lp-pn-scroll.panning { cursor:grabbing; }
+        .lp-pn-cell .ah { display:inline-flex; align-items:center; gap:5px; }
+        .lp-pn-cell .h { color:var(--ink); font-size:10.5px; font-variant-numeric:tabular-nums; }
+        .lp-pns-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:0 0 16px; }
+        .lp-pns-card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; border-top:4px solid var(--c, #ccc); }
+        .lp-pns-card .k { font-size:12px; font-weight:700; color:var(--muted); }
+        .lp-pns-card .v { font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2; }
+        .lp-pns-card .s { font-size:12px; color:var(--muted); }
+        .lp-pns-tbl { width:100%; border-collapse:collapse; font-size:13px; }
+        .lp-pns-tbl th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
+        .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); }
+        .lp-pns-tbl .n { text-align:right; font-variant-numeric:tabular-nums; }
+        .lp-pns-tbl tr.g td { background:#f3f7f3; font-weight:700; color:var(--ink); }
+        .lp-pns-tbl tr.g td .ag { display:inline-block; min-width:30px; padding:0 6px; margin-right:8px; border-radius:4px; text-align:center; }
+        .lp-pns-wrap { overflow-x:auto; }
         .lp-pn-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
         .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
         .lp-pn-card.h { flex-direction:row; }
@@ -709,6 +723,9 @@
             </div>
             <div class="lp-pn-scroll" id="lp-pn-scroll"><div class="lp-pn-canvas" id="lp-pn-canvas"></div></div>
         </div>
+        <!-- PN only, under the plan (the office: "下面我要有一个Summary，0m 几个 1m 几个 …
+             然后下面才有0m的有什么Batch等等就是Details table"). -->
+        <div id="lp-bev-pnsum" class="hidden"></div>
         <!-- No table under the map (the office: "要直接看在Map里面，或者就是指着就会出
              所有的Info"): pointing at a plot floats its batches. This line only
              says when there is nothing to show. -->
@@ -930,6 +947,30 @@
         BEV_TRAYS.forEach(t => { const k = lpNurKey(t.tray); out[k] = Object.assign({}, def[k], lay[k] || {}); });
         return out;
     }
+    const pnCm = r => (r.height && r.height.avg ? r.height.avg.toFixed(1) + ' cm' : '? cm');
+    /* The age groups under the plan: 0m, 1m, 2m, 3m and over 3m. A batch with no
+       seed-in date has no age and is counted on its own, never dropped. */
+    const PN_BUCKETS = [{ k: '0', t: '0m' }, { k: '1', t: '1m' }, { k: '2', t: '2m' }, { k: '3', t: '3m' }, { k: '4', t: '> 3m' }];
+    const pnBucket = a => (a == null ? 'x' : a > 3 ? '4' : String(Math.max(0, a)));
+    function renderPnSummary() {
+        const box = document.getElementById('lp-bev-pnsum');
+        const rows = bevRowsOf('PN');
+        if (!rows.length) { box.innerHTML = ''; return; }
+        const groups = {};
+        rows.forEach(r => { (groups[pnBucket(r.age)] = groups[pnBucket(r.age)] || []).push(r); });
+        const list = PN_BUCKETS.concat(groups.x ? [{ k: 'x', t: 'No age' }] : []);
+        const bgOf = k => PN_AGE_BG(k === 'x' ? null : k === '4' ? 4 : +k);
+        const cards = list.map(b => { const g = groups[b.k] || [];
+            return `<div class="lp-pns-card" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
+                + `<div class="v">${g.length}</div><div class="s">${g.length === 1 ? 'batch' : 'batches'} · ${nf(g.reduce((t, r) => t + r.qty, 0)) || 0} seedlings</div></div>`; }).join('');
+        const body = list.filter(b => (groups[b.k] || []).length).map(b => { const g = groups[b.k].slice()
+                .sort((x, y) => (pnNum(x.plot) || 999) - (pnNum(y.plot) || 999) || lpNatural(x.plot, y.plot) || lpNatural(x.batch, y.batch));
+            return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${g.length} ${g.length === 1 ? 'batch' : 'batches'} · ${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings</td></tr>`
+                + g.map(r => `<tr><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
+                    + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td><td class="n">${pnCm(r)}</td></tr>`).join(''); }).join('');
+        box.innerHTML = `<div class="lp-pns-grid">${cards}</div>`
+            + `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Age</th><th class="n">Height</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }
     function renderBevPn() {
         const cv = document.getElementById('lp-pn-canvas');
         const rows = bevRowsOf('PN'), byTray = {};
@@ -941,9 +982,11 @@
             const k = lpNurKey(t.tray), p = pos[k], list = (byTray[k] || []).sort((a, b) => lpNatural(a.batch, b.batch));
             const sz = pnSize(p.o, list.length);
             maxX = Math.max(maxX, p.x + sz.w); maxY = Math.max(maxY, p.y + sz.h);
-            const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
-                + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Sown">${r.planted ? bevDay(r.planted) : '–'}</span><span class="d" title="Matures">${r.matured ? 'Matures ' + bevMonth(r.matured) : '–'}</span>`
-                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div>`);
+            // Batch number : Breed, Qty, Planting Date, Age, height (the office's own list).
+            const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' : ' + esc(r.breed) : ''}">${esc(r.batch)}${r.breed ? ' : ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
+                + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Planting date">${r.planted ? bevDay(r.planted) : '–'}</span>`
+                + `<span class="ah"><span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span>`
+                + `<span class="h" title="${r.height ? 'Average height, audited ' + esc(bevDay(r.height.date)) : 'No height audit'}">${pnCm(r)}</span></span></div>`);
             return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
                 + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
         }).join('') || '<p class="lp-bev-soon" style="padding:14px">No trays set up.</p>';
@@ -1090,6 +1133,7 @@
         const mapBox = document.getElementById('lp-bev-mapbox');
         const hasMap = loc !== 'PN' && !!MAPS[lpNurKey(loc)];
         document.getElementById('lp-bev-pnbox').classList.toggle('hidden', loc !== 'PN');
+        document.getElementById('lp-bev-pnsum').classList.toggle('hidden', loc !== 'PN');
         mapBox.classList.toggle('hidden', !hasMap);
         if (hasMap && window.MJMPlotMap) {
             try {
@@ -1106,7 +1150,7 @@
         await ensureBev();
         if (BEV[VIEW] !== loc) return;
         if (BEV_MAP && hasMap) BEV_MAP.refresh();
-        if (loc === 'PN') renderBevPn();
+        if (loc === 'PN') { renderBevPn(); renderPnSummary(); }
         if (BEV_ERR) { say('Could not read the plots: ' + BEV_ERR); return; }
         const rows = bevRowsOf(loc);
         const total = rows.reduce((t, r) => t + r.qty, 0);

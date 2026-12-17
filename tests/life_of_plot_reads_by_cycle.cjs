@@ -297,6 +297,23 @@ const DATA = {
   const pnCells = await page.evaluate(() => { BEV_TRAYS = [{ tray: 'P1', batches: [] }, { tray: 'P9', batches: [] }]; renderBevPn();
     return [...document.querySelectorAll('.lp-pn-card')].map(c => c.dataset.tray + ':' + c.querySelectorAll('.lp-pn-cell').length + ':' + c.offsetHeight); });
   ok(pnCells.length === 2 && pnCells.every(c => c.split(':')[1] === '0'), 'an empty tray carries no empty cells, only its name', pnCells);
+  /* PN: a cell is "Batch : Breed, Qty, Planting Date, Age, ? cm", and under the plan
+     a summary by age (0m, 1m, 2m, 3m, > 3m) then the details by age group. */
+  const pns = await page.evaluate(() => {
+    BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB PREMIER HYBRID', qty: 2000, age: 0, planted: '2026-12-01', height: null },
+                { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI DxP HYBRID', qty: 1500, age: 5, planted: '2026-06-25', height: { date: '2026-12-01', avg: 48.5, n: 3 } },
+                { nursery: 'PN', plot: 'P9', batch: '271', breed: 'AA Hybrida 1S', qty: 500, age: 3, planted: '2026-07-18', height: null }];
+    renderBevPn(); renderPnSummary();
+    const parts = el => [...el.querySelectorAll('b, .q, .d, .a, .h')].map(x => x.textContent.trim()).join(' | ');
+    const cell = [...document.querySelectorAll('.lp-pn-card[data-tray="P9"] .lp-pn-cell')].map(parts);
+    const card = k => { const c = document.querySelector('.lp-pns-card[data-bucket="' + k + '"]'); return c ? c.querySelector('.v').textContent + '|' + c.querySelector('.s').textContent : 'none'; };
+    return { cell, sum: ['0', '1', '2', '3', '4'].map(card), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
+      rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')) };
+  });
+  ok(pns.cell.length === 2 && pns.cell[0] === '270 : IOI | 1,500 | 25 Jun 2026 | 5m | 48.5 cm' && pns.cell[1] === '271 : AAR | 500 | 18 Jul 2026 | 3m | ? cm', 'a PN cell is Batch : Breed, Qty, Planting date, Age, cm (? when never measured)', pns.cell);
+  ok(pns.sum.join(',') === '1|batch · 2,000 seedlings,0|batches · 0 seedlings,0|batches · 0 seedlings,1|batch · 500 seedlings,1|batch · 1,500 seedlings', 'the summary counts 0m, 1m, 2m, 3m and > 3m', pns.sum);
+  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | 0m | ? cm',
+    'then the details, by age group, youngest first', pns);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);
   const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
