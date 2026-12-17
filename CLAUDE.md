@@ -15175,6 +15175,14 @@ card has a cell per batch standing and no empty cells** (*"有的话才出现，
 left就去Left的那种"*): it is grabbed and dragged (`pnPan`, a translate on the
 canvas, kept from leaving the screen); in Edit layout a card is moved instead. Nothing to run in the database.
 
+**A ZOOM IS KEPT** (*"Zoom到多少%, 那个%一直都Remain"*): the BNN / UNN map, the
+PN plan and the PALMS board map open at the zoom and pan last left on them, after
+another tab, leaving the page or a reload. It is per machine, in localStorage
+(`mjm_lp_bev_view` and `mjm_palms_board_view` per nursery through the shared
+map's `keepView` option; `mjm_lp_pn_view` for the PN plan). A caller with no
+`keepView` keeps nothing, as before. Section 4 of
+`tests/life_of_plot_reads_by_cycle.cjs`.
+
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery
 Overview frames `operation_reports.html?view=los`, which shows that one report

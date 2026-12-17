@@ -331,6 +331,25 @@ const DATA = {
 
   console.log('4. with a nursery map on screen, the tabs top right choose the nursery; the Plot row stays');
   const pm = await openPage(Object.assign({}, DATA, { operation_nurseries: [{ name: 'BNN', map_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }] }), []);
+  /* The zoom is kept (the office: "Zoom到多少%, 那个%一直都Remain"): the BNN
+     map and the PN plan open at the zoom left on them, after another tab and
+     after a reload. */
+  await pm.goto(B + '/operation/operation_life_of_plot.html#view=bev-bnn'); await pm.reload();
+  await pm.waitForSelector('#lp-bev-map .pm-in', { timeout: 8000 }).catch(() => {});
+  const zv = sel => pm.evaluate(s => (document.querySelector(s) || {}).textContent || 'none', sel);
+  await pm.evaluate(() => { const b = document.querySelector('#lp-bev-map .pm-in'); if (b) { b.click(); b.click(); } });
+  const z1 = await zv('#lp-bev-map .pm-zlvl');
+  await pm.click('#lp-side button[data-view="bev-pn"]'); await pm.waitForTimeout(300);
+  await pm.evaluate(() => { const b = document.querySelector('#lp-bev-pnbox [data-pn="in"]'); b.click(); b.click(); });
+  const zp = await zv('#lp-pn-zoom');
+  await pm.click('#lp-side button[data-view="bev-bnn"]'); await pm.waitForTimeout(300);
+  const z1b = await zv('#lp-bev-map .pm-zlvl');
+  ok(z1 === '150%' && z1b === '150%', 'the BNN map keeps its zoom after another tab', [z1, z1b]);
+  await pm.reload(); await pm.waitForSelector('#lp-bev-map .pm-in', { timeout: 8000 }).catch(() => {}); await pm.waitForTimeout(300);
+  const z1c = await zv('#lp-bev-map .pm-zlvl');
+  await pm.click('#lp-side button[data-view="bev-pn"]'); await pm.waitForTimeout(300);
+  const zpc = await zv('#lp-pn-zoom');
+  ok(z1c === '150%' && zp === '90%' && zpc === '90%', 'and both keep it after a reload', [z1c, zp, zpc]);
   await pm.goto(B + '/operation/operation_life_of_plot.html');
   await pm.waitForSelector('#lp-head-nur button', { timeout: 8000 }).catch(() => {});
   const nr = await pm.evaluate(() => ({ row: getComputedStyle(document.getElementById('lp-nursery-row')).display,

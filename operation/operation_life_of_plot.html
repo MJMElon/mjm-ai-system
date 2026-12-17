@@ -772,7 +772,7 @@
 </div>
 
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
-<script src="../shared/shared_plot_map.js?v=3"></script>
+<script src="../shared/shared_plot_map.js?v=4"></script>
 <script src="../shared/shared_tray_stock.js?v=1"></script>
 <script src="../shared/shared_bird_eye.js?v=3"></script>
 <script>
@@ -807,6 +807,13 @@
        The Pre Nursery has no map uploaded, so it is the table alone. */
     let BEV_P = null, BEV_ROWS = null, BEV_MAP = null, BEV_ERR = '';
     let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7, BEV_PN_PAN = { x: 0, y: 0 };
+    /* The PN zoom and pan are kept on this machine, so 90% stays 90% after
+       another tab, a reload or leaving the page (the office: "Zoom到多少%,
+       那个%一直都Remain"). Wrapped: storage may be blocked. */
+    try {
+        const v = JSON.parse(localStorage.getItem('mjm_lp_pn_view') || 'null');
+        if (v && isFinite(v.zoom)) { BEV_PN_ZOOM = Math.max(0.3, Math.min(1.5, +v.zoom)); BEV_PN_PAN = { x: +v.x || 0, y: +v.y || 0 }; }
+    } catch (e) {}
     const BEV_PN_KEY = 'bev_pn_layout';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
@@ -932,6 +939,7 @@
         BEV_PN_PAN.y = Math.min(0, Math.max(Math.min(0, vh - ch), BEV_PN_PAN.y));
         cv.style.transform = 'translate(' + BEV_PN_PAN.x + 'px,' + BEV_PN_PAN.y + 'px) scale(' + BEV_PN_ZOOM + ')';
         document.getElementById('lp-pn-zoom').textContent = Math.round(BEV_PN_ZOOM * 100) + '%';
+        try { localStorage.setItem('mjm_lp_pn_view', JSON.stringify({ zoom: BEV_PN_ZOOM, x: BEV_PN_PAN.x, y: BEV_PN_PAN.y })); } catch (e) {}
     }
     (function pnPan() {
         const vp = document.getElementById('lp-pn-scroll'); let g = null;
@@ -1060,7 +1068,7 @@
             try {
                 if (!BEV_MAP) {
                     // The map covers the page (the office: "Map要Cover整个页面").
-                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: 'calc(100vh - 150px)',
+                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: 'calc(100vh - 150px)', keepView: 'mjm_lp_bev_view',
                         statusOf: bevMapStatus, onPlotClick: bevFocus });
                     await BEV_MAP.load(_supabase, { nurseries: ['BNN', 'UNN 1', 'UNN 2'] });
                 }
