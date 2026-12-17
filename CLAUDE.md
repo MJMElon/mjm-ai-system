@@ -254,6 +254,89 @@ that says how many saves a row went through, so the second division has to
 come from the office or the paper — `RUN_ME_undouble_cull2_252_again.sql`
 names its two rows rather than guessing a rule.
 
+### And the other half of that race is the PLOT, which went in as `?`
+
+Serialising the syncs fixed the syncs. It did nothing about **a SAVE
+pressed while one is in flight**, and that is the same window seen from the
+other side: `t6_plotData` is CLEARED at the top of `syncTab6` and filled in
+again only at the end, while the rows it drew are still on the screen. A
+Save in that second or two reads every figure off the SCREEN — which is why
+the figures all came out right — and every plot out of the empty ARRAY,
+which is `t6_plotData[rowIdx]?.plot || '?'`.
+
+**IT HAPPENED, 16 Dec 2026 at 15:27, to batch 249.** The office asked
+*"batch249发生什么事情"* and then *"资料全部消失"*. One press stored seven
+`3rd_Culling` rows and five `Cull3_Transfer` rows against a plot called
+**`?`**, which exists nowhere, plus `From: [?|main]` on every movement. The
+sweep is exact: those twelve were the only rows in the whole database
+carrying no plot on a type that needs one, and all twelve were saved that
+afternoon.
+
+**NOTHING WAS DELETED AND THAT IS NOT THE SAME AS NOTHING BEING WRONG.**
+Three things, and the third is what the office saw:
+
+- **the culling came off NOTHING.** `shared_plot_batch_balance` keys on the
+  plot, so U7, B9, N17 and N19 went on reading as though every seedling
+  were still standing — on the Movement Report, on Life of Plot, and on the
+  **Work Maintenance capacity link, which is the piece-rate money**. The
+  transfers did not leave their source plots either.
+- **the batch could never be Completed**, that rule asking whether every
+  plot the batch used has been 3rd culled and signed.
+- **and on the next reload the page could not match a single stored row to
+  a plot, so it drew the drone maps and the cull dates EMPTY.** That is the
+  screen the office was looking at, and **one more Save would have written
+  those blanks over the figures for good** — which is the only way this
+  fault can actually destroy anything, and it had not happened yet.
+
+**THE OFFICE GAVE THE RULE IN ONE LINE** — *"verify过的东西不可以不见！
+lock了unlock的也不可以不见！"* — and they are right about the shape:
+`safeReplaceLogs` clears every row of the type for the batch on every save,
+so three rows carrying Esther Wong's own signature were replaced by rows
+filed against no plot, and nothing anywhere said so.
+
+`plotNamesAreReady(tabKey, rowSelector, plotOf, tabLabel)` is the gate,
+asked by `saveTab5` and `saveTab6` alike. Five things in it:
+
+- **IT DOES TWO THINGS BECAUSE NEITHER ALONE IS ENOUGH.** It **waits** for
+  that tab's own `_tabSyncChain`, which CLOSES the window rather than
+  guarding it; and it then **refuses** a row it still cannot name, because
+  a window closed by waiting is one that reopens the day somebody adds
+  another writer of that array.
+- **IT REFUSES THE WHOLE SAVE AND NEVER THE ONE ROW.** Dropping the row it
+  could not name would let `safeReplaceLogs` delete what is stored and put
+  nothing back — the same loss, quietly.
+- **IT IS ASKED BEFORE THE DUPLICATE-MOVEMENT QUESTION AND BEFORE ANY
+  UPLOAD**, so a save that is going to be refused leaves no files in
+  storage behind it.
+- **IT IS AN `error` AND NOT A `warn`**, which on this page means exactly
+  one thing: what you keyed is not in the database. Here it is not.
+- **TAB 5 IS GATED THOUGH IT HAS NEVER FIRED.** The shape is identical, and
+  the tab it DID fire on was the one nobody had guarded either.
+
+**THE `|| '?'` IS LEFT STANDING ON PURPOSE**, in both saves. It is
+unreachable through the gate, and the test asserts the gate rather than the
+fallback — but a save that silently stored a blank plot instead would be
+the same fault wearing a different character.
+
+`shared/RUN_ME_a_row_must_name_its_plot.sql` is the repair, and it **does
+not guess**: it reads the `Transplanted:` figure out of each row's own
+remark and takes the ONE plot of that batch whose transplants, or transfers
+in, come to exactly that. None, or more than one, is **NAMED and left
+alone**. On batch 249 all seven are unambiguous, and the two carrying a
+drone map land on B9 and N17 — which is what their upload paths
+(`cull3_docs/249/B9-…`) say independently, so the rule is confirmed by
+something it does not read. For a movement it repairs only `<X>-R` from
+`<X>` where the batch really was in X; **B7-R is named for the office**,
+because batch 249 was never in B7 and which plot those seedlings came off
+is not a thing a file should decide.
+
+`tests/a_row_must_name_its_plot.cjs` is 17 checks and **10 fail on the
+previous build**, the headline one reproducing the office's own press —
+`got ["?","?","?","?"]` from a Save pressed 200ms into a slow sync.
+**Section 1 is the CONTROL** and the rest means nothing without it: an
+ordinary settled save must still store its rows, or a gate that simply
+refused everything would pass every check below it.
+
 ## A row that reads "No photo" is THREE different things
 
 The office: *"FC 说自己每个plot都有拍照 但是现在有一部分HQ看不到 FC说拿不到
@@ -9354,13 +9437,20 @@ green on both builds. The DEAD-box checks are untouched and did not need it
 — they read the SCREEN, which only changes when a run renders, so a sleep
 landing mid-run merely reads the render before it.
 
-**AND THE HAZARD IT SURFACED HAS NEVER HAPPENED**, which was read off the
-live database rather than reasoned about: **nought `2nd_Culling` rows carry
-`?` or an empty plot**, ever. The types that do are batch-level by
-construction (`Damaged_Seeds`, the three `Seed_Audit_*` notes). So it is left
-as a known latent thing rather than repaired: closing it means either a guard
-that refuses a Save, or taking the plot off the row instead of the array, and
-neither is what the office asked for.
+**AND THE HAZARD IT SURFACED THEN HAPPENED, ON THE TAB NOBODY ASKED
+ABOUT.** This paragraph read *"it has never happened"* for a month, and it
+was true of the tab it was looking at: **nought `2nd_Culling` rows carry
+`?` or an empty plot**, ever. **Tab 6 was never asked**, and on 16 Dec 2026
+it fired there — twelve rows of batch 249, every plot `?`. It is closed now,
+on BOTH tabs; the section below is the whole of it.
+
+**A SWEEP IS ONLY AS WIDE AS THE QUESTION IT ASKS**, which is the lesson
+rather than the fault: the check was run against `2nd_Culling` because that
+is the save the test had surfaced, and the identical `|| '?'` eleven
+thousand lines down was left to be found by the office. The types that
+genuinely carry no plot are batch-level by construction (`Damaged_Seeds`,
+the three `Seed_Audit_*` notes), and those are what the repair file leaves
+alone.
 
 **Section 7c is the only check in the file that measures TIME**, and it is
 the only honest way to ask the office's question: every read is given 300ms,
@@ -10364,6 +10454,66 @@ rest mean anything: a young batch nobody has measured, a batch never
 transplanted however old, and a refused height read. Without them every check
 above would pass just as green on a ring that is simply always on.
 
+### AND THE TRACK WAS NOT SYMMETRIC, because the two sides were in two units
+
+The office, over the same ring: *"超出received的线 和 超出ready for sales的线
+不一样长"* — the stub of line sticking out past Received and the stub past
+Ready for Sale are different lengths.
+
+**THE ROW IS SYMMETRIC AND THE TRACK WAS NOT.** The four nodes are `flex: 1`
+with a basis of nought, so they come out EQUAL at every width and the first
+and last centres sit the same distance in from the two edges. The track over
+them read `left-[10%]` against `right-[5.5rem] md:right-[6rem]` — **a
+percentage on one side and a fixed length on the other** — so the two
+diverged the moment the window was not the one it was eyeballed at.
+
+**IT WAS MEASURED RATHER THAN REASONED ABOUT**, which is this file's own rule
+for a layout, and the measurement is what showed it is worse than the office
+reported:
+
+| | | |
+|---|---|---|
+| **1400px** | left 40.4 | right 34.0 |
+| **1024px** | left 39.5 | right 29.5 |
+| **820px** | left 34.4 | right **4.0** |
+| **700px** | left 31.4 | right **−3.0** |
+
+**A NEGATIVE RIGHT STUB IS THE TRACK ENDING BEFORE THE LAST NODE'S CENTRE**,
+so under about 840px the line visibly detached from the Ready for Sale circle
+— a fault nobody had reported, on the half of the ring the office was not
+pointing at.
+
+**Measuring it needed the REAL Tailwind**, which the harness serves as an
+empty body because the CDN is unreachable from here. It was built locally out
+of the page itself with `node_modules/.bin/tailwindcss` from the phone
+repository — **the same 3.4.19 the CDN ships** — so what was measured is the
+page's own stylesheet and not a hand-written stand-in of it. That is a
+throwaway step and nothing of it is committed; see below for what is.
+
+**The fix is one value on both sides** (`left-[10%] right-[10%]`), and it
+costs nothing: the LEFT stub, which the office was happy with, is unchanged
+to the tenth of a pixel at every width, and the right one comes up to meet
+it. 0.0 difference at 1400, 1200, 1024, 820 and 700.
+
+**AND `w-32 md:w-36` ON THE LAST NODE WAS DEAD**, which the same measurement
+proved (212/212/212/212 at 1400px, 122 each at 700): a flex basis of nought
+ignores width. It is gone — and it is **what the old comment there worked its
+arithmetic from**, claiming *"the line stops at the centre of the Ready for
+Sale icon … so it never runs past it"* over a track that ran 34px past it.
+A comment asserting a rule the code does not have, the trap this file keeps
+meeting.
+
+**Section 7 of the test is a SOURCE check and says so in its own words**, with
+the measured figures written into it: there is no Tailwind in that harness, so
+the track is not positioned and there is nothing to measure. It holds the
+three things the symmetry rests on — one left offset, a right offset that is
+the same value in the same unit, and four node containers drawn alike over a
+`flex: 1` — and **2 of its 4 checks fail on the previous markup**, printing
+`["5.5rem","md:6rem"]` against `["10%"]`.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and already has the three no-cache metas.
+
 ## The 2nd cull case lists work that is NOT done, and a date cannot know
 
 From the 7th, one Nelos case per nursery names the plots and batches due
@@ -10952,6 +11102,19 @@ Loading Seedlings, Monthly Payroll) · Approval · Report · Settings.
 
 `tests/nursery_payroll_has_a_side_bar.cjs` (`SHOT=/dir` draws the three
 new pages).
+
+### And the bar FOLDS to icons, like Life of Plot
+
+236px open, 65px folded (`html.np-collapsed` sets `--side-w`), with a round
+toggle on its edge (`#np-side-toggle`, a sibling of the bar, never inside it).
+BODY's padding follows the variable with a transition, so the page moves over
+and the bar never scrolls with it. The choice is kept per machine
+(`mjm_np_side_collapsed`); with none saved it folds under 1200px, set by a
+script in the HEAD before the first paint. Folded, each entry is its icon with
+its label on the tooltip (`title`, filled from the button's own text, which
+stays the label every reader relies on); the group headings, the brand words
+and the account line hide. A resize is fired after the fold so the tables
+measure their room again. Under 900px the bar is in the flow and does not fold.
 
 ### The bar is FIXED to the window, and the Dashboard is charts over a table
 
@@ -14995,6 +15158,135 @@ as Pending.
 
 `tests/an_added_job_is_a_section_of_its_own.cjs`.
 
+## Life of Plot is now NURSERY OVERVIEW, and Life of Seedlings lives in it
+
+The office renamed the page and regrouped its side bar (Dec 2026). The file is
+still `operation/operation_life_of_plot.html` and its page tick is still
+`lifeplot` (labelled Nursery Overview on Operation User Access): a label may
+move, a key must not. **Every group, and every entry in it, runs A to Z**:
+
+| Bird Eye View | BNN, PN, UNN 1, UNN 2 (`bev-*`); one panel named for the location, content still to be set up with the office |
+|---|---|
+| Life of Plot (Main Nursery) | Annual Transplanting Records (`record`), PALMS (`palms-board`, full title *Plot Activity Log Monitoring System (PALMS)* on its tooltip and under the heading), Plot & Cycle Records (`plots`), Sales & Transplanting Performance (`rotation`) |
+| Life of Seedlings | `los` |
+| Settings | at the foot, as before |
+
+The view keys did not move, so every old `#view=` link still opens.
+
+**The side bar top reads Nursery Overview** (in place of the MJM Nursery logo),
+and **the page heading is the VIEW open** (*"里面就是直接是Title就好"*):
+Plot & Cycle Records (the plot and nursery under it), Annual Transplanting
+Records (the year under it), PALMS (its full title under it), Sales &
+Transplanting Performance, Life of Seedlings, Bird Eye View (the location
+under it), Settings.
+
+**Inside Nursery Overview, Life of Seedlings has its filters as a bar at the
+TOP** (*"Search可以直接在Tab那边，不要在里面"*), not the hover menu off the
+left edge, and wears Nursery Overview's green and white. It is CSS only, all
+under `html.rp-los-only` in `operation_reports.html`; the filters are the same
+elements with the same ids, and Operation Reports itself is unchanged.
+
+**Bird Eye View is the nursery map, and pointing at a plot shows what stands
+in it** (*"里面要放苗圃地图，然后里面有batch/ breed/ qty/matured month and year/
+average高度/多少month"*, then *"要直接看在Map里面，或者就是指着就会出所有的Info。
+要整齐。不要Table在下面的。所以Map要Cover整个页面"*). The shared map
+(`shared_plot_map.js`, one location, its tabs, title bar and key hidden) is the
+height of the window less the page head; a plot is green with its total on the
+label when anything stands in it, grey and Empty when not, and a -R plot is
+counted on its parent shape. **There is no table**: pointing at a plot floats a
+card (`bevTipHtml`) with every batch, breed, qty, matured, average height and
+age, a tap pins it (a phone has no pointing) and Esc or a tap elsewhere closes
+it. The location totals sit under the page heading.
+
+`shared/shared_bird_eye.js` builds the lines, and every figure is another
+screen own answer: qty is `shared_plot_batch_balance` (the Summary Report,
+qty > 0) and for PN the Tray Status rule (`shared_tray_stock.js`); **Matured
+and Age ARE the Monthly Maturity Allocation figures** (*"Matured month和Age就是
+Follow Monthly Maturity Allocation的资料"*): its `loadMaturity` rule written out
+in `build()` (a month row is the earliest Transplanted log of that batch and
+plot, `setMonth(+9)`; a Plot-R row the batch earliest month-row maturity, else
+the day it arrived; breed off the row, else the reception; seed-in the last
+reception row in id order, `transaction_date` else `created_at`; age
+`seedlingAgeMonths`). The test lifts `seedlingAgeMonths` out of
+`operation_stock_sales.js` and compares: change one, change the other. **A PN
+tray matures the MONTH it was sown plus three** (*"Pre Nursery 的 Matured就是从
+Planting算到3个月"*, `plus3Month`, the papan tanda month rule, so the 30th
+cannot overflow). **Breed is written AAR, UPB, IOI** (`breedShort`, the full
+name on its hover). Average height is the latest audit day averaged (the
+Inventory Map rule; PN trays are audited with no batch). A missing figure is a
+dash, never a guess.
+
+**PN is the office Pre Nursery plan, not a map** (*"PN的Bird Eye view方向要这样。
+然后我们可以drag了自己转的"*, with their Google Sheet): a card per tray
+(`operation_trays`), its name then a cell per batch (batch / breed, qty, the
+day sown, Matures, age as "10m", coloured by months). A card lies UPRIGHT (name on top) or
+ACROSS (name on the left); the turn changes the layout and never rotates the
+text. Where each card sits is one `nops_maint_config` row, `bev_pn_layout`,
+JSON `{byTray:{P1:{x,y,o}}}`, written by Edit layout and Save (an Operation
+admin, `lpMayEditSettings`): drag a card, press its turn button. A tray with no
+saved place takes the sheet own (`pnDefault`): P1 to P8 across down the left,
+P9 to P30 upright along the top, P31 to P52 under them, the numbered trays
+1, 2 ... in a row under those, Premium Care and Double-Tone across under P8,
+anything else below; Reset to the sheet puts every card back. **The trays ARE
+Pre-Nursery Settings, Manage Trays** (`operation_trays`, *"Plot号码，就跟着
+Pre-Nursery Settings"*): one added there appears, one deleted there goes. **A
+card has a cell per batch standing and no empty cells** (*"有的话才出现，不然就
+不需要有空格"*): an empty tray is its name alone. **The plan has no scrollbars** (*"我不要用scroll的，直接抓了往
+left就去Left的那种"*): it is grabbed and dragged (`pnPan`, a translate on the
+canvas, kept from leaving the screen); in Edit layout a card is moved instead. Nothing to run in the database.
+
+**PN AGE COUNTS FROM THE PLANTING DATE** (*"PN的Age从Planting date算"*): the tray earliest Planted log, so the cell, the summary buckets and the details table all read it; BNN / UNN still count from seed in (the Monthly Maturity Allocation rule). **HEIGHT IS BY BATCH** (*"高度是by batch的，有一个Data就全部都是"*): a row with no audit of its own takes the latest audit of that batch in any plot or tray (end of `build()` in `shared_bird_eye.js`), and a batch never measured reads `–`, never `? cm`. **In a PN cell the height sits ABOVE the Age** (*"高度下面才是Age"*), and the details table has Height before Age.
+**A PN CELL HAS THE BREED DOWN ITS LEFT EDGE** (the office drew it: A / A / R
+stacked), and the right reads `Batch 270`, Qty, Planting date, height, Age. **The
+summary cards lead with SEEDLINGS** (*"重点不是Show几个Batch，是要Show total
+seedlings"*): a Total seedlings card first, then 0m to > 3m, each the seedlings big and
+the batch count small; the group rows in the details read the same way. **Edit layout:
+a card dropped ON another card swaps places with it** (*"drag去隔壁，隔壁的就要往前交换
+位置"*), the other one lit orange while it is under; dropped on empty floor it stays
+where it is let go. Nothing to run in the database.
+
+**A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
+Matures came off the card). The height is the tray latest audit day averaged, `? cm`
+where the tray was never measured. **Under the plan sits a summary by age**, 0m, 1m,
+2m, 3m and `> 3m` (batches and seedlings each; a batch with no seed-in date is a
+`No age` card of its own, never dropped), **then the details table** grouped the same
+way, youngest first (`renderPnSummary`, `#lp-bev-pnsum`, PN only).
+
+**EVERY BIRD EYE VIEW MAP SAYS LIVE** (*"每个Map上面有一个Live的闪闪闪的东西"*): a
+pulsing red dot, LIVE and the time the figures were read (`.lp-live`, `bevLiveStamp`),
+top left on the BNN / UNN map and beside the Pre Nursery plan title. To make the word
+true, the figures are read again once a minute has gone by while a Bird Eye View is on
+screen (a 15s timer checks `BEV_AT`), skipped while a card is pinned, the PN layout is
+being edited, or the tab is hidden. Still under reduced motion.
+
+**A ZOOM IS KEPT** (*"Zoom到多少%, 那个%一直都Remain"*): the BNN / UNN map, the
+PN plan and the PALMS board map open at the zoom and pan last left on them, after
+another tab, leaving the page or a reload. It is per machine, in localStorage
+(`mjm_lp_bev_view` and `mjm_palms_board_view` per nursery through the shared
+map's `keepView` option; `mjm_lp_pn_view` for the PN plan). A caller with no
+`keepView` keeps nothing, as before. Section 4 of
+`tests/life_of_plot_reads_by_cycle.cjs`.
+
+**Life of Seedlings is MOVED, not copied.** It is still built by Operation
+Reports, because its builder is shared with the Seed In Report: Nursery
+Overview frames `operation_reports.html?view=los`, which shows that one report
+with no page header and no tab bar (`LOS_ONLY`, `rp-los-only`), and the
+ordinary Operation Reports no longer offers it (`reportsShown()`); it opens on
+Nursery Report. A login holding Nursery Overview but not Operation Reports sees
+the frame refuse, which is that page's own gate. Tests that open Life of
+Seedlings use `?view=los`. On a phone the side bar is a bottom bar that scrolls
+sideways. Nothing to run in the database.
+
+## Operation Reports has no Life of Plot report any more
+
+The office took it off (Dec 2026): Life of Plot is its own page
+(`operation/operation_life_of_plot.html`) and that is where a plot is read.
+The report tab, `runLifeOfPlot`, its unfold rows, its Supplier filter
+(`#f-los-supplier`, which only that report read) and every `isLifePlot`
+branch of `syncFilterVisibility` are gone. A browser that last had it open
+reopens on Life of Seedling (the remembered tab is only kept when it is still
+in `REPORTS`). The Life of Plot PAGE is untouched. Nothing to run.
+
 ## Life of Plot reads a plot by CYCLE, and carries the Transplant Record by year
 
 `operation/operation_life_of_plot.html`. A plot is filled, grown and 3rd
@@ -15070,7 +15362,7 @@ while the PALMS map loads.
 The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
 same reason: PALMS is reached from Life of Plot now.
 
-**The heading is ALWAYS Life of Plot**, whichever view or plot is open; that
+**The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds
 the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.
 **Life of Plot must not change the batch report** (the office, firmly): a
@@ -15484,6 +15776,43 @@ soon from N months); the stage colours and names went with the map. The
 paragraphs above about the four-stage map, its key and zoom describe what was.
 Sections 6 and 7 of `tests/life_of_plot_reads_by_cycle.cjs` read the cats off
 the real PALMS board in the frame.
+
+## Life of Plot wears MJM green, with a FIXED sidebar that folds to icons
+
+The office asked for Life of Plot redrawn as a clean MJM green and white
+dashboard, the sidebar fixed and collapsible, the table easier to read, and
+nothing about what it does changed. It is ONE override block at the end of the
+page style (`MJM GREEN REDESIGN`) plus the sidebar markup; no builder, figure,
+setting or saved row moved.
+
+- **The sidebar is `position:fixed`, outside `.lp-shell`**, 220px open and 65px
+  folded (`--sb`), and `body.lp-app` is padded by that width with a transition,
+  so the page moves over and the sidebar never scrolls with it, either way. The
+  toggle sits on its edge; the choice is kept per machine
+  (`mjm_lp_side_collapsed`), and with no choice saved it folds under 1200px. An
+  inline script in the HEAD sets `lp-collapsed` before paint, so a reload does
+  not open and then fold. Folded, every entry is its icon with the label on its
+  tooltip; the labels stay the LAST TEXT NODE of each button, which a test reads.
+- **Every view shares it**, the embedded PALMS board and Settings included,
+  because they open in frames under the same sidebar. Other modules have their
+  own sidebars and were not changed.
+- **Under 768px it is a bottom bar** of icons with a short word each
+  (`data-short`), and the page carries no sideways scroll.
+- **The cycle table scrolls inside its card** (`max-height: 100vh - 140px`), so
+  both header rows stay pinned while scrolling down and the sideways scrollbar is
+  always on screen; the Batch column is pinned on the left. Grouped headers,
+  dates centred, figures right, a faint stripe, estimates centred in their
+  merged cells, the total row light green and bold. **No row hover colour**
+  (the office rule, outside Edit cycles).
+- **The rotation strip is set to EXACTLY twelve months wide**
+  (`lpRotSize`). The column width is a floor of the room, and once the card
+  changed size the slack (9px) was wider than the gap, so a sliver of a
+  thirteenth month showed at the right edge. The strip now takes the width it
+  uses and no more.
+
+`tests/life_of_plot_reads_by_cycle.cjs` is 168/168; its sidebar check reads the
+computed display, since a fixed element has no `offsetParent`. Nothing to run
+in the database.
 
 ## Storage writes belong to the app that owns the bucket
 

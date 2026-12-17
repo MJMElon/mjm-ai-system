@@ -188,7 +188,7 @@ async function open(breakVer) {
   page.on('pageerror', e => { errs.push(e.message); console.log('  [err]', e.message.slice(0, 220)); });
   await route(page);
   await stub(page, breakVer);
-  await page.goto(B + (globalThis.__PAGE || '/operation/operation_reports.html'), { waitUntil: 'domcontentloaded' });
+  await page.goto(B + (globalThis.__PAGE || '/operation/operation_reports.html?view=los'), { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
   return { page, errs };
 }
@@ -226,7 +226,7 @@ const held = (r) => COLS.filter(c => r.cells[c].held);
    122 is finished: one plot, culled to its drone map, every row signed.
    123 is not: its 3rd culling is keyed on B1 and nobody has signed it.
    121's culling IS signed but its transfer plot B4-R has no record. */
-globalThis.__PAGE = '/operation/operation_reports.html';
+globalThis.__PAGE = '/operation/operation_reports.html?view=los';
 const los = await open(false);
 const losCompleted = await los.page.evaluate(() =>
   (window._losData ? window._losData.rows : [])

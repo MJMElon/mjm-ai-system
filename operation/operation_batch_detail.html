@@ -592,10 +592,26 @@
                     <h3 class="text-center text-xs font-black text-[#8a7a68] uppercase tracking-[0.2em] mb-10">Lifecycle Status</h3>
                     
                     <div class="relative w-full max-w-4xl mx-auto px-6">
-                        <!-- The line stops at the centre of the Ready for Sale icon (right edge of
-                             the row less half that node's width), so it never runs past it.
+                        <!-- THE TRACK IS SYMMETRIC BECAUSE THE ROW IS. The four nodes are
+                             `flex: 1` with a basis of 0, so they come out EQUAL at every
+                             width (measured: 212/212/212/212 at 1400px, 122 each at 700) and
+                             the first and last centres sit the same distance in from the two
+                             edges. So left and right must be the SAME value, and in the same
+                             UNIT, or the stub of line past Received and the stub past Ready
+                             for Sale are different lengths -- the office, over this ring:
+                             "超出received的线 和 超出ready for sales的线 不一样长".
+
+                             It was `left-[10%]` against `right-[6rem]`, a percentage on one
+                             side and a fixed length on the other, so the two diverged as the
+                             window narrowed: 40.4 against 34 at 1400px, and at 700px the
+                             track ENDED 3px SHORT of the Ready for Sale centre, leaving the
+                             line detached from the last node.
+
+                             The w-32/md:w-36 that used to sit on the last node is gone with
+                             it: a flex basis of 0 ignores width, so it was dead, and it is
+                             what the old comment here worked its arithmetic from.
                              The fill is a child of the track, so its % is of the track itself. -->
-                        <div class="absolute top-[26px] left-[10%] right-[5.5rem] md:right-[6rem] h-2 prog-line-bg z-0 rounded-full overflow-hidden">
+                        <div class="absolute top-[26px] left-[10%] right-[10%] h-2 prog-line-bg z-0 rounded-full overflow-hidden">
                             <div id="prog-line-active" class="absolute top-0 bottom-0 left-0 prog-line-fill rounded-full transition-all duration-1000" style="width: 0%;"></div>
                         </div>
 
@@ -621,7 +637,7 @@
                                 <p class="mt-4 text-[13px] font-bold text-[#8a7a68] uppercase tracking-wide">Main Nursery</p>
                                 <p class="text-[9px] text-[#a39584] font-bold uppercase mt-1 leading-tight tracking-wider">4-9 mo</p>
                             </div>
-                            <div class="prog-node-container w-32 md:w-36">
+                            <div class="prog-node-container">
                                 <div id="node-sale" class="prog-icon-bg prog-node-locked">
                                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                 </div>
@@ -2804,6 +2820,54 @@
             // Never let a rejected run block the tab for the rest of the session.
             _tabSyncChain[key] = next.then(() => {}, () => {});
             return next;
+        }
+
+        /* A ROW THAT CANNOT NAME ITS PLOT IS NEVER STORED.
+
+           Both culling tabs read a row's plot out of their own array by the
+           row's own number, and that array is CLEARED at the top of its sync
+           and filled in again only at the end — so for the second or two a
+           sync is in flight it is empty while the rows it drew are still on
+           the screen. A Save pressed in that window reads every figure off
+           the screen, which is right, and every PLOT out of the empty array,
+           which gives "?" on every row.
+
+           IT HAPPENED, on 16 Dec 2026, to batch 249's 3rd Culling: seven
+           culling rows and five movements stored against a plot called "?",
+           which exists nowhere — so the culling came off nothing and four
+           plots went on reading as though the seedlings were still standing,
+           on the Movement Report, on Life of Plot, and on the Work
+           Maintenance capacity link, which is the piece-rate money. Three of
+           those rows had the office's signature on them.
+           shared/RUN_ME_a_row_must_name_its_plot.sql is the repair.
+
+           TWO THINGS, because neither alone is enough:
+
+           - the save WAITS for that tab's own sync, so the window is CLOSED
+             rather than merely guarded;
+           - and it REFUSES a row it still cannot name, because a window
+             closed by waiting is one that reopens the day somebody adds
+             another writer of that array.
+
+           IT REFUSES THE WHOLE SAVE AND NEVER THE ONE ROW. safeReplaceLogs
+           clears every row of the type for the batch, so a save that dropped
+           the row it could not name would delete what is stored and put
+           nothing back — the same loss, quietly. Nothing is written and
+           nothing is deleted.
+
+           It is an ERROR and not a warning: what is on screen is not in the
+           database, which is the one thing that word means here. */
+        async function plotNamesAreReady(tabKey, rowSelector, plotOf, tabLabel) {
+            try { await _tabSyncChain[tabKey]; } catch (_) {}
+            const rows = Array.from(document.querySelectorAll(rowSelector));
+            const bad  = rows.filter((row, i) => !String(plotOf(row, i) || '').trim());
+            if (!bad.length) return true;
+            showToast(
+                `${tabLabel} did NOT save. ${bad.length} of the ${rows.length} row(s) ` +
+                `could not say which plot they are for, and a row filed against no plot ` +
+                `comes off no plot. Nothing has been written and nothing has been lost — ` +
+                `open the tab again and save once it has finished loading.`, 'error');
+            return false;
         }
 
         /* Work out every tab's figures once, at load, instead of the first
@@ -13744,6 +13808,16 @@ Thank you.`;
                 const breed   = document.getElementById('f-brand').value;
                 if (!batchId) throw new Error('No batch number. Complete Tab 1 first.');
 
+                // The same gate, one tab along. This one has never fired —
+                // see plotNamesAreReady — and it is here because the shape is
+                // identical and the tab it DID fire on was the one nobody had
+                // guarded either.
+                if (!await plotNamesAreReady(5, '.t5-plot-row',
+                        (row, i) => (t5_plotData[i] || {}).plot, '2nd Culling')) {
+                    btn.innerText = originalText; btn.disabled = false;
+                    return;
+                }
+
                 let logsToInsert = [];
                 let uploadFailures = 0;
                 // for-of so we can await per-row drone-map uploads.
@@ -17378,6 +17452,16 @@ Thank you.`;
                 const batchId = document.getElementById('f-batchno').value.trim();
                 const breed   = document.getElementById('f-brand').value;
                 if (!batchId) throw new Error('No batch number. Complete Tab 1 first.');
+
+                // Asked FIRST, before the duplicate-movement question and
+                // before a single drone map is uploaded: a save that is going
+                // to be refused must not leave files in storage behind it.
+                if (!await plotNamesAreReady(6, '.t6-plot-row',
+                        (row) => (t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] || {}).plot,
+                        '3rd Culling')) {
+                    btn.innerText = originalText; btn.disabled = false;
+                    return;
+                }
 
                 let logsToInsert = [];
                 let transferLogs = [];
