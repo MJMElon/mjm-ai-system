@@ -5158,6 +5158,90 @@ that trap in as many words (*"and the dialog is still there"*) and was
 corrected: what it was really protecting is that Leave does not REWRITE a
 signed-off report, and it still holds that.
 
+### AND A ROW SOMEBODY SIGNED WAS NOT SHUT AT ALL
+
+The office, with a crop of two 1st Culling rows each carrying **✓ VERIFIED BY
+ESTHER WONG SZE QI · 16 DEC 2026** over a date box and a Dead box still white
+and live: *"如果我已经verify了 就不能直接改里面的号码 一定要unverify先"*.
+
+**EVERYTHING ABOVE THIS LINE IS ABOUT THE TAB LOCK, AND THAT IS THE WHOLE
+REASON THIS WAS MISSED.** `setTabLock` shuts a tab for the three reasons a TAB
+is not editable — HQ review, the tab-level signature, a login with no Fill in
+report tick — and tabs 3 to 6 verify **per ROW**, so `renderBanner` says in as
+many words that they *"don't lock at tab level"*. A row sign-off therefore drew
+a chip and locked nothing, and the next Save wrote whatever was in the box with
+the signature still sitting on it.
+
+**THE MACHINERY WAS ALREADY THERE AND HAD NEVER BEEN POINTED AT A SIGNATURE.**
+The Month Lock Calendar has put `.mjm-locked` on a SINGLE ROW of those four
+tabs since it was written — `rowLocked` in Tab 4's `addCullRow`, Tab 5's and
+Tab 6's row builders and Tab 3's tray row — and the CSS greys every input,
+select, textarea and button inside it. So this is the same class, applied by
+`decorateRows` from the one place that already knows which rows are signed.
+
+Six things in it, and four are rules this file already has:
+
+- **TWO LOCKS, ONE ROW, ONE OWNER EACH.** The render sets the month lock and
+  `_setRowVerLock` sets the signature lock, both as `.mjm-locked`, with
+  `data-row-ver` marking the one that is OURS and `rowVerWas` remembering
+  whether the row was ALREADY month-locked. So Unverify takes back only what it
+  put on, and a row that is both does not spring open the moment its signature
+  is withdrawn.
+- **THE FIELDS ARE DISABLED, NOT ONLY GREYED.** `pointer-events:none` stops the
+  mouse and does nothing whatever about the keyboard — a person tabbing through
+  the form lands in a signed row's box and types, which is the path this is
+  actually about. A disabled field leaves the tab order altogether and `.value`
+  still reads, so the save writes the signed figure back exactly as it stood.
+  **Only what we disabled is put back** (`data-rowver-off`), or Unverify would
+  open a box something else had shut for a reason of its own.
+- **A SHUT ROW IS STILL SAVED, NEVER SKIPPED.** `safeReplaceLogs` clears every
+  row of the type on each save, so a row the save stepped over would be
+  DELETED — which is the fault batch 249 already was, one tab along. Section 7
+  of the test is that and nothing else.
+- **A REJECTED ROW IS NOT LOCKED.** Amendment Required is the screen asking for
+  the figure to be changed, so shutting it would be the one shape of wrong this
+  must not have. The drawing has always given a rejection precedence over a
+  signature and the lock follows it.
+- **THE UNVERIFY BUTTON IS THE WAY OUT AND MUST STAY LIVE.** It is a `<button>`
+  inside the row, so `.mjm-locked button:not(.mjm-review-allow)` would grey it —
+  it carries `.mjm-review-allow` already, as every control on that strip does,
+  and the test asks for it by name.
+- **TAB 3 IS BUTTONS, NOT BOXES**, so greying is not enough there: a card is
+  edited and DELETED through `toggleT3EditRow`, `saveT3EditRow` and
+  `deleteT3Row`, and its census and drone maps through writers that asked
+  `_t3CardLocked()` — which could only ever answer about the TAB, and tab 3's
+  tab is never locked for a signed card. It takes the card index now. **The
+  refusal names EVERY reason that applies**, because the month lock is on the
+  TRAY ROW and the signature on the CARD and both can hold at once (batch 263's
+  N4 is that shape); a message naming only the first one found sends somebody
+  to clear it and straight into the second.
+
+**WHAT IS NOT CLAIMED, named rather than buried: this is the same strength as
+the lock beside it, not more.** The tab lock's own gate is
+`tab.classList.contains('mjm-locked')` read inside the save, so a console call
+that strips the class defeats either of them; what both stop is every path a
+person has. The culling tabs' month lock has been paint ALONE since it was
+written — no save of theirs has ever asked it — so a signed row is now shut
+harder than a settled month is, which is the right way round and is where a
+second pass would start.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and already has the three no-cache metas.
+
+`tests/a_verified_row_is_shut.cjs` is 32 checks and **11 fail on the previous
+build**, each by NAME — every reader is guarded, because a check that dies
+takes the file with it and leaves the rest unasked. **Section 1 is the CONTROL
+and the rest means nothing without it**: an unverified row must still be
+keyable, or a lock that simply shut everything would pass every check below.
+Two things it had to learn: the harness must call `MJMReview.boot()` ITSELF —
+the stub resolves `getSession` in the tick the document is parsed, so the
+page's own call lands before the review IIFE at the foot of the file has
+evaluated and its try prints *MJMReview is not defined*, leaving every row
+reading **Awaiting verification** with no buttons on it; and section 5 asks for
+the FIELD rather than the class, since the month lock is CSS and nothing else,
+so on a build where a signature locks nothing the class alone says nothing and
+that section passes green over the very thing it is for.
+
 ## A tray empties every way the seedlings leave, not two of them
 
 Tray Status read **P3 · 230 (81)** over a batch with nothing standing in P3,
@@ -5205,6 +5289,24 @@ one, and the term columns say which of them is doing it.
 
 `tests/a_tray_loses_every_way_they_leave.cjs` drives the shipped file with
 230's own figures and holds the before and the after side by side.
+
+### And the keyed Double-Tone count is a way IN
+
+Bird Eye View PN read **83,052** against the Summary Report's Pre Nursery
+balance of **83,589**, and the whole 537 was two batches: 275 (323) and 276
+(214), their keyed *Double Tone Quantity in Nursery* (`DTone_Nursery_Qty`).
+The report fills DOUBLE-TONE with that figure (`dtoneNewest`), and Tabs 3 and
+4 add it to the planted total, because those seedlings are EXTRA to what was
+planted. The tray rule did not know it, so a transplant out of DOUBLE-TONE
+took the batch 323 below what it has and the trim took that off P45.
+
+`compute()` takes `dtone` (the `DTone_Nursery_Qty` rows, newest per batch
+wins) and puts it into the tray whose letters read DOUBLETONE; a
+`Transplanted_DoubleTone` arrival is not counted beside a keyed figure, the
+report rule. **All three callers pass it** (batch report, batch list, Bird
+Eye View), `?v=2` on all three. `shared/CHECK_bird_eye_pn_against_the_report.sql`
+compares the two per batch: a TOTAL row and nothing under it is right (it
+read 83,589 both sides after the fix). Nothing to run in the database.
 
 ## A typo must not lock the row that would fix it
 
@@ -9368,6 +9470,15 @@ differ a little between a cold open and a stepped one, so pinning the number
 would pin the fixture rather than the rule.
 
 ###### AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS, which counting could not see
+
+**ON ITS OWN AGAIN, Dec 2026.** dc303a04 took the page back to the version
+with no loading screen and no step arrows, and `_preBatch` went with them.
+The office then asked why every batch sat on *Awaiting entry* for so long
+and asked for **this part back alone**: `_preBatch` and the `_read…`
+functions are in again, with the height read added, and there is NO veil,
+NO arrows and NO walk cache. At 300ms a read the full load measured
+**2,227ms before and 716ms after**.
+
 
 The office, a third time: *"能够顺滑嘛 不要一直load"*.
 
@@ -15165,7 +15276,7 @@ still `operation/operation_life_of_plot.html` and its page tick is still
 `lifeplot` (labelled Nursery Overview on Operation User Access): a label may
 move, a key must not. **Every group, and every entry in it, runs A to Z**:
 
-| Bird Eye View | BNN, PN, UNN 1, UNN 2 (`bev-*`); one panel named for the location, content still to be set up with the office |
+| Bird Eye View | PN, BNN, UNN 1, UNN 2 (`bev-*`, the office order, not A to Z); one panel named for the location, content still to be set up with the office |
 |---|---|
 | Life of Plot (Main Nursery) | Annual Transplanting Records (`record`), PALMS (`palms-board`, full title *Plot Activity Log Monitoring System (PALMS)* on its tooltip and under the heading), Plot & Cycle Records (`plots`), Sales & Transplanting Performance (`rotation`) |
 | Life of Seedlings | `los` |
@@ -15244,6 +15355,11 @@ the batch count small; the group rows in the details read the same way. **Edit l
 a card dropped ON another card swaps places with it** (*"drag去隔壁，隔壁的就要往前交换
 位置"*), the other one lit orange while it is under; dropped on empty floor it stays
 where it is let go. Nothing to run in the database.
+
+**THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
+the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
+an age card shows its own group, an empty group says so, and pressing the open card again closes it.
+The pick survives the once-a-minute LIVE redraw. Nothing to run in the database.
 
 **A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
 Matures came off the card). The height is the tray latest audit day averaged, `? cm`
@@ -15361,6 +15477,37 @@ while the PALMS map loads.
 
 The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
 same reason: PALMS is reached from Life of Plot now.
+
+**The header and the plot choice are ONE card** (Dec 2026, the office asked for a
+segmented layout): the view title on the left with the open nursery and plot on
+the right (`BNN · B1`, it read `B1 · BNN`), the nursery tabs (`#lp-head-nur`) as
+a full-width segmented control, then the plot row (`#lp-pick`, moved out of the
+plots view into the header and hidden on every other view by `setView`). The ids
+and handlers did not move. The plot row never wraps: it scrolls sideways inside
+the card on a phone. The card is a flex COLUMN with `flex-wrap:nowrap`; a
+wrapping column sizes its line to the widest child, which pushed the card off a
+phone. `tests/life_of_plot_reads_by_cycle.cjs` holds it (SHOT draws
+`lop_head_*.png`). Nothing to run in the database.
+
+**On every view but Plot & Cycle Records the nursery sits RIGHT of the title**
+(Dec 2026, the office: *"the BNN / UNN1 & UNN2 same with Palms as previous. and
+beside the location got a dropdown to select the year"*): `.lp-head-inline`,
+set by `setView`, puts `#lp-head-nur` as a compact segmented control on the
+title row, with a **Year dropdown** (`#lp-head-year`, `fillHeadYear`) beside it
+on Annual Transplanting Records and Sales & Transplanting Performance. The old
+year chip rows (`#lp-year-row`, `#lp-rot-year`) are still filled and hidden.
+**Annual Transplanting Records shows ONE nursery or All**: an **All** button
+first in its tabs (`REC_ALL`, record view only, kept while the page is open)
+puts every nursery back on the record; a nursery button shows that one (its
+summary rows too), where it showed every nursery; with no nursery map there are
+no tabs and it shows every nursery as before. Plot & Cycle Records keeps the
+full-width card. Nothing to run in the database.
+
+**The Year dropdown wears the Customer Order Documentation skin** (the office
+asked for it to match): the page loads `shared_cf_select.js?v=3`, the year select
+is the only select on it, and the header card is `overflow:visible` with a
+z-index, or the menu opens under the card edge and is cut off (`overflow:hidden`
+was clipping it, and the test opens the menu and asks what is on top).
 
 **The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds

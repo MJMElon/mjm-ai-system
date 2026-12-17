@@ -91,7 +91,7 @@
          shared/shared_empty_hole_report.js. -->
     <script src="../shared/shared_empty_hole_report.js?v=1"></script>
     <!-- Tray occupancy — the same rule the batch list's Tray Status tab uses. -->
-    <script src="../shared/shared_tray_stock.js"></script>
+    <script src="../shared/shared_tray_stock.js?v=2"></script>
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
     <script src="../shared/shared_return_notes.js?v=4"></script>
@@ -5098,13 +5098,135 @@
             return Object.keys(h).some(k => h[k].avg != null && h[k].avg >= SA.HEIGHT_CM);
         }
 
+        /* ── THE BATCH'S OWN QUESTIONS GO OUT AT ONCE ───────────────────
+         *
+         * The office: "awaiting entry为什么每次都很久". The shared reads were
+         * already one Promise.all; what was left was a CHAIN — the seeds row,
+         * the planting report, the empty holes, the seed audit, the double
+         * tone figure, the transplant check and the height — each awaited
+         * before the next was asked, so the page waited for the nursery
+         * signal about eight times in a row with nothing between them.
+         *
+         * None of them needs an answer from another: every one is keyed on
+         * the batch number out of the ADDRESS. So _preBatch asks them all at
+         * the top, beside the shared reads. THE READ MOVES AND THE APPLY DOES
+         * NOT: each loader is still called where it was and writes to the
+         * screen in the same order (loadEmptyHoles still after
+         * loadSavedPlantingData). Each query is written once, in a _read… of
+         * its own, and the loader reads it. Nothing is cached.
+         *
+         * _tolerant has to catch, or a promise nobody awaits goes unhandled,
+         * but it marks a rejection _threw, and every call site that used to
+         * let a rejection through re-raises exactly that — so a dropped line
+         * is still told apart from a refusal and never reads as "no rows".
+         *
+         * This was shipped once (adc484e8) and went out with the loading
+         * screen and the step arrows in dc303a04. The office asked for THIS
+         * part back on its own (Dec 2026): no loading screen, no arrows.
+         */
+        function _tolerant(q) {
+            return Promise.resolve(q).then(r => r, e => ({ data: null, error: e || new Error('read failed'), _threw: true }));
+        }
+
+        // What a rejection did before: out of the loader and up to the caller.
+        function _raiseIfThrew(r) { if (r && r._threw) throw r.error; return r || {}; }
+
+        function _readSeeds(batch) {
+            // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
+            // duplicate Seeds_Received rows from repeated Tab 1 saves
+            // before the duplicate-guard existed — maybeSingle() throws
+            // "JSON object requested, multiple rows returned" and the
+            // whole page dies. Match the list page: newest row wins.
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('*')
+                .eq('transaction_type', 'Seeds_Received')
+                .eq('batch_name', batch)
+                .order('created_at', { ascending: false })
+                .limit(1));
+        }
+
+        function _readPlanting(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('*')
+                .eq('batch_name', batch)
+                .in('transaction_type', ['Planted', 'Damaged_Seeds']));
+        }
+
+        function _readEmptyHoles(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('plot_name, remark, created_at')
+                .eq('batch_name', batch)
+                .eq('transaction_type', 'Empty_Hole')
+                .order('created_at', { ascending: true }));
+        }
+
+        function _readSeedAudit(batch) {
+            return Promise.all([
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('*').eq('batch_name', batch).eq('transaction_type', 'Seed_Audit')
+                    .order('created_at', { ascending: true })),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('created_at, transaction_date, last_edited_at')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Email')
+                    .maybeSingle()),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('remark')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Note')
+                    .maybeSingle()),
+                _tolerant(_supabase.from('shared_inventory_logs')
+                    .select('transaction_date, remark')
+                    .eq('batch_name', batch).eq('transaction_type', 'Seed_Audit_Action')
+                    .maybeSingle())
+            ]);
+        }
+
+        function _readDtone(batch) {
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('quantity_change, transaction_date, created_at')
+                .eq('batch_name', batch)
+                .eq('transaction_type', 'DTone_Nursery_Qty')
+                .order('created_at', { ascending: false })
+                .limit(1));
+        }
+
+        function _readTransplanted(batch) {
+            // Check if transplant data exists → advance lifecycle to Main Nursery
+            return _tolerant(_supabase.from('shared_inventory_logs')
+                .select('id')
+                .eq('batch_name', batch)
+                .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
+                .limit(1));
+        }
+
+        function _readHeights(batch) {
+            return _tolerant(_supabase.from('audit_height_records')
+                .select('plot, batch, sample_1, sample_2, sample_3, date')
+                .eq('batch', batch));
+        }
+
+        // Every question this batch has to ask, asked at once.
+        function _preBatch(batch) {
+            return {
+                seeds:  _readSeeds(batch),
+                plant:  _readPlanting(batch),
+                holes:  _readEmptyHoles(batch),
+                audit:  _readSeedAudit(batch),
+                dtone:  _readDtone(batch),
+                tlogs:  _readTransplanted(batch),
+                height: _readHeights(batch)
+            };
+        }
+
         async function initDetail() {
             try {
                 document.getElementById('f-datereceived').valueAsDate = new Date();
                 document.getElementById('t2-date').valueAsDate = new Date();
                 generateWorkerIcons();
 
-                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes] = await Promise.all([
+                /* The batch's own questions go out NOW, beside the shared
+                   reads rather than one after another behind them. */
+                const _pre = (!isNewBatch && batchIdParam) ? _preBatch(batchIdParam) : null;
+                const [breedRes, batchRes, trayRes, plotRes, usedTrayRes, transplantedRes, cull1Res, trayCalRes, trayDoRes, trayDtRes] = await Promise.all([
                     _supabase.from('shared_breeds').select('name').order('name'),
                     _supabase.from('operation_batches').select('name').order('name', { ascending: false }),
                     _supabase.from('operation_trays').select('*'),
@@ -5129,6 +5251,11 @@
                     _supabase.from('shared_do_records')
                         .select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
                         .then(r => r, () => ({ data: [] })),
+                    // The keyed Double-Tone count fills the DOUBLE-TONE tray.
+                    _supabase.from('shared_inventory_logs')
+                        .select('batch_name, quantity_change, created_at')
+                        .eq('transaction_type', 'DTone_Nursery_Qty')
+                        .then(r => r, () => ({ data: [] })),
                     // Month Lock Calendar — Transplanting/Culling rows lock the
                     // same way DO/AL do, keyed to each row's own saved date.
                     // Tolerates the table not existing yet, same as elsewhere.
@@ -5148,7 +5275,8 @@
                     transplanted: transplantedRes.data || [],
                     cull1:        cull1Res.data || [],
                     calibrations: (trayCalRes && trayCalRes.data) || [],
-                    sales:        MJMTrayStock.salesLinesOf((trayDoRes && trayDoRes.data) || [])
+                    sales:        MJMTrayStock.salesLinesOf((trayDoRes && trayDoRes.data) || []),
+                    dtone:        (trayDtRes && trayDtRes.data) || []
                 });
                 trayUsageMap    = trayStock.usage;
                 trayCapMap      = trayStock.capacity;
@@ -5179,17 +5307,9 @@
                     handleNewBatchSetup(); // Show latest batch number even when editing
                     document.getElementById('window-title').innerText = `Batch: ${batchIdParam}`;
                     
-                    // NOT .maybeSingle(): legacy batches (e.g. 260, 261) carry
-                    // duplicate Seeds_Received rows from repeated Tab 1 saves
-                    // before the duplicate-guard existed — maybeSingle() throws
-                    // "JSON object requested, multiple rows returned" and the
-                    // whole page dies. Match the list page: newest row wins.
-                    const { data: srRows, error } = await _supabase.from('shared_inventory_logs')
-                        .select('*')
-                        .eq('transaction_type', 'Seeds_Received')
-                        .eq('batch_name', batchIdParam)
-                        .order('created_at', { ascending: false })
-                        .limit(1);
+                    // Asked at the top with the rest of this batch's questions
+                    // — see _readSeeds, which is where the query itself lives.
+                    const { data: srRows, error } = _raiseIfThrew(await (_pre ? _pre.seeds : _readSeeds(batchIdParam)));
                     if (error) throw error;
                     const data = (srRows && srRows[0]) || null;
                     if (data) {
@@ -5260,37 +5380,35 @@
                         document.getElementById('time-received').innerText = 'Rec: ' + new Date(seedInDate).toLocaleDateString('en-MY', {day: '2-digit', month: 'short', year: 'numeric'});
                         updateTracker(1); // default: Received done, Pre-Nursery active
 
-                        await loadSavedPlantingData(batchIdParam);
+                        /* Every await below is on a question already asked, so
+                           this order is the order these write to the screen,
+                           not the order the network is spoken to in. */
+                        await loadSavedPlantingData(batchIdParam, _pre && _pre.plant);
                         // The planting report's Empty Holes figure is counted from
                         // these, so they have to be in before it is worked out.
-                        await loadEmptyHoles(batchIdParam);
-                        await loadSeedAuditData(batchIdParam);
+                        await loadEmptyHoles(batchIdParam, _pre && _pre.holes);
+                        await loadSeedAuditData(batchIdParam, _pre && _pre.audit);
                         addTransplantRow();
                         // Pre-warm Audit Trail summary so its tab pie reflects audit progress immediately.
                         syncTab7();
                         // 1st Culling's allocation reads this and cannot wait for
                         // somebody to open Transplanting — see loadDtoneNurseryQty.
-                        await loadDtoneNurseryQty(batchIdParam);
+                        await loadDtoneNurseryQty(batchIdParam, _pre && _pre.dtone);
                         // …and every other tab, for the same reason (see prewarmAllTabs).
                         prewarmAllTabs();
                         // Populate "Last Edit" remark on every editable tab.
                         loadAllEditMeta(batchIdParam);
 
                         // Check if transplant data exists → advance lifecycle to Main Nursery
-                        const { data: transplantLogs } = await _supabase.from('shared_inventory_logs')
-                            .select('id')
-                            .eq('batch_name', batchIdParam)
-                            .in('transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone'])
-                            .limit(1);
+                        const { data: transplantLogs } =
+                            _raiseIfThrew(await (_pre ? _pre.tlogs : _readTransplanted(batchIdParam)));
                         if (transplantLogs && transplantLogs.length > 0) {
                             updateTracker(2); // Main Nursery stage
                             // …and on to Ready for Sale on the company's own
                             // rule — see _readyForSale. Its own try, because a
                             // picture must not stop the card being built.
                             try {
-                                const hr = await _supabase.from('audit_height_records')
-                                    .select('plot, batch, sample_1, sample_2, sample_3, date')
-                                    .eq('batch', batchIdParam);
+                                const hr = _raiseIfThrew(await (_pre ? _pre.height : _readHeights(batchIdParam)));
                                 if (_readyForSale(seedInDate, hr && hr.data)) updateTracker(3);
                             } catch (_) {}
                         }
@@ -5299,17 +5417,16 @@
             } catch(e) { console.error("Data load error:", e); alert("Database Error:\n" + e.message); }
         }
 
-        async function loadSavedPlantingData(batchId) {
+        async function loadSavedPlantingData(batchId, pre) {
             /* A different batch: forget the last one's reason, or its lock
                travels to a batch that has none. */
             _t2GapSaved = ''; _t2GapEditing = false; _t2GapBy = null;
             const gapBox0 = document.getElementById('t2-gap-note');
             if (gapBox0) gapBox0.value = '';
             syncT2GapLock();
-            const { data: logData } = await _supabase.from('shared_inventory_logs')
-                .select('*')
-                .eq('batch_name', batchId)
-                .in('transaction_type', ['Planted', 'Damaged_Seeds']);
+            // The query lives in _readPlanting; initDetail asks it at the top
+            // and hands the answer in, so this does not wait for the network.
+            const { data: logData } = _raiseIfThrew(await (pre || _readPlanting(batchId)));
 
             if (logData && logData.length > 0) {
                 document.getElementById('tray-rows-container').innerHTML = '';
@@ -6118,10 +6235,45 @@
         // Special trays that are ALWAYS available as source (permanent trays)
         const PERMANENT_SOURCE_TRAYS = ['PREMIUM CARE', 'DOUBLE-TONE'];
 
+        /* WHY THIS TRAY ROW CANNOT BE TOUCHED — IN ONE SENTENCE NAMING EVERY
+           REASON THAT APPLIES.
+
+           There are two locks and they sit on two different elements, because
+           that is the unit each is about: the MONTH lock is on the TRAY ROW
+           (one date, one record) and the SIGNATURE is on the CARD (one plot
+           on one day, with every tray under it). Neither can answer for the
+           other, and BOTH can be true at once — batch 263's N4 is exactly
+           that shape.
+
+           A message naming only the first one found sends somebody to clear
+           it and straight into the second, so where both hold, both are said.
+           Same reason the close dialog names every dirty tab rather than the
+           first one it meets.
+
+           Empty means nothing is in the way. */
+        function _t3RowRefusal(idx, verb) {
+            const rv     = document.getElementById(`t3-row-view-${idx}`);
+            const card   = rv && rv.closest('.t3-saved-row');
+            const wrap   = rv && rv.closest('.t3-tray-row');
+            const signed = !!(card && card.dataset.rowVer === '1');
+            const month  = !!(wrap && wrap.classList.contains('mjm-locked'));
+            if (!signed && !month) return '';
+            const why = [];
+            if (signed) why.push('it is verified — unverify the row first, with the Unverify button on this card');
+            if (month)  why.push('it is dated in a locked month (Month Lock Calendar, System Settings)');
+            return `This record cannot be ${verb}: ` + why.join(', and ') + '.';
+        }
+
         function toggleT3EditRow(idx) {
             const ef = document.getElementById(`t3-edit-form-${idx}`);
             const rv = document.getElementById(`t3-row-view-${idx}`);
             if (!ef) return;
+            /* Refused at the EDIT and not only at the save. A form that opens,
+               takes a correction and then refuses it is the work keyed twice,
+               and this one is refused for a reason the person can act on in
+               one press — the Unverify button is on the same card. */
+            const _why = _t3RowRefusal(idx, 'edited');
+            if (_why) return alert(_why);
             const isHidden = ef.classList.contains('hidden');
             ef.classList.toggle('hidden', !isHidden);
             if (rv) rv.classList.toggle('bg-[#f0f8ff]', isHidden);
@@ -6132,9 +6284,8 @@
                CARD now, so `rows[idx]` asked a different record — or none at
                all — whether this one is dated in a locked month, and a tray
                row inside a locked month would have deleted without a word. */
-            const rowEl  = document.getElementById(`t3-row-view-${idx}`);
-            const wrap   = rowEl && rowEl.closest('.t3-tray-row');
-            if (wrap && wrap.classList.contains('mjm-locked')) return alert('This record is dated in a locked month (Month Lock Calendar, System Settings) and cannot be deleted.');
+            const _whyDel = _t3RowRefusal(idx, 'deleted');
+            if (_whyDel) return alert(_whyDel);
             if (!confirm('Delete this transplanting record? This cannot be undone.')) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             try {
@@ -6287,7 +6438,7 @@
            cursor in its remark, because that is when somebody knows what to
            write (the tab 6 lesson: a box with no way in is a box nobody fills). */
         async function uploadT3CardMap(i, input) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the drone maps.', 'error');
                 if (input) input.value = '';
                 return;
@@ -6340,7 +6491,7 @@
             if (!card) return;
             const key  = `${card.dataset.cardPlot}|${card.dataset.cardDay}`;
             const maps = t3CardMapLists[key] || [];
-            const locked = _t3CardLocked();
+            const locked = _t3CardLocked(i);
             let box = document.getElementById('t3-maps-modal');
             if (!box) {
                 document.body.insertAdjacentHTML('beforeend', `
@@ -6408,9 +6559,13 @@
         }
 
         async function saveT3CardMapNotes() {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            /* The card index is read BEFORE the lock is asked: on this tab the
+               lock is a property of the CARD, and the panel is the only thing
+               that knows which card it was opened over. */
             const box  = document.getElementById('t3-maps-modal');
-            const card = box ? _t3CardEl(parseInt(box.dataset.card, 10)) : null;
+            const _ci  = box ? parseInt(box.dataset.card, 10) : undefined;
+            if (_t3CardLocked(_ci)) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            const card = box ? _t3CardEl(_ci) : null;
             if (!card) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             if (!batchId) { showToast('Nothing saved — no batch number on this report.', 'error'); return; }
@@ -6435,9 +6590,10 @@
         /* THE FILE IS LEFT IN STORAGE, as with the census: this takes the map
            off the RECORD. Removed by URL, never by position. */
         async function removeT3CardMap(url, name) {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
             const box  = document.getElementById('t3-maps-modal');
-            const card = box ? _t3CardEl(parseInt(box.dataset.card, 10)) : null;
+            const _ci  = box ? parseInt(box.dataset.card, 10) : undefined;
+            if (_t3CardLocked(_ci)) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            const card = box ? _t3CardEl(_ci) : null;
             if (!card || !url) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             if (!batchId) { showToast('Nothing saved — no batch number on this report.', 'error'); return; }
@@ -6480,7 +6636,7 @@
            own and its head hidden, moved into the card. A second press adds
            another row to that same draft. */
         function addTrayToT3Card(i) {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it to add a tray.', 'error'); return; }
+            if (_t3CardLocked(i)) { showToast('This report is signed off — unverify it to add a tray.', 'error'); return; }
             const card = document.querySelector(`.t3-saved-row[data-card-index="${i}"]`);
             if (!card) return;
             const plot = card.dataset.cardPlot || '';
@@ -6538,9 +6694,21 @@
             if (tray) setTimeout(() => { try { tray.focus(); } catch (e) {} }, 100);
         }
 
-        function _t3CardLocked() {
+        /* AND THE CARD OWN SIGNATURE, which this could not see.
+
+           Tab 3 is verified ROW BY ROW, so its TAB is never locked for a card
+           somebody has signed — `renderBanner` says so in as many words. These
+           writers therefore asked the one question that could never be yes,
+           and a signed-off card went on taking a new census page, a new drone
+           map and another tray. `rowVer` is the mark the signature lock leaves
+           on the card; the tab test stays for the other two reasons a tab is
+           shut (HQ review, and a login with no Fill in report tick). */
+        function _t3CardLocked(i) {
             const tab = document.getElementById('tab-3');
-            return !!(tab && tab.classList.contains('mjm-locked'));
+            if (tab && tab.classList.contains('mjm-locked')) return true;
+            if (i === undefined || i === null || Number.isNaN(i)) return false;
+            const card = _t3CardEl(i);
+            return !!(card && card.dataset.rowVer === '1');
         }
 
         /* REMOVING ONE CENSUS, not all of them. The panel was open-only, so a
@@ -6554,7 +6722,7 @@
            failure. Same reasoning as the rejected signup and the admin-closed
            plot: it is a record, not a deletion. */
         async function removeT3CardCensus(i, url, name) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the census.', 'error');
                 return;
             }
@@ -6583,7 +6751,7 @@
            drone maps follow — one failure costs that page of the census and not
            the rest. */
         async function uploadT3CardCensus(i, input) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the census.', 'error');
                 if (input) input.value = '';
                 return;
@@ -6745,9 +6913,8 @@
                is the CARD now, and a card never wears `.mjm-locked`, so
                `rows[idx]` asked the wrong element and the month lock on EDIT
                answered no every time. */
-            const _rvEl = document.getElementById(`t3-row-view-${idx}`);
-            const _wrap = _rvEl && _rvEl.closest('.t3-tray-row');
-            if (_wrap && _wrap.classList.contains('mjm-locked')) return alert('This record is dated in a locked month (Month Lock Calendar, System Settings) and cannot be edited.');
+            const _whyEdit = _t3RowRefusal(idx, 'edited');
+            if (_whyEdit) return alert(_whyEdit);
             const batchId = document.getElementById('f-batchno').value.trim();
             const breed   = document.getElementById('f-brand').value;
             const dateVal = ef.querySelector('.t3e-date').value;
@@ -6846,7 +7013,7 @@
 
            So it is loaded once at page load, before any tab is opened, and
            re-read by syncTab3 when that tab actually renders. */
-        async function loadDtoneNurseryQty(batch) {
+        async function loadDtoneNurseryQty(batch, pre) {
             const input = document.getElementById('t3-dtone-nursery-qty');
             const dateEl = document.getElementById('t3-dtone-nursery-date');
             if (!input) return;
@@ -6855,12 +7022,10 @@
             if (dateEl) dateEl.value = '';
             if (!b || b === '—') return;
             try {
-                const { data: dtRows } = await _supabase.from('shared_inventory_logs')
-                    .select('quantity_change, transaction_date, created_at')
-                    .eq('batch_name', b)
-                    .eq('transaction_type', 'DTone_Nursery_Qty')
-                    .order('created_at', { ascending: false })
-                    .limit(1);
+                // The query lives in _readDtone. A prefetched answer is for
+                // the batch initDetail asked about, so it is only taken
+                // where this is still that batch.
+                const { data: dtRows } = _raiseIfThrew(await ((pre && b === batchIdParam) ? pre : _readDtone(b)));
                 if (dtRows && dtRows[0] && dtRows[0].quantity_change != null) {
                     input.value = dtRows[0].quantity_change;
                     /* The day it was counted. A row saved before this box
@@ -8401,7 +8566,7 @@
             if (which === 'empty') renderEmptyHoles();
         }
 
-        async function loadEmptyHoles(batchId) {
+        async function loadEmptyHoles(batchId, pre) {
             const batch = (batchId || document.getElementById('f-batchno')?.value || '').trim();
             t2_emptyHoles = {};
             _t2EhLoadedFor = batch || null;
@@ -8412,11 +8577,10 @@
             if (!applyEmptyHoleVisibility()) { _t2EhLoadedFor = null; renderEmptyHoles(); return; }
             if (!batch) { renderEmptyHoles(); return; }
             try {
-                const { data, error } = await _supabase.from('shared_inventory_logs')
-                    .select('plot_name, remark, created_at')
-                    .eq('batch_name', batch)
-                    .eq('transaction_type', 'Empty_Hole')
-                    .order('created_at', { ascending: true });
+                // The query lives in _readEmptyHoles. A prefetched answer is
+                // for the batch initDetail asked about, so it is only taken
+                // where this is still that batch.
+                const { data, error } = await ((pre && batch === batchIdParam) ? pre : _readEmptyHoles(batch));
                 if (error) throw error;
                 (data || []).forEach(r => {
                     const k = _ehKey(r.plot_name);
@@ -12349,7 +12513,7 @@ Thank you.`;
         function printSeedAuditPdf() { return _printSeedDoc('audit'); }
         function printPlantingDamagePdf() { return _printSeedDoc('planting'); }
 
-        async function loadSeedAuditData(batchId) {
+        async function loadSeedAuditData(batchId, pre) {
             document.getElementById('t8-bag-rows-container').innerHTML = '';
             document.getElementById('t8-batch-remark').value = '';
             seedAuditRowCount = 0;
@@ -12357,23 +12521,10 @@ Thank you.`;
             loadFilledPackingList(batchId);
 
             try {
-                const [auditRes, emailRes, noteRes, actionRes] = await Promise.all([
-                    _supabase.from('shared_inventory_logs')
-                        .select('*').eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit')
-                        .order('created_at', { ascending: true }),
-                    _supabase.from('shared_inventory_logs')
-                        .select('created_at, transaction_date, last_edited_at')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Email')
-                        .maybeSingle(),
-                    _supabase.from('shared_inventory_logs')
-                        .select('remark')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Note')
-                        .maybeSingle(),
-                    _supabase.from('shared_inventory_logs')
-                        .select('transaction_date, remark')
-                        .eq('batch_name', batchId).eq('transaction_type', 'Seed_Audit_Action')
-                        .maybeSingle()
-                ]);
+                // The four queries live in _readSeedAudit; initDetail asks
+                // them at the top and hands the answers in.
+                const [auditRes, emailRes, noteRes, actionRes] =
+                    (await (pre || _readSeedAudit(batchId))).map(_raiseIfThrew);
 
                 const auditLogs = auditRes.data || [];
                 if (auditLogs.length > 0) {
@@ -18290,6 +18441,78 @@ Thank you.`;
       }
 
       // ── Per-row verify/reject decoration (tabs 3–6) ──────────────
+      /* ── A VERIFIED ROW IS SHUT ──────────────────────────────────────────
+         The office, over two 1st Culling rows carrying their own signature
+         with the date and the Dead box still live: "如果我已经verify了 就不能
+         直接改里面的号码 一定要unverify先".
+
+         THEY ARE RIGHT, AND THE MACHINERY WAS ALREADY THERE. The Month Lock
+         Calendar has put `.mjm-locked` on a SINGLE ROW of tabs 3 to 6 since it
+         was written, and the CSS greys every input, select, textarea and
+         button inside it. Nothing had ever asked the same of a signature — so
+         a row could read ✓ VERIFIED BY ESTHER WONG SZE QI and still take a
+         different number, and the next Save would write it with the signature
+         still sitting on it.
+
+         IT IS THE SAME CLASS, WITH A MARK SAYING IT WAS OURS. Two locks, one
+         row, one owner each: the render sets the month lock, this sets the
+         signature lock, and Unverify takes back only what it put on —
+         `rowVerWas` remembers whether the row was ALREADY month-locked, so a
+         row that is both does not spring open the moment its signature is
+         withdrawn.
+
+         AND THE FIELDS ARE DISABLED, NOT ONLY GREYED. `pointer-events:none`
+         stops the mouse and does nothing whatever about the keyboard: a person
+         tabbing through the form lands in a signed row's box and types, which
+         is the one path this is actually about. A disabled field leaves the
+         tab order altogether — and `.value` still reads, so the save writes
+         the signed figure back exactly as it stood. A row SKIPPED by the save
+         would be deleted by safeReplaceLogs, which is the fault this page
+         already has a heading about.
+
+         ONLY WHAT WE DISABLED IS PUT BACK (`data-rowver-off`), or Unverify
+         would open a box something else had shut for a reason of its own.
+
+         A REJECTED ROW IS NOT LOCKED. Amendment Required is the screen asking
+         for the figure to be changed, so locking it would be the one shape of
+         wrong this must not have. The drawing below gives a rejection
+         precedence over a signature and so does this.
+
+         The sign-off strip stays alive — its Unverify button is the way out,
+         and buttons are never disabled here anyway — and so does anything
+         carrying `.mjm-review-allow` or `.mjm-always-open`, for the reasons
+         those two marks already exist. */
+      function _rowLockFields(el) {
+        return Array.from(el.querySelectorAll('input, select, textarea')).filter(i =>
+          i.type !== 'file' && i.type !== 'hidden'
+          && !i.closest('.mjm-row-review')
+          && !i.classList.contains('mjm-review-allow') && !i.closest('.mjm-review-allow')
+          && !i.classList.contains('mjm-always-open') && !i.closest('.mjm-always-open'));
+      }
+      function _setRowVerLock(el, on) {
+        if (!el) return;
+        const was = el.dataset.rowVer === '1';
+        if (!!on === was) return;
+        if (on) {
+          el.dataset.rowVerWas = el.classList.contains('mjm-locked') ? '1' : '';
+          el.classList.add('mjm-locked');
+          el.dataset.rowVer = '1';
+          _rowLockFields(el).forEach(i => {
+            if (i.disabled) return;           // shut by something else — leave it
+            i.disabled = true;
+            i.dataset.rowverOff = '1';
+          });
+        } else {
+          if (el.dataset.rowVerWas !== '1') el.classList.remove('mjm-locked');
+          el.dataset.rowVer = '';
+          delete el.dataset.rowVerWas;
+          Array.from(el.querySelectorAll('[data-rowver-off]')).forEach(i => {
+            i.disabled = false;
+            delete i.dataset.rowverOff;
+          });
+        }
+      }
+
       function decorateRows(tabIdx) {
         const cfg = ROW_TAB_CONFIG[tabIdx];
         if (!cfg) return;
@@ -18300,6 +18523,13 @@ Thank you.`;
           const fullKey = stage + '::' + key;
           const rej = rejections[fullKey];
           const ver = _rowSig(stage, key);
+          /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
+             return exists so the MutationObserver on this tab does not loop,
+             and it fires whenever the row element survives a re-render — which
+             is exactly when the lock would otherwise be left as it was. Both
+             halves here are idempotent and touch attributes only, which the
+             observer (childList) does not watch. */
+          _setRowVerLock(el, !!ver && !rej);
           const sig = rej ? 'rej:' + (rej.remark || '') : ver ? 'ver:' + (ver.last_edited_by || ver.created_at || '1') : 'none';
           let box = el.querySelector(':scope > .mjm-row-review, :scope .mjm-row-review');
           if (box && box.dataset.sig === sig) return;

@@ -13,7 +13,7 @@
     <script src="../shared/shared_staff_gate.js"></script>
     <script src="../shared/shared_access.js"></script>
     <!-- Tray occupancy — the same rule the batch report's tray dropdown uses. -->
-    <script src="../shared/shared_tray_stock.js"></script>
+    <script src="../shared/shared_tray_stock.js?v=2"></script>
     <!-- Is this batch finished? ONE rule, shared with Life of Seedlings, so
          the two lists cannot disagree about which batches are Completed. -->
     <script src="../shared/shared_batch_completed.js"></script>
@@ -340,7 +340,7 @@
         async function initLedger() {
             try {
                 // Fetch reception logs + every culling-related log type + transplant logs in parallel.
-                const [recRes, plantedRes, damagedRes, cull1Res, cull2Res, cull3Res, transplantRes, rejectRes, transferRes, rowVerifRes, stageVerifRes, trayRes, seedAuditRes, calRes, doRes] = await Promise.all([
+                const [recRes, plantedRes, damagedRes, cull1Res, cull2Res, cull3Res, transplantRes, rejectRes, transferRes, rowVerifRes, stageVerifRes, trayRes, seedAuditRes, calRes, doRes, dtRes] = await Promise.all([
                     fetchAllRows(() => _supabase.from('shared_inventory_logs')
                         .select('*')
                         .eq('transaction_type', 'Seeds_Received')
@@ -425,7 +425,13 @@
                        cancelled. */
                     fetchAllRows(() => _supabase.from('shared_do_records')
                         .select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5')
-                        .order('id', { ascending: true }))
+                        .order('id', { ascending: true })),
+                    // The keyed Double-Tone count fills the DOUBLE-TONE tray
+                    // (shared_tray_stock.js). A refusal leaves it out.
+                    fetchAllRows(() => _supabase.from('shared_inventory_logs')
+                        .select('batch_name, quantity_change, created_at')
+                        .eq('transaction_type', 'DTone_Nursery_Qty')
+                        .order('id', { ascending: true })).catch(() => ({ data: [] }))
                 ]);
                 if (recRes.error) throw recRes.error;
 
@@ -661,7 +667,8 @@
                        them a tray goes on holding seedlings the batch no
                        longer has; see shared_tray_stock.js. */
                     calibrations: calRes.data || [],
-                    sales:        MJMTrayStock.salesLinesOf(doRes.data || [])
+                    sales:        MJMTrayStock.salesLinesOf(doRes.data || []),
+                    dtone:        (dtRes && dtRes.data) || []
                 }).rows;
 
                 // De-dupe Seeds_Received rows: keep only the most-recent log

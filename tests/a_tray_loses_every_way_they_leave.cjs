@@ -194,5 +194,37 @@ console.log('\nBoth screens pass the same four things');
   checkTrue(who + ' fetches the delivery orders', /from\('shared_do_records'\)/.test(page));
 });
 
+/* THE KEYED DOUBLE-TONE COUNT FILLS THE DOUBLE-TONE TRAY. Batch 275, its
+   own figures: 323 keyed as Double Tone Quantity in Nursery, all 323 then
+   transplanted out of DOUBLE-TONE to N16. Without the keyed figure the batch
+   read 323 short and the numbered trays were trimmed by it -- Bird Eye View
+   read 83,052 against the Summary Report 83,589, and 323 + 214 (batch 276)
+   is the whole 537. */
+console.log('\nThe keyed Double-Tone count is a way IN');
+{
+  const trays = [{ tray_name: 'P44', total_vacant: 2560 }, { tray_name: 'P45', total_vacant: 2560 }, { tray_name: 'DOUBLE-TONE', total_vacant: 2560 }];
+  const planted = [{ plot_name: 'P44', batch_name: '275', quantity_change: 1500 }, { plot_name: 'P45', batch_name: '275', quantity_change: 1000 }];
+  const transplanted = [
+    { plot_name: 'U21', batch_name: '275', quantity_change: 1200, remark: 'Transplanted from tray [P44] to Main Plot [U21].' },
+    { plot_name: 'N16', batch_name: '275', quantity_change: 323,  remark: 'Transplanted from tray [DOUBLE-TONE] to Main Plot [N16].' }];
+  const dtone = [{ batch_name: '275', quantity_change: 100, created_at: '2026-11-01' }, { batch_name: '275', quantity_change: 323, created_at: '2026-11-25' }];
+  const held = r => Object.fromEntries(r.rows.map(x => [x.tray, x.batches.reduce((a, b) => a + b.qty, 0)]));
+  const without = T.compute({ trays, planted, transplanted });
+  const withIt = T.compute({ trays, planted, transplanted, dtone });
+  check('without the keyed figure the batch reads 323 short (the old fault)', held(without), { 'DOUBLE-TONE': 0, P44: 300, P45: 677 });
+  check('with it, P44 and P45 keep what is standing in them', held(withIt), { 'DOUBLE-TONE': 0, P44: 300, P45: 1000 });
+  check('the newest keyed row wins, and the old fault was exactly 323',
+        Object.values(held(withIt)).reduce((a, b) => a + b, 0) - Object.values(held(without)).reduce((a, b) => a + b, 0), 323);
+  const stillIn = T.compute({ trays, planted, transplanted: transplanted.slice(0, 1), dtone });
+  check('a keyed figure not yet transplanted stands in DOUBLE-TONE', held(stillIn)['DOUBLE-TONE'], 323);
+  const dtMove = [{ plot_name: 'DOUBLE-TONE', batch_name: '275', quantity_change: 50, remark: 'Moved from tray [P45] to DOUBLE-TONE' }];
+  check('a Transplanted_DoubleTone arrival is not counted beside a keyed figure', held(T.compute({ trays, planted, transplanted: dtMove, dtone }))['DOUBLE-TONE'], 323);
+  [['the batch list', 'operation/operation_batch_record.html'], ['the batch report', 'operation/operation_batch_detail.html'], ['Bird Eye View', 'operation/operation_life_of_plot.html']].forEach(([who, f]) => {
+    const page = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const call = page.slice(page.indexOf('MJMTrayStock.compute('), page.indexOf('MJMTrayStock.compute(') + 1200);
+    checkTrue(who + ' passes the keyed Double-Tone rows', /dtone/.test(call) && /DTone_Nursery_Qty/.test(page));
+  });
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
