@@ -142,7 +142,7 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'BNN|PN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View, Life of Plot (Main Nursery) and Life of Seedlings, each A to Z, and Settings at the foot', side);
+  ok(side.join('|') === 'PN|BNN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View PN, BNN, UNN 1, UNN 2 (the office order), Life of Plot (Main Nursery) A to Z, Life of Seedlings, and Settings at the foot', side);
   const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Cycles/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }

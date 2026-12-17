@@ -15192,7 +15192,7 @@ still `operation/operation_life_of_plot.html` and its page tick is still
 `lifeplot` (labelled Nursery Overview on Operation User Access): a label may
 move, a key must not. **Every group, and every entry in it, runs A to Z**:
 
-| Bird Eye View | BNN, PN, UNN 1, UNN 2 (`bev-*`); one panel named for the location, content still to be set up with the office |
+| Bird Eye View | PN, BNN, UNN 1, UNN 2 (`bev-*`, the office order, not A to Z); one panel named for the location, content still to be set up with the office |
 |---|---|
 | Life of Plot (Main Nursery) | Annual Transplanting Records (`record`), PALMS (`palms-board`, full title *Plot Activity Log Monitoring System (PALMS)* on its tooltip and under the heading), Plot & Cycle Records (`plots`), Sales & Transplanting Performance (`rotation`) |
 | Life of Seedlings | `los` |
