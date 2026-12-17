@@ -8656,10 +8656,10 @@
                         <div>
                             <label class="label-style">Occupied / Empty *</label>
                             <button type="button" role="switch" aria-checked="${r.result === 'yes'}"
-                                class="t2-eh-switch w-full flex items-center justify-between px-4 py-2 rounded-xl border-2 text-[11px] font-black uppercase tracking-widest transition-colors ${r.result === 'yes' ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white' : 'bg-[#a83020] border-[#a83020] text-white'}"
+                                class="t2-eh-switch w-full flex items-center justify-between px-3 py-1 rounded-lg border-2 text-[10px] font-black uppercase tracking-widest transition-colors ${r.result === 'yes' ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white' : 'bg-[#a83020] border-[#a83020] text-white'}"
                                 onclick="setEmptyHoleResult(${ti}, ${ri}, '${r.result === 'yes' ? 'no' : 'yes'}')">
                                 <span>${r.result === 'yes' ? 'Occupied' : 'Empty'}</span>
-                                <span class="inline-block w-9 h-5 rounded-full bg-white/40 relative"><span class="absolute top-0.5 ${r.result === 'yes' ? 'right-0.5' : 'left-0.5'} w-4 h-4 rounded-full bg-white"></span></span>
+                                <span class="inline-block w-7 h-4 rounded-full bg-white/40 relative"><span class="absolute top-0.5 ${r.result === 'yes' ? 'right-0.5' : 'left-0.5'} w-3 h-3 rounded-full bg-white"></span></span>
                             </button>
                         </div>` : `
                         <div>
