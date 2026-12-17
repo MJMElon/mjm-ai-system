@@ -131,7 +131,7 @@ await page.waitForTimeout(2000);
 console.log('\n── 1. The tab bar: five tabs, in order ──');
 const tabs = await page.evaluate(() =>
   [...document.querySelectorAll('#f-report-tabs .report-tab')].map(b => b.textContent.trim()));
-is(tabs, ['Life of Seedling', 'Life of Plot', 'Nursery Report', 'Submission Report', 'Sales Listing'],
+is(tabs, ['Nursery Report', 'Submission Report', 'Sales Listing'],
   'the five tabs');
 
 console.log('\n── 2. Nursery Report is the Summary Report DIRECTLY ──');

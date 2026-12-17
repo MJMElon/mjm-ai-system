@@ -6,8 +6,16 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
     <meta http-equiv="Pragma" content="no-cache"/>
     <meta http-equiv="Expires" content="0"/>
-    <title>Life of Plot · MJM Nursery</title>
+    <title>Nursery Overview · MJM Nursery</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%234a7a2e%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27system-ui,sans-serif%27 font-size=%2715%27 font-weight=%27900%27 fill=%27%23fff%27 text-anchor=%27middle%27%3EAI%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        /* Folded before the first paint, so the page does not jump: the
+           device's own choice, else folded on a tablet-wide window. */
+        (function () { var c = null; try { c = localStorage.getItem('mjm_lp_side_collapsed'); } catch (e) {}
+            if (c === '1' || (c === null && innerWidth < 1200)) document.documentElement.classList.add('lp-collapsed'); })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../shared/shared_supabase.js"></script>
@@ -301,35 +309,394 @@
         #lp-tgt-body .lp-tgt-foot button { font-size:13px; padding:6px 12px; border-radius:6px; border:1px solid #8a7a68; background:#fff; cursor:pointer; }
         #lp-tgt-body .lp-tgt-foot [data-tgt-save] { background:#1b4332; color:#fff; border-color:#1b4332; }
         #lp-tgt-body .lp-tgt-foot button:disabled { opacity:.6; cursor:default; }
+
+        /* ================================================================
+           MJM GREEN REDESIGN — the last word on how this page LOOKS.
+           Layout and colour only: no rule here changes what a figure is.
+           A fixed side bar that folds to its icons (220px / 65px), one
+           header bar, white cards on light grey, MJM green for what is on,
+           and a cycle table whose two header rows stay put while it scrolls.
+           ================================================================ */
+        :root {
+            --sb: 220px;
+            --g-900:#163d24; --g-800:#1f5631; --g-700:#2f6b3a; --g-600:#3b7f47;
+            --g-200:#cfe3d4; --g-100:#e6f2e8; --g-50:#f3f8f4;
+            --ink:#1d2a22; --ink-2:#3d4a43; --muted:#6b7a72; --faint:#a3afa8;
+            --line:#e2e8e4; --line-2:#eef2ef; --bg:#f4f6f5; --card:#ffffff;
+            --r:12px; --r-s:8px; --ctl:34px;
+        }
+        html.lp-collapsed { --sb: 65px; }
+        html, body.lp-app { overflow-x: clip; }
+        body.lp-app { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+            font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding-left:var(--sb); transition:padding-left .22s ease; }
+        .lp-page { max-width:2400px; margin:0 auto; padding:18px 24px 32px; }
+        .lp-shell { display:block !important; }
+        .lp-main { min-width:0; }
+
+        /* ---- the side bar ---- */
+        #lp-side, .lp-side-toggle, #lp-side * { box-sizing:border-box; }
+        #lp-side { position:fixed; top:0; left:0; bottom:0; width:var(--sb); z-index:45;
+            display:flex; flex-direction:column; gap:2px; padding:14px 10px 14px;
+            background:var(--card); border:0; border-right:1px solid var(--line); border-radius:0;
+            box-shadow:none; overflow-x:hidden; overflow-y:auto; transition:width .22s ease; }
+        #lp-side .lp-brand { display:flex; align-items:center; justify-content:center; height:52px; margin:0 0 10px; padding:0 4px; border-bottom:1px solid var(--line-2); }
+        #lp-side .lp-brand-mini { display:none; width:34px; height:34px; border-radius:10px; background:var(--g-700); color:#fff; align-items:center; justify-content:center; }
+        html.lp-collapsed #lp-side .lp-brand-t { display:none; }
+        html.lp-collapsed #lp-side .lp-brand-mini { display:inline-flex; }
+        #lp-side .lp-brand-t { font-size:15px; font-weight:800; letter-spacing:.01em; color:var(--g-700); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #lp-side .lp-side-h { display:block; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); padding:12px 12px 6px; white-space:nowrap; }
+        #lp-side .lp-side-b, #lp-side .lp-side-a {
+            display:flex; align-items:center; gap:12px; width:100%; min-height:40px; padding:8px 12px;
+            border:0; border-radius:10px; background:transparent; color:var(--ink-2);
+            font-family:inherit; font-weight:500; font-size:14px; line-height:1.25; text-align:left; text-decoration:none; text-transform:none; letter-spacing:0;
+            cursor:pointer; transition:background .15s, color .15s; }
+        #lp-side .lp-side-b:hover, #lp-side .lp-side-a:hover { background:var(--g-50); color:var(--g-800); }
+        #lp-side .lp-side-b.on { background:var(--g-700); color:#fff; font-weight:600; }
+        #lp-side .lp-side-i { flex:0 0 20px; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; opacity:1; }
+        #lp-side .lp-side-a { color:var(--muted); font-size:13.5px; }
+        #lp-side .lp-side-foot { margin-top:auto; position:relative; }
+        #lp-side .lp-side-foot::before { content:''; position:absolute; left:4px; right:4px; top:-8px; border-top:1px solid var(--line-2); }
+        .lp-side-toggle { position:fixed; top:27px; left:calc(var(--sb) - 13px); z-index:46; width:26px; height:26px;
+            display:inline-flex; align-items:center; justify-content:center; padding:0; border-radius:999px;
+            background:#fff; color:var(--g-700); border:1px solid var(--line); box-shadow:0 2px 6px rgba(16,40,24,.12);
+            cursor:pointer; transition:left .22s ease, background .15s; }
+        .lp-side-toggle:hover { background:var(--g-50); }
+        .lp-side-toggle svg { transition:transform .22s ease; }
+        html.lp-collapsed .lp-side-toggle svg { transform:rotate(180deg); }
+        /* Folded: the icons only, centred, the words kept for the tooltip and
+           for a screen reader (font-size 0, never removed). */
+        html.lp-collapsed #lp-side { padding-left:8px; padding-right:8px; }
+        html.lp-collapsed #lp-side .lp-side-h { display:none; }
+        html.lp-collapsed #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-a { justify-content:center; gap:0; padding:8px 0; font-size:0; }
+
+        /* ---- header ---- */
+        .lp-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px;
+            background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 20px; margin-bottom:16px; }
+        .lp-head h1 { margin:0; font-size:21px; line-height:1.25; font-weight:700; color:var(--ink); letter-spacing:-.01em; }
+        .lp-head p { margin:2px 0 0; font-size:13px; font-weight:500; color:var(--muted); min-height:1em; }
+        .lp-head p:empty { display:none; }
+        #lp-head-nur.lp-tabs, .lp-page .lp-tabs { display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--line-2); border:0; border-radius:10px; }
+        .lp-page .lp-head-tabs { min-width:0; justify-content:flex-end; }
+        #lp-head-nur:empty, #lp-head-nur:not(:has(*)) { display:none; }
+        .lp-page .lp-tab { height:32px; min-width:72px; padding:0 16px; border:0; border-radius:8px; background:transparent;
+            color:var(--muted); font-family:inherit; font-weight:600; font-size:13px; line-height:32px; text-transform:none; letter-spacing:0; cursor:pointer; transition:background .15s, color .15s; }
+        .lp-page .lp-tab:hover { color:var(--g-800); background:rgba(255,255,255,.7); }
+        .lp-page .lp-tab.on { background:var(--g-700); color:#fff; box-shadow:0 1px 2px rgba(16,40,24,.18); }
+
+        /* ---- cards, chips ---- */
+        .lp-page .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:0 1px 2px rgba(16,40,24,.04); }
+        .lp-page .panel.p-6 { padding:16px 20px; }
+        .lp-page .panel.p-8 { padding:28px; }
+        .lp-page .mb-6 { margin-bottom:16px; }
+        .lp-page .space-y-3 > * + * { margin-top:10px; }
+        .lp-page .lp-chip-label { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+        .lp-page .lp-chips { gap:6px; }
+        .lp-page .lp-chip { height:var(--ctl); min-width:58px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center;
+            border:1px solid var(--line); border-radius:var(--r-s); background:#fff; color:var(--ink-2);
+            font-family:inherit; font-weight:600; font-size:13px; line-height:1; font-variant-numeric:tabular-nums; cursor:pointer; transition:border-color .15s, color .15s, background .15s; }
+        .lp-page .lp-chip:hover { border-color:var(--g-600); color:var(--g-800); background:var(--g-50); }
+        .lp-page .lp-chip.on { background:var(--g-700); border-color:var(--g-700); color:#fff; }
+        #lp-status { color:var(--muted); font-weight:500; font-size:14px; }
+        #lp-note, #lp-rot-note { color:var(--muted) !important; font-weight:500 !important; }
+
+        /* ---- cycle cards ---- */
+        .lp-page .lp-cyc { margin-bottom:16px; padding:0; overflow:hidden; }
+        .lp-page .lp-cyc-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 18px; border-bottom:1px solid var(--line); }
+        .lp-page .lp-cyc-n { font-size:16px; font-weight:700; color:var(--ink); }
+        .lp-page .lp-cyc-tag { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:999px;
+            font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; background:var(--line-2); color:var(--muted); }
+        .lp-page .lp-cyc-tag::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--faint); }
+        .lp-page .lp-cyc-tag.cur { background:var(--g-100); color:var(--g-800); }
+        .lp-page .lp-cyc-tag.cur::before { background:var(--g-600); box-shadow:0 0 0 3px rgba(59,127,71,.18); }
+        .lp-page .lp-cyc-cap { margin-left:auto; font-size:13px; font-weight:500; color:var(--muted); }
+        .lp-page .lp-cyc-cap b { font-size:17px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+        .lp-page .lp-cyc-bar { justify-content:flex-end; align-items:center; gap:12px; margin-bottom:12px; }
+        .lp-page .lp-hide-done { height:var(--ctl); gap:8px; font-size:13.5px; font-weight:500; color:var(--ink-2); }
+        .lp-page .lp-hide-done input { accent-color:var(--g-700); width:16px; height:16px; }
+        .lp-page .lp-set-edit, .lp-page .lp-set-cancel, .lp-page .lp-set-save {
+            height:var(--ctl); padding:0 14px; display:inline-flex; align-items:center; justify-content:center;
+            border-radius:var(--r-s); font-family:inherit; font-weight:600; font-size:13.5px; line-height:1; cursor:pointer; }
+        .lp-page .lp-set-edit, .lp-page .lp-set-cancel { border:1px solid var(--line); background:#fff; color:var(--ink-2); }
+        .lp-page .lp-set-edit:hover, .lp-page .lp-set-cancel:hover { background:var(--g-50); border-color:var(--g-600); color:var(--g-800); }
+        .lp-page .lp-set-save { border:1px solid var(--g-700); background:var(--g-700); color:#fff; }
+        .lp-page .lp-set-save:hover:not(:disabled) { background:var(--g-800); }
+
+        /* ---- the cycle table ---- */
+        /* It scrolls in its own frame, no taller than the window, so both
+           header rows stay on screen going down and the sideways scrollbar is
+           always at the foot of what is in view. */
+        .lp-page .lp-x-wrap { overflow:auto; max-height:calc(100vh - 140px); scrollbar-width:thin; scrollbar-color:#b9cdbf transparent; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar { width:10px; height:10px; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar-thumb { background:#b9cdbf; border-radius:10px; border:2px solid #fff; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar-track { background:var(--g-50); }
+        table.lp.lp-x { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; }
+        table.lp.lp-x col.c-t, table.lp.lp-x col.c-2, table.lp.lp-x col.c-3 { background:none; }
+        table.lp.lp-x th, table.lp.lp-x td { padding:8px 12px; white-space:nowrap; vertical-align:middle; }
+        table.lp.lp-x thead th { position:sticky; top:0; z-index:3; background:#f6f8f7; color:var(--ink-2);
+            text-align:center; text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:600; line-height:1.3; border-bottom:1px solid var(--line); }
+        table.lp.lp-x tr.grp-h th { height:36px; box-sizing:border-box; font-size:13px; font-weight:700; color:var(--g-800); background:var(--g-50); border-bottom:1px solid var(--line); }
+        table.lp.lp-x tr.grp-h th.g-t { background:var(--g-100); color:var(--g-900); box-shadow:inset 0 3px 0 var(--g-700); }
+        table.lp.lp-x tr.grp-h th.g-c { box-shadow:inset 0 3px 0 #8fb59a; }
+        table.lp.lp-x thead tr:not(.grp-h) th { top:36px; white-space:normal; vertical-align:middle; min-width:72px; }
+        table.lp.lp-x thead th.l { text-align:center; }
+        table.lp.lp-x tr.grp-h th:first-child { left:0; z-index:5; text-align:left; vertical-align:middle; color:var(--ink-2); font-size:12.5px; font-weight:600; background:#f6f8f7; box-shadow:none; border-right:1px solid var(--line); }
+        table.lp.lp-x .s1 { border-left:1px solid var(--line); }
+        table.lp.lp-x td { font-size:14px; font-weight:500; color:var(--ink); text-align:right; border-bottom:1px solid var(--line-2); background:#fff; }
+        table.lp.lp-x td.l.s1:not(.est) { text-align:center; color:var(--ink-2); }
+        table.lp.lp-x td.lp-tdays.l { text-align:center; }
+        table.lp.lp-x td.batch { position:sticky; left:0; z-index:2; text-align:left; font-weight:700; color:var(--ink); border-right:1px solid var(--line); }
+        table.lp.lp-x td.cull { color:var(--ink); }
+        table.lp.lp-x tbody tr:nth-child(even) td { background:#fafcfb; }
+        table.lp.lp-x td.est { text-align:center !important; vertical-align:middle; color:var(--muted); font-weight:500; font-style:italic; background:repeating-linear-gradient(135deg, #fbfcfb 0 8px, #f6f8f7 8px 16px) !important; }
+        table.lp.lp-x .mute, table.lp.lp-x td.dash { color:var(--faint); font-weight:400; }
+        table.lp.lp-x td.var-tip { text-decoration-color:#7aa486; }
+        table.lp.lp-x tfoot tr.tot td { background:var(--g-100); color:var(--g-900); font-weight:700; border-top:2px solid var(--g-200); border-bottom:0; }
+        table.lp.lp-x tfoot tr.tot td:first-child { position:sticky; left:0; z-index:2; text-align:left; border-right:1px solid var(--g-200); }
+        /* Edit cycles: the rows pick up in green, not purple. */
+        .lp-page .lp-ce-cyc.over { outline-color:var(--g-700); background:var(--g-50); }
+        .lp-page .lp-ce-row:hover td { background:var(--g-50) !important; }
+        .lp-page .lp-ce-new { border:2px dashed var(--g-200); background:#fbfdfb; }
+        .lp-page .lp-ce-drop { color:var(--muted); font-weight:600; }
+        .lp-page .lp-ce-x { border-color:var(--line); color:var(--muted); }
+
+        /* ---- transplant record by year ---- */
+        .lp-page .lp-rec-panel { padding:10px; }
+        .lp-page .lp-rec-wrap { border:1px solid var(--line); border-radius:10px; scrollbar-color:#b9cdbf transparent; }
+        .lp-page .lp-rec-wrap::-webkit-scrollbar-thumb { background:#b9cdbf; }
+        table.lp.lp-rec th, table.lp.lp-rec td { border-color:var(--line); }
+        table.lp.lp-rec thead th { background:#f6f8f7 !important; color:var(--ink-2); font-weight:600; border-bottom:2px solid var(--line); box-shadow:inset 0 -2px 0 var(--line); text-align:center; }
+        table.lp.lp-rec td { color:var(--ink); font-weight:500; }
+        table.lp.lp-rec td:first-child, table.lp.lp-rec th:first-child { background:#fff; box-shadow:inset -2px 0 0 var(--line); border-right-color:var(--line); }
+        table.lp.lp-rec tr.plotrow:nth-child(even) td, table.lp.lp-rec tr.plotrow:nth-child(even) td:first-child { background:#fafcfb; }
+        table.lp.lp-rec tr.plotrow:hover td { background:var(--g-50); }
+        table.lp.lp-rec tr.grp td, table.lp.lp-rec tr.grp td:first-child { background:var(--line-2); color:var(--ink-2); border-top:2px solid var(--line); }
+        table.lp.lp-rec tr.sumrow td, table.lp.lp-rec tr.sumrow td:first-child { background:#f7faf8; }
+        table.lp.lp-rec tr.tot td, table.lp.lp-rec tr.tot td:first-child { background:var(--g-100); color:var(--g-900); font-weight:700; border-top:2px solid var(--g-200); }
+        table.lp.lp-rec td.yt, table.lp.lp-rec th:last-child { background:var(--g-50); border-left:2px solid var(--line); font-weight:700; }
+        table.lp.lp-rec td.sum { color:var(--ink-2); }
+        table.lp.lp-rec tr.plotrow td.batch { color:var(--g-700); }
+        table.lp.lp-rec td.has-tip:hover { background:var(--g-100) !important; }
+        .lp-page .lp-maxcap { color:var(--muted); font-weight:500; }
+        #lp-tip { background:#1d2a22; color:#fff; }
+
+        /* ---- sales and transplant cycles ---- */
+        .lp-page .lp-rot-wrap { --lp-rot-bg:#ffffff; --lp-rot-band:var(--g-50); }
+        .lp-page .lp-rot-t { font-size:16px; font-weight:700; color:var(--ink); }
+        .lp-page .lp-rot-s, .lp-page .lp-rotp-co, .lp-page #lp-rotp .lp-rotp-foot { color:var(--muted); }
+        .lp-page .lp-rotp-t { color:var(--ink); font-weight:700; }
+        .lp-page .lp-rotp-sub { color:var(--ink-2); }
+        .lp-page #lp-rotp .lp-rotp-foot { border-top-color:var(--line); }
+        .lp-page .lp-rot-c { border-color:var(--line); color:var(--ink); }
+        .lp-page .lp-rot-cc:not(.tgt):not(.grace) { border-color:var(--line); }
+        .lp-page .lp-rot-c.fut { background:var(--line-2); border-color:var(--line-2); }
+
+        /* ---- settings and PALMS ---- */
+        .lp-page .lp-set-frame { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin-bottom:16px; }
+        .lp-page .lp-set-sec { border-radius:10px; box-shadow:none; }
+        .lp-page .lp-set-h { font-size:14px; line-height:20px; font-weight:700; color:var(--ink); letter-spacing:.06em; }
+        .lp-page .lp-set-row { font-weight:500; color:var(--ink-2); }
+        .lp-page .lp-set-row input[type=number], .lp-page .lp-set-row input[type=text], .lp-page .lp-set-row select,
+        .lp-page table.lp-mc input { border-color:var(--line); border-radius:var(--r-s); font-weight:600; }
+        .lp-page .lp-set-row input:disabled, .lp-page table.lp-mc input:disabled { background:var(--bg); color:var(--ink-2); }
+        .lp-page .lp-set-msg { color:var(--muted); font-weight:500; }
+        .lp-page .lp-mc-n { color:var(--ink); font-weight:700; }
+        .lp-page table.lp-mc th { color:var(--muted); font-weight:600; border-bottom-color:var(--line); }
+        .lp-page table.lp-mc td { border-bottom-color:var(--line-2); }
+        .lp-page table.lp-mc td.p, .lp-page table.lp-mc tfoot td { color:var(--ink); }
+        .lp-page table.lp-mc tfoot td { border-top-color:var(--g-200); }
+        .lp-page .lp-palms-box { overflow:hidden; padding:0; }
+        #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
+        #lp-los-frame { display:block; width:100%; border:0; background:#fff; }
+        #lp-side .lp-side-h { white-space:normal; line-height:1.35; }
+        .lp-bev-soon { margin:0 0 12px; color:var(--muted); font-size:14px; }
+        .lp-bev-map { margin-bottom:16px; overflow:hidden; position:relative; }
+        /* LIVE (the office: "每个Map上面有一个Live的闪闪闪的东西"): a red dot that
+           pulses, LIVE and when it was last read. The figures are read again every
+           minute while the view is open, so the word is true. */
+        .lp-live { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 8px; border-radius:999px;
+                   background:rgba(255,255,255,.94); border:1px solid #f1c4c4; box-shadow:0 1px 4px rgba(0,0,0,.12);
+                   font-size:11.5px; font-weight:700; color:#b42318; letter-spacing:.06em; line-height:1.3; white-space:nowrap; }
+        .lp-live small { font-weight:500; letter-spacing:0; color:var(--muted); }
+        .lp-live-dot { width:8px; height:8px; border-radius:50%; background:#e02424; position:relative; flex:0 0 8px; animation:lpLiveBlink 1.2s ease-in-out infinite; }
+        .lp-live-dot::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:2px solid #e02424; animation:lpLivePing 1.6s ease-out infinite; }
+        @keyframes lpLiveBlink { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+        @keyframes lpLivePing { 0% { transform:scale(.4); opacity:.9; } 100% { transform:scale(1.7); opacity:0; } }
+        @media (prefers-reduced-motion: reduce) { .lp-live-dot, .lp-live-dot::after { animation:none; } }
+        .lp-bev-map > .lp-live { position:absolute; top:10px; left:10px; z-index:6; }
+        #lp-bev-map .pm-tabs { display:none !important; }
+        #lp-bev-map .pm-line { color:var(--g-800); }
+        #lp-bev-map > div:first-child { display:none !important; }
+        #lp-bev-map .pm-legend { display:none !important; }
+        .lp-bev-tip { position:fixed; z-index:60; min-width:280px; max-width:min(560px, calc(100vw - 24px)); background:#fff; border:1px solid var(--line);
+            border-radius:12px; box-shadow:0 12px 32px rgba(16,40,24,.22); padding:10px 12px 8px; pointer-events:none; font-size:13px; color:var(--ink); }
+        .lp-bev-tip.pinned { pointer-events:auto; }
+        .lp-bev-tip .tt-h { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 6px; }
+        .lp-bev-tip .tt-h b { font-size:15px; }
+        .lp-bev-tip .tt-h span { color:var(--muted); font-size:12.5px; white-space:nowrap; }
+        .lp-bev-tip table { width:100%; border-collapse:collapse; }
+        .lp-bev-tip th { text-align:left; font-size:11.5px; font-weight:600; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+        .lp-bev-tip td { padding:5px 6px; border-bottom:1px solid var(--line-2); white-space:nowrap; vertical-align:top; }
+        .lp-bev-tip tr:last-child td { border-bottom:0; }
+        .lp-bev-tip .n { text-align:right; font-variant-numeric:tabular-nums; }
+        .lp-bev-tip small { display:block; color:var(--faint); font-size:11px; }
+        .lp-bev-tip .tt-none { color:var(--muted); margin:2px 0 4px; }
+        .lp-pn { margin-bottom:16px; overflow:hidden; }
+        .lp-pn-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); }
+        .lp-pn-t { font-weight:700; font-size:14px; color:var(--ink); }
+        .lp-pn-tools { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); }
+        .lp-pn-btn { height:30px; min-width:30px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-2); font-weight:600; cursor:pointer; }
+        .lp-pn-btn.pri { background:var(--g-700); border-color:var(--g-700); color:#fff; }
+        .lp-pn-btn:disabled { opacity:.5; cursor:default; }
+        .lp-pn-scroll { position:relative; overflow:hidden; height:calc(100vh - 200px); min-height:360px; background:#f6f8f7; cursor:grab; touch-action:none; user-select:none; }
+        .lp-pn-scroll.panning { cursor:grabbing; }
+        .lp-pn-cell .h { color:var(--ink); font-size:10.5px; font-variant-numeric:tabular-nums; }
+        .lp-pns-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:0 0 16px; }
+        .lp-pns-card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; border-top:4px solid var(--c, #ccc); }
+        .lp-pns-card .k { font-size:12px; font-weight:700; color:var(--muted); }
+        .lp-pns-card .v { font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2; }
+        .lp-pns-card .s { font-size:12px; color:var(--muted); }
+        .lp-pns-card.tot { background:#f3f7f3; }
+        .lp-pns-tbl { width:100%; border-collapse:collapse; font-size:13px; }
+        .lp-pns-tbl th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
+        .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); }
+        .lp-pns-tbl .n { text-align:right; font-variant-numeric:tabular-nums; }
+        .lp-pns-tbl tr.g td { background:#f3f7f3; font-weight:700; color:var(--ink); }
+        .lp-pns-tbl tr.g td .ag { display:inline-block; min-width:30px; padding:0 6px; margin-right:8px; border-radius:4px; text-align:center; }
+        .lp-pns-wrap { overflow-x:auto; }
+        .lp-pn-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
+        .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
+        .lp-pn-card.h { flex-direction:row; }
+        .lp-pn-hd { flex:0 0 26px; display:flex; align-items:center; justify-content:center; gap:4px; font-weight:800; font-size:12.5px; color:#fff; background:var(--g-700); white-space:nowrap; position:relative; }
+        .lp-pn-card.h .lp-pn-hd { flex:0 0 84px; flex-direction:column; white-space:normal; text-align:center; font-size:11px; line-height:1.15; padding:0 3px; overflow-wrap:anywhere; }
+        .lp-pn-card.empty .lp-pn-hd { background:#8a978f; }
+        .lp-pn-cells { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; }
+        .lp-pn-card.h .lp-pn-cells { flex-direction:row; }
+        .lp-pn-cell { flex:0 0 86px; display:flex; flex-direction:row; align-items:stretch; padding:0; border-top:1px solid var(--line-2); font-size:11px; line-height:1.25; color:var(--ink); min-width:0; }
+        .lp-pn-card.h .lp-pn-cell { flex:0 0 118px; border-top:0; border-left:1px solid var(--line-2); }
+        .lp-pn-cell .br { flex:0 0 15px; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#eef3ef; border-right:1px solid var(--line-2); color:var(--g-800); font-weight:800; font-size:10px; line-height:1.1; }
+        .lp-pn-cell .br i { font-style:normal; }
+        .lp-pn-cell .bd { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:1px; padding:3px 4px; }
+        .lp-pn-cell b { font-weight:700; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+        .lp-pn-cell .q { font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; }
+        .lp-pn-cell .d { color:var(--muted); font-size:10.5px; }
+        .lp-pn-cell .a { display:inline-block; min-width:28px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
+        .lp-pn-canvas.editing .lp-pn-card { cursor:grab; outline:2px dashed var(--g-600); outline-offset:1px; touch-action:none; }
+        .lp-pn-canvas.editing .lp-pn-card.drag { cursor:grabbing; z-index:5; box-shadow:0 8px 20px rgba(16,40,24,.25); }
+        .lp-pn-canvas.editing .lp-pn-card.swap { outline:3px solid #e09a2b; outline-offset:2px; background:#fff7ea; }
+        .lp-pn-rot { display:none; position:absolute; right:3px; top:3px; width:20px; height:20px; border:0; border-radius:5px; background:rgba(255,255,255,.9); color:var(--g-800); font-size:12px; line-height:20px; padding:0; cursor:pointer; }
+        .lp-pn-card.h .lp-pn-rot { top:auto; bottom:3px; right:auto; left:3px; }
+        .lp-pn-canvas.editing .lp-pn-rot { display:block; }
+
+        /* ---- tablet: the side bar stays, the gutters tighten ---- */
+        @media (max-width: 1199.98px) {
+            .lp-page { padding:16px 18px 28px; }
+        }
+        /* ---- phone: the side bar is a bar along the foot, icons and a short word ---- */
+        @media (max-width: 767.98px) {
+            html, html.lp-collapsed { --sb: 0px; }
+            body.lp-app { padding-left:0; padding-bottom:72px; }
+            .lp-page { padding:12px 12px 20px; }
+            .lp-side-toggle { display:none; }
+            #lp-side { top:auto; right:0; bottom:0; width:auto; height:64px; flex-direction:row; align-items:stretch; gap:2px;
+                padding:6px 6px calc(6px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid var(--line);
+                box-shadow:0 -4px 14px rgba(16,40,24,.06); overflow:hidden; }
+            #lp-side .lp-brand, #lp-side .lp-side-h { display:none; }
+            #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-b,
+            #lp-side .lp-side-a, html.lp-collapsed #lp-side .lp-side-a {
+                flex:1 1 0; min-width:0; min-height:0; flex-direction:column; justify-content:center; align-items:center;
+                gap:2px; padding:4px 2px; font-size:0; border-radius:8px; }
+            #lp-side .lp-side-b::after, #lp-side .lp-side-a::after { content:attr(data-short); font-size:11px; font-weight:600; line-height:1.1; white-space:nowrap; }
+            #lp-side .lp-side-foot { margin-top:0; }
+            #lp-side .lp-side-foot::before { display:none; }
+            .lp-head { padding:12px 14px; }
+            .lp-head h1 { font-size:18px; }
+            .lp-page .lp-x-wrap { max-height:calc(100vh - 170px); }
+            .lp-page .lp-cyc-cap { margin-left:0; width:100%; }
+            .lp-page .lp-tab { min-width:0; padding:0 12px; }
+            #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 190px); min-height:420px; }
+            /* Eleven entries do not fit across a phone: the bar scrolls sideways. */
+            #lp-side { overflow-x:auto; overflow-y:hidden; flex-wrap:nowrap; }
+            #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-b,
+            #lp-side .lp-side-a, html.lp-collapsed #lp-side .lp-side-a { flex:0 0 66px; }
+        }
+        @media print {
+            body.lp-app { padding:0 !important; }
+            #lp-side, .lp-side-toggle { display:none !important; }
+        }
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
-<body class="min-h-screen p-4 md:p-8 relative">
+<body class="lp-app">
+
+<!-- THE SIDE BAR IS FIXED TO THE WINDOW and folds to its icons (the office:
+     a clean MJM green layout with a fixed, collapsible left side bar). It is
+     the ONE navigation for every view of this page, PALMS and Settings
+     included, which open in frames under it. Folded or not is kept per
+     device; on a phone it is a bar along the foot of the screen. -->
+<aside class="lp-side panel" id="lp-side" aria-label="Nursery Overview">
+    <div class="lp-brand"><span class="lp-brand-t">Nursery Overview</span><span class="lp-brand-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span></div>
+    <a id="lp-back" href="operation_dashboard.html" class="lp-side-a lp-back" data-short="Back" title="Back to Operation"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>Back</a>
+    <!-- Every group, and every entry in it, runs A to Z (the office). -->
+    <div class="lp-side-h">Bird Eye View</div>
+        <button type="button" class="lp-side-b" data-view="bev-bnn" data-short="BNN" title="BNN"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>BNN</button>
+        <button type="button" class="lp-side-b" data-view="bev-pn" data-short="PN" title="PN"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>PN</button>
+        <button type="button" class="lp-side-b" data-view="bev-unn1" data-short="UNN 1" title="UNN 1"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>UNN 1</button>
+        <button type="button" class="lp-side-b" data-view="bev-unn2" data-short="UNN 2" title="UNN 2"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>UNN 2</button>
+    <div class="lp-side-h">Life of Plot (Main Nursery)</div>
+        <button type="button" class="lp-side-b" data-view="record" data-short="Annual" title="Annual Transplanting Records"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg></span>Annual Transplanting Records</button>
+        <button type="button" class="lp-side-b" data-view="palms-board" data-short="PALMS" title="Plot Activity Log Monitoring System (PALMS)"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span>PALMS</button>
+        <button type="button" class="lp-side-b on" data-view="plots" data-short="Plots" title="Plot & Cycle Records"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Plot &amp; Cycle Records</button>
+        <button type="button" class="lp-side-b" data-view="rotation" data-short="Sales" title="Sales & Transplanting Performance"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></span>Sales &amp; Transplanting Performance</button>
+    <div class="lp-side-h">Life of Seedlings</div>
+        <button type="button" class="lp-side-b" data-view="los" data-short="Seedlings" title="Life of Seedlings"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 12C12 7.5 8.5 4.5 4 4.5c0 4.5 3.5 7.5 8 7.5z"/><path d="M12 12c0-3.5 3-6.5 8-6.5 0 3.5-3 6.5-8 6.5z"/></svg></span>Life of Seedlings</button>
+    <!-- Settings is the whole module's, so it sits apart at the foot. -->
+        <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages" data-short="Settings" title="Settings"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Settings</button>
+</aside>
+<button type="button" id="lp-side-toggle" class="lp-side-toggle" aria-label="Collapse side bar" aria-expanded="true" title="Collapse side bar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+<script>
+(function () {
+    var KEY = 'mjm_lp_side_collapsed', root = document.documentElement, btn = document.getElementById('lp-side-toggle');
+    function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function paint() {
+        var c = root.classList.contains('lp-collapsed');
+        btn.setAttribute('aria-expanded', String(!c));
+        btn.setAttribute('aria-label', c ? 'Expand side bar' : 'Collapse side bar');
+        btn.title = c ? 'Expand side bar' : 'Collapse side bar';
+    }
+    function settle() { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 260); }
+    btn.addEventListener('click', function () {
+        var c = !root.classList.contains('lp-collapsed');
+        root.classList.toggle('lp-collapsed', c);
+        try { localStorage.setItem(KEY, c ? '1' : '0'); } catch (e) {}
+        paint(); settle();
+    });
+    // Nobody has chosen on this device: the width decides, and keeps deciding.
+    var was = innerWidth < 1200;
+    window.addEventListener('resize', function () {
+        if (saved() !== null) return;
+        var now = innerWidth < 1200;
+        if (now !== was) { was = now; root.classList.toggle('lp-collapsed', now); paint(); }
+    });
+    paint();
+})();
+</script>
 
 <!-- The page uses the screen: up to 2400px on a monitor, with a gutter (the office: "合理利用整个page 旁边留白很多"). -->
-<div class="w-full max-w-[2400px] mx-auto py-4 px-4 lg:px-8">
-    <!-- Back sits ABOVE the heading, the heading panel carries the title and
-         nothing else, and the nursery choice is BELOW it (the office: "back
-         在上面一点 BNN UNN1 UNN2在下面 中间只会有标题"). -->
-    <div class="mb-3"><a id="lp-back" href="operation_dashboard.html" class="lp-back inline-block">&#8592; Back</a></div>
-    <div class="panel p-6 mb-3 text-center">
-        <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-[#3d2610]" id="lp-title" style="word-spacing:.2em">Life of Plot</h1>
-        <p class="text-[12.5px] font-bold text-[#8a7a68] mt-1" id="lp-sub"></p>
-    </div>
-    <!-- ONE nursery choice for the whole page: the plot map and PALMS both
-         follow it, so neither draws tabs of its own. -->
-    <div class="flex justify-end mb-6"><div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div></div>
+<div class="lp-page">
+    <!-- The title on the left, the nursery choice on the right, in one bar.
+         The heading is the view open; the line under it the plot, year or full title. -->
+    <header class="lp-head">
+        <div class="lp-head-l">
+            <h1 id="lp-title">Plot &amp; Cycle Records</h1>
+            <p id="lp-sub"></p>
+        </div>
+        <!-- ONE nursery choice for the whole page: the plot map and PALMS both
+             follow it, so neither draws tabs of its own. -->
+        <div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div>
+    </header>
 
     <div class="lp-shell">
-    <aside class="lp-side panel" id="lp-side">
-        <div class="lp-side-h">Life of Plot</div>
-        <button type="button" class="lp-side-b on" data-view="plots"><span class="lp-side-i">&#9638;</span>Plots &amp; cycles</button>
-        <button type="button" class="lp-side-b" data-view="record"><span class="lp-side-i">&#9776;</span>Transplant record by&nbsp;year</button>
-        <button type="button" class="lp-side-b" data-view="rotation"><span class="lp-side-i">&#8635;</span>Sales and Transplant Cycles</button>
-        <button type="button" class="lp-side-b" data-view="palms-board"><span class="lp-side-i">&#9673;</span>PALMS</button>
-        <!-- Settings is the whole module's, so it sits apart at the foot. -->
-        <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages"><span class="lp-side-i">&#9881;</span>Settings</button>
-    </aside>
     <main class="lp-main">
 
     <!-- PALMS, opened inside this page. The PALMS pages are their own (they
@@ -341,6 +708,37 @@
          Site Audit (the printed copy) reads the same row. -->
     <div id="lp-set" class="hidden"></div>
 
+    <!-- Bird Eye View: one panel, named for the location picked. Its content
+         is still to be set up with the office. -->
+    <div id="lp-bev" class="hidden">
+        <!-- The nursery map, then one line per plot and batch under it. -->
+        <div class="panel lp-bev-map" id="lp-bev-mapbox"><span class="lp-live" data-live><span class="lp-live-dot"></span>LIVE<small data-live-at></small></span><div id="lp-bev-map"></div></div>
+        <!-- PN has no aerial map: its trays are cards laid out like the office
+             Pre Nursery Bird Eye View sheet, and the office can drag and turn them. -->
+        <div class="panel lp-pn hidden" id="lp-bev-pnbox">
+            <div class="lp-pn-bar">
+                <span style="display:inline-flex;align-items:center;gap:10px;"><span class="lp-pn-t">Pre Nursery plan</span><span class="lp-live" data-live><span class="lp-live-dot"></span>LIVE<small data-live-at></small></span></span>
+                <span class="lp-pn-tools">
+                    <button type="button" class="lp-pn-btn" data-pn="out" title="Zoom out">−</button>
+                    <span id="lp-pn-zoom">70%</span>
+                    <button type="button" class="lp-pn-btn" data-pn="in" title="Zoom in">+</button>
+                    <span id="lp-pn-edit-tools"></span>
+                </span>
+            </div>
+            <div class="lp-pn-scroll" id="lp-pn-scroll"><div class="lp-pn-canvas" id="lp-pn-canvas"></div></div>
+        </div>
+        <!-- PN only, under the plan (the office: "下面我要有一个Summary，0m 几个 1m 几个 …
+             然后下面才有0m的有什么Batch等等就是Details table"). -->
+        <div id="lp-bev-pnsum" class="hidden"></div>
+        <!-- No table under the map (the office: "要直接看在Map里面，或者就是指着就会出
+             所有的Info"): pointing at a plot floats its batches. This line only
+             says when there is nothing to show. -->
+        <p id="lp-bev-msg" class="lp-bev-soon hidden"></p>
+        <div id="lp-bev-tip" class="lp-bev-tip hidden" role="tooltip"></div>
+    </div>
+    <!-- Life of Seedlings is the Operation Reports report, opened alone
+         (?view=los): one builder, which the Seed In Report shares. -->
+    <div id="lp-los" class="hidden"><div class="panel lp-palms-box"><iframe id="lp-los-frame" title="Life of Seedlings" src="about:blank"></iframe></div></div>
     <div id="lp-palms" class="hidden">
         <div class="panel lp-palms-box"><iframe id="lp-palms-frame" title="PALMS" src="about:blank"></iframe><iframe id="lp-palms-frame-st" class="hidden" title="PALMS stages" src="about:blank"></iframe></div>
     </div>
@@ -408,6 +806,9 @@
 </div>
 
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
+<script src="../shared/shared_plot_map.js?v=4"></script>
+<script src="../shared/shared_tray_stock.js?v=1"></script>
+<script src="../shared/shared_bird_eye.js?v=5"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -431,6 +832,359 @@
     }
 
     const nf = n => (n ? Number(n).toLocaleString('en-MY') : '');
+
+    /* ── Bird Eye View: the nursery map, and what stands in every plot ──
+       The office: "Bird Eye View 里面要放苗圃地图，然后里面有batch/ breed/ qty/
+       matured month and year/ average高度/多少month". The rows are built by
+       ../shared/shared_bird_eye.js, every figure another screen own answer. The
+       map is the shared one (shared_plot_map.js), narrowed to the location open.
+       The Pre Nursery has no map uploaded, so it is the table alone. */
+    let BEV_P = null, BEV_ROWS = null, BEV_MAP = null, BEV_ERR = '', BEV_AT = 0;
+    let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7, BEV_PN_PAN = { x: 0, y: 0 };
+    /* The PN zoom and pan are kept on this machine, so 90% stays 90% after
+       another tab, a reload or leaving the page (the office: "Zoom到多少%,
+       那个%一直都Remain"). Wrapped: storage may be blocked. */
+    try {
+        const v = JSON.parse(localStorage.getItem('mjm_lp_pn_view') || 'null');
+        if (v && isFinite(v.zoom)) { BEV_PN_ZOOM = Math.max(0.3, Math.min(1.5, +v.zoom)); BEV_PN_PAN = { x: +v.x || 0, y: +v.y || 0 }; }
+    } catch (e) {}
+    const BEV_PN_KEY = 'bev_pn_layout';
+    const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
+    const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
+    function ensureBev() {
+        if (BEV_P) return BEV_P;
+        const L = t => lpFetchAll(() => _supabase.from('shared_inventory_logs').select('*').in('transaction_type', t).order('id', { ascending: true }));
+        const soft = p => p.catch(e => { console.warn('[bird eye]', e); return []; });
+        BEV_P = Promise.all([
+            lpFetchAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name').order('plot_name')),
+            lpFetchAll(() => _supabase.from('shared_plot_batch_balance').select('plot_name, batch_name, qty')),
+            L(['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone']),
+            L(['Seeds_Received']),
+            soft(lpFetchAll(() => _supabase.from('audit_height_records').select('plot, batch, sample_1, sample_2, sample_3, date'))),
+            soft(lpFetchAll(() => _supabase.from('operation_trays').select('tray_name, nursery_name, total_vacant'))),
+            soft(L(['Planted'])), soft(L(['1st_Culling'])), soft(L(['Stock_Calibration'])),
+            soft(L(['Cull3_Transfer', 'Return_Transfer'])),
+            _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_KEY).maybeSingle().then(r => r, () => ({})),
+            soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos]) => {
+            try { BEV_PN_LAYOUT = (lay && lay.data && lay.data.txt_value) ? (JSON.parse(lay.data.txt_value).byTray || {}) : {}; } catch (e) { BEV_PN_LAYOUT = {}; }
+            let trayRows = [];
+            try {
+                trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos) }).rows;
+            } catch (e) { console.warn('[bird eye] trays', e); }
+            // Matured and Age are the Monthly Maturity Allocation own (shared_bird_eye.js).
+            // a Return Note counts once approved: _retApproved in operation_stock_sales.js
+            const okRet = l => { const rm = String(l.remark || ''); return !/RN:\s*RN-/i.test(rm) || /\[APPROVED by [^\]]+ on [^\]]+\]/.test(rm); };
+            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), transfers: xfer.filter(okRet), seeds, heights: hgt, trays: trayRows, planted }, new Date());
+            BEV_TRAYS = trayRows;
+            BEV_AT = Date.now(); bevLiveStamp();
+        }).catch(e => { BEV_ERR = (e && e.message) || String(e); BEV_ROWS = []; });
+        return BEV_P;
+    }
+    function bevLiveStamp() {
+        const t = BEV_AT ? new Date(BEV_AT).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+        document.querySelectorAll('[data-live-at]').forEach(el => { el.textContent = t ? ' · ' + t : ''; });
+        document.querySelectorAll('[data-live]').forEach(el => { el.title = t ? 'Live: read from the database at ' + t + ', and again every minute while open' : 'Live'; });
+    }
+    /* Read again every minute while a Bird Eye View is on screen, so LIVE is true.
+       Not while a card is pinned, the PN layout is being edited, or the tab is hidden:
+       a redraw would take the card or the half-moved trays away from under somebody. */
+    setInterval(() => {
+        if (!BEV[VIEW] || document.hidden || BEV_TIP_PIN || BEV_PN_DRAFT || !BEV_AT) return;
+        if (Date.now() - BEV_AT < 55000) return;
+        BEV_P = null; BEV_ERR = ''; renderBev();
+    }, 15000);
+    const bevRowsOf = loc => (BEV_ROWS || []).filter(r => lpNurKey(r.nursery) === lpNurKey(loc));
+    // A -R plot has no boundary of its own: it is drawn on its parent.
+    const bevParent = p => String(p || '').replace(/-R\d*$/i, '');
+    function bevMapStatus(plotName) {
+        const loc = BEV[VIEW]; if (!loc) return null;
+        const rows = bevRowsOf(loc).filter(r => lpPlotKey(bevParent(r.plot)) === lpPlotKey(String(plotName).split('#')[0]));
+        const q = rows.reduce((s, r) => s + r.qty, 0);
+        return q > 0 ? { tone: 'ok', line: nf(q) } : { tone: 'none', line: 'Empty' };
+    }
+    /* ── PN: the trays laid out like the office sheet ("PN的Bird Eye view方向要这样。
+       然后我们可以drag了自己转的") ──
+       A card per tray: its name, then one cell per batch standing in it (batch /
+       breed, qty, the day it was sown, its age). A card is UPRIGHT (name on top,
+       cells down) or ACROSS (name on the left, cells along), which is the turn;
+       the text never turns, so it reads either way. Where each card sits and
+       which way it lies is one row of nops_maint_config (bev_pn_layout), moved
+       with Edit layout by an Operation admin; a tray nobody has placed takes the
+       sheet own place: P1 to P8 down the left, lying across, P9 to P30 along the
+       top and P31 to P52 along the bottom, upright, anything else in a row under. */
+    const PN_CELL_V = 86, PN_HEAD_V = 26, PN_W_V = 118, PN_CELL_H = 118, PN_HEAD_H = 84, PN_H_H = 88, PN_GAP = 8;
+    const pnNum = t => { const m = String(t || '').trim().toUpperCase().match(/^P0*(\d+)$/); return m ? +m[1] : null; };
+    // As many cells as batches standing, and no empty ones (the office: "有的话才出现，
+    // 不然就不需要有空格"): an empty tray is its name alone.
+    function pnSize(o, n) {
+        const k = Math.max(0, n);
+        return o === 'h' ? { w: PN_HEAD_H + k * PN_CELL_H, h: PN_H_H } : { w: PN_W_V, h: PN_HEAD_V + k * PN_CELL_V };
+    }
+    /* The sheet own places. The trays are whatever Pre-Nursery Settings, Manage
+       Trays lists (operation_trays), so a tray added there appears and one
+       deleted there goes; this only says where one starts out. */
+    function pnDefault(trays) {
+        const pos = {}; let other = 0;
+        const left = PN_HEAD_H + 3 * PN_CELL_H + 24, colX = n => left + n * (PN_W_V + PN_GAP);
+        const topH = PN_HEAD_V + 3 * PN_CELL_V, rowH = PN_H_H + PN_GAP;
+        const lowY = 6 * rowH, numY = lowY + topH + 16, restY = numY + topH + 16;
+        let holding = 0;
+        trays.forEach(t => {
+            const n = pnNum(t.tray), k = lpNurKey(t.tray), bare = /^\d+$/.test(String(t.tray).trim()) ? +String(t.tray).trim() : null;
+            if (n != null && n >= 1 && n <= 8) pos[k] = { x: 0, y: (n - 1) * rowH, o: 'h' };
+            else if (n != null && n >= 9 && n <= 30) pos[k] = { x: colX(n - 9), y: 0, o: 'v' };
+            else if (n != null && n >= 31 && n <= 52) pos[k] = { x: colX(n - 31), y: lowY, o: 'v' };
+            // the numbered trays: the black row 1, 2, 3 ... under P31 to P52
+            else if (bare != null && bare >= 1 && bare <= 22) pos[k] = { x: colX(bare - 1), y: numY, o: 'v' };
+            // Premium Care and Double-Tone (PDT): under P8, down the left
+            else if (/PREMIUM|DOUBLE|PDT/i.test(t.tray)) { pos[k] = { x: 0, y: (8 + holding) * rowH, o: 'h' }; holding++; }
+            else { pos[k] = { x: colX(other), y: restY, o: 'v' }; other++; }
+        });
+        return pos;
+    }
+    const PN_AGE_BG = a => (a == null ? '#eef2ef' : a <= 2 ? '#cfe2f3' : a === 3 ? '#d9ead3' : a === 4 ? '#fff2cc' : a === 5 ? '#f4cccc' : a === 6 ? '#f9cb9c' : '#d9d9d9');
+    function pnPos() {
+        const def = pnDefault(BEV_TRAYS), lay = BEV_PN_DRAFT || BEV_PN_LAYOUT || {};
+        const out = {};
+        BEV_TRAYS.forEach(t => { const k = lpNurKey(t.tray); out[k] = Object.assign({}, def[k], lay[k] || {}); });
+        return out;
+    }
+    const pnCm = r => (r.height && r.height.avg ? r.height.avg.toFixed(1) + ' cm' : '–');
+    /* The age groups under the plan: 0m, 1m, 2m, 3m and over 3m. A batch with no
+       seed-in date has no age and is counted on its own, never dropped. */
+    const PN_BUCKETS = [{ k: '0', t: '0m' }, { k: '1', t: '1m' }, { k: '2', t: '2m' }, { k: '3', t: '3m' }, { k: '4', t: '> 3m' }];
+    const pnBucket = a => (a == null ? 'x' : a > 3 ? '4' : String(Math.max(0, a)));
+    function renderPnSummary() {
+        const box = document.getElementById('lp-bev-pnsum');
+        const rows = bevRowsOf('PN');
+        if (!rows.length) { box.innerHTML = ''; return; }
+        const groups = {};
+        rows.forEach(r => { (groups[pnBucket(r.age)] = groups[pnBucket(r.age)] || []).push(r); });
+        const list = PN_BUCKETS.concat(groups.x ? [{ k: 'x', t: 'No age' }] : []);
+        const bgOf = k => PN_AGE_BG(k === 'x' ? null : k === '4' ? 4 : +k);
+        const cards = list.map(b => { const g = groups[b.k] || [];
+            return `<div class="lp-pns-card" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
+                + `<div class="v">${nf(g.reduce((t, r) => t + r.qty, 0)) || 0}</div><div class="s">seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</div></div>`; }).join('');
+        const body = list.filter(b => (groups[b.k] || []).length).map(b => { const g = groups[b.k].slice()
+                .sort((x, y) => (pnNum(x.plot) || 999) - (pnNum(y.plot) || 999) || lpNatural(x.plot, y.plot) || lpNatural(x.batch, y.batch));
+            return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</td></tr>`
+                + g.map(r => `<tr><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
+                    + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${pnCm(r)}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td></tr>`).join(''); }).join('');
+        const all = rows.reduce((t, r) => t + r.qty, 0);
+        const total = `<div class="lp-pns-card tot" data-bucket="all" style="--c:var(--g-700)"><div class="k">Total seedlings</div><div class="v">${nf(all) || 0}</div><div class="s">${rows.length} ${rows.length === 1 ? 'batch' : 'batches'}</div></div>`;
+        box.innerHTML = `<div class="lp-pns-grid">${total}${cards}</div>`
+            + `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+    function renderBevPn() {
+        const cv = document.getElementById('lp-pn-canvas');
+        const rows = bevRowsOf('PN'), byTray = {};
+        rows.forEach(r => { (byTray[lpNurKey(r.plot)] = byTray[lpNurKey(r.plot)] || []).push(r); });
+        const pos = pnPos();
+        let maxX = 0, maxY = 0;
+        const sorted = BEV_TRAYS.slice().sort((a, b) => (pnNum(a.tray) || 999) - (pnNum(b.tray) || 999) || lpNatural(a.tray, b.tray));
+        cv.innerHTML = sorted.map(t => {
+            const k = lpNurKey(t.tray), p = pos[k], list = (byTray[k] || []).sort((a, b) => lpNatural(a.batch, b.batch));
+            const sz = pnSize(p.o, list.length);
+            maxX = Math.max(maxX, p.x + sz.w); maxY = Math.max(maxY, p.y + sz.h);
+            // The breed runs DOWN the left of the cell, a letter to a line (the office drew it
+            // that way), and the right is "Batch 270", Qty, Planting date, height, then Age.
+            const cells = list.map(r => { const br = MJMBirdEye.breedShort(r.breed) || '';
+                return `<div class="lp-pn-cell"><span class="br" title="${esc(r.breed || 'No breed')}">${br ? [...br].map(c => `<i>${esc(c)}</i>`).join('') : '<i>–</i>'}</span><div class="bd">`
+                + `<b title="Batch ${esc(r.batch)}${r.breed ? ' : ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}</b>`
+                + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Planting date">${r.planted ? bevDay(r.planted) : '–'}</span>`
+                + `<span class="h" title="${r.height ? 'Average height of batch ' + esc(r.batch) + ', audited ' + esc(bevDay(r.height.date)) : 'No height audit'}">${pnCm(r)}</span>`
+                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div></div>`; });
+            return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
+                + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
+        }).join('') || '<p class="lp-bev-soon" style="padding:14px">No trays set up.</p>';
+        cv.classList.toggle('editing', !!BEV_PN_DRAFT);
+        cv.dataset.w = maxX + 20; cv.dataset.h = maxY + 20;
+        pnZoom();
+        const tools = document.getElementById('lp-pn-edit-tools');
+        tools.innerHTML = !lpMayEditSettings() ? '' : BEV_PN_DRAFT
+            ? '<button type="button" class="lp-pn-btn" data-pn="reset">Reset to the sheet</button><button type="button" class="lp-pn-btn" data-pn="cancel">Cancel</button><button type="button" class="lp-pn-btn pri" data-pn="save">Save layout</button>'
+            : '<button type="button" class="lp-pn-btn" data-pn="edit">Edit layout</button>';
+    }
+    /* No scrollbars (the office: "我不要用scroll的，直接抓了往left就去Left的那种"):
+       the plan is grabbed and dragged, and kept from being dragged clean off
+       the screen. */
+    function pnZoom() {
+        const cv = document.getElementById('lp-pn-canvas'), vp = document.getElementById('lp-pn-scroll');
+        const cw = (+cv.dataset.w || 0) * BEV_PN_ZOOM, ch = (+cv.dataset.h || 0) * BEV_PN_ZOOM;
+        const vw = vp.clientWidth || 0, vh = vp.clientHeight || 0;
+        BEV_PN_PAN.x = Math.min(0, Math.max(Math.min(0, vw - cw), BEV_PN_PAN.x));
+        BEV_PN_PAN.y = Math.min(0, Math.max(Math.min(0, vh - ch), BEV_PN_PAN.y));
+        cv.style.transform = 'translate(' + BEV_PN_PAN.x + 'px,' + BEV_PN_PAN.y + 'px) scale(' + BEV_PN_ZOOM + ')';
+        document.getElementById('lp-pn-zoom').textContent = Math.round(BEV_PN_ZOOM * 100) + '%';
+        try { localStorage.setItem('mjm_lp_pn_view', JSON.stringify({ zoom: BEV_PN_ZOOM, x: BEV_PN_PAN.x, y: BEV_PN_PAN.y })); } catch (e) {}
+    }
+    (function pnPan() {
+        const vp = document.getElementById('lp-pn-scroll'); let g = null;
+        vp.addEventListener('pointerdown', e => {
+            // While editing, a card is moved, not the plan.
+            if (BEV_PN_DRAFT && e.target.closest('.lp-pn-card')) return;
+            if (e.button != null && e.button !== 0) return;
+            g = { sx: e.clientX, sy: e.clientY, x0: BEV_PN_PAN.x, y0: BEV_PN_PAN.y, id: e.pointerId };
+            vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
+        });
+        vp.addEventListener('pointermove', e => {
+            if (!g) return;
+            BEV_PN_PAN.x = g.x0 + (e.clientX - g.sx); BEV_PN_PAN.y = g.y0 + (e.clientY - g.sy); pnZoom();
+        });
+        const end = () => { if (!g) return; g = null; vp.classList.remove('panning'); };
+        vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
+        addEventListener('resize', () => { if (!document.getElementById('lp-bev-pnbox').classList.contains('hidden')) pnZoom(); });
+    })();
+    async function pnSave() {
+        if (!lpMayEditSettings() || !BEV_PN_DRAFT) return;
+        const btn = document.querySelector('[data-pn="save"]'); if (btn) btn.disabled = true;
+        let who = ''; try { who = (MJMAccess.user() || {}).email || ''; } catch (e) {}
+        const { error } = await _supabase.from('nops_maint_config').upsert({ key: BEV_PN_KEY, txt_value: JSON.stringify({ byTray: BEV_PN_DRAFT }), note: 'Bird Eye View PN layout', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) { if (btn) btn.disabled = false; alert('The layout was not saved: ' + (error.message || error)); return; }
+        BEV_PN_LAYOUT = BEV_PN_DRAFT; BEV_PN_DRAFT = null; renderBevPn();
+    }
+    document.getElementById('lp-bev-pnbox').addEventListener('click', e => {
+        const b = e.target.closest('[data-pn]');
+        if (b) {
+            const a = b.dataset.pn;
+            if (a === 'in' || a === 'out') { BEV_PN_ZOOM = Math.max(0.3, Math.min(1.5, Math.round((BEV_PN_ZOOM + (a === 'in' ? 0.1 : -0.1)) * 10) / 10)); pnZoom(); }
+            else if (a === 'edit' && lpMayEditSettings()) { BEV_PN_DRAFT = pnPos(); renderBevPn(); }
+            else if (a === 'cancel') { BEV_PN_DRAFT = null; renderBevPn(); }
+            else if (a === 'reset' && BEV_PN_DRAFT) { BEV_PN_DRAFT = pnDefault(BEV_TRAYS); renderBevPn(); }
+            else if (a === 'save') pnSave();
+            return;
+        }
+        const r = e.target.closest('.lp-pn-rot');
+        if (r && BEV_PN_DRAFT) {
+            const k = r.closest('.lp-pn-card').dataset.tray, p = BEV_PN_DRAFT[k];
+            if (p) { p.o = p.o === 'h' ? 'v' : 'h'; renderBevPn(); }
+        }
+    });
+    /* Drag: only while editing, snapped to 4px, never off the top or the left.
+       Dropped ON another card, the two SWAP places (the office: "drag去隔壁，隔壁的就要
+       往前交换位置"): the other card takes the place this one started from, and this
+       one takes the other card's place. Dropped on empty floor, it stays where it is let go. */
+    (function pnDrag() {
+        let d = null;
+        const cv = document.getElementById('lp-pn-canvas');
+        const under = () => {
+            const cx = d.p.x + d.card.offsetWidth / 2, cy = d.p.y + d.card.offsetHeight / 2;
+            return [...cv.querySelectorAll('.lp-pn-card')].find(c => c !== d.card
+                && cx >= c.offsetLeft && cx <= c.offsetLeft + c.offsetWidth && cy >= c.offsetTop && cy <= c.offsetTop + c.offsetHeight) || null;
+        };
+        cv.addEventListener('pointerdown', e => {
+            if (!BEV_PN_DRAFT || e.target.closest('.lp-pn-rot')) return;
+            const card = e.target.closest('.lp-pn-card'); if (!card) return;
+            const p = BEV_PN_DRAFT[card.dataset.tray]; if (!p) return;
+            d = { card, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y, over: null };
+            card.classList.add('drag'); card.setPointerCapture(e.pointerId); e.preventDefault();
+        });
+        cv.addEventListener('pointermove', e => {
+            if (!d) return;
+            d.p.x = Math.max(0, Math.round((d.x0 + (e.clientX - d.sx) / BEV_PN_ZOOM) / 4) * 4);
+            d.p.y = Math.max(0, Math.round((d.y0 + (e.clientY - d.sy) / BEV_PN_ZOOM) / 4) * 4);
+            d.card.style.left = d.p.x + 'px'; d.card.style.top = d.p.y + 'px';
+            const o = under();
+            if (o !== d.over) { if (d.over) d.over.classList.remove('swap'); d.over = o; if (o) o.classList.add('swap'); }
+        });
+        const end = () => {
+            if (!d) return;
+            const o = d.over, q = o && BEV_PN_DRAFT[o.dataset.tray];
+            if (q) { const tx = q.x, ty = q.y; q.x = d.x0; q.y = d.y0; d.p.x = tx; d.p.y = ty; }
+            d.card.classList.remove('drag'); d = null; renderBevPn();
+        };
+        cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    })();
+    /* What a plot holds, for the card that floats over it. A -R plot has no
+       shape of its own, so it is listed under its parent with its own name. */
+    function bevTipHtml(shapeKey) {
+        const loc = BEV[VIEW]; if (!loc) return '';
+        const plot = String(shapeKey).split('#')[0];
+        const rows = bevRowsOf(loc).filter(r => lpPlotKey(bevParent(r.plot)) === lpPlotKey(plot))
+            .sort((a, b) => lpNatural(a.plot, b.plot) || lpNatural(a.batch, b.batch));
+        const total = rows.reduce((t, r) => t + r.qty, 0);
+        const D = '<span style="color:var(--faint)">–</span>';
+        const many = new Set(rows.map(r => r.plot)).size > 1;
+        const head = `<div class="tt-h"><b>${esc(plot)}</b><span>${rows.length ? nf(total) + ' seedlings' : (BEV_ROWS ? 'Empty' : 'Loading…')}</span></div>`;
+        if (!rows.length) return head + (BEV_ROWS ? '<p class="tt-none">Nothing standing in this plot today.</p>' : '');
+        return head + `<table><thead><tr>${many ? '<th>Plot</th>' : ''}<th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Matured</th><th class="n">Avg height</th><th class="n">Age</th></tr></thead><tbody>`
+            + rows.map(r => `<tr>${many ? `<td>${esc(r.plot)}</td>` : ''}<td>${esc(r.batch)}</td><td>${r.breed ? `<span title="${esc(r.breed)}">${esc(MJMBirdEye.breedShort(r.breed))}</span>` : D}</td><td class="n">${nf(r.qty)}</td>`
+                + `<td>${r.matured ? bevMonth(r.matured) : D}</td>`
+                + `<td class="n">${r.height ? (Math.round(r.height.avg * 10) / 10).toFixed(1) + ' cm<small>' + bevDay(r.height.date) + '</small>' : D}</td>`
+                + `<td class="n">${r.age == null ? D : r.age + 'm'}</td></tr>`).join('')
+            + '</tbody></table>';
+    }
+    let BEV_TIP_PIN = null;
+    function bevTipShow(shapeKey, x, y, pin) {
+        const tip = document.getElementById('lp-bev-tip');
+        tip.innerHTML = bevTipHtml(shapeKey);
+        tip.dataset.plot = String(shapeKey).split('#')[0];
+        tip.classList.remove('hidden'); tip.classList.toggle('pinned', !!pin);
+        const w = tip.offsetWidth, h = tip.offsetHeight, vw = innerWidth, vh = innerHeight;
+        let lx = x + 16, ty = y + 16;
+        if (lx + w > vw - 8) lx = Math.max(8, x - w - 16);
+        if (ty + h > vh - 8) ty = Math.max(8, vh - h - 8);
+        tip.style.left = lx + 'px'; tip.style.top = ty + 'px';
+    }
+    function bevTipHide() { BEV_TIP_PIN = null; document.getElementById('lp-bev-tip').classList.add('hidden'); }
+    // A tap (a phone has no pointing) pins the card until the next tap elsewhere.
+    function bevFocus(shapeKey) {
+        const r = document.querySelector(`#lp-bev-map [data-pm-plot="${CSS.escape(shapeKey)}"]`);
+        const b = r ? r.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+        BEV_TIP_PIN = shapeKey;
+        bevTipShow(shapeKey, b.left + b.width / 2, b.top + b.height / 2, true);
+    }
+    (function bevHover() {
+        const m = document.getElementById('lp-bev-map');
+        m.addEventListener('mousemove', e => {
+            if (BEV_TIP_PIN) return;
+            const sh = e.target.closest('[data-pm-plot]');
+            if (sh) bevTipShow(sh.dataset.pmPlot, e.clientX, e.clientY, false); else bevTipHide();
+        });
+        m.addEventListener('mouseleave', () => { if (!BEV_TIP_PIN) bevTipHide(); });
+        document.addEventListener('click', e => { if (BEV_TIP_PIN && !e.target.closest('#lp-bev-tip') && !e.target.closest('[data-pm-plot]')) bevTipHide(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') bevTipHide(); });
+    })();
+    async function renderBev() {
+        const loc = BEV[VIEW]; if (!loc) return;
+        bevTipHide();
+        const msg = document.getElementById('lp-bev-msg');
+        const say = t => { msg.textContent = t || ''; msg.classList.toggle('hidden', !t); };
+        const sub = document.getElementById('lp-sub');
+        if (!BEV_ROWS) say('Loading…'); else say('');
+        const mapBox = document.getElementById('lp-bev-mapbox');
+        const hasMap = loc !== 'PN' && !!MAPS[lpNurKey(loc)];
+        document.getElementById('lp-bev-pnbox').classList.toggle('hidden', loc !== 'PN');
+        document.getElementById('lp-bev-pnsum').classList.toggle('hidden', loc !== 'PN');
+        mapBox.classList.toggle('hidden', !hasMap);
+        if (hasMap && window.MJMPlotMap) {
+            try {
+                if (!BEV_MAP) {
+                    // The map covers the page (the office: "Map要Cover整个页面").
+                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: 'calc(100vh - 150px)', keepView: 'mjm_lp_bev_view',
+                        statusOf: bevMapStatus, onPlotClick: bevFocus });
+                    await BEV_MAP.load(_supabase, { nurseries: ['BNN', 'UNN 1', 'UNN 2'] });
+                }
+                const n = BEV_MAP.nurseries().find(x => lpNurKey(x.name) === lpNurKey(loc));
+                if (n && BEV[VIEW] === loc) BEV_MAP.setNursery(n.name);
+            } catch (e) { console.warn('[bird eye] map', e); }
+        }
+        await ensureBev();
+        if (BEV[VIEW] !== loc) return;
+        if (BEV_MAP && hasMap) BEV_MAP.refresh();
+        if (loc === 'PN') { renderBevPn(); renderPnSummary(); }
+        if (BEV_ERR) { say('Could not read the plots: ' + BEV_ERR); return; }
+        const rows = bevRowsOf(loc);
+        const total = rows.reduce((t, r) => t + r.qty, 0);
+        const plotsN = new Set(rows.map(r => r.plot)).size;
+        sub.textContent = loc + (rows.length ? ' · ' + nf(total) + ' seedlings · ' + plotsN + (loc === 'PN' ? ' tray' : ' plot') + (plotsN === 1 ? '' : 's')
+            + ' · ' + rows.length + (rows.length === 1 ? ' batch' : ' batches') : '');
+        if (!rows.length) say('Nothing standing in ' + loc + ' today.');
+        else if (!hasMap && loc !== 'PN') say('No map uploaded for ' + loc + '. Upload it in Seedling Stock Management, System Settings.');
+        else say('');
+    }
     const dash = v => (v ? nf(v) : '–');
     let MODEL = null;
     let MAPS = {};        // nursery key -> map image url
@@ -723,7 +1477,7 @@
         if (first) return showPlot(first);
         fillPlotSelect('');
         document.getElementById('lp-detail').classList.add('hidden');
-        document.getElementById('lp-title').textContent = 'Life of Plot';
+        document.getElementById('lp-title').textContent = 'Plot & Cycle Records';
         document.getElementById('lp-sub').textContent = '';
     }
 
@@ -944,9 +1698,9 @@
         fillNurserySelect();
         fillPlotSelect(p.plot);
         document.getElementById('lp-detail').classList.remove('hidden');
-        // The heading is ALWAYS Life of Plot (the office: "标题永远都是life of plot");
-        // which plot or view is open is the line under it.
-        document.getElementById('lp-title').textContent = 'Life of Plot';
+        // The heading is the VIEW open (the office: "里面就是直接是Title就好");
+        // which plot is open is the line under it.
+        document.getElementById('lp-title').textContent = 'Plot & Cycle Records';
         const nurLabel = NURSERY_LABEL[p.nursery];
         document.getElementById('lp-sub').textContent = p.plot + ' · ' + nurLabel;
         history.replaceState(null, '', '#plot=' + encodeURIComponent(p.plot));
@@ -1258,20 +2012,25 @@
        through a hard reload of the page around it. */
     const LP_LOAD = Date.now();
     const PALMS_PAGES = {
-        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'PALMS', sub: 'every plot and the stage it is on.' },
+        'palms-board':  { href: '../nursery_ops/nursery_ops_palms_board.html?embed=1&t=' + LP_LOAD,  title: 'Plot Activity Log Monitoring System (PALMS)', sub: 'every plot and the stage it is on.' },
         'palms-stages': { href: '../nursery_ops/nursery_ops_palms_stages.html?embed=1&t=' + LP_LOAD, title: 'Settings',  sub: 'the stages a plot moves through.' },
     };
+    const LOS_HREF = 'operation_reports.html?view=los&t=' + LP_LOAD;
+    const BEV = { 'bev-bnn': 'BNN', 'bev-pn': 'PN', 'bev-unn1': 'UNN 1', 'bev-unn2': 'UNN 2' };
+    const knownView = v => v === 'record' || v === 'rotation' || v === 'rotprint' || v === 'los' || !!BEV[v] || !!PALMS_PAGES[v];
     function setView(v, quiet) {
         // #view=rotprint (the old side bar entry) opens the grid at its printed version.
         const toPrint = v === 'rotprint';
         if (toPrint) v = 'rotation';
-        VIEW = (v === 'record' || v === 'rotation') ? v : (PALMS_PAGES[v] ? v : 'plots');
+        VIEW = (v === 'record' || v === 'rotation' || v === 'los' || BEV[v]) ? v : (PALMS_PAGES[v] ? v : 'plots');
         document.querySelectorAll('#lp-side .lp-side-b').forEach(b => b.classList.toggle('on', b.dataset.view === VIEW));
         document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
         document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
+        document.getElementById('lp-bev').classList.toggle('hidden', !BEV[VIEW]);
+        document.getElementById('lp-los').classList.toggle('hidden', VIEW !== 'los');
         if (VIEW === 'palms-stages') renderSettings();
         if (MODEL) renderHeadTabs();
         if (PALMS_PAGES[VIEW]) {
@@ -1283,19 +2042,30 @@
             document.getElementById('lp-palms-frame').classList.toggle('hidden', st);
             document.getElementById('lp-palms-frame-st').classList.toggle('hidden', !st);
             if (fr.getAttribute('src') !== pg.href) fr.setAttribute('src', pg.href);
-            document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = pg.title;
+            document.getElementById('lp-title').textContent = (VIEW === 'palms-board' ? 'PALMS' : pg.title);
+            document.getElementById('lp-sub').textContent = VIEW === 'palms-board' ? pg.title : '';
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             syncPalmsNursery();
+        } else if (BEV[VIEW]) {
+            document.getElementById('lp-title').textContent = 'Bird Eye View';
+            document.getElementById('lp-sub').textContent = BEV[VIEW];
+                        if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
+            renderBev();
+        } else if (VIEW === 'los') {
+            const fr = document.getElementById('lp-los-frame');
+            if (fr.getAttribute('src') !== LOS_HREF) fr.setAttribute('src', LOS_HREF);
+            document.getElementById('lp-title').textContent = 'Life of Seedlings';
+            document.getElementById('lp-sub').textContent = '';
+            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
         } else if (VIEW === 'rotation') {
-            document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = 'Sales and Transplant Cycles';
+            document.getElementById('lp-title').textContent = 'Sales & Transplanting Performance';
+            document.getElementById('lp-sub').textContent = '';
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             const done = renderRotation();
             if (toPrint) Promise.resolve(done).then(() => { const el = document.getElementById('lp-rotp'); if (el) el.scrollIntoView({ block: 'start' }); });
         } else if (VIEW === 'record') {
-            document.getElementById('lp-title').textContent = 'Life of Plot';
-            document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+            document.getElementById('lp-title').textContent = 'Annual Transplanting Records';
+            document.getElementById('lp-sub').textContent = REC_YEAR;
             if (!quiet) history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
             renderRecord();
         } else if (!quiet) {
@@ -1759,8 +2529,16 @@
     function lpRotSize() {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap'), grid = document.getElementById('lp-rot-all');
         if (!wrap || !grid || !ROT_NM) { if (grid) grid.style.gridTemplateColumns = ''; return; }
+        // Measured with no width of our own, then the strip is set to EXACTLY twelve months:
+        // the floor leaves a few pixels of slack, and a slack wider than the gap shows a sliver
+        // of a thirteenth month at the right edge, a month cut in half.
+        wrap.style.width = '';
         const w = wrap.clientWidth;
-        if (w > 0) ROT_COLW = Math.max(66, Math.floor((w - ROT_FIXED - 11 * ROT_GAP) / 12));
+        if (w > 0) {
+            ROT_COLW = Math.max(66, Math.floor((w - ROT_FIXED - 11 * ROT_GAP) / 12));
+            const exact = ROT_FIXED + 12 * ROT_COLW + 11 * ROT_GAP;
+            if (exact < w) wrap.style.width = exact + 'px';
+        }
         grid.style.gridTemplateColumns = `64px 56px repeat(${ROT_NM}, ${ROT_COLW}px)`;
     }
     const lpRotYearW = () => 12 * (ROT_COLW + ROT_GAP);
@@ -1851,8 +2629,8 @@
         [nowY, String(+nowY + 1)].forEach(y => { if (!years.includes(y)) years.push(y); });
         years.sort();
         if (!REC_YEAR || !years.includes(REC_YEAR)) REC_YEAR = years.includes(nowY) ? nowY : years[years.length - 1];
-        document.getElementById('lp-title').textContent = 'Life of Plot';
-        document.getElementById('lp-sub').textContent = 'Transplant Record ' + REC_YEAR;
+        document.getElementById('lp-title').textContent = 'Annual Transplanting Records';
+        document.getElementById('lp-sub').textContent = REC_YEAR;
         document.getElementById('lp-year-row').innerHTML = years.slice().reverse().map(y => chip('year', y, y, y === REC_YEAR)).join('');
         const R = buildTransplantYear(MODEL, REC_YEAR);
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -2082,9 +2860,9 @@
             lpRedecorate();
             const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
             REC_YEAR = (location.hash.match(/year=(\d{4})/) || [])[1] || '';
-            const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+            const viewIn = (location.hash.match(/view=([a-z0-9-]+)/) || [])[1] || '';
             if (deep) showPlot(deep);
-            else if (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn]) setView(viewIn);
+            else if (knownView(viewIn)) setView(viewIn);
             else showList();
         } catch (e) {
             document.getElementById('lp-status').textContent = 'Could not read the plot records: ' + (e && e.message ? e.message : e);
@@ -2127,9 +2905,9 @@
     });
     window.addEventListener('hashchange', () => {
         const deep = decodeURIComponent((location.hash.match(/plot=([^&]+)/) || [])[1] || '');
-        const viewIn = (location.hash.match(/view=([a-z-]+)/) || [])[1] || '';
+        const viewIn = (location.hash.match(/view=([a-z0-9-]+)/) || [])[1] || '';
         if (MODEL && deep) showPlot(deep);
-        else if (MODEL && (viewIn === 'record' || viewIn === 'rotation' || viewIn === 'rotprint' || PALMS_PAGES[viewIn])) setView(viewIn);
+        else if (MODEL && knownView(viewIn)) setView(viewIn);
         else if (MODEL) showList();
     });
 
@@ -2138,7 +2916,7 @@
             await MJMAccess.load(_supabase);
             if (!MJMAccess.user()) { window.location.href = 'operation_dashboard.html'; return; }
             if (!MJMAccess.canOpenOperationPage('lifeplot')) {
-                document.getElementById('lp-status').textContent = 'You do not have access to Life of Plot.';
+                document.getElementById('lp-status').textContent = 'You do not have access to Nursery Overview.';
                 return;
             }
             await load();

@@ -189,6 +189,22 @@
        (the office: "保留palms的map … 在palms上面加上猫猫"). No decorate,
        no layer content, which is how every caller before this behaves. */
     let decorate = typeof o.decorate === 'function' ? o.decorate : null;
+    /* keepView: a localStorage key. With it, the zoom and pan of each
+       nursery are kept on this machine, so a map left at 150% opens at 150%
+       again after another tab or a reload (the office: "Zoom到多少%, 那个%
+       一直都Remain"). No key, nothing is kept, which is every caller before
+       this. Every read and write is wrapped: storage may be blocked. */
+    const keepKey = typeof o.keepView === 'string' && o.keepView ? o.keepView : null;
+    function keptAll() { try { return JSON.parse(localStorage.getItem(keepKey) || '{}') || {}; } catch (e) { return {}; } }
+    function keptView(name) {
+      if (!keepKey || !name) return null;
+      const v = keptAll()[name];
+      return v && isFinite(v.zoom) ? { zoom: Math.max(0.5, Math.min(5, +v.zoom)), panX: +v.panX || 0, panY: +v.panY || 0 } : null;
+    }
+    function keepView() {
+      if (!keepKey || !active) return;
+      try { const all = keptAll(); all[active] = { zoom: z.zoom, panX: z.panX, panY: z.panY }; localStorage.setItem(keepKey, JSON.stringify(all)); } catch (e) {}
+    }
 
     injectCss();
 
@@ -280,6 +296,7 @@
       elStage.style.transform = `translate(${z.panX}px, ${z.panY}px) scale(${z.zoom})`;
       elLabels.style.setProperty('--pm-zoom', z.zoom);
       elLvl.textContent = Math.round(z.zoom * 100) + '%';
+      keepView();
     }
 
     function zoomBy(d) {
@@ -384,7 +401,7 @@
 
     function setNursery(name) {
       active = name;
-      z = { zoom: 1, panX: 0, panY: 0 };
+      z = keptView(name) || { zoom: 1, panX: 0, panY: 0 };
       renderTabs();
       const n = nurseries.find((x) => x.name === name);
       const hasMap = !!(n && n.map_image_url);

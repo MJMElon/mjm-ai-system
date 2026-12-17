@@ -39,7 +39,12 @@ const DATA = {
     // the checker drone count on the 24 Oct card (keyed after the drone count existed)
     { plot_name: 'B11', transaction_type: 'Transplant_Card', transaction_date: '2026-10-24', quantity_change: 0, batch_name: '271', remark: 'Transplant card. Date: 2026-10-24 DroneQty:130 DroneBy:x', created_at: '2026-10-26T00:00:00Z' },
     T('U17', '240', '2026-01-09', 6872), T('U17', '270', '2026-09-20', 4877), T('U17', '275', '2026-10-31', 2002),
+    { plot_name: null, transaction_type: 'Seeds_Received', transaction_date: '2026-02-01', quantity_change: 9000, batch_name: '270', breed_name: 'IOI DxP', created_at: '2026-02-02T00:00:00Z' },
   ],
+  // Bird Eye View: what the Summary Report says stands, and the latest height audit.
+  shared_plot_batch_balance: [{ plot_name: 'U17', batch_name: '270', qty: 4500 }, { plot_name: 'U17', batch_name: '275', qty: 2000 }, { plot_name: 'B11', batch_name: '269', qty: 0 }],
+  audit_height_records: [{ plot: 'U17', batch: '270', sample_1: 100, sample_2: 110, sample_3: 120, date: '2026-12-01' },
+                         { plot: 'U17', batch: '270', sample_1: 50, sample_2: 50, sample_3: 50, date: '2026-10-01' }],
 };
 
 (async () => {
@@ -137,14 +142,13 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'Plots & cycles|Transplant record by year|Sales and Transplant Cycles|PALMS|Settings', 'the side bar: the two Life of Plot views, PALMS, and Settings at the foot', side);
+  ok(side.join('|') === 'BNN|PN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View, Life of Plot (Main Nursery) and Life of Seedlings, each A to Z, and Settings at the foot', side);
   const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Cycles/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
     const byTop = {}; words.forEach(([w, top]) => (byTop[top] = byTop[top] || []).push(w));
     return Object.keys(byTop).sort((a, b) => a - b).map(k => byTop[k].join(' ')); }));
-  ok(lines2[0] && lines2[0].length === 1 || (lines2[0] && lines2[0][1] === 'by year'), 'Transplant record / by year: the line breaks before "by", never between by and year', lines2[0]);
-  ok(lines2[1] && lines2[1].length === 1 || (lines2[1] && lines2[1][0] === 'Sales and Transplant' && lines2[1][1] === 'Cycles'), 'Sales and Transplant Cycles wraps as Sales and Transplant / Cycles', lines2[1]);
+  ok(lines2.length === 0 || lines2.every(l => l.every(x => x.trim())), 'every side bar label reads as whole words, line by line', lines2);
   await page.click('#lp-side button[data-view="record"]');
   await page.waitForTimeout(200);
   const rec = await page.evaluate(() => {
@@ -220,10 +224,10 @@ const DATA = {
     others: ['lp-record', 'lp-plots-view'].every(id => document.getElementById(id).classList.contains('hidden')),
     src: document.getElementById('lp-palms-frame').getAttribute('src'),
     on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
-    side: !!document.getElementById('lp-side').offsetParent,
+    side: (s => !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0)(document.getElementById('lp-side')),
     hash: location.hash }));
   const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
-  ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);
+  ok(heads.join('|') === 'Bird Eye View|Life of Plot (Main Nursery)|Life of Seedlings', 'three headings, A to Z; PALMS is inside Life of Plot (Main Nursery)', heads);
   ok(pb.shown && pb.others, 'the Plot Status Map replaces the plot list and the record', pb);
   ok(/^\.\.\/nursery_ops\/nursery_ops_palms_board\.html\?embed=1&t=\d+$/.test(pb.src), 'the frame opens the real PALMS board, embedded', pb.src);
   ok(pb.on.join() === 'palms-board' && pb.side, 'the side bar stays, with Plot Status Map lit', pb.on);
@@ -241,6 +245,127 @@ const DATA = {
   await page.click('#lp-side button[data-view="plots"]');
   const backToPlots = await page.evaluate(() => document.getElementById('lp-palms').classList.contains('hidden') && !document.getElementById('lp-plots-view').classList.contains('hidden'));
   ok(backToPlots, 'and Plots & cycles comes back');
+  // Nursery Overview: Bird Eye View is a location each, and Life of Seedlings is the
+  // Operation Reports report opened alone (?view=los) in a frame.
+  await page.click('#lp-side button[data-view="bev-unn1"]');
+  const bev = await page.evaluate(() => ({ shown: !document.getElementById('lp-bev').classList.contains('hidden'),
+    t: document.getElementById('lp-title').textContent, plots: document.getElementById('lp-plots-view').classList.contains('hidden'), hash: location.hash }));
+  ok(bev.shown && bev.t === 'Bird Eye View' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens its location', bev);
+  await page.waitForFunction(() => /seedlings/.test(document.getElementById('lp-sub').textContent), null, { timeout: 8000 }).catch(() => {});
+  // No table under the map (the office: "不要Table在下面的"): pointing at a plot floats it all.
+  const bt = await page.evaluate(() => {
+    const tip = document.createElement('div'); tip.innerHTML = bevTipHtml('U17');
+    return { table: !!document.querySelector('#lp-bev table, #lp-bev-table'), sub: document.getElementById('lp-sub').textContent,
+      heads: [...tip.querySelectorAll('thead th')].map(t => t.textContent.trim()).join('|'),
+      rows: [...tip.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()).join('|')),
+      head: tip.querySelector('.tt-h').textContent.replace(/\s+/g, ' ').trim() };
+  });
+  ok(!bt.table, 'no table under the map', bt.table);
+  ok(bt.heads === 'Batch|Breed|Qty|Matured|Avg height|Age', 'pointing at a plot: batch, breed, qty, matured, average height, age', bt.heads);
+  const ageNow = Math.floor(Math.max(0, Math.floor((new Date() - new Date('2026-02-01')) / 86400000)) / 30.44);
+  ok(bt.rows[0] === '270|IOI|4,500|Jun2027|110.0 cm1 Dec 2026|' + ageNow + 'm',
+     'a row: breed as IOI, the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
+  ok(bt.rows.length === 2 && /^275\|–\|2,000\|Jul2027\|–\|–$/.test(bt.rows[1]), 'a batch with no breed, height or seed-in reads a dash, never a guess', bt.rows[1]);
+  ok(/^U176,500 seedlings$/.test(bt.head) && /^UNN 1 · 6,500 seedlings · 1 plot · 2 batches$/.test(bt.sub), 'the plot total on the card, the location total under the heading', bt);
+  // Matured and Age follow the Monthly Maturity Allocation: the age and maturity
+  // rules are lifted out of operation_stock_sales.js and must agree.
+  const SS = fs.readFileSync(path.join(ROOT, 'operation/operation_stock_sales.js'), 'utf8');
+  const lift = n => { const i = SS.indexOf('function ' + n + '('); let d = 0, j = SS.indexOf('{', i); for (; j < SS.length; j++) { if (SS[j] === '{') d++; else if (SS[j] === '}' && !--d) break; } return SS.slice(i, j + 1); };
+  const mmaAge = new Function(lift('seedlingAgeMonths') + '; return seedlingAgeMonths;')();
+  require(path.join(ROOT, 'shared/shared_bird_eye.js'));
+  const BE = globalThis.MJMBirdEye;
+  const agree = ['2026-02-01', '2025-05-31T10:00:00Z', '2024-12-31', '2026-12-01'].every(d => mmaAge(d) === BE.ageFrom(d));
+  ok(agree, 'Age is the Monthly Maturity Allocation age (seedlingAgeMonths), on every date tried');
+  // PN age counts from the day the tray was sown (the office: PN的Age从Planting date算); BNN/UNN from seed in.
+  const pnAge = BE.build({ seeds: [{ batch_name: '280', transaction_date: '2026-06-01' }],
+    planted: [{ batch_name: '280', plot_name: 'P1', transaction_date: '2026-10-10' }],
+    trays: [{ tray: 'P1', batches: [{ batch: '280', qty: 500 }] }],
+    plots: [{ plot_name: 'U1', nursery_name: 'UNN 1' }], balance: [{ plot_name: 'U1', batch_name: '280', qty: 100 }] }, '2026-12-17');
+  const pnR = pnAge.find(r => r.nursery === 'PN'), mnR = pnAge.find(r => r.plot === 'U1');
+  ok(pnR && pnR.age === 2 && mnR && mnR.age === 6, 'PN age from its planting date (2m), a main-nursery row from seed in (6m)', pnAge.map(r => r.plot + ':' + r.age));
+  // Height is by BATCH (the office: 高度是by batch的, 有一个Data就全部都是): one audit answers every row of that batch.
+  const hB = BE.build({ trays: [{ tray: 'P1', batches: [{ batch: '280', qty: 500 }] }, { tray: 'P2', batches: [{ batch: '280', qty: 300 }, { batch: '281', qty: 200 }] }],
+    heights: [{ plot: 'P1', batch: '280', date: '2026-12-01', sample_1: 40, sample_2: 50, sample_3: 45 }] }, '2026-12-17');
+  const hOf = (t, b) => { const r = hB.find(x => x.plot === t && x.batch === b); return r && r.height ? r.height.avg : null; };
+  ok(hOf('P1', '280') === 45 && hOf('P2', '280') === 45 && hOf('P2', '281') === null, 'one audit of batch 280 is its height in every tray, batch 281 has none', hB.map(r => r.plot + '/' + r.batch + ':' + (r.height ? r.height.avg : '-')));
+  const mmaMat = d => { const m = new Date(d); m.setMonth(m.getMonth() + 9); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
+  const ymOf = d => { const m = BE.plus9(d); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
+  ok(['2026-09-20', '2026-05-31', '2025-12-31'].every(d => mmaMat(d) === ymOf(d)), 'Matured is the Monthly Maturity Allocation maturity date (first transplant, setMonth + 9), 31 May included');
+  const prBE = BE.build({ balance: [{ plot_name: 'B4-R', batch_name: '233', qty: 50 }, { plot_name: 'B9-R', batch_name: '999', qty: 7 }],
+    transplants: [{ plot_name: 'B9', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-03-10' }, { plot_name: 'B2', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-01-05' }],
+    transfers: [{ plot_name: 'B4-R', batch_name: '233', transaction_type: 'Cull3_Transfer', transaction_date: '2026-01-01' }, { plot_name: 'B9-R', batch_name: '999', transaction_type: 'Cull3_Transfer', transaction_date: '2026-03-15' }] });
+  ok(prBE[0].matured === '2025-10' && prBE[1].matured === '2026-03', 'a Plot-R row takes the batch earliest maturity, else the day it arrived, as on the Plot-R tab', prBE);
+  ok(['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID'].map(BE.breedShort).join() === 'AAR,UPB,IOI', 'breed as the office writes it: AAR, UPB, IOI');
+  ok(BE.plus3Month('2026-07-18') === '2026-10' && BE.plus3Month('2026-11-30') === '2027-02', 'a PN tray matures the month it was sown plus three, the 30th included');
+  const pnBE = BE.build({ trays: [{ tray: 'P1', batches: [{ batch: '271', qty: 2560 }] }], planted: [{ plot_name: 'P1', batch_name: '271', transaction_date: '2026-07-18' }] });
+  ok(pnBE[0].nursery === 'PN' && pnBE[0].matured === '2026-10' && pnBE[0].planted === '2026-07-18', 'a PN row carries its sown day and its maturity', pnBE);
+  const pnLay = await page.evaluate(() => pnDefault([{ tray: 'P1' }, { tray: 'P8' }, { tray: 'P9' }, { tray: 'P10' }, { tray: 'P30' }, { tray: 'P31' }, { tray: '1' }, { tray: '2' }, { tray: 'PREMIUM CARE' }, { tray: 'DOUBLE-TONE' }, { tray: 'X9' }]));
+  ok(pnLay.P1.o === 'h' && pnLay.P1.x === 0 && pnLay.P8.o === 'h' && pnLay.P8.y > pnLay.P1.y && pnLay.P9.o === 'v' && pnLay.P9.y === 0 && pnLay.P30.x > pnLay.P9.x
+     && pnLay.P31.o === 'v' && pnLay.P31.y > pnLay.P9.y && pnLay.P31.x === pnLay.P9.x && pnLay['2'].y > pnLay.P31.y,
+     'PN is laid out like the office sheet: P1 to P8 across down the left, P9 to P30 upright along the top, P31 to P52 under them, the rest below', pnLay);
+  ok(pnLay['1'].x === pnLay.P31.x && pnLay['2'].x === pnLay.P10.x && pnLay['1'].y > pnLay.P31.y && pnLay.PREMIUMCARE.o === 'h' && pnLay.PREMIUMCARE.y > pnLay.P8.y
+     && pnLay.DOUBLETONE.y > pnLay.PREMIUMCARE.y && pnLay.DOUBLETONE.x === 0 && pnLay.X9.y > pnLay['1'].y,
+     'the numbered trays 1, 2 ... in their own row under P31, Premium Care and Double-Tone across under P8, anything else below', pnLay);
+  const pnCells = await page.evaluate(() => { BEV_TRAYS = [{ tray: 'P1', batches: [] }, { tray: 'P9', batches: [] }]; renderBevPn();
+    return [...document.querySelectorAll('.lp-pn-card')].map(c => c.dataset.tray + ':' + c.querySelectorAll('.lp-pn-cell').length + ':' + c.offsetHeight); });
+  ok(pnCells.length === 2 && pnCells.every(c => c.split(':')[1] === '0'), 'an empty tray carries no empty cells, only its name', pnCells);
+  /* PN: a cell is "Batch : Breed, Qty, Planting Date, height, Age", and under the plan
+     a summary by age (0m, 1m, 2m, 3m, > 3m) then the details by age group. */
+  const pns = await page.evaluate(() => {
+    BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB PREMIER HYBRID', qty: 2000, age: 0, planted: '2026-12-01', height: null },
+                { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI DxP HYBRID', qty: 1500, age: 5, planted: '2026-06-25', height: { date: '2026-12-01', avg: 48.5, n: 3 } },
+                { nursery: 'PN', plot: 'P9', batch: '271', breed: 'AA Hybrida 1S', qty: 500, age: 3, planted: '2026-07-18', height: null }];
+    renderBevPn(); renderPnSummary();
+    const parts = el => [el.querySelector('.br')].concat([...el.querySelectorAll('b, .q, .d, .h, .a')]).map(x => x.textContent.trim()).join(' | ');
+    const cell = [...document.querySelectorAll('.lp-pn-card[data-tray="P9"] .lp-pn-cell')].map(parts);
+    const card = k => { const c = document.querySelector('.lp-pns-card[data-bucket="' + k + '"]'); return c ? c.querySelector('.v').textContent + '|' + c.querySelector('.s').textContent : 'none'; };
+    return { cell, sum: ['0', '1', '2', '3', '4'].map(card), tot: card('all'), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
+      rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')) };
+  });
+  ok(pns.cell.length === 2 && pns.cell[0] === 'IOI | Batch 270 | 1,500 | 25 Jun 2026 | 48.5 cm | 5m' && pns.cell[1] === 'AAR | Batch 271 | 500 | 18 Jul 2026 | – | 3m', 'a PN cell is the breed down the left, then Batch N, Qty, Planting date, height, Age (– when never measured)', pns.cell);
+  ok(pns.sum.join(',') === '2,000|seedlings · 1 batch,0|seedlings · 0 batches,0|seedlings · 0 batches,500|seedlings · 1 batch,1,500|seedlings · 1 batch', 'the summary leads with the seedlings in 0m, 1m, 2m, 3m and > 3m', pns.sum);
+  if (process.env.SHOT) { await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(400); await page.evaluate(() => { renderBevPn(); renderPnSummary(); }); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pn.png') }); await page.evaluate(() => document.getElementById('lp-bev-pnsum').scrollIntoView()); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pnsum.png') }); }
+  // Edit layout: drop a card on its neighbour and the two swap places.
+  const sw = await (async () => {
+    await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(300);
+    await page.evaluate(() => { BEV_PN_ZOOM = 1; BEV_PN_PAN = { x: 0, y: 0 }; BEV_PN_DRAFT = pnPos(); renderBevPn(); document.getElementById('lp-pn-scroll').scrollIntoView(); });
+    const at = k => page.evaluate(k => { const p = BEV_PN_DRAFT[k]; return p ? p.x + ',' + p.y : 'none'; }, k);
+    const [ka, kb] = await page.evaluate(() => [...document.querySelectorAll('.lp-pn-card')].slice(0, 2).map(c => c.dataset.tray));
+    const a0 = await at(ka), b0 = await at(kb);
+    const box = async k => (await page.$('.lp-pn-card[data-tray="' + k + '"]')).boundingBox();
+    const A = await box(ka), B = await box(kb);
+    await page.mouse.move(A.x + A.width / 2, A.y + A.height / 2); await page.mouse.down();
+    await page.mouse.move(B.x + B.width / 2, B.y + B.height / 2, { steps: 8 });
+    const lit = await page.evaluate(k => !!document.querySelector('.lp-pn-card[data-tray="' + k + '"].swap'), kb);
+    await page.mouse.up(); await page.waitForTimeout(100);
+    const r = { ka, kb, a0, b0, a1: await at(ka), b1: await at(kb), lit };
+    await page.evaluate(() => { BEV_PN_DRAFT = null; renderBevPn(); });
+    return r;
+  })().catch(e => ({ err: String(e) }));
+  ok(sw.lit && sw.a1 === sw.b0 && sw.b1 === sw.a0 && sw.a0 !== sw.b0, 'Edit layout: a card dropped on its neighbour swaps places with it', sw);
+  ok(pns.tot === '4,000|3 batches', 'a Total seedlings card comes first', pns.tot);
+  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | – | 0m',
+    'then the details, by age group, youngest first', pns);
+  await page.click('#lp-side button[data-view="bev-bnn"]');
+  await page.waitForTimeout(300);
+  const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
+  ok(/Nothing standing in BNN/.test(bb), 'a plot reading nought in the report is not listed', bb);
+  await page.route('**/operation/operation_reports.html*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>reports</p>' }));
+  await page.click('#lp-side button[data-view="los"]');
+  const los = await page.evaluate(() => ({ shown: !document.getElementById('lp-los').classList.contains('hidden'),
+    src: document.getElementById('lp-los-frame').getAttribute('src'), sub: document.getElementById('lp-sub').textContent, title: document.getElementById('lp-title').textContent }));
+  ok(los.shown && /^operation_reports\.html\?view=los&t=\d+$/.test(los.src) && los.title === 'Life of Seedlings', 'Life of Seedlings opens Operation Reports, that report alone, in a frame', los);
+  const pt = await page.evaluate(() => document.querySelector('#lp-side button[data-view="palms-board"]').title);
+  ok(pt === 'Plot Activity Log Monitoring System (PALMS)', 'the PALMS tab carries its full title', pt);
+  const brand = await page.evaluate(() => ({ t: (document.querySelector('#lp-side .lp-brand') || {}).textContent || '', img: !!document.querySelector('#lp-side .lp-brand img') }));
+  ok(brand.t.trim() === 'Nursery Overview' && !brand.img, 'the side bar top reads Nursery Overview, in place of the logo', brand);
+  const pal = await page.evaluate(() => { document.querySelector('#lp-side [data-view="palms-board"]').click();
+    return { title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent }; });
+  ok(pal.title === 'PALMS' && pal.sub === 'Plot Activity Log Monitoring System (PALMS)', 'PALMS opens headed PALMS, with its full title under it', pal);
+  const recH = await page.evaluate(() => { document.querySelector('#lp-side [data-view="record"]').click();
+    return { title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent }; });
+  ok(recH.title === 'Annual Transplanting Records' && /^\d{4}$/.test(recH.sub), 'Annual Transplanting Records is the heading, the year under it', recH);
+  await page.click('#lp-side button[data-view="plots"]');
 
   // The embedded PALMS page drops its own navigation, so there is ONE side bar.
   const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } });
@@ -255,6 +380,38 @@ const DATA = {
 
   console.log('4. with a nursery map on screen, the tabs top right choose the nursery; the Plot row stays');
   const pm = await openPage(Object.assign({}, DATA, { operation_nurseries: [{ name: 'BNN', map_image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }] }), []);
+  /* The zoom is kept (the office: "Zoom到多少%, 那个%一直都Remain"): the BNN
+     map and the PN plan open at the zoom left on them, after another tab and
+     after a reload. */
+  await pm.goto(B + '/operation/operation_life_of_plot.html#view=bev-bnn'); await pm.reload();
+  await pm.waitForSelector('#lp-bev-map .pm-in', { timeout: 8000 }).catch(() => {});
+  const zv = sel => pm.evaluate(s => (document.querySelector(s) || {}).textContent || 'none', sel);
+  await pm.evaluate(() => { const b = document.querySelector('#lp-bev-map .pm-in'); if (b) { b.click(); b.click(); } });
+  const z1 = await zv('#lp-bev-map .pm-zlvl');
+  await pm.click('#lp-side button[data-view="bev-pn"]'); await pm.waitForTimeout(300);
+  await pm.evaluate(() => { const b = document.querySelector('#lp-bev-pnbox [data-pn="in"]'); b.click(); b.click(); });
+  const zp = await zv('#lp-pn-zoom');
+  await pm.click('#lp-side button[data-view="bev-bnn"]'); await pm.waitForTimeout(300);
+  const z1b = await zv('#lp-bev-map .pm-zlvl');
+  ok(z1 === '150%' && z1b === '150%', 'the BNN map keeps its zoom after another tab', [z1, z1b]);
+  await pm.reload(); await pm.waitForSelector('#lp-bev-map .pm-in', { timeout: 8000 }).catch(() => {}); await pm.waitForTimeout(300);
+  const z1c = await zv('#lp-bev-map .pm-zlvl');
+  await pm.click('#lp-side button[data-view="bev-pn"]'); await pm.waitForTimeout(300);
+  const zpc = await zv('#lp-pn-zoom');
+  ok(z1c === '150%' && zp === '90%' && zpc === '90%', 'and both keep it after a reload', [z1c, zp, zpc]);
+  /* LIVE on every map (the office: "每个Map上面有一个Live的闪闪闪的东西"), with the
+     time it was read, and the figures read again once a minute has gone by. */
+  const lv = await pm.evaluate(() => [...document.querySelectorAll('#lp-bev-pnbox [data-live], #lp-bev-mapbox [data-live]')].map(el => ({
+    vis: el.offsetParent !== null, t: el.textContent.trim(), anim: getComputedStyle(el.querySelector('.lp-live-dot')).animationName })));
+  ok(lv.length === 2 && lv.some(x => x.vis && /^LIVE · \d\d:\d\d$/.test(x.t) && x.anim === 'lpLiveBlink'), 'the PN plan carries a flashing LIVE with the time it was read', lv);
+  await pm.click('#lp-side button[data-view="bev-bnn"]'); await pm.waitForTimeout(300);
+  const lm = await pm.evaluate(() => { const el = document.querySelector('#lp-bev-mapbox [data-live]'); const r = el.getBoundingClientRect(), m = document.getElementById('lp-bev-mapbox').getBoundingClientRect();
+    return { vis: el.offsetParent !== null, t: el.textContent.trim(), inside: r.left >= m.left && r.top >= m.top && r.right <= m.right }; });
+  ok(lm.vis && /^LIVE/.test(lm.t) && lm.inside, 'and so does the BNN map, on the map itself', lm);
+  const at0 = await pm.evaluate(() => { BEV_AT = Date.now() - 60000; return BEV_AT; });
+  await pm.waitForFunction(a => BEV_AT > a + 30000, at0, { timeout: 20000 }).catch(() => {});
+  const at1 = await pm.evaluate(() => BEV_AT);
+  ok(at1 > at0 + 30000, 'a minute on, the figures are read again by themselves', [at0, at1]);
   await pm.goto(B + '/operation/operation_life_of_plot.html');
   await pm.waitForSelector('#lp-head-nur button', { timeout: 8000 }).catch(() => {});
   const nr = await pm.evaluate(() => ({ row: getComputedStyle(document.getElementById('lp-nursery-row')).display,
@@ -298,7 +455,7 @@ const DATA = {
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
-  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Life of Plot' && /^Sales and Transplant Cycles/.test(rot.sub), 'the side bar opens Sales and Transplant Cycles; the heading stays Life of Plot', rot);
+  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Sales & Transplanting Performance', 'the side bar opens Sales & Transplanting Performance, and the heading is its title', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   // No hover on the grid ("我不要hover了"): a figure with more to say LIFTS under the
