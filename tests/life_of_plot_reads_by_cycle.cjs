@@ -283,6 +283,11 @@ const DATA = {
     plots: [{ plot_name: 'U1', nursery_name: 'UNN 1' }], balance: [{ plot_name: 'U1', batch_name: '280', qty: 100 }] }, '2026-12-17');
   const pnR = pnAge.find(r => r.nursery === 'PN'), mnR = pnAge.find(r => r.plot === 'U1');
   ok(pnR && pnR.age === 2 && mnR && mnR.age === 6, 'PN age from its planting date (2m), a main-nursery row from seed in (6m)', pnAge.map(r => r.plot + ':' + r.age));
+  // Height is by BATCH (the office: 高度是by batch的, 有一个Data就全部都是): one audit answers every row of that batch.
+  const hB = BE.build({ trays: [{ tray: 'P1', batches: [{ batch: '280', qty: 500 }] }, { tray: 'P2', batches: [{ batch: '280', qty: 300 }, { batch: '281', qty: 200 }] }],
+    heights: [{ plot: 'P1', batch: '280', date: '2026-12-01', sample_1: 40, sample_2: 50, sample_3: 45 }] }, '2026-12-17');
+  const hOf = (t, b) => { const r = hB.find(x => x.plot === t && x.batch === b); return r && r.height ? r.height.avg : null; };
+  ok(hOf('P1', '280') === 45 && hOf('P2', '280') === 45 && hOf('P2', '281') === null, 'one audit of batch 280 is its height in every tray, batch 281 has none', hB.map(r => r.plot + '/' + r.batch + ':' + (r.height ? r.height.avg : '-')));
   const mmaMat = d => { const m = new Date(d); m.setMonth(m.getMonth() + 9); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
   const ymOf = d => { const m = BE.plus9(d); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
   ok(['2026-09-20', '2026-05-31', '2025-12-31'].every(d => mmaMat(d) === ymOf(d)), 'Matured is the Monthly Maturity Allocation maturity date (first transplant, setMonth + 9), 31 May included');
@@ -304,7 +309,7 @@ const DATA = {
   const pnCells = await page.evaluate(() => { BEV_TRAYS = [{ tray: 'P1', batches: [] }, { tray: 'P9', batches: [] }]; renderBevPn();
     return [...document.querySelectorAll('.lp-pn-card')].map(c => c.dataset.tray + ':' + c.querySelectorAll('.lp-pn-cell').length + ':' + c.offsetHeight); });
   ok(pnCells.length === 2 && pnCells.every(c => c.split(':')[1] === '0'), 'an empty tray carries no empty cells, only its name', pnCells);
-  /* PN: a cell is "Batch : Breed, Qty, Planting Date, Age, ? cm", and under the plan
+  /* PN: a cell is "Batch : Breed, Qty, Planting Date, height, Age", and under the plan
      a summary by age (0m, 1m, 2m, 3m, > 3m) then the details by age group. */
   const pns = await page.evaluate(() => {
     BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB PREMIER HYBRID', qty: 2000, age: 0, planted: '2026-12-01', height: null },
@@ -317,9 +322,9 @@ const DATA = {
     return { cell, sum: ['0', '1', '2', '3', '4'].map(card), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
       rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')) };
   });
-  ok(pns.cell.length === 2 && pns.cell[0] === '270 : IOI | 1,500 | 25 Jun 2026 | 5m | 48.5 cm' && pns.cell[1] === '271 : AAR | 500 | 18 Jul 2026 | 3m | ? cm', 'a PN cell is Batch : Breed, Qty, Planting date, Age, cm (? when never measured)', pns.cell);
+  ok(pns.cell.length === 2 && pns.cell[0] === '270 : IOI | 1,500 | 25 Jun 2026 | 48.5 cm | 5m' && pns.cell[1] === '271 : AAR | 500 | 18 Jul 2026 | – | 3m', 'a PN cell is Batch : Breed, Qty, Planting date, height, then Age under it (– when never measured)', pns.cell);
   ok(pns.sum.join(',') === '1|batch · 2,000 seedlings,0|batches · 0 seedlings,0|batches · 0 seedlings,1|batch · 500 seedlings,1|batch · 1,500 seedlings', 'the summary counts 0m, 1m, 2m, 3m and > 3m', pns.sum);
-  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | 0m | ? cm',
+  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | – | 0m',
     'then the details, by age group, youngest first', pns);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);

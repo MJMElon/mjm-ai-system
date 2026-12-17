@@ -196,6 +196,15 @@
         if ((Number(bq.qty) || 0) > 0) row('PN', t.tray, bq.batch, Number(bq.qty), true);
       });
     });
+    // Height is by BATCH (the office: 高度是by batch的, 有一个Data就全部都是):
+    // a row with no audit of its own takes the latest audit of that batch
+    // anywhere, so one measurement answers for every plot and tray it is in.
+    var byBatch = {};
+    out.forEach(function (r) {
+      var b = key(r.batch);
+      if (r.height && (!byBatch[b] || String(r.height.date) > String(byBatch[b].date))) byBatch[b] = r.height;
+    });
+    out.forEach(function (r) { if (!r.height) r.height = byBatch[key(r.batch)] || null; });
     return out;
   }
 
