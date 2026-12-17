@@ -63,7 +63,9 @@ console.log('\n1b. A note counts only once APPROVED');
 const _bd = fs.readFileSync(path.join(ROOT, 'operation/operation_batch_detail.html'), 'utf8');
 const _rp = fs.readFileSync(path.join(ROOT, 'operation/operation_reports.html'), 'utf8');
 check('the batch report asks onlyApproved at all three return reads', (_bd.match(/MJMReturnNotes\.onlyApproved\(/g) || []).length, 3);
-check('both reports ask it of their ledger', (_rp.match(/logsRes\.data = _rnOnlyApproved\(logsRes\.data\)/g) || []).length, 2);
+// One reader now: the Life of Plot report that was the second came off
+// Operation Reports at the office request.
+check('the report asks it of its ledger', (_rp.match(/logsRes\.data = _rnOnlyApproved\(logsRes\.data\)/g) || []).length, 1);
 yes('the maintenance link drops an unapproved return transfer',
   /t === 'Return_Transfer' && !APPROVED\.test/.test(fs.readFileSync(path.join(ROOT, 'shared/shared_plot_movement.js'), 'utf8')));
 yes('Stock & Sales drops an unapproved return transfer, both reads',

@@ -15098,6 +15098,16 @@ as Pending.
 
 `tests/an_added_job_is_a_section_of_its_own.cjs`.
 
+## Operation Reports has no Life of Plot report any more
+
+The office took it off (Dec 2026): Life of Plot is its own page
+(`operation/operation_life_of_plot.html`) and that is where a plot is read.
+The report tab, `runLifeOfPlot`, its unfold rows, its Supplier filter
+(`#f-los-supplier`, which only that report read) and every `isLifePlot`
+branch of `syncFilterVisibility` are gone. A browser that last had it open
+reopens on Life of Seedling (the remembered tab is only kept when it is still
+in `REPORTS`). The Life of Plot PAGE is untouched. Nothing to run.
+
 ## Life of Plot reads a plot by CYCLE, and carries the Transplant Record by year
 
 `operation/operation_life_of_plot.html`. A plot is filled, grown and 3rd
