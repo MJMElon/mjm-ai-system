@@ -15394,6 +15394,17 @@ while the PALMS map loads.
 The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
 same reason: PALMS is reached from Life of Plot now.
 
+**The header and the plot choice are ONE card** (Dec 2026, the office asked for a
+segmented layout): the view title on the left with the open nursery and plot on
+the right (`BNN · B1`, it read `B1 · BNN`), the nursery tabs (`#lp-head-nur`) as
+a full-width segmented control, then the plot row (`#lp-pick`, moved out of the
+plots view into the header and hidden on every other view by `setView`). The ids
+and handlers did not move. The plot row never wraps: it scrolls sideways inside
+the card on a phone. The card is a flex COLUMN with `flex-wrap:nowrap`; a
+wrapping column sizes its line to the widest child, which pushed the card off a
+phone. `tests/life_of_plot_reads_by_cycle.cjs` holds it (SHOT draws
+`lop_head_*.png`). Nothing to run in the database.
+
 **The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds
 the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.

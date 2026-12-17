@@ -436,10 +436,26 @@ const DATA = {
     list: document.getElementById('lp-plots') ? 'a list' : 'none' }));
   ok(nr.row === 'none' && nr.label === 'none', 'the Nursery row below is not drawn; the tabs top right choose it', nr);
   ok(nr.plotRow !== 'none' && nr.plots.join() === 'B11,B13', 'the Plot row stays, following the nursery, with no All plots chip', nr.plots);
-  ok(nr.list === 'none' && /^B11 ·/.test(nr.opened), 'no list of every plot: it opens straight on the first plot of the nursery (B11)', nr);
+  ok(nr.list === 'none' && /· B11$/.test(nr.opened), 'no list of every plot: it opens straight on the first plot of the nursery (B11)', nr);
   const tabsOf = () => pm.evaluate(() => ({ head: [...document.querySelectorAll('#lp-head-nur button')].map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')),
     inMap: document.getElementById('lp-map') ? 'a map panel' : 0 }));
   const t1 = await tabsOf();
+  {
+    /* The header and the plot choice are ONE card: title and BNN · plot on top, the
+       nursery as a full-width segmented control, the plots in one row that scrolls
+       sideways on a phone and never widens the card. */
+    await pm.setViewportSize({ width: 390, height: 760 });
+    await pm.evaluate(() => { document.getElementById('lp-plot-row').innerHTML += Array.from({ length: 14 }, (_, i) => '<button type="button" class="lp-chip">X' + i + '</button>').join(''); });
+    const hc = await pm.evaluate(() => { const h = document.querySelector('.lp-head'), n = document.getElementById('lp-head-nur'), r = document.getElementById('lp-plot-row');
+      return { inHead: h.contains(r) && h.contains(n), sub: document.getElementById('lp-sub').textContent, fits: h.scrollWidth <= h.clientWidth + 1,
+        nurFull: n.getBoundingClientRect().width > h.getBoundingClientRect().width - 40, scrolls: getComputedStyle(r).overflowX, wrap: getComputedStyle(r).flexWrap,
+        oldPanel: !!document.querySelector('#lp-plots-view #lp-pick') }; });
+    ok(hc.inHead && !hc.oldPanel && hc.sub === 'BNN · B11', 'one card: the title, BNN · the plot, the nursery and the plot row', hc);
+    ok(hc.fits && hc.nurFull && hc.scrolls === 'auto' && hc.wrap === 'nowrap', 'on a phone the nursery spans the card and the plot row scrolls inside it', hc);
+    await pm.evaluate(() => fillPlotSelect('B11'));
+    await pm.setViewportSize({ width: 1200, height: 900 });
+  }
+  if (process.env.SHOT) { for (const [w, n] of [[1280, 'desk'], [820, 'tab'], [390, 'phone']]) { await pm.setViewportSize({ width: w, height: 760 }); await pm.waitForTimeout(150); await pm.locator('.lp-head').screenshot({ path: path.join(process.env.SHOT, 'lop_head_' + n + '.png') }); } await pm.setViewportSize({ width: 1200, height: 900 }); }
   ok(t1.head.join() === 'BNN*' && t1.inMap === 0, 'the nursery tabs are top right, once, and Plots & cycles draws no map of its own', t1);
   await pm.click('#lp-side button[data-view="palms-board"]');
   const t2 = await tabsOf();
@@ -868,7 +884,7 @@ const DATA = {
   await p12.waitForTimeout(700);
   const state12 = () => p12.evaluate(() => {
     const i = document.getElementById('lp-hide-done');
-    return { plot: String(document.getElementById('lp-sub').textContent).split(' ·')[0].trim(),
+    return { plot: String(document.getElementById('lp-sub').textContent).split('· ').pop().trim(),
       tick: i ? i.checked : 'no tick drawn',
       cycles: [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join() };
   });

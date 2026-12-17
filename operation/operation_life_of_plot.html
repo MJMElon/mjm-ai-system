@@ -384,6 +384,35 @@
         .lp-page .lp-tab:hover { color:var(--g-800); background:rgba(255,255,255,.7); }
         .lp-page .lp-tab.on { background:var(--g-700); color:#fff; box-shadow:0 1px 2px rgba(16,40,24,.18); }
 
+        /* ---- ONE header card: title row, nursery segmented control, plot row ---- */
+        .lp-page .lp-head { display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; padding:0; margin-bottom:16px; overflow:hidden; }
+        .lp-head-top { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; padding:12px 16px 10px; }
+        .lp-head-top h1 { margin:0; }
+        .lp-page .lp-head-top p { margin:0; text-align:right; font-size:13px; font-weight:600; color:var(--g-700); font-variant-numeric:tabular-nums; }
+        .lp-page .lp-head #lp-head-nur.lp-tabs:has(*) { display:flex; flex-wrap:nowrap; gap:4px; margin:0 16px 12px; padding:3px; background:var(--line-2); border-radius:10px; }
+        .lp-page .lp-head #lp-head-nur .lp-tab { flex:1 1 0; min-width:0; height:32px; line-height:32px; padding:0 10px; border-radius:8px; font-size:13px; font-weight:600; white-space:nowrap; }
+        .lp-page .lp-head #lp-head-nur .lp-tab.on { background:var(--g-700); color:#fff; }
+        #lp-pick.hidden { display:none; }
+        .lp-head-pick { border-top:1px solid var(--line-2); padding:10px 16px 12px; }
+        .lp-head-pick:not(:has(button)) { display:none; }
+        .lp-head-pick .lp-chip-label { margin:0 0 6px; }
+        .lp-head-pick .lp-chip-label.hidden, .lp-head-pick .lp-chips.hidden { display:none; }
+        .lp-head-pick .lp-chips { display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; scrollbar-width:thin; -webkit-overflow-scrolling:touch; padding-bottom:2px; }
+        .lp-head-pick #lp-nursery-row:not(.hidden) { margin-bottom:8px; }
+        .lp-page .lp-head-pick .lp-chip { flex:0 0 auto; height:32px; min-width:52px; padding:0 12px; border:0; border-radius:8px;
+            background:var(--line-2); color:var(--ink-2); font-size:13px; font-weight:600; }
+        .lp-page .lp-head-pick .lp-chip:hover { background:var(--g-100); color:var(--g-800); }
+        .lp-page .lp-head-pick .lp-chip.on { background:var(--g-700); color:#fff; }
+        @media (max-width: 1023.98px) {
+            .lp-head-top { padding:10px 14px 8px; }
+            .lp-page .lp-head #lp-head-nur.lp-tabs:has(*) { margin:0 14px 10px; }
+            .lp-head-pick { padding:10px 14px; }
+        }
+        @media (max-width: 767.98px) {
+            .lp-page .lp-head { padding:0; }
+            .lp-page .lp-head-pick .lp-chip { min-width:48px; padding:0 10px; }
+        }
+
         /* ---- cards, chips ---- */
         .lp-page .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:0 1px 2px rgba(16,40,24,.04); }
         .lp-page .panel.p-6 { padding:16px 20px; }
@@ -690,14 +719,23 @@
 <div class="lp-page">
     <!-- The title on the left, the nursery choice on the right, in one bar.
          The heading is the view open; the line under it the plot, year or full title. -->
+    <!-- ONE card: the view title with the open nursery and plot on the right,
+         the nursery as a segmented control, then the plot row (the office asked
+         for the header and the plot choice as one compact card). The ids and
+         every handler are unchanged; only where they sit moved. -->
     <header class="lp-head">
-        <div class="lp-head-l">
+        <div class="lp-head-top">
             <h1 id="lp-title">Plot &amp; Cycle Records</h1>
             <p id="lp-sub"></p>
         </div>
         <!-- ONE nursery choice for the whole page: the plot map and PALMS both
              follow it, so neither draws tabs of its own. -->
         <div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div>
+        <div id="lp-pick" class="lp-head-pick">
+            <div class="lp-chip-label" id="lp-nursery-label">Nursery</div>
+            <div id="lp-nursery-row" class="lp-chips"></div>
+            <div id="lp-plot-row" class="lp-chips" aria-label="Plot"></div>
+        </div>
     </header>
 
     <div class="lp-shell">
@@ -789,12 +827,6 @@
     </div>
 
     <div id="lp-plots-view">
-    <div class="panel p-6 mb-6 space-y-3" id="lp-pick">
-        <div class="lp-chip-label" id="lp-nursery-label">Nursery</div>
-        <div id="lp-nursery-row" class="lp-chips"></div>
-        <div class="lp-chip-label">Plot</div>
-        <div id="lp-plot-row" class="lp-chips"></div>
-    </div>
 
     <div id="lp-status" class="panel p-8 text-center text-base font-bold text-[#8a7a68]">Loading…</div>
 
@@ -1722,7 +1754,7 @@
         // which plot is open is the line under it.
         document.getElementById('lp-title').textContent = 'Plot & Cycle Records';
         const nurLabel = NURSERY_LABEL[p.nursery];
-        document.getElementById('lp-sub').textContent = p.plot + ' · ' + nurLabel;
+        document.getElementById('lp-sub').textContent = nurLabel + ' · ' + p.plot;
         history.replaceState(null, '', '#plot=' + encodeURIComponent(p.plot));
         if (CYC_EDIT && CYC_EDIT.plot === p.plot) { lpDrawCycleEditor(p); return; }
         CYC_EDIT = null;
@@ -2047,6 +2079,7 @@
         document.getElementById('lp-record').classList.toggle('hidden', VIEW !== 'record');
         document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
+        document.getElementById('lp-pick').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
         document.getElementById('lp-bev').classList.toggle('hidden', !BEV[VIEW]);
