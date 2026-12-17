@@ -15171,7 +15171,9 @@ anything else below; Reset to the sheet puts every card back. **The trays ARE
 Pre-Nursery Settings, Manage Trays** (`operation_trays`, *"Plot号码，就跟着
 Pre-Nursery Settings"*): one added there appears, one deleted there goes. **A
 card has a cell per batch standing and no empty cells** (*"有的话才出现，不然就
-不需要有空格"*): an empty tray is its name alone. Nothing to run in the database.
+不需要有空格"*): an empty tray is its name alone. **The plan has no scrollbars** (*"我不要用scroll的，直接抓了往
+left就去Left的那种"*): it is grabbed and dragged (`pnPan`, a translate on the
+canvas, kept from leaving the screen); in Edit layout a card is moved instead. Nothing to run in the database.
 
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery

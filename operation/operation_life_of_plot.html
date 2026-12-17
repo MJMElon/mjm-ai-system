@@ -535,8 +535,8 @@
         .lp-pn-btn { height:30px; min-width:30px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-2); font-weight:600; cursor:pointer; }
         .lp-pn-btn.pri { background:var(--g-700); border-color:var(--g-700); color:#fff; }
         .lp-pn-btn:disabled { opacity:.5; cursor:default; }
-        .lp-pn-scroll { overflow:auto; max-height:calc(100vh - 200px); background:#f6f8f7; }
-        .lp-pn-sizer { position:relative; }
+        .lp-pn-scroll { position:relative; overflow:hidden; height:calc(100vh - 200px); min-height:360px; background:#f6f8f7; cursor:grab; touch-action:none; user-select:none; }
+        .lp-pn-scroll.panning { cursor:grabbing; }
         .lp-pn-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
         .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
         .lp-pn-card.h { flex-direction:row; }
@@ -694,7 +694,7 @@
                     <span id="lp-pn-edit-tools"></span>
                 </span>
             </div>
-            <div class="lp-pn-scroll" id="lp-pn-scroll"><div class="lp-pn-sizer" id="lp-pn-sizer"><div class="lp-pn-canvas" id="lp-pn-canvas"></div></div></div>
+            <div class="lp-pn-scroll" id="lp-pn-scroll"><div class="lp-pn-canvas" id="lp-pn-canvas"></div></div>
         </div>
         <!-- No table under the map (the office: "要直接看在Map里面，或者就是指着就会出
              所有的Info"): pointing at a plot floats its batches. This line only
@@ -806,7 +806,7 @@
        map is the shared one (shared_plot_map.js), narrowed to the location open.
        The Pre Nursery has no map uploaded, so it is the table alone. */
     let BEV_P = null, BEV_ROWS = null, BEV_MAP = null, BEV_ERR = '';
-    let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7;
+    let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7, BEV_PN_PAN = { x: 0, y: 0 };
     const BEV_PN_KEY = 'bev_pn_layout';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
@@ -921,14 +921,35 @@
             ? '<button type="button" class="lp-pn-btn" data-pn="reset">Reset to the sheet</button><button type="button" class="lp-pn-btn" data-pn="cancel">Cancel</button><button type="button" class="lp-pn-btn pri" data-pn="save">Save layout</button>'
             : '<button type="button" class="lp-pn-btn" data-pn="edit">Edit layout</button>';
     }
+    /* No scrollbars (the office: "我不要用scroll的，直接抓了往left就去Left的那种"):
+       the plan is grabbed and dragged, and kept from being dragged clean off
+       the screen. */
     function pnZoom() {
-        const cv = document.getElementById('lp-pn-canvas');
-        cv.style.transform = 'scale(' + BEV_PN_ZOOM + ')';
-        const sz = document.getElementById('lp-pn-sizer');
-        sz.style.width = Math.ceil((+cv.dataset.w || 0) * BEV_PN_ZOOM) + 'px';
-        sz.style.height = Math.ceil((+cv.dataset.h || 0) * BEV_PN_ZOOM) + 'px';
+        const cv = document.getElementById('lp-pn-canvas'), vp = document.getElementById('lp-pn-scroll');
+        const cw = (+cv.dataset.w || 0) * BEV_PN_ZOOM, ch = (+cv.dataset.h || 0) * BEV_PN_ZOOM;
+        const vw = vp.clientWidth || 0, vh = vp.clientHeight || 0;
+        BEV_PN_PAN.x = Math.min(0, Math.max(Math.min(0, vw - cw), BEV_PN_PAN.x));
+        BEV_PN_PAN.y = Math.min(0, Math.max(Math.min(0, vh - ch), BEV_PN_PAN.y));
+        cv.style.transform = 'translate(' + BEV_PN_PAN.x + 'px,' + BEV_PN_PAN.y + 'px) scale(' + BEV_PN_ZOOM + ')';
         document.getElementById('lp-pn-zoom').textContent = Math.round(BEV_PN_ZOOM * 100) + '%';
     }
+    (function pnPan() {
+        const vp = document.getElementById('lp-pn-scroll'); let g = null;
+        vp.addEventListener('pointerdown', e => {
+            // While editing, a card is moved, not the plan.
+            if (BEV_PN_DRAFT && e.target.closest('.lp-pn-card')) return;
+            if (e.button != null && e.button !== 0) return;
+            g = { sx: e.clientX, sy: e.clientY, x0: BEV_PN_PAN.x, y0: BEV_PN_PAN.y, id: e.pointerId };
+            vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
+        });
+        vp.addEventListener('pointermove', e => {
+            if (!g) return;
+            BEV_PN_PAN.x = g.x0 + (e.clientX - g.sx); BEV_PN_PAN.y = g.y0 + (e.clientY - g.sy); pnZoom();
+        });
+        const end = () => { if (!g) return; g = null; vp.classList.remove('panning'); };
+        vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
+        addEventListener('resize', () => { if (!document.getElementById('lp-bev-pnbox').classList.contains('hidden')) pnZoom(); });
+    })();
     async function pnSave() {
         if (!lpMayEditSettings() || !BEV_PN_DRAFT) return;
         const btn = document.querySelector('[data-pn="save"]'); if (btn) btn.disabled = true;
