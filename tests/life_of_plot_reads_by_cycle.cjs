@@ -315,16 +315,30 @@ const DATA = {
     BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB PREMIER HYBRID', qty: 2000, age: 0, planted: '2026-12-01', height: null },
                 { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI DxP HYBRID', qty: 1500, age: 5, planted: '2026-06-25', height: { date: '2026-12-01', avg: 48.5, n: 3 } },
                 { nursery: 'PN', plot: 'P9', batch: '271', breed: 'AA Hybrida 1S', qty: 500, age: 3, planted: '2026-07-18', height: null }];
-    renderBevPn(); renderPnSummary();
+    PN_SUM_PICK = 'all'; renderBevPn(); renderPnSummary();
     const parts = el => [el.querySelector('.br')].concat([...el.querySelectorAll('b, .q, .d, .h, .a')]).map(x => x.textContent.trim()).join(' | ');
     const cell = [...document.querySelectorAll('.lp-pn-card[data-tray="P9"] .lp-pn-cell')].map(parts);
     const card = k => { const c = document.querySelector('.lp-pns-card[data-bucket="' + k + '"]'); return c ? c.querySelector('.v').textContent + '|' + c.querySelector('.s').textContent : 'none'; };
     return { cell, sum: ['0', '1', '2', '3', '4'].map(card), tot: card('all'), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
-      rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')) };
+      rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')),
+      _: (PN_SUM_PICK = null, renderPnSummary()) };
   });
   ok(pns.cell.length === 2 && pns.cell[0] === 'IOI | Batch 270 | 1,500 | 25 Jun 2026 | 48.5 cm | 5m' && pns.cell[1] === 'AAR | Batch 271 | 500 | 18 Jul 2026 | – | 3m', 'a PN cell is the breed down the left, then Batch N, Qty, Planting date, height, Age (– when never measured)', pns.cell);
   ok(pns.sum.join(',') === '2,000|seedlings · 1 batch,0|seedlings · 0 batches,0|seedlings · 0 batches,500|seedlings · 1 batch,1,500|seedlings · 1 batch', 'the summary leads with the seedlings in 0m, 1m, 2m, 3m and > 3m', pns.sum);
-  if (process.env.SHOT) { await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(400); await page.evaluate(() => { renderBevPn(); renderPnSummary(); }); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pn.png') }); await page.evaluate(() => document.getElementById('lp-bev-pnsum').scrollIntoView()); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pnsum.png') }); }
+  // The details show only once a card is pressed; pressing it again closes them.
+  const pick = await page.evaluate(() => {
+    const rowsNow = () => [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => t.cells[1].textContent.trim());
+    const press = k => document.querySelector('.lp-pns-card[data-bucket="' + k + '"]').click();
+    const out = { none: document.querySelectorAll('.lp-pns-tbl').length };
+    press('3'); out.three = rowsNow(); out.lit = document.querySelector('.lp-pns-card[data-bucket="3"]').classList.contains('on');
+    press('all'); out.all = rowsNow();
+    press('1'); out.empty = !!document.querySelector('.lp-pns-none');
+    press('1'); out.closed = document.querySelectorAll('.lp-pns-tbl, .lp-pns-none').length;
+    return out;
+  });
+  ok(pick.none === 0 && pick.three.join() === '271' && pick.lit && pick.all.length === 3 && pick.empty && pick.closed === 0,
+     'the details show only after a card is pressed: 3m shows its batch, Total shows all, an empty group says so, pressing again closes', pick);
+  if (process.env.SHOT) { await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(400); await page.evaluate(() => { renderBevPn(); renderPnSummary(); document.querySelector('.lp-pns-card[data-bucket="0"]').click(); }); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pn.png') }); await page.evaluate(() => document.getElementById('lp-bev-pnsum').scrollIntoView()); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pnsum.png') }); }
   // Edit layout: drop a card on its neighbour and the two swap places.
   const sw = await (async () => {
     await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(300);

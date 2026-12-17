@@ -5290,6 +5290,24 @@ one, and the term columns say which of them is doing it.
 `tests/a_tray_loses_every_way_they_leave.cjs` drives the shipped file with
 230's own figures and holds the before and the after side by side.
 
+### And the keyed Double-Tone count is a way IN
+
+Bird Eye View PN read **83,052** against the Summary Report's Pre Nursery
+balance of **83,589**, and the whole 537 was two batches: 275 (323) and 276
+(214), their keyed *Double Tone Quantity in Nursery* (`DTone_Nursery_Qty`).
+The report fills DOUBLE-TONE with that figure (`dtoneNewest`), and Tabs 3 and
+4 add it to the planted total, because those seedlings are EXTRA to what was
+planted. The tray rule did not know it, so a transplant out of DOUBLE-TONE
+took the batch 323 below what it has and the trim took that off P45.
+
+`compute()` takes `dtone` (the `DTone_Nursery_Qty` rows, newest per batch
+wins) and puts it into the tray whose letters read DOUBLETONE; a
+`Transplanted_DoubleTone` arrival is not counted beside a keyed figure, the
+report rule. **All three callers pass it** (batch report, batch list, Bird
+Eye View), `?v=2` on all three. `shared/CHECK_bird_eye_pn_against_the_report.sql`
+compares the two per batch: a TOTAL row and nothing under it is right (it
+read 83,589 both sides after the fix). Nothing to run in the database.
+
 ## A typo must not lock the row that would fix it
 
 A date box takes four digits for the year and somebody keyed two, so a 3rd
@@ -9452,6 +9470,15 @@ differ a little between a cold open and a stepped one, so pinning the number
 would pin the fixture rather than the rule.
 
 ###### AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS, which counting could not see
+
+**ON ITS OWN AGAIN, Dec 2026.** dc303a04 took the page back to the version
+with no loading screen and no step arrows, and `_preBatch` went with them.
+The office then asked why every batch sat on *Awaiting entry* for so long
+and asked for **this part back alone**: `_preBatch` and the `_read…`
+functions are in again, with the height read added, and there is NO veil,
+NO arrows and NO walk cache. At 300ms a read the full load measured
+**2,227ms before and 716ms after**.
+
 
 The office, a third time: *"能够顺滑嘛 不要一直load"*.
 
@@ -15328,6 +15355,11 @@ the batch count small; the group rows in the details read the same way. **Edit l
 a card dropped ON another card swaps places with it** (*"drag去隔壁，隔壁的就要往前交换
 位置"*), the other one lit orange while it is under; dropped on empty floor it stays
 where it is let go. Nothing to run in the database.
+
+**THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
+the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
+an age card shows its own group, an empty group says so, and pressing the open card again closes it.
+The pick survives the once-a-minute LIVE redraw. Nothing to run in the database.
 
 **A PN CELL IS `Batch : Breed`, Qty, Planting date, Age, cm** (the office own list;
 Matures came off the card). The height is the tray latest audit day averaged, `? cm`

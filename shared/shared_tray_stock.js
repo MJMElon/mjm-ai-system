@@ -74,6 +74,7 @@
      *   cull1         1st_Culling logs            (plot_name IS the tray)
      *   calibrations  Stock_Calibration logs      (plot_name, quantity_change, remark)
      *   sales         salesLinesOf(shared_do_records rows)
+ *   dtone         DTone_Nursery_Qty logs     (batch_name, quantity_change, created_at)
      *
      * → { capacity, occupied, vacant, usage, byBatch, rows }
      */
@@ -84,6 +85,7 @@
         const cull1        = (input && input.cull1)        || [];
         const calibrations = (input && input.calibrations) || [];
         const sales        = (input && input.sales)        || [];
+        const dtone        = (input && input.dtone)        || [];
 
         const trayNames = new Set(trays.map(t => t.tray_name));
 
@@ -103,6 +105,33 @@
             (netByTrayBatch[tray] = netByTrayBatch[tray] || {})[batch] =
                 (netByTrayBatch[tray][batch] || 0) + qty;
         };
+
+        /* THE DOUBLE-TONE TRAY IS FILLED BY THE KEYED COUNT. The admin keys
+           "Double Tone Quantity in Nursery" on Tab 3 (DTone_Nursery_Qty, the
+           newest row per batch wins), and those seedlings are extra to what
+           was planted: Tabs 3 and 4 add the figure to the planted total, and
+           the Pre-Nursery section of the Summary Report fills DOUBLE-TONE
+           with it. Left out here, a transplant out of DOUBLE-TONE took the
+           batch below what it really has, and the trim below took that off
+           its numbered trays. Batches 275 and 276 read 537 short in Bird Eye
+           View against the report that way. Where a batch has a keyed
+           figure, a Transplanted_DoubleTone arrival is not counted as well,
+           the report rule (operation_reports.html, dtoneNewest). */
+        const dtTray = trays.map(t => t.tray_name)
+            .find(n => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === 'DOUBLETONE');
+        const dtKeyed = {};
+        dtone.forEach(l => {
+            if (!l || l.quantity_change == null || !l.batch_name) return;
+            const when = String(l.created_at || '');
+            const cur = dtKeyed[l.batch_name];
+            if (!cur || when >= cur.when) dtKeyed[l.batch_name] = { when, qty: Math.abs(Number(l.quantity_change) || 0) };
+        });
+        if (dtTray) Object.keys(dtKeyed).forEach(b => {
+            const q = dtKeyed[b].qty;
+            if (!q) return;
+            addBatch(insByBatch, b, q);
+            addTray(dtTray, b, q);
+        });
 
         // Planted — plot_name IS the tray.
         planted.forEach(l => {
@@ -128,7 +157,7 @@
             addBatch(outsByBatch, l.batch_name, qty);
             const src = sourceTrayOf(l);
             if (src) addTray(src, l.batch_name, -qty);
-            if (trayNames.has(l.plot_name)) {
+            if (trayNames.has(l.plot_name) && !(dtTray && l.plot_name === dtTray && dtKeyed[l.batch_name])) {
                 addBatch(insByBatch, l.batch_name, qty);
                 addTray(l.plot_name, l.batch_name, qty);
             }
