@@ -541,7 +541,7 @@
         .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
         .lp-pn-card.h { flex-direction:row; }
         .lp-pn-hd { flex:0 0 26px; display:flex; align-items:center; justify-content:center; gap:4px; font-weight:800; font-size:12.5px; color:#fff; background:var(--g-700); white-space:nowrap; position:relative; }
-        .lp-pn-card.h .lp-pn-hd { flex:0 0 58px; flex-direction:column; white-space:normal; text-align:center; font-size:11px; line-height:1.15; padding:0 3px; overflow-wrap:anywhere; }
+        .lp-pn-card.h .lp-pn-hd { flex:0 0 84px; flex-direction:column; white-space:normal; text-align:center; font-size:11px; line-height:1.15; padding:0 3px; overflow-wrap:anywhere; }
         .lp-pn-card.empty .lp-pn-hd { background:#8a978f; }
         .lp-pn-cells { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; }
         .lp-pn-card.h .lp-pn-cells { flex-direction:row; }
@@ -859,7 +859,7 @@
        with Edit layout by an Operation admin; a tray nobody has placed takes the
        sheet own place: P1 to P8 down the left, lying across, P9 to P30 along the
        top and P31 to P52 along the bottom, upright, anything else in a row under. */
-    const PN_CELL_V = 86, PN_HEAD_V = 26, PN_W_V = 118, PN_CELL_H = 118, PN_HEAD_H = 58, PN_H_H = 88, PN_GAP = 8;
+    const PN_CELL_V = 86, PN_HEAD_V = 26, PN_W_V = 118, PN_CELL_H = 118, PN_HEAD_H = 84, PN_H_H = 88, PN_GAP = 8;
     const pnNum = t => { const m = String(t || '').trim().toUpperCase().match(/^P0*(\d+)$/); return m ? +m[1] : null; };
     // As many cells as batches standing, and no empty ones (the office: "有的话才出现，
     // 不然就不需要有空格"): an empty tray is its name alone.
