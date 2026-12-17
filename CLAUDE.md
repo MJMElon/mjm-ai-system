@@ -15496,7 +15496,9 @@ set by `setView`, puts `#lp-head-nur` as a compact segmented control on the
 title row, with a **Year dropdown** (`#lp-head-year`, `fillHeadYear`) beside it
 on Annual Transplanting Records and Sales & Transplanting Performance. The old
 year chip rows (`#lp-year-row`, `#lp-rot-year`) are still filled and hidden.
-**Annual Transplanting Records now shows ONE nursery**, the one picked (its
+**Annual Transplanting Records shows ONE nursery or All**: an **All** button
+first in its tabs (`REC_ALL`, record view only, kept while the page is open)
+puts every nursery back on the record; a nursery button shows that one (its
 summary rows too), where it showed every nursery; with no nursery map there are
 no tabs and it shows every nursery as before. Plot & Cycle Records keeps the
 full-width card. Nothing to run in the database.

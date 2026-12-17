@@ -1267,6 +1267,7 @@
     let MODEL = null;
     let MAPS = {};        // nursery key -> map image url
     let MAP_NUR = '';
+    let REC_ALL = false;   // Annual Transplanting Records: All nurseries
     /* THE MAP SAYS WHERE THE PLOT IS IN ITS ROUND, four stages (the office:
        "empty, growing, 即将可以售卖, 售卖中"), each its own colour, with the key
        standing beside the map. `stage` is the key, `fill` / `stroke` the paint. */
@@ -1413,8 +1414,11 @@
         const el = document.getElementById('lp-head-nur');
         const keys = NURSERY_ORDER.filter(k => MAPS[k] && k !== 'OTHER');
         const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation' || VIEW === 'record');
-        el.innerHTML = show ? keys.map(k =>
-            `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
+        /* Annual Transplanting Records also offers All, first: every nursery
+           on one record, as it read before it went one nursery at a time. */
+        const all = VIEW === 'record';
+        el.innerHTML = show ? (all ? `<button type="button" class="lp-tab${REC_ALL ? ' on' : ''}" data-map="ALL">All</button>` : '') + keys.map(k =>
+            `<button type="button" class="lp-tab${k === MAP_NUR && !(all && REC_ALL) ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
     }
     /* PALMS draws its own tabs (hidden when embedded); press the one that
        matches. The map loads after the page, so keep asking for a while. */
@@ -2731,8 +2735,9 @@
         /* One nursery at a time, the one picked top right, as on PALMS. With no
            nursery map there are no tabs, and every nursery is shown as before. */
         renderHeadTabs();
-        const recNur = document.querySelector('#lp-head-nur button[data-map]') ? MAP_NUR : '';
-        if (recNur) document.getElementById('lp-sub').textContent = (NURSERY_LABEL[recNur] || recNur) + ' · ' + REC_YEAR;
+        const recNur = !REC_ALL && document.querySelector('#lp-head-nur button[data-map]') ? MAP_NUR : '';
+        if (REC_ALL) document.getElementById('lp-sub').textContent = 'All nurseries · ' + REC_YEAR;
+        else if (recNur) document.getElementById('lp-sub').textContent = (NURSERY_LABEL[recNur] || recNur) + ' · ' + REC_YEAR;
         const R = buildTransplantYear(recNur ? Object.assign({}, MODEL, { groups: MODEL.groups.filter(g => g.key === recNur) }) : MODEL, REC_YEAR);
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         const cell = v => (v ? `<td>${nf(v)}</td>` : '<td class="dash"></td>');
@@ -3001,7 +3006,8 @@
             NUR = MAP_NUR = b.dataset.map;
             renderHeadTabs(); renderRotation();
         } else if (VIEW === 'record') {
-            NUR = MAP_NUR = b.dataset.map;
+            REC_ALL = b.dataset.map === 'ALL';
+            if (!REC_ALL) NUR = MAP_NUR = b.dataset.map;
             renderRecord();
         } else if (VIEW === 'palms-board') {
             NUR = MAP_NUR = b.dataset.map;

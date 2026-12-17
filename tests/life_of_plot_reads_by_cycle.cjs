@@ -471,7 +471,7 @@ const DATA = {
   ok(t2.head.join() === 'BNN*', 'PALMS keeps the same tabs top right', t2);
   await pm.click('#lp-side button[data-view="record"]');
   const t3 = await tabsOf();
-  ok(t3.head.join() === 'BNN*', 'Annual Transplanting has the nursery tabs too, one nursery at a time', t3);
+  ok(t3.head.join() === 'All,BNN*', 'Annual Transplanting has the nursery tabs too, with All first, one nursery at a time', t3);
   {
     /* Annual Transplanting, PALMS and Sales & Transplanting: the title on the left,
        the nursery and (where there is one) the year beside it on the SAME row,
@@ -482,6 +482,16 @@ const DATA = {
         year: !yw.classList.contains('hidden'), groups: [...document.querySelectorAll('#lp-rec-table tr.grp td')].map(td => td.textContent.trim()) }; });
     const lr = await lay();
     ok(lr.inline && lr.sameRow && lr.year && !lr.groups.includes('UNN 1'), 'Annual Transplanting: BNN on the right of the title, the year dropdown beside it, the record that nursery only', lr);
+    await pm.click('#lp-head-nur button[data-map="ALL"]');
+    const la = await lay(), aSub = await pm.textContent('#lp-sub'), aTabs = (await tabsOf()).head.join();
+    ok(la.groups.includes('BNN') && la.groups.includes('UNN 1') && /^All nurseries · /.test(aSub) && aTabs === 'All*,BNN', 'All shows every nursery on the record', { la, aSub, aTabs });
+    await pm.click('#lp-side button[data-view="palms-board"]');
+    const pAll = (await tabsOf()).head.join();
+    ok(pAll === 'BNN*', 'PALMS offers no All, and its nursery is still on', pAll);
+    await pm.click('#lp-side button[data-view="record"]');
+    await pm.click('#lp-head-nur button[data-map="BNN"]');
+    const lb = await lay();
+    ok(!lb.groups.includes('UNN 1') && (await tabsOf()).head.join() === 'All,BNN*', 'pressing BNN goes back to that nursery only', lb);
     await pm.click('#lp-side button[data-view="palms-board"]');
     const lpb = await lay();
     ok(lpb.inline && lpb.sameRow && !lpb.year, 'PALMS: the nursery on the right of the title, no year', lpb);
