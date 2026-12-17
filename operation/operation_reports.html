@@ -23,7 +23,7 @@
      the two cannot disagree about which batches are Completed. -->
 <script src="../shared/shared_batch_completed.js"></script>
 <script src="../shared/shared_return_notes.js?v=4"></script>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
   body { background:#f8f4ec; margin:0; font-family:'Outfit', system-ui, sans-serif; color:#1a150d; }
@@ -376,6 +376,43 @@
    header and the tab bar belong to Operation Reports, not to it. */
 html.rp-los-only #rp-head, html.rp-los-only #f-report-tabs { display:none !important; }
 html.rp-los-only body { padding-top:0 !important; }
+/* Inside Nursery Overview the filters are a bar at the TOP of the report, not a
+   hover menu off the left edge (the office: "Search可以直接在Tab那边，不要在里面"),
+   and the report wears Nursery Overview's green and white, not the earth tones. */
+html.rp-los-only #mv-sidebar-trigger, html.rp-los-only #mv-sidebar-handle, html.rp-los-only #mv-pin { display:none !important; }
+html.rp-los-only body, html.rp-los-only body.mv-open, html.rp-los-only body.mv-pinned {
+  padding:12px 14px 16px !important; background:#f4f6f5; color:#1d2a22; font-family:'Inter', system-ui, sans-serif; }
+html.rp-los-only #mv-report-sidebar {
+  position:static !important; transform:none !important; width:auto; height:auto; flex-direction:row; align-items:flex-end;
+  gap:12px; padding:12px 14px; margin:0 0 12px; background:#fff; border:1px solid #e2e8e4; border-radius:14px; box-shadow:none; }
+html.rp-los-only #mv-sidebar-scroll { flex:1 1 auto; overflow:visible; padding:0; }
+html.rp-los-only #mv-report-sidebar .glass-panel { border-top:0; margin:0; padding:0; }
+html.rp-los-only #mv-report-sidebar .flex.flex-wrap.gap-3.items-end.justify-center {
+  flex-direction:row; flex-wrap:wrap; align-items:flex-end; justify-content:flex-start; margin:0 !important; gap:10px 12px; }
+html.rp-los-only #mv-report-sidebar .f-los, html.rp-los-only #mv-report-sidebar .f-los-shared, html.rp-los-only #mv-report-sidebar .f-los-active,
+html.rp-los-only #mv-report-sidebar .f-los-done, html.rp-los-only #mv-report-sidebar .f-breed, html.rp-los-only #mv-report-sidebar .f-range { width:auto; min-width:150px; }
+html.rp-los-only #mv-report-sidebar > #f-run { width:auto; padding:0 20px; height:38px; border:0; border-radius:10px; box-shadow:none; flex:0 0 auto; }
+html.rp-los-only .label-style { color:#6b7a72; font-size:11px; font-weight:600; letter-spacing:.04em; }
+html.rp-los-only .input-style { height:38px; padding:6px 10px; border:1px solid #e2e8e4; border-radius:10px; font-size:13.5px; font-weight:500; color:#1d2a22; }
+html.rp-los-only .input-style, html.rp-los-only .cf-btn { box-sizing:border-box; height:38px; border-color:#e2e8e4 !important; border-radius:10px !important; }
+html.rp-los-only .input-style:focus { border-color:#3b7f47; box-shadow:0 0 0 3px #e6f2e8; }
+html.rp-los-only .btn-earth { background:#2f6b3a; letter-spacing:.04em; }
+html.rp-los-only .btn-earth:hover { background:#1f5631; }
+html.rp-los-only .glass-panel { background:#fff; backdrop-filter:none; border:1px solid #e2e8e4; border-left:1px solid #e2e8e4; box-shadow:none; border-radius:14px !important; }
+html.rp-los-only #report-output .glass-panel { padding:16px 18px !important; }
+html.rp-los-only #report-output h3 { color:#1d2a22 !important; letter-spacing:.02em; text-transform:none; font-weight:700; }
+html.rp-los-only #report-output [class*="border-[#e8dcc8]"] { border-color:#e2e8e4 !important; }
+html.rp-los-only #report-output [class*="text-[#8a7a68]"] { color:#6b7a72 !important; }
+html.rp-los-only #report-output [class*="text-[#3d2610]"] { color:#1d2a22 !important; }
+html.rp-los-only .report-table th, html.rp-los-only .los-table thead th { background:#f6f8f7; color:#3d4a43; border-bottom-color:#e2e8e4; }
+html.rp-los-only .los-table th.los-grp { color:#1f5631; background:#f3f8f4; }
+html.rp-los-only .los-table thead tr:last-child th { box-shadow:0 2px 0 #e2e8e4; }
+html.rp-los-only .los-table th, html.rp-los-only .los-table td { border-right-color:#eef2ef; }
+html.rp-los-only .report-table td { color:#1d2a22; border-bottom-color:#eef2ef; }
+html.rp-los-only .los-table tbody tr:nth-child(even) { background:#f8faf9; }
+html.rp-los-only .report-table tfoot td, html.rp-los-only .report-table tfoot th { background:#f3f8f4; color:#1f5631; }
+@media (max-width:767.98px) { html.rp-los-only #mv-report-sidebar { flex-direction:column; align-items:stretch; }
+  html.rp-los-only #mv-report-sidebar > #f-run { width:100%; } }
 </style>
 <script>if (/[?&]view=los\b/.test(location.search)) { document.documentElement.classList.add('rp-los-only'); window.NELOS_DOCK_OFF = true; }</script>
 <script src="../shared/shared_page_memory.js?v=2"></script>

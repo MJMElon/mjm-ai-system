@@ -15120,6 +15120,12 @@ Records (the year under it), PALMS (its full title under it), Sales &
 Transplanting Performance, Life of Seedlings, Bird Eye View (the location
 under it), Settings.
 
+**Inside Nursery Overview, Life of Seedlings has its filters as a bar at the
+TOP** (*"Search可以直接在Tab那边，不要在里面"*), not the hover menu off the
+left edge, and wears Nursery Overview's green and white. It is CSS only, all
+under `html.rp-los-only` in `operation_reports.html`; the filters are the same
+elements with the same ids, and Operation Reports itself is unchanged.
+
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery
 Overview frames `operation_reports.html?view=los`, which shows that one report
