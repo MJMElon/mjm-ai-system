@@ -509,9 +509,26 @@
         #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
         #lp-los-frame { display:block; width:100%; border:0; background:#fff; }
         #lp-side .lp-side-h { white-space:normal; line-height:1.35; }
-        .lp-bev-box { padding:28px; }
-        .lp-bev-box h2 { margin:0 0 6px; font-size:18px; font-weight:700; color:var(--ink); }
+        .lp-bev-box { padding:18px 20px; }
+        .lp-bev-h { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 16px; margin:0 0 12px; }
+        .lp-bev-box h2 { margin:0; font-size:17px; font-weight:700; color:var(--ink); }
+        #lp-bev-sum { font-size:13px; color:var(--muted); }
         .lp-bev-soon { margin:0; color:var(--muted); font-size:14px; }
+        .lp-bev-map { margin-bottom:16px; overflow:hidden; }
+        #lp-bev-map .pm-tabs { display:none !important; }
+        #lp-bev-map .pm-line { color:var(--g-800); }
+        .lp-bev-wrap { overflow:auto; max-height:calc(100vh - 160px); border:1px solid var(--line); border-radius:10px; }
+        table.lp-bev-t { width:100%; border-collapse:separate; border-spacing:0; font-size:13.5px; }
+        table.lp-bev-t th { position:sticky; top:0; z-index:2; background:#f6f8f7; color:var(--ink-2); font-weight:600; font-size:12.5px;
+            text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+        table.lp-bev-t td { padding:8px 12px; border-bottom:1px solid var(--line-2); color:var(--ink); vertical-align:top; background:#fff; }
+        table.lp-bev-t .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+        table.lp-bev-t td.plot { font-weight:700; background:#fbfcfb; border-right:1px solid var(--line-2); }
+        table.lp-bev-t td.plot small { display:block; font-weight:500; color:var(--muted); font-size:12px; }
+        table.lp-bev-t td small.d { display:block; color:var(--faint); font-size:11.5px; }
+        table.lp-bev-t .dash { color:var(--faint); }
+        table.lp-bev-t tr.hl td { background:var(--g-50); }
+        table.lp-bev-t tfoot td { position:sticky; bottom:0; background:var(--g-50); font-weight:700; color:var(--g-800); border-top:1px solid var(--line); }
 
         /* ---- tablet: the side bar stays, the gutters tighten ---- */
         @media (max-width: 1199.98px) {
@@ -635,7 +652,14 @@
 
     <!-- Bird Eye View: one panel, named for the location picked. Its content
          is still to be set up with the office. -->
-    <div id="lp-bev" class="hidden"><div class="panel lp-bev-box"><h2 id="lp-bev-title">Bird Eye View</h2><p class="lp-bev-soon">Coming soon.</p></div></div>
+    <div id="lp-bev" class="hidden">
+        <!-- The nursery map, then one line per plot and batch under it. -->
+        <div class="panel lp-bev-map" id="lp-bev-mapbox"><div id="lp-bev-map"></div></div>
+        <div class="panel lp-bev-box">
+            <div class="lp-bev-h"><h2 id="lp-bev-title">Bird Eye View</h2><span id="lp-bev-sum"></span></div>
+            <div id="lp-bev-table" class="lp-bev-wrap"><p class="lp-bev-soon">Loading…</p></div>
+        </div>
+    </div>
     <!-- Life of Seedlings is the Operation Reports report, opened alone
          (?view=los): one builder, which the Seed In Report shares. -->
     <div id="lp-los" class="hidden"><div class="panel lp-palms-box"><iframe id="lp-los-frame" title="Life of Seedlings" src="about:blank"></iframe></div></div>
@@ -706,6 +730,9 @@
 </div>
 
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
+<script src="../shared/shared_plot_map.js?v=3"></script>
+<script src="../shared/shared_tray_stock.js?v=1"></script>
+<script src="../shared/shared_bird_eye.js?v=1"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -729,6 +756,99 @@
     }
 
     const nf = n => (n ? Number(n).toLocaleString('en-MY') : '');
+
+    /* ── Bird Eye View: the nursery map, and what stands in every plot ──
+       The office: "Bird Eye View 里面要放苗圃地图，然后里面有batch/ breed/ qty/
+       matured month and year/ average高度/多少month". The rows are built by
+       ../shared/shared_bird_eye.js, every figure another screen own answer. The
+       map is the shared one (shared_plot_map.js), narrowed to the location open.
+       The Pre Nursery has no map uploaded, so it is the table alone. */
+    let BEV_P = null, BEV_ROWS = null, BEV_MAP = null, BEV_ERR = '';
+    const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
+    const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
+    const bevToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    function ensureBev() {
+        if (BEV_P) return BEV_P;
+        const L = t => lpFetchAll(() => _supabase.from('shared_inventory_logs').select('*').in('transaction_type', t).order('id', { ascending: true }));
+        const soft = p => p.catch(e => { console.warn('[bird eye]', e); return []; });
+        BEV_P = Promise.all([
+            lpFetchAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name').order('plot_name')),
+            lpFetchAll(() => _supabase.from('shared_plot_batch_balance').select('plot_name, batch_name, qty')),
+            L(['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone']),
+            L(['Seeds_Received']),
+            soft(lpFetchAll(() => _supabase.from('audit_height_records').select('plot, batch, sample_1, sample_2, sample_3, date'))),
+            soft(lpFetchAll(() => _supabase.from('operation_trays').select('tray_name, nursery_name, total_vacant'))),
+            soft(L(['Planted'])), soft(L(['1st_Culling'])), soft(L(['Stock_Calibration'])),
+            soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, dos]) => {
+            let trayRows = [];
+            try {
+                trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos) }).rows;
+            } catch (e) { console.warn('[bird eye] trays', e); }
+            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), seeds, heights: hgt, trays: trayRows }, bevToday());
+        }).catch(e => { BEV_ERR = (e && e.message) || String(e); BEV_ROWS = []; });
+        return BEV_P;
+    }
+    const bevRowsOf = loc => (BEV_ROWS || []).filter(r => lpNurKey(r.nursery) === lpNurKey(loc));
+    // A -R plot has no boundary of its own: it is drawn on its parent.
+    const bevParent = p => String(p || '').replace(/-R\d*$/i, '');
+    function bevMapStatus(plotName) {
+        const loc = BEV[VIEW]; if (!loc) return null;
+        const rows = bevRowsOf(loc).filter(r => lpPlotKey(bevParent(r.plot)) === lpPlotKey(String(plotName).split('#')[0]));
+        const q = rows.reduce((s, r) => s + r.qty, 0);
+        return q > 0 ? { tone: 'ok', line: nf(q) } : { tone: 'none', line: 'Empty' };
+    }
+    function bevFocus(plotName) {
+        const rows = [...document.querySelectorAll('#lp-bev-table tbody tr')];
+        rows.forEach(tr => tr.classList.toggle('hl', lpPlotKey(bevParent(tr.dataset.plot)) === lpPlotKey(String(plotName).split('#')[0])));
+        const first = rows.find(tr => tr.classList.contains('hl'));
+        if (first) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    async function renderBev() {
+        const loc = BEV[VIEW]; if (!loc) return;
+        const box = document.getElementById('lp-bev-table');
+        if (!BEV_ROWS) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Loading…</p>'; document.getElementById('lp-bev-sum').textContent = ''; }
+        const mapBox = document.getElementById('lp-bev-mapbox');
+        const hasMap = loc !== 'PN' && !!MAPS[lpNurKey(loc)];
+        mapBox.classList.toggle('hidden', !hasMap);
+        if (hasMap && window.MJMPlotMap) {
+            try {
+                if (!BEV_MAP) {
+                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: '62vh',
+                        statusOf: bevMapStatus, onPlotClick: bevFocus });
+                    await BEV_MAP.load(_supabase, { nurseries: ['BNN', 'UNN 1', 'UNN 2'] });
+                }
+                const n = BEV_MAP.nurseries().find(x => lpNurKey(x.name) === lpNurKey(loc));
+                if (n && BEV[VIEW] === loc) BEV_MAP.setNursery(n.name);
+            } catch (e) { console.warn('[bird eye] map', e); }
+        }
+        await ensureBev();
+        if (BEV[VIEW] !== loc) return;
+        if (BEV_MAP && hasMap) BEV_MAP.refresh();
+        if (BEV_ERR) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Could not read the plots: ' + esc(BEV_ERR) + '</p>'; return; }
+        const rows = bevRowsOf(loc).sort((a, b) => lpNatural(a.plot, b.plot) || String(a.batch).localeCompare(String(b.batch), undefined, { numeric: true }));
+        const total = rows.reduce((s, r) => s + r.qty, 0);
+        const plotsN = new Set(rows.map(r => r.plot)).size;
+        document.getElementById('lp-bev-sum').textContent = rows.length
+            ? nf(total) + ' seedlings · ' + plotsN + (loc === 'PN' ? ' tray' : ' plot') + (plotsN === 1 ? '' : 's') + ' · ' + rows.length + (rows.length === 1 ? ' batch' : ' batches') : '';
+        if (!rows.length) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Nothing standing in ' + esc(loc) + ' today.</p>'; return; }
+        const span = {}; rows.forEach(r => { span[r.plot] = (span[r.plot] || 0) + 1; });
+        const seen = {};
+        const D = '<span class="dash">–</span>';
+        const body = rows.map(r => {
+            const first = !seen[r.plot]; seen[r.plot] = 1;
+            const pq = rows.filter(x => x.plot === r.plot).reduce((s, x) => s + x.qty, 0);
+            const plotCell = first ? `<td class="plot" rowspan="${span[r.plot]}">${esc(r.plot)}${span[r.plot] > 1 ? `<small>${nf(pq)}</small>` : ''}</td>` : '';
+            const h = r.height ? `${(Math.round(r.height.avg * 10) / 10).toFixed(1)} cm<small class="d">${bevDay(r.height.date)}</small>` : D;
+            return `<tr data-plot="${esc(r.plot)}">${plotCell}<td>${esc(r.batch)}</td><td>${r.breed ? esc(r.breed) : D}</td>`
+                + `<td class="n">${nf(r.qty)}</td><td>${r.matured ? bevMonth(r.matured) : D}</td>`
+                + `<td class="n">${h}</td><td class="n">${r.age == null ? D : r.age + (r.age === 1 ? ' month' : ' months')}</td></tr>`;
+        }).join('');
+        box.innerHTML = `<table class="lp-bev-t"><thead><tr><th>${loc === 'PN' ? 'Tray' : 'Plot'}</th><th>Batch</th><th>Breed</th>`
+            + `<th class="n">Qty</th><th>Matured</th><th class="n">Average height</th><th class="n">Age</th></tr></thead>`
+            + `<tbody>${body}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${nf(total)}</td><td colspan="3"></td></tr></tfoot></table>`;
+    }
     const dash = v => (v ? nf(v) : '–');
     let MODEL = null;
     let MAPS = {};        // nursery key -> map image url
@@ -1593,8 +1713,9 @@
         } else if (BEV[VIEW]) {
             document.getElementById('lp-title').textContent = 'Bird Eye View';
             document.getElementById('lp-sub').textContent = BEV[VIEW];
-            document.getElementById('lp-bev-title').textContent = 'Bird Eye View · ' + BEV[VIEW];
+            document.getElementById('lp-bev-title').textContent = BEV[VIEW];
             if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
+            renderBev();
         } else if (VIEW === 'los') {
             const fr = document.getElementById('lp-los-frame');
             if (fr.getAttribute('src') !== LOS_HREF) fr.setAttribute('src', LOS_HREF);

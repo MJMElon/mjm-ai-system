@@ -15126,6 +15126,22 @@ left edge, and wears Nursery Overview's green and white. It is CSS only, all
 under `html.rp-los-only` in `operation_reports.html`; the filters are the same
 elements with the same ids, and Operation Reports itself is unchanged.
 
+**Bird Eye View is the nursery map with what stands in every plot** (*"里面要放
+苗圃地图，然后里面有batch/ breed/ qty/matured month and year/ average高度/多少
+month"*): the shared map (`shared_plot_map.js`, one location, its tabs hidden)
+with each plot coloured by whether anything stands in it and its total on the
+label, and under it one line per plot and batch. `shared/shared_bird_eye.js`
+builds the lines, and every figure is another screen own answer: qty is
+`shared_plot_batch_balance` (the Summary Report, qty > 0) and for PN the Tray
+Status rule (`shared_tray_stock.js`); Matured is the Monthly Maturity
+Allocation rule (earliest transplant into that plot + 9 months, a -R plot the
+batch earliest transplant anywhere; a PN batch has none yet); Average height is
+the latest audit day averaged (the Inventory Map rule; PN trays are audited
+with no batch); Age is whole months from the seed-in date, days / 30.44. A
+missing figure is a dash, never a guess. Clicking a plot lights its lines; a -R
+plot is counted on its parent shape. PN has no map uploaded, so it is the table
+alone. Nothing to run in the database.
+
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery
 Overview frames `operation_reports.html?view=los`, which shows that one report

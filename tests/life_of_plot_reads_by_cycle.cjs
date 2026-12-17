@@ -39,7 +39,12 @@ const DATA = {
     // the checker drone count on the 24 Oct card (keyed after the drone count existed)
     { plot_name: 'B11', transaction_type: 'Transplant_Card', transaction_date: '2026-10-24', quantity_change: 0, batch_name: '271', remark: 'Transplant card. Date: 2026-10-24 DroneQty:130 DroneBy:x', created_at: '2026-10-26T00:00:00Z' },
     T('U17', '240', '2026-01-09', 6872), T('U17', '270', '2026-09-20', 4877), T('U17', '275', '2026-10-31', 2002),
+    { plot_name: null, transaction_type: 'Seeds_Received', transaction_date: '2026-02-01', quantity_change: 9000, batch_name: '270', breed_name: 'IOI DxP', created_at: '2026-02-02T00:00:00Z' },
   ],
+  // Bird Eye View: what the Summary Report says stands, and the latest height audit.
+  shared_plot_batch_balance: [{ plot_name: 'U17', batch_name: '270', qty: 4500 }, { plot_name: 'U17', batch_name: '275', qty: 2000 }, { plot_name: 'B11', batch_name: '269', qty: 0 }],
+  audit_height_records: [{ plot: 'U17', batch: '270', sample_1: 100, sample_2: 110, sample_3: 120, date: '2026-12-01' },
+                         { plot: 'U17', batch: '270', sample_1: 50, sample_2: 50, sample_3: 50, date: '2026-10-01' }],
 };
 
 (async () => {
@@ -245,7 +250,23 @@ const DATA = {
   await page.click('#lp-side button[data-view="bev-unn1"]');
   const bev = await page.evaluate(() => ({ shown: !document.getElementById('lp-bev').classList.contains('hidden'),
     t: document.getElementById('lp-bev-title').textContent, plots: document.getElementById('lp-plots-view').classList.contains('hidden'), hash: location.hash }));
-  ok(bev.shown && bev.t === 'Bird Eye View · UNN 1' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens a panel named for its location', bev);
+  ok(bev.shown && bev.t === 'UNN 1' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens a panel named for its location', bev);
+  await page.waitForSelector('#lp-bev-table table', { timeout: 8000 }).catch(() => {});
+  const bt = await page.evaluate(() => ({
+    heads: [...document.querySelectorAll('#lp-bev-table thead th')].map(t => t.textContent.trim()).join('|'),
+    rows: [...document.querySelectorAll('#lp-bev-table tbody tr')].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()).join('|')),
+    foot: [...document.querySelectorAll('#lp-bev-table tfoot td')].map(t => t.textContent.trim()).join('|'),
+    sum: document.getElementById('lp-bev-sum').textContent }));
+  ok(bt.heads === 'Plot|Batch|Breed|Qty|Matured|Average height|Age', 'Bird Eye View: plot, batch, breed, qty, matured, average height, age', bt.heads);
+  const ageNow = Math.floor((new Date(new Date().toDateString()) - new Date('2026-02-01T00:00:00')) / 86400000 / 30.44);
+  ok(bt.rows[0] === 'U176,500|270|IOI DxP|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + ' months',
+     'a row: the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
+  ok(bt.rows.length === 2 && /^275\|–\|2,000\|Jul 2027\|–\|–$/.test(bt.rows[1]), 'a batch with no breed, height or seed-in reads a dash, never a guess', bt.rows[1]);
+  ok(/Total\|6,500/.test(bt.foot) && /6,500 seedlings · 1 plot · 2 batches/.test(bt.sum), 'the total and the summary line', bt);
+  await page.click('#lp-side button[data-view="bev-bnn"]');
+  await page.waitForTimeout(300);
+  const bb = await page.evaluate(() => document.getElementById('lp-bev-table').textContent.trim());
+  ok(/Nothing standing in BNN/.test(bb), 'a plot reading nought in the report is not listed', bb);
   await page.route('**/operation/operation_reports.html*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>reports</p>' }));
   await page.click('#lp-side button[data-view="los"]');
   const los = await page.evaluate(() => ({ shown: !document.getElementById('lp-los').classList.contains('hidden'),
