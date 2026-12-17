@@ -6235,10 +6235,45 @@
         // Special trays that are ALWAYS available as source (permanent trays)
         const PERMANENT_SOURCE_TRAYS = ['PREMIUM CARE', 'DOUBLE-TONE'];
 
+        /* WHY THIS TRAY ROW CANNOT BE TOUCHED — IN ONE SENTENCE NAMING EVERY
+           REASON THAT APPLIES.
+
+           There are two locks and they sit on two different elements, because
+           that is the unit each is about: the MONTH lock is on the TRAY ROW
+           (one date, one record) and the SIGNATURE is on the CARD (one plot
+           on one day, with every tray under it). Neither can answer for the
+           other, and BOTH can be true at once — batch 263's N4 is exactly
+           that shape.
+
+           A message naming only the first one found sends somebody to clear
+           it and straight into the second, so where both hold, both are said.
+           Same reason the close dialog names every dirty tab rather than the
+           first one it meets.
+
+           Empty means nothing is in the way. */
+        function _t3RowRefusal(idx, verb) {
+            const rv     = document.getElementById(`t3-row-view-${idx}`);
+            const card   = rv && rv.closest('.t3-saved-row');
+            const wrap   = rv && rv.closest('.t3-tray-row');
+            const signed = !!(card && card.dataset.rowVer === '1');
+            const month  = !!(wrap && wrap.classList.contains('mjm-locked'));
+            if (!signed && !month) return '';
+            const why = [];
+            if (signed) why.push('it is verified — unverify the row first, with the Unverify button on this card');
+            if (month)  why.push('it is dated in a locked month (Month Lock Calendar, System Settings)');
+            return `This record cannot be ${verb}: ` + why.join(', and ') + '.';
+        }
+
         function toggleT3EditRow(idx) {
             const ef = document.getElementById(`t3-edit-form-${idx}`);
             const rv = document.getElementById(`t3-row-view-${idx}`);
             if (!ef) return;
+            /* Refused at the EDIT and not only at the save. A form that opens,
+               takes a correction and then refuses it is the work keyed twice,
+               and this one is refused for a reason the person can act on in
+               one press — the Unverify button is on the same card. */
+            const _why = _t3RowRefusal(idx, 'edited');
+            if (_why) return alert(_why);
             const isHidden = ef.classList.contains('hidden');
             ef.classList.toggle('hidden', !isHidden);
             if (rv) rv.classList.toggle('bg-[#f0f8ff]', isHidden);
@@ -6249,9 +6284,8 @@
                CARD now, so `rows[idx]` asked a different record — or none at
                all — whether this one is dated in a locked month, and a tray
                row inside a locked month would have deleted without a word. */
-            const rowEl  = document.getElementById(`t3-row-view-${idx}`);
-            const wrap   = rowEl && rowEl.closest('.t3-tray-row');
-            if (wrap && wrap.classList.contains('mjm-locked')) return alert('This record is dated in a locked month (Month Lock Calendar, System Settings) and cannot be deleted.');
+            const _whyDel = _t3RowRefusal(idx, 'deleted');
+            if (_whyDel) return alert(_whyDel);
             if (!confirm('Delete this transplanting record? This cannot be undone.')) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             try {
@@ -6404,7 +6438,7 @@
            cursor in its remark, because that is when somebody knows what to
            write (the tab 6 lesson: a box with no way in is a box nobody fills). */
         async function uploadT3CardMap(i, input) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the drone maps.', 'error');
                 if (input) input.value = '';
                 return;
@@ -6457,7 +6491,7 @@
             if (!card) return;
             const key  = `${card.dataset.cardPlot}|${card.dataset.cardDay}`;
             const maps = t3CardMapLists[key] || [];
-            const locked = _t3CardLocked();
+            const locked = _t3CardLocked(i);
             let box = document.getElementById('t3-maps-modal');
             if (!box) {
                 document.body.insertAdjacentHTML('beforeend', `
@@ -6525,9 +6559,13 @@
         }
 
         async function saveT3CardMapNotes() {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            /* The card index is read BEFORE the lock is asked: on this tab the
+               lock is a property of the CARD, and the panel is the only thing
+               that knows which card it was opened over. */
             const box  = document.getElementById('t3-maps-modal');
-            const card = box ? _t3CardEl(parseInt(box.dataset.card, 10)) : null;
+            const _ci  = box ? parseInt(box.dataset.card, 10) : undefined;
+            if (_t3CardLocked(_ci)) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            const card = box ? _t3CardEl(_ci) : null;
             if (!card) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             if (!batchId) { showToast('Nothing saved — no batch number on this report.', 'error'); return; }
@@ -6552,9 +6590,10 @@
         /* THE FILE IS LEFT IN STORAGE, as with the census: this takes the map
            off the RECORD. Removed by URL, never by position. */
         async function removeT3CardMap(url, name) {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
             const box  = document.getElementById('t3-maps-modal');
-            const card = box ? _t3CardEl(parseInt(box.dataset.card, 10)) : null;
+            const _ci  = box ? parseInt(box.dataset.card, 10) : undefined;
+            if (_t3CardLocked(_ci)) { showToast('This report is signed off — unverify it first to change the drone maps.', 'error'); return; }
+            const card = box ? _t3CardEl(_ci) : null;
             if (!card || !url) return;
             const batchId = document.getElementById('f-batchno').value.trim();
             if (!batchId) { showToast('Nothing saved — no batch number on this report.', 'error'); return; }
@@ -6597,7 +6636,7 @@
            own and its head hidden, moved into the card. A second press adds
            another row to that same draft. */
         function addTrayToT3Card(i) {
-            if (_t3CardLocked()) { showToast('This report is signed off — unverify it to add a tray.', 'error'); return; }
+            if (_t3CardLocked(i)) { showToast('This report is signed off — unverify it to add a tray.', 'error'); return; }
             const card = document.querySelector(`.t3-saved-row[data-card-index="${i}"]`);
             if (!card) return;
             const plot = card.dataset.cardPlot || '';
@@ -6655,9 +6694,21 @@
             if (tray) setTimeout(() => { try { tray.focus(); } catch (e) {} }, 100);
         }
 
-        function _t3CardLocked() {
+        /* AND THE CARD OWN SIGNATURE, which this could not see.
+
+           Tab 3 is verified ROW BY ROW, so its TAB is never locked for a card
+           somebody has signed — `renderBanner` says so in as many words. These
+           writers therefore asked the one question that could never be yes,
+           and a signed-off card went on taking a new census page, a new drone
+           map and another tray. `rowVer` is the mark the signature lock leaves
+           on the card; the tab test stays for the other two reasons a tab is
+           shut (HQ review, and a login with no Fill in report tick). */
+        function _t3CardLocked(i) {
             const tab = document.getElementById('tab-3');
-            return !!(tab && tab.classList.contains('mjm-locked'));
+            if (tab && tab.classList.contains('mjm-locked')) return true;
+            if (i === undefined || i === null || Number.isNaN(i)) return false;
+            const card = _t3CardEl(i);
+            return !!(card && card.dataset.rowVer === '1');
         }
 
         /* REMOVING ONE CENSUS, not all of them. The panel was open-only, so a
@@ -6671,7 +6722,7 @@
            failure. Same reasoning as the rejected signup and the admin-closed
            plot: it is a record, not a deletion. */
         async function removeT3CardCensus(i, url, name) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the census.', 'error');
                 return;
             }
@@ -6700,7 +6751,7 @@
            drone maps follow — one failure costs that page of the census and not
            the rest. */
         async function uploadT3CardCensus(i, input) {
-            if (_t3CardLocked()) {
+            if (_t3CardLocked(i)) {
                 showToast('This report is signed off — unverify it first to change the census.', 'error');
                 if (input) input.value = '';
                 return;
@@ -6862,9 +6913,8 @@
                is the CARD now, and a card never wears `.mjm-locked`, so
                `rows[idx]` asked the wrong element and the month lock on EDIT
                answered no every time. */
-            const _rvEl = document.getElementById(`t3-row-view-${idx}`);
-            const _wrap = _rvEl && _rvEl.closest('.t3-tray-row');
-            if (_wrap && _wrap.classList.contains('mjm-locked')) return alert('This record is dated in a locked month (Month Lock Calendar, System Settings) and cannot be edited.');
+            const _whyEdit = _t3RowRefusal(idx, 'edited');
+            if (_whyEdit) return alert(_whyEdit);
             const batchId = document.getElementById('f-batchno').value.trim();
             const breed   = document.getElementById('f-brand').value;
             const dateVal = ef.querySelector('.t3e-date').value;
@@ -18380,6 +18430,78 @@ Thank you.`;
       }
 
       // ── Per-row verify/reject decoration (tabs 3–6) ──────────────
+      /* ── A VERIFIED ROW IS SHUT ──────────────────────────────────────────
+         The office, over two 1st Culling rows carrying their own signature
+         with the date and the Dead box still live: "如果我已经verify了 就不能
+         直接改里面的号码 一定要unverify先".
+
+         THEY ARE RIGHT, AND THE MACHINERY WAS ALREADY THERE. The Month Lock
+         Calendar has put `.mjm-locked` on a SINGLE ROW of tabs 3 to 6 since it
+         was written, and the CSS greys every input, select, textarea and
+         button inside it. Nothing had ever asked the same of a signature — so
+         a row could read ✓ VERIFIED BY ESTHER WONG SZE QI and still take a
+         different number, and the next Save would write it with the signature
+         still sitting on it.
+
+         IT IS THE SAME CLASS, WITH A MARK SAYING IT WAS OURS. Two locks, one
+         row, one owner each: the render sets the month lock, this sets the
+         signature lock, and Unverify takes back only what it put on —
+         `rowVerWas` remembers whether the row was ALREADY month-locked, so a
+         row that is both does not spring open the moment its signature is
+         withdrawn.
+
+         AND THE FIELDS ARE DISABLED, NOT ONLY GREYED. `pointer-events:none`
+         stops the mouse and does nothing whatever about the keyboard: a person
+         tabbing through the form lands in a signed row's box and types, which
+         is the one path this is actually about. A disabled field leaves the
+         tab order altogether — and `.value` still reads, so the save writes
+         the signed figure back exactly as it stood. A row SKIPPED by the save
+         would be deleted by safeReplaceLogs, which is the fault this page
+         already has a heading about.
+
+         ONLY WHAT WE DISABLED IS PUT BACK (`data-rowver-off`), or Unverify
+         would open a box something else had shut for a reason of its own.
+
+         A REJECTED ROW IS NOT LOCKED. Amendment Required is the screen asking
+         for the figure to be changed, so locking it would be the one shape of
+         wrong this must not have. The drawing below gives a rejection
+         precedence over a signature and so does this.
+
+         The sign-off strip stays alive — its Unverify button is the way out,
+         and buttons are never disabled here anyway — and so does anything
+         carrying `.mjm-review-allow` or `.mjm-always-open`, for the reasons
+         those two marks already exist. */
+      function _rowLockFields(el) {
+        return Array.from(el.querySelectorAll('input, select, textarea')).filter(i =>
+          i.type !== 'file' && i.type !== 'hidden'
+          && !i.closest('.mjm-row-review')
+          && !i.classList.contains('mjm-review-allow') && !i.closest('.mjm-review-allow')
+          && !i.classList.contains('mjm-always-open') && !i.closest('.mjm-always-open'));
+      }
+      function _setRowVerLock(el, on) {
+        if (!el) return;
+        const was = el.dataset.rowVer === '1';
+        if (!!on === was) return;
+        if (on) {
+          el.dataset.rowVerWas = el.classList.contains('mjm-locked') ? '1' : '';
+          el.classList.add('mjm-locked');
+          el.dataset.rowVer = '1';
+          _rowLockFields(el).forEach(i => {
+            if (i.disabled) return;           // shut by something else — leave it
+            i.disabled = true;
+            i.dataset.rowverOff = '1';
+          });
+        } else {
+          if (el.dataset.rowVerWas !== '1') el.classList.remove('mjm-locked');
+          el.dataset.rowVer = '';
+          delete el.dataset.rowVerWas;
+          Array.from(el.querySelectorAll('[data-rowver-off]')).forEach(i => {
+            i.disabled = false;
+            delete i.dataset.rowverOff;
+          });
+        }
+      }
+
       function decorateRows(tabIdx) {
         const cfg = ROW_TAB_CONFIG[tabIdx];
         if (!cfg) return;
@@ -18390,6 +18512,13 @@ Thank you.`;
           const fullKey = stage + '::' + key;
           const rej = rejections[fullKey];
           const ver = _rowSig(stage, key);
+          /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
+             return exists so the MutationObserver on this tab does not loop,
+             and it fires whenever the row element survives a re-render — which
+             is exactly when the lock would otherwise be left as it was. Both
+             halves here are idempotent and touch attributes only, which the
+             observer (childList) does not watch. */
+          _setRowVerLock(el, !!ver && !rej);
           const sig = rej ? 'rej:' + (rej.remark || '') : ver ? 'ver:' + (ver.last_edited_by || ver.created_at || '1') : 'none';
           let box = el.querySelector(':scope > .mjm-row-review, :scope .mjm-row-review');
           if (box && box.dataset.sig === sig) return;
