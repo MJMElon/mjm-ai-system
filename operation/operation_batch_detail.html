@@ -1114,11 +1114,11 @@
                                  number on its own never could. -->
                             <div id="t2-subtab-bar" class="flex flex-wrap gap-2 mb-5">
                                 <button type="button" id="t2-subtab-btn-report" onclick="switchT2SubTab('report')"
-                                    class="t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#4a7a2e] border-[#4a7a2e] text-white">
+                                    class="mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#4a7a2e] border-[#4a7a2e] text-white">
                                     Seed Planting &amp; Damage
                                 </button>
                                 <button type="button" id="t2-subtab-btn-empty" onclick="switchT2SubTab('empty')"
-                                    class="t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
+                                    class="mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
                                     Empty Hole <span id="t2-subtab-empty-count" class="ml-1 tabular-nums"></span>
                                 </button>
                             </div>
@@ -8558,7 +8558,7 @@
                 if (panel) panel.classList.toggle('hidden', n !== which);
                 const btn = document.getElementById(`t2-subtab-btn-${n}`);
                 if (btn) {
-                    btn.className = 't2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
+                    btn.className = 'mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
                         (n === which ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white'
                                      : 'bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]');
                 }
@@ -8694,11 +8694,22 @@
                 const hint = row.querySelector('.t-empty-hint');
                 if (n > 0) {
                     box.value = n.toLocaleString();
+                    // Remember that THIS number came from the records, so that
+                    // removing them all can clear it again (see the else below).
+                    box.dataset.fromEh = '1';
                     box.readOnly = true;
                     box.classList.add('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = 'Counted from the Empty Hole tab — add or remove a record there';
                     if (hint) { hint.innerText = `${n} record${n === 1 ? '' : 's'} on Empty Hole`; hint.classList.remove('hidden'); }
                 } else {
+                    /* The number was counted from records that have since been
+                       removed, so it has to go too — otherwise the box keeps the
+                       old figure and the planting report saves it. A figure that
+                       was typed by hand (no mark) is left as it is. */
+                    if (box.dataset.fromEh === '1') {
+                        box.value = '';
+                        delete box.dataset.fromEh;
+                    }
                     box.readOnly = false;
                     box.classList.remove('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = '';

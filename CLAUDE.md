@@ -15348,7 +15348,7 @@ still `operation/operation_life_of_plot.html` and its page tick is still
 `lifeplot` (labelled Nursery Overview on Operation User Access): a label may
 move, a key must not. **Every group, and every entry in it, runs A to Z**:
 
-| Bird Eye View | BNN, PN, UNN 1, UNN 2 (`bev-*`); one panel named for the location, content still to be set up with the office |
+| Bird Eye View | PN, BNN, UNN 1, UNN 2 (`bev-*`, the office order, not A to Z); one panel named for the location, content still to be set up with the office |
 |---|---|
 | Life of Plot (Main Nursery) | Annual Transplanting Records (`record`), PALMS (`palms-board`, full title *Plot Activity Log Monitoring System (PALMS)* on its tooltip and under the heading), Plot & Cycle Records (`plots`), Sales & Transplanting Performance (`rotation`) |
 | Life of Seedlings | `los` |
@@ -15549,6 +15549,37 @@ while the PALMS map loads.
 
 The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
 same reason: PALMS is reached from Life of Plot now.
+
+**The header and the plot choice are ONE card** (Dec 2026, the office asked for a
+segmented layout): the view title on the left with the open nursery and plot on
+the right (`BNN · B1`, it read `B1 · BNN`), the nursery tabs (`#lp-head-nur`) as
+a full-width segmented control, then the plot row (`#lp-pick`, moved out of the
+plots view into the header and hidden on every other view by `setView`). The ids
+and handlers did not move. The plot row never wraps: it scrolls sideways inside
+the card on a phone. The card is a flex COLUMN with `flex-wrap:nowrap`; a
+wrapping column sizes its line to the widest child, which pushed the card off a
+phone. `tests/life_of_plot_reads_by_cycle.cjs` holds it (SHOT draws
+`lop_head_*.png`). Nothing to run in the database.
+
+**On every view but Plot & Cycle Records the nursery sits RIGHT of the title**
+(Dec 2026, the office: *"the BNN / UNN1 & UNN2 same with Palms as previous. and
+beside the location got a dropdown to select the year"*): `.lp-head-inline`,
+set by `setView`, puts `#lp-head-nur` as a compact segmented control on the
+title row, with a **Year dropdown** (`#lp-head-year`, `fillHeadYear`) beside it
+on Annual Transplanting Records and Sales & Transplanting Performance. The old
+year chip rows (`#lp-year-row`, `#lp-rot-year`) are still filled and hidden.
+**Annual Transplanting Records shows ONE nursery or All**: an **All** button
+first in its tabs (`REC_ALL`, record view only, kept while the page is open)
+puts every nursery back on the record; a nursery button shows that one (its
+summary rows too), where it showed every nursery; with no nursery map there are
+no tabs and it shows every nursery as before. Plot & Cycle Records keeps the
+full-width card. Nothing to run in the database.
+
+**The Year dropdown wears the Customer Order Documentation skin** (the office
+asked for it to match): the page loads `shared_cf_select.js?v=3`, the year select
+is the only select on it, and the header card is `overflow:visible` with a
+z-index, or the menu opens under the card edge and is cut off (`overflow:hidden`
+was clipping it, and the test opens the menu and asks what is on top).
 
 **The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds

@@ -142,7 +142,7 @@ const DATA = {
 
   console.log('2. the side bar opens the transplant record by year');
   const side = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].map(b => b.lastChild.textContent.replace(/\s+/g, ' ').trim()));
-  ok(side.join('|') === 'BNN|PN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View, Life of Plot (Main Nursery) and Life of Seedlings, each A to Z, and Settings at the foot', side);
+  ok(side.join('|') === 'PN|BNN|UNN 1|UNN 2|Annual Transplanting Records|PALMS|Plot & Cycle Records|Sales & Transplanting Performance|Life of Seedlings|Settings', 'the side bar: Bird Eye View PN, BNN, UNN 1, UNN 2 (the office order), Life of Plot (Main Nursery) A to Z, Life of Seedlings, and Settings at the foot', side);
   const lines2 = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-b')].filter(b => /record|Cycles/.test(b.textContent)).map(b => {
     const r = document.createRange(), node = b.lastChild, words = [], txt = node.textContent; let i = 0;
     for (const w of txt.split(/[ \u00a0]/)) { const at = txt.indexOf(w, i); r.setStart(node, at); r.setEnd(node, at + w.length); words.push([w, Math.round(r.getBoundingClientRect().top)]); i = at + w.length; }
@@ -157,7 +157,8 @@ const DATA = {
     return { shown: !document.getElementById('lp-record').classList.contains('hidden') && document.getElementById('lp-plots-view').classList.contains('hidden'),
       head: [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()),
       b11: rowOf('B11'), b13: rowOf('B13'), totBNN: rowOf('Total BNN'), sum26: rowOf('Total transplanted 2026'), sum25: rowOf('Total transplanted 2025'),
-      years: [...document.querySelectorAll('#lp-year-row button')].map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')) };
+      years: [...document.querySelectorAll('#lp-head-year option')].map(o => o.value + (o.selected ? '*' : '')),
+      yearBox: !document.getElementById('lp-head-year-wrap').classList.contains('hidden') && !!document.getElementById('lp-head-year').closest('.lp-head') };
   });
   ok(rec.shown, 'the record replaces the plot list');
   ok(rec.head.join() === 'Month,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec,Total', 'a column per month, then the year total', rec.head);
@@ -165,7 +166,15 @@ const DATA = {
   ok(rec.b13 && rec.b13.every(v => v === ''), 'B13, never transplanted, keeps its empty row', rec.b13);
   ok(rec.totBNN && rec.totBNN[6] === '8,972' && rec.totBNN[12] === '12,275', 'BNN has a total row', rec.totBNN);
   ok(rec.sum26 && rec.sum26[0] === '6,872' && rec.sum25 && rec.sum25[4] === '12,121', 'summary on top: 2026 by month, and 2025 beside it', [rec.sum26, rec.sum25]);
-  { const ny = new Date().getFullYear(); ok(rec.years[0] === String(ny + 1) && rec.years[1] === ny + '*' && rec.years.includes('2025'), 'the year chips: next year too, this year picked', rec.years); }
+  { const ny = new Date().getFullYear(); ok(rec.years[0] === String(ny + 1) && rec.years[1] === ny + '*' && rec.years.includes('2025'), 'the year dropdown beside the location: next year too, this year picked', rec.years); ok(rec.yearBox, 'the year is a dropdown in the header, beside the location', rec.yearBox); }
+  { const sk = await page.evaluate(() => { const w = document.querySelector('#lp-head-year-wrap .cf-wrap'); const b = w && w.querySelector('.cf-btn');
+      return { skinned: !!b, label: b ? b.textContent.trim() : '', nativeHidden: getComputedStyle(document.getElementById('lp-head-year')).display === 'none' }; });
+    ok(sk.skinned && sk.nativeHidden && sk.label === String(new Date().getFullYear()), 'the Year dropdown wears the Customer Order Documentation skin (shared_cf_select)', sk); }
+  { await page.click('#lp-head-year-wrap .cf-btn'); await page.waitForTimeout(150);
+    const op = await page.evaluate(() => { const m = document.querySelector('#lp-head-year-wrap .cf-menu'); if (!m) return 'no menu'; const r = m.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + 12); return { h: Math.round(r.height), onTop: !!(at && m.contains(at)) }; });
+    ok(op && op.h > 20 && op.onTop, 'the Year menu opens over the page, not cut off by the header card', op);
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 900); }
   if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'lop_record.png'), fullPage: true });
   const frz = await page.evaluate(() => {
     const w = document.querySelector('#lp-record .lp-rec-wrap'); if (!w) return 'no frame';
@@ -194,7 +203,7 @@ const DATA = {
   ok(frz && frz.scrolled > 0 && Math.abs(frz.gap) <= 2, 'the month row stays at the top while the record scrolls', frz);
   await page.evaluate(() => { const w = document.querySelector('#lp-record .lp-rec-wrap'); if (w) { w.style.maxHeight = ''; w.scrollTop = 0; } });
 
-  await page.click('#lp-year-row button[data-year="2025"]');
+  await page.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2025');
   const b11_25 = await page.evaluate(() => { const tr = document.querySelector('#lp-rec-table tbody tr.plotrow[data-plot="B11"]'); return [...tr.children].slice(1).map(td => td.textContent.trim()); });
   ok(b11_25[4] === '12,121', 'picking 2025 shows May 2025: 12,121', b11_25);
   const maxB11 = await page.evaluate(() => { const s = document.querySelector('#lp-rec-table tr.plotrow[data-plot="B11"] td.batch .lp-maxcap'); return s ? s.textContent : null; });
@@ -436,17 +445,61 @@ const DATA = {
     list: document.getElementById('lp-plots') ? 'a list' : 'none' }));
   ok(nr.row === 'none' && nr.label === 'none', 'the Nursery row below is not drawn; the tabs top right choose it', nr);
   ok(nr.plotRow !== 'none' && nr.plots.join() === 'B11,B13', 'the Plot row stays, following the nursery, with no All plots chip', nr.plots);
-  ok(nr.list === 'none' && /^B11 ·/.test(nr.opened), 'no list of every plot: it opens straight on the first plot of the nursery (B11)', nr);
+  ok(nr.list === 'none' && /· B11$/.test(nr.opened), 'no list of every plot: it opens straight on the first plot of the nursery (B11)', nr);
   const tabsOf = () => pm.evaluate(() => ({ head: [...document.querySelectorAll('#lp-head-nur button')].map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')),
     inMap: document.getElementById('lp-map') ? 'a map panel' : 0 }));
   const t1 = await tabsOf();
+  {
+    /* The header and the plot choice are ONE card: title and BNN · plot on top, the
+       nursery as a full-width segmented control, the plots in one row that scrolls
+       sideways on a phone and never widens the card. */
+    await pm.setViewportSize({ width: 390, height: 760 });
+    await pm.evaluate(() => { document.getElementById('lp-plot-row').innerHTML += Array.from({ length: 14 }, (_, i) => '<button type="button" class="lp-chip">X' + i + '</button>').join(''); });
+    const hc = await pm.evaluate(() => { const h = document.querySelector('.lp-head'), n = document.getElementById('lp-head-nur'), r = document.getElementById('lp-plot-row');
+      return { inHead: h.contains(r) && h.contains(n), sub: document.getElementById('lp-sub').textContent, fits: h.scrollWidth <= h.clientWidth + 1,
+        nurFull: n.getBoundingClientRect().width > h.getBoundingClientRect().width - 40, scrolls: getComputedStyle(r).overflowX, wrap: getComputedStyle(r).flexWrap,
+        oldPanel: !!document.querySelector('#lp-plots-view #lp-pick') }; });
+    ok(hc.inHead && !hc.oldPanel && hc.sub === 'BNN · B11', 'one card: the title, BNN · the plot, the nursery and the plot row', hc);
+    ok(hc.fits && hc.nurFull && hc.scrolls === 'auto' && hc.wrap === 'nowrap', 'on a phone the nursery spans the card and the plot row scrolls inside it', hc);
+    await pm.evaluate(() => fillPlotSelect('B11'));
+    await pm.setViewportSize({ width: 1200, height: 900 });
+  }
+  if (process.env.SHOT) { for (const [w, n] of [[1280, 'desk'], [820, 'tab'], [390, 'phone']]) { await pm.setViewportSize({ width: w, height: 760 }); await pm.waitForTimeout(150); await pm.locator('.lp-head').screenshot({ path: path.join(process.env.SHOT, 'lop_head_' + n + '.png') }); } await pm.setViewportSize({ width: 1200, height: 900 }); }
   ok(t1.head.join() === 'BNN*' && t1.inMap === 0, 'the nursery tabs are top right, once, and Plots & cycles draws no map of its own', t1);
   await pm.click('#lp-side button[data-view="palms-board"]');
   const t2 = await tabsOf();
   ok(t2.head.join() === 'BNN*', 'PALMS keeps the same tabs top right', t2);
   await pm.click('#lp-side button[data-view="record"]');
   const t3 = await tabsOf();
-  ok(t3.head.length === 0, 'the year record (every nursery) shows none', t3);
+  ok(t3.head.join() === 'All,BNN*', 'Annual Transplanting has the nursery tabs too, with All first, one nursery at a time', t3);
+  {
+    /* Annual Transplanting, PALMS and Sales & Transplanting: the title on the left,
+       the nursery and (where there is one) the year beside it on the SAME row,
+       as PALMS had it. Plot & Cycle Records keeps its full-width row. */
+    const lay = async () => pm.evaluate(() => { const h = document.querySelector('.lp-head'), t = document.getElementById('lp-title').getBoundingClientRect(),
+      n = document.getElementById('lp-head-nur').getBoundingClientRect(), yw = document.getElementById('lp-head-year-wrap');
+      return { inline: h.classList.contains('lp-head-inline'), sameRow: Math.abs((n.top + n.bottom) / 2 - (t.top + t.bottom) / 2) < 24 && n.left > t.right,
+        year: !yw.classList.contains('hidden'), groups: [...document.querySelectorAll('#lp-rec-table tr.grp td')].map(td => td.textContent.trim()) }; });
+    const lr = await lay();
+    ok(lr.inline && lr.sameRow && lr.year && !lr.groups.includes('UNN 1'), 'Annual Transplanting: BNN on the right of the title, the year dropdown beside it, the record that nursery only', lr);
+    await pm.click('#lp-head-nur button[data-map="ALL"]');
+    const la = await lay(), aSub = await pm.textContent('#lp-sub'), aTabs = (await tabsOf()).head.join();
+    ok(la.groups.includes('BNN') && la.groups.includes('UNN 1') && /^All nurseries · /.test(aSub) && aTabs === 'All*,BNN', 'All shows every nursery on the record', { la, aSub, aTabs });
+    await pm.click('#lp-side button[data-view="palms-board"]');
+    const pAll = (await tabsOf()).head.join();
+    ok(pAll === 'BNN*', 'PALMS offers no All, and its nursery is still on', pAll);
+    await pm.click('#lp-side button[data-view="record"]');
+    await pm.click('#lp-head-nur button[data-map="BNN"]');
+    const lb = await lay();
+    ok(!lb.groups.includes('UNN 1') && (await tabsOf()).head.join() === 'All,BNN*', 'pressing BNN goes back to that nursery only', lb);
+    await pm.click('#lp-side button[data-view="palms-board"]');
+    const lpb = await lay();
+    ok(lpb.inline && lpb.sameRow && !lpb.year, 'PALMS: the nursery on the right of the title, no year', lpb);
+    await pm.click('#lp-side button[data-view="plots"]');
+    const lpl = await lay();
+    ok(!lpl.inline && !lpl.year, 'Plot & Cycle Records keeps its own card', lpl);
+    await pm.click('#lp-side button[data-view="record"]');
+  }
   const navSrc = fs.readFileSync(path.join(ROOT, 'shared', 'shared_palms_nav.js'), 'utf8');
   ok(/EMBED_CSS[\s\S]{0,400}\.pm-tabs\{display:none/.test(navSrc), 'embedded, PALMS does not draw its own nursery tabs');
   await pm.close();
@@ -463,7 +516,7 @@ const DATA = {
     nops_maint_plot_qty: [{ nursery: 'BNN', plot: 'B11', qty: 12000 }] }), re);
   await pr.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
   await pr.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
-  await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  await pr.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   const rot = await pr.evaluate(() => {
     const row = (plot) => { const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent], yms }; };
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
@@ -517,7 +570,7 @@ const DATA = {
   ok(wh[6] === wh[5], 'the wheel is left to scroll the page', wh);
   wh[4] = wh[4];
   ok(wh[4] && wh[4].length === 0, 'no month column is cut in half at either edge', wh[4]);
-  await pr.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  await pr.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   await pr.waitForTimeout(150);
   ok(await pr.evaluate(() => document.getElementById('lp-rot-t').textContent.endsWith(', 2026')), 'a year chip brings that year back into view');
   ok(R.lab.map(x => x.replace(/\s*Edit$/, '')).join() === 'Target,Actual', 'each plot has two rows, Target then Actual', R.lab);
@@ -722,7 +775,7 @@ const DATA = {
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=rotation');
   await p9.reload();
   await p9.waitForSelector('#lp-rot-all .lp-rot-plot', { timeout: 8000 }).catch(() => {});
-  await p9.click('#lp-rot-year button[data-ryear="2026"]').catch(() => {});
+  await p9.evaluate(y => { const s = document.getElementById('lp-head-year'); s.value = y; s.dispatchEvent(new Event('change', { bubbles: true })); }, '2026').catch(() => {});
   const rot9 = await p9.evaluate(() => { const plot = 'B11'; const g = [...document.getElementById('lp-rot-all').children]; const i = g.findIndex(x => x.classList.contains('lp-rot-plot') && x.querySelector('b').textContent === plot); if (i < 0) return null; const yms = [...document.querySelectorAll('#lp-rot-all .lp-rot-mh[data-ym]')].map(x => x.dataset.ym); const nM = yms.length, o = Math.max(0, yms.indexOf('2026-01')); const cells = (a) => g.slice(a + 1 + o, a + 13 + o).map(c => ({ s: (c.querySelector('.ln.s') || {}).textContent || '', t: (c.querySelector('.ln.t') || {}).textContent || '', l: [...c.querySelectorAll('.lag')].map(x => x.textContent).join('|') })); return { tg: cells(i + 1), ac: cells(i + 2 + nM), lab: [g[i + 1].textContent, g[i + 2 + nM].textContent] }; });
   ok(rot9 && rot9.tg[3].t === '100%', 'Transplanting target 11 months earlier: April 2026 targets the May 2025 12,121', rot9 && rot9.tg[3]);
   await p9.goto(B + '/operation/operation_life_of_plot.html#view=palms-stages');
@@ -868,7 +921,7 @@ const DATA = {
   await p12.waitForTimeout(700);
   const state12 = () => p12.evaluate(() => {
     const i = document.getElementById('lp-hide-done');
-    return { plot: String(document.getElementById('lp-sub').textContent).split(' ·')[0].trim(),
+    return { plot: String(document.getElementById('lp-sub').textContent).split('· ').pop().trim(),
       tick: i ? i.checked : 'no tick drawn',
       cycles: [...document.querySelectorAll('#lp-timeline-box .lp-cyc')].map(c => c.dataset.cycle).join() };
   });
