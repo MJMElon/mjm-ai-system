@@ -263,7 +263,7 @@ const DATA = {
   ok(!bt.table, 'no table under the map', bt.table);
   ok(bt.heads === 'Batch|Breed|Qty|Matured|Avg height|Age', 'pointing at a plot: batch, breed, qty, matured, average height, age', bt.heads);
   const ageNow = Math.floor(Math.max(0, Math.floor((new Date() - new Date('2026-02-01')) / 86400000)) / 30.44);
-  ok(bt.rows[0] === '270|IOI|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + ' months',
+  ok(bt.rows[0] === '270|IOI|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + 'm',
      'a row: breed as IOI, the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
   ok(bt.rows.length === 2 && /^275\|–\|2,000\|Jul 2027\|–\|–$/.test(bt.rows[1]), 'a batch with no breed, height or seed-in reads a dash, never a guess', bt.rows[1]);
   ok(/^U176,500 seedlings$/.test(bt.head) && /^UNN 1 · 6,500 seedlings · 1 plot · 2 batches$/.test(bt.sub), 'the plot total on the card, the location total under the heading', bt);

@@ -550,7 +550,7 @@
         .lp-pn-cell b { font-weight:700; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
         .lp-pn-cell .q { font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; }
         .lp-pn-cell .d { color:var(--muted); font-size:10.5px; }
-        .lp-pn-cell .a { display:inline-block; min-width:44px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
+        .lp-pn-cell .a { display:inline-block; min-width:28px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
         .lp-pn-cell.none { color:var(--faint); }
         .lp-pn-canvas.editing .lp-pn-card { cursor:grab; outline:2px dashed var(--g-600); outline-offset:1px; touch-action:none; }
         .lp-pn-canvas.editing .lp-pn-card.drag { cursor:grabbing; z-index:5; box-shadow:0 8px 20px rgba(16,40,24,.25); }
@@ -899,7 +899,7 @@
             maxX = Math.max(maxX, p.x + sz.w); maxY = Math.max(maxY, p.y + sz.h);
             const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
                 + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Sown">${r.planted ? bevDay(r.planted) : '–'}</span><span class="d" title="Matures">${r.matured ? 'Matures ' + bevMonth(r.matured) : '–'}</span>`
-                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + (r.age === 1 ? ' month' : ' months')}</span></div>`);
+                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div>`);
             while (cells.length < 3) cells.push('<div class="lp-pn-cell none">–</div>');
             return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
                 + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
@@ -981,7 +981,7 @@
             + rows.map(r => `<tr>${many ? `<td>${esc(r.plot)}</td>` : ''}<td>${esc(r.batch)}</td><td>${r.breed ? `<span title="${esc(r.breed)}">${esc(MJMBirdEye.breedShort(r.breed))}</span>` : D}</td><td class="n">${nf(r.qty)}</td>`
                 + `<td>${r.matured ? bevMonth(r.matured) : D}</td>`
                 + `<td class="n">${r.height ? (Math.round(r.height.avg * 10) / 10).toFixed(1) + ' cm<small>' + bevDay(r.height.date) + '</small>' : D}</td>`
-                + `<td class="n">${r.age == null ? D : r.age + (r.age === 1 ? ' month' : ' months')}</td></tr>`).join('')
+                + `<td class="n">${r.age == null ? D : r.age + 'm'}</td></tr>`).join('')
             + '</tbody></table>';
     }
     let BEV_TIP_PIN = null;

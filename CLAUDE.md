@@ -15159,7 +15159,7 @@ dash, never a guess.
 **PN is the office Pre Nursery plan, not a map** (*"PN的Bird Eye view方向要这样。
 然后我们可以drag了自己转的"*, with their Google Sheet): a card per tray
 (`operation_trays`), its name then a cell per batch (batch / breed, qty, the
-day sown, Matures, age coloured by months). A card lies UPRIGHT (name on top) or
+day sown, Matures, age as "10m", coloured by months). A card lies UPRIGHT (name on top) or
 ACROSS (name on the left); the turn changes the layout and never rotates the
 text. Where each card sits is one `nops_maint_config` row, `bev_pn_layout`,
 JSON `{byTray:{P1:{x,y,o}}}`, written by Edit layout and Save (an Operation
