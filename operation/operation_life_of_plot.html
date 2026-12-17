@@ -389,7 +389,22 @@
         .lp-head-top { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; padding:12px 16px 10px; }
         .lp-head-top h1 { margin:0; }
         .lp-page .lp-head-top p { margin:0; text-align:right; font-size:13px; font-weight:600; color:var(--g-700); font-variant-numeric:tabular-nums; }
-        .lp-page .lp-head #lp-head-nur.lp-tabs:has(*) { display:flex; flex-wrap:nowrap; gap:4px; margin:0 16px 12px; padding:3px; background:var(--line-2); border-radius:10px; }
+        .lp-head-ctl { display:flex; align-items:center; gap:8px; padding:0 16px 12px; }
+        .lp-head-ctl:not(:has(button)):not(:has(.lp-head-year:not(.hidden))) { display:none; }
+        .lp-page .lp-head #lp-head-nur.lp-tabs:has(*) { display:flex; flex:1 1 auto; flex-wrap:nowrap; gap:4px; margin:0; padding:3px; background:var(--line-2); border-radius:10px; }
+        .lp-head-year { display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; font-size:12px; font-weight:600; color:var(--muted); }
+        .lp-head-year.hidden { display:none; }
+        .lp-head-year select { height:38px; min-width:92px; padding:0 30px 0 12px; border:0; border-radius:10px; background:var(--line-2); color:var(--ink);
+            font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+        .lp-head-year select:focus { outline:2px solid var(--g-200); }
+        /* Every view but Plot & Cycle Records: title left, nursery and year on the
+           right in one row, the nursery a compact segmented control (PALMS as before). */
+        .lp-page .lp-head.lp-head-inline { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 20px; padding:12px 16px; }
+        .lp-head.lp-head-inline .lp-head-top { flex-direction:column; align-items:flex-start; gap:2px; padding:0; }
+        .lp-page .lp-head.lp-head-inline .lp-head-top p { text-align:left; color:var(--muted); font-weight:500; }
+        .lp-head.lp-head-inline .lp-head-ctl { padding:0; flex-wrap:wrap; justify-content:flex-end; }
+        .lp-page .lp-head.lp-head-inline #lp-head-nur.lp-tabs:has(*) { flex:0 0 auto; display:inline-flex; }
+        .lp-page .lp-head.lp-head-inline #lp-head-nur .lp-tab { flex:0 0 auto; min-width:72px; padding:0 16px; }
         .lp-page .lp-head #lp-head-nur .lp-tab { flex:1 1 0; min-width:0; height:32px; line-height:32px; padding:0 10px; border-radius:8px; font-size:13px; font-weight:600; white-space:nowrap; }
         .lp-page .lp-head #lp-head-nur .lp-tab.on { background:var(--g-700); color:#fff; }
         #lp-pick.hidden { display:none; }
@@ -405,7 +420,7 @@
         .lp-page .lp-head-pick .lp-chip.on { background:var(--g-700); color:#fff; }
         @media (max-width: 1023.98px) {
             .lp-head-top { padding:10px 14px 8px; }
-            .lp-page .lp-head #lp-head-nur.lp-tabs:has(*) { margin:0 14px 10px; }
+            .lp-head-ctl { padding:0 14px 10px; }
             .lp-head-pick { padding:10px 14px; }
         }
         @media (max-width: 767.98px) {
@@ -730,7 +745,14 @@
         </div>
         <!-- ONE nursery choice for the whole page: the plot map and PALMS both
              follow it, so neither draws tabs of its own. -->
-        <div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div>
+        <!-- On Annual Transplanting, PALMS and Sales & Transplanting the nursery
+             sits on the right of the title, as PALMS had it, with the YEAR beside
+             it (the office: "beside the location got a dropdown to select the
+             year"). Plot & Cycle Records keeps it as a full-width row. -->
+        <div class="lp-head-ctl">
+            <div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div>
+            <label class="lp-head-year hidden" id="lp-head-year-wrap"><span>Year</span><select id="lp-head-year" aria-label="Year"></select></label>
+        </div>
         <div id="lp-pick" class="lp-head-pick">
             <div class="lp-chip-label" id="lp-nursery-label">Nursery</div>
             <div id="lp-nursery-row" class="lp-chips"></div>
@@ -788,10 +810,10 @@
     <!-- Sales Cycle and Transplant Cycle, off THIS page transplant
          record (the Nursery Dashboard Site Audit reads the same figures). -->
     <div id="lp-rot" class="hidden">
-        <div class="panel p-6 mb-6 space-y-3">
+        <div class="panel p-6 mb-6 space-y-3" id="lp-rot-pick">
             <div id="lp-rot-nur-wrap"><div class="lp-chip-label">Nursery</div><div id="lp-rot-nur" class="lp-chips"></div></div>
-            <div class="lp-chip-label">Year</div>
-            <div id="lp-rot-year" class="lp-chips"></div>
+            <div class="hidden"><div class="lp-chip-label">Year</div>
+            <div id="lp-rot-year" class="lp-chips"></div></div>
         </div>
         <div class="panel p-6 mb-6">
             <!-- ONE grid, the office: "combine jualan and transplant", each plot two
@@ -815,7 +837,7 @@
     </div>
 
     <div id="lp-record" class="hidden">
-        <div class="panel p-6 mb-6 space-y-3">
+        <div class="panel p-6 mb-6 space-y-3 hidden" id="lp-year-panel">
             <div class="lp-chip-label">Year</div>
             <div id="lp-year-row" class="lp-chips"></div>
         </div>
@@ -1378,13 +1400,15 @@
         if (!keys.length) return;
         if (!keys.includes(MAP_NUR)) MAP_NUR = keys.includes(NUR) ? NUR : keys[0];
         renderHeadTabs();
+        if (VIEW === 'record') renderRecord();
     }
-    /* The tabs top right. Shown on the views that are about one nursery (the
-       plots and PALMS), not on the year record (every nursery) or Settings. */
+    /* The nursery tabs. Shown on the views that are about one nursery: the
+       plots, PALMS, Sales & Transplanting and the Annual Transplanting record
+       (one nursery at a time since Dec 2026), not on Settings. */
     function renderHeadTabs() {
         const el = document.getElementById('lp-head-nur');
         const keys = NURSERY_ORDER.filter(k => MAPS[k] && k !== 'OTHER');
-        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation');
+        const show = keys.length && (VIEW === 'plots' || VIEW === 'palms-board' || VIEW === 'rotation' || VIEW === 'record');
         el.innerHTML = show ? keys.map(k =>
             `<button type="button" class="lp-tab${k === MAP_NUR ? ' on' : ''}" data-map="${k}">${NURSERY_LABEL[k]}</button>`).join('') : '';
     }
@@ -2080,6 +2104,8 @@
         document.getElementById('lp-rot').classList.toggle('hidden', VIEW !== 'rotation');
         document.getElementById('lp-plots-view').classList.toggle('hidden', VIEW !== 'plots');
         document.getElementById('lp-pick').classList.toggle('hidden', VIEW !== 'plots');
+        document.querySelector('.lp-head').classList.toggle('lp-head-inline', VIEW !== 'plots');
+        document.getElementById('lp-head-year-wrap').classList.toggle('hidden', VIEW !== 'record' && VIEW !== 'rotation');
         document.getElementById('lp-palms').classList.toggle('hidden', !PALMS_PAGES[VIEW]);
         document.getElementById('lp-set').classList.toggle('hidden', VIEW !== 'palms-stages');
         document.getElementById('lp-bev').classList.toggle('hidden', !BEV[VIEW]);
@@ -2536,6 +2562,8 @@
         years.sort();
         if (!ROT_YEAR || !years.includes(ROT_YEAR)) ROT_YEAR = nowY;
         document.getElementById('lp-rot-year').innerHTML = years.slice().reverse().map(y => chip('ryear', y, y, y === ROT_YEAR)).join('');
+        fillHeadYear(years, ROT_YEAR);
+        document.getElementById('lp-rot-pick').classList.toggle('hidden', byMap);
         const rows = lpRotation(MODEL, NUR, ROT_YEAR, ROT.sales, lpMaxCaps(MODEL, NUR, LP_SET.maxCap, ROT.caps[NUR] || {}, LP_SET.maxCapAt), todayYM, LP_SET);
         const lab = NURSERY_LABEL[NUR] || NUR;
         document.getElementById('lp-rot-t').textContent = `Sales and Transplant Cycles — ${lab}, ${ROT_YEAR}`;
@@ -2618,6 +2646,8 @@
         ROT_YEAR = y;
         document.getElementById('lp-rot-t').textContent = `Sales and Transplant Cycles — ${NURSERY_LABEL[NUR] || NUR}, ${y}`;
         document.querySelectorAll('#lp-rot-year button[data-ryear]').forEach(b => b.classList.toggle('on', b.dataset.ryear === y));
+        const sel = document.getElementById('lp-head-year');
+        if ([...sel.options].some(o => o.value === y)) sel.value = y;
     }
     {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap');
@@ -2674,6 +2704,14 @@
         if (n) { NUR = MAP_NUR = n.dataset.rnur; renderRotation(); }
         if (y) { ROT_YEAR = y.dataset.ryear; renderRotation(); }
     });
+    /* The year dropdown beside the nursery on Annual Transplanting and Sales &
+       Transplanting. The chip rows it replaced are still filled (hidden), so
+       anything that read them reads the same answer. */
+    function fillHeadYear(years, cur) {
+        const sel = document.getElementById('lp-head-year');
+        sel.innerHTML = years.slice().reverse().map(y => `<option value="${y}"${y === cur ? ' selected' : ''}>${y}</option>`).join('');
+        sel.value = cur;
+    }
     function renderRecord() {
         if (!MODEL) return;
         const years = lpYears(MODEL);
@@ -2685,7 +2723,13 @@
         document.getElementById('lp-title').textContent = 'Annual Transplanting Records';
         document.getElementById('lp-sub').textContent = REC_YEAR;
         document.getElementById('lp-year-row').innerHTML = years.slice().reverse().map(y => chip('year', y, y, y === REC_YEAR)).join('');
-        const R = buildTransplantYear(MODEL, REC_YEAR);
+        fillHeadYear(years, REC_YEAR);
+        /* One nursery at a time, the one picked top right, as on PALMS. With no
+           nursery map there are no tabs, and every nursery is shown as before. */
+        renderHeadTabs();
+        const recNur = document.querySelector('#lp-head-nur button[data-map]') ? MAP_NUR : '';
+        if (recNur) document.getElementById('lp-sub').textContent = (NURSERY_LABEL[recNur] || recNur) + ' · ' + REC_YEAR;
+        const R = buildTransplantYear(recNur ? Object.assign({}, MODEL, { groups: MODEL.groups.filter(g => g.key === recNur) }) : MODEL, REC_YEAR);
         const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         const cell = v => (v ? `<td>${nf(v)}</td>` : '<td class="dash"></td>');
         const sumRow = (label, xs, total) => `<tr class="sumrow"><td class="l batch">${label}</td>${xs.map(v => `<td class="sum">${v ? nf(v) : '–'}</td>`).join('')}<td class="yt">${total == null ? '' : nf(total) || '0'}</td></tr>`;
@@ -2933,6 +2977,14 @@
         history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
         renderRecord();
     });
+    document.getElementById('lp-head-year').addEventListener('change', e => {
+        const y = e.target.value;
+        if (VIEW === 'record') {
+            REC_YEAR = y;
+            history.replaceState(null, '', '#view=record&year=' + REC_YEAR);
+            renderRecord();
+        } else if (VIEW === 'rotation') { ROT_YEAR = y; renderRotation(); }
+    });
     document.getElementById('lp-nursery-row').addEventListener('click', e => {
         const b = e.target.closest('button[data-nur]');
         if (!b) return;
@@ -2944,6 +2996,9 @@
         if (VIEW === 'rotation') {
             NUR = MAP_NUR = b.dataset.map;
             renderHeadTabs(); renderRotation();
+        } else if (VIEW === 'record') {
+            NUR = MAP_NUR = b.dataset.map;
+            renderRecord();
         } else if (VIEW === 'palms-board') {
             NUR = MAP_NUR = b.dataset.map;
             fillNurserySelect(); fillPlotSelect(''); renderMap();

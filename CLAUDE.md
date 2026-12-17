@@ -15489,6 +15489,18 @@ wrapping column sizes its line to the widest child, which pushed the card off a
 phone. `tests/life_of_plot_reads_by_cycle.cjs` holds it (SHOT draws
 `lop_head_*.png`). Nothing to run in the database.
 
+**On every view but Plot & Cycle Records the nursery sits RIGHT of the title**
+(Dec 2026, the office: *"the BNN / UNN1 & UNN2 same with Palms as previous. and
+beside the location got a dropdown to select the year"*): `.lp-head-inline`,
+set by `setView`, puts `#lp-head-nur` as a compact segmented control on the
+title row, with a **Year dropdown** (`#lp-head-year`, `fillHeadYear`) beside it
+on Annual Transplanting Records and Sales & Transplanting Performance. The old
+year chip rows (`#lp-year-row`, `#lp-rot-year`) are still filled and hidden.
+**Annual Transplanting Records now shows ONE nursery**, the one picked (its
+summary rows too), where it showed every nursery; with no nursery map there are
+no tabs and it shows every nursery as before. Plot & Cycle Records keeps the
+full-width card. Nothing to run in the database.
+
 **The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds
 the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.
