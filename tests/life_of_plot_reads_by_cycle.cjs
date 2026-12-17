@@ -220,7 +220,7 @@ const DATA = {
     others: ['lp-record', 'lp-plots-view'].every(id => document.getElementById(id).classList.contains('hidden')),
     src: document.getElementById('lp-palms-frame').getAttribute('src'),
     on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
-    side: !!document.getElementById('lp-side').offsetParent,
+    side: (s => !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0)(document.getElementById('lp-side')),
     hash: location.hash }));
   const heads = await page.evaluate(() => [...document.querySelectorAll('#lp-side .lp-side-h')].map(h => h.textContent.trim()));
   ok(heads.join() === 'Life of Plot', 'PALMS has no section of its own: one heading, Life of Plot', heads);

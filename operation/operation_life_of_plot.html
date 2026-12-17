@@ -8,6 +8,14 @@
     <meta http-equiv="Expires" content="0"/>
     <title>Life of Plot · MJM Nursery</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%234a7a2e%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27system-ui,sans-serif%27 font-size=%2715%27 font-weight=%27900%27 fill=%27%23fff%27 text-anchor=%27middle%27%3EAI%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        /* Folded before the first paint, so the page does not jump: the
+           device's own choice, else folded on a tablet-wide window. */
+        (function () { var c = null; try { c = localStorage.getItem('mjm_lp_side_collapsed'); } catch (e) {}
+            if (c === '1' || (c === null && innerWidth < 1200)) document.documentElement.classList.add('lp-collapsed'); })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../shared/shared_supabase.js"></script>
@@ -301,35 +309,303 @@
         #lp-tgt-body .lp-tgt-foot button { font-size:13px; padding:6px 12px; border-radius:6px; border:1px solid #8a7a68; background:#fff; cursor:pointer; }
         #lp-tgt-body .lp-tgt-foot [data-tgt-save] { background:#1b4332; color:#fff; border-color:#1b4332; }
         #lp-tgt-body .lp-tgt-foot button:disabled { opacity:.6; cursor:default; }
+
+        /* ================================================================
+           MJM GREEN REDESIGN — the last word on how this page LOOKS.
+           Layout and colour only: no rule here changes what a figure is.
+           A fixed side bar that folds to its icons (220px / 65px), one
+           header bar, white cards on light grey, MJM green for what is on,
+           and a cycle table whose two header rows stay put while it scrolls.
+           ================================================================ */
+        :root {
+            --sb: 220px;
+            --g-900:#163d24; --g-800:#1f5631; --g-700:#2f6b3a; --g-600:#3b7f47;
+            --g-200:#cfe3d4; --g-100:#e6f2e8; --g-50:#f3f8f4;
+            --ink:#1d2a22; --ink-2:#3d4a43; --muted:#6b7a72; --faint:#a3afa8;
+            --line:#e2e8e4; --line-2:#eef2ef; --bg:#f4f6f5; --card:#ffffff;
+            --r:12px; --r-s:8px; --ctl:34px;
+        }
+        html.lp-collapsed { --sb: 65px; }
+        html, body.lp-app { overflow-x: clip; }
+        body.lp-app { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+            font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding-left:var(--sb); transition:padding-left .22s ease; }
+        .lp-page { max-width:2400px; margin:0 auto; padding:18px 24px 32px; }
+        .lp-shell { display:block !important; }
+        .lp-main { min-width:0; }
+
+        /* ---- the side bar ---- */
+        #lp-side, .lp-side-toggle, #lp-side * { box-sizing:border-box; }
+        #lp-side { position:fixed; top:0; left:0; bottom:0; width:var(--sb); z-index:45;
+            display:flex; flex-direction:column; gap:2px; padding:14px 10px 14px;
+            background:var(--card); border:0; border-right:1px solid var(--line); border-radius:0;
+            box-shadow:none; overflow-x:hidden; overflow-y:auto; transition:width .22s ease; }
+        #lp-side .lp-brand { display:flex; align-items:center; justify-content:center; height:52px; margin:0 0 10px; padding:0 4px; border-bottom:1px solid var(--line-2); }
+        #lp-side .lp-brand-mini { display:none; width:34px; height:34px; border-radius:10px; background:var(--g-700); color:#fff; align-items:center; justify-content:center; }
+        html.lp-collapsed #lp-side .lp-brand img { display:none; }
+        html.lp-collapsed #lp-side .lp-brand-mini { display:inline-flex; }
+        #lp-side .lp-brand img { height:36px; width:auto; max-width:100%; object-fit:contain; transition:height .22s ease; }
+        #lp-side .lp-side-h { display:block; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); padding:12px 12px 6px; white-space:nowrap; }
+        #lp-side .lp-side-b, #lp-side .lp-side-a {
+            display:flex; align-items:center; gap:12px; width:100%; min-height:40px; padding:8px 12px;
+            border:0; border-radius:10px; background:transparent; color:var(--ink-2);
+            font-family:inherit; font-weight:500; font-size:14px; line-height:1.25; text-align:left; text-decoration:none; text-transform:none; letter-spacing:0;
+            cursor:pointer; transition:background .15s, color .15s; }
+        #lp-side .lp-side-b:hover, #lp-side .lp-side-a:hover { background:var(--g-50); color:var(--g-800); }
+        #lp-side .lp-side-b.on { background:var(--g-700); color:#fff; font-weight:600; }
+        #lp-side .lp-side-i { flex:0 0 20px; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; opacity:1; }
+        #lp-side .lp-side-a { color:var(--muted); font-size:13.5px; }
+        #lp-side .lp-side-foot { margin-top:auto; position:relative; }
+        #lp-side .lp-side-foot::before { content:''; position:absolute; left:4px; right:4px; top:-8px; border-top:1px solid var(--line-2); }
+        .lp-side-toggle { position:fixed; top:27px; left:calc(var(--sb) - 13px); z-index:46; width:26px; height:26px;
+            display:inline-flex; align-items:center; justify-content:center; padding:0; border-radius:999px;
+            background:#fff; color:var(--g-700); border:1px solid var(--line); box-shadow:0 2px 6px rgba(16,40,24,.12);
+            cursor:pointer; transition:left .22s ease, background .15s; }
+        .lp-side-toggle:hover { background:var(--g-50); }
+        .lp-side-toggle svg { transition:transform .22s ease; }
+        html.lp-collapsed .lp-side-toggle svg { transform:rotate(180deg); }
+        /* Folded: the icons only, centred, the words kept for the tooltip and
+           for a screen reader (font-size 0, never removed). */
+        html.lp-collapsed #lp-side { padding-left:8px; padding-right:8px; }
+        html.lp-collapsed #lp-side .lp-side-h { display:none; }
+        html.lp-collapsed #lp-side .lp-brand img { height:24px; }
+        html.lp-collapsed #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-a { justify-content:center; gap:0; padding:8px 0; font-size:0; }
+
+        /* ---- header ---- */
+        .lp-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px;
+            background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 20px; margin-bottom:16px; }
+        .lp-head h1 { margin:0; font-size:21px; line-height:1.25; font-weight:700; color:var(--ink); letter-spacing:-.01em; }
+        .lp-head p { margin:2px 0 0; font-size:13px; font-weight:500; color:var(--muted); min-height:1em; }
+        .lp-head p:empty { display:none; }
+        #lp-head-nur.lp-tabs, .lp-page .lp-tabs { display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--line-2); border:0; border-radius:10px; }
+        .lp-page .lp-head-tabs { min-width:0; justify-content:flex-end; }
+        #lp-head-nur:empty, #lp-head-nur:not(:has(*)) { display:none; }
+        .lp-page .lp-tab { height:32px; min-width:72px; padding:0 16px; border:0; border-radius:8px; background:transparent;
+            color:var(--muted); font-family:inherit; font-weight:600; font-size:13px; line-height:32px; text-transform:none; letter-spacing:0; cursor:pointer; transition:background .15s, color .15s; }
+        .lp-page .lp-tab:hover { color:var(--g-800); background:rgba(255,255,255,.7); }
+        .lp-page .lp-tab.on { background:var(--g-700); color:#fff; box-shadow:0 1px 2px rgba(16,40,24,.18); }
+
+        /* ---- cards, chips ---- */
+        .lp-page .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:0 1px 2px rgba(16,40,24,.04); }
+        .lp-page .panel.p-6 { padding:16px 20px; }
+        .lp-page .panel.p-8 { padding:28px; }
+        .lp-page .mb-6 { margin-bottom:16px; }
+        .lp-page .space-y-3 > * + * { margin-top:10px; }
+        .lp-page .lp-chip-label { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+        .lp-page .lp-chips { gap:6px; }
+        .lp-page .lp-chip { height:var(--ctl); min-width:58px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center;
+            border:1px solid var(--line); border-radius:var(--r-s); background:#fff; color:var(--ink-2);
+            font-family:inherit; font-weight:600; font-size:13px; line-height:1; font-variant-numeric:tabular-nums; cursor:pointer; transition:border-color .15s, color .15s, background .15s; }
+        .lp-page .lp-chip:hover { border-color:var(--g-600); color:var(--g-800); background:var(--g-50); }
+        .lp-page .lp-chip.on { background:var(--g-700); border-color:var(--g-700); color:#fff; }
+        #lp-status { color:var(--muted); font-weight:500; font-size:14px; }
+        #lp-note, #lp-rot-note { color:var(--muted) !important; font-weight:500 !important; }
+
+        /* ---- cycle cards ---- */
+        .lp-page .lp-cyc { margin-bottom:16px; padding:0; overflow:hidden; }
+        .lp-page .lp-cyc-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 18px; border-bottom:1px solid var(--line); }
+        .lp-page .lp-cyc-n { font-size:16px; font-weight:700; color:var(--ink); }
+        .lp-page .lp-cyc-tag { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:999px;
+            font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; background:var(--line-2); color:var(--muted); }
+        .lp-page .lp-cyc-tag::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--faint); }
+        .lp-page .lp-cyc-tag.cur { background:var(--g-100); color:var(--g-800); }
+        .lp-page .lp-cyc-tag.cur::before { background:var(--g-600); box-shadow:0 0 0 3px rgba(59,127,71,.18); }
+        .lp-page .lp-cyc-cap { margin-left:auto; font-size:13px; font-weight:500; color:var(--muted); }
+        .lp-page .lp-cyc-cap b { font-size:17px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+        .lp-page .lp-cyc-bar { justify-content:flex-end; align-items:center; gap:12px; margin-bottom:12px; }
+        .lp-page .lp-hide-done { height:var(--ctl); gap:8px; font-size:13.5px; font-weight:500; color:var(--ink-2); }
+        .lp-page .lp-hide-done input { accent-color:var(--g-700); width:16px; height:16px; }
+        .lp-page .lp-set-edit, .lp-page .lp-set-cancel, .lp-page .lp-set-save {
+            height:var(--ctl); padding:0 14px; display:inline-flex; align-items:center; justify-content:center;
+            border-radius:var(--r-s); font-family:inherit; font-weight:600; font-size:13.5px; line-height:1; cursor:pointer; }
+        .lp-page .lp-set-edit, .lp-page .lp-set-cancel { border:1px solid var(--line); background:#fff; color:var(--ink-2); }
+        .lp-page .lp-set-edit:hover, .lp-page .lp-set-cancel:hover { background:var(--g-50); border-color:var(--g-600); color:var(--g-800); }
+        .lp-page .lp-set-save { border:1px solid var(--g-700); background:var(--g-700); color:#fff; }
+        .lp-page .lp-set-save:hover:not(:disabled) { background:var(--g-800); }
+
+        /* ---- the cycle table ---- */
+        /* It scrolls in its own frame, no taller than the window, so both
+           header rows stay on screen going down and the sideways scrollbar is
+           always at the foot of what is in view. */
+        .lp-page .lp-x-wrap { overflow:auto; max-height:calc(100vh - 140px); scrollbar-width:thin; scrollbar-color:#b9cdbf transparent; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar { width:10px; height:10px; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar-thumb { background:#b9cdbf; border-radius:10px; border:2px solid #fff; }
+        .lp-page .lp-x-wrap::-webkit-scrollbar-track { background:var(--g-50); }
+        table.lp.lp-x { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; }
+        table.lp.lp-x col.c-t, table.lp.lp-x col.c-2, table.lp.lp-x col.c-3 { background:none; }
+        table.lp.lp-x th, table.lp.lp-x td { padding:8px 12px; white-space:nowrap; vertical-align:middle; }
+        table.lp.lp-x thead th { position:sticky; top:0; z-index:3; background:#f6f8f7; color:var(--ink-2);
+            text-align:center; text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:600; line-height:1.3; border-bottom:1px solid var(--line); }
+        table.lp.lp-x tr.grp-h th { height:36px; box-sizing:border-box; font-size:13px; font-weight:700; color:var(--g-800); background:var(--g-50); border-bottom:1px solid var(--line); }
+        table.lp.lp-x tr.grp-h th.g-t { background:var(--g-100); color:var(--g-900); box-shadow:inset 0 3px 0 var(--g-700); }
+        table.lp.lp-x tr.grp-h th.g-c { box-shadow:inset 0 3px 0 #8fb59a; }
+        table.lp.lp-x thead tr:not(.grp-h) th { top:36px; white-space:normal; vertical-align:middle; min-width:72px; }
+        table.lp.lp-x thead th.l { text-align:center; }
+        table.lp.lp-x tr.grp-h th:first-child { left:0; z-index:5; text-align:left; vertical-align:middle; color:var(--ink-2); font-size:12.5px; font-weight:600; background:#f6f8f7; box-shadow:none; border-right:1px solid var(--line); }
+        table.lp.lp-x .s1 { border-left:1px solid var(--line); }
+        table.lp.lp-x td { font-size:14px; font-weight:500; color:var(--ink); text-align:right; border-bottom:1px solid var(--line-2); background:#fff; }
+        table.lp.lp-x td.l.s1:not(.est) { text-align:center; color:var(--ink-2); }
+        table.lp.lp-x td.lp-tdays.l { text-align:center; }
+        table.lp.lp-x td.batch { position:sticky; left:0; z-index:2; text-align:left; font-weight:700; color:var(--ink); border-right:1px solid var(--line); }
+        table.lp.lp-x td.cull { color:var(--ink); }
+        table.lp.lp-x tbody tr:nth-child(even) td { background:#fafcfb; }
+        table.lp.lp-x td.est { text-align:center !important; vertical-align:middle; color:var(--muted); font-weight:500; font-style:italic; background:repeating-linear-gradient(135deg, #fbfcfb 0 8px, #f6f8f7 8px 16px) !important; }
+        table.lp.lp-x .mute, table.lp.lp-x td.dash { color:var(--faint); font-weight:400; }
+        table.lp.lp-x td.var-tip { text-decoration-color:#7aa486; }
+        table.lp.lp-x tfoot tr.tot td { background:var(--g-100); color:var(--g-900); font-weight:700; border-top:2px solid var(--g-200); border-bottom:0; }
+        table.lp.lp-x tfoot tr.tot td:first-child { position:sticky; left:0; z-index:2; text-align:left; border-right:1px solid var(--g-200); }
+        /* Edit cycles: the rows pick up in green, not purple. */
+        .lp-page .lp-ce-cyc.over { outline-color:var(--g-700); background:var(--g-50); }
+        .lp-page .lp-ce-row:hover td { background:var(--g-50) !important; }
+        .lp-page .lp-ce-new { border:2px dashed var(--g-200); background:#fbfdfb; }
+        .lp-page .lp-ce-drop { color:var(--muted); font-weight:600; }
+        .lp-page .lp-ce-x { border-color:var(--line); color:var(--muted); }
+
+        /* ---- transplant record by year ---- */
+        .lp-page .lp-rec-panel { padding:10px; }
+        .lp-page .lp-rec-wrap { border:1px solid var(--line); border-radius:10px; scrollbar-color:#b9cdbf transparent; }
+        .lp-page .lp-rec-wrap::-webkit-scrollbar-thumb { background:#b9cdbf; }
+        table.lp.lp-rec th, table.lp.lp-rec td { border-color:var(--line); }
+        table.lp.lp-rec thead th { background:#f6f8f7 !important; color:var(--ink-2); font-weight:600; border-bottom:2px solid var(--line); box-shadow:inset 0 -2px 0 var(--line); text-align:center; }
+        table.lp.lp-rec td { color:var(--ink); font-weight:500; }
+        table.lp.lp-rec td:first-child, table.lp.lp-rec th:first-child { background:#fff; box-shadow:inset -2px 0 0 var(--line); border-right-color:var(--line); }
+        table.lp.lp-rec tr.plotrow:nth-child(even) td, table.lp.lp-rec tr.plotrow:nth-child(even) td:first-child { background:#fafcfb; }
+        table.lp.lp-rec tr.plotrow:hover td { background:var(--g-50); }
+        table.lp.lp-rec tr.grp td, table.lp.lp-rec tr.grp td:first-child { background:var(--line-2); color:var(--ink-2); border-top:2px solid var(--line); }
+        table.lp.lp-rec tr.sumrow td, table.lp.lp-rec tr.sumrow td:first-child { background:#f7faf8; }
+        table.lp.lp-rec tr.tot td, table.lp.lp-rec tr.tot td:first-child { background:var(--g-100); color:var(--g-900); font-weight:700; border-top:2px solid var(--g-200); }
+        table.lp.lp-rec td.yt, table.lp.lp-rec th:last-child { background:var(--g-50); border-left:2px solid var(--line); font-weight:700; }
+        table.lp.lp-rec td.sum { color:var(--ink-2); }
+        table.lp.lp-rec tr.plotrow td.batch { color:var(--g-700); }
+        table.lp.lp-rec td.has-tip:hover { background:var(--g-100) !important; }
+        .lp-page .lp-maxcap { color:var(--muted); font-weight:500; }
+        #lp-tip { background:#1d2a22; color:#fff; }
+
+        /* ---- sales and transplant cycles ---- */
+        .lp-page .lp-rot-wrap { --lp-rot-bg:#ffffff; --lp-rot-band:var(--g-50); }
+        .lp-page .lp-rot-t { font-size:16px; font-weight:700; color:var(--ink); }
+        .lp-page .lp-rot-s, .lp-page .lp-rotp-co, .lp-page #lp-rotp .lp-rotp-foot { color:var(--muted); }
+        .lp-page .lp-rotp-t { color:var(--ink); font-weight:700; }
+        .lp-page .lp-rotp-sub { color:var(--ink-2); }
+        .lp-page #lp-rotp .lp-rotp-foot { border-top-color:var(--line); }
+        .lp-page .lp-rot-c { border-color:var(--line); color:var(--ink); }
+        .lp-page .lp-rot-cc:not(.tgt):not(.grace) { border-color:var(--line); }
+        .lp-page .lp-rot-c.fut { background:var(--line-2); border-color:var(--line-2); }
+
+        /* ---- settings and PALMS ---- */
+        .lp-page .lp-set-frame { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin-bottom:16px; }
+        .lp-page .lp-set-sec { border-radius:10px; box-shadow:none; }
+        .lp-page .lp-set-h { font-size:14px; line-height:20px; font-weight:700; color:var(--ink); letter-spacing:.06em; }
+        .lp-page .lp-set-row { font-weight:500; color:var(--ink-2); }
+        .lp-page .lp-set-row input[type=number], .lp-page .lp-set-row input[type=text], .lp-page .lp-set-row select,
+        .lp-page table.lp-mc input { border-color:var(--line); border-radius:var(--r-s); font-weight:600; }
+        .lp-page .lp-set-row input:disabled, .lp-page table.lp-mc input:disabled { background:var(--bg); color:var(--ink-2); }
+        .lp-page .lp-set-msg { color:var(--muted); font-weight:500; }
+        .lp-page .lp-mc-n { color:var(--ink); font-weight:700; }
+        .lp-page table.lp-mc th { color:var(--muted); font-weight:600; border-bottom-color:var(--line); }
+        .lp-page table.lp-mc td { border-bottom-color:var(--line-2); }
+        .lp-page table.lp-mc td.p, .lp-page table.lp-mc tfoot td { color:var(--ink); }
+        .lp-page table.lp-mc tfoot td { border-top-color:var(--g-200); }
+        .lp-page .lp-palms-box { overflow:hidden; padding:0; }
+        #lp-palms-frame, #lp-palms-frame-st { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
+
+        /* ---- tablet: the side bar stays, the gutters tighten ---- */
+        @media (max-width: 1199.98px) {
+            .lp-page { padding:16px 18px 28px; }
+        }
+        /* ---- phone: the side bar is a bar along the foot, icons and a short word ---- */
+        @media (max-width: 767.98px) {
+            html, html.lp-collapsed { --sb: 0px; }
+            body.lp-app { padding-left:0; padding-bottom:72px; }
+            .lp-page { padding:12px 12px 20px; }
+            .lp-side-toggle { display:none; }
+            #lp-side { top:auto; right:0; bottom:0; width:auto; height:64px; flex-direction:row; align-items:stretch; gap:2px;
+                padding:6px 6px calc(6px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid var(--line);
+                box-shadow:0 -4px 14px rgba(16,40,24,.06); overflow:hidden; }
+            #lp-side .lp-brand, #lp-side .lp-side-h { display:none; }
+            #lp-side .lp-side-b, html.lp-collapsed #lp-side .lp-side-b,
+            #lp-side .lp-side-a, html.lp-collapsed #lp-side .lp-side-a {
+                flex:1 1 0; min-width:0; min-height:0; flex-direction:column; justify-content:center; align-items:center;
+                gap:2px; padding:4px 2px; font-size:0; border-radius:8px; }
+            #lp-side .lp-side-b::after, #lp-side .lp-side-a::after { content:attr(data-short); font-size:11px; font-weight:600; line-height:1.1; white-space:nowrap; }
+            #lp-side .lp-side-foot { margin-top:0; }
+            #lp-side .lp-side-foot::before { display:none; }
+            .lp-head { padding:12px 14px; }
+            .lp-head h1 { font-size:18px; }
+            .lp-page .lp-x-wrap { max-height:calc(100vh - 170px); }
+            .lp-page .lp-cyc-cap { margin-left:0; width:100%; }
+            .lp-page .lp-tab { min-width:0; padding:0 12px; }
+            #lp-palms-frame, #lp-palms-frame-st { height:calc(100vh - 190px); min-height:420px; }
+        }
+        @media print {
+            body.lp-app { padding:0 !important; }
+            #lp-side, .lp-side-toggle { display:none !important; }
+        }
     </style>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
-<body class="min-h-screen p-4 md:p-8 relative">
+<body class="lp-app">
+
+<!-- THE SIDE BAR IS FIXED TO THE WINDOW and folds to its icons (the office:
+     a clean MJM green layout with a fixed, collapsible left side bar). It is
+     the ONE navigation for every view of this page, PALMS and Settings
+     included, which open in frames under it. Folded or not is kept per
+     device; on a phone it is a bar along the foot of the screen. -->
+<aside class="lp-side panel" id="lp-side" aria-label="Life of Plot">
+    <div class="lp-brand"><img src="../shared/mjm_nursery_logo.png" alt="MJM Nursery"><span class="lp-brand-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span></div>
+    <a id="lp-back" href="operation_dashboard.html" class="lp-side-a lp-back" data-short="Back" title="Back to Operation"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>Back</a>
+    <div class="lp-side-h">Life of Plot</div>
+        <button type="button" class="lp-side-b on" data-view="plots" data-short="Plots" title="Plots & cycles"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Plots &amp; cycles</button>
+        <button type="button" class="lp-side-b" data-view="record" data-short="Record" title="Transplant record by year"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg></span>Transplant record by&nbsp;year</button>
+        <button type="button" class="lp-side-b" data-view="rotation" data-short="Cycles" title="Sales and Transplant Cycles"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></span>Sales and Transplant Cycles</button>
+        <button type="button" class="lp-side-b" data-view="palms-board" data-short="PALMS" title="PALMS"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span>PALMS</button>
+    <!-- Settings is the whole module's, so it sits apart at the foot. -->
+        <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages" data-short="Settings" title="Settings"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Settings</button>
+</aside>
+<button type="button" id="lp-side-toggle" class="lp-side-toggle" aria-label="Collapse side bar" aria-expanded="true" title="Collapse side bar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+<script>
+(function () {
+    var KEY = 'mjm_lp_side_collapsed', root = document.documentElement, btn = document.getElementById('lp-side-toggle');
+    function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function paint() {
+        var c = root.classList.contains('lp-collapsed');
+        btn.setAttribute('aria-expanded', String(!c));
+        btn.setAttribute('aria-label', c ? 'Expand side bar' : 'Collapse side bar');
+        btn.title = c ? 'Expand side bar' : 'Collapse side bar';
+    }
+    function settle() { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 260); }
+    btn.addEventListener('click', function () {
+        var c = !root.classList.contains('lp-collapsed');
+        root.classList.toggle('lp-collapsed', c);
+        try { localStorage.setItem(KEY, c ? '1' : '0'); } catch (e) {}
+        paint(); settle();
+    });
+    // Nobody has chosen on this device: the width decides, and keeps deciding.
+    var was = innerWidth < 1200;
+    window.addEventListener('resize', function () {
+        if (saved() !== null) return;
+        var now = innerWidth < 1200;
+        if (now !== was) { was = now; root.classList.toggle('lp-collapsed', now); paint(); }
+    });
+    paint();
+})();
+</script>
 
 <!-- The page uses the screen: up to 2400px on a monitor, with a gutter (the office: "合理利用整个page 旁边留白很多"). -->
-<div class="w-full max-w-[2400px] mx-auto py-4 px-4 lg:px-8">
-    <!-- Back sits ABOVE the heading, the heading panel carries the title and
-         nothing else, and the nursery choice is BELOW it (the office: "back
-         在上面一点 BNN UNN1 UNN2在下面 中间只会有标题"). -->
-    <div class="mb-3"><a id="lp-back" href="operation_dashboard.html" class="lp-back inline-block">&#8592; Back</a></div>
-    <div class="panel p-6 mb-3 text-center">
-        <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-[#3d2610]" id="lp-title" style="word-spacing:.2em">Life of Plot</h1>
-        <p class="text-[12.5px] font-bold text-[#8a7a68] mt-1" id="lp-sub"></p>
-    </div>
-    <!-- ONE nursery choice for the whole page: the plot map and PALMS both
-         follow it, so neither draws tabs of its own. -->
-    <div class="flex justify-end mb-6"><div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div></div>
+<div class="lp-page">
+    <!-- The title on the left, the nursery choice on the right, in one bar.
+         The heading is ALWAYS Life of Plot; the line under it says which view. -->
+    <header class="lp-head">
+        <div class="lp-head-l">
+            <h1 id="lp-title">Life of Plot</h1>
+            <p id="lp-sub"></p>
+        </div>
+        <!-- ONE nursery choice for the whole page: the plot map and PALMS both
+             follow it, so neither draws tabs of its own. -->
+        <div id="lp-head-nur" class="lp-tabs lp-head-tabs"></div>
+    </header>
 
     <div class="lp-shell">
-    <aside class="lp-side panel" id="lp-side">
-        <div class="lp-side-h">Life of Plot</div>
-        <button type="button" class="lp-side-b on" data-view="plots"><span class="lp-side-i">&#9638;</span>Plots &amp; cycles</button>
-        <button type="button" class="lp-side-b" data-view="record"><span class="lp-side-i">&#9776;</span>Transplant record by&nbsp;year</button>
-        <button type="button" class="lp-side-b" data-view="rotation"><span class="lp-side-i">&#8635;</span>Sales and Transplant Cycles</button>
-        <button type="button" class="lp-side-b" data-view="palms-board"><span class="lp-side-i">&#9673;</span>PALMS</button>
-        <!-- Settings is the whole module's, so it sits apart at the foot. -->
-        <button type="button" class="lp-side-b lp-side-foot" data-view="palms-stages"><span class="lp-side-i">&#9881;</span>Settings</button>
-    </aside>
     <main class="lp-main">
 
     <!-- PALMS, opened inside this page. The PALMS pages are their own (they
@@ -1759,8 +2035,16 @@
     function lpRotSize() {
         const wrap = document.querySelector('#lp-rot .lp-rot-wrap'), grid = document.getElementById('lp-rot-all');
         if (!wrap || !grid || !ROT_NM) { if (grid) grid.style.gridTemplateColumns = ''; return; }
+        // Measured with no width of our own, then the strip is set to EXACTLY twelve months:
+        // the floor leaves a few pixels of slack, and a slack wider than the gap shows a sliver
+        // of a thirteenth month at the right edge, a month cut in half.
+        wrap.style.width = '';
         const w = wrap.clientWidth;
-        if (w > 0) ROT_COLW = Math.max(66, Math.floor((w - ROT_FIXED - 11 * ROT_GAP) / 12));
+        if (w > 0) {
+            ROT_COLW = Math.max(66, Math.floor((w - ROT_FIXED - 11 * ROT_GAP) / 12));
+            const exact = ROT_FIXED + 12 * ROT_COLW + 11 * ROT_GAP;
+            if (exact < w) wrap.style.width = exact + 'px';
+        }
         grid.style.gridTemplateColumns = `64px 56px repeat(${ROT_NM}, ${ROT_COLW}px)`;
     }
     const lpRotYearW = () => 12 * (ROT_COLW + ROT_GAP);

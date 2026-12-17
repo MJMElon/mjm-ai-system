@@ -15575,6 +15575,43 @@ paragraphs above about the four-stage map, its key and zoom describe what was.
 Sections 6 and 7 of `tests/life_of_plot_reads_by_cycle.cjs` read the cats off
 the real PALMS board in the frame.
 
+## Life of Plot wears MJM green, with a FIXED sidebar that folds to icons
+
+The office asked for Life of Plot redrawn as a clean MJM green and white
+dashboard, the sidebar fixed and collapsible, the table easier to read, and
+nothing about what it does changed. It is ONE override block at the end of the
+page style (`MJM GREEN REDESIGN`) plus the sidebar markup; no builder, figure,
+setting or saved row moved.
+
+- **The sidebar is `position:fixed`, outside `.lp-shell`**, 220px open and 65px
+  folded (`--sb`), and `body.lp-app` is padded by that width with a transition,
+  so the page moves over and the sidebar never scrolls with it, either way. The
+  toggle sits on its edge; the choice is kept per machine
+  (`mjm_lp_side_collapsed`), and with no choice saved it folds under 1200px. An
+  inline script in the HEAD sets `lp-collapsed` before paint, so a reload does
+  not open and then fold. Folded, every entry is its icon with the label on its
+  tooltip; the labels stay the LAST TEXT NODE of each button, which a test reads.
+- **Every view shares it**, the embedded PALMS board and Settings included,
+  because they open in frames under the same sidebar. Other modules have their
+  own sidebars and were not changed.
+- **Under 768px it is a bottom bar** of icons with a short word each
+  (`data-short`), and the page carries no sideways scroll.
+- **The cycle table scrolls inside its card** (`max-height: 100vh - 140px`), so
+  both header rows stay pinned while scrolling down and the sideways scrollbar is
+  always on screen; the Batch column is pinned on the left. Grouped headers,
+  dates centred, figures right, a faint stripe, estimates centred in their
+  merged cells, the total row light green and bold. **No row hover colour**
+  (the office rule, outside Edit cycles).
+- **The rotation strip is set to EXACTLY twelve months wide**
+  (`lpRotSize`). The column width is a floor of the room, and once the card
+  changed size the slack (9px) was wider than the gap, so a sliver of a
+  thirteenth month showed at the right edge. The strip now takes the width it
+  uses and no more.
+
+`tests/life_of_plot_reads_by_cycle.cjs` is 168/168; its sidebar check reads the
+computed display, since a fixed element has no `offsetParent`. Nothing to run
+in the database.
+
 ## Storage writes belong to the app that owns the bucket
 
 `shared/RUN_ME_security_before_handover.sql` (audit items C3, H11, H12, H9,
