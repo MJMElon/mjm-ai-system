@@ -810,7 +810,7 @@
     let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7;
     const BEV_PN_KEY = 'bev_pn_layout';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
+    const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
     const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
     function ensureBev() {
         if (BEV_P) return BEV_P;
