@@ -196,8 +196,6 @@
                     </div>
                     <button type="button" id="c2m-next" onclick="c2mStep(1)" aria-label="Next month" title="Next month"
                             class="h-9 w-9 rounded-xl border border-[#e8dcc8] bg-white text-[#3d2610] font-black hover:border-[#6aa83c]">&rsaquo;</button>
-                    <!-- Shown only when every batch due this month has its 2nd cull filled in. -->
-                    <span id="c2m-done" class="hidden inline-flex items-center h-7 px-3 rounded-full bg-[#e6f3d9] border border-[#9dd458] text-[11px] font-black uppercase tracking-widest text-[#4a7a2e]">Completed</span>
                 </div>
             </div>
 
@@ -1124,7 +1122,10 @@
                         : `<span class="inline-flex items-baseline gap-2"><span class="text-[12px] font-black text-[#3d2610]">${r.nursery}</span>` +
                           `<span class="text-[11px] font-black uppercase tracking-widest text-[#8a7a68]">${r.opened ? 'Nothing due' : 'Opens on the ' + sc2DayWord(SC2_DAY)}</span></span>`);
                 }
-                document.getElementById('sc2-cells').innerHTML = cells.join('');
+                sc2LastCells = cells.join('');
+                sc2LastMonth = month;
+                document.getElementById('sc2-cells').innerHTML = (cull2Month === month && c2mIsDone())
+                    ? SC2_COMPLETED : sc2LastCells;
                 err.innerText = '';
                 strip.classList.toggle('hidden', !cells.length);
             } catch (e) {
@@ -1342,12 +1343,19 @@
             if (btn) btn.textContent = ym ? c2MonthLabel(ym) : 'Choose month';
         }
         /* Completed = the month has due rows and every one is logged. */
-        function c2mRenderDone() {
-            const el = document.getElementById('c2m-done');
-            if (!el) return;
-            const done = Array.isArray(cull2Rows) && !cull2Loading && cull2Rows.length > 0
+        /* The status strip shows the drone case for ITS month. When the month
+           on the list has every due 2nd cull filled in, that cell reads
+           Completed instead. */
+        let sc2LastCells = null, sc2LastMonth = null;   // what the strip last drew
+        const SC2_COMPLETED = '<span class="inline-flex items-center h-7 px-3 rounded-full bg-[#e6f3d9] border border-[#9dd458] text-[11px] font-black uppercase tracking-widest text-[#4a7a2e]">Completed</span>';
+        function c2mIsDone() {
+            return Array.isArray(cull2Rows) && !cull2Loading && cull2Rows.length > 0
                 && cull2Rows.every(r => r.logged);
-            el.classList.toggle('hidden', !done);
+        }
+        function c2mRenderDone() {
+            const cells = document.getElementById('sc2-cells');
+            if (!cells || sc2LastCells === null || cull2Month !== sc2LastMonth) return;
+            cells.innerHTML = c2mIsDone() ? SC2_COMPLETED : sc2LastCells;
         }
         function c2mStep(delta) {
             const base = cull2Month || c2DefaultMonth();
