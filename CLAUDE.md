@@ -5158,6 +5158,90 @@ that trap in as many words (*"and the dialog is still there"*) and was
 corrected: what it was really protecting is that Leave does not REWRITE a
 signed-off report, and it still holds that.
 
+### AND A ROW SOMEBODY SIGNED WAS NOT SHUT AT ALL
+
+The office, with a crop of two 1st Culling rows each carrying **✓ VERIFIED BY
+ESTHER WONG SZE QI · 16 DEC 2026** over a date box and a Dead box still white
+and live: *"如果我已经verify了 就不能直接改里面的号码 一定要unverify先"*.
+
+**EVERYTHING ABOVE THIS LINE IS ABOUT THE TAB LOCK, AND THAT IS THE WHOLE
+REASON THIS WAS MISSED.** `setTabLock` shuts a tab for the three reasons a TAB
+is not editable — HQ review, the tab-level signature, a login with no Fill in
+report tick — and tabs 3 to 6 verify **per ROW**, so `renderBanner` says in as
+many words that they *"don't lock at tab level"*. A row sign-off therefore drew
+a chip and locked nothing, and the next Save wrote whatever was in the box with
+the signature still sitting on it.
+
+**THE MACHINERY WAS ALREADY THERE AND HAD NEVER BEEN POINTED AT A SIGNATURE.**
+The Month Lock Calendar has put `.mjm-locked` on a SINGLE ROW of those four
+tabs since it was written — `rowLocked` in Tab 4's `addCullRow`, Tab 5's and
+Tab 6's row builders and Tab 3's tray row — and the CSS greys every input,
+select, textarea and button inside it. So this is the same class, applied by
+`decorateRows` from the one place that already knows which rows are signed.
+
+Six things in it, and four are rules this file already has:
+
+- **TWO LOCKS, ONE ROW, ONE OWNER EACH.** The render sets the month lock and
+  `_setRowVerLock` sets the signature lock, both as `.mjm-locked`, with
+  `data-row-ver` marking the one that is OURS and `rowVerWas` remembering
+  whether the row was ALREADY month-locked. So Unverify takes back only what it
+  put on, and a row that is both does not spring open the moment its signature
+  is withdrawn.
+- **THE FIELDS ARE DISABLED, NOT ONLY GREYED.** `pointer-events:none` stops the
+  mouse and does nothing whatever about the keyboard — a person tabbing through
+  the form lands in a signed row's box and types, which is the path this is
+  actually about. A disabled field leaves the tab order altogether and `.value`
+  still reads, so the save writes the signed figure back exactly as it stood.
+  **Only what we disabled is put back** (`data-rowver-off`), or Unverify would
+  open a box something else had shut for a reason of its own.
+- **A SHUT ROW IS STILL SAVED, NEVER SKIPPED.** `safeReplaceLogs` clears every
+  row of the type on each save, so a row the save stepped over would be
+  DELETED — which is the fault batch 249 already was, one tab along. Section 7
+  of the test is that and nothing else.
+- **A REJECTED ROW IS NOT LOCKED.** Amendment Required is the screen asking for
+  the figure to be changed, so shutting it would be the one shape of wrong this
+  must not have. The drawing has always given a rejection precedence over a
+  signature and the lock follows it.
+- **THE UNVERIFY BUTTON IS THE WAY OUT AND MUST STAY LIVE.** It is a `<button>`
+  inside the row, so `.mjm-locked button:not(.mjm-review-allow)` would grey it —
+  it carries `.mjm-review-allow` already, as every control on that strip does,
+  and the test asks for it by name.
+- **TAB 3 IS BUTTONS, NOT BOXES**, so greying is not enough there: a card is
+  edited and DELETED through `toggleT3EditRow`, `saveT3EditRow` and
+  `deleteT3Row`, and its census and drone maps through writers that asked
+  `_t3CardLocked()` — which could only ever answer about the TAB, and tab 3's
+  tab is never locked for a signed card. It takes the card index now. **The
+  refusal names EVERY reason that applies**, because the month lock is on the
+  TRAY ROW and the signature on the CARD and both can hold at once (batch 263's
+  N4 is that shape); a message naming only the first one found sends somebody
+  to clear it and straight into the second.
+
+**WHAT IS NOT CLAIMED, named rather than buried: this is the same strength as
+the lock beside it, not more.** The tab lock's own gate is
+`tab.classList.contains('mjm-locked')` read inside the save, so a console call
+that strips the class defeats either of them; what both stop is every path a
+person has. The culling tabs' month lock has been paint ALONE since it was
+written — no save of theirs has ever asked it — so a signed row is now shut
+harder than a settled month is, which is the right way round and is where a
+second pass would start.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and already has the three no-cache metas.
+
+`tests/a_verified_row_is_shut.cjs` is 32 checks and **11 fail on the previous
+build**, each by NAME — every reader is guarded, because a check that dies
+takes the file with it and leaves the rest unasked. **Section 1 is the CONTROL
+and the rest means nothing without it**: an unverified row must still be
+keyable, or a lock that simply shut everything would pass every check below.
+Two things it had to learn: the harness must call `MJMReview.boot()` ITSELF —
+the stub resolves `getSession` in the tick the document is parsed, so the
+page's own call lands before the review IIFE at the foot of the file has
+evaluated and its try prints *MJMReview is not defined*, leaving every row
+reading **Awaiting verification** with no buttons on it; and section 5 asks for
+the FIELD rather than the class, since the month lock is CSS and nothing else,
+so on a build where a signature locks nothing the class alone says nothing and
+that section passes green over the very thing it is for.
+
 ## A tray empties every way the seedlings leave, not two of them
 
 Tray Status read **P3 · 230 (81)** over a batch with nothing standing in P3,
