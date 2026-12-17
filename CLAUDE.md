@@ -15113,6 +15113,13 @@ move, a key must not. **Every group, and every entry in it, runs A to Z**:
 
 The view keys did not move, so every old `#view=` link still opens.
 
+**The side bar top reads Nursery Overview** (in place of the MJM Nursery logo),
+and **the page heading is the VIEW open** (*"里面就是直接是Title就好"*):
+Plot & Cycle Records (the plot and nursery under it), Annual Transplanting
+Records (the year under it), PALMS (its full title under it), Sales &
+Transplanting Performance, Life of Seedlings, Bird Eye View (the location
+under it), Settings.
+
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery
 Overview frames `operation_reports.html?view=los`, which shows that one report
@@ -15208,7 +15215,7 @@ while the PALMS map loads.
 The P.A.L.M.S tile on the Nursery Operation dashboard was taken off for the
 same reason: PALMS is reached from Life of Plot now.
 
-**The heading is ALWAYS Life of Plot**, whichever view or plot is open; that
+**The heading was ALWAYS Life of Plot (it is the view open now, see Nursery Overview above)**; which plot
 goes on the line under it. Back sits ABOVE the heading panel, the panel holds
 the title and nothing else, and the nursery tabs sit BELOW it, right-aligned.
 **Life of Plot must not change the batch report** (the office, firmly): a

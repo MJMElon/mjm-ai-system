@@ -250,9 +250,17 @@ const DATA = {
   await page.click('#lp-side button[data-view="los"]');
   const los = await page.evaluate(() => ({ shown: !document.getElementById('lp-los').classList.contains('hidden'),
     src: document.getElementById('lp-los-frame').getAttribute('src'), sub: document.getElementById('lp-sub').textContent, title: document.getElementById('lp-title').textContent }));
-  ok(los.shown && /^operation_reports\.html\?view=los&t=\d+$/.test(los.src) && los.sub === 'Life of Seedlings' && los.title === 'Nursery Overview', 'Life of Seedlings opens Operation Reports, that report alone, in a frame', los);
+  ok(los.shown && /^operation_reports\.html\?view=los&t=\d+$/.test(los.src) && los.title === 'Life of Seedlings', 'Life of Seedlings opens Operation Reports, that report alone, in a frame', los);
   const pt = await page.evaluate(() => document.querySelector('#lp-side button[data-view="palms-board"]').title);
   ok(pt === 'Plot Activity Log Monitoring System (PALMS)', 'the PALMS tab carries its full title', pt);
+  const brand = await page.evaluate(() => ({ t: (document.querySelector('#lp-side .lp-brand') || {}).textContent || '', img: !!document.querySelector('#lp-side .lp-brand img') }));
+  ok(brand.t.trim() === 'Nursery Overview' && !brand.img, 'the side bar top reads Nursery Overview, in place of the logo', brand);
+  const pal = await page.evaluate(() => { document.querySelector('#lp-side [data-view="palms-board"]').click();
+    return { title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent }; });
+  ok(pal.title === 'PALMS' && pal.sub === 'Plot Activity Log Monitoring System (PALMS)', 'PALMS opens headed PALMS, with its full title under it', pal);
+  const recH = await page.evaluate(() => { document.querySelector('#lp-side [data-view="record"]').click();
+    return { title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent }; });
+  ok(recH.title === 'Annual Transplanting Records' && /^\d{4}$/.test(recH.sub), 'Annual Transplanting Records is the heading, the year under it', recH);
   await page.click('#lp-side button[data-view="plots"]');
 
   // The embedded PALMS page drops its own navigation, so there is ONE side bar.
@@ -311,7 +319,7 @@ const DATA = {
     return { shown: !document.getElementById('lp-rot').classList.contains('hidden'), on: [...document.querySelectorAll('#lp-side .lp-side-b.on')].map(b => b.dataset.view),
       b11: row('B11'), panels: document.querySelectorAll('#lp-rot .lp-rot-grid').length, title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent };
   });
-  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Nursery Overview' && /^Sales & Transplanting Performance/.test(rot.sub), 'the side bar opens Sales & Transplanting Performance; the heading stays Nursery Overview', rot);
+  ok(rot.shown && rot.on.join() === 'rotation' && rot.title === 'Sales & Transplanting Performance', 'the side bar opens Sales & Transplanting Performance, and the heading is its title', rot);
   const R = rot.b11 || { tg: [], ac: [], lab: [] };
   ok(rot.panels === 1, 'Jualan and Transplant are ONE grid', rot.panels);
   // No hover on the grid ("我不要hover了"): a figure with more to say LIFTS under the
