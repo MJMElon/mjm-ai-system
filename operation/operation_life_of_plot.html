@@ -509,26 +509,54 @@
         #lp-palms-frame, #lp-palms-frame-st, #lp-los-frame { height:calc(100vh - 128px); min-height:560px; border-radius:var(--r); }
         #lp-los-frame { display:block; width:100%; border:0; background:#fff; }
         #lp-side .lp-side-h { white-space:normal; line-height:1.35; }
-        .lp-bev-box { padding:18px 20px; }
-        .lp-bev-h { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 16px; margin:0 0 12px; }
-        .lp-bev-box h2 { margin:0; font-size:17px; font-weight:700; color:var(--ink); }
-        #lp-bev-sum { font-size:13px; color:var(--muted); }
-        .lp-bev-soon { margin:0; color:var(--muted); font-size:14px; }
+        .lp-bev-soon { margin:0 0 12px; color:var(--muted); font-size:14px; }
         .lp-bev-map { margin-bottom:16px; overflow:hidden; }
         #lp-bev-map .pm-tabs { display:none !important; }
         #lp-bev-map .pm-line { color:var(--g-800); }
-        .lp-bev-wrap { overflow:auto; max-height:calc(100vh - 160px); border:1px solid var(--line); border-radius:10px; }
-        table.lp-bev-t { width:100%; border-collapse:separate; border-spacing:0; font-size:13.5px; }
-        table.lp-bev-t th { position:sticky; top:0; z-index:2; background:#f6f8f7; color:var(--ink-2); font-weight:600; font-size:12.5px;
-            text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
-        table.lp-bev-t td { padding:8px 12px; border-bottom:1px solid var(--line-2); color:var(--ink); vertical-align:top; background:#fff; }
-        table.lp-bev-t .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-        table.lp-bev-t td.plot { font-weight:700; background:#fbfcfb; border-right:1px solid var(--line-2); }
-        table.lp-bev-t td.plot small { display:block; font-weight:500; color:var(--muted); font-size:12px; }
-        table.lp-bev-t td small.d { display:block; color:var(--faint); font-size:11.5px; }
-        table.lp-bev-t .dash { color:var(--faint); }
-        table.lp-bev-t tr.hl td { background:var(--g-50); }
-        table.lp-bev-t tfoot td { position:sticky; bottom:0; background:var(--g-50); font-weight:700; color:var(--g-800); border-top:1px solid var(--line); }
+        #lp-bev-map > div:first-child { display:none !important; }
+        #lp-bev-map .pm-legend { display:none !important; }
+        .lp-bev-tip { position:fixed; z-index:60; min-width:280px; max-width:min(560px, calc(100vw - 24px)); background:#fff; border:1px solid var(--line);
+            border-radius:12px; box-shadow:0 12px 32px rgba(16,40,24,.22); padding:10px 12px 8px; pointer-events:none; font-size:13px; color:var(--ink); }
+        .lp-bev-tip.pinned { pointer-events:auto; }
+        .lp-bev-tip .tt-h { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 6px; }
+        .lp-bev-tip .tt-h b { font-size:15px; }
+        .lp-bev-tip .tt-h span { color:var(--muted); font-size:12.5px; white-space:nowrap; }
+        .lp-bev-tip table { width:100%; border-collapse:collapse; }
+        .lp-bev-tip th { text-align:left; font-size:11.5px; font-weight:600; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+        .lp-bev-tip td { padding:5px 6px; border-bottom:1px solid var(--line-2); white-space:nowrap; vertical-align:top; }
+        .lp-bev-tip tr:last-child td { border-bottom:0; }
+        .lp-bev-tip .n { text-align:right; font-variant-numeric:tabular-nums; }
+        .lp-bev-tip small { display:block; color:var(--faint); font-size:11px; }
+        .lp-bev-tip .tt-none { color:var(--muted); margin:2px 0 4px; }
+        .lp-pn { margin-bottom:16px; overflow:hidden; }
+        .lp-pn-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); }
+        .lp-pn-t { font-weight:700; font-size:14px; color:var(--ink); }
+        .lp-pn-tools { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); }
+        .lp-pn-btn { height:30px; min-width:30px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-2); font-weight:600; cursor:pointer; }
+        .lp-pn-btn.pri { background:var(--g-700); border-color:var(--g-700); color:#fff; }
+        .lp-pn-btn:disabled { opacity:.5; cursor:default; }
+        .lp-pn-scroll { overflow:auto; max-height:calc(100vh - 200px); background:#f6f8f7; }
+        .lp-pn-sizer { position:relative; }
+        .lp-pn-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
+        .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
+        .lp-pn-card.h { flex-direction:row; }
+        .lp-pn-hd { flex:0 0 26px; display:flex; align-items:center; justify-content:center; gap:4px; font-weight:800; font-size:12.5px; color:#fff; background:var(--g-700); white-space:nowrap; position:relative; }
+        .lp-pn-card.h .lp-pn-hd { flex:0 0 58px; flex-direction:column; }
+        .lp-pn-card.empty .lp-pn-hd { background:#8a978f; }
+        .lp-pn-cells { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; }
+        .lp-pn-card.h .lp-pn-cells { flex-direction:row; }
+        .lp-pn-cell { flex:0 0 86px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:1px; padding:3px 4px; border-top:1px solid var(--line-2); font-size:11px; line-height:1.25; color:var(--ink); min-width:0; }
+        .lp-pn-card.h .lp-pn-cell { flex:0 0 118px; border-top:0; border-left:1px solid var(--line-2); }
+        .lp-pn-cell b { font-weight:700; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+        .lp-pn-cell .q { font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; }
+        .lp-pn-cell .d { color:var(--muted); font-size:10.5px; }
+        .lp-pn-cell .a { display:inline-block; min-width:44px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
+        .lp-pn-cell.none { color:var(--faint); }
+        .lp-pn-canvas.editing .lp-pn-card { cursor:grab; outline:2px dashed var(--g-600); outline-offset:1px; touch-action:none; }
+        .lp-pn-canvas.editing .lp-pn-card.drag { cursor:grabbing; z-index:5; box-shadow:0 8px 20px rgba(16,40,24,.25); }
+        .lp-pn-rot { display:none; position:absolute; right:3px; top:3px; width:20px; height:20px; border:0; border-radius:5px; background:rgba(255,255,255,.9); color:var(--g-800); font-size:12px; line-height:20px; padding:0; cursor:pointer; }
+        .lp-pn-card.h .lp-pn-rot { top:auto; bottom:3px; right:auto; left:3px; }
+        .lp-pn-canvas.editing .lp-pn-rot { display:block; }
 
         /* ---- tablet: the side bar stays, the gutters tighten ---- */
         @media (max-width: 1199.98px) {
@@ -655,10 +683,25 @@
     <div id="lp-bev" class="hidden">
         <!-- The nursery map, then one line per plot and batch under it. -->
         <div class="panel lp-bev-map" id="lp-bev-mapbox"><div id="lp-bev-map"></div></div>
-        <div class="panel lp-bev-box">
-            <div class="lp-bev-h"><h2 id="lp-bev-title">Bird Eye View</h2><span id="lp-bev-sum"></span></div>
-            <div id="lp-bev-table" class="lp-bev-wrap"><p class="lp-bev-soon">Loading…</p></div>
+        <!-- PN has no aerial map: its trays are cards laid out like the office
+             Pre Nursery Bird Eye View sheet, and the office can drag and turn them. -->
+        <div class="panel lp-pn hidden" id="lp-bev-pnbox">
+            <div class="lp-pn-bar">
+                <span class="lp-pn-t">Pre Nursery plan</span>
+                <span class="lp-pn-tools">
+                    <button type="button" class="lp-pn-btn" data-pn="out" title="Zoom out">−</button>
+                    <span id="lp-pn-zoom">70%</span>
+                    <button type="button" class="lp-pn-btn" data-pn="in" title="Zoom in">+</button>
+                    <span id="lp-pn-edit-tools"></span>
+                </span>
+            </div>
+            <div class="lp-pn-scroll" id="lp-pn-scroll"><div class="lp-pn-sizer" id="lp-pn-sizer"><div class="lp-pn-canvas" id="lp-pn-canvas"></div></div></div>
         </div>
+        <!-- No table under the map (the office: "要直接看在Map里面，或者就是指着就会出
+             所有的Info"): pointing at a plot floats its batches. This line only
+             says when there is nothing to show. -->
+        <p id="lp-bev-msg" class="lp-bev-soon hidden"></p>
+        <div id="lp-bev-tip" class="lp-bev-tip hidden" role="tooltip"></div>
     </div>
     <!-- Life of Seedlings is the Operation Reports report, opened alone
          (?view=los): one builder, which the Seed In Report shares. -->
@@ -732,7 +775,7 @@
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
 <script src="../shared/shared_plot_map.js?v=3"></script>
 <script src="../shared/shared_tray_stock.js?v=1"></script>
-<script src="../shared/shared_bird_eye.js?v=2"></script>
+<script src="../shared/shared_bird_eye.js?v=3"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -764,6 +807,8 @@
        map is the shared one (shared_plot_map.js), narrowed to the location open.
        The Pre Nursery has no map uploaded, so it is the table alone. */
     let BEV_P = null, BEV_ROWS = null, BEV_MAP = null, BEV_ERR = '';
+    let BEV_TRAYS = [], BEV_PN_LAYOUT = {}, BEV_PN_DRAFT = null, BEV_PN_ZOOM = 0.7;
+    const BEV_PN_KEY = 'bev_pn_layout';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
     const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
@@ -780,8 +825,10 @@
             soft(lpFetchAll(() => _supabase.from('operation_trays').select('tray_name, nursery_name, total_vacant'))),
             soft(L(['Planted'])), soft(L(['1st_Culling'])), soft(L(['Stock_Calibration'])),
             soft(L(['Cull3_Transfer', 'Return_Transfer'])),
+            _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_KEY).maybeSingle().then(r => r, () => ({})),
             soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
-        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, dos]) => {
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos]) => {
+            try { BEV_PN_LAYOUT = (lay && lay.data && lay.data.txt_value) ? (JSON.parse(lay.data.txt_value).byTray || {}) : {}; } catch (e) { BEV_PN_LAYOUT = {}; }
             let trayRows = [];
             try {
                 trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos) }).rows;
@@ -789,7 +836,8 @@
             // Matured and Age are the Monthly Maturity Allocation own (shared_bird_eye.js).
             // a Return Note counts once approved: _retApproved in operation_stock_sales.js
             const okRet = l => { const rm = String(l.remark || ''); return !/RN:\s*RN-/i.test(rm) || /\[APPROVED by [^\]]+ on [^\]]+\]/.test(rm); };
-            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), transfers: xfer.filter(okRet), seeds, heights: hgt, trays: trayRows }, new Date());
+            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), transfers: xfer.filter(okRet), seeds, heights: hgt, trays: trayRows, planted }, new Date());
+            BEV_TRAYS = trayRows;
         }).catch(e => { BEV_ERR = (e && e.message) || String(e); BEV_ROWS = []; });
         return BEV_P;
     }
@@ -802,23 +850,187 @@
         const q = rows.reduce((s, r) => s + r.qty, 0);
         return q > 0 ? { tone: 'ok', line: nf(q) } : { tone: 'none', line: 'Empty' };
     }
-    function bevFocus(plotName) {
-        const rows = [...document.querySelectorAll('#lp-bev-table tbody tr')];
-        rows.forEach(tr => tr.classList.toggle('hl', lpPlotKey(bevParent(tr.dataset.plot)) === lpPlotKey(String(plotName).split('#')[0])));
-        const first = rows.find(tr => tr.classList.contains('hl'));
-        if (first) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    /* ── PN: the trays laid out like the office sheet ("PN的Bird Eye view方向要这样。
+       然后我们可以drag了自己转的") ──
+       A card per tray: its name, then one cell per batch standing in it (batch /
+       breed, qty, the day it was sown, its age). A card is UPRIGHT (name on top,
+       cells down) or ACROSS (name on the left, cells along), which is the turn;
+       the text never turns, so it reads either way. Where each card sits and
+       which way it lies is one row of nops_maint_config (bev_pn_layout), moved
+       with Edit layout by an Operation admin; a tray nobody has placed takes the
+       sheet own place: P1 to P8 down the left, lying across, P9 to P30 along the
+       top and P31 to P52 along the bottom, upright, anything else in a row under. */
+    const PN_CELL_V = 86, PN_HEAD_V = 26, PN_W_V = 118, PN_CELL_H = 118, PN_HEAD_H = 58, PN_H_H = 88, PN_GAP = 8;
+    const pnNum = t => { const m = String(t || '').trim().toUpperCase().match(/^P0*(\d+)$/); return m ? +m[1] : null; };
+    function pnSize(o, n) {
+        const k = Math.max(3, n);
+        return o === 'h' ? { w: PN_HEAD_H + k * PN_CELL_H, h: PN_H_H } : { w: PN_W_V, h: PN_HEAD_V + k * PN_CELL_V };
     }
+    function pnDefault(trays) {
+        const pos = {}; let other = 0;
+        const left = PN_HEAD_H + 3 * PN_CELL_H + 24, colX = n => left + n * (PN_W_V + PN_GAP);
+        const topH = PN_HEAD_V + 3 * PN_CELL_V;
+        trays.forEach(t => {
+            const n = pnNum(t.tray), k = lpNurKey(t.tray);
+            if (n != null && n >= 1 && n <= 8) pos[k] = { x: 0, y: (n - 1) * (PN_H_H + PN_GAP), o: 'h' };
+            else if (n != null && n >= 9 && n <= 30) pos[k] = { x: colX(n - 9), y: 0, o: 'v' };
+            else if (n != null && n >= 31 && n <= 52) pos[k] = { x: colX(n - 31), y: 6 * (PN_H_H + PN_GAP), o: 'v' };
+            else { pos[k] = { x: colX(other), y: 6 * (PN_H_H + PN_GAP) + topH + 40, o: 'v' }; other++; }
+        });
+        return pos;
+    }
+    const PN_AGE_BG = a => (a == null ? '#eef2ef' : a <= 2 ? '#cfe2f3' : a === 3 ? '#d9ead3' : a === 4 ? '#fff2cc' : a === 5 ? '#f4cccc' : a === 6 ? '#f9cb9c' : '#d9d9d9');
+    function pnPos() {
+        const def = pnDefault(BEV_TRAYS), lay = BEV_PN_DRAFT || BEV_PN_LAYOUT || {};
+        const out = {};
+        BEV_TRAYS.forEach(t => { const k = lpNurKey(t.tray); out[k] = Object.assign({}, def[k], lay[k] || {}); });
+        return out;
+    }
+    function renderBevPn() {
+        const cv = document.getElementById('lp-pn-canvas');
+        const rows = bevRowsOf('PN'), byTray = {};
+        rows.forEach(r => { (byTray[lpNurKey(r.plot)] = byTray[lpNurKey(r.plot)] || []).push(r); });
+        const pos = pnPos();
+        let maxX = 0, maxY = 0;
+        const sorted = BEV_TRAYS.slice().sort((a, b) => (pnNum(a.tray) || 999) - (pnNum(b.tray) || 999) || lpNatural(a.tray, b.tray));
+        cv.innerHTML = sorted.map(t => {
+            const k = lpNurKey(t.tray), p = pos[k], list = (byTray[k] || []).sort((a, b) => lpNatural(a.batch, b.batch));
+            const sz = pnSize(p.o, list.length);
+            maxX = Math.max(maxX, p.x + sz.w); maxY = Math.max(maxY, p.y + sz.h);
+            const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}${r.breed ? ' / ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
+                + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Sown">${r.planted ? bevDay(r.planted) : '–'}</span><span class="d" title="Matures">${r.matured ? 'Matures ' + bevMonth(r.matured) : '–'}</span>`
+                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + (r.age === 1 ? ' month' : ' months')}</span></div>`);
+            while (cells.length < 3) cells.push('<div class="lp-pn-cell none">–</div>');
+            return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
+                + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
+        }).join('') || '<p class="lp-bev-soon" style="padding:14px">No trays set up.</p>';
+        cv.classList.toggle('editing', !!BEV_PN_DRAFT);
+        cv.dataset.w = maxX + 20; cv.dataset.h = maxY + 20;
+        pnZoom();
+        const tools = document.getElementById('lp-pn-edit-tools');
+        tools.innerHTML = !lpMayEditSettings() ? '' : BEV_PN_DRAFT
+            ? '<button type="button" class="lp-pn-btn" data-pn="reset">Reset to the sheet</button><button type="button" class="lp-pn-btn" data-pn="cancel">Cancel</button><button type="button" class="lp-pn-btn pri" data-pn="save">Save layout</button>'
+            : '<button type="button" class="lp-pn-btn" data-pn="edit">Edit layout</button>';
+    }
+    function pnZoom() {
+        const cv = document.getElementById('lp-pn-canvas');
+        cv.style.transform = 'scale(' + BEV_PN_ZOOM + ')';
+        const sz = document.getElementById('lp-pn-sizer');
+        sz.style.width = Math.ceil((+cv.dataset.w || 0) * BEV_PN_ZOOM) + 'px';
+        sz.style.height = Math.ceil((+cv.dataset.h || 0) * BEV_PN_ZOOM) + 'px';
+        document.getElementById('lp-pn-zoom').textContent = Math.round(BEV_PN_ZOOM * 100) + '%';
+    }
+    async function pnSave() {
+        if (!lpMayEditSettings() || !BEV_PN_DRAFT) return;
+        const btn = document.querySelector('[data-pn="save"]'); if (btn) btn.disabled = true;
+        let who = ''; try { who = (MJMAccess.user() || {}).email || ''; } catch (e) {}
+        const { error } = await _supabase.from('nops_maint_config').upsert({ key: BEV_PN_KEY, txt_value: JSON.stringify({ byTray: BEV_PN_DRAFT }), note: 'Bird Eye View PN layout', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) { if (btn) btn.disabled = false; alert('The layout was not saved: ' + (error.message || error)); return; }
+        BEV_PN_LAYOUT = BEV_PN_DRAFT; BEV_PN_DRAFT = null; renderBevPn();
+    }
+    document.getElementById('lp-bev-pnbox').addEventListener('click', e => {
+        const b = e.target.closest('[data-pn]');
+        if (b) {
+            const a = b.dataset.pn;
+            if (a === 'in' || a === 'out') { BEV_PN_ZOOM = Math.max(0.3, Math.min(1.5, Math.round((BEV_PN_ZOOM + (a === 'in' ? 0.1 : -0.1)) * 10) / 10)); pnZoom(); }
+            else if (a === 'edit' && lpMayEditSettings()) { BEV_PN_DRAFT = pnPos(); renderBevPn(); }
+            else if (a === 'cancel') { BEV_PN_DRAFT = null; renderBevPn(); }
+            else if (a === 'reset' && BEV_PN_DRAFT) { BEV_PN_DRAFT = pnDefault(BEV_TRAYS); renderBevPn(); }
+            else if (a === 'save') pnSave();
+            return;
+        }
+        const r = e.target.closest('.lp-pn-rot');
+        if (r && BEV_PN_DRAFT) {
+            const k = r.closest('.lp-pn-card').dataset.tray, p = BEV_PN_DRAFT[k];
+            if (p) { p.o = p.o === 'h' ? 'v' : 'h'; renderBevPn(); }
+        }
+    });
+    /* Drag: only while editing, snapped to 4px, never off the top or the left. */
+    (function pnDrag() {
+        let d = null;
+        const cv = document.getElementById('lp-pn-canvas');
+        cv.addEventListener('pointerdown', e => {
+            if (!BEV_PN_DRAFT || e.target.closest('.lp-pn-rot')) return;
+            const card = e.target.closest('.lp-pn-card'); if (!card) return;
+            const p = BEV_PN_DRAFT[card.dataset.tray]; if (!p) return;
+            d = { card, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y };
+            card.classList.add('drag'); card.setPointerCapture(e.pointerId); e.preventDefault();
+        });
+        cv.addEventListener('pointermove', e => {
+            if (!d) return;
+            d.p.x = Math.max(0, Math.round((d.x0 + (e.clientX - d.sx) / BEV_PN_ZOOM) / 4) * 4);
+            d.p.y = Math.max(0, Math.round((d.y0 + (e.clientY - d.sy) / BEV_PN_ZOOM) / 4) * 4);
+            d.card.style.left = d.p.x + 'px'; d.card.style.top = d.p.y + 'px';
+        });
+        const end = () => { if (!d) return; d.card.classList.remove('drag'); d = null; renderBevPn(); };
+        cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    })();
+    /* What a plot holds, for the card that floats over it. A -R plot has no
+       shape of its own, so it is listed under its parent with its own name. */
+    function bevTipHtml(shapeKey) {
+        const loc = BEV[VIEW]; if (!loc) return '';
+        const plot = String(shapeKey).split('#')[0];
+        const rows = bevRowsOf(loc).filter(r => lpPlotKey(bevParent(r.plot)) === lpPlotKey(plot))
+            .sort((a, b) => lpNatural(a.plot, b.plot) || lpNatural(a.batch, b.batch));
+        const total = rows.reduce((t, r) => t + r.qty, 0);
+        const D = '<span style="color:var(--faint)">–</span>';
+        const many = new Set(rows.map(r => r.plot)).size > 1;
+        const head = `<div class="tt-h"><b>${esc(plot)}</b><span>${rows.length ? nf(total) + ' seedlings' : (BEV_ROWS ? 'Empty' : 'Loading…')}</span></div>`;
+        if (!rows.length) return head + (BEV_ROWS ? '<p class="tt-none">Nothing standing in this plot today.</p>' : '');
+        return head + `<table><thead><tr>${many ? '<th>Plot</th>' : ''}<th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Matured</th><th class="n">Avg height</th><th class="n">Age</th></tr></thead><tbody>`
+            + rows.map(r => `<tr>${many ? `<td>${esc(r.plot)}</td>` : ''}<td>${esc(r.batch)}</td><td>${r.breed ? `<span title="${esc(r.breed)}">${esc(MJMBirdEye.breedShort(r.breed))}</span>` : D}</td><td class="n">${nf(r.qty)}</td>`
+                + `<td>${r.matured ? bevMonth(r.matured) : D}</td>`
+                + `<td class="n">${r.height ? (Math.round(r.height.avg * 10) / 10).toFixed(1) + ' cm<small>' + bevDay(r.height.date) + '</small>' : D}</td>`
+                + `<td class="n">${r.age == null ? D : r.age + (r.age === 1 ? ' month' : ' months')}</td></tr>`).join('')
+            + '</tbody></table>';
+    }
+    let BEV_TIP_PIN = null;
+    function bevTipShow(shapeKey, x, y, pin) {
+        const tip = document.getElementById('lp-bev-tip');
+        tip.innerHTML = bevTipHtml(shapeKey);
+        tip.dataset.plot = String(shapeKey).split('#')[0];
+        tip.classList.remove('hidden'); tip.classList.toggle('pinned', !!pin);
+        const w = tip.offsetWidth, h = tip.offsetHeight, vw = innerWidth, vh = innerHeight;
+        let lx = x + 16, ty = y + 16;
+        if (lx + w > vw - 8) lx = Math.max(8, x - w - 16);
+        if (ty + h > vh - 8) ty = Math.max(8, vh - h - 8);
+        tip.style.left = lx + 'px'; tip.style.top = ty + 'px';
+    }
+    function bevTipHide() { BEV_TIP_PIN = null; document.getElementById('lp-bev-tip').classList.add('hidden'); }
+    // A tap (a phone has no pointing) pins the card until the next tap elsewhere.
+    function bevFocus(shapeKey) {
+        const r = document.querySelector(`#lp-bev-map [data-pm-plot="${CSS.escape(shapeKey)}"]`);
+        const b = r ? r.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+        BEV_TIP_PIN = shapeKey;
+        bevTipShow(shapeKey, b.left + b.width / 2, b.top + b.height / 2, true);
+    }
+    (function bevHover() {
+        const m = document.getElementById('lp-bev-map');
+        m.addEventListener('mousemove', e => {
+            if (BEV_TIP_PIN) return;
+            const sh = e.target.closest('[data-pm-plot]');
+            if (sh) bevTipShow(sh.dataset.pmPlot, e.clientX, e.clientY, false); else bevTipHide();
+        });
+        m.addEventListener('mouseleave', () => { if (!BEV_TIP_PIN) bevTipHide(); });
+        document.addEventListener('click', e => { if (BEV_TIP_PIN && !e.target.closest('#lp-bev-tip') && !e.target.closest('[data-pm-plot]')) bevTipHide(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') bevTipHide(); });
+    })();
     async function renderBev() {
         const loc = BEV[VIEW]; if (!loc) return;
-        const box = document.getElementById('lp-bev-table');
-        if (!BEV_ROWS) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Loading…</p>'; document.getElementById('lp-bev-sum').textContent = ''; }
+        bevTipHide();
+        const msg = document.getElementById('lp-bev-msg');
+        const say = t => { msg.textContent = t || ''; msg.classList.toggle('hidden', !t); };
+        const sub = document.getElementById('lp-sub');
+        if (!BEV_ROWS) say('Loading…'); else say('');
         const mapBox = document.getElementById('lp-bev-mapbox');
         const hasMap = loc !== 'PN' && !!MAPS[lpNurKey(loc)];
+        document.getElementById('lp-bev-pnbox').classList.toggle('hidden', loc !== 'PN');
         mapBox.classList.toggle('hidden', !hasMap);
         if (hasMap && window.MJMPlotMap) {
             try {
                 if (!BEV_MAP) {
-                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: '62vh',
+                    // The map covers the page (the office: "Map要Cover整个页面").
+                    BEV_MAP = MJMPlotMap.create({ mount: document.getElementById('lp-bev-map'), title: 'Nursery map', height: 'calc(100vh - 150px)',
                         statusOf: bevMapStatus, onPlotClick: bevFocus });
                     await BEV_MAP.load(_supabase, { nurseries: ['BNN', 'UNN 1', 'UNN 2'] });
                 }
@@ -829,28 +1041,16 @@
         await ensureBev();
         if (BEV[VIEW] !== loc) return;
         if (BEV_MAP && hasMap) BEV_MAP.refresh();
-        if (BEV_ERR) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Could not read the plots: ' + esc(BEV_ERR) + '</p>'; return; }
-        const rows = bevRowsOf(loc).sort((a, b) => lpNatural(a.plot, b.plot) || String(a.batch).localeCompare(String(b.batch), undefined, { numeric: true }));
-        const total = rows.reduce((s, r) => s + r.qty, 0);
+        if (loc === 'PN') renderBevPn();
+        if (BEV_ERR) { say('Could not read the plots: ' + BEV_ERR); return; }
+        const rows = bevRowsOf(loc);
+        const total = rows.reduce((t, r) => t + r.qty, 0);
         const plotsN = new Set(rows.map(r => r.plot)).size;
-        document.getElementById('lp-bev-sum').textContent = rows.length
-            ? nf(total) + ' seedlings · ' + plotsN + (loc === 'PN' ? ' tray' : ' plot') + (plotsN === 1 ? '' : 's') + ' · ' + rows.length + (rows.length === 1 ? ' batch' : ' batches') : '';
-        if (!rows.length) { box.innerHTML = '<p class="lp-bev-soon" style="padding:14px">Nothing standing in ' + esc(loc) + ' today.</p>'; return; }
-        const span = {}; rows.forEach(r => { span[r.plot] = (span[r.plot] || 0) + 1; });
-        const seen = {};
-        const D = '<span class="dash">–</span>';
-        const body = rows.map(r => {
-            const first = !seen[r.plot]; seen[r.plot] = 1;
-            const pq = rows.filter(x => x.plot === r.plot).reduce((s, x) => s + x.qty, 0);
-            const plotCell = first ? `<td class="plot" rowspan="${span[r.plot]}">${esc(r.plot)}${span[r.plot] > 1 ? `<small>${nf(pq)}</small>` : ''}</td>` : '';
-            const h = r.height ? `${(Math.round(r.height.avg * 10) / 10).toFixed(1)} cm<small class="d">${bevDay(r.height.date)}</small>` : D;
-            return `<tr data-plot="${esc(r.plot)}">${plotCell}<td>${esc(r.batch)}</td><td>${r.breed ? esc(r.breed) : D}</td>`
-                + `<td class="n">${nf(r.qty)}</td><td>${r.matured ? bevMonth(r.matured) : D}</td>`
-                + `<td class="n">${h}</td><td class="n">${r.age == null ? D : r.age + (r.age === 1 ? ' month' : ' months')}</td></tr>`;
-        }).join('');
-        box.innerHTML = `<table class="lp-bev-t"><thead><tr><th>${loc === 'PN' ? 'Tray' : 'Plot'}</th><th>Batch</th><th>Breed</th>`
-            + `<th class="n">Qty</th><th>Matured</th><th class="n">Average height</th><th class="n">Age</th></tr></thead>`
-            + `<tbody>${body}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${nf(total)}</td><td colspan="3"></td></tr></tfoot></table>`;
+        sub.textContent = loc + (rows.length ? ' · ' + nf(total) + ' seedlings · ' + plotsN + (loc === 'PN' ? ' tray' : ' plot') + (plotsN === 1 ? '' : 's')
+            + ' · ' + rows.length + (rows.length === 1 ? ' batch' : ' batches') : '');
+        if (!rows.length) say('Nothing standing in ' + loc + ' today.');
+        else if (!hasMap && loc !== 'PN') say('No map uploaded for ' + loc + '. Upload it in Seedling Stock Management, System Settings.');
+        else say('');
     }
     const dash = v => (v ? nf(v) : '–');
     let MODEL = null;
@@ -1716,8 +1916,7 @@
         } else if (BEV[VIEW]) {
             document.getElementById('lp-title').textContent = 'Bird Eye View';
             document.getElementById('lp-sub').textContent = BEV[VIEW];
-            document.getElementById('lp-bev-title').textContent = BEV[VIEW];
-            if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
+                        if (!quiet) history.replaceState(null, '', '#view=' + VIEW);
             renderBev();
         } else if (VIEW === 'los') {
             const fr = document.getElementById('lp-los-frame');

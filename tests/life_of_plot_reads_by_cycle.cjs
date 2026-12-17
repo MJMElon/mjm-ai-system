@@ -249,19 +249,24 @@ const DATA = {
   // Operation Reports report opened alone (?view=los) in a frame.
   await page.click('#lp-side button[data-view="bev-unn1"]');
   const bev = await page.evaluate(() => ({ shown: !document.getElementById('lp-bev').classList.contains('hidden'),
-    t: document.getElementById('lp-bev-title').textContent, plots: document.getElementById('lp-plots-view').classList.contains('hidden'), hash: location.hash }));
-  ok(bev.shown && bev.t === 'UNN 1' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens a panel named for its location', bev);
-  await page.waitForSelector('#lp-bev-table table', { timeout: 8000 }).catch(() => {});
-  const bt = await page.evaluate(() => ({
-    heads: [...document.querySelectorAll('#lp-bev-table thead th')].map(t => t.textContent.trim()).join('|'),
-    rows: [...document.querySelectorAll('#lp-bev-table tbody tr')].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()).join('|')),
-    foot: [...document.querySelectorAll('#lp-bev-table tfoot td')].map(t => t.textContent.trim()).join('|'),
-    sum: document.getElementById('lp-bev-sum').textContent }));
-  ok(bt.heads === 'Plot|Batch|Breed|Qty|Matured|Average height|Age', 'Bird Eye View: plot, batch, breed, qty, matured, average height, age', bt.heads);
+    t: document.getElementById('lp-title').textContent, plots: document.getElementById('lp-plots-view').classList.contains('hidden'), hash: location.hash }));
+  ok(bev.shown && bev.t === 'Bird Eye View' && bev.plots && bev.hash === '#view=bev-unn1', 'Bird Eye View opens its location', bev);
+  await page.waitForFunction(() => /seedlings/.test(document.getElementById('lp-sub').textContent), null, { timeout: 8000 }).catch(() => {});
+  // No table under the map (the office: "不要Table在下面的"): pointing at a plot floats it all.
+  const bt = await page.evaluate(() => {
+    const tip = document.createElement('div'); tip.innerHTML = bevTipHtml('U17');
+    return { table: !!document.querySelector('#lp-bev table, #lp-bev-table'), sub: document.getElementById('lp-sub').textContent,
+      heads: [...tip.querySelectorAll('thead th')].map(t => t.textContent.trim()).join('|'),
+      rows: [...tip.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()).join('|')),
+      head: tip.querySelector('.tt-h').textContent.replace(/\s+/g, ' ').trim() };
+  });
+  ok(!bt.table, 'no table under the map', bt.table);
+  ok(bt.heads === 'Batch|Breed|Qty|Matured|Avg height|Age', 'pointing at a plot: batch, breed, qty, matured, average height, age', bt.heads);
   const ageNow = Math.floor(Math.max(0, Math.floor((new Date() - new Date('2026-02-01')) / 86400000)) / 30.44);
-  ok(bt.rows[0] === 'U176,500|270|IOI DxP|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + ' months',
-     'a row: the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
+  ok(bt.rows[0] === '270|IOI|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + ' months',
+     'a row: breed as IOI, the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
   ok(bt.rows.length === 2 && /^275\|–\|2,000\|Jul 2027\|–\|–$/.test(bt.rows[1]), 'a batch with no breed, height or seed-in reads a dash, never a guess', bt.rows[1]);
+  ok(/^U176,500 seedlings$/.test(bt.head) && /^UNN 1 · 6,500 seedlings · 1 plot · 2 batches$/.test(bt.sub), 'the plot total on the card, the location total under the heading', bt);
   // Matured and Age follow the Monthly Maturity Allocation: the age and maturity
   // rules are lifted out of operation_stock_sales.js and must agree.
   const SS = fs.readFileSync(path.join(ROOT, 'operation/operation_stock_sales.js'), 'utf8');
@@ -278,10 +283,17 @@ const DATA = {
     transplants: [{ plot_name: 'B9', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-03-10' }, { plot_name: 'B2', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-01-05' }],
     transfers: [{ plot_name: 'B4-R', batch_name: '233', transaction_type: 'Cull3_Transfer', transaction_date: '2026-01-01' }, { plot_name: 'B9-R', batch_name: '999', transaction_type: 'Cull3_Transfer', transaction_date: '2026-03-15' }] });
   ok(prBE[0].matured === '2025-10' && prBE[1].matured === '2026-03', 'a Plot-R row takes the batch earliest maturity, else the day it arrived, as on the Plot-R tab', prBE);
-  ok(/Total\|6,500/.test(bt.foot) && /6,500 seedlings · 1 plot · 2 batches/.test(bt.sum), 'the total and the summary line', bt);
+  ok(['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID'].map(BE.breedShort).join() === 'AAR,UPB,IOI', 'breed as the office writes it: AAR, UPB, IOI');
+  ok(BE.plus3Month('2026-07-18') === '2026-10' && BE.plus3Month('2026-11-30') === '2027-02', 'a PN tray matures the month it was sown plus three, the 30th included');
+  const pnBE = BE.build({ trays: [{ tray: 'P1', batches: [{ batch: '271', qty: 2560 }] }], planted: [{ plot_name: 'P1', batch_name: '271', transaction_date: '2026-07-18' }] });
+  ok(pnBE[0].nursery === 'PN' && pnBE[0].matured === '2026-10' && pnBE[0].planted === '2026-07-18', 'a PN row carries its sown day and its maturity', pnBE);
+  const pnLay = await page.evaluate(() => pnDefault([{ tray: 'P1' }, { tray: 'P8' }, { tray: 'P9' }, { tray: 'P30' }, { tray: 'P31' }, { tray: '2' }]));
+  ok(pnLay.P1.o === 'h' && pnLay.P1.x === 0 && pnLay.P8.o === 'h' && pnLay.P8.y > pnLay.P1.y && pnLay.P9.o === 'v' && pnLay.P9.y === 0 && pnLay.P30.x > pnLay.P9.x
+     && pnLay.P31.o === 'v' && pnLay.P31.y > pnLay.P9.y && pnLay.P31.x === pnLay.P9.x && pnLay['2'].y > pnLay.P31.y,
+     'PN is laid out like the office sheet: P1 to P8 across down the left, P9 to P30 upright along the top, P31 to P52 under them, the rest below', pnLay);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);
-  const bb = await page.evaluate(() => document.getElementById('lp-bev-table').textContent.trim());
+  const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
   ok(/Nothing standing in BNN/.test(bb), 'a plot reading nought in the report is not listed', bb);
   await page.route('**/operation/operation_reports.html*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>reports</p>' }));
   await page.click('#lp-side button[data-view="los"]');

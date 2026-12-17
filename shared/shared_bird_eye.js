@@ -14,8 +14,8 @@
    - QTY, pre nursery: shared/shared_tray_stock.js, the Tray Status rule.
    - MATURED and AGE: the Monthly Maturity Allocation own figures (the
      Maturity Date and the (N Months) under it), worked out by its own rule,
-     written out at build() below. A batch still in the pre nursery has no
-     maturity row there, so none here.
+     written out at build() below. A PN tray matures the month it was sown
+     plus three.
    - HEIGHT: the latest audit day of that plot and batch, every sample of
      that day averaged (the Inventory Map rule, _buildInvmapHeights). The
      pre nursery is audited plot by plot with no batch, so a tray takes its
@@ -91,6 +91,26 @@
     m.setMonth(m.getMonth() + 9);
     return m;
   }
+  /* A PN tray matures three months after it was sown (the office: "Pre Nursery
+     的 Matured就是从Planting算到3个月"). The MONTH plus three, never the day plus
+     three months, which overflows on the 30th and 31st: the papan tanda rule
+     (_ptMonthPlus in operation_reports.html). */
+  function plus3Month(iso) {
+    if (!iso) return null;
+    var y = +String(iso).slice(0, 4), m = +String(iso).slice(5, 7) - 1 + 3;
+    if (!y || isNaN(m)) return null;
+    y += Math.floor(m / 12); m = m % 12;
+    return y + '-' + String(m + 1).padStart(2, '0');
+  }
+  /* Breed as the office writes it on the plan: AAR, UPB, IOI. */
+  function breedShort(b) {
+    var t = String(b || '').toUpperCase();
+    if (!t.trim()) return '';
+    if (/\bUPB\b/.test(t)) return 'UPB';
+    if (/\bIOI\b/.test(t)) return 'IOI';
+    if (/\bAAR?\b|HYBRIDA/.test(t)) return 'AAR';
+    return String(b).trim();
+  }
   function ym(d) { return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : null; }
   function groups(list) {
     var g = {};
@@ -112,6 +132,7 @@
        seeds        Seeds_Received logs, in id order
        heights      audit_height_records rows (plot, batch, sample_1..3, date)
        trays        MJMTrayStock.compute(...).rows
+       planted      Planted logs (a PN row carries the day its tray was sown)
        now          a Date (default: now)
      Returns [{ nursery, plot, batch, breed, qty, matured, height, age }]. */
   function build(src, now) {
@@ -142,6 +163,12 @@
       g.mature = batchMature[g.batch] || (g.first ? new Date(g.first) : null);
     });
 
+    // The day a tray was sown with a batch: its earliest Planted log.
+    var sown = {};
+    (s.planted || []).forEach(function (l) {
+      var d = logDate(l), k = key(l.batch_name) + '|' + key(l.plot_name);
+      if (d && (!sown[k] || d < sown[k])) sown[k] = d;
+    });
     var H = heights(s.heights);
     var out = [];
     function row(nursery, plot, batch, qty, pre) {
@@ -152,9 +179,10 @@
         nursery: nursery, plot: plot, batch: batch,
         breed: (g && g.breed) || seedBreed[b] || '',
         qty: qty,
-        matured: g && g.mature && !isNaN(g.mature) ? ym(g.mature) : null,
+        matured: pre ? plus3Month(sown[k]) : (g && g.mature && !isNaN(g.mature) ? ym(g.mature) : null),
         height: h,
-        age: ageFrom(seedIn[b], now)
+        age: ageFrom(seedIn[b], now),
+        planted: pre ? (sown[k] || null) : null
       });
     }
     (s.balance || []).forEach(function (r) {
@@ -170,5 +198,5 @@
     return out;
   }
 
-  global.MJMBirdEye = { build: build, heights: heights, ageFrom: ageFrom, plus9: plus9, padPlot: padPlot, logDate: logDate, key: key };
+  global.MJMBirdEye = { build: build, plus3Month: plus3Month, breedShort: breedShort, heights: heights, ageFrom: ageFrom, plus9: plus9, padPlot: padPlot, logDate: logDate, key: key };
 })(typeof window !== 'undefined' ? window : globalThis);

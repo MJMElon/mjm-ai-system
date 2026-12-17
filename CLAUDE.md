@@ -15126,27 +15126,47 @@ left edge, and wears Nursery Overview's green and white. It is CSS only, all
 under `html.rp-los-only` in `operation_reports.html`; the filters are the same
 elements with the same ids, and Operation Reports itself is unchanged.
 
-**Bird Eye View is the nursery map with what stands in every plot** (*"里面要放
-苗圃地图，然后里面有batch/ breed/ qty/matured month and year/ average高度/多少
-month"*): the shared map (`shared_plot_map.js`, one location, its tabs hidden)
-with each plot coloured by whether anything stands in it and its total on the
-label, and under it one line per plot and batch. `shared/shared_bird_eye.js`
-builds the lines, and every figure is another screen own answer: qty is
-`shared_plot_batch_balance` (the Summary Report, qty > 0) and for PN the Tray
-Status rule (`shared_tray_stock.js`); **Matured and Age ARE the Monthly
-Maturity Allocation figures** (*"Matured month和Age就是Follow Monthly Maturity
-Allocation的资料"*): its `loadMaturity` rule written out in `build()` (a month
-row is the earliest Transplanted log of that batch and plot, `setMonth(+9)`; a
-Plot-R row the batch earliest month-row maturity, else the day it arrived;
-breed off the row, else the reception; seed-in the last reception row in id
-order, `transaction_date` else `created_at`; age `seedlingAgeMonths`). A PN
-batch has no maturity row there, so none here. The test lifts
-`seedlingAgeMonths` out of `operation_stock_sales.js` and compares: change one,
-change the other. Average height is the latest audit day averaged (the
-Inventory Map rule; PN trays are audited with no batch). A
-missing figure is a dash, never a guess. Clicking a plot lights its lines; a -R
-plot is counted on its parent shape. PN has no map uploaded, so it is the table
-alone. Nothing to run in the database.
+**Bird Eye View is the nursery map, and pointing at a plot shows what stands
+in it** (*"里面要放苗圃地图，然后里面有batch/ breed/ qty/matured month and year/
+average高度/多少month"*, then *"要直接看在Map里面，或者就是指着就会出所有的Info。
+要整齐。不要Table在下面的。所以Map要Cover整个页面"*). The shared map
+(`shared_plot_map.js`, one location, its tabs, title bar and key hidden) is the
+height of the window less the page head; a plot is green with its total on the
+label when anything stands in it, grey and Empty when not, and a -R plot is
+counted on its parent shape. **There is no table**: pointing at a plot floats a
+card (`bevTipHtml`) with every batch, breed, qty, matured, average height and
+age, a tap pins it (a phone has no pointing) and Esc or a tap elsewhere closes
+it. The location totals sit under the page heading.
+
+`shared/shared_bird_eye.js` builds the lines, and every figure is another
+screen own answer: qty is `shared_plot_batch_balance` (the Summary Report,
+qty > 0) and for PN the Tray Status rule (`shared_tray_stock.js`); **Matured
+and Age ARE the Monthly Maturity Allocation figures** (*"Matured month和Age就是
+Follow Monthly Maturity Allocation的资料"*): its `loadMaturity` rule written out
+in `build()` (a month row is the earliest Transplanted log of that batch and
+plot, `setMonth(+9)`; a Plot-R row the batch earliest month-row maturity, else
+the day it arrived; breed off the row, else the reception; seed-in the last
+reception row in id order, `transaction_date` else `created_at`; age
+`seedlingAgeMonths`). The test lifts `seedlingAgeMonths` out of
+`operation_stock_sales.js` and compares: change one, change the other. **A PN
+tray matures the MONTH it was sown plus three** (*"Pre Nursery 的 Matured就是从
+Planting算到3个月"*, `plus3Month`, the papan tanda month rule, so the 30th
+cannot overflow). **Breed is written AAR, UPB, IOI** (`breedShort`, the full
+name on its hover). Average height is the latest audit day averaged (the
+Inventory Map rule; PN trays are audited with no batch). A missing figure is a
+dash, never a guess.
+
+**PN is the office Pre Nursery plan, not a map** (*"PN的Bird Eye view方向要这样。
+然后我们可以drag了自己转的"*, with their Google Sheet): a card per tray
+(`operation_trays`), its name then a cell per batch (batch / breed, qty, the
+day sown, Matures, age coloured by months). A card lies UPRIGHT (name on top) or
+ACROSS (name on the left); the turn changes the layout and never rotates the
+text. Where each card sits is one `nops_maint_config` row, `bev_pn_layout`,
+JSON `{byTray:{P1:{x,y,o}}}`, written by Edit layout and Save (an Operation
+admin, `lpMayEditSettings`): drag a card, press its turn button. A tray with no
+saved place takes the sheet own (`pnDefault`): P1 to P8 across down the left,
+P9 to P30 upright along the top, P31 to P52 under them, anything else below;
+Reset to the sheet puts every card back. Nothing to run in the database.
 
 **Life of Seedlings is MOVED, not copied.** It is still built by Operation
 Reports, because its builder is shared with the Seed In Report: Nursery
