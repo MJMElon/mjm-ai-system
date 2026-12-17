@@ -16380,3 +16380,40 @@ opened early shows exactly what its phone is about to be told.
 - **A worker is identified by PIN token, an office or FC account by its
   login** (`mm_alert_viewer`). Staff accounts cannot be matched to the
   register by name, so the FC/AFC/office people are picked on the card.
+
+## Seeds Control is Seed Order Planning and the Seed Delivery Schedule
+
+Nursery Operation → Seeds Control (`nursery_ops/nursery_ops_seeds.html`) is
+three tabs: **Seed Order Planning**, **Seed Delivery Schedule**, Calculators.
+The rules are `nursery_ops/seed_plan.js` (pure, `MJMSeedPlan`); the tables are
+`shared/RUN_ME_seed_order_planning.sql`. The old Scheduled Seeds In and its
+Record Actual Receive are gone: their two tables (`nops_seed_schedules`,
+`nops_seed_receipts`) were never used, 0 rows, and are left in the database.
+
+- **WHAT ARRIVED IS NEVER KEYED HERE.** It is Tab 1 Seeds In
+  (`Seeds_Received`, newest row per batch), matched to a delivery by itself:
+  same supplier (letters and digits, one holding the other), the breed where
+  both name one, within 45 days of the due day, onto a delivery still short,
+  nearest due day first. A batch received before the first order is history
+  and is not asked. A cancelled order takes nothing.
+- **A hand link wins** (`nops_seed_delivery_links`): a batch linked to a
+  delivery is that delivery; one linked to nothing (`delivery_id` null) is set
+  aside as on no order, and Undo deletes the link so the rule matches it again.
+- **Quantities are seeds PAID FOR**: the `DO_Qty` in the reception remark, FOC
+  not counted; a reception with no `DO_Qty` counts all of it.
+- **An order is a head and its deliveries** (`nops_seed_orders`,
+  `nops_seed_deliveries`); the order total is the sum of its deliveries, never
+  a second figure. Cancel is a record (`cancelled_at`, `cancelled_by`); Delete
+  is admin only.
+- **The suggestion is Life of Plot own transplant target** (`lpRotation`,
+  `trPlan`, summed over BNN, UNN 1, UNN 2 per transplant month, the call the
+  Site Audit makes), and the seed-in month is that month less the Pre Nursery
+  months. Seeds = seedlings ÷ (1 − damage %) ÷ (1 − 1st culling %) × (1 +
+  buffer %), rounded up. Settings in `nops_maint_config`, key
+  `seed_plan_settings`, admin only (defaults 3 months, 3%, 10%, 5%, 100).
+- **A planned figure keyed for a month wins** (`nops_seed_plan_months`), with
+  who keyed it; emptying the box deletes the row and the month goes back on
+  the suggestion.
+
+`tests/seed_order_planning.cjs` (48 checks; `TWCSS=` a Tailwind build and
+`SHOT=/dir` draw it).
