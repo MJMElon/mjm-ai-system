@@ -11043,6 +11043,19 @@ Loading Seedlings, Monthly Payroll) · Approval · Report · Settings.
 `tests/nursery_payroll_has_a_side_bar.cjs` (`SHOT=/dir` draws the three
 new pages).
 
+### And the bar FOLDS to icons, like Life of Plot
+
+236px open, 65px folded (`html.np-collapsed` sets `--side-w`), with a round
+toggle on its edge (`#np-side-toggle`, a sibling of the bar, never inside it).
+BODY's padding follows the variable with a transition, so the page moves over
+and the bar never scrolls with it. The choice is kept per machine
+(`mjm_np_side_collapsed`); with none saved it folds under 1200px, set by a
+script in the HEAD before the first paint. Folded, each entry is its icon with
+its label on the tooltip (`title`, filled from the button's own text, which
+stays the label every reader relies on); the group headings, the brand words
+and the account line hide. A resize is fired after the fold so the tables
+measure their room again. Under 900px the bar is in the flow and does not fold.
+
 ### The bar is FIXED to the window, and the Dashboard is charts over a table
 
 - **Flush left, top to bottom, square.** `.side-nav` is `position:fixed;

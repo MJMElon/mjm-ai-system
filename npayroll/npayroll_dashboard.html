@@ -46,7 +46,15 @@
      three copies of it. -->
 <script src="../shared/shared_worker_locations.js?v=2"></script>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="npayroll_styles.css?v=55">
+<script>
+/* The side bar folds to icons. Set before the first paint, so a reload
+   does not open the bar and then fold it. No choice saved: fold under 1200px. */
+(function () { try {
+  var v = localStorage.getItem('mjm_np_side_collapsed');
+  if (v === '1' || (v === null && window.innerWidth < 1200)) document.documentElement.classList.add('np-collapsed');
+} catch (e) {} })();
+</script>
+<link rel="stylesheet" href="npayroll_styles.css?v=56">
     <script src="../shared/shared_cf_select.js"></script>
 <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <script src="../shared/shared_page_memory.js?v=2"></script>
@@ -180,6 +188,36 @@
       <div class="side-account" id="side-account" title="Signed in"></div>
     </div>
   </aside>
+  <button type="button" class="np-side-toggle" id="np-side-toggle" aria-controls="side-nav"
+          aria-label="Collapse the side bar" title="Collapse the side bar"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <script>
+  /* Folded, every entry is its icon, so its words go on the tooltip. The
+     label stays the button's own text, which every reader of it relies on. */
+  (function () {
+    var root = document.documentElement, btn = document.getElementById('np-side-toggle');
+    document.querySelectorAll('#side-nav .side-btn').forEach(function (b) {
+      if (!b.title) b.title = (b.textContent || '').trim();
+    });
+    function paint() {
+      var c = root.classList.contains('np-collapsed'), t = c ? 'Expand the side bar' : 'Collapse the side bar';
+      btn.setAttribute('aria-label', t); btn.title = t; btn.setAttribute('aria-expanded', c ? 'false' : 'true');
+    }
+    btn.addEventListener('click', function () {
+      var c = root.classList.toggle('np-collapsed');
+      try { localStorage.setItem('mjm_np_side_collapsed', c ? '1' : '0'); } catch (e) {}
+      paint();
+      /* The tables measure their room, so tell them once the width has moved. */
+      setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 260);
+    });
+    window.addEventListener('resize', function () {
+      var saved = null; try { saved = localStorage.getItem('mjm_np_side_collapsed'); } catch (e) {}
+      if (saved !== null) return;
+      var want = window.innerWidth < 1200;
+      if (want !== root.classList.contains('np-collapsed')) { root.classList.toggle('np-collapsed', want); paint(); }
+    });
+    paint();
+  })();
+  </script>
 <div class="pay-content">
 
   <!-- ═══════════ DASHBOARD ═══════════ -->
