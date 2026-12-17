@@ -258,10 +258,26 @@ const DATA = {
     foot: [...document.querySelectorAll('#lp-bev-table tfoot td')].map(t => t.textContent.trim()).join('|'),
     sum: document.getElementById('lp-bev-sum').textContent }));
   ok(bt.heads === 'Plot|Batch|Breed|Qty|Matured|Average height|Age', 'Bird Eye View: plot, batch, breed, qty, matured, average height, age', bt.heads);
-  const ageNow = Math.floor((new Date(new Date().toDateString()) - new Date('2026-02-01T00:00:00')) / 86400000 / 30.44);
+  const ageNow = Math.floor(Math.max(0, Math.floor((new Date() - new Date('2026-02-01')) / 86400000)) / 30.44);
   ok(bt.rows[0] === 'U176,500|270|IOI DxP|4,500|Jun 2027|110.0 cm1 Dec 2026|' + ageNow + ' months',
      'a row: the Summary Report qty, first transplant + 9 months, the latest audit day averaged, months since seed in', bt.rows);
   ok(bt.rows.length === 2 && /^275\|–\|2,000\|Jul 2027\|–\|–$/.test(bt.rows[1]), 'a batch with no breed, height or seed-in reads a dash, never a guess', bt.rows[1]);
+  // Matured and Age follow the Monthly Maturity Allocation: the age and maturity
+  // rules are lifted out of operation_stock_sales.js and must agree.
+  const SS = fs.readFileSync(path.join(ROOT, 'operation/operation_stock_sales.js'), 'utf8');
+  const lift = n => { const i = SS.indexOf('function ' + n + '('); let d = 0, j = SS.indexOf('{', i); for (; j < SS.length; j++) { if (SS[j] === '{') d++; else if (SS[j] === '}' && !--d) break; } return SS.slice(i, j + 1); };
+  const mmaAge = new Function(lift('seedlingAgeMonths') + '; return seedlingAgeMonths;')();
+  require(path.join(ROOT, 'shared/shared_bird_eye.js'));
+  const BE = globalThis.MJMBirdEye;
+  const agree = ['2026-02-01', '2025-05-31T10:00:00Z', '2024-12-31', '2026-12-01'].every(d => mmaAge(d) === BE.ageFrom(d));
+  ok(agree, 'Age is the Monthly Maturity Allocation age (seedlingAgeMonths), on every date tried');
+  const mmaMat = d => { const m = new Date(d); m.setMonth(m.getMonth() + 9); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
+  const ymOf = d => { const m = BE.plus9(d); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'); };
+  ok(['2026-09-20', '2026-05-31', '2025-12-31'].every(d => mmaMat(d) === ymOf(d)), 'Matured is the Monthly Maturity Allocation maturity date (first transplant, setMonth + 9), 31 May included');
+  const prBE = BE.build({ balance: [{ plot_name: 'B4-R', batch_name: '233', qty: 50 }, { plot_name: 'B9-R', batch_name: '999', qty: 7 }],
+    transplants: [{ plot_name: 'B9', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-03-10' }, { plot_name: 'B2', batch_name: '233', transaction_type: 'Transplanted', transaction_date: '2025-01-05' }],
+    transfers: [{ plot_name: 'B4-R', batch_name: '233', transaction_type: 'Cull3_Transfer', transaction_date: '2026-01-01' }, { plot_name: 'B9-R', batch_name: '999', transaction_type: 'Cull3_Transfer', transaction_date: '2026-03-15' }] });
+  ok(prBE[0].matured === '2025-10' && prBE[1].matured === '2026-03', 'a Plot-R row takes the batch earliest maturity, else the day it arrived, as on the Plot-R tab', prBE);
   ok(/Total\|6,500/.test(bt.foot) && /6,500 seedlings · 1 plot · 2 batches/.test(bt.sum), 'the total and the summary line', bt);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);

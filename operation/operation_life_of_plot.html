@@ -732,7 +732,7 @@
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
 <script src="../shared/shared_plot_map.js?v=3"></script>
 <script src="../shared/shared_tray_stock.js?v=1"></script>
-<script src="../shared/shared_bird_eye.js?v=1"></script>
+<script src="../shared/shared_bird_eye.js?v=2"></script>
 <script>
     const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
@@ -767,7 +767,6 @@
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
     const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
-    const bevToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     function ensureBev() {
         if (BEV_P) return BEV_P;
         const L = t => lpFetchAll(() => _supabase.from('shared_inventory_logs').select('*').in('transaction_type', t).order('id', { ascending: true }));
@@ -780,13 +779,17 @@
             soft(lpFetchAll(() => _supabase.from('audit_height_records').select('plot, batch, sample_1, sample_2, sample_3, date'))),
             soft(lpFetchAll(() => _supabase.from('operation_trays').select('tray_name, nursery_name, total_vacant'))),
             soft(L(['Planted'])), soft(L(['1st_Culling'])), soft(L(['Stock_Calibration'])),
+            soft(L(['Cull3_Transfer', 'Return_Transfer'])),
             soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
-        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, dos]) => {
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, dos]) => {
             let trayRows = [];
             try {
                 trayRows = MJMTrayStock.compute({ trays, planted, transplanted: trans, cull1, calibrations: cal, sales: MJMTrayStock.salesLinesOf(dos) }).rows;
             } catch (e) { console.warn('[bird eye] trays', e); }
-            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), seeds, heights: hgt, trays: trayRows }, bevToday());
+            // Matured and Age are the Monthly Maturity Allocation own (shared_bird_eye.js).
+            // a Return Note counts once approved: _retApproved in operation_stock_sales.js
+            const okRet = l => { const rm = String(l.remark || ''); return !/RN:\s*RN-/i.test(rm) || /\[APPROVED by [^\]]+ on [^\]]+\]/.test(rm); };
+            BEV_ROWS = MJMBirdEye.build({ plots, balance, transplants: trans.filter(l => l.transaction_type === 'Transplanted'), transfers: xfer.filter(okRet), seeds, heights: hgt, trays: trayRows }, new Date());
         }).catch(e => { BEV_ERR = (e && e.message) || String(e); BEV_ROWS = []; });
         return BEV_P;
     }

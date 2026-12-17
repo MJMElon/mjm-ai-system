@@ -15133,11 +15133,17 @@ with each plot coloured by whether anything stands in it and its total on the
 label, and under it one line per plot and batch. `shared/shared_bird_eye.js`
 builds the lines, and every figure is another screen own answer: qty is
 `shared_plot_batch_balance` (the Summary Report, qty > 0) and for PN the Tray
-Status rule (`shared_tray_stock.js`); Matured is the Monthly Maturity
-Allocation rule (earliest transplant into that plot + 9 months, a -R plot the
-batch earliest transplant anywhere; a PN batch has none yet); Average height is
-the latest audit day averaged (the Inventory Map rule; PN trays are audited
-with no batch); Age is whole months from the seed-in date, days / 30.44. A
+Status rule (`shared_tray_stock.js`); **Matured and Age ARE the Monthly
+Maturity Allocation figures** (*"Matured month和Age就是Follow Monthly Maturity
+Allocation的资料"*): its `loadMaturity` rule written out in `build()` (a month
+row is the earliest Transplanted log of that batch and plot, `setMonth(+9)`; a
+Plot-R row the batch earliest month-row maturity, else the day it arrived;
+breed off the row, else the reception; seed-in the last reception row in id
+order, `transaction_date` else `created_at`; age `seedlingAgeMonths`). A PN
+batch has no maturity row there, so none here. The test lifts
+`seedlingAgeMonths` out of `operation_stock_sales.js` and compares: change one,
+change the other. Average height is the latest audit day averaged (the
+Inventory Map rule; PN trays are audited with no batch). A
 missing figure is a dash, never a guess. Clicking a plot lights its lines; a -R
 plot is counted on its parent shape. PN has no map uploaded, so it is the table
 alone. Nothing to run in the database.

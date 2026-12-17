@@ -12,18 +12,14 @@
    - QTY, main nursery: shared_plot_batch_balance, which IS the Summary
      Report (Main Nursery Movement Report). qty > 0 only.
    - QTY, pre nursery: shared/shared_tray_stock.js, the Tray Status rule.
-   - MATURED: the Monthly Maturity Allocation rule, the batch EARLIEST
-     transplant into that plot plus nine months (MJMMonthMaturity.monthRows
-     and logDate). A -R plot is filled by a transfer, not a transplant, so
-     it takes the batch earliest transplant anywhere. A batch still in the
-     pre nursery has not been transplanted and has no maturity month yet.
+   - MATURED and AGE: the Monthly Maturity Allocation own figures (the
+     Maturity Date and the (N Months) under it), worked out by its own rule,
+     written out at build() below. A batch still in the pre nursery has no
+     maturity row there, so none here.
    - HEIGHT: the latest audit day of that plot and batch, every sample of
      that day averaged (the Inventory Map rule, _buildInvmapHeights). The
      pre nursery is audited plot by plot with no batch, so a tray takes its
      own latest day.
-   - AGE: whole months from the batch seed-in date (the KEYED
-     transaction_date of its newest Seeds_Received row), days / 30.44, the
-     way the Batch Record counts it.
 
    PURE: rows in, rows out. No database, no screen.
    ════════════════════════════════════════════════════════════════════════ */
@@ -43,17 +39,6 @@
     var s = String(raw == null ? '' : raw).trim().toUpperCase();
     var m = s.match(/^([A-Z]+)(\d+)(-R\d*)?$/);
     return m ? m[1] + m[2].padStart(2, '0') + (m[3] || '') : s;
-  }
-  function isReplant(p) { return /-R\d*$/i.test(String(p || '').trim()); }
-  function addMonths(iso, n) {
-    var y = +iso.slice(0, 4), mo = +iso.slice(5, 7) - 1 + n;
-    y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12;
-    return y + '-' + String(mo + 1).padStart(2, '0');
-  }
-  function ageMonths(seedIn, todayISO) {
-    if (!seedIn) return null;
-    var d = (new Date(todayISO + 'T00:00:00') - new Date(seedIn + 'T00:00:00')) / 86400000;
-    return isFinite(d) && d >= 0 ? Math.floor(d / 30.44) : null;
   }
 
   function heights(rows) {
@@ -81,52 +66,95 @@
     return out;
   }
 
-  /* build({ plots, balance, transplants, seeds, heights, trays }, todayISO)
+  /* The Monthly Maturity Allocation (operation/operation_stock_sales.js,
+     loadMaturity) is the rule for Matured and Age, line for line. Change it
+     there, change it here.
+       - a month row is a batch and plot a Transplanted log put seedlings into,
+         keyed on the two names, dated by its EARLIEST log (logDate), maturing
+         nine months on: new Date(first), setMonth(+9);
+       - a Plot-R row (a transfer in, on a batch and plot with no month row)
+         takes the BATCH earliest month-row maturity, else the day it arrived;
+       - breed is the row own transplant breed, else the batch reception;
+       - the seed-in date is transaction_date, else created_at, of the batch
+         reception rows read in id order, the last one winning;
+       - age is days / 30.44 from there to now, whole months. */
+  function ageFrom(seedIn, now) {
+    if (!seedIn) return null;
+    var t = new Date(seedIn);
+    if (isNaN(t)) return null;
+    var days = Math.max(0, Math.floor(((now || new Date()) - t) / 86400000));
+    return Math.floor(days / 30.44);
+  }
+  function plus9(firstISO) {
+    var m = new Date(firstISO);
+    if (isNaN(m)) return null;
+    m.setMonth(m.getMonth() + 9);
+    return m;
+  }
+  function ym(d) { return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : null; }
+  function groups(list) {
+    var g = {};
+    (list || []).forEach(function (l) {
+      var d = logDate(l);
+      var k = key(l.batch_name) + '|' + key(l.plot_name);
+      if (!g[k]) g[k] = { batch: key(l.batch_name), first: d, breed: l.breed_name || '' };
+      if (d && (!g[k].first || d < g[k].first)) g[k].first = d;
+      if (!g[k].breed && l.breed_name) g[k].breed = l.breed_name;
+    });
+    return g;
+  }
+
+  /* build({ plots, balance, transplants, transfers, seeds, heights, trays }, now)
        plots        shared_plots rows (plot_name, nursery_name)
        balance      shared_plot_batch_balance rows (plot_name, batch_name, qty)
-       transplants  Transplanted logs (batch_name, plot_name, transaction_date, remark, created_at, breed_name)
-       seeds        Seeds_Received logs (batch_name, breed_name, transaction_date, created_at)
+       transplants  Transplanted logs, in id order
+       transfers    Cull3_Transfer / Return_Transfer logs, in id order
+       seeds        Seeds_Received logs, in id order
        heights      audit_height_records rows (plot, batch, sample_1..3, date)
        trays        MJMTrayStock.compute(...).rows
+       now          a Date (default: now)
      Returns [{ nursery, plot, batch, breed, qty, matured, height, age }]. */
-  function build(src, todayISO) {
+  function build(src, now) {
     var s = src || {};
+    if (typeof now === 'string') now = new Date(now + 'T00:00:00');
     var nurOf = {};
     (s.plots || []).forEach(function (p) { if (p.plot_name) nurOf[key(p.plot_name)] = p.nursery_name || ''; });
 
-    var seed = {};
+    var seedIn = {}, seedBreed = {};
     (s.seeds || []).forEach(function (r) {
       var b = key(r.batch_name);
       if (!b) return;
-      var cur = seed[b];
-      if (!cur || String(r.created_at || '') > String(cur.created_at || '')) seed[b] = r;
+      if (r.breed_name) seedBreed[b] = r.breed_name;
+      var d = r.transaction_date || r.created_at;
+      if (d) seedIn[b] = d;
     });
 
-    var firstPB = {}, firstB = {}, tBreed = {};
-    (s.transplants || []).forEach(function (l) {
-      var d = logDate(l), b = key(l.batch_name);
-      if (!d || !b) return;
-      var pb = key(l.plot_name) + '|' + b;
-      if (!firstPB[pb] || d < firstPB[pb]) firstPB[pb] = d;
-      if (!firstB[b] || d < firstB[b]) firstB[b] = d;
-      if (l.breed_name && !tBreed[b]) tBreed[b] = l.breed_name;
+    var mat = groups(s.transplants);
+    var batchMature = {};
+    Object.keys(mat).forEach(function (k) {
+      var g = mat[k], m = g.first ? plus9(g.first) : null;
+      g.mature = m;
+      if (m && (!batchMature[g.batch] || m < batchMature[g.batch])) batchMature[g.batch] = m;
+    });
+    var pr = groups((s.transfers || []).filter(function (l) { return !mat[key(l.batch_name) + '|' + key(l.plot_name)]; }));
+    Object.keys(pr).forEach(function (k) {
+      var g = pr[k];
+      g.mature = batchMature[g.batch] || (g.first ? new Date(g.first) : null);
     });
 
     var H = heights(s.heights);
     var out = [];
     function row(nursery, plot, batch, qty, pre) {
-      var b = key(batch), sr = seed[b] || {};
-      var seedIn = sr.transaction_date ? String(sr.transaction_date).slice(0, 10)
-                 : (sr.created_at ? String(sr.created_at).slice(0, 10) : null);
-      var t = pre ? null : (firstPB[key(plot) + '|' + b] || (isReplant(plot) ? firstB[b] : null) || firstB[b] || null);
+      var b = key(batch), k = b + '|' + key(plot);
+      var g = pre ? null : (mat[k] || pr[k] || null);
       var h = H[padPlot(plot) + '|' + b] || (pre ? H[padPlot(plot) + '|'] : null) || null;
       out.push({
         nursery: nursery, plot: plot, batch: batch,
-        breed: sr.breed_name || tBreed[b] || '',
+        breed: (g && g.breed) || seedBreed[b] || '',
         qty: qty,
-        matured: t ? addMonths(t, 9) : null,
+        matured: g && g.mature && !isNaN(g.mature) ? ym(g.mature) : null,
         height: h,
-        age: ageMonths(seedIn, todayISO)
+        age: ageFrom(seedIn[b], now)
       });
     }
     (s.balance || []).forEach(function (r) {
@@ -142,5 +170,5 @@
     return out;
   }
 
-  global.MJMBirdEye = { build: build, heights: heights, ageMonths: ageMonths, addMonths: addMonths, padPlot: padPlot, isReplant: isReplant, logDate: logDate, key: key };
+  global.MJMBirdEye = { build: build, heights: heights, ageFrom: ageFrom, plus9: plus9, padPlot: padPlot, logDate: logDate, key: key };
 })(typeof window !== 'undefined' ? window : globalThis);
