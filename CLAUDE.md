@@ -10692,6 +10692,78 @@ settled case would be rewriting history. The rule takes effect from January.
 the previous page**; `Barcode_Counter/tests/second_cull_shows_from_the_7th
 .cjs` is 24 and **10 fail**, each by NAME, every reader guarded. The first
 file's two CONTROLS pass on both builds, which is what they are for.
+
+### THE STRIP IS ABOUT THE MONTH ON THE STEPPER, and a step changes the ROWS
+
+Two sentences about the same screen — To Check List → 2nd Cull on
+`operation_batch_record.html` — and the second arrived as a video of the
+office pressing ›.
+
+> *"我如果换Jan 2027 上面也要换 然后写 not yet complete"*
+>
+> *"不要按下一个就跳"*, then *"只需要底下data变就好 不需要整个页面重新
+> loading"*
+
+**THE STRIP READ `sc2Month(now)` AND THE LIST READ THE STEPPER**, so it said
+**2ND CULL · DECEMBER 2026 · COMPLETED** over a January list: December's
+answer under January's label, which is the fault this file keeps finding.
+The month, the CASES and the status all follow `cull2Month` now, and a month
+already read is not read again (`sc2Cache`).
+
+**THE PILL IS ALWAYS DRAWN AND IT HAS THREE ANSWERS**, which is why *not yet
+complete* could not simply be the other half of a boolean: **a month with
+NOTHING DUE has nothing to complete**, and telling the office it is not yet
+complete sends them looking for work that does not exist. While the list is
+being read it says NOTHING rather than carrying the month before's answer
+over — the pill flickering between Completed and the drone case on every
+press is half of what they filmed — and its slot keeps its height so the
+strip cannot move under the press. Completed still drops the case cells, as
+on the screen they approved; the other two keep them.
+
+**AND THE PAGE JUMPED BECAUSE FIFTEEN ROWS BECAME ONE.** The loading row
+replaced the list, the document lost several hundred pixels, the browser
+clamped the scroll and the view went to the top of the page; the rows then
+landed, the page grew back, and the table was below the fold again.
+**Measured on the previous build: 3,053px to 2,264px, and the scroll with
+it, 2,353 to 1,564.** A height reserved on the loading row was built first
+and then taken back out — the office's second sentence is a better rule than
+holding a space: **the rows ON SCREEN ARE KEPT** until the new month's land,
+so nothing is removed and there is no height to reserve.
+
+**WHAT THAT COSTS, and the dim is what pays it:** for a moment the rows are
+the month before's while the stepper already reads the new one. They are
+dimmed, `pointer-events:none`, and the bar beside the › says which month is
+being read — said where the press happened, not in the table, because the
+table is the thing that must not move. Said only once the read is SLOW
+enough to be worth saying (`C2_SLOW_MS`, 180ms), or every press would blink.
+
+**THE LEDGER IS READ ONCE, NOT ONCE A MONTH, and that is what makes the dim
+rare.** Every step read the WHOLE transplant ledger again (paged, a thousand
+rows at a time) and then read **the same rows a second time** for their
+quantity and breed — the same answer every month, and the seconds the office
+was watching. `c2TransplantRows` reads it once with the columns both passes
+need and the second read is gone; the five-minute sweep drops it, which is
+what bounds how stale a step's answer can be. The month's own `2nd_Culling`
+rows are still read fresh every time, because that is the read a save on
+this very screen changes. **Six steps went from 15 ledger reads to 1.**
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline, so the PAGE is the deploy, and it still
+has no no-cache metas — the exposure that section already names.
+
+`tests/the_2nd_cull_month_step_changes_the_rows.cjs` is 31 checks and **23
+fail on the previous build**, each by NAME: every reader is guarded, so a
+build with no `#sc2-status` answers a sentence rather than taking the file
+down. **Section 1 is the CONTROL** — December must still read Completed, or
+a strip that simply said *not yet complete* about everything would pass the
+rest. Three things it had to learn: `cull2Loading` is a script-scope `let`
+and so is **not on `window`**, where reading it answers `undefined` and the
+control passes for the wrong reason; the batch list makes its own read of
+the same three transplant types, so the 2nd cull's is told apart by the
+COLUMNS it asks for; and `nops_2nd_cull_status` is asked for December by
+`sc2OpenCases` as well, which is about today and not about the stepper, so
+the cache is asked of **January**, the month visited twice.
+
 ## Seal Manage reads the scan split in ONE request
 
 Seal used shows how each seal went out (scanned, keyed by hand, not

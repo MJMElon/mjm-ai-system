@@ -1114,11 +1114,11 @@
                                  number on its own never could. -->
                             <div id="t2-subtab-bar" class="flex flex-wrap gap-2 mb-5">
                                 <button type="button" id="t2-subtab-btn-report" onclick="switchT2SubTab('report')"
-                                    class="t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#4a7a2e] border-[#4a7a2e] text-white">
+                                    class="mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#4a7a2e] border-[#4a7a2e] text-white">
                                     Seed Planting &amp; Damage
                                 </button>
                                 <button type="button" id="t2-subtab-btn-empty" onclick="switchT2SubTab('empty')"
-                                    class="t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
+                                    class="mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
                                     Empty Hole <span id="t2-subtab-empty-count" class="ml-1 tabular-nums"></span>
                                 </button>
                             </div>
@@ -8458,11 +8458,9 @@
                     </div>
                     <div>
                         <label class="label-style !text-[#a83020]">Empty Holes</label>
-                        <!-- Locked and counted from the Empty Hole tab wherever that
-                             tab has records for this tray — see syncEmptyHolesToPlanting.
-                             Left keyable where it has none, because a batch counted
-                             before that tab existed has a real figure and no records
-                             behind it. -->
+                        <!-- From batch 284 this is always read-only: the count of Empty
+                             records on the Empty Hole tab for this tray (0 when there are
+                             none). Batches 276–283 keep the old rule. See syncEmptyHolesToPlanting. -->
                         <input type="text" inputmode="numeric" class="input-style t-empty !text-[#a83020]" oninput="formatNumericInput(this); calcTrayRow('${rowId}')">
                         <div class="t-empty-hint hidden mt-1 text-[9px] font-black text-[#3a7ab4] uppercase tracking-wider"></div>
                     </div>
@@ -8518,6 +8516,19 @@
             return parseInt(m[0], 10) >= EMPTY_HOLE_FROM_BATCH;
         }
 
+        /* From batch 284 each hole is answered Yes or No instead of a remark.
+           A No is an empty hole and is the only kind counted; a hole with no
+           answer yet is not counted. Batches before 284 keep the remark and
+           count every record, exactly as before. */
+        const EMPTY_HOLE_RESULT_FROM_BATCH = 284;
+        function emptyHoleResultMode(batchName) {
+            const name = String(batchName == null ? '' : batchName).trim()
+                || (document.getElementById('f-batchno')?.value || '').trim()
+                || String(batchIdParam || '');
+            const m = name.match(/\d+/);
+            return !!m && parseInt(m[0], 10) >= EMPTY_HOLE_RESULT_FROM_BATCH;
+        }
+
         /* Show or hide the sub-tabs to match. Hidden, the planting report is
            the whole of Tab 2 again, exactly as it was. */
         function applyEmptyHoleVisibility() {
@@ -8543,11 +8554,13 @@
         }
 
         function t2EhCountFor(tray) {
-            return (t2_emptyHoles[_ehKey(tray)] || []).length;
+            const recs = t2_emptyHoles[_ehKey(tray)] || [];
+            if (!emptyHoleResultMode()) return recs.length;
+            return recs.filter(r => r.result !== 'yes').length;
         }
 
         function t2EhTotal() {
-            return Object.keys(t2_emptyHoles).reduce((s, k) => s + t2_emptyHoles[k].length, 0);
+            return Object.keys(t2_emptyHoles).reduce((s, k) => s + t2EhCountFor(k), 0);
         }
 
         function switchT2SubTab(which) {
@@ -8558,7 +8571,7 @@
                 if (panel) panel.classList.toggle('hidden', n !== which);
                 const btn = document.getElementById(`t2-subtab-btn-${n}`);
                 if (btn) {
-                    btn.className = 't2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
+                    btn.className = 'mjm-review-allow t2-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
                         (n === which ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white'
                                      : 'bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]');
                 }
@@ -8587,13 +8600,16 @@
                     if (!k) return;
                     const rowM  = r.remark ? r.remark.match(/Row:\s*([^.]+?)\s*\.\s*/i)  : null;
                     const holeM = r.remark ? r.remark.match(/Hole:\s*([^.]+?)\s*\.\s*/i) : null;
+                    const resM  = r.remark ? r.remark.match(/Result:\s*(yes|no)\.?/i) : null;
                     let note = r.remark || '';
                     if (rowM)  note = note.replace(rowM[0], '');
                     if (holeM) note = note.replace(holeM[0], '');
+                    if (resM)  note = note.replace(resM[0], '');
                     note = note.replace(/^Empty hole\.\s*/i, '').trim();
                     (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({
                         row:  rowM  ? rowM[1].trim()  : '',
                         hole: holeM ? holeM[1].trim() : '',
+                        result: resM ? resM[1].toLowerCase() : 'no',
                         note
                     });
                 });
@@ -8614,13 +8630,14 @@
             // Older batches do not have this tab — see EMPTY_HOLE_FROM_BATCH.
             if (!applyEmptyHoleVisibility()) { host.innerHTML = ''; return; }
             const trays = t2EhTrays();
+            const resultMode = emptyHoleResultMode();
             if (none) none.classList.toggle('hidden', trays.length > 0);
 
             host.innerHTML = trays.map((tray, ti) => {
                 const k = _ehKey(tray);
                 const recs = t2_emptyHoles[k] || [];
                 const lines = recs.map((r, ri) => `
-                    <div class="grid grid-cols-[1fr_1fr_2fr_40px] gap-3 items-end bg-white border border-[#efe6d6] rounded-xl px-3 py-2.5">
+                    <div class="grid grid-cols-[1fr_1fr_${resultMode ? '1.2fr' : '2fr'}_40px] gap-3 items-end bg-white border border-[#efe6d6] rounded-xl px-3 py-2.5">
                         <div>
                             <label class="label-style">Row *</label>
                             <input type="text" inputmode="numeric" class="input-style !py-2.5 !text-sm t2-eh-row"
@@ -8633,12 +8650,22 @@
                                 value="${_escAttr(r.hole)}" placeholder="e.g. 12"
                                 oninput="updateEmptyHoleField(${ti}, ${ri}, 'hole', this.value)">
                         </div>
+                        ${resultMode ? `
+                        <div>
+                            <label class="label-style">Occupied / Empty *</label>
+                            <button type="button" role="switch" aria-checked="${r.result === 'yes'}"
+                                class="t2-eh-switch w-full flex items-center justify-between px-3 py-1 rounded-lg border-2 text-[10px] font-black uppercase tracking-widest transition-colors ${r.result === 'yes' ? 'bg-[#4a7a2e] border-[#4a7a2e] text-white' : 'bg-[#a83020] border-[#a83020] text-white'}"
+                                onclick="setEmptyHoleResult(${ti}, ${ri}, '${r.result === 'yes' ? 'no' : 'yes'}')">
+                                <span>${r.result === 'yes' ? 'Occupied' : 'Empty'}</span>
+                                <span class="inline-block w-7 h-4 rounded-full bg-white/40 relative"><span class="absolute top-0.5 ${r.result === 'yes' ? 'right-0.5' : 'left-0.5'} w-3 h-3 rounded-full bg-white"></span></span>
+                            </button>
+                        </div>` : `
                         <div>
                             <label class="label-style">Remark</label>
                             <input type="text" class="input-style !py-2.5 !text-sm t2-eh-note"
                                 value="${_escAttr(r.note)}" placeholder="optional"
                                 oninput="updateEmptyHoleField(${ti}, ${ri}, 'note', this.value)">
-                        </div>
+                        </div>`}
                         <div class="flex justify-end">
                             <button type="button" title="Remove this record"
                                 class="w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center"
@@ -8651,7 +8678,7 @@
                             <div class="flex items-baseline gap-4">
                                 <span class="text-base font-black text-[#3d2610]">${_t6Esc(tray)}</span>
                                 <span class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">Empty Holes</span>
-                                <span class="text-lg font-black text-[#a83020] tabular-nums">${recs.length}</span>
+                                <span class="text-lg font-black text-[#a83020] tabular-nums">${t2EhCountFor(tray)}</span>
                             </div>
                             <button type="button" onclick="addEmptyHole(${ti})"
                                 class="px-3 py-1.5 rounded-lg border border-[#d8cbb4] bg-white text-[#3a7ab4] text-[10px] font-black uppercase tracking-widest hover:bg-[#f4f8fc] hover:border-[#3a7ab4] transition-colors">
@@ -8692,18 +8719,35 @@
                 if (!box) return;
                 const n = t2EhCountFor(tray);
                 const hint = row.querySelector('.t-empty-hint');
-                if (n > 0) {
+                if (emptyHoleResultMode()) {
+                    // Batch 284 onward: Empty Holes is ALWAYS the count from the
+                    // Empty Hole tab, never typed. No records means 0.
                     box.value = n.toLocaleString();
+                    box.dataset.fromEh = '1';
                     box.readOnly = true;
                     box.classList.add('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = 'Counted from the Empty Hole tab — add or remove a record there';
-                    if (hint) { hint.innerText = `${n} record${n === 1 ? '' : 's'} on Empty Hole`; hint.classList.remove('hidden'); }
+                } else if (n > 0) {
+                    box.value = n.toLocaleString();
+                    // Batches 276–283: remember that THIS number came from the records,
+                    // so that removing them all can clear it again.
+                    box.dataset.fromEh = '1';
+                    box.readOnly = true;
+                    box.classList.add('bg-[#f8f4ec]', 'cursor-not-allowed');
+                    box.title = 'Counted from the Empty Hole tab — add or remove a record there';
                 } else {
+                    /* Batches 276–283: the number was counted from records that have
+                       since been removed, so it has to go too. A figure typed by hand
+                       (no mark) is left as it is. */
+                    if (box.dataset.fromEh === '1') {
+                        box.value = '';
+                        delete box.dataset.fromEh;
+                    }
                     box.readOnly = false;
                     box.classList.remove('bg-[#f8f4ec]', 'cursor-not-allowed');
                     box.title = '';
-                    if (hint) hint.classList.add('hidden');
                 }
+                if (hint) hint.classList.add('hidden');
                 calcTrayRow(row.id);
             });
         }
@@ -8712,7 +8756,7 @@
             const tray = t2EhTrays()[trayIdx];
             if (!tray) return;
             const k = _ehKey(tray);
-            (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({ row: '', hole: '', note: '' });
+            (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({ row: '', hole: '', note: '', result: 'no' });
             renderEmptyHoles();
             // Put the cursor on the first thing to answer.
             const cards = document.querySelectorAll('#t2-eh-trays > div');
@@ -8732,6 +8776,11 @@
            every keystroke takes the cursor out of the box being typed in. The
            count only changes when a record is added or removed, and both of
            those redraw. */
+        function setEmptyHoleResult(trayIdx, recIdx, value) {
+            updateEmptyHoleField(trayIdx, recIdx, 'result', value);
+            renderEmptyHoles();
+        }
+
         function updateEmptyHoleField(trayIdx, recIdx, field, value) {
             const tray = t2EhTrays()[trayIdx];
             if (!tray) return;
@@ -8747,6 +8796,7 @@
 
             const rows = [];
             let incomplete = 0;
+            const resultMode = emptyHoleResultMode(batch);
             t2EhTrays().forEach(tray => {
                 (t2_emptyHoles[_ehKey(tray)] || []).forEach(r => {
                     const rowNo  = String(r.row  || '').trim();
@@ -8761,7 +8811,9 @@
                         breed_name: breed,
                         plot_name: tray,
                         quantity_change: 1,
-                        remark: `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. ${String(r.note || '').trim()}`.trim()
+                        remark: resultMode
+                            ? `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. Result: ${r.result === 'yes' ? 'yes' : 'no'}.`
+                            : `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. ${String(r.note || '').trim()}`.trim()
                     }));
                 });
             });
