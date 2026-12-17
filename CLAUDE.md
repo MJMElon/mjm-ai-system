@@ -9387,6 +9387,15 @@ would pin the fixture rather than the rule.
 
 ###### AND THE LOADING THAT WAS LEFT WAS A CHAIN OF AWAITS, which counting could not see
 
+**ON ITS OWN AGAIN, Dec 2026.** dc303a04 took the page back to the version
+with no loading screen and no step arrows, and `_preBatch` went with them.
+The office then asked why every batch sat on *Awaiting entry* for so long
+and asked for **this part back alone**: `_preBatch` and the `_read…`
+functions are in again, with the height read added, and there is NO veil,
+NO arrows and NO walk cache. At 300ms a read the full load measured
+**2,227ms before and 716ms after**.
+
+
 The office, a third time: *"能够顺滑嘛 不要一直load"*.
 
 **CARRYING THE LEDGER TOOK THE BIGGEST READS OFF AND BARELY MOVED THE CLOCK,
