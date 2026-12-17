@@ -8518,6 +8518,19 @@
             return parseInt(m[0], 10) >= EMPTY_HOLE_FROM_BATCH;
         }
 
+        /* From batch 284 each hole is answered Yes or No instead of a remark.
+           A No is an empty hole and is the only kind counted; a hole with no
+           answer yet is not counted. Batches before 284 keep the remark and
+           count every record, exactly as before. */
+        const EMPTY_HOLE_RESULT_FROM_BATCH = 284;
+        function emptyHoleResultMode(batchName) {
+            const name = String(batchName == null ? '' : batchName).trim()
+                || (document.getElementById('f-batchno')?.value || '').trim()
+                || String(batchIdParam || '');
+            const m = name.match(/\d+/);
+            return !!m && parseInt(m[0], 10) >= EMPTY_HOLE_RESULT_FROM_BATCH;
+        }
+
         /* Show or hide the sub-tabs to match. Hidden, the planting report is
            the whole of Tab 2 again, exactly as it was. */
         function applyEmptyHoleVisibility() {
@@ -8543,11 +8556,13 @@
         }
 
         function t2EhCountFor(tray) {
-            return (t2_emptyHoles[_ehKey(tray)] || []).length;
+            const recs = t2_emptyHoles[_ehKey(tray)] || [];
+            if (!emptyHoleResultMode()) return recs.length;
+            return recs.filter(r => r.result === 'no').length;
         }
 
         function t2EhTotal() {
-            return Object.keys(t2_emptyHoles).reduce((s, k) => s + t2_emptyHoles[k].length, 0);
+            return Object.keys(t2_emptyHoles).reduce((s, k) => s + t2EhCountFor(k), 0);
         }
 
         function switchT2SubTab(which) {
@@ -8587,13 +8602,16 @@
                     if (!k) return;
                     const rowM  = r.remark ? r.remark.match(/Row:\s*([^.]+?)\s*\.\s*/i)  : null;
                     const holeM = r.remark ? r.remark.match(/Hole:\s*([^.]+?)\s*\.\s*/i) : null;
+                    const resM  = r.remark ? r.remark.match(/Result:\s*(yes|no)\.?/i) : null;
                     let note = r.remark || '';
                     if (rowM)  note = note.replace(rowM[0], '');
                     if (holeM) note = note.replace(holeM[0], '');
+                    if (resM)  note = note.replace(resM[0], '');
                     note = note.replace(/^Empty hole\.\s*/i, '').trim();
                     (t2_emptyHoles[k] = t2_emptyHoles[k] || []).push({
                         row:  rowM  ? rowM[1].trim()  : '',
                         hole: holeM ? holeM[1].trim() : '',
+                        result: resM ? resM[1].toLowerCase() : '',
                         note
                     });
                 });
@@ -8614,13 +8632,14 @@
             // Older batches do not have this tab — see EMPTY_HOLE_FROM_BATCH.
             if (!applyEmptyHoleVisibility()) { host.innerHTML = ''; return; }
             const trays = t2EhTrays();
+            const resultMode = emptyHoleResultMode();
             if (none) none.classList.toggle('hidden', trays.length > 0);
 
             host.innerHTML = trays.map((tray, ti) => {
                 const k = _ehKey(tray);
                 const recs = t2_emptyHoles[k] || [];
                 const lines = recs.map((r, ri) => `
-                    <div class="grid grid-cols-[1fr_1fr_2fr_40px] gap-3 items-end bg-white border border-[#efe6d6] rounded-xl px-3 py-2.5">
+                    <div class="grid grid-cols-[1fr_1fr_${resultMode ? '1.2fr' : '2fr'}_40px] gap-3 items-end bg-white border border-[#efe6d6] rounded-xl px-3 py-2.5">
                         <div>
                             <label class="label-style">Row *</label>
                             <input type="text" inputmode="numeric" class="input-style !py-2.5 !text-sm t2-eh-row"
@@ -8633,12 +8652,22 @@
                                 value="${_escAttr(r.hole)}" placeholder="e.g. 12"
                                 oninput="updateEmptyHoleField(${ti}, ${ri}, 'hole', this.value)">
                         </div>
+                        ${resultMode ? `
+                        <div>
+                            <label class="label-style">Result *</label>
+                            <select class="input-style !py-2.5 !text-sm t2-eh-result"
+                                onchange="setEmptyHoleResult(${ti}, ${ri}, this.value)">
+                                <option value="" ${r.result ? '' : 'selected'} disabled>Choose…</option>
+                                <option value="no" ${r.result === 'no' ? 'selected' : ''}>No</option>
+                                <option value="yes" ${r.result === 'yes' ? 'selected' : ''}>Yes</option>
+                            </select>
+                        </div>` : `
                         <div>
                             <label class="label-style">Remark</label>
                             <input type="text" class="input-style !py-2.5 !text-sm t2-eh-note"
                                 value="${_escAttr(r.note)}" placeholder="optional"
                                 oninput="updateEmptyHoleField(${ti}, ${ri}, 'note', this.value)">
-                        </div>
+                        </div>`}
                         <div class="flex justify-end">
                             <button type="button" title="Remove this record"
                                 class="w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center"
@@ -8651,7 +8680,7 @@
                             <div class="flex items-baseline gap-4">
                                 <span class="text-base font-black text-[#3d2610]">${_t6Esc(tray)}</span>
                                 <span class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">Empty Holes</span>
-                                <span class="text-lg font-black text-[#a83020] tabular-nums">${recs.length}</span>
+                                <span class="text-lg font-black text-[#a83020] tabular-nums">${t2EhCountFor(tray)}</span>
                             </div>
                             <button type="button" onclick="addEmptyHole(${ti})"
                                 class="px-3 py-1.5 rounded-lg border border-[#d8cbb4] bg-white text-[#3a7ab4] text-[10px] font-black uppercase tracking-widest hover:bg-[#f4f8fc] hover:border-[#3a7ab4] transition-colors">
@@ -8743,6 +8772,11 @@
            every keystroke takes the cursor out of the box being typed in. The
            count only changes when a record is added or removed, and both of
            those redraw. */
+        function setEmptyHoleResult(trayIdx, recIdx, value) {
+            updateEmptyHoleField(trayIdx, recIdx, 'result', value);
+            renderEmptyHoles();
+        }
+
         function updateEmptyHoleField(trayIdx, recIdx, field, value) {
             const tray = t2EhTrays()[trayIdx];
             if (!tray) return;
@@ -8758,6 +8792,7 @@
 
             const rows = [];
             let incomplete = 0;
+            const resultMode = emptyHoleResultMode(batch);
             t2EhTrays().forEach(tray => {
                 (t2_emptyHoles[_ehKey(tray)] || []).forEach(r => {
                     const rowNo  = String(r.row  || '').trim();
@@ -8765,19 +8800,21 @@
                     // A record that does not say WHERE is the whole point
                     // missed — it would count towards the total and tell
                     // nobody anything.
-                    if (!rowNo || !holeNo) { incomplete++; return; }
+                    if (!rowNo || !holeNo || (resultMode && !r.result)) { incomplete++; return; }
                     rows.push(withEditMeta({
                         transaction_type: 'Empty_Hole',
                         batch_name: batch,
                         breed_name: breed,
                         plot_name: tray,
                         quantity_change: 1,
-                        remark: `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. ${String(r.note || '').trim()}`.trim()
+                        remark: resultMode
+                            ? `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. Result: ${r.result}.`
+                            : `Empty hole. Row: ${rowNo}. Hole: ${holeNo}. ${String(r.note || '').trim()}`.trim()
                     }));
                 });
             });
             if (incomplete) {
-                showToast(`${incomplete} record${incomplete === 1 ? '' : 's'} still missing a row or hole number.`, 'error');
+                showToast(`${incomplete} record${incomplete === 1 ? '' : 's'} still missing a row, hole number or result.`, 'error');
                 return;
             }
 
