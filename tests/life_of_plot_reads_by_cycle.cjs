@@ -316,14 +316,34 @@ const DATA = {
                 { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI DxP HYBRID', qty: 1500, age: 5, planted: '2026-06-25', height: { date: '2026-12-01', avg: 48.5, n: 3 } },
                 { nursery: 'PN', plot: 'P9', batch: '271', breed: 'AA Hybrida 1S', qty: 500, age: 3, planted: '2026-07-18', height: null }];
     renderBevPn(); renderPnSummary();
-    const parts = el => [...el.querySelectorAll('b, .q, .d, .a, .h')].map(x => x.textContent.trim()).join(' | ');
+    const parts = el => [el.querySelector('.br')].concat([...el.querySelectorAll('b, .q, .d, .h, .a')]).map(x => x.textContent.trim()).join(' | ');
     const cell = [...document.querySelectorAll('.lp-pn-card[data-tray="P9"] .lp-pn-cell')].map(parts);
     const card = k => { const c = document.querySelector('.lp-pns-card[data-bucket="' + k + '"]'); return c ? c.querySelector('.v').textContent + '|' + c.querySelector('.s').textContent : 'none'; };
-    return { cell, sum: ['0', '1', '2', '3', '4'].map(card), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
+    return { cell, sum: ['0', '1', '2', '3', '4'].map(card), tot: card('all'), heads: [...document.querySelectorAll('.lp-pns-tbl tr.g')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
       rows: [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(t => [...t.cells].map(c => c.textContent.trim()).join(' | ')) };
   });
-  ok(pns.cell.length === 2 && pns.cell[0] === '270 : IOI | 1,500 | 25 Jun 2026 | 48.5 cm | 5m' && pns.cell[1] === '271 : AAR | 500 | 18 Jul 2026 | – | 3m', 'a PN cell is Batch : Breed, Qty, Planting date, height, then Age under it (– when never measured)', pns.cell);
-  ok(pns.sum.join(',') === '1|batch · 2,000 seedlings,0|batches · 0 seedlings,0|batches · 0 seedlings,1|batch · 500 seedlings,1|batch · 1,500 seedlings', 'the summary counts 0m, 1m, 2m, 3m and > 3m', pns.sum);
+  ok(pns.cell.length === 2 && pns.cell[0] === 'IOI | Batch 270 | 1,500 | 25 Jun 2026 | 48.5 cm | 5m' && pns.cell[1] === 'AAR | Batch 271 | 500 | 18 Jul 2026 | – | 3m', 'a PN cell is the breed down the left, then Batch N, Qty, Planting date, height, Age (– when never measured)', pns.cell);
+  ok(pns.sum.join(',') === '2,000|seedlings · 1 batch,0|seedlings · 0 batches,0|seedlings · 0 batches,500|seedlings · 1 batch,1,500|seedlings · 1 batch', 'the summary leads with the seedlings in 0m, 1m, 2m, 3m and > 3m', pns.sum);
+  if (process.env.SHOT) { await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(400); await page.evaluate(() => { renderBevPn(); renderPnSummary(); }); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pn.png') }); await page.evaluate(() => document.getElementById('lp-bev-pnsum').scrollIntoView()); await page.screenshot({ path: path.join(process.env.SHOT, 'lop_pnsum.png') }); }
+  // Edit layout: drop a card on its neighbour and the two swap places.
+  const sw = await (async () => {
+    await page.click('#lp-side button[data-view="bev-pn"]'); await page.waitForTimeout(300);
+    await page.evaluate(() => { BEV_PN_ZOOM = 1; BEV_PN_PAN = { x: 0, y: 0 }; BEV_PN_DRAFT = pnPos(); renderBevPn(); document.getElementById('lp-pn-scroll').scrollIntoView(); });
+    const at = k => page.evaluate(k => { const p = BEV_PN_DRAFT[k]; return p ? p.x + ',' + p.y : 'none'; }, k);
+    const [ka, kb] = await page.evaluate(() => [...document.querySelectorAll('.lp-pn-card')].slice(0, 2).map(c => c.dataset.tray));
+    const a0 = await at(ka), b0 = await at(kb);
+    const box = async k => (await page.$('.lp-pn-card[data-tray="' + k + '"]')).boundingBox();
+    const A = await box(ka), B = await box(kb);
+    await page.mouse.move(A.x + A.width / 2, A.y + A.height / 2); await page.mouse.down();
+    await page.mouse.move(B.x + B.width / 2, B.y + B.height / 2, { steps: 8 });
+    const lit = await page.evaluate(k => !!document.querySelector('.lp-pn-card[data-tray="' + k + '"].swap'), kb);
+    await page.mouse.up(); await page.waitForTimeout(100);
+    const r = { ka, kb, a0, b0, a1: await at(ka), b1: await at(kb), lit };
+    await page.evaluate(() => { BEV_PN_DRAFT = null; renderBevPn(); });
+    return r;
+  })().catch(e => ({ err: String(e) }));
+  ok(sw.lit && sw.a1 === sw.b0 && sw.b1 === sw.a0 && sw.a0 !== sw.b0, 'Edit layout: a card dropped on its neighbour swaps places with it', sw);
+  ok(pns.tot === '4,000|3 batches', 'a Total seedlings card comes first', pns.tot);
   ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | – | 0m',
     'then the details, by age group, youngest first', pns);
   await page.click('#lp-side button[data-view="bev-bnn"]');

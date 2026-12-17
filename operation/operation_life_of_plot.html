@@ -556,6 +556,7 @@
         .lp-pns-card .k { font-size:12px; font-weight:700; color:var(--muted); }
         .lp-pns-card .v { font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2; }
         .lp-pns-card .s { font-size:12px; color:var(--muted); }
+        .lp-pns-card.tot { background:#f3f7f3; }
         .lp-pns-tbl { width:100%; border-collapse:collapse; font-size:13px; }
         .lp-pns-tbl th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
         .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); }
@@ -571,14 +572,18 @@
         .lp-pn-card.empty .lp-pn-hd { background:#8a978f; }
         .lp-pn-cells { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; }
         .lp-pn-card.h .lp-pn-cells { flex-direction:row; }
-        .lp-pn-cell { flex:0 0 86px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:1px; padding:3px 4px; border-top:1px solid var(--line-2); font-size:11px; line-height:1.25; color:var(--ink); min-width:0; }
+        .lp-pn-cell { flex:0 0 86px; display:flex; flex-direction:row; align-items:stretch; padding:0; border-top:1px solid var(--line-2); font-size:11px; line-height:1.25; color:var(--ink); min-width:0; }
         .lp-pn-card.h .lp-pn-cell { flex:0 0 118px; border-top:0; border-left:1px solid var(--line-2); }
+        .lp-pn-cell .br { flex:0 0 15px; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#eef3ef; border-right:1px solid var(--line-2); color:var(--g-800); font-weight:800; font-size:10px; line-height:1.1; }
+        .lp-pn-cell .br i { font-style:normal; }
+        .lp-pn-cell .bd { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:1px; padding:3px 4px; }
         .lp-pn-cell b { font-weight:700; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
         .lp-pn-cell .q { font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; }
         .lp-pn-cell .d { color:var(--muted); font-size:10.5px; }
         .lp-pn-cell .a { display:inline-block; min-width:28px; padding:0 6px; border-radius:4px; font-weight:700; font-size:10.5px; }
         .lp-pn-canvas.editing .lp-pn-card { cursor:grab; outline:2px dashed var(--g-600); outline-offset:1px; touch-action:none; }
         .lp-pn-canvas.editing .lp-pn-card.drag { cursor:grabbing; z-index:5; box-shadow:0 8px 20px rgba(16,40,24,.25); }
+        .lp-pn-canvas.editing .lp-pn-card.swap { outline:3px solid #e09a2b; outline-offset:2px; background:#fff7ea; }
         .lp-pn-rot { display:none; position:absolute; right:3px; top:3px; width:20px; height:20px; border:0; border-radius:5px; background:rgba(255,255,255,.9); color:var(--g-800); font-size:12px; line-height:20px; padding:0; cursor:pointer; }
         .lp-pn-card.h .lp-pn-rot { top:auto; bottom:3px; right:auto; left:3px; }
         .lp-pn-canvas.editing .lp-pn-rot { display:block; }
@@ -961,13 +966,15 @@
         const bgOf = k => PN_AGE_BG(k === 'x' ? null : k === '4' ? 4 : +k);
         const cards = list.map(b => { const g = groups[b.k] || [];
             return `<div class="lp-pns-card" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
-                + `<div class="v">${g.length}</div><div class="s">${g.length === 1 ? 'batch' : 'batches'} · ${nf(g.reduce((t, r) => t + r.qty, 0)) || 0} seedlings</div></div>`; }).join('');
+                + `<div class="v">${nf(g.reduce((t, r) => t + r.qty, 0)) || 0}</div><div class="s">seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</div></div>`; }).join('');
         const body = list.filter(b => (groups[b.k] || []).length).map(b => { const g = groups[b.k].slice()
                 .sort((x, y) => (pnNum(x.plot) || 999) - (pnNum(y.plot) || 999) || lpNatural(x.plot, y.plot) || lpNatural(x.batch, y.batch));
-            return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${g.length} ${g.length === 1 ? 'batch' : 'batches'} · ${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings</td></tr>`
+            return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</td></tr>`
                 + g.map(r => `<tr><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
                     + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${pnCm(r)}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td></tr>`).join(''); }).join('');
-        box.innerHTML = `<div class="lp-pns-grid">${cards}</div>`
+        const all = rows.reduce((t, r) => t + r.qty, 0);
+        const total = `<div class="lp-pns-card tot" data-bucket="all" style="--c:var(--g-700)"><div class="k">Total seedlings</div><div class="v">${nf(all) || 0}</div><div class="s">${rows.length} ${rows.length === 1 ? 'batch' : 'batches'}</div></div>`;
+        box.innerHTML = `<div class="lp-pns-grid">${total}${cards}</div>`
             + `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th></tr></thead><tbody>${body}</tbody></table></div>`;
     }
     function renderBevPn() {
@@ -981,11 +988,14 @@
             const k = lpNurKey(t.tray), p = pos[k], list = (byTray[k] || []).sort((a, b) => lpNatural(a.batch, b.batch));
             const sz = pnSize(p.o, list.length);
             maxX = Math.max(maxX, p.x + sz.w); maxY = Math.max(maxY, p.y + sz.h);
-            // Batch number : Breed, Qty, Planting Date, height, then Age under it (the office's own list).
-            const cells = list.map(r => `<div class="lp-pn-cell"><b title="Batch ${esc(r.batch)}${r.breed ? ' : ' + esc(r.breed) : ''}">${esc(r.batch)}${r.breed ? ' : ' + esc(MJMBirdEye.breedShort(r.breed)) : ''}</b>`
+            // The breed runs DOWN the left of the cell, a letter to a line (the office drew it
+            // that way), and the right is "Batch 270", Qty, Planting date, height, then Age.
+            const cells = list.map(r => { const br = MJMBirdEye.breedShort(r.breed) || '';
+                return `<div class="lp-pn-cell"><span class="br" title="${esc(r.breed || 'No breed')}">${br ? [...br].map(c => `<i>${esc(c)}</i>`).join('') : '<i>–</i>'}</span><div class="bd">`
+                + `<b title="Batch ${esc(r.batch)}${r.breed ? ' : ' + esc(r.breed) : ''}">Batch ${esc(r.batch)}</b>`
                 + `<span class="q">${nf(r.qty) || '0'}</span><span class="d" title="Planting date">${r.planted ? bevDay(r.planted) : '–'}</span>`
-                + `<span class="h" title="${r.height ? 'Average height, audited ' + esc(bevDay(r.height.date)) : 'No height audit'}">${pnCm(r)}</span>`
-                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div>`);
+                + `<span class="h" title="${r.height ? 'Average height of batch ' + esc(r.batch) + ', audited ' + esc(bevDay(r.height.date)) : 'No height audit'}">${pnCm(r)}</span>`
+                + `<span class="a" style="background:${PN_AGE_BG(r.age)}">${r.age == null ? '–' : r.age + 'm'}</span></div></div>`; });
             return `<div class="lp-pn-card ${p.o === 'h' ? 'h' : 'v'}${list.length ? '' : ' empty'}" data-tray="${esc(k)}" style="left:${p.x}px;top:${p.y}px;width:${sz.w}px;height:${sz.h}px">`
                 + `<div class="lp-pn-hd">${esc(t.tray)}<button type="button" class="lp-pn-rot" title="Turn">⟳</button></div><div class="lp-pn-cells">${cells.join('')}</div></div>`;
         }).join('') || '<p class="lp-bev-soon" style="padding:14px">No trays set up.</p>';
@@ -1052,15 +1062,23 @@
             if (p) { p.o = p.o === 'h' ? 'v' : 'h'; renderBevPn(); }
         }
     });
-    /* Drag: only while editing, snapped to 4px, never off the top or the left. */
+    /* Drag: only while editing, snapped to 4px, never off the top or the left.
+       Dropped ON another card, the two SWAP places (the office: "drag去隔壁，隔壁的就要
+       往前交换位置"): the other card takes the place this one started from, and this
+       one takes the other card's place. Dropped on empty floor, it stays where it is let go. */
     (function pnDrag() {
         let d = null;
         const cv = document.getElementById('lp-pn-canvas');
+        const under = () => {
+            const cx = d.p.x + d.card.offsetWidth / 2, cy = d.p.y + d.card.offsetHeight / 2;
+            return [...cv.querySelectorAll('.lp-pn-card')].find(c => c !== d.card
+                && cx >= c.offsetLeft && cx <= c.offsetLeft + c.offsetWidth && cy >= c.offsetTop && cy <= c.offsetTop + c.offsetHeight) || null;
+        };
         cv.addEventListener('pointerdown', e => {
             if (!BEV_PN_DRAFT || e.target.closest('.lp-pn-rot')) return;
             const card = e.target.closest('.lp-pn-card'); if (!card) return;
             const p = BEV_PN_DRAFT[card.dataset.tray]; if (!p) return;
-            d = { card, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y };
+            d = { card, p, sx: e.clientX, sy: e.clientY, x0: p.x, y0: p.y, over: null };
             card.classList.add('drag'); card.setPointerCapture(e.pointerId); e.preventDefault();
         });
         cv.addEventListener('pointermove', e => {
@@ -1068,8 +1086,15 @@
             d.p.x = Math.max(0, Math.round((d.x0 + (e.clientX - d.sx) / BEV_PN_ZOOM) / 4) * 4);
             d.p.y = Math.max(0, Math.round((d.y0 + (e.clientY - d.sy) / BEV_PN_ZOOM) / 4) * 4);
             d.card.style.left = d.p.x + 'px'; d.card.style.top = d.p.y + 'px';
+            const o = under();
+            if (o !== d.over) { if (d.over) d.over.classList.remove('swap'); d.over = o; if (o) o.classList.add('swap'); }
         });
-        const end = () => { if (!d) return; d.card.classList.remove('drag'); d = null; renderBevPn(); };
+        const end = () => {
+            if (!d) return;
+            const o = d.over, q = o && BEV_PN_DRAFT[o.dataset.tray];
+            if (q) { const tx = q.x, ty = q.y; q.x = d.x0; q.y = d.y0; d.p.x = tx; d.p.y = ty; }
+            d.card.classList.remove('drag'); d = null; renderBevPn();
+        };
         cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     })();
     /* What a plot holds, for the card that floats over it. A -R plot has no
