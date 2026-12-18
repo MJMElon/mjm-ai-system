@@ -10764,6 +10764,90 @@ COLUMNS it asks for; and `nops_2nd_cull_status` is asked for December by
 `sc2OpenCases` as well, which is about today and not about the stepper, so
 the cache is asked of **January**, the month visited twice.
 
+#### AND THE TAB BAR DOES NOT MOVE EITHER: 全部换tab会出现跳的地方
+
+The office took the month step and asked for the rest of it: *"可以了 请apply
+去全部换tab会出现跳的地方 现在2nd cull切换月份不跳了 但是其他的例如说 2nd cull
+切换 batches to check 或 to check list 切换 to do list 都还是跳"*.
+
+**THE FIX ABOVE WAS ABOUT THE *DURING*, AND THIS IS ABOUT THE *AFTER* — one
+cause, and MEASURING is what told the two symptoms apart.** Every tab draws a
+different number of rows into the same table, so the page changes height under
+a scroll position that was fine a moment ago, and the browser then does one of
+two opposite things. Driven on the shipped page, parked where the office's own
+crop is (the tab bar 40px down the window):
+
+| | |
+|---|---|
+| **the new tab is SHORTER** | the document cannot hold the scroll any more and the browser **CLAMPS** it. To Check → To Do, 15 rows to 3: the page lost 804px and the tab bar moved **149px**. |
+| **the new tab is TALLER** | Chrome's **scroll anchoring** picks a node BELOW the table and scrolls to keep THAT still, which moves everything above it. To Do → Active: **147px** the other way. |
+
+**NEITHER IS THE LIST BEING WRONG**, which is why no amount of reading the
+render would have found it: the rows are right both times. What is wrong is
+that **the thing somebody just pressed walks off under their finger.** So the
+rule is the plainest one there is — `keepTabsStill(fn)` measures `#list-tabs`
+before the switch and puts the scroll back after it.
+
+**AND THE RESTORE ALONE IS HALF A FIX, which is the part that cannot be
+skipped.** It cures the anchoring direction and does nothing whatever about
+the clamp: a three-row tab has nowhere to put the scroll, so the page must not
+be allowed to shrink in the first place. `sizeListFrame()` gives `#ledger-frame`
+a `min-height` that reaches the **foot of the window**, measured from the gap
+between the tab bar and the frame — which is what the sub-bar and the 2nd cull
+panel change, so it is measured on every switch and never written down. It is
+set BEFORE the scroll is put back, in that order, or there is nothing to put it
+back into.
+
+Six things in it, and four are rules this file already has:
+
+- **IT IS NOT A SCROLL TO THE TOP, and that was the other candidate.** A tab
+  switch is a new question, so landing at the top of the new list is
+  defensible — and it would have been the screen deciding for them. From where
+  the office actually works, with the tab bar parked near the top, *nothing
+  moves* and *go to the top* are the same thing, and only one of them is also
+  right when they are further down.
+- **A FULL PAGE IS NOT PADDED.** The floor only bites on a list shorter than a
+  windowful, which is exactly where the jump comes from — so the 2nd cull
+  screen the office had just approved reads precisely as it did.
+- **THE MONTH STEP IS THE SECOND PLACE IT HAPPENS**, and it is anchored inside
+  `loadCull2Month`'s `finally` rather than at the press: the read takes a
+  moment, the rows on screen are the month before's, and **a scroll somebody
+  made while waiting is theirs.** The office would have met this the day a
+  month with fifteen rows was stepped to one with three.
+- **PAGINATION IS DELIBERATELY NOT IN IT.** `changeLedgerPage` already calls
+  `scrollIntoView` with a comment saying why — *so the user sees the new page
+  from the top* — which is somebody's decision and not this fault.
+- **WHAT IT COSTS, named rather than buried: scrolled DEEP into a long list, a
+  three-row tab still moves.** It has nowhere to be at that depth. It now
+  lands with the tab bar **at the top of the window** — the new list read from
+  its start — instead of at 187px, wherever the clamp happened to fall. A
+  predictable place rather than an arbitrary one.
+- **`switchListTab` SPLIT IN TWO** so the guard wraps the whole body:
+  `switchListTab` is the gate that refuses a tab somebody may not open, and
+  `_switchListTab` is the work. The refusals stay OUTSIDE the wrap, since
+  rewriting `tabName` moves nothing on screen.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline.
+
+`tests/a_tab_switch_does_not_move_the_page.cjs` is 29 checks and **14 fail on
+the build the office is on**, the two headline ones in their own words —
+*2nd Cull → Batches to check* at 147px and *To Check List → To Do List* at
+−147px. **Section 1 is the CONTROL**: each tab must still draw its own rows
+and its own columns, or a page that drew nothing would pass the whole file.
+
+**ITS FIXTURE TOOK THREE GOES, and that is the lesson in it: every pair the
+office named has to differ in length IN THE DIRECTION THEY PRESS.** The first
+draft gave 2nd Cull and To Check fifteen rows each, so their own first example
+came back **0px on the unfixed page** and proved nothing; the second gave 2nd
+Cull six, which GROWS into To Check and does not clamp. It is a full page
+against three now — the shape their data has, since about fifteen plots are
+due a 2nd cull in a month and only a report nobody has signed is waiting to be
+checked. **To make To Check short, EVERY one of its six stages has to be
+signed** and not merely `seeds_in`: a batch with a transplant row has its
+transplanting stage filled too, and one unsigned stage keeps the batch on the
+list.
+
 ## Seal Manage reads the scan split in ONE request
 
 Seal used shows how each seal went out (scanned, keyed by hand, not
