@@ -543,6 +543,17 @@ const MATA_MALAM_FUNCTIONS = [
      before stays in the row and is read by nothing. */
 ];
 
+/* The modules of Machinery, kept in CMMS 2 (Worker CMMS) and only linked to
+   from the FC Portal dashboard, one tile each. THE KEYS are CMMS 2's own
+   module keys and are spelled in Barcode_Counter src/lib/machinery.js too.
+   Change one, change the other. CMMS 2's own Worker CMMS setting still decides
+   what that app lets the nursery do once a tile is pressed. */
+const MACHINERY_FUNCTIONS = [
+  { key:'fuel',      name:'— Diesel Usage Record' },
+  { key:'service',   name:'— Machine Service & Maintenance' },
+  { key:'breakdown', name:'— Machinery breakdown' }
+];
+
 /* Switches whose ON is not yet worth anything, and saying so on the switch
    itself is better than either hiding it — which decides for you — or leaving
    it to be discovered on a phone in a plot.
@@ -571,7 +582,8 @@ const CANNOT_YET = {
     palms:   'Only on the dock (the M coin), on a phone also signed in as staff.',
     culling: 'Only on the dock (the M coin), on a phone also signed in as staff.',
     nelos:   'Only on the dock (the M coin), on a phone also signed in as staff.',
-    verify:  'Only on the dock (the M coin), on a phone also signed in as staff.'
+    verify:  'Only on the dock (the M coin), on a phone also signed in as staff.',
+    machinery: 'No Machinery tiles on a worker phone yet — off is obeyed, on waits for them.'
   }
 };
 
@@ -607,7 +619,9 @@ const PORTAL_MODULES = {
        show. The keys are spelled in DOCK_ACTION_KEY in Barcode_Counter
        src/lib/portalSettings.js too. Change one, change the other. */
     { key:'nelos',       name:'NELOS' },
-    { key:'verify',      name:'Pending Verification' }
+    { key:'verify',      name:'Pending Verification' },
+    /* Tiles on the FC Portal dashboard that open CMMS 2 (Worker CMMS). */
+    { key:'machinery',   name:'Machinery', functions: MACHINERY_FUNCTIONS }
   ],
   /* Every module the company has, not only the two the Worker Portal draws
      today. Whether a worker sees a module is decided here and nowhere else, so
@@ -629,6 +643,7 @@ const PORTAL_MODULES = {
     { key:'culling',     name:'Culling Calculator' },
     { key:'nelos',       name:'NELOS' },
     { key:'verify',      name:'Pending Verification' },
+    { key:'machinery',   name:'Machinery', functions: MACHINERY_FUNCTIONS },
     /* Not on the office outline, because that outline is the FC PORTAL
        column and this module is the Worker Portal's alone. Absent from one
        column is not the same as gone. */

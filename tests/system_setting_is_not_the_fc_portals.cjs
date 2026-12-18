@@ -220,6 +220,11 @@ console.log('\n── 5. The rows carry the office\'s own words ──');
     'Culling Calculator',
     'NELOS',
     'Pending Verification',
+    /* Tiles on the FC Portal dashboard that open CMMS 2, one per module. */
+    'Machinery',
+    '— Diesel Usage Record',
+    '— Machine Service & Maintenance',
+    '— Machinery breakdown',
     /* Not on the outline, because that outline is the FC PORTAL column and
        this one is the Worker Portal's alone. Absent from one column is not
        the same as gone. */
@@ -242,6 +247,7 @@ console.log('\n── 5. The rows carry the office\'s own words ──');
         ['culling', 'do', 'maintenance', 'maintenance:batches', 'maintenance:gps',
          'maintenance:photos', 'maintenance:record', 'maintenance:remark',
          'maintenance:schedule', 'maintenance:workers',
+         'machinery', 'machinery:breakdown', 'machinery:fuel', 'machinery:service',
          'mata_malam', 'mata_malam:gps', 'mata_malam:history', 'mata_malam:home', 'mata_malam:photo', 'nelos', 'palms', 'scan', 'settings', 'siram_go', 'verify'].sort());
 
   /* Mata Malam joined them when the night check-in app's own Settings moved
