@@ -198,8 +198,22 @@
     try {
       // reason and video_url come with RUN_ME_mata_malam_no_patrol.sql; a database without them
       // still gives the report, asked again without the two columns
-      const readLogs = cols => _supabase.from('mata_malam_logs').select(cols)
-        .gte('shift_date', from).lte('shift_date', to).limit(20000);
+      // PAGED: the database answers at most 1,000 rows a request with no error, so one read
+      // of a busy month quietly lost its newest nights (Dec 2026, 1,282 check-ins, read as
+      // missed from the 17th). Ordered by id so a page boundary is stable.
+      const readLogs = async cols => {
+        const out = [];
+        for (let page = 0; page < 50; page++) {
+          const r = await _supabase.from('mata_malam_logs').select(cols)
+            .gte('shift_date', from).lte('shift_date', to)
+            .order('id', { ascending: true }).range(page * 1000, page * 1000 + 999);
+          if (r.error) return r;
+          const rows = r.data || [];
+          out.push(...rows);
+          if (rows.length < 1000) break;
+        }
+        return { data: out, error: null };
+      };
       const [s, l0, f] = await Promise.all([
         _supabase.from('mata_malam_settings').select('settings').eq('id', 1).maybeSingle(),
         readLogs('location, point, shift_date, slot, status, worker_name, reason, video_url'),
