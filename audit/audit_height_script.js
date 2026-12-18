@@ -615,7 +615,14 @@ function openBatch(batch){
       +'<p>Batch '+b+' is not standing in any tray that is owed a reading.</p></div>';
     setView('plot'); return;
   }
-  listEl.innerHTML=trays.map(x=>{
+  /* The ribbon names the module, not the batch, so the batch is said
+     at the top of the list: two batches' tray lists look alike. */
+  const headHtml='<div class="batch-view-head" style="padding:14px 4px 10px">'
+    +'<div style="font-size:20px;font-weight:800;color:var(--text1,#0f2a1a)">Batch '+b
+    +(breed?' <span style="font-size:13px;font-weight:600;color:var(--text3,#64748b)">· '+breed+'</span>':'')+'</div>'
+    +'<div style="font-size:12.5px;color:var(--text3,#64748b);margin-top:2px">'
+    +left+' / '+trays.length+' tray'+(trays.length>1?'s':'')+' to measure'+_roundSuffix()+'</div></div>';
+  listEl.innerHTML=headHtml+trays.map(x=>{
     const st=trayStateFor(x.plot,b,round), a=st.audit;
     const day=a?String(a.date||'').slice(0,10):'';
     const avg=a?calcAvg(a.s1,a.s2,a.s3):null;
