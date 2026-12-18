@@ -15316,6 +15316,13 @@ Three copies, change all three:
   DOs, paged past 1,000, and fall back to the stored figure with no line.
 - the office Booking page itself.
 
+**It was written on 25 Nov and NOT run until 18 Dec 2026**, so for three
+weeks every screen went on writing its own figure: 107 of 466 ALs were wrong
+by then (103 too high, ZQXDV3 at 500 with 500 out, GWVRZ1 786 for 200). Run
+on 18 Dec: triggers 2 of 2, 107 repaired, 0 disagreeing, both probes yes.
+**A RUN_ME file on main is not a file that has been run**: check the
+trigger is in `pg_trigger` before blaming a screen.
+
 **No screen writes the balance any more** in the office (Booking edit,
 Delivery add and delete, `mobile/mobile_do_signing.html`) or in the Admin
 Portal send. The FC Portal and the Sales Web still send one; the trigger
