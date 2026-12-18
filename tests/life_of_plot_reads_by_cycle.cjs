@@ -861,6 +861,14 @@ const DATA = {
   await p9n.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
   const n9 = await p9n.evaluate(() => ({ save: !!document.querySelector('[data-ls-save], [data-ls-edit]'), dis: (document.getElementById('ls-est2') || {}).disabled }));
   ok(!n9.save && n9.dis === true, 'not an Operation admin: Settings is read only', n9);
+  const p9s = await openPage(DATA, []);
+  await p9s.addInitScript(() => { window.__notAdmin = true; });
+  await p9s.goto(B + '/operation/operation_life_of_plot.html#view=bev-bnn');
+  await p9s.waitForTimeout(400);
+  await p9s.click('#lp-side button[data-view="bev-pn"]').catch(() => {}); await p9s.waitForTimeout(400);
+  const n9s = await p9s.evaluate(async () => { BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB', qty: 2000, age: 0, planted: '2026-12-01', height: null }]; PN_SUM_PICK = 'all'; renderPnSummary(); return { sel: document.querySelectorAll('select.lp-pns-st').length, pill: document.querySelectorAll('.lp-pns-pill').length }; });
+  ok(n9s.sel > 0 && n9s.pill === 0, 'not an Operation admin: the PN batch Status can still be changed', n9s);
+  await p9s.close();
   await p9n.close();
 
   console.log('10. cycles set by hand: add a cycle and drag a batch into it');

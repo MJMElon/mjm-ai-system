@@ -1065,7 +1065,7 @@
                 + `<div class="v">${nf(sumOf(act)) || 0}</div><div class="s">${k === 'all' ? '' : 'seedlings · '}${act.length} ${act.length === 1 ? 'batch' : 'batches'}</div>`
                 + (pend.length ? `<div class="s pend">${nf(sumOf(pend))} pending culling not counted</div>` : '') + '</div>'; };
         const cards = list.map(b => cardHtml(b.k, b.t, groups[b.k] || [], '', `--c:${bgOf(b.k)}`)).join('');
-        const mayStatus = lpMayEditSettings();
+        const mayStatus = lpMayPnStatus();
         const stCell = r => { const p = pnPending(r), k = esc(pnStKey(r));
             return mayStatus
                 ? `<td><select class="lp-pns-st" data-pnst="${k}"><option value="active"${p ? '' : ' selected'}>Active</option><option value="pending"${p ? ' selected' : ''}>Pending Culling</option></select></td>`
@@ -1085,7 +1085,7 @@
        change is not lost, entries for trays and batches no longer standing are
        dropped, and a refused write puts the box back. */
     async function pnSetStatus(key, val, sel) {
-        if (!lpMayEditSettings()) { renderPnSummary(); return; }
+        if (!lpMayPnStatus()) { renderPnSummary(); return; }
         if (sel) sel.disabled = true;
         let who = ''; try { who = (MJMAccess.user() || {}).email || ''; } catch (e) {}
         let cur = {};
@@ -1866,6 +1866,8 @@
             if (r && r.data && r.data.txt_value) lpApplySet(JSON.parse(r.data.txt_value));
         } catch (e) { console.warn('[lifeplot] settings not read, the built-in values stand:', (e && e.message) || e); }
     }
+    // PN batch Status: anybody who may open this page (the lifeplot tick), not only an Operation admin.
+    const lpMayPnStatus = () => { try { return !!(window.MJMAccess && (MJMAccess.isAdminOf('operation') || MJMAccess.canOpenOperationPage('lifeplot'))); } catch (e) { return false; } };
     const lpMayEditSettings = () => { try { return !!(window.MJMAccess && MJMAccess.isAdminOf && MJMAccess.isAdminOf('operation')); } catch (e) { return false; } };
     /* Each section is LOCKED until its Edit is pressed (the office: "default是lock的
        加一个edit 按钮 才可以edit"); Save or Cancel locks it again. A section is

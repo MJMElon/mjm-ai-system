@@ -15518,6 +15518,7 @@ for everybody else). Pending Culling comes off the age cards and the Total seedl
 the table keeps the row and its group total. One `nops_maint_config` row, key `bev_pn_status`, `{byRow:{"P3|230":{s,by,at}}}`,
 read again before each write, and a tray and batch no longer standing is dropped from it (it is not drawn anyway). Nothing to
 run in the database.
+**Any Operation user who can open Nursery Overview may change the Status** (`lpMayPnStatus`: Operation admin or the `lifeplot` page tick), asked again at the write; the `nops_maint_config` write policy is `_mjm_ops_staff()`, so no SQL. Edit layout and Settings stay admin only.
 
 **THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
 the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
