@@ -10618,6 +10618,78 @@
             return inside;
         }
 
+        /* Finds the seed tray's four corners by itself. The tray's yellow lines
+           make a grid that covers the board; they are joined up with a closing
+           so the broken stripes become one shape, and the largest such shape is
+           the board. Its convex hull's extreme points are the corners, pushed
+           out a little so the seeds on the edge are inside. The outer 2% of the
+           photo is ignored, so a yellow object at the frame cannot be the board.
+           Works on a small copy of the photo; returns [y, x] in 0–1000, or null. */
+        async function _seedFindBoard(dataUrl) {
+            try {
+                const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+                const sc = Math.min(1, 600 / Math.max(img.width, img.height));
+                const w = Math.max(2, Math.round(img.width * sc)), h = Math.max(2, Math.round(img.height * sc));
+                const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                const cx = cv.getContext('2d', { willReadFrequently: true });
+                cx.drawImage(img, 0, 0, w, h);
+                const px = cx.getImageData(0, 0, w, h).data, N = w * h;
+                const bx = Math.round(w * 0.02), by = Math.round(h * 0.02);
+                const m = new Uint8Array(N);
+                for (let y = by; y < h - by; y++) for (let x = bx; x < w - bx; x++) {
+                    const i = y * w + x, r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+                    if (r > 170 && g > 150 && b < 130 && r - b > 80 && g - b > 60) m[i] = 1;
+                }
+                // closing (dilate, then erode) joins the broken yellow stripes into one shape
+                const box = (src, r, dil) => {
+                    const I = new Int32Array((w + 1) * (h + 1));
+                    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += src[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+                    const out = new Uint8Array(N);
+                    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                        const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+                        const s2 = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+                        out[y * w + x] = dil ? (s2 > 0 ? 1 : 0) : (s2 === (x1 - x0) * (y1 - y0) ? 1 : 0);
+                    }
+                    return out;
+                };
+                const rc = Math.max(2, Math.round(w * 0.045)), ro = Math.max(1, Math.round(w * 0.01));
+                const o = box(box(box(box(m, rc, true), rc, false), ro, false), ro, true);
+                // the largest connected shape
+                const lab = new Int32Array(N); let best = null;
+                for (let s0 = 0; s0 < N; s0++) {
+                    if (!o[s0] || lab[s0]) continue;
+                    const st = [s0], pix = []; lab[s0] = s0 + 1;
+                    while (st.length) {
+                        const i = st.pop(); pix.push(i);
+                        const x = i % w, y = (i - x) / w;
+                        if (x > 0 && o[i - 1] && !lab[i - 1]) { lab[i - 1] = s0 + 1; st.push(i - 1); }
+                        if (x < w - 1 && o[i + 1] && !lab[i + 1]) { lab[i + 1] = s0 + 1; st.push(i + 1); }
+                        if (y > 0 && o[i - w] && !lab[i - w]) { lab[i - w] = s0 + 1; st.push(i - w); }
+                        if (y < h - 1 && o[i + w] && !lab[i + w]) { lab[i + w] = s0 + 1; st.push(i + w); }
+                    }
+                    if (!best || pix.length > best.length) best = pix;
+                }
+                if (!best || best.length < N * 0.05) return null;
+                // convex hull of the shape
+                const P = best.map(i => [i % w, (i - i % w) / w]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+                const cr = (o0, a2, b2) => (a2[0] - o0[0]) * (b2[1] - o0[1]) - (a2[1] - o0[1]) * (b2[0] - o0[0]);
+                const lo = [], up = [];
+                for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+                for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+                const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+                const pick = f => hull.reduce((bb, p) => (f(p) > f(bb) ? p : bb));
+                const TL = pick(p => -(p[0] + p[1])), BR = pick(p => p[0] + p[1]), TR = pick(p => p[0] - p[1]), BL = pick(p => -(p[0] - p[1]));
+                const mg = 0.04;
+                const c4 = [[TL[0] - w * mg, TL[1] - h * mg], [TR[0] + w * mg, TR[1] - h * mg], [BR[0] + w * mg, BR[1] + h * mg], [BL[0] - w * mg, BL[1] + h * mg]];
+                return c4.map(([x, y]) => [
+                    Math.round(Math.max(0, Math.min(h, y)) / h * 1000),
+                    Math.round(Math.max(0, Math.min(w, x)) / w * 1000)]);
+            } catch (e) {
+                console.warn('Board finder failed:', e);
+                return null;
+            }
+        }
+
         /* Asks the person to tap the four corners of the seed tray. Resolves
            the corners as [y, x] (0–1000), or null if they cancel. Nothing is
            counted until the tray is marked, so a seed or a stray object off
@@ -11301,6 +11373,8 @@
                   + '  <div id="recount-same-wrap">'
                   + '  <button type="button" id="recount-same" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">🔁 Count this photo again</button>'
                   + '  <div style="font-size:10px;font-weight:700;color:#8a7a68;margin-top:6px;line-height:1.5">The same picture, read by the AI again. Nothing to re-shoot.</div>'
+                  + '  <button type="button" id="recount-manual" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">✋ Mark the corners myself</button>'
+                  + '  <div style="font-size:10px;font-weight:700;color:#8a7a68;margin-top:6px;line-height:1.5">Use this only when the automatic outline is wrong. The picture opens with the outline already on it, so you only move the corners that are off.</div>'
                   + '  </div>'
                   + '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">'
                   + '    <button type="button" id="recount-new" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">📷 Take photo</button>'
@@ -11328,6 +11402,10 @@
                     const id = _recountRowId; close();
                     if (id) recountBagPhoto(id);
                 });
+                el.querySelector('#recount-manual').addEventListener('click', () => {
+                    const id = _recountRowId; close();
+                    if (id) recountBagPhoto(id, true);
+                });
                 document.addEventListener('keydown', e => {
                     if (e.key === 'Escape' && el.style.display === 'flex') close();
                 });
@@ -11339,6 +11417,7 @@
             const bag = (document.getElementById(rowId)?.querySelector('.t8-bag-no')?.value || '').trim();
             _recountChooserEl.querySelector('#recount-title').textContent = hasPhoto ? 'Recount this bag' : 'Count seeds';
             _recountChooserEl.querySelector('#recount-same-wrap').style.display = hasPhoto ? '' : 'none';
+            _recountChooserEl.querySelector('#recount-manual').style.display = hasPhoto ? '' : 'none';
             _recountChooserEl.querySelector('#recount-new').textContent = hasPhoto ? '📷 Take a new photo' : '📷 Take photo';
             _recountChooserEl.querySelector('#recount-new-note').textContent = hasPhoto
                 ? 'Either one replaces the picture on this row.'
@@ -11352,7 +11431,7 @@
         /* Re-read the picture already on the row. The AI is not deterministic,
            so a second pass on a photo it misread is a real answer and not a
            cached one — which is the whole reason this is offered. */
-        async function recountBagPhoto(rowId) {
+        async function recountBagPhoto(rowId, manual = false) {
             const row = document.getElementById(rowId);
             const st = seedAuditPhotoState[rowId];
             if (!row || !st) return;
@@ -11363,9 +11442,12 @@
                 if (!source && st.sourceUrl) source = await _seedUrlToDataUrl(st.sourceUrl);
                 if (!source) throw new Error('the original photo is not on this row any more — take a new one');
 
-                /* The corners are asked again, with the last ones already on the
-                   picture, so a recount can keep them or move them. */
-                const quad = await _seedPickBoard(source, st.quad || null);
+                /* Automatic corners unless the person asks to mark them. The
+                   picture opens with the corners in use already on it, so only
+                   the wrong ones need moving. */
+                const quad = manual
+                    ? await _seedPickBoard(source, st.quad || (await _seedFindBoard(source)))
+                    : (st.quad || (await _seedFindBoard(source)) || await _seedPickBoard(source, null));
                 if (!quad) { say('text-[#c07820]', 'Recount cancelled — the count is unchanged.'); return; }
                 say('text-[#c07820]', '⏳ Counting the same photo again…');
 
@@ -11442,7 +11524,9 @@
                 if (file.size > 20 * 1024 * 1024) throw new Error('Photo too large (max 20 MB).');
                 let dataUrl = await _seedFileToDataUrl(file);
                 dataUrl = await _seedCompressImage(dataUrl);
-                const quad = await _seedPickBoard(dataUrl, null);
+                /* The board is found from the photo. Only when that fails does the
+                   person mark the four corners by hand. */
+                const quad = (await _seedFindBoard(dataUrl)) || await _seedPickBoard(dataUrl, null);
                 if (!quad) {
                     if (el) { el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#c07820]'; el.innerHTML = 'Not counted — the tray corners were not marked.'; }
                     return;
