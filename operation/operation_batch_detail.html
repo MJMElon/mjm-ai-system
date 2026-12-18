@@ -19789,6 +19789,12 @@ Thank you.`;
         const s = scroller();
         const far = s ? s.scrollTop > 300 : window.scrollY > 300;
         btn.style.display = far ? 'flex' : 'none';
+        /* sit just outside the cream card's right edge */
+        const card = document.querySelector('.modal-window');
+        if (card) {
+            const gap = Math.max(8, window.innerWidth - card.getBoundingClientRect().right - 56);
+            btn.style.right = gap + 'px';
+        }
     };
     btn.addEventListener('click', () => {
         const s = scroller();
