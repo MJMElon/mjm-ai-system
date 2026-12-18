@@ -1243,8 +1243,15 @@ async function fetchBatchLedger(to){
    and the 19th is how tall it is now. Blank readings are dropped before
    anything is converted — Number(null) is 0, and a blank is not a seedling
    of no height. A real 0 still counts. */
-function _plotHeightInRange(plot,heightRows){
-  const mine=(heightRows||[]).filter(r=>_canonPlot(r.plot)===plot);
+/* A PN height is a record per BATCH per tray from Dec 2026. The batch's
+   own readings are used where there are any; a tray-level reading (no
+   batch, the records from before) stands in only where there are none,
+   and another batch's reading never does. */
+function _plotHeightInRange(plot,heightRows,batch){
+  const onPlot=(heightRows||[]).filter(r=>_canonPlot(r.plot)===plot);
+  const b=String(batch||'').trim();
+  const own=b?onPlot.filter(r=>String(r.batch||'').trim()===b):[];
+  const mine=own.length?own:onPlot.filter(r=>!String(r.batch||'').trim());
   if(!mine.length) return null;
   const day=mine.map(r=>String(r.date||'').slice(0,10)).filter(Boolean).sort().pop();
   if(!day) return null;
@@ -1298,7 +1305,7 @@ function buildBatchHeight(led,heightRows){
     const plots=[...(plotsOf[batch]||[])].sort(natCmp);
     const mine=(plots.length?plots:['—']).map(plot=>({
       batch,grp,months,seed:seedDay[batch],plot,
-      h:plot==='—'?null:_plotHeightInRange(plot,heightRows)
+      h:plot==='—'?null:_plotHeightInRange(plot,heightRows,batch)
     }));
     const avg=_mean(mine.filter(r=>r.h).map(r=>r.h.value));
     mine.forEach(r=>{r.batchAvg=avg;});

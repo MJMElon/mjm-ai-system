@@ -82,8 +82,10 @@ const HEIGHT = [
 ];
 
 /* One batch, sown inside the 1-to-4-month window as at 31 Oct, standing in
-   P10 -- so Height by Batch reads P10's own 151.4 and the 2-month age card
-   reads it too. The SECOND Plot Avg column on this report. */
+   P10 -- so Height by Batch reads batch 250's own 141.7 and the 2-month
+   age card reads it too. The SECOND Plot Avg column on this report.
+   (It read the tray's 151.4, both batches mixed, until a PN height became
+   a record per batch per tray in Dec 2026; a batch's own reading wins.) */
 const LEDGER = {
   seeds:   [{ batch_name:'250', transaction_date:'2026-08-20', created_at:'2026-08-20T00:00:00Z' }],
   planted: [{ batch_name:'250', plot_name:'P10' }],
@@ -283,21 +285,21 @@ const PLOT = [
         (bcm.head || []).filter((h) => /Avg/.test(h)), ['Plot Avg (cm)', 'Batch Avg (cm)']);
   check('and the block over the age cards says which unit they are',
         (bcm.blockName || '').trim(), 'Average Height by Age (cm)');
-  check('P10 reads its own 151.4 on both of them',
-        (bcm.row || []).slice(-2), ['151.4', '151.4']);
+  check('batch 250 reads its own 141.7 on both of them',
+        (bcm.row || []).slice(-2), ['141.7', '141.7']);
   check('…and so does the age card the batch falls in',
-        ((bcm.cards || []).find((c) => c[0] === '2 Months Old') || [])[1], '151.4');
+        ((bcm.cards || []).find((c) => c[0] === '2 Months Old') || [])[1], '141.7');
 
   await ev(() => { if (typeof setHeightUnit === 'function') setHeightUnit('m'); });
   const bm = await batchTable();
   check('picking m moves this table as well -- two Plot Avgs, one answer',
         (bm.head || []).filter((h) => /Avg/.test(h)), ['Plot Avg (m)', 'Batch Avg (m)']);
-  check('…its figures',  (bm.row || []).slice(-2), ['1.514', '1.514']);
+  check('…its figures',  (bm.row || []).slice(-2), ['1.417', '1.417']);
   check('…its block head', (bm.blockName || '').trim(), 'Average Height by Age (m)');
   /* The four cards carry no unit of their own, so a card left in cm under
      a head reading (m) is the one shape this must not have. */
   check('…and the age card under that head',
-        ((bm.cards || []).find((c) => c[0] === '2 Months Old') || [])[1], '1.514');
+        ((bm.cards || []).find((c) => c[0] === '2 Months Old') || [])[1], '1.417');
 
   /* ── 5. THE CONTROL ───────────────────────────────────────────────── */
   console.log('\n5. offered where there is a height, and it says which is on');

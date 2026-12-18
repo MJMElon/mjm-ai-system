@@ -8,7 +8,7 @@
    - Supabase API: network only (never cache)
    - On activate: delete old caches, claim all clients
 ================================================================ */
-const VER = 'mjm-26121801';
+const VER = 'mjm-26121802';
 
 const ALL_FILES = [
   './audit_index.html',

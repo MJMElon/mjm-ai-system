@@ -409,7 +409,14 @@ function isBatchAudited(plot, batch){
    sitting on it shown as chips). MN reverted to per-batch at the
    auditor's request — a plot on MN carries several batches with
    distinct ages and each needs its own record. */
-function byPlot(){ return activeTab === 'PN'; }
+/* ── AND THEN PRE NURSERY WENT BATCH BY BATCH TOO (Dec 2026) ──
+   The office: a tray can carry a batch two months old beside one sown
+   three weeks ago (P15: 279, 280, 282, 283), and one reading for the
+   tray is then a reading of nobody in particular. So a PN height is a
+   record per BATCH per TRAY, like the main nursery, and the To Do
+   board lists the PN batches; a batch opens on its own trays
+   (openBatch). Plot Condition stays one record per tray. */
+function byPlot(){ return false; }
 function plotHasWork(p){
   return batchesOnPlot(p).some(b => !isBatchNotRequired(p, b.batch));
 }
@@ -555,9 +562,96 @@ function renderList(){
    opens it via openPlotDetail directly — it is just no longer a step
    between tapping the plot and entering data. */
 function openPlot(plot){
-  if(activeTab==='PN') openMultiBatchForm(plot);
-  else                 _openBatchQueue(plot, null);
+  window._returnBatch=null;
+  _openBatchQueue(plot, null);
 }
+
+/* ── ONE PN BATCH AND ITS TRAYS ──────────────────────────────────────
+   Reached from a batch chip on the To Do board (?batch=279). Lists the
+   trays the batch is standing in (the roster's own answer, so the same
+   1 to 4 months, more than a fifth left rule the board asks), each with
+   its state this round. A pending tray opens ONE form for that batch on
+   that tray; a done one opens its record. */
+function trayStateFor(plot,batch,round){
+  const mine=records
+    .filter(r=>r.nursery===activeTab && r.plot===plot && String(r.batch||'').trim()===batch)
+    .sort((x,y)=>String(y.date||'').localeCompare(String(x.date||'')));
+  const audit=mine[0]||null;
+  const done=round ? mine.some(r=>_inRound(r,round)) : !!audit;
+  return {audit, done, lapsed: !!audit && !done};
+}
+function traysOfBatch(batch){
+  const b=String(batch||'').trim();
+  const seen=new Set(), out=[];
+  plotBatches.forEach(x=>{
+    if(x.nursery!==activeTab || String(x.batch||'').trim()!==b) return;
+    if(seen.has(x.plot)) return;
+    if(isBatchNotRequired(x.plot,b) && !isBatchAudited(x.plot,b)) return;
+    seen.add(x.plot); out.push({plot:x.plot, breed:x.breed||''});
+  });
+  const order=NURSERY_PLOTS[activeTab]||[];
+  return out.sort((a,c)=>{
+    const ia=order.indexOf(a.plot), ic=order.indexOf(c.plot);
+    return (ia<0?999:ia)-(ic<0?999:ic) || a.plot.localeCompare(c.plot);
+  });
+}
+window.traysOfBatch=traysOfBatch;
+function openBatch(batch){
+  if (_notAsked(activeTab)) { showToast(_notAskedMsg(activeTab)); return; }
+  const b=String(batch||'').trim();
+  window._returnBatch=b;
+  window._lastOpenedPlot=null;
+  const trays=traysOfBatch(b);
+  const round=_roundNow();
+  const breed=(trays.find(x=>x.breed)||{}).breed||'';
+  document.getElementById('plot-detail-plot').textContent=
+    'Batch '+b+(breed?' · '+breed:'')+' — '+NURSERY_LABELS[activeTab];
+  const left=trays.filter(x=>!trayStateFor(x.plot,b,round).done).length;
+  document.getElementById('plot-detail-count').textContent=
+    trays.length ? left+' / '+trays.length+' tray'+(trays.length>1?'s':'')+' to measure' : 'no trays';
+  const listEl=document.getElementById('plot-detail-list');
+  if(!trays.length){
+    listEl.innerHTML='<div class="empty-state"><h3>No tray to measure</h3>'
+      +'<p>Batch '+b+' is not standing in any tray that is owed a reading.</p></div>';
+    setView('plot'); return;
+  }
+  listEl.innerHTML=trays.map(x=>{
+    const st=trayStateFor(x.plot,b,round), a=st.audit;
+    const day=a?String(a.date||'').slice(0,10):'';
+    const avg=a?calcAvg(a.s1,a.s2,a.s3):null;
+    const style=st.done?'border-left:4px solid #22a34a':'border-left:4px solid #f4c94a';
+    const meta=st.done
+      ? (a.id||'')+(day?' · '+fmtDate(day):'')+(avg?' · Avg '+avg+' cm':'')
+      : st.lapsed
+        ? '<span style="color:#9a6b00;font-weight:700">⟳ '+_roundLabel(round)+' due</span>'+(day?' · last measured '+fmtDate(day):'')
+        : 'Pending';
+    const click=st.done ? "openEdit('"+a.uid+"')" : "_openOneBatchForm('"+x.plot+"','"+b+"')";
+    return '<div class="record-item" data-tray="'+x.plot+'" role="button" tabindex="0" style="'+style+'" onclick="'+click+'">'
+      +'<div class="record-info"><div class="record-plot">'+x.plot+'</div>'
+      +'<div class="record-meta">'+meta+'</div></div></div>';
+  }).join('');
+  setView('plot');
+}
+window.openBatch=openBatch;
+/* One form: this batch on this tray, both fixed. */
+function _openOneBatchForm(plot,batch){
+  openAddForm();
+  if(activeView!=='form') return;   // refused (no record tick)
+  const ps=document.getElementById('f-plot');
+  if(ps){
+    Array.from(ps.options).forEach(o=>{if(o.value===plot)ps.value=plot;});
+    ps.disabled=true; ps.setAttribute('aria-readonly','true');
+    ps.style.background='var(--g50)'; ps.style.color='var(--text3)'; ps.style.cursor='not-allowed';
+  }
+  const bf=document.getElementById('f-batch');
+  if(bf){
+    bf.value=batch; bf.readOnly=true; bf.setAttribute('aria-readonly','true');
+    bf.style.background='var(--g50)'; bf.style.color='var(--text3)'; bf.style.cursor='not-allowed';
+  }
+  const ttl=document.getElementById('form-view-title');
+  if(ttl) ttl.textContent='Batch '+batch+' · '+plot+' — '+NURSERY_LABELS[activeTab];
+}
+window._openOneBatchForm=_openOneBatchForm;
 window.openPlot=openPlot;
 
 /* Is this audit asked for in this nursery? No settings module answers yes. */
@@ -575,9 +669,7 @@ function openPlotDetail(plot){
   /* MN batch-list drill-down. PN routes to the per-plot form via
      openPlot(); this function is only called for MN now. Kept
      tolerant to a direct call for PN by delegating there. */
-  if (activeTab === 'PN' && typeof openMultiBatchForm === 'function') {
-    openMultiBatchForm(plot); return;
-  }
+  window._returnBatch=null;
   window._lastOpenedPlot=plot;
   const bs=batchesOnPlot(plot).slice().sort((a,b)=>{
     const rank=x=>{
@@ -1514,7 +1606,9 @@ async function refreshCurrentView(){
   const rememberPlot=window._lastOpenedPlot;
   const rememberView=activeView;
   await loadRecords();
-  if(rememberView==='plot' && rememberPlot){
+  if(rememberView==='plot' && window._returnBatch){
+    openBatch(window._returnBatch);
+  } else if(rememberView==='plot' && rememberPlot){
     openPlotDetail(rememberPlot);
   } else if(rememberView==='multi' && rememberPlot){
     /* PN multi-batch view — rebuild it after the reload so the
@@ -1781,6 +1875,7 @@ function cancelForm(){
   )) return;
   bq=null;
   _bqRenderHeader();
+  if(window._returnBatch){ openBatch(window._returnBatch); return; }
   setView('list');
 }
 
@@ -1879,7 +1974,8 @@ async function saveRecord(){
       editMode?editId:null);
     showToast(result?.offline?t('offline_saved'):editMode?t('record_updated'):t('record_saved'));
     if(!result?.offline){await loadRecords();}
-    setView('list');
+    if(window._returnBatch) openBatch(window._returnBatch);
+    else setView('list');
   }catch(e){console.error('[Save]',e);showToast('⚠ '+(e.message||'Save failed'));setLoading(false);}
 }
 
@@ -1957,7 +2053,7 @@ function init(){
      plot is named; ?admin=1 keeps the escape hatch for admins. */
   try {
     const qs = new URLSearchParams(location.search);
-    const hasPlot = !!qs.get('plot');
+    const hasPlot = !!(qs.get('plot') || qs.get('batch'));
     const isAdm   = qs.get('admin') === '1';
     /* ?from=manage is audit_admin.html sending somebody into the module
        by name — they asked for the module, not for the To Do list. See
@@ -2042,6 +2138,8 @@ function init(){
      PLOT_TO_NURSERY in place and the grid is built off both. Never
      rejects: with no line the four ranges are what is drawn. */
   MJMAuditPlots.load().then(loadRecords).then(() => {
+    const _b = String(_q.get('batch') || '').trim();
+    if (_b && !_q.get('plot')) { openBatch(_b); return; }
     MJMAuditDeepLink.openPlot(NURSERY_PLOTS[activeTab] || [], openPlot);
   });
 }

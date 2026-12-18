@@ -1427,6 +1427,29 @@ September (270 P31 P32, 271 to 275), and in December 278 to 281. 282 (sown
 1 Dec) joins on 1 Jan. `tests/the_pre_nursery_trays_owed_a_walk.cjs`.
 Nothing to run in the database.
 
+### And a PN HEIGHT is then measured BY BATCH, on the trays the batch is in
+
+A tray can hold a batch two months old beside one sown three weeks ago
+(P15 in Dec 2026: 279, 280, 282, 283), so one reading for the tray is a
+reading of nobody in particular. The office: *"我要seedling height by batch
+然后auditor 会看到有279 280 281 282要量 然后按进去279会看到有P15"*.
+
+- **The To Do board's PN Seedling Height row is BATCH chips**
+  (`MJMAuditPending.batchesOwed`, square chips), each linking
+  `audit_height_index.html?batch=279`. Owed is the same rule as above.
+- **A batch opens on its trays** (`openBatch`), and a tray opens ONE form
+  with that batch and tray fixed (`_openOneBatchForm`); the record carries
+  the batch. `byPlot()` is false for PN now; the per-plot form is unused.
+- **The report reads a batch's OWN reading** (`_plotHeightInRange(plot,
+  rows, batch)`); a tray-level record (no batch, from before) stands in
+  only where the batch has none, another batch's reading never does.
+- **Plot Condition stays one record per TRAY.** Its PN records carry no
+  batch, so `audit_pending.js` files them under the tray (`'*'`) and one
+  answers every batch of that tray; before this the board could never see
+  a PN plot condition as done.
+
+`tests/a_pre_nursery_height_is_by_batch.cjs`. Nothing to run in the database.
+
 ## A batch's height is a join, because the form never asked for the batch
 
 Seedling Height in the Pre-Nursery is audited **plot by plot** — the form has

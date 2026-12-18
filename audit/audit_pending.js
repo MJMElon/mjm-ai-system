@@ -84,8 +84,13 @@
 
   /* Was this batch audited between two ISO dates, inclusive? */
   function auditedIn(mod, nursery, plot, batch, fromISO, toISO){
-    const hits = audited[mod] && audited[mod].get(key3(nursery, plot, batch));
-    if (!hits) return false;
+    /* A Pre Nursery Plot Condition is one record per TRAY and carries no
+       batch, so it is filed under the plot alone ('*') and answers every
+       batch standing in that tray. Without it the board could never see
+       a PN plot condition as done. */
+    const hits = ((audited[mod] && audited[mod].get(key3(nursery, plot, batch))) || [])
+      .concat((mod === 'plot' && audited.plot && audited.plot.get(key3(nursery, plot, '*'))) || []);
+    if (!hits.length) return false;
     for (let i = 0; i < hits.length; i++)
       if (hits[i] >= fromISO && hits[i] <= toISO) return true;
     return false;
@@ -239,11 +244,12 @@
        Several audits of one batch across months is normal, and each
        window asks about its own dates, so the dates are kept as a list
        rather than collapsed to the latest. */
-    function index(rows, batchCol){
+    function index(rows, batchCol, byTray){
       const m = new Map();
       (rows || []).forEach(r => {
-        const plot = canonPlot(r.plot), batch = trim(r[batchCol]);
+        const plot = canonPlot(r.plot);
         const nursery = plot ? PLOT_TO_NURSERY[plot] : null;
+        const batch = trim(r[batchCol]) || (byTray && nursery === 'PN' ? '*' : '');
         const date = trim(r.date).slice(0, 10);
         if (!nursery || !plot || !batch || !date) return;
         const k = key3(nursery, plot, batch);
@@ -253,7 +259,7 @@
       return m;
     }
     audited = {
-      plot:   index(plotAud,   'batch'),
+      plot:   index(plotAud,   'batch', true),
       height: index(heightAud, 'batch'),
       papan:  index(papanAud,  'batch_no')
     };
@@ -441,6 +447,28 @@
     return (hit && hit.date) || '';
   }
 
+  /* ── PRE NURSERY HEIGHT IS ASKED BY BATCH ──
+     The batches still owed a reading inside the window, each with the
+     trays it is owed in, in batch order. The board draws these as the
+     chips of the PN Seedling Height row; a chip opens the batch. */
+  function batchesOwed(mod, nursery, fromISO, toISO){
+    if (!loaded) return [];
+    const by = new Map();
+    roster.forEach(b => {
+      if (b.nursery !== nursery) return;
+      if (notRequired(b.plot, b.batch)) return;
+      if (auditedIn(mod, nursery, b.plot, b.batch, fromISO, toISO)) return;
+      if (!by.has(b.batch)) by.set(b.batch, []);
+      if (by.get(b.batch).indexOf(b.plot) === -1) by.get(b.batch).push(b.plot);
+    });
+    const order = NURSERY_PLOTS[nursery] || [];
+    const pos = p => { const i = order.indexOf(p); return i < 0 ? 999 : i; };
+    return [...by.entries()]
+      .map(([batch, plots]) => ({ batch, plots: plots.sort((a, c) => pos(a) - pos(c)) }))
+      .sort((a, c) => (Number(a.batch) || 0) - (Number(c.batch) || 0)
+                      || String(a.batch).localeCompare(String(c.batch)));
+  }
+
   /* Every plot with work, audited or not — one task per plot, which is
      how the portal counts a day's workload. */
   function plotsAll(mod, nursery){
@@ -468,6 +496,7 @@
     load: load,
     plots: plots,
     papanPlacedOn: papanPlacedOn,
+    batchesOwed: batchesOwed,
     plotsAll: plotsAll,
     covers: covers,
     ready: () => loaded,
