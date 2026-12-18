@@ -10430,6 +10430,7 @@
            is two seeds touching when it has two separate centres. Returns the
            seed centres as [y, x] in 0–1000 space, the space the dot drawer
            already uses. */
+        const SEED_WAIST = 0.8;
         function _seedCountLocal(dataUrl, quad) {
             return new Promise((resolve, reject) => {
                 const img = new Image();
@@ -10514,7 +10515,11 @@
                                 if (y < y0) y0 = y; if (y > y1) y1 = y;
                             }
                             const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-                            if (pix.length <= 2 * med) {
+                            /* Too big for one seed, or big with a waist: both are
+                               candidates for two touching seeds. Only the distance
+                               peaks below decide whether it really splits. */
+                            const solid = pix.length > 1.45 * med ? _seedSolidity(pix, w) : 1;
+                            if (pix.length <= 1.45 * med || (pix.length <= 2 * med && solid >= SEED_WAIST)) {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
                                 points.push(toPt(sx / pix.length, sy / pix.length));
@@ -10700,6 +10705,21 @@
                 };
                 img.src = dataUrl;
             });
+        }
+
+        /* How round a blob is: its pixels over the area of its convex hull.
+           A single seed is close to 1; two touching seeds leave a waist, so
+           the hull is bigger than the blob and the figure drops. */
+        function _seedSolidity(pix, w) {
+            const P = pix.map(i => [i % w, (i - i % w) / w]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+            const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+            const lo = [], up = [];
+            for (const p of P) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+            for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+            const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+            let a2 = 0;
+            for (let i = 0; i < hull.length; i++) { const p = hull[i], q = hull[(i + 1) % hull.length]; a2 += p[0] * q[1] - q[0] * p[1]; }
+            return pix.length / (Math.abs(a2) / 2 + 1);
         }
 
         function _seedDrawDotsOnImage(dataUrl, points, dropped = [], quad = null) {
