@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
 <title>Seeds Control — Nursery Operation Manage</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b4332'/%3E%3Cpath d='M20 44C20 26 32 18 46 18C46 32 38 44 20 44Z' fill='%23d8f3dc'/%3E%3Cpath d='M20 44L32 32' stroke='%23d8f3dc' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -10,17 +13,23 @@
 <script src="../shared/shared_supabase.js"></script>
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=146"></script>
+<script src="seed_plan.js?v=1"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
   body { background:#f0fdfa; margin:0; }
   .card { background:white; border:1px solid #ccfbf1; border-radius:20px; box-shadow:0 4px 16px rgba(13,148,136,.08); }
-  .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
+  .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
   .chip-scheduled { background:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe; }
   .chip-partial   { background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
   .chip-received  { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+  .chip-late      { background:#fff1f2; color:#9f1239; border:1px solid #fecdd3; }
   .chip-cancelled { background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0; }
-  .btn { display:inline-flex; align-items:center; gap:6px; padding:10px 16px; border-radius:12px; font-size:11px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; border:none; cursor:pointer; transition:all .15s; }
+  .chip-auto      { background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; }
+  .chip-hand      { background:#faf5ff; color:#6b21a8; border:1px solid #e9d5ff; }
+  .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:12px; font-size:11px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; border:none; cursor:pointer; transition:all .15s; white-space:nowrap; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; transform:none !important; }
   .btn-teal { background:linear-gradient(135deg,#14b8a6,#0d9488); color:white; box-shadow:0 6px 14px -4px rgba(13,148,136,.4); }
   .btn-teal:hover { transform:translateY(-1px); }
   .btn-lite { background:#f0fdfa; color:#0f766e; border:1.5px solid #99f6e4; }
@@ -29,14 +38,68 @@
   .btn-ghost:hover { background:#f8fafc; }
   .btn-danger { background:white; color:#be123c; border:1.5px solid #fecdd3; }
   .btn-danger:hover { background:#fff1f2; }
+  .btn-sm { padding:5px 10px; font-size:10px; border-radius:9px; }
   .inp { width:100%; background:white; border:1.5px solid #e2e8f0; border-radius:12px; padding:10px 14px; font-size:14px; font-weight:600; outline:none; }
   .inp:focus { border-color:#14b8a6; box-shadow:0 0 0 3px rgba(20,184,166,.15); }
   .lbl { display:block; font-size:10px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#64748b; margin-bottom:5px; }
   .modal-back { position:fixed; inset:0; background:rgba(15,23,42,.6); z-index:60; backdrop-filter:blur(4px); }
-  .modal { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:calc(100% - 32px); max-width:520px; max-height:88vh; overflow-y:auto; background:white; border-radius:20px; z-index:70; box-shadow:0 30px 80px rgba(0,0,0,.3); }
+  .modal { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:calc(100% - 32px); max-width:620px; max-height:88vh; overflow-y:auto; background:white; border-radius:20px; z-index:70; box-shadow:0 30px 80px rgba(0,0,0,.3); }
   .calc-out { background:#f0fdfa; border:1.5px dashed #99f6e4; border-radius:14px; padding:14px; }
+
+  /* The three parts of the page, as a segmented control like the other modules. */
+  .seg { display:inline-flex; background:white; border:1px solid #ccfbf1; border-radius:14px; padding:4px; gap:4px; box-shadow:0 2px 8px rgba(13,148,136,.06); flex-wrap:wrap; }
+  .seg button { border:none; background:transparent; padding:9px 16px; border-radius:10px; font-size:11px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#64748b; cursor:pointer; white-space:nowrap; }
+  .seg button.on { background:linear-gradient(135deg,#14b8a6,#0d9488); color:white; box-shadow:0 4px 10px -3px rgba(13,148,136,.45); }
+  .kpi { background:white; border:1px solid #ccfbf1; border-radius:16px; padding:14px 16px; }
+  .kpi .k { font-size:10px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#64748b; }
+  .kpi .v { font-size:22px; font-weight:900; color:#134e4a; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .kpi .s { font-size:11px; font-weight:700; color:#94a3b8; }
+
+  /* The month table. */
+  .ptab { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums; }
+  .ptab th { font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; color:#64748b; background:#f8fafc; padding:10px 10px; border-bottom:1px solid #e2e8f0; text-align:right; position:sticky; top:0; z-index:1; }
+  .ptab th:first-child, .ptab td:first-child { text-align:left; }
+  .ptab td { padding:9px 10px; border-bottom:1px solid #f1f5f9; text-align:right; font-weight:600; color:#334155; vertical-align:middle; }
+  .ptab tr.past td { color:#94a3b8; }
+  .ptab tr.now td { background:#f0fdfa; }
+  .ptab tfoot td { background:#134e4a; color:white; font-weight:900; border:none; }
+  .ptab tfoot td:first-child { border-radius:0 0 0 12px; }
+  .ptab tfoot td:last-child { border-radius:0 0 12px 0; }
+  .ptab .muted { color:#94a3b8; font-weight:600; }
+  .ptab .gap { color:#b45309; font-weight:900; }
+  .ptab .okc { color:#047857; font-weight:900; }
+  .plan-inp { width:110px; text-align:right; padding:6px 8px; border:1.5px solid #e2e8f0; border-radius:9px; font-weight:800; font-size:13px; font-variant-numeric:tabular-nums; background:white; }
+  .plan-inp.keyed { border-color:#c4b5fd; background:#faf5ff; color:#5b21b6; }
+  .plan-inp:focus { outline:none; border-color:#14b8a6; box-shadow:0 0 0 3px rgba(20,184,166,.15); }
+  .plan-inp:disabled { background:#f8fafc; }
+  .tip { cursor:help; border-bottom:1px dotted #94a3b8; }
+
+  /* The delivery calendar strip. */
+  .cal { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; }
+  @media (max-width: 1000px) { .cal { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 560px)  { .cal { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  .cal-m { background:white; border:1px solid #ccfbf1; border-radius:14px; padding:10px; min-height:96px; }
+  .cal-m h4 { margin:0 0 6px; font-size:11px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#0f766e; display:flex; justify-content:space-between; }
+  .cal-d { font-size:11px; font-weight:700; color:#334155; border-left:3px solid #5eead4; padding:3px 0 3px 7px; margin-top:5px; line-height:1.35; }
+  .cal-d.late { border-left-color:#fb7185; }
+  .cal-d.received { border-left-color:#34d399; color:#64748b; }
+  .cal-d.partial { border-left-color:#fbbf24; }
+
+  .dtab { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .dtab th { font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; color:#64748b; text-align:left; padding:7px 8px; border-bottom:1px solid #e2e8f0; }
+  .dtab td { padding:8px; border-bottom:1px solid #f1f5f9; vertical-align:top; font-weight:600; color:#334155; }
+  .dtab .n { text-align:right; }
+  .bchip { display:inline-flex; align-items:center; gap:4px; margin:0 4px 4px 0; padding:2px 4px 2px 8px; border-radius:999px; font-size:11px; font-weight:800; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+  .bchip.hand { background:#faf5ff; border-color:#e9d5ff; color:#6b21a8; }
+  .bchip button { border:none; background:transparent; color:inherit; cursor:pointer; font-size:13px; line-height:1; padding:0 4px; opacity:.6; }
+  .bchip button:hover { opacity:1; }
+  .bar { height:7px; background:#f1f5f9; border-radius:999px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:linear-gradient(90deg,#2dd4bf,#0d9488); }
+
+  .dl-row { display:grid; grid-template-columns:1fr 1fr 1.4fr 34px; gap:8px; align-items:center; }
+  @media (max-width: 560px) { .dl-row { grid-template-columns:1fr 1fr 34px; } .dl-row .dl-rem { grid-column:1 / span 2; } }
 </style>
-    <script src="../shared/shared_cf_select.js"></script>
+<script src="../shared/shared_cf_select.js"></script>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
 <body>
@@ -48,129 +111,201 @@
 
 <div id="loading" class="max-w-[1100px] mx-auto px-6 py-16 text-center text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">Loading…</div>
 
-<div id="main" class="max-w-[1100px] mx-auto px-4 md:px-6 py-8 space-y-8 hidden">
+<div id="main" class="hidden max-w-[1280px] mx-auto px-4 sm:px-6 py-6 space-y-5">
 
-  <!-- ── Scheduled Seeds In ─────────────────────────────────── -->
-  <section class="card p-5 md:p-7">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-      <div>
-        <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">🌰 Scheduled Seeds In</h2>
-        <p class="text-[12px] text-slate-500 mt-1">Plan incoming seed deliveries, then record what actually arrives. Partial receives are tracked until the schedule is fully received.</p>
+  <div id="setup-warn" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-[13px] font-semibold text-amber-900"></div>
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="seg" role="tablist">
+      <button type="button" data-tab="plan" class="on">Seed Order Planning</button>
+      <button type="button" data-tab="delivery">Seed Delivery Schedule</button>
+      <button type="button" data-tab="tools">Calculators</button>
+    </div>
+    <div id="year-step" class="flex items-center gap-2">
+      <button type="button" class="btn btn-ghost btn-sm" id="y-prev" aria-label="Previous year">&#8249;</button>
+      <span id="y-lbl" class="font-black text-slate-800 tracking-widest text-sm min-w-[52px] text-center">2026</span>
+      <button type="button" class="btn btn-ghost btn-sm" id="y-next" aria-label="Next year">&#8250;</button>
+    </div>
+  </div>
+
+  <!-- ── Seed Order Planning ─────────────────────────────────── -->
+  <section id="view-plan" class="space-y-4">
+    <div id="plan-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+    <div class="card overflow-hidden">
+      <div class="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
+        <div>
+          <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Seed Order Planning <span id="plan-year" class="text-teal-600"></span></h2>
+          <p class="text-[12px] text-slate-500 font-semibold mt-1">One row per <b>seed-in month</b>. The suggestion is the Life of Plot transplant target <span id="pn-months-txt">3</span> months later, turned into seeds. Key a figure to plan your own; empty it to go back to the suggestion.</p>
+          <p id="target-state" class="text-[11px] font-bold text-slate-400 mt-1"></p>
+        </div>
+        <button type="button" class="btn btn-lite btn-sm" id="set-open">Planning settings</button>
       </div>
-      <div class="flex gap-2 items-center">
-        <select id="filter-status" class="inp !w-auto !py-2 text-[12px]">
-          <option value="open">Open (scheduled + partial)</option>
-          <option value="all">All</option>
-          <option value="scheduled">Scheduled</option>
-          <option value="partial">Partially received</option>
-          <option value="received">Received</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-        <button id="add-sched-btn" class="btn btn-teal">+ Schedule Seeds In</button>
+      <div id="set-box" class="hidden px-5 py-4 bg-slate-50 border-b border-slate-100">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div><label class="lbl" for="set-pn">Months in Pre Nursery</label><input id="set-pn" type="number" min="0" max="12" class="inp"></div>
+          <div><label class="lbl" for="set-dmg">Seed damage %</label><input id="set-dmg" type="number" min="0" max="90" step="0.1" class="inp"></div>
+          <div><label class="lbl" for="set-cull">1st culling %</label><input id="set-cull" type="number" min="0" max="90" step="0.1" class="inp"></div>
+          <div><label class="lbl" for="set-buf">Buffer %</label><input id="set-buf" type="number" min="0" max="100" step="0.1" class="inp"></div>
+          <div><label class="lbl" for="set-round">Round up to</label><input id="set-round" type="number" min="1" step="1" class="inp"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-3">
+          <p id="set-note" class="text-[11px] font-bold text-slate-500"></p>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" id="set-cancel">Cancel</button>
+            <button type="button" class="btn btn-teal btn-sm" id="set-save">Save settings</button>
+          </div>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="ptab" id="plan-table">
+          <thead><tr>
+            <th>Seed-in month</th>
+            <th>Transplant target<br><span class="normal-case tracking-normal font-bold">seedlings · month</span></th>
+            <th>Suggested seeds</th>
+            <th>Planned seeds</th>
+            <th>Ordered</th>
+            <th>Received</th>
+            <th>Still to order</th>
+          </tr></thead>
+          <tbody id="plan-body"></tbody>
+          <tfoot id="plan-foot"></tfoot>
+        </table>
       </div>
     </div>
-    <div id="sched-list" class="space-y-3"></div>
   </section>
 
-  <!-- ── Planning calculators ───────────────────────────────── -->
-  <section class="card p-5 md:p-7">
-    <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm mb-1">🧮 Seeds Planning Tools</h2>
-    <p class="text-[12px] text-slate-500 mb-6">Quick calculators — nothing here is saved, they're planning aids.</p>
+  <!-- ── Seed Delivery Schedule ──────────────────────────────── -->
+  <section id="view-delivery" class="hidden space-y-4">
+    <div class="card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Coming deliveries</h2>
+        <span class="text-[11px] font-bold text-slate-400">This month and the five after it</span>
+      </div>
+      <div id="cal" class="cal"></div>
+    </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- 1. Seeds needed -->
-      <div class="border border-slate-200 rounded-2xl p-5">
-        <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Seeds Needed</h3>
-        <div class="space-y-3">
-          <div><label class="lbl">Target seedlings to deliver</label><input id="c1-target" type="number" min="0" class="inp" placeholder="e.g. 10000"></div>
-          <div><label class="lbl">Germination rate %</label><input id="c1-germ" type="number" min="1" max="100" value="85" class="inp"></div>
-          <div><label class="lbl">Expected culling loss % (all cullings)</label><input id="c1-cull" type="number" min="0" max="99" value="15" class="inp"></div>
-          <div><label class="lbl">Safety buffer %</label><input id="c1-buffer" type="number" min="0" max="100" value="5" class="inp"></div>
+    <div class="card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Seed orders</h2>
+          <p class="text-[12px] text-slate-500 font-semibold mt-1">Key the order and its deliveries. What arrives is read off the batch report (Seeds In) and matched to its delivery by itself: same supplier and breed, nearest due day.</p>
         </div>
-        <div class="calc-out mt-4 text-[13px] font-semibold text-slate-700 space-y-1">
-          <div>Germinated: <span id="c1-germed" class="font-black text-slate-900">—</span></div>
-          <div>After culling: <span id="c1-after" class="font-black text-slate-900">—</span></div>
-          <div class="pt-1 border-t border-teal-200">Seeds to order: <span id="c1-out" class="font-black text-teal-700 text-lg">—</span></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div style="width:150px;"><select id="filter-status" class="inp" style="padding:8px 12px;font-size:12px;" aria-label="Show orders">
+            <option value="open">Open</option>
+            <option value="all">All</option>
+            <option value="received">Received</option>
+            <option value="cancelled">Cancelled</option>
+          </select></div>
+          <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
         </div>
       </div>
+      <div id="order-list" class="space-y-3"></div>
+    </div>
 
-      <!-- 2. Trays & plots -->
-      <div class="border border-slate-200 rounded-2xl p-5">
-        <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Trays &amp; Plots</h3>
-        <div class="space-y-3">
-          <div><label class="lbl">Seeds to sow</label><input id="c2-seeds" type="number" min="0" class="inp" placeholder="e.g. 13000"></div>
-          <div><label class="lbl">Cells per tray</label><input id="c2-cells" type="number" min="1" value="104" class="inp"></div>
-          <div><label class="lbl">Polybags per plot (after transplant)</label><input id="c2-perplot" type="number" min="1" class="inp" placeholder="e.g. 2000"></div>
-        </div>
-        <div class="calc-out mt-4 text-[13px] font-semibold text-slate-700 space-y-1">
-          <div>Trays needed: <span id="c2-trays" class="font-black text-teal-700 text-lg">—</span></div>
-          <div>Plots needed: <span id="c2-plots" class="font-black text-slate-900">—</span></div>
-        </div>
-      </div>
+    <div class="card p-5">
+      <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Received, on no order</h2>
+      <p class="text-[12px] text-slate-500 font-semibold mt-1 mb-3">Seeds In since the first order was keyed that no delivery took. Link one by hand if the match missed it.</p>
+      <div id="loose-list"></div>
+    </div>
+  </section>
 
-      <!-- 3. Date back-planner -->
-      <div class="border border-slate-200 rounded-2xl p-5">
-        <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Order-By Date Planner</h3>
-        <div class="space-y-3">
-          <div><label class="lbl">Target transplant date</label><input id="c3-date" type="date" class="inp"></div>
-          <div><label class="lbl">Days from seeds-in to transplant</label><input id="c3-grow" type="number" min="0" value="30" class="inp"></div>
-          <div><label class="lbl">Supplier lead time (days)</label><input id="c3-lead" type="number" min="0" value="14" class="inp"></div>
+  <!-- ── Calculators (nothing here is saved) ─────────────────── -->
+  <section id="view-tools" class="hidden">
+    <div class="card p-5">
+      <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm mb-1">Seeds Planning Tools</h2>
+      <p class="text-[12px] text-slate-500 font-semibold mb-4">Quick calculators. Nothing here is saved.</p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="border border-slate-200 rounded-2xl p-4">
+          <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Seeds Needed</h3>
+          <div class="space-y-3">
+            <div><label class="lbl">Target seedlings to deliver</label><input id="c1-target" type="number" min="0" class="inp" placeholder="e.g. 10000"></div>
+            <div><label class="lbl">Germination rate %</label><input id="c1-germ" type="number" min="1" max="100" value="85" class="inp"></div>
+            <div><label class="lbl">Expected culling loss % (all cullings)</label><input id="c1-cull" type="number" min="0" max="99" value="15" class="inp"></div>
+            <div><label class="lbl">Safety buffer %</label><input id="c1-buffer" type="number" min="0" max="100" value="5" class="inp"></div>
+          </div>
+          <div class="calc-out mt-3 text-[13px] font-semibold text-slate-600 space-y-1">
+            <div>Germinated: <span id="c1-germed" class="font-black text-slate-800">—</span></div>
+            <div>After culling: <span id="c1-after" class="font-black text-slate-800">—</span></div>
+            <div class="text-teal-800">Seeds to order: <span id="c1-out" class="font-black text-lg">—</span></div>
+          </div>
         </div>
-        <div class="calc-out mt-4 text-[13px] font-semibold text-slate-700 space-y-1">
-          <div>Seeds-in by: <span id="c3-seedin" class="font-black text-slate-900">—</span></div>
-          <div class="pt-1 border-t border-teal-200">Order seeds by: <span id="c3-out" class="font-black text-teal-700 text-lg">—</span></div>
+        <div class="border border-slate-200 rounded-2xl p-4">
+          <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Trays &amp; Plots</h3>
+          <div class="space-y-3">
+            <div><label class="lbl">Seeds to sow</label><input id="c2-seeds" type="number" min="0" class="inp" placeholder="e.g. 13000"></div>
+            <div><label class="lbl">Cells per tray</label><input id="c2-cells" type="number" min="1" value="104" class="inp"></div>
+            <div><label class="lbl">Polybags per plot (after transplant)</label><input id="c2-perplot" type="number" min="1" class="inp" placeholder="e.g. 2000"></div>
+          </div>
+          <div class="calc-out mt-3 text-[13px] font-semibold text-slate-600 space-y-1">
+            <div>Trays needed: <span id="c2-trays" class="font-black text-slate-800">—</span></div>
+            <div>Plots needed: <span id="c2-plots" class="font-black text-slate-800">—</span></div>
+          </div>
+        </div>
+        <div class="border border-slate-200 rounded-2xl p-4">
+          <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Order-By Date Planner</h3>
+          <div class="space-y-3">
+            <div><label class="lbl">Target transplant date</label><input id="c3-date" type="date" class="inp"></div>
+            <div><label class="lbl">Days from seeds-in to transplant</label><input id="c3-grow" type="number" min="0" value="90" class="inp"></div>
+            <div><label class="lbl">Supplier lead time (days)</label><input id="c3-lead" type="number" min="0" value="14" class="inp"></div>
+          </div>
+          <div class="calc-out mt-3 text-[13px] font-semibold text-slate-600 space-y-1">
+            <div>Seeds-in by: <span id="c3-seedin" class="font-black text-slate-800">—</span></div>
+            <div class="text-teal-800">Order seeds by: <span id="c3-out" class="font-black text-lg">—</span></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 </div>
 
-<!-- ── Add / edit schedule modal ──────────────────────────────── -->
-<div id="sched-back" class="modal-back hidden"></div>
-<div id="sched-modal" class="modal hidden">
+<!-- ── Order modal ──────────────────────────────────────────── -->
+<div id="order-back" class="modal-back hidden"></div>
+<div id="order-modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-    <h3 id="sched-title" class="font-black text-slate-800 uppercase tracking-widest text-sm">Schedule Seeds In</h3>
-    <button data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
+    <h3 id="order-title" class="font-black text-slate-800 uppercase tracking-widest text-sm">New Seed Order</h3>
+    <button type="button" data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
   </div>
   <div class="p-6 space-y-4">
-    <input type="hidden" id="s-id">
+    <input type="hidden" id="o-id">
+    <div class="grid grid-cols-2 gap-4">
+      <div><label class="lbl" for="o-po">PO number</label><input id="o-po" class="inp" placeholder="e.g. PO-2026-031"></div>
+      <div><label class="lbl" for="o-date">Order date</label><input id="o-date" type="date" class="inp"></div>
+    </div>
+    <div><label class="lbl" for="o-supplier">Supplier</label><input id="o-supplier" class="inp" list="supplier-list" placeholder="Pick or type a supplier"><datalist id="supplier-list"></datalist></div>
+    <div><label class="lbl" for="o-breed">Breed</label><input id="o-breed" class="inp" list="breed-list" placeholder="Pick or type a breed (optional)"><datalist id="breed-list"></datalist></div>
     <div>
-      <label class="lbl">Breed</label>
-      <input id="s-breed" class="inp" list="breed-list" placeholder="Pick or type a breed">
-      <datalist id="breed-list"></datalist>
+      <div class="flex items-center justify-between mb-2">
+        <span class="lbl" style="margin:0;">Deliveries (seeds paid for, FOC not counted)</span>
+        <button type="button" id="o-add-dl" class="btn btn-lite btn-sm">+ Delivery</button>
+      </div>
+      <div id="o-dls" class="space-y-2"></div>
+      <div class="text-right text-[12px] font-bold text-slate-500 mt-2">Order total: <span id="o-total" class="font-black text-slate-800">0</span> seeds</div>
     </div>
-    <div><label class="lbl">Supplier</label><input id="s-supplier" class="inp" placeholder="Supplier name (optional)"></div>
-    <div class="grid grid-cols-2 gap-4">
-      <div><label class="lbl">Scheduled date</label><input id="s-date" type="date" class="inp"></div>
-      <div><label class="lbl">Quantity (seeds)</label><input id="s-qty" type="number" min="1" class="inp"></div>
-    </div>
-    <div><label class="lbl">Remark</label><textarea id="s-remark" rows="2" class="inp"></textarea></div>
+    <div><label class="lbl" for="o-remark">Remark</label><textarea id="o-remark" rows="2" class="inp"></textarea></div>
   </div>
   <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-[20px]">
-    <button data-close class="btn btn-ghost">Cancel</button>
-    <button id="s-save" class="btn btn-teal">Save Schedule</button>
+    <button type="button" data-close class="btn btn-ghost">Cancel</button>
+    <button type="button" id="o-save" class="btn btn-teal">Save Order</button>
   </div>
 </div>
 
-<!-- ── Receive modal ──────────────────────────────────────────── -->
-<div id="recv-back" class="modal-back hidden"></div>
-<div id="recv-modal" class="modal hidden">
+<!-- ── Link a batch modal ───────────────────────────────────── -->
+<div id="link-back" class="modal-back hidden"></div>
+<div id="link-modal" class="modal hidden" role="dialog" aria-modal="true" style="max-width:460px;">
   <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-    <h3 class="font-black text-slate-800 uppercase tracking-widest text-sm">Record Actual Receive</h3>
-    <button data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
+    <h3 class="font-black text-slate-800 uppercase tracking-widest text-sm">Link a received batch</h3>
+    <button type="button" data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
   </div>
   <div class="p-6 space-y-4">
-    <input type="hidden" id="r-sched-id">
-    <div id="r-summary" class="text-[13px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></div>
-    <div class="grid grid-cols-2 gap-4">
-      <div><label class="lbl">Received date</label><input id="r-date" type="date" class="inp"></div>
-      <div><label class="lbl">Quantity received</label><input id="r-qty" type="number" min="1" class="inp"></div>
-    </div>
-    <div><label class="lbl">Remark (condition, batch no…)</label><textarea id="r-remark" rows="2" class="inp"></textarea></div>
+    <input type="hidden" id="l-target">
+    <div id="l-summary" class="text-[13px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></div>
+    <div><label class="lbl" for="l-pick" id="l-pick-lbl">Batch</label><select id="l-pick" class="inp"></select></div>
   </div>
   <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-[20px]">
-    <button data-close class="btn btn-ghost">Cancel</button>
-    <button id="r-save" class="btn btn-teal">Save Receive</button>
+    <button type="button" data-close class="btn btn-ghost">Cancel</button>
+    <button type="button" id="l-save" class="btn btn-teal">Link</button>
   </div>
 </div>
 
@@ -178,181 +313,443 @@
 
 <script>
 const _supabase = supabase.createClient(SHARED_SUPA_URL, SHARED_SUPA_KEY);
-let schedules = [];   // rows + receipts aggregated
-let breeds = [];
-let isAdmin = false;
+const SP = window.MJMSeedPlan;
+/* The Life of Plot builder (shared/shared_life_of_plot_build.js) reads these,
+   the same two the Site Audit defines. */
+const NURSERY_LABEL = { BNN: 'BNN', UNN1: 'UNN 1', UNN2: 'UNN 2', OTHER: 'Not in Seedling Stock' };
+const NURSERY_ORDER = ['BNN', 'UNN1', 'UNN2', 'OTHER'];
+const SET_KEY = 'seed_plan_settings';
+const SQL_FILE = 'shared/RUN_ME_seed_order_planning.sql';
+
+let orders = [], deliveries = [], links = [], planRows = [], recs = [], breeds = [];
+let settings = SP.settingsOf(null), M = { byDelivery: {}, ofBatch: {} };
+let target = {}, targetState = 'loading';
+let isAdmin = false, tablesOk = true, TAB = 'plan';
+const today = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+const thisYM = today.slice(0, 7);
+let YEAR = +today.slice(0, 4);
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmt = n => Number(n || 0).toLocaleString('en-MY');
-const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+const fmtDate = d => d ? new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ymLabel = ym => MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+const who = () => { const u = (window.MJMAccess && MJMAccess.user && MJMAccess.user()) || {}; return u.full_name || u.email || null; };
+const STATE_LBL = { scheduled:'Scheduled', partial:'Partially received', received:'Received', late:'Late', cancelled:'Cancelled' };
 
 function showToast(msg, kind) {
   const t = $('toast');
   t.textContent = msg;
-  t.className = 'fixed bottom-6 right-6 z-[80] px-5 py-3 rounded-xl font-bold text-sm shadow-lg ' +
-    (kind === 'err' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
-  t.classList.remove('hidden');
-  setTimeout(() => t.classList.add('hidden'), 2600);
+  t.className = 'fixed bottom-6 right-6 z-[80] px-5 py-3 rounded-xl font-bold text-sm shadow-lg ' + (kind === 'err' ? 'bg-rose-600 text-white' : 'bg-teal-700 text-white');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => t.classList.add('hidden'), kind === 'err' ? 5000 : 2600);
 }
+/* A missing table is the SQL not run yet, said in words rather than an empty page. */
+const missingTable = e => !!e && (/does not exist|schema cache|relation/i.test(e.message || '') || e.code === '42P01' || e.code === 'PGRST205');
 
-// ── List ─────────────────────────────────────────────────────
-function receivedQty(s) { return (s.receipts || []).reduce((a, r) => a + (r.qty || 0), 0); }
-
-function schedRowHtml(s) {
-  const got = receivedQty(s);
-  const pct = s.scheduled_qty ? Math.min(100, Math.round(got / s.scheduled_qty * 100)) : 0;
-  const receiptRows = (s.receipts || []).map(r => `
-    <div class="flex items-center justify-between text-[12px] font-semibold text-slate-600 border-t border-dashed border-slate-200 py-1.5">
-      <span>↳ ${fmtDate(r.received_date)} — <strong>${fmt(r.qty)}</strong> seeds ${r.received_by ? 'by ' + esc(r.received_by) : ''}</span>
-      <span class="text-slate-400">${esc(r.remark || '')}</span>
-    </div>`).join('');
-  const canReceive = s.status === 'scheduled' || s.status === 'partial';
-  return `
-    <div class="border border-slate-200 rounded-2xl p-4">
-      <div class="flex flex-col md:flex-row md:items-center gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-black text-slate-800">${esc(s.breed)}</span>
-            <span class="chip chip-${s.status}">${s.status === 'partial' ? 'Partially received' : s.status}</span>
-          </div>
-          <div class="text-[12px] text-slate-500 font-semibold mt-1">
-            Scheduled ${fmtDate(s.scheduled_date)} · <strong>${fmt(s.scheduled_qty)}</strong> seeds
-            ${s.supplier ? ' · ' + esc(s.supplier) : ''}
-            ${s.remark ? ' · ' + esc(s.remark) : ''}
-          </div>
-          <div class="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden max-w-[260px]">
-            <div class="h-full bg-teal-500" style="width:${pct}%"></div>
-          </div>
-          <div class="text-[11px] font-bold text-slate-500 mt-1">Received ${fmt(got)} / ${fmt(s.scheduled_qty)} (${pct}%)</div>
-        </div>
-        <div class="flex flex-wrap gap-2 shrink-0">
-          ${canReceive ? `<button class="btn btn-teal" data-receive="${s.id}">Receive</button>` : ''}
-          ${canReceive ? `<button class="btn btn-lite" data-edit="${s.id}">Edit</button>` : ''}
-          ${canReceive ? `<button class="btn btn-ghost" data-cancel="${s.id}">Cancel</button>` : ''}
-          ${isAdmin ? `<button class="btn btn-danger" data-del="${s.id}" title="Admin — delete schedule and its receipts">🗑️</button>` : ''}
-        </div>
-      </div>
-      ${receiptRows ? `<div class="mt-3">${receiptRows}</div>` : ''}
-    </div>`;
-}
-
-function render() {
-  const f = $('filter-status').value;
-  const rows = schedules.filter(s =>
-    f === 'all' ? true :
-    f === 'open' ? (s.status === 'scheduled' || s.status === 'partial') :
-    s.status === f);
-  $('sched-list').innerHTML = rows.length
-    ? rows.map(schedRowHtml).join('')
-    : '<div class="text-center text-slate-400 text-sm py-10">No seed schedules here yet.</div>';
-}
-
-async function loadData() {
-  const [{ data: sch, error: e1 }, { data: rec, error: e2 }, { data: brd }] = await Promise.all([
-    _supabase.from('nops_seed_schedules').select('*').order('scheduled_date', { ascending: false }),
-    _supabase.from('nops_seed_receipts').select('*').order('received_date', { ascending: true }),
-    _supabase.from('shared_breeds').select('name').order('name')
-  ]);
-  if (e1 || e2) { showToast('Load failed: ' + (e1 || e2).message, 'err'); return; }
-  const bySched = {};
-  (rec || []).forEach(r => { (bySched[r.schedule_id] = bySched[r.schedule_id] || []).push(r); });
-  schedules = (sch || []).map(s => ({ ...s, receipts: bySched[s.id] || [] }));
-  breeds = (brd || []).map(b => b.name);
-  $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
-  render();
-}
-
-// ── Schedule modal ───────────────────────────────────────────
-function openSchedModal(row) {
-  $('s-id').value = row ? row.id : '';
-  $('sched-title').textContent = row ? 'Edit Seed Schedule' : 'Schedule Seeds In';
-  $('s-breed').value = row ? row.breed : '';
-  $('s-supplier').value = row ? (row.supplier || '') : '';
-  $('s-date').value = row ? row.scheduled_date : '';
-  $('s-qty').value = row ? row.scheduled_qty : '';
-  $('s-remark').value = row ? (row.remark || '') : '';
-  $('sched-back').classList.remove('hidden');
-  $('sched-modal').classList.remove('hidden');
-}
-function closeModals() {
-  ['sched-back','sched-modal','recv-back','recv-modal'].forEach(id => $(id).classList.add('hidden'));
-}
-
-async function saveSchedule() {
-  const breed = $('s-breed').value.trim();
-  const date = $('s-date').value;
-  const qty = parseInt($('s-qty').value, 10);
-  if (!breed || !date || !qty || qty <= 0) { showToast('Breed, date and a quantity above 0 are required.', 'err'); return; }
-  const payload = {
-    breed, supplier: $('s-supplier').value.trim() || null,
-    scheduled_date: date, scheduled_qty: qty,
-    remark: $('s-remark').value.trim() || null
-  };
-  const id = $('s-id').value;
-  let error;
-  if (id) ({ error } = await _supabase.from('nops_seed_schedules').update(payload).eq('id', id));
-  else {
-    const u = MJMAccess.user() || {};
-    payload.created_by = u.full_name || u.email || null;
-    ({ error } = await _supabase.from('nops_seed_schedules').insert([payload]));
+async function pageAll(make) {
+  const out = [], PG = 1000;
+  for (let p = 0; p < 200; p++) {
+    const { data, error } = await make().range(p * PG, p * PG + PG - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < PG) break;
   }
-  if (error) { showToast('Save failed: ' + error.message, 'err'); return; }
-  showToast('Schedule saved.');
-  closeModals();
-  loadData();
+  return out;
 }
 
-// ── Receive modal ────────────────────────────────────────────
-function openRecvModal(s) {
-  const got = receivedQty(s);
-  $('r-sched-id').value = s.id;
-  $('r-summary').innerHTML = `<strong>${esc(s.breed)}</strong> — scheduled ${fmt(s.scheduled_qty)} seeds on ${fmtDate(s.scheduled_date)}.<br>Received so far: <strong>${fmt(got)}</strong> · Outstanding: <strong>${fmt(Math.max(0, s.scheduled_qty - got))}</strong>`;
-  $('r-date').value = new Date().toISOString().slice(0, 10);
-  $('r-qty').value = Math.max(0, s.scheduled_qty - got) || '';
-  $('r-remark').value = '';
-  $('recv-back').classList.remove('hidden');
-  $('recv-modal').classList.remove('hidden');
+// ── Loading ──────────────────────────────────────────────────
+async function loadOwn() {
+  const res = await Promise.all([
+    _supabase.from('nops_seed_orders').select('*').order('order_date', { ascending: false }),
+    _supabase.from('nops_seed_deliveries').select('*').order('due_date', { ascending: true }),
+    _supabase.from('nops_seed_delivery_links').select('*'),
+    _supabase.from('nops_seed_plan_months').select('*'),
+  ]);
+  const err = res.map(r => r.error).find(Boolean);
+  tablesOk = !err;
+  if (err && !missingTable(err)) showToast('Could not read the seed orders: ' + err.message, 'err');
+  [orders, deliveries, links, planRows] = res.map(r => r.data || []);
+  const w = $('setup-warn');
+  if (!tablesOk) { w.textContent = 'Seed orders cannot be saved yet: the database does not have their tables. Run ' + SQL_FILE + ' in the Supabase SQL Editor once.'; w.classList.remove('hidden'); }
+  else w.classList.add('hidden');
+}
+async function loadReceptions() {
+  const rows = await pageAll(() => _supabase.from('shared_inventory_logs')
+    .select('id, batch_name, transaction_type, transaction_date, created_at, quantity_change, remark, breed_name')
+    .eq('transaction_type', 'Seeds_Received').order('id', { ascending: true }));
+  recs = SP.receptions(rows);
+}
+async function loadSettings() {
+  try {
+    const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', SET_KEY).maybeSingle();
+    const v = r && r.data && r.data.txt_value ? JSON.parse(r.data.txt_value) : null;
+    settings = SP.settingsOf(v);
+  } catch (e) { settings = SP.settingsOf(null); }
 }
 
-async function saveReceive() {
-  const schedId = $('r-sched-id').value;
-  const s = schedules.find(x => String(x.id) === String(schedId));
-  const date = $('r-date').value;
-  const qty = parseInt($('r-qty').value, 10);
-  if (!s || !date || !qty || qty <= 0) { showToast('Date and a quantity above 0 are required.', 'err'); return; }
-  const u = MJMAccess.user() || {};
-  const { error } = await _supabase.from('nops_seed_receipts').insert([{
-    schedule_id: s.id, received_date: date, qty,
-    remark: $('r-remark').value.trim() || null,
-    received_by: u.full_name || u.email || null
-  }]);
-  if (error) { showToast('Save failed: ' + error.message, 'err'); return; }
-  // Roll the schedule status forward from the receipt total.
-  const total = receivedQty(s) + qty;
-  const status = total >= s.scheduled_qty ? 'received' : 'partial';
-  await _supabase.from('nops_seed_schedules').update({ status }).eq('id', s.id);
-  showToast('Receive recorded.');
-  closeModals();
-  loadData();
+/* The transplant target is Life of Plot own answer (lpRotation, the same call
+   the Site Audit makes), summed over the main nurseries by transplant month.
+   Nothing here works a target out again. */
+async function loadTarget() {
+  targetState = 'loading'; renderPlan();
+  try {
+    if (typeof buildPlotHistory !== 'function' || typeof lpRotation !== 'function') throw new Error('Life of Plot builder not loaded');
+    const soft = pr => pr.catch(() => []);
+    const [plots, logs, dos, caps] = await Promise.all([
+      soft(pageAll(() => _supabase.from('shared_plots').select('plot_name, nursery_name').order('plot_name'))),
+      pageAll(() => _supabase.from('shared_inventory_logs').select('id, plot_name, batch_name, transaction_type, quantity_change, transaction_date, created_at, remark')
+        .in('transaction_type', ['Transplanted', 'Stock_Calibration', '2nd_Culling', '3rd_Culling', 'Transplant_Card', 'Cull3_Transfer']).order('id', { ascending: true })),
+      soft(pageAll(() => _supabase.from('shared_do_records').select('id, delivery_date, status, remark, plot_1, qty_1, plot_2, qty_2, plot_3, qty_3, plot_4, qty_4, plot_5, qty_5, batch_1, batch_2, batch_3, batch_4, batch_5').order('id', { ascending: true }))),
+      soft(pageAll(() => _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty').order('plot'))),
+    ]);
+    let plan = null;
+    try {
+      const cfg = await _supabase.from('nops_maint_config').select('txt_value').eq('key', 'life_of_plot_settings').maybeSingle();
+      const v = cfg && cfg.data && cfg.data.txt_value ? JSON.parse(cfg.data.txt_value) : null;
+      if (v) plan = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, v, { trCycleWithin: 5, trStep: 0, trShowSmall: true });
+    } catch (e) { /* the built-in plans stand */ }
+    const model = buildPlotHistory(plots, logs);
+    let cyc = {};
+    try {
+      const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', 'life_of_plot_cycles').maybeSingle();
+      cyc = r && r.data && r.data.txt_value ? JSON.parse(r.data.txt_value) || {} : {};
+    } catch (e) { /* automatic cycles stand */ }
+    model.groups.forEach(g => g.plots.forEach(p => {
+      const ov = cyc[lpPlotKey(p.plot)];
+      p.cycles = lpCycles(p.batches, Array.isArray(ov) && ov.length ? ov : null);
+    }));
+    const sales = [];
+    dos.forEach(d => {
+      if (d.status === 'Cancelled' || String(d.remark || '').includes('[CANCELLED]') || (typeof lpIsTestDO === 'function' && lpIsTestDO(d))) return;
+      const day = String(d.delivery_date || '').slice(0, 10);
+      for (let i = 1; i <= 5; i++) { const q = Math.abs(Number(d['qty_' + i]) || 0); if (q && d['plot_' + i]) sales.push({ plot: d['plot_' + i], batch: d['batch_' + i], day, qty: q }); }
+    });
+    const nk = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const P = Object.assign({ colMonths: 9, colPct: 90, trMonths: 10 }, plan || {});
+    const t = {};
+    const years = [YEAR - 1, YEAR, YEAR + 1, YEAR + 2];
+    model.groups.filter(g => g.key && g.key !== 'OTHER' && nk(g.key) !== 'PN').forEach(g => {
+      const o = {};
+      (caps || []).forEach(r => { if (nk(r.nursery) === nk(g.key) && Number(r.qty) > 0) o[lpPlotKey(r.plot)] = Number(r.qty); });
+      const cp = typeof lpMaxCaps === 'function' ? lpMaxCaps(model, g.key, P.maxCap, o, P.maxCapAt) : o;
+      years.forEach(y => {
+        lpRotation(model, g.key, String(y), sales, cp, thisYM, P).forEach(row => (row.months || []).forEach(m => {
+          const q = Number(m.trPlan) || 0;
+          if (!(q > 0) || !m.ym || String(m.ym).slice(0, 4) !== String(y)) return;
+          const e = (t[m.ym] = t[m.ym] || { qty: 0, plots: [] });
+          e.qty += q; e.plots.push({ nursery: g.label || g.key, plot: row.plot, qty: q });
+        }));
+      });
+    });
+    target = t; targetState = 'ok';
+  } catch (e) {
+    console.warn('seed plan target', e);
+    target = {}; targetState = 'failed';
+  }
+  renderPlan();
 }
 
-async function cancelSchedule(id) {
-  if (!confirm('Cancel this seed schedule? It stays in history as Cancelled.')) return;
-  const { error } = await _supabase.from('nops_seed_schedules').update({ status: 'cancelled' }).eq('id', id);
-  if (error) { showToast('Cancel failed: ' + error.message, 'err'); return; }
-  showToast('Schedule cancelled.');
-  loadData();
+async function loadAll() {
+  await Promise.all([loadOwn(), loadReceptions().catch(e => { recs = []; showToast('Could not read Seeds In: ' + e.message, 'err'); }), loadSettings(),
+    _supabase.from('shared_breeds').select('name').order('name').then(r => { breeds = (r.data || []).map(b => b.name); }, () => {})]);
+  recompute();
+  renderAll();
 }
+function recompute() { M = SP.match(orders, deliveries, recs, links); }
 
-async function deleteSchedule(id) {
+// ── Tabs and year ────────────────────────────────────────────
+function setTab(t) {
+  TAB = t;
+  document.querySelectorAll('.seg button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['plan', 'delivery', 'tools'].forEach(k => $('view-' + k).classList.toggle('hidden', k !== t));
+  $('year-step').classList.toggle('hidden', t !== 'plan');
+}
+function renderAll() { renderPlan(); renderDelivery(); }
+
+// ── Seed Order Planning ──────────────────────────────────────
+function renderPlan() {
+  $('y-lbl').textContent = YEAR; $('plan-year').textContent = YEAR;
+  $('pn-months-txt').textContent = settings.pnMonths;
+  $('target-state').textContent = targetState === 'loading' ? 'Reading the Life of Plot transplant targets…'
+    : targetState === 'failed' ? 'The Life of Plot transplant targets could not be read, so there is no suggestion. Planned figures keyed by hand still show.'
+    : 'Suggestion = transplant target ÷ (1 − ' + settings.damagePct + '% damage) ÷ (1 − ' + settings.cullPct + '% 1st culling) + ' + settings.bufferPct + '% buffer, rounded up to ' + fmt(settings.roundTo) + '.';
+  const rows = SP.monthRows(YEAR, target, planRows, orders, deliveries, recs, settings);
+  const canEdit = tablesOk;
+  $('plan-body').innerHTML = rows.map(r => {
+    const past = r.ym < thisYM, now = r.ym === thisYM;
+    const tipT = r.plots.length ? r.plots.map(p => p.plot + ' (' + p.nursery + '): ' + fmt(p.qty)).join('\n') : '';
+    const tipO = r.deliveries.map(d => { const o = orders.find(x => x.id === d.order_id) || {}; return fmtDate(d.due_date) + ' · ' + (o.supplier || '') + (o.po_no ? ' · ' + o.po_no : '') + ': ' + fmt(d.qty); }).join('\n');
+    const tipR = r.recs.map(x => 'Batch ' + x.batch + ' · ' + fmtDate(x.date) + ' · ' + x.supplier + ': ' + fmt(x.qty)).join('\n');
+    const sug = targetState === 'loading' ? '<span class="muted">…</span>' : r.suggested ? fmt(r.suggested) : '<span class="muted">—</span>';
+    const inp = `<input class="plan-inp${r.keyed != null ? ' keyed' : ''}" data-plan="${r.ym}" inputmode="numeric" value="${r.keyed != null ? r.keyed : ''}" placeholder="${r.suggested ? fmt(r.suggested) : '—'}" ${canEdit ? '' : 'disabled'} title="${r.keyed != null ? esc('Keyed by hand' + (r.plannedBy ? ' by ' + r.plannedBy : '') + '. Empty it to use the suggestion.') : 'Using the suggestion. Type a figure to plan your own.'}">`;
+    const gap = r.planned > 0 ? (r.toOrder > 0 ? `<span class="gap">${fmt(r.toOrder)}</span>` : '<span class="okc">✓</span>') : '<span class="muted">—</span>';
+    return `<tr class="${past ? 'past' : ''}${now ? ' now' : ''}" data-ym="${r.ym}">
+      <td class="font-black">${ymLabel(r.ym)}${now ? ' <span class="chip chip-auto" style="margin-left:4px;">Now</span>' : ''}</td>
+      <td>${r.seedlings ? `<span class="tip" title="${esc(tipT)}">${fmt(r.seedlings)}</span>` : '<span class="muted">—</span>'} <span class="muted text-[11px]">${MON[+r.transplantYM.slice(5, 7) - 1]} ${r.transplantYM.slice(2, 4)}</span></td>
+      <td>${sug}</td>
+      <td>${inp}</td>
+      <td>${r.ordered ? `<span class="tip" title="${esc(tipO)}">${fmt(r.ordered)}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${r.received ? `<span class="tip" title="${esc(tipR)}">${fmt(r.received)}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${gap}</td>
+    </tr>`;
+  }).join('');
+  const sum = f => rows.reduce((a, r) => a + (Number(r[f]) || 0), 0);
+  $('plan-foot').innerHTML = `<tr><td>Total ${YEAR}</td><td>${fmt(sum('seedlings'))}</td><td>${fmt(sum('suggested'))}</td><td>${fmt(sum('planned'))}</td><td>${fmt(sum('ordered'))}</td><td>${fmt(sum('received'))}</td><td>${fmt(sum('toOrder'))}</td></tr>`;
+  // The figures somebody reads first: what the year needs and how far it is ordered.
+  const next = rows.filter(r => r.ym >= thisYM && r.toOrder > 0)[0];
+  const k = (lab, v, s) => `<div class="kpi"><div class="k">${lab}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  $('plan-kpis').innerHTML = k('Planned seeds ' + YEAR, fmt(sum('planned')), fmt(sum('seedlings')) + ' seedlings to transplant')
+    + k('Ordered', fmt(sum('ordered')), sum('planned') ? Math.round(sum('ordered') / sum('planned') * 100) + '% of plan' : '—')
+    + k('Received', fmt(sum('received')), 'off the batch report Seeds In')
+    + k('Next month short', next ? ymLabel(next.ym) : '—', next ? fmt(next.toOrder) + ' seeds still to order' : 'Nothing still to order');
+}
+async function savePlan(ym, raw) {
+  if (!tablesOk) return;
+  const s = String(raw || '').split(',').join('').trim();
+  const old = planRows.find(p => p.ym === ym);
+  let error;
+  if (s === '') {
+    if (!old) return;
+    ({ error } = await _supabase.from('nops_seed_plan_months').delete().eq('ym', ym));
+    if (!error) planRows = planRows.filter(p => p.ym !== ym);
+  } else {
+    const n = Math.round(Number(s));
+    if (!isFinite(n) || n < 0) { showToast('Planned seeds must be a number, 0 or more.', 'err'); renderPlan(); return; }
+    if (old && Number(old.qty) === n) return;
+    const row = { ym, qty: n, updated_by: who(), updated_at: new Date().toISOString() };
+    ({ error } = await _supabase.from('nops_seed_plan_months').upsert(row, { onConflict: 'ym' }));
+    if (!error) planRows = planRows.filter(p => p.ym !== ym).concat([row]);
+  }
+  if (error) { showToast('Not saved: ' + error.message, 'err'); return; }
+  showToast(s === '' ? ymLabel(ym) + ' is back on the suggestion.' : ymLabel(ym) + ' planned.');
+  renderPlan();
+}
+function openSettings() {
+  $('set-pn').value = settings.pnMonths; $('set-dmg').value = settings.damagePct; $('set-cull').value = settings.cullPct;
+  $('set-buf').value = settings.bufferPct; $('set-round').value = settings.roundTo;
+  ['set-pn','set-dmg','set-cull','set-buf','set-round','set-save'].forEach(id => { $(id).disabled = !isAdmin; });
+  $('set-note').textContent = isAdmin ? 'Applies to every month. A planned figure keyed by hand is not moved.' : 'Only a Nursery Operation admin can change these.';
+  $('set-box').classList.remove('hidden');
+}
+async function saveSettings() {
   if (!isAdmin) return;
-  if (!confirm('Permanently DELETE this schedule and all its receive records? This cannot be undone.')) return;
-  const { error } = await _supabase.from('nops_seed_schedules').delete().eq('id', id);
-  if (error) { showToast('Delete failed: ' + error.message, 'err'); return; }
-  showToast('Schedule deleted.');
-  loadData();
+  const v = { pnMonths: $('set-pn').value, damagePct: $('set-dmg').value, cullPct: $('set-cull').value, bufferPct: $('set-buf').value, roundTo: $('set-round').value };
+  const s = SP.settingsOf(v);
+  const { error } = await _supabase.from('nops_maint_config').upsert({ key: SET_KEY, txt_value: JSON.stringify(s) }, { onConflict: 'key' });
+  if (error) { showToast('Settings not saved: ' + error.message, 'err'); return; }
+  settings = s; $('set-box').classList.add('hidden'); showToast('Planning settings saved.'); renderPlan();
 }
+
+// ── Seed Delivery Schedule ───────────────────────────────────
+function delsOf(o) { return deliveries.filter(d => d.order_id === o.id).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date))); }
+function renderDelivery() {
+  // Datalists: every supplier Seeds In has seen, and every breed.
+  const sups = [...new Set(recs.map(r => r.supplier).concat(orders.map(o => o.supplier)).filter(Boolean))].sort();
+  $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
+  $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
+  $('add-order-btn').disabled = !tablesOk;
+
+  // The calendar strip: this month and the five after it.
+  const live = deliveries.filter(d => { const o = orders.find(x => x.id === d.order_id); return o && !o.cancelled_at; });
+  $('cal').innerHTML = Array.from({ length: 6 }, (_, i) => SP.shiftYM(thisYM, i)).map(ym => {
+    const ds = live.filter(d => SP.ymOf(d.due_date) === ym).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+    const tot = ds.reduce((a, d) => a + (Number(d.qty) || 0), 0);
+    return `<div class="cal-m"><h4><span>${ymLabel(ym)}</span><span class="text-slate-500">${tot ? fmt(tot) : ''}</span></h4>${ds.length ? ds.map(d => {
+      const o = orders.find(x => x.id === d.order_id) || {}, st = SP.deliveryState(d, M.byDelivery[d.id], today);
+      return `<div class="cal-d ${st}" title="${esc(STATE_LBL[st])}">${fmtDate(d.due_date).slice(0, 6)} · <b>${fmt(d.qty)}</b><br><span class="text-slate-500">${esc(o.supplier || '')}${o.breed ? ' · ' + esc(o.breed) : ''}</span></div>`;
+    }).join('') : '<div class="text-[11px] font-bold text-slate-300 mt-2">No delivery</div>'}</div>`;
+  }).join('');
+
+  // The orders.
+  const f = $('filter-status').value;
+  const list = orders.map(o => ({ o, ds: delsOf(o), st: SP.orderState(o, delsOf(o), M, today) }))
+    .filter(x => f === 'all' ? true : f === 'open' ? (x.st !== 'received' && x.st !== 'cancelled') : x.st === f)
+    .sort((a, b) => String((a.ds[0] || {}).due_date || a.o.order_date || '').localeCompare(String((b.ds[0] || {}).due_date || b.o.order_date || '')));
+  $('order-list').innerHTML = list.length ? list.map(orderCardHtml).join('')
+    : `<div class="text-center text-slate-400 text-sm py-10">${tablesOk ? 'No seed orders here yet. Press + New Order to key one.' : 'Run ' + SQL_FILE + ' first.'}</div>`;
+
+  // Seeds In on no order, since the first order was keyed.
+  const first = orders.length ? orders.reduce((m, o) => { const d = String(o.order_date || '').slice(0, 10); return d && (!m || d < m) ? d : m; }, '') : '';
+  const since = first ? new Date(Date.parse(first + 'T00:00:00Z') - SP.MATCH_DAYS * 86400000).toISOString().slice(0, 10) : '';
+  const loose = since ? recs.filter(r => r.date >= since && M.ofBatch[r.batch] == null).reverse() : [];
+  const setAside = new Set(links.filter(l => l.delivery_id == null).map(l => String(l.batch_name)));
+  $('loose-list').innerHTML = !since ? '<div class="text-[12px] font-bold text-slate-400">Nothing to show until an order is keyed.</div>'
+    : loose.length ? `<div class="overflow-x-auto"><table class="dtab"><thead><tr><th>Batch</th><th>Seeds In</th><th>Supplier</th><th>Breed</th><th class="n">Seeds (paid)</th><th></th></tr></thead><tbody>${loose.map(r => `
+      <tr><td class="font-black">${esc(r.batch)}</td><td>${fmtDate(r.date)}</td><td>${esc(r.supplier || '—')}</td><td>${esc(r.breed || '—')}</td><td class="n">${fmt(r.qty)}</td>
+      <td class="text-right">${setAside.has(r.batch) ? `<span class="chip chip-cancelled" title="Set aside by hand: not from any order">Set aside</span> <button type="button" class="btn btn-ghost btn-sm" data-unaside="${esc(r.batch)}">Undo</button>` : ''}
+        ${tablesOk ? `<button type="button" class="btn btn-lite btn-sm" data-linkbatch="${esc(r.batch)}">Link to delivery</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="text-[12px] font-bold text-emerald-700">Every batch received since the first order is on a delivery.</div>';
+}
+function orderCardHtml({ o, ds, st }) {
+  const tot = ds.reduce((a, d) => a + (Number(d.qty) || 0), 0);
+  const got = ds.reduce((a, d) => a + (M.byDelivery[d.id] || []).reduce((s, r) => s + r.qty, 0), 0);
+  const pct = tot ? Math.min(100, Math.round(got / tot * 100)) : 0;
+  const open = !o.cancelled_at && tablesOk;
+  const rows = ds.map(d => {
+    const rc = M.byDelivery[d.id] || [], dst = SP.deliveryState(d, rc, today);
+    const chips = rc.map(r => `<span class="bchip${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + fmtDate(r.date) + ' · ' + r.supplier + (r.breed ? ' · ' + r.breed : '') + (r.doNo ? ' · D/O ' + r.doNo : ''))}">Batch ${esc(r.batch)} · ${fmt(r.qty)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery">×</button>` : ''}</span>`).join('');
+    return `<tr>
+      <td class="font-bold">${fmtDate(d.due_date)}</td>
+      <td class="n font-black">${fmt(d.qty)}</td>
+      <td>${chips || '<span class="text-slate-300 font-bold">—</span>'}${open && dst !== 'received' ? ` <button type="button" class="btn btn-ghost btn-sm" data-linkto="${d.id}">+ Link</button>` : ''}</td>
+      <td><span class="chip chip-${o.cancelled_at ? 'cancelled' : dst}">${STATE_LBL[o.cancelled_at ? 'cancelled' : dst]}</span>${d.remark ? `<div class="text-[11px] text-slate-400 font-semibold mt-1">${esc(d.remark)}</div>` : ''}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="border border-slate-200 rounded-2xl p-4" data-order="${o.id}">
+    <div class="flex flex-col md:flex-row md:items-start gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-black text-slate-800">${esc(o.supplier)}</span>
+          ${o.breed ? `<span class="text-[12px] font-bold text-slate-500">· ${esc(o.breed)}</span>` : ''}
+          <span class="chip chip-${st}">${STATE_LBL[st]}</span>
+        </div>
+        <div class="text-[12px] text-slate-500 font-semibold mt-1">${o.po_no ? 'PO <b class="text-slate-700">' + esc(o.po_no) + '</b> · ' : ''}Ordered ${fmtDate(o.order_date)} · <b class="text-slate-700">${fmt(tot)}</b> seeds in ${ds.length} deliver${ds.length === 1 ? 'y' : 'ies'}${o.remark ? ' · ' + esc(o.remark) : ''}${o.cancelled_at ? ' · cancelled ' + fmtDate(o.cancelled_at) + (o.cancelled_by ? ' by ' + esc(o.cancelled_by) : '') : ''}</div>
+        <div class="flex items-center gap-2 mt-2 max-w-[340px]"><div class="bar flex-1"><i style="width:${pct}%"></i></div><span class="text-[11px] font-black text-slate-500">${fmt(got)} / ${fmt(tot)} received</span></div>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        ${open ? `<button type="button" class="btn btn-lite btn-sm" data-edit="${o.id}">Edit</button><button type="button" class="btn btn-ghost btn-sm" data-cancel="${o.id}">Cancel order</button>` : ''}
+        ${o.cancelled_at && tablesOk ? `<button type="button" class="btn btn-ghost btn-sm" data-reopen="${o.id}">Reopen</button>` : ''}
+        ${isAdmin && tablesOk ? `<button type="button" class="btn btn-danger btn-sm" data-del="${o.id}" title="Admin: delete this order and its deliveries">Delete</button>` : ''}
+      </div>
+    </div>
+    ${ds.length ? `<div class="overflow-x-auto mt-3"><table class="dtab"><thead><tr><th>Due</th><th class="n">Seeds</th><th>Received (batch report)</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+  </div>`;
+}
+
+// ── Order modal ──────────────────────────────────────────────
+function dlRowHtml(d) {
+  return `<div class="dl-row" data-dl="${d && d.id ? d.id : ''}">
+    <input type="date" class="inp dl-date" value="${d ? esc(String(d.due_date || '').slice(0, 10)) : ''}" aria-label="Due date">
+    <input type="number" min="1" class="inp dl-qty" value="${d ? esc(d.qty) : ''}" placeholder="Seeds" aria-label="Seeds">
+    <input class="inp dl-rem" value="${d ? esc(d.remark || '') : ''}" placeholder="Remark (optional)" aria-label="Remark">
+    <button type="button" class="btn btn-danger btn-sm dl-x" aria-label="Remove this delivery" style="padding:6px 9px;">×</button>
+  </div>`;
+}
+function orderTotal() {
+  const t = [...document.querySelectorAll('#o-dls .dl-qty')].reduce((a, i) => a + (parseInt(i.value, 10) || 0), 0);
+  $('o-total').textContent = fmt(t);
+}
+function openOrder(o) {
+  if (!tablesOk) { showToast('Run ' + SQL_FILE + ' first.', 'err'); return; }
+  $('o-id').value = o ? o.id : '';
+  $('order-title').textContent = o ? 'Edit Seed Order' : 'New Seed Order';
+  $('o-po').value = o ? (o.po_no || '') : '';
+  $('o-date').value = o ? String(o.order_date || '').slice(0, 10) : today;
+  $('o-supplier').value = o ? (o.supplier || '') : '';
+  $('o-breed').value = o ? (o.breed || '') : '';
+  $('o-remark').value = o ? (o.remark || '') : '';
+  const ds = o ? delsOf(o) : [];
+  $('o-dls').innerHTML = (ds.length ? ds : [null]).map(dlRowHtml).join('');
+  orderTotal();
+  $('order-back').classList.remove('hidden'); $('order-modal').classList.remove('hidden');
+}
+let saving = false;
+async function saveOrder() {
+  if (saving) return;
+  const supplier = $('o-supplier').value.trim(), date = $('o-date').value;
+  const rows = [...document.querySelectorAll('#o-dls .dl-row')].map(r => ({
+    id: r.dataset.dl ? Number(r.dataset.dl) : null, due_date: r.querySelector('.dl-date').value,
+    qty: parseInt(r.querySelector('.dl-qty').value, 10), remark: r.querySelector('.dl-rem').value.trim() || null }));
+  const filled = rows.filter(r => r.due_date || r.qty);
+  if (!supplier || !date) { showToast('Supplier and order date are needed.', 'err'); return; }
+  if (!filled.length) { showToast('Add at least one delivery: its due date and how many seeds.', 'err'); return; }
+  if (filled.some(r => !r.due_date || !(r.qty > 0))) { showToast('Every delivery needs a due date and a quantity above 0.', 'err'); return; }
+  saving = true; $('o-save').disabled = true; $('o-save').textContent = 'Saving…';
+  try {
+    const id = $('o-id').value ? Number($('o-id').value) : null;
+    const head = { po_no: $('o-po').value.trim() || null, order_date: date, supplier, breed: $('o-breed').value.trim() || null,
+      remark: $('o-remark').value.trim() || null, updated_at: new Date().toISOString() };
+    let oid = id;
+    if (id) {
+      const { error } = await _supabase.from('nops_seed_orders').update(head).eq('id', id);
+      if (error) throw error;
+    } else {
+      head.created_by = who();
+      const { data, error } = await _supabase.from('nops_seed_orders').insert([head]).select('id').single();
+      if (error) throw error;
+      oid = data.id;
+    }
+    // The deliveries: removed ones go, kept ones are updated, new ones are added.
+    const was = deliveries.filter(d => d.order_id === oid).map(d => d.id);
+    const keep = filled.filter(r => r.id).map(r => r.id);
+    const gone = was.filter(x => !keep.includes(x));
+    if (gone.length) { const { error } = await _supabase.from('nops_seed_deliveries').delete().in('id', gone); if (error) throw error; }
+    for (const r of filled.filter(r => r.id)) {
+      const { error } = await _supabase.from('nops_seed_deliveries').update({ due_date: r.due_date, qty: r.qty, remark: r.remark }).eq('id', r.id);
+      if (error) throw error;
+    }
+    const add = filled.filter(r => !r.id).map(r => ({ order_id: oid, due_date: r.due_date, qty: r.qty, remark: r.remark }));
+    if (add.length) { const { error } = await _supabase.from('nops_seed_deliveries').insert(add); if (error) throw error; }
+    closeModals(); showToast('Order saved.');
+    await loadOwn(); recompute(); renderAll();
+  } catch (e) {
+    showToast('Not saved: ' + (e.message || e), 'err');
+  } finally { saving = false; $('o-save').disabled = false; $('o-save').textContent = 'Save Order'; }
+}
+async function cancelOrder(id, on) {
+  const o = orders.find(x => x.id === Number(id)); if (!o) return;
+  if (on && !confirm('Cancel the order from ' + o.supplier + (o.po_no ? ' (' + o.po_no + ')' : '') + '? It stays on record as Cancelled and its deliveries stop counting as ordered.')) return;
+  const patch = on ? { cancelled_at: new Date().toISOString(), cancelled_by: who() } : { cancelled_at: null, cancelled_by: null };
+  const { error } = await _supabase.from('nops_seed_orders').update(patch).eq('id', o.id);
+  if (error) { showToast('Not saved: ' + error.message, 'err'); return; }
+  showToast(on ? 'Order cancelled.' : 'Order reopened.');
+  await loadOwn(); recompute(); renderAll();
+}
+async function deleteOrder(id) {
+  if (!isAdmin) return;
+  const o = orders.find(x => x.id === Number(id)); if (!o) return;
+  if (!confirm('Permanently DELETE the order from ' + o.supplier + ' and all its deliveries? Cancel keeps a record; this does not.')) return;
+  const { error } = await _supabase.from('nops_seed_orders').delete().eq('id', o.id);
+  if (error) { showToast('Not deleted: ' + error.message, 'err'); return; }
+  showToast('Order deleted.');
+  await loadOwn(); recompute(); renderAll();
+}
+
+// ── Linking a batch by hand ──────────────────────────────────
+function openLinkToDelivery(did) {
+  const d = deliveries.find(x => x.id === Number(did)), o = d && orders.find(x => x.id === d.order_id);
+  if (!d || !o) return;
+  const cands = recs.filter(r => M.ofBatch[r.batch] !== d.id).slice().reverse().slice(0, 80);
+  $('l-target').value = 'd:' + d.id;
+  $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery due ${fmtDate(d.due_date)} · ${fmt(d.qty)} seeds`;
+  $('l-pick-lbl').textContent = 'Batch (Seeds In)';
+  $('l-pick').innerHTML = cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)} · ${fmtDate(r.date)} · ${esc(r.supplier || '—')} · ${fmt(r.qty)}${M.ofBatch[r.batch] != null ? ' (on another delivery)' : ''}</option>`).join('');
+  $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
+}
+function openLinkBatch(batch) {
+  const r = recs.find(x => x.batch === batch); if (!r) return;
+  const live = deliveries.filter(d => { const o = orders.find(x => x.id === d.order_id); return o && !o.cancelled_at; })
+    .sort((a, b) => Math.abs(Date.parse(a.due_date) - Date.parse(r.date)) - Math.abs(Date.parse(b.due_date) - Date.parse(r.date)));
+  $('l-target').value = 'b:' + batch;
+  $('l-summary').innerHTML = `<b>Batch ${esc(batch)}</b> · ${fmtDate(r.date)}<br>${esc(r.supplier || '—')}${r.breed ? ' · ' + esc(r.breed) : ''} · ${fmt(r.qty)} seeds`;
+  $('l-pick-lbl').textContent = 'Delivery';
+  $('l-pick').innerHTML = live.map(d => { const o = orders.find(x => x.id === d.order_id); return `<option value="${d.id}">${fmtDate(d.due_date)} · ${esc(o.supplier)}${o.breed ? ' · ' + esc(o.breed) : ''} · ${fmt(d.qty)}${o.po_no ? ' · ' + esc(o.po_no) : ''}</option>`; }).join('');
+  $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
+}
+async function writeLink(batch, deliveryId) {
+  const { error } = await _supabase.from('nops_seed_delivery_links').upsert({ batch_name: String(batch), delivery_id: deliveryId, linked_by: who(), linked_at: new Date().toISOString() }, { onConflict: 'batch_name' });
+  if (error) { showToast('Not saved: ' + error.message, 'err'); return false; }
+  await loadOwn(); recompute(); renderAll(); return true;
+}
+async function saveLink() {
+  const t = $('l-target').value, v = $('l-pick').value;
+  if (!v) { closeModals(); return; }
+  const ok = t.startsWith('d:') ? await writeLink(v, Number(t.slice(2))) : await writeLink(t.slice(2), Number(v));
+  if (ok) { closeModals(); showToast('Linked.'); }
+}
+async function unlinkBatch(batch) {
+  if (!confirm('Batch ' + batch + ' is not this delivery? It moves to Received, on no order, where it can be linked to the right one.')) return;
+  if (await writeLink(batch, null)) showToast('Batch ' + batch + ' set aside.');
+}
+async function undoAside(batch) {
+  const { error } = await _supabase.from('nops_seed_delivery_links').delete().eq('batch_name', String(batch));
+  if (error) { showToast('Not saved: ' + error.message, 'err'); return; }
+  await loadOwn(); recompute(); renderAll(); showToast('Batch ' + batch + ' is matched automatically again.');
+}
+
+function closeModals() { ['order-back','order-modal','link-back','link-modal'].forEach(id => $(id).classList.add('hidden')); }
 
 // ── Calculators (client-only) ────────────────────────────────
 function calcSeeds() {
@@ -367,43 +764,56 @@ function calcSeeds() {
   $('c1-out').textContent = fmt(seeds);
 }
 function calcTrays() {
-  const s = parseFloat($('c2-seeds').value) || 0;
-  const cells = parseFloat($('c2-cells').value) || 0;
-  const per = parseFloat($('c2-perplot').value) || 0;
+  const s = parseFloat($('c2-seeds').value) || 0, cells = parseFloat($('c2-cells').value) || 0, per = parseFloat($('c2-perplot').value) || 0;
   $('c2-trays').textContent = s && cells ? fmt(Math.ceil(s / cells)) : '—';
   $('c2-plots').textContent = s && per ? fmt(Math.ceil(s / per)) : '—';
 }
 function calcDates() {
   const d = $('c3-date').value;
   if (!d) { $('c3-seedin').textContent = $('c3-out').textContent = '—'; return; }
-  const grow = parseInt($('c3-grow').value, 10) || 0;
-  const lead = parseInt($('c3-lead').value, 10) || 0;
+  const grow = parseInt($('c3-grow').value, 10) || 0, lead = parseInt($('c3-lead').value, 10) || 0;
   const target = new Date(d + 'T00:00:00');
   const seedIn = new Date(target); seedIn.setDate(seedIn.getDate() - grow);
   const orderBy = new Date(seedIn); orderBy.setDate(orderBy.getDate() - lead);
   const f = x => x.toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' });
-  $('c3-seedin').textContent = f(seedIn);
-  $('c3-out').textContent = f(orderBy);
+  $('c3-seedin').textContent = f(seedIn); $('c3-out').textContent = f(orderBy);
 }
 
 // ── Events ───────────────────────────────────────────────────
 document.addEventListener('click', e => {
   if (e.target.closest('[data-close]')) { closeModals(); return; }
-  const rc = e.target.closest('[data-receive]');
-  if (rc) { const s = schedules.find(x => String(x.id) === rc.dataset.receive); if (s) openRecvModal(s); return; }
-  const ed = e.target.closest('[data-edit]');
-  if (ed) { const s = schedules.find(x => String(x.id) === ed.dataset.edit); if (s) openSchedModal(s); return; }
-  const cx = e.target.closest('[data-cancel]');
-  if (cx) { cancelSchedule(cx.dataset.cancel); return; }
-  const dl = e.target.closest('[data-del]');
-  if (dl) { deleteSchedule(dl.dataset.del); return; }
+  const tb = e.target.closest('.seg button[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
+  const q = (a) => e.target.closest('[' + a + ']');
+  let el;
+  if ((el = q('data-edit'))) { openOrder(orders.find(x => x.id === Number(el.dataset.edit))); return; }
+  if ((el = q('data-cancel'))) { cancelOrder(el.dataset.cancel, true); return; }
+  if ((el = q('data-reopen'))) { cancelOrder(el.dataset.reopen, false); return; }
+  if ((el = q('data-del'))) { deleteOrder(el.dataset.del); return; }
+  if ((el = q('data-linkto'))) { openLinkToDelivery(el.dataset.linkto); return; }
+  if ((el = q('data-linkbatch'))) { openLinkBatch(el.dataset.linkbatch); return; }
+  if ((el = q('data-unlink'))) { unlinkBatch(el.dataset.unlink); return; }
+  if ((el = q('data-unaside'))) { undoAside(el.dataset.unaside); return; }
+  if (e.target.closest('.dl-x')) { const row = e.target.closest('.dl-row'); if (document.querySelectorAll('#o-dls .dl-row').length > 1) row.remove(); else row.querySelectorAll('input').forEach(i => { i.value = ''; }); orderTotal(); return; }
 });
-$('add-sched-btn').addEventListener('click', () => openSchedModal(null));
-$('s-save').addEventListener('click', saveSchedule);
-$('r-save').addEventListener('click', saveReceive);
-$('filter-status').addEventListener('change', render);
-['sched-back','recv-back'].forEach(id => $(id).addEventListener('click', closeModals));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+document.addEventListener('change', e => {
+  const p = e.target.closest('[data-plan]'); if (p) savePlan(p.dataset.plan, p.value);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModals();
+  if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-plan]')) e.target.blur();
+});
+$('o-dls').addEventListener('input', orderTotal);
+$('o-add-dl').addEventListener('click', () => { $('o-dls').insertAdjacentHTML('beforeend', dlRowHtml(null)); });
+$('add-order-btn').addEventListener('click', () => openOrder(null));
+$('o-save').addEventListener('click', saveOrder);
+$('l-save').addEventListener('click', saveLink);
+$('filter-status').addEventListener('change', renderDelivery);
+['order-back','link-back'].forEach(id => $(id).addEventListener('click', closeModals));
+$('y-prev').addEventListener('click', () => { YEAR--; renderPlan(); });
+$('y-next').addEventListener('click', () => { YEAR++; renderPlan(); });
+$('set-open').addEventListener('click', () => { if ($('set-box').classList.contains('hidden')) openSettings(); else $('set-box').classList.add('hidden'); });
+$('set-cancel').addEventListener('click', () => $('set-box').classList.add('hidden'));
+$('set-save').addEventListener('click', saveSettings);
 ['c1-target','c1-germ','c1-cull','c1-buffer'].forEach(id => $(id).addEventListener('input', calcSeeds));
 ['c2-seeds','c2-cells','c2-perplot'].forEach(id => $(id).addEventListener('input', calcTrays));
 ['c3-date','c3-grow','c3-lead'].forEach(id => $(id).addEventListener('input', calcDates));
@@ -419,9 +829,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
       return;
     }
     isAdmin = MJMAccess.isAdminOf('nursery_ops');
-    await loadData();
+    await loadAll();
     document.getElementById('loading').classList.add('hidden');
     document.getElementById('main').classList.remove('hidden');
+    setTab(TAB);
+    loadTarget();
   } catch (e) {
     if (e && e.message === 'NO_OPS_ACCESS') return;
     console.warn(e);
