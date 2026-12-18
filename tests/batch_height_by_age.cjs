@@ -291,34 +291,39 @@ const LOG = (r, type) => ({
   check('rather than drawing an empty table that reads as "no batches"',
         /could not be read/i.test(broke) && /401/.test(broke), true);
 
-  console.log('\nThe tick on the filter card draws it');
+  console.log('\nSeedling Height for the Pre Nursery reads By batch');
   {
-    /* End to end through generateReport, because the wiring is where this
-       could still be broken: the tick, the date range, the fetch, the
-       section order. Height by Batch on its own needs no nursery tick --
-       the batches it lists have not left the Pre-Nursery.
-
-       THE PERIOD IS A FROM/TO PAIR, not a month and a year, and the whole
-       of September is what the old pair asked for -- so the section reads
-       as at 30 Sep exactly as it did before. */
+    /* End to end through generateReport. Height by Batch is no longer a
+       module tick: it is the By batch reading of the PN Seedling Height
+       block (the office, Dec 2026). The PERIOD is a from/to pair. */
     await page.evaluate(() => {
       document.getElementById('f-from').value = '2026-09-01';
       document.getElementById('f-to').value   = '2026-09-30';
       [...document.querySelectorAll('.mod-cb')].forEach((cb) => { cb.checked = false; });
+      selectedMods.clear();
       const cb = [...document.querySelectorAll('.mod-cb')]
-        .find((x) => /Height by Batch/.test(x.parentElement.textContent));
+        .find((x) => /Seedling Height/.test(x.parentElement.textContent));
       cb.checked = true; cb.dispatchEvent(new Event('change'));
-      [...document.querySelectorAll('.f-nurs-cb')].forEach((x) => { x.checked = false; });
+      [...document.querySelectorAll('.f-nurs-cb')].forEach((x) => { x.checked = x.value === 'PN'; });
     });
-    await page.evaluate(() => generateReport());
-    await page.waitForSelector('#report-output .mod-head-batch', { timeout: 10000 });
+    const noTick = await page.evaluate(() => [...document.querySelectorAll('.mod-cb')]
+      .some((x) => /Height by Batch/.test(x.parentElement.textContent)));
+    check('there is no Height by Batch module tick', noTick, false);
+    await page.evaluate(async () => { await generateReport(); });
+    const tray = await page.evaluate(() => ({
+      opts: [...document.querySelectorAll('#report-output [data-pnh]')].map((b) => b.textContent.trim()),
+      on: (document.querySelector('#report-output [data-pnh].is-on') || {}).dataset
+    }));
+    check('the PN height block offers By tray and By batch', tray.opts, ['By tray', 'By batch']);
+    check('…and opens By tray', tray.on && tray.on.pnh, 'tray');
+    await page.evaluate(async () => { await setPnHeightView('batch'); });
     const out = await page.evaluate(() => ({
       sections: document.querySelectorAll('#report-output .mod-section').length,
       cards: [...document.querySelectorAll('#report-output .age-row .sum-val')]
                .map((v) => v.textContent.trim()),
       period: document.querySelector('.report-period').textContent.trim()
     }));
-    check('the section is on the page, and it is the only one', out.sections, 1);
+    check('it is the PN section, there is no separate one', out.sections, 1);
     check('the four figures came through the whole path', out.cards,
           ['15', '45', '—', '60']);
     /* THE DATES THAT WERE PICKED, both ends, where this used to read
