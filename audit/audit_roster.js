@@ -167,6 +167,14 @@
       if (add(p, b, '', '')) fromBalance++;
     });
 
+    /* THE PRE NURSERY, which the report holds no row for — see pnStanding.
+       Only a key the report has not already answered is written. */
+    const pn = pnStanding(o.logs, canon,
+                          (p) => nurseryOf(p) === 'PN', o.today);
+    Object.keys(pn).forEach(k => {
+      if (!(k in balanceByPB)) balanceByPB[k] = pn[k];
+    });
+
     return { plotBatches, balanceByPB, fromBalance, unplaced };
   }
 
@@ -185,6 +193,122 @@
     return qty === undefined || qty <= 0;
   }
 
-  global.MJMAuditRoster = { LOG_TYPES, LOG_FILTER, build, notRequired };
+  /* ── THE PRE NURSERY: WHICH TRAYS ARE OWED A WALK ─────────────────────────
+     The office, Dec 2026: *"用batch来判断 先找出0个月到4个月的batch 然后再找出
+     他们在哪一个tray 这些tray就是要去量的"*, then *"刚种下几天的不用"* and
+     *"账上只剩几十棵零头的tray不用"*.
+
+     `shared_plot_batch_balance` is the MAIN nursery movement and holds no PN
+     row, so since that view was narrowed every PN batch read Not Required
+     and the auditors had nothing to do in PN from 22 Sep on. This puts a PN
+     tray|batch into the same map the gate reads:
+
+       - the batch is 1 to 4 whole months old, off its earliest `Planted` day
+         (a batch sown days ago is 0 months and is not walked yet);
+       - and the tray still holds more than a fifth of what was sown into it.
+         A transplant names its source trays in the remark (`from tray [P2,
+         P3]`); one naming several is taken off them IN ORDER, each up to what
+         that batch has left there, the rest on the last. A tray that has
+         given up 80% or more is out: what is left on the books there is the
+         ledger's odd tens, not a tray of seedlings.
+
+     Checked against the September audits: on 22 Sep it names exactly P31,
+     P32 (270) and the trays of 271 to 275, and leaves 276 out (sown 16 Sep).
+     A log without a quantity (an old offline copy) answers nothing, which
+     leaves the gate as it was. */
+  const PN_MIN_MONTHS = 1;
+  const PN_MAX_MONTHS = 4;
+  const PN_GONE_SHARE = 0.8;
+
+  const dayOf = (l) => {
+    if (l.transaction_date) return String(l.transaction_date).slice(0, 10);
+    const m = l.remark ? String(l.remark).match(/Date:\s*(\d{4}-\d{2}-\d{2})/i) : null;
+    if (m) return m[1];
+    return l.created_at ? String(l.created_at).slice(0, 10) : '';
+  };
+
+  function monthsOld(fromISO, onISO) {
+    const a = new Date(fromISO + 'T00:00:00'), b = new Date(onISO + 'T00:00:00');
+    if (isNaN(a) || isNaN(b)) return null;
+    let n = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+    if (b.getDate() < a.getDate()) n -= 1;
+    return n < 0 ? 0 : n;
+  }
+
+  /* `from tray [P11-P13, P15. P16]` → ['P11','P12','P13','P15','P16'] */
+  function sourceTrays(remark, canon) {
+    const m = String(remark || '').match(/tray\s*\[([^\]]*)\]/i);
+    if (!m) return [];
+    const out = [];
+    m[1].split(/[,.;\/&]|\s+and\s+/i).forEach(part => {
+      const t = part.replace(/\s+/g, '').toUpperCase();
+      if (!t) return;
+      const r = t.match(/^P(\d+)-P?(\d+)$/);
+      if (r) {
+        for (let i = +r[1]; i <= +r[2] && i - +r[1] < 60; i++) out.push(canon('P' + i));
+      } else out.push(canon(t));
+    });
+    return out;
+  }
+
+  function pnStanding(logs, canon, isPN, todayISO) {
+    canon = canon || ((v) => txt(v).toUpperCase());
+    const today = todayISO || new Date().toISOString().slice(0, 10);
+    const sown = {};          // batch → {tray → qty}
+    const firstDay = {};      // batch → earliest Planted day
+    const outs = [];
+    let anyQty = false;
+    (logs || []).forEach(l => {
+      if (!l) return;
+      const b = txt(l.batch_name);
+      if (!b) return;
+      const q = Math.abs(Number(l.quantity_change || 0));
+      if (l.quantity_change != null) anyQty = true;
+      if (l.transaction_type === 'Planted') {
+        const t = canon(l.plot_name);
+        if (!t || !isPN(t)) return;
+        (sown[b] = sown[b] || {})[t] = (sown[b][t] || 0) + q;
+        const d = dayOf(l);
+        if (d && (!firstDay[b] || d < firstDay[b])) firstDay[b] = d;
+      } else if (/^Transplanted/.test(l.transaction_type || '')) {
+        outs.push({ b, q, d: dayOf(l), trays: sourceTrays(l.remark, canon) });
+      }
+    });
+    const map = {};
+    if (!anyQty) return map;
+
+    const left = {};
+    Object.keys(sown).forEach(b => { left[b] = Object.assign({}, sown[b]); });
+    outs.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+    outs.forEach(o => {
+      const have = left[o.b];
+      if (!have) return;
+      if (o.d && o.d > today) return;     // not out yet on the day asked
+      const trays = o.trays.filter(t => t in have);
+      if (!trays.length) return;
+      let rest = o.q;
+      trays.forEach((t, i) => {
+        if (rest <= 0) return;
+        const take = i === trays.length - 1 ? rest : Math.min(rest, Math.max(have[t], 0));
+        have[t] -= take;
+        rest -= take;
+      });
+    });
+
+    Object.keys(sown).forEach(b => {
+      const age = firstDay[b] ? monthsOld(firstDay[b], today) : null;
+      const young = age !== null && age >= PN_MIN_MONTHS && age <= PN_MAX_MONTHS;
+      Object.keys(sown[b]).forEach(t => {
+        const s = sown[b][t];
+        const l = left[b][t];
+        const still = s > 0 && l > s * (1 - PN_GONE_SHARE);
+        map[t + '|' + b] = young && still ? Math.round(l) : 0;
+      });
+    });
+    return map;
+  }
+
+  global.MJMAuditRoster = { LOG_TYPES, LOG_FILTER, build, notRequired,
+                            pnStanding, sourceTrays, monthsOld };
 
 })(typeof window !== 'undefined' ? window : globalThis);
