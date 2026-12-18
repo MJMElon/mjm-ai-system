@@ -19775,5 +19775,31 @@ Thank you.`;
 <!-- Nelos floating To-Do dock — the round button in the corner.
      See shared/shared_nelos_dock.js -->
 <script src="../shared/shared_nelos_dock.js"></script>
+
+<!-- Back-to-top arrow. The page scrolls inside .modal-backdrop, so the
+     arrow is fixed to the window and follows the scroll position. -->
+<button type="button" id="batch-to-top" aria-label="Back to top" title="Back to top"
+        style="display:none;position:fixed;right:20px;bottom:24px;z-index:9000;width:46px;height:46px;border-radius:50%;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:22px;font-weight:900;line-height:1;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.28);cursor:pointer">&#8593;</button>
+<script>
+(function () {
+    const btn = document.getElementById('batch-to-top');
+    if (!btn) return;
+    const scroller = () => document.querySelector('.modal-backdrop');
+    const sync = () => {
+        const s = scroller();
+        const far = s ? s.scrollTop > 300 : window.scrollY > 300;
+        btn.style.display = far ? 'flex' : 'none';
+    };
+    btn.addEventListener('click', () => {
+        const s = scroller();
+        if (s) s.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    /* scroll does not bubble, so listen on the capture phase */
+    document.addEventListener('scroll', sync, true);
+    window.addEventListener('resize', sync);
+    sync();
+})();
+</script>
 </body>
 </html>
