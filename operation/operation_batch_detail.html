@@ -95,6 +95,7 @@
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
     <script src="../shared/shared_return_notes.js?v=4"></script>
+    <script src="../shared/shared_batch_completed.js?v=1"></script>
     <!-- The one rule for "ready to sell" — 10 months or 1.5 m — shared with the
          Stock Analysis Dashboard and the AI agent. Lights the lifecycle ring. -->
     <script src="../shared/shared_stock_analysis.js?v=3"></script>
@@ -5412,6 +5413,12 @@
                                 if (_readyForSale(seedInDate, hr && hr.data)) updateTracker(3);
                             } catch (_) {}
                         }
+                        // Finished on the Batch Record list's own rule → every
+                        // stop is done, the last one included. Its own try, so a
+                        // failed read leaves the ring where the stages put it.
+                        try {
+                            if (await _batchIsFinished(batchIdParam)) updateTracker(3, true);
+                        } catch (_) {}
                     } else { alert("Batch record not found."); window.location.href = 'operation_batch_record.html'; }
                 } else { window.location.href = 'operation_batch_record.html'; }
             } catch(e) { console.error("Data load error:", e); alert("Database Error:\n" + e.message); }
@@ -12667,14 +12674,42 @@ Thank you.`;
             if(document.getElementById('tab-8').classList.contains('active')) syncTab8();
         }
 
-        function updateTracker(activeStageIndex) {
+        /* allDone: the batch is FINISHED, so every stop is done — the last one
+           too. Green, full line, and no active ring or spinning satellite. */
+        function updateTracker(activeStageIndex, allDone) {
             const nodes = ['received', 'pn', 'mn', 'sale']; const progLine = document.getElementById('prog-line-active');
-            const progPercent = (activeStageIndex / (nodes.length - 1)) * 100; progLine.style.width = progPercent + '%';
+            const progPercent = allDone ? 100 : (activeStageIndex / (nodes.length - 1)) * 100; progLine.style.width = progPercent + '%';
             nodes.forEach((nodePrefix, index) => {
                 const nodeEl = document.getElementById('node-' + nodePrefix); if (!nodeEl) return;
                 nodeEl.classList.remove('prog-node-done', 'prog-node-active', 'prog-node-locked');
-                if (index < activeStageIndex) nodeEl.classList.add('prog-node-done'); else if (index === activeStageIndex) nodeEl.classList.add('prog-node-active'); else nodeEl.classList.add('prog-node-locked');
+                if (allDone || index < activeStageIndex) nodeEl.classList.add('prog-node-done'); else if (index === activeStageIndex) nodeEl.classList.add('prog-node-active'); else nodeEl.classList.add('prog-node-locked');
             });
+        }
+
+        /* Is this batch FINISHED? The Batch Record list's own rule, asked of this
+           one batch (shared/shared_batch_completed.js). Any read that fails
+           answers NO — a batch is never shown finished on a guess. */
+        async function _batchIsFinished(batch) {
+            if (!batch || typeof MJMBatchCompleted === 'undefined') return false;
+            const log = (cols, types) => _tolerant(_supabase.from('shared_inventory_logs')
+                .select(cols).eq('batch_name', batch).in('transaction_type', types)
+                .order('id', { ascending: true }));
+            const reads = await Promise.all([
+                log('batch_name, plot_name, transaction_type', ['Transplanted', 'Transplanted_Premium', 'Transplanted_DoubleTone']),
+                log('batch_name, plot_name', ['Cull3_Transfer']),
+                log('batch_name, quantity_change, plot_name, remark', ['3rd_Culling']),
+                log('batch_name, plot_name', ['Row_Verification']),
+                _tolerant(_supabase.from('operation_batch_verifications').select('batch_name, stage').eq('batch_name', batch)),
+                log('batch_name, plot_name, remark', ['Review_Rejection']),
+                log('batch_name, plot_name, quantity_change, remark', ['Stock_Calibration'])
+            ]);
+            if (reads.some(r => !r || r._threw || r.error)) return false;
+            const [tr, tf, c3, rv, sv, rj, cal] = reads.map(r => r.data || []);
+            const done = MJMBatchCompleted.compute({
+                transplants: tr, transfers: tf, cull3: c3, rowVerifications: rv,
+                stageVerifications: sv, rejections: rj, calibrations: cal
+            });
+            return !!(done && done.completed && done.completed.has(batch));
         }
 
         function populateDropdown(id, data, placeholder) {
