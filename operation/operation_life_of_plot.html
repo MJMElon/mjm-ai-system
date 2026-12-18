@@ -607,11 +607,13 @@
         .lp-pns-card:hover { box-shadow:0 4px 12px rgba(0,0,0,.08); transform:translateY(-1px); }
         .lp-pns-card.on { border-color:var(--g-700); box-shadow:0 0 0 2px var(--g-700) inset; }
         .lp-pns-none { padding:14px; color:var(--muted); font-size:13px; }
-        .lp-pns-tbl { width:100%; border-collapse:collapse; font-size:13px; }
-        .lp-pns-tbl th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
-        .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); }
-        .lp-pns-tbl .n { text-align:right; font-variant-numeric:tabular-nums; }
-        .lp-pns-tbl tr.g td { background:#f3f7f3; font-weight:700; color:var(--ink); }
+        /* Every column one width and every cell centred, so the gaps between the figures are all the same. */
+        .lp-pns-tbl { width:100%; min-width:760px; border-collapse:collapse; font-size:13px; table-layout:fixed; }
+        .lp-pns-tbl th { text-align:center; font-weight:600; color:var(--muted); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfa; }
+        .lp-pns-tbl td { padding:7px 10px; border-bottom:1px solid var(--line-2); text-align:center; }
+        .lp-pns-tbl th, .lp-pns-tbl td { width:12.5%; }
+        .lp-pns-tbl .n { text-align:center; font-variant-numeric:tabular-nums; }
+        .lp-pns-tbl tr.g td { background:#f3f7f3; font-weight:700; color:var(--ink); text-align:left; }
         .lp-pns-tbl tr.g td .ag { display:inline-block; min-width:30px; padding:0 6px; margin-right:8px; border-radius:4px; text-align:center; }
         .lp-pns-wrap { overflow-x:auto; }
         .lp-pns-card .s.pend { color:#b45309; font-weight:600; }
@@ -693,7 +695,7 @@
      device; on a phone it is a bar along the foot of the screen. -->
 <aside class="lp-side panel" id="lp-side" aria-label="Nursery Overview">
     <div class="lp-brand"><span class="lp-brand-t">Nursery Overview</span><span class="lp-brand-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6.1"/></svg></span></div>
-    <a id="lp-back" href="operation_dashboard.html" class="lp-side-a lp-back" data-short="Back" title="Back to Operation"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>Back</a>
+    <a id="lp-back" href="../nursery_ops/nursery_ops_dashboard.html" class="lp-side-a lp-back" data-short="Back" title="Back to Nursery Operation Management"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span>Back</a>
     <!-- Every group, and every entry in it, runs A to Z (the office). -->
     <div class="lp-side-h">Bird Eye View</div>
         <button type="button" class="lp-side-b" data-view="bev-pn" data-short="PN" title="PN"><span class="lp-side-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>PN</button>
@@ -919,12 +921,20 @@
     /* A status per tray and batch on the PN details table (the office: Active or
        Pending Culling, default Active). Pending Culling comes off the age cards
        and the Total card only; the table keeps the row and its own totals. One
-       row of nops_maint_config, key bev_pn_status, {byRow:{"P3|230":{s,by,at}}}.
+       row of nops_maint_config, key bev_pn_status, {byRow:{"B|230":{s,by,at}}}.
        A tray and batch no longer standing is simply not drawn, and its entry is
        dropped on the next save. */
     const BEV_PN_ST_KEY = 'bev_pn_status';
     let BEV_PN_STATUS = {};
-    const pnStKey = r => lpNurKey(r.plot) + '|' + lpNurKey(r.batch);
+    /* The status is BY BATCH (the office): one answer for a batch in every
+       numbered tray. The two holding trays keep their own per tray, since a
+       batch there is a different lot of seedlings. A key is "B|230" for a
+       batch, "PREMIUMCARE|230" for a holding tray. pnStNorm turns a row
+       saved before, keyed "P3|230", into the batch key, so nothing is lost. */
+    const pnHolding = t => { const k = lpNurKey(t); return k.indexOf('DOUBLETONE') >= 0 || k.indexOf('PREMIUMCARE') >= 0; };
+    const pnStKey = r => (pnHolding(r.plot) ? lpNurKey(r.plot) : 'B') + '|' + lpNurKey(r.batch);
+    const pnStNorm = m => { const out = {}; Object.keys(m || {}).forEach(k => { const i = k.indexOf('|'); const t = k.slice(0, i), b = k.slice(i + 1);
+        const nk = (t === 'B' || pnHolding(t)) ? k : 'B|' + b; if (!out[nk] || (m[k].at || '') > (out[nk].at || '')) out[nk] = m[k]; }); return out; };
     const pnPending = r => (BEV_PN_STATUS[pnStKey(r)] || {}).s === 'pending';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
@@ -947,7 +957,7 @@
             soft(L(['DTone_Nursery_Qty'])),
             _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_ST_KEY).maybeSingle().then(r => r, () => ({})),
         ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos, dtone, st]) => {
-            try { BEV_PN_STATUS = (st && st.data && st.data.txt_value) ? (JSON.parse(st.data.txt_value).byRow || {}) : {}; } catch (e) { BEV_PN_STATUS = {}; }
+            try { BEV_PN_STATUS = pnStNorm((st && st.data && st.data.txt_value) ? (JSON.parse(st.data.txt_value).byRow || {}) : {}); } catch (e) { BEV_PN_STATUS = {}; }
             try { BEV_PN_LAYOUT = (lay && lay.data && lay.data.txt_value) ? (JSON.parse(lay.data.txt_value).byTray || {}) : {}; } catch (e) { BEV_PN_LAYOUT = {}; }
             let trayRows = [];
             try {
@@ -1089,7 +1099,7 @@
         if (sel) sel.disabled = true;
         let who = ''; try { who = (MJMAccess.user() || {}).email || ''; } catch (e) {}
         let cur = {};
-        try { const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_ST_KEY).maybeSingle(); cur = (r && r.data && r.data.txt_value) ? (JSON.parse(r.data.txt_value).byRow || {}) : {}; } catch (e) { cur = Object.assign({}, BEV_PN_STATUS); }
+        try { const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_ST_KEY).maybeSingle(); cur = pnStNorm((r && r.data && r.data.txt_value) ? (JSON.parse(r.data.txt_value).byRow || {}) : {}); } catch (e) { cur = Object.assign({}, BEV_PN_STATUS); }
         if (val === 'pending') cur[key] = { s: 'pending', by: who, at: new Date().toISOString() }; else delete cur[key];
         const standing = new Set(bevRowsOf('PN').map(pnStKey));
         Object.keys(cur).forEach(k => { if (!standing.has(k)) delete cur[k]; });

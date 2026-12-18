@@ -26,6 +26,10 @@
      6  Tab 3 — Edit and Del refuse a verified card, by NAME
      7  the save still WRITES the verified row. A row skipped would be
         deleted by safeReplaceLogs, which is the fault batch 249 already was
+     8  READ-ONLY STAYS LIVE — the Transfer Data card's Show, on the office's
+        own U7, with "+ Another from U7" as the control
+     9  the same rule one tab along: a verified Seed Audit still opens a bag
+        photo, and still refuses to delete one
 
    Run: NODE_PATH=/opt/node-tools/node_modules node tests/a_verified_row_is_shut.cjs
    It serves the repository itself, so nothing has to be started first.    */
@@ -143,7 +147,13 @@ const ROWS = {
       remark: '1st Culling on tray [P42]. Cull rate: 10.87%. Date: 2026-12-10' },
     { id: 7, batch_name: '249', transaction_type: '1st_Culling', quantity_change: 131, plot_name: 'P41',
       transaction_date: '2026-12-10', created_at: '2026-12-10T00:00:00Z',
-      remark: '1st Culling on tray [P41]. Cull rate: 5.12%. Date: 2026-12-10' }
+      remark: '1st Culling on tray [P41]. Cull rate: 5.12%. Date: 2026-12-10' },
+    /* THE OFFICE'S OWN TRANSFER DATA CARD, and the figure on it is theirs:
+       U7 with 280 gone. Without a movement out of a plot the card is hidden,
+       so section 8 would be asking about a card that is not on the screen. */
+    { id: 8, batch_name: '249', transaction_type: 'Cull3_Transfer', quantity_change: 280, plot_name: 'U7-R',
+      transaction_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z',
+      remark: '3rd Culling transfer. From: [U7|main] To: [U7-R] Qty: 280.' }
   ],
   operation_trays: [], shared_do_records: [], operation_batch_verifications: [], nelos_cases: []
 };
@@ -397,6 +407,160 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('the verified tray is in what the save wrote', saved.some(s => s.startsWith('P42:')));
   eq('and it wrote the figure that was signed, unchanged',
      saved.filter(s => s.startsWith('P42:')), ['P42:162']);
+
+  /* ── 8 · READ-ONLY STAYS LIVE ────────────────────────────────────
+     The office, over their own U7 card carrying ✓ VERIFIED BY ESTHER WONG
+     SZE QI · 14 NOV 2026 with its Show button greyed:
+
+         "verify了还是要可以按show"
+
+     A Transfer Data card is verified in its own right, so the signature
+     shuts it — and the CSS greys every button inside, which is right for
+     "+ Another from U7" and wrong for Show, which only unfolds movements
+     that are already there.
+
+     "+ ANOTHER FROM U7" IS THE CONTROL and the whole section rests on it:
+     Show carries .mjm-review-allow, so "it is live" is true by construction
+     and says nothing about whether the lock landed at all. The write going
+     dead is what proves it did. The disabled quantity box says the same
+     thing a second way.
+
+     AND THE PRESS IS ASKED, not only the paint. A button that is clickable
+     and does nothing is the same screen to the person pressing it.        */
+  console.log('\n── 8 · A VERIFIED TRANSFER CARD STILL OPENS ──');
+  const card = await safe(() => page.evaluate(async () => {
+    switchTab(6);
+    await new Promise(r => setTimeout(r, 2600));
+    /* The sub-tab the office is standing on. The tab opens on Main Culling
+       and the Transfer Data panel is display:none behind it — so without
+       this the card has no box at all, and a check about what a finger
+       would hit is asking about something nobody can see. */
+    switchT6SubTab('transferdata');
+    await new Promise(r => setTimeout(r, 400));
+    /* The card is found by its PLOT, never by position: this batch has a
+       B9 card and a U7-R one too, and a positional read would answer about
+       whichever the tab happened to draw first. */
+    const cards = Array.from(document.querySelectorAll('[id^="t6-row-"][id$="-tdata"]'))
+      .filter(c => !c.classList.contains('hidden'));
+    const el = cards.find(c => {
+      const i = parseInt(String(c.id).replace('t6-row-', '').replace('-tdata', ''), 10);
+      const p = (typeof t6_plotData !== 'undefined' && t6_plotData[i]) || null;
+      return p && String(p.plot || '').trim().toUpperCase() === 'U7';
+    });
+    if (!el) return { missing: true, drew: cards.map(c => c.id) };
+    const idx  = parseInt(String(el.id).replace('t6-row-', '').replace('-tdata', ''), 10);
+    const read = () => {
+      const show = document.getElementById(`t6-row-${idx}-tr-toggle`);
+      const body = document.getElementById(`t6-row-${idx}-tr-body`);
+      const add  = Array.from(el.querySelectorAll('button'))
+        .find(b => /addT6TransferRecord/.test(b.getAttribute('onclick') || ''));
+      const rm   = Array.from(el.querySelectorAll('button'))
+        .find(b => /removeT6TransferRecord/.test(b.getAttribute('onclick') || ''));
+      const qty  = el.querySelector('.t6-tr-qty');
+      const live = b => !!(b && getComputedStyle(b).pointerEvents !== 'none');
+      return {
+        locked:   el.classList.contains('mjm-locked'),
+        mark:     el.dataset.rowVer === '1',
+        showLive: live(show),
+        addLive:  live(add),
+        rmLive:   live(rm),
+        qtyOff:   !!(qty && qty.disabled),
+        hidden:   !!(body && body.classList.contains('hidden')),
+        label:    show ? (show.innerText || '').trim() : null
+      };
+    };
+
+    const before = read();
+    await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 500));
+    const shut = read();
+
+    /* THE PRESS, ASKED THE WAY A FINGER ASKS IT. `el.click()` is not a
+       press: it runs the handler whatever the stylesheet says, so it
+       passes just as green over a button `pointer-events:none` has made
+       unreachable — which IS the fault. elementFromPoint is the honest
+       question: if somebody put a finger in the middle of this button,
+       what would they hit? */
+    const show = document.getElementById(`t6-row-${idx}-tr-toggle`);
+    // Scrolled to, because a person scrolls to it — and elementFromPoint
+    // answers in VIEWPORT coordinates, so a button below the fold reads as
+    // unreachable whatever the stylesheet says.
+    if (show) show.scrollIntoView({ block: 'center' });
+    await new Promise(r0 => setTimeout(r0, 150));
+    const r = show ? show.getBoundingClientRect() : null;
+    const hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    const reached = !!(hit && show && (hit === show || show.contains(hit)));
+    const hitWhat = hit ? (hit.tagName + '.' + String(hit.className).slice(0,50) + '#' + (hit.id||'')) : 'null';
+    const rectWas = r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
+    if (show) show.click();
+    await new Promise(r2 => setTimeout(r2, 250));
+    const pressed = Object.assign(read(), { reached, hitWhat, rectWas });
+
+    await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 400));
+    const back = read();
+    return { before, shut, pressed, back };
+  }), { missing: true });
+
+  check('the tab drew the office U7 transfer card', card.missing !== true);
+  check('CONTROL — before anybody signs, both buttons are live',
+        card.before && card.before.addLive === true && card.before.showLive === true);
+  check('a signed card carries the lock', card.shut && card.shut.locked === true);
+  check('and the mark saying the SIGNATURE put it there', card.shut && card.shut.mark === true);
+  check('CONTROL — + Another from U7 goes dead, so the lock really landed',
+        card.shut && card.shut.addLive === false);
+  check('and the ✕ on a movement with it', card.shut && card.shut.rmLive === false);
+  check('and the quantity box cannot be typed into', card.shut && card.shut.qtyOff === true);
+  check('AND SHOW IS STILL LIVE — "verify了还是要可以按show"',
+        card.shut && card.shut.showLive === true);
+  check('a finger landing on it reaches the button and nothing over it',
+        card.pressed && card.pressed.reached === true);
+  /* A failure here says WHAT was in the way, because the two causes want
+     opposite answers: an element over the button is the fault, and a button
+     with no box at all is the harness standing on the wrong sub-tab. */
+  if (!(card.pressed && card.pressed.reached))
+    console.log('       what a finger hits: ' + ((card.pressed && card.pressed.hitWhat) || '?')
+              + '   the button box [l,t,w,h]: ' + JSON.stringify((card.pressed && card.pressed.rectWas) || null));
+  check('and the press opens the list, which is what live has to mean',
+        card.pressed && card.shut && card.shut.hidden === true && card.pressed.hidden === false);
+  check('and the button then reads Hide', card.pressed && card.pressed.label === 'Hide');
+  check('unverify opens the card again', card.back && card.back.addLive === true);
+
+  /* ── 9 · THE SAME RULE, ONE TAB ALONG ─────────────────────────────
+     Found while fixing section 8 and the same class of fault: a verified
+     Seed Audit locks the WHOLE tab, and a bag whose count tallied shows the
+     🔍 View button and no thumbnail — so the picture behind "AI counted
+     250" could not be looked at at all once anybody signed, on the one tab
+     whose own note says THE PHOTO IS THE SEED COUNT.
+
+     🗑 Delete beside it is the control.                                   */
+  console.log('\n── 9 · A VERIFIED SEED AUDIT STILL OPENS A BAG PHOTO ──');
+  const bag = await safe(() => page.evaluate(async () => {
+    switchTab(8);
+    await new Promise(r => setTimeout(r, 2500));
+    const pane = document.getElementById('tab-8');
+    const act  = document.querySelector('.t8-photo-actions');
+    if (!pane || !act) return { missing: true };
+    const btn = t => Array.from(act.querySelectorAll('button'))
+      .find(b => new RegExp(t).test(b.getAttribute('onclick') || ''));
+    const live = b => !!(b && getComputedStyle(b).pointerEvents !== 'none');
+    /* Only the `hidden` comes off — that is what a bag WITH a photo does.
+       The greying under test is the tab's class and the stylesheet, which
+       are the real ones either way. */
+    act.classList.remove('hidden');
+    const before = { view: live(btn('viewBagPhoto')), del: live(btn('deleteBagPhoto')) };
+    await MJMReview.verify(8);
+    await new Promise(r => setTimeout(r, 700));
+    return { before, locked: pane.classList.contains('mjm-locked'),
+             view: live(btn('viewBagPhoto')), del: live(btn('deleteBagPhoto')) };
+  }), { missing: true });
+
+  check('the Seed Audit tab drew a bag with photo actions', bag.missing !== true);
+  check('CONTROL — both are live before it is signed',
+        bag.before && bag.before.view === true && bag.before.del === true);
+  check('a verified Seed Audit locks the tab', bag.locked === true);
+  check('CONTROL — 🗑 Delete goes dead', bag.del === false);
+  check('AND 🔍 View does not — the photo IS the seed count', bag.view === true);
 
   await page.close();
   await browser.close();

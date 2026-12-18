@@ -375,13 +375,13 @@ const DATA = {
     BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB', qty: 2000, age: 0, planted: '2026-12-01', height: null },
                 { nursery: 'PN', plot: 'P2', batch: '281', breed: 'UPB', qty: 600, age: 0, planted: '2026-12-02', height: null },
                 { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI', qty: 1500, age: 5, planted: '2026-06-25', height: null }];
-    BEV_PN_STATUS = { 'P9|999': { s: 'pending' } };
+    BEV_PN_STATUS = { 'B|999': { s: 'pending' } };
     PN_SUM_PICK = 'all'; renderPnSummary();
     const v = k => document.querySelector('.lp-pns-card[data-bucket="' + k + '"] .v').textContent;
-    const out = { before: [v('all'), v('0')], opts: [...document.querySelectorAll('[data-pnst="P2|281"] option')].map(o => o.textContent),
-      def: document.querySelector('[data-pnst="P2|281"]').value };
-    const sel = document.querySelector('[data-pnst="P2|281"]'); sel.value = 'pending'; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 40 && !(BEV_PN_STATUS['P2|281']); i++) await new Promise(r => setTimeout(r, 50));
+    const out = { before: [v('all'), v('0')], opts: [...document.querySelectorAll('[data-pnst="B|281"] option')].map(o => o.textContent),
+      def: document.querySelector('[data-pnst="B|281"]').value };
+    const sel = document.querySelector('[data-pnst="B|281"]'); sel.value = 'pending'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 40 && !(BEV_PN_STATUS['B|281']); i++) await new Promise(r => setTimeout(r, 50));
     out.after = [v('all'), v('0')];
     out.note = document.querySelector('.lp-pns-card[data-bucket="0"] .s.pend')?.textContent || '';
     out.rows = document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)').length;
@@ -394,7 +394,26 @@ const DATA = {
   ok(st.def === 'active' && st.opts.join() === 'Active,Pending Culling', 'every batch row has a status, Active by default', st);
   ok(st.before.join() === '4,100,2,600' && st.after.join() === '3,500,2,000' && /600 pending culling/.test(st.note), 'Pending Culling comes off the Total and the age card, and the card says how many', st);
   ok(st.rows === 3 && st.pendRow && /2,600 seedlings/.test(st.head0), 'the table keeps the row and its group total', st);
-  ok(st.saved.join() === 'P2|281', 'the status is saved per tray and batch, and a batch no longer standing is dropped', st);
+  ok(st.saved.join() === 'B|281', 'the status is saved per batch, and a batch no longer standing is dropped', st);
+  /* By BATCH: one answer for a batch in every numbered tray; Premium Care and
+     Double-Tone keep their own; a key saved per tray before reads as the batch. */
+  const pst = await page.evaluate(() => {
+    BEV_ROWS = [{ nursery: 'PN', plot: 'P2', batch: '281', breed: 'UPB', qty: 600, age: 0, planted: '2026-12-02', height: null },
+                { nursery: 'PN', plot: 'P3', batch: '281', breed: 'UPB', qty: 400, age: 0, planted: '2026-12-02', height: null },
+                { nursery: 'PN', plot: 'PREMIUM CARE', batch: '281', breed: 'UPB', qty: 50, age: 0, planted: '2026-12-02', height: null },
+                { nursery: 'PN', plot: 'DOUBLE-TONE', batch: '281', breed: 'UPB', qty: 30, age: 0, planted: '2026-12-02', height: null }];
+    BEV_PN_STATUS = pnStNorm({ 'P2|281': { s: 'pending', at: '2026-12-01' }, 'DOUBLETONE|281': { s: 'pending', at: '2026-12-01' } });
+    PN_SUM_PICK = 'all'; renderPnSummary();
+    const pend = [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)')].map(tr => tr.cells[0].textContent + '=' + (tr.classList.contains('pend') ? 'P' : 'A'));
+    const keys = [...document.querySelectorAll('select.lp-pns-st')].map(x => x.dataset.pnst);
+    const w = [...document.querySelectorAll('.lp-pns-tbl thead th')].map(th => Math.round(th.getBoundingClientRect().width));
+    const al = [...document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g) td')].map(td => getComputedStyle(td).textAlign);
+    PN_SUM_PICK = null; BEV_PN_STATUS = {}; renderPnSummary();
+    return { pend, keys, w, al: [...new Set(al)] };
+  });
+  ok(pst.pend.join() === 'P2=P,P3=P,DOUBLE-TONE=P,PREMIUM CARE=A' && pst.keys.join() === 'B|281,B|281,DOUBLETONE|281,PREMIUMCARE|281',
+    'the status is by batch across the numbered trays; Premium Care and Double-Tone keep their own; an old per-tray key reads as the batch', pst);
+  ok(pst.w.length === 8 && Math.max(...pst.w) - Math.min(...pst.w) <= 1 && pst.al.join() === 'center', 'every column of the details table is one width and every cell centred', pst);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);
   const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
@@ -408,6 +427,8 @@ const DATA = {
   ok(pt === 'Plot Activity Log Monitoring System (PALMS)', 'the PALMS tab carries its full title', pt);
   const brand = await page.evaluate(() => ({ t: (document.querySelector('#lp-side .lp-brand') || {}).textContent || '', img: !!document.querySelector('#lp-side .lp-brand img') }));
   ok(brand.t.trim() === 'Nursery Overview' && !brand.img, 'the side bar top reads Nursery Overview, in place of the logo', brand);
+  const backTo = await page.evaluate(() => document.getElementById('lp-back').getAttribute('href'));
+  ok(backTo === '../nursery_ops/nursery_ops_dashboard.html', 'Back goes to the Nursery Operation Management home', backTo);
   const pal = await page.evaluate(() => { document.querySelector('#lp-side [data-view="palms-board"]').click();
     return { title: document.getElementById('lp-title').textContent, sub: document.getElementById('lp-sub').textContent }; });
   ok(pal.title === 'PALMS' && pal.sub === 'Plot Activity Log Monitoring System (PALMS)', 'PALMS opens headed PALMS, with its full title under it', pal);
