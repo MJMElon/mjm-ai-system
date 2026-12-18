@@ -367,8 +367,34 @@ const DATA = {
   })().catch(e => ({ err: String(e) }));
   ok(sw.lit && sw.a1 === sw.b0 && sw.b1 === sw.a0 && sw.a0 !== sw.b0, 'Edit layout: a card dropped on its neighbour swaps places with it', sw);
   ok(pns.tot === '4,000|3 batches', 'a Total seedlings card comes first', pns.tot);
-  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0] === 'P1 | 280 | UPB | 2,000 | 1 Dec 2026 | – | 0m',
+  ok(pns.heads.length === 3 && /^0m/.test(pns.heads[0]) && /^3m/.test(pns.heads[1]) && /^> 3m/.test(pns.heads[2]) && pns.rows.length === 3 && pns.rows[0].startsWith('P1 | 280 | UPB | 2,000 | 1 Dec 2026 | – | 0m | '),
     'then the details, by age group, youngest first', pns);
+  /* A status per tray and batch: Pending Culling comes off the age cards and the
+     Total card only; the table keeps the row and its own group total. */
+  const st = await page.evaluate(async () => {
+    BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB', qty: 2000, age: 0, planted: '2026-12-01', height: null },
+                { nursery: 'PN', plot: 'P2', batch: '281', breed: 'UPB', qty: 600, age: 0, planted: '2026-12-02', height: null },
+                { nursery: 'PN', plot: 'P9', batch: '270', breed: 'IOI', qty: 1500, age: 5, planted: '2026-06-25', height: null }];
+    BEV_PN_STATUS = { 'P9|999': { s: 'pending' } };
+    PN_SUM_PICK = 'all'; renderPnSummary();
+    const v = k => document.querySelector('.lp-pns-card[data-bucket="' + k + '"] .v').textContent;
+    const out = { before: [v('all'), v('0')], opts: [...document.querySelectorAll('[data-pnst="P2|281"] option')].map(o => o.textContent),
+      def: document.querySelector('[data-pnst="P2|281"]').value };
+    const sel = document.querySelector('[data-pnst="P2|281"]'); sel.value = 'pending'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 40 && !(BEV_PN_STATUS['P2|281']); i++) await new Promise(r => setTimeout(r, 50));
+    out.after = [v('all'), v('0')];
+    out.note = document.querySelector('.lp-pns-card[data-bucket="0"] .s.pend')?.textContent || '';
+    out.rows = document.querySelectorAll('.lp-pns-tbl tbody tr:not(.g)').length;
+    out.pendRow = !!document.querySelector('.lp-pns-tbl tr.pend');
+    out.head0 = document.querySelector('.lp-pns-tbl tr.g').innerText.replace(/\s+/g, ' ');
+    out.saved = Object.keys(BEV_PN_STATUS);
+    PN_SUM_PICK = null; BEV_PN_STATUS = {}; renderPnSummary();
+    return out;
+  });
+  ok(st.def === 'active' && st.opts.join() === 'Active,Pending Culling', 'every batch row has a status, Active by default', st);
+  ok(st.before.join() === '4,100,2,600' && st.after.join() === '3,500,2,000' && /600 pending culling/.test(st.note), 'Pending Culling comes off the Total and the age card, and the card says how many', st);
+  ok(st.rows === 3 && st.pendRow && /2,600 seedlings/.test(st.head0), 'the table keeps the row and its group total', st);
+  ok(st.saved.join() === 'P2|281', 'the status is saved per tray and batch, and a batch no longer standing is dropped', st);
   await page.click('#lp-side button[data-view="bev-bnn"]');
   await page.waitForTimeout(300);
   const bb = await page.evaluate(() => document.getElementById('lp-bev-msg').textContent.trim());
@@ -835,6 +861,14 @@ const DATA = {
   await p9n.waitForSelector('#lp-set .lp-set-sec', { timeout: 8000 }).catch(() => {});
   const n9 = await p9n.evaluate(() => ({ save: !!document.querySelector('[data-ls-save], [data-ls-edit]'), dis: (document.getElementById('ls-est2') || {}).disabled }));
   ok(!n9.save && n9.dis === true, 'not an Operation admin: Settings is read only', n9);
+  const p9s = await openPage(DATA, []);
+  await p9s.addInitScript(() => { window.__notAdmin = true; });
+  await p9s.goto(B + '/operation/operation_life_of_plot.html#view=bev-bnn');
+  await p9s.waitForTimeout(400);
+  await p9s.click('#lp-side button[data-view="bev-pn"]').catch(() => {}); await p9s.waitForTimeout(400);
+  const n9s = await p9s.evaluate(async () => { BEV_ROWS = [{ nursery: 'PN', plot: 'P1', batch: '280', breed: 'UPB', qty: 2000, age: 0, planted: '2026-12-01', height: null }]; PN_SUM_PICK = 'all'; renderPnSummary(); return { sel: document.querySelectorAll('select.lp-pns-st').length, pill: document.querySelectorAll('.lp-pns-pill').length }; });
+  ok(n9s.sel > 0 && n9s.pill === 0, 'not an Operation admin: the PN batch Status can still be changed', n9s);
+  await p9s.close();
   await p9n.close();
 
   console.log('10. cycles set by hand: add a cycle and drag a batch into it');
