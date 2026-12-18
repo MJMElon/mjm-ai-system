@@ -5268,6 +5268,73 @@ the FIELD rather than the class, since the month lock is CSS and nothing else,
 so on a build where a signature locks nothing the class alone says nothing and
 that section passes green over the very thing it is for.
 
+#### AND THEN IT SHUT A BUTTON THAT ONLY LOOKS: verify了还是要可以按show
+
+The office, over their own U7 Transfer Data card carrying ✓ VERIFIED BY
+ESTHER WONG SZE QI · 14 NOV 2026, BALANCE 836, TOTAL TRANSFERRED 280, with
+its **Show** button greyed: *"verify了还是要可以按show"*.
+
+**THE LOCK DID EXACTLY WHAT IT WAS WRITTEN TO DO, and that is the lesson
+rather than the fault.** `.mjm-locked` greys every `button` inside it that
+does not carry `.mjm-review-allow`, and a Transfer Data card is verified in
+its own right (`PLOT|transfer`) — so the signature shut the card, which is
+right for **+ Another from U7**, and wrong for **Show**, which unfolds
+movements that are already there and writes nothing anywhere.
+
+**A VERIFIED CARD IS THE ONE MOST WORTH LOOKING INTO, which is why this
+reads worse than it sounds.** The card folded says three things — the plot,
+its balance, how much has gone — and the movements behind that 280 are
+detail by design. Once signed, the one card whose figures somebody is
+checking was the one card whose list could not be opened.
+
+**IT IS THE RULE PRINT AND DOWNLOAD ALREADY WON**, one heading up: a
+read-only control stays live under a lock, and the only question is which
+controls those are. So the fix is one class on one button, and **the sweep
+is what earned its place** — driven rather than reasoned about, by locking
+the row and listing every greyed button with its handler. It found two
+more:
+
+| | |
+|---|---|
+| **Show** on the Transfer Data card | the office's own. `toggleT6TransferPanel` toggles `hidden` and remembers which cards are open, and that is all it does. |
+| **🔍 View** on a Seed Audit bag | a verified Seed Audit locks the WHOLE tab, and **a bag that TALLIED shows the button and no thumbnail** — so the picture behind *AI counted 250* could not be looked at at all once anybody signed, on the one tab whose own heading says THE PHOTO IS THE SEED COUNT. |
+| **👁** on a Tab 3 edit map | reachable in one way — somebody opens Edit and the card is signed from the strip under them — and in exactly that moment the map is what they were checking. |
+
+**THREE THINGS WERE LEFT SHUT ON PURPOSE**, and each is a write wearing a
+read-only-looking verb: `openActionLog` and `toggleT3AdjTray` both OPEN A
+FORM that writes, and `toggleT3EditRow` is Edit, which the test already
+holds to refusing by name. **A fold is not read-only because it is a fold**
+— it is read-only when what it opens cannot change anything.
+
+**AND `viewT6Doc` NEEDED NOTHING**, which was checked rather than assumed:
+the maps panel is an overlay OUTSIDE the row, with a read-only state of its
+own (`t6GalleryLocked` hides Add, Replace and Remove and keeps View), so no
+row lock ever reaches it.
+
+**WHAT THE TEST HAD TO LEARN, and both make a check pass over the thing it
+is for:**
+
+- **`el.click()` IS NOT A PRESS.** It runs the handler whatever the
+  stylesheet says, so *pressing it opens the list* was green on the broken
+  build — over a button `pointer-events:none` had made unreachable, which
+  IS the fault. `elementFromPoint` at the button's centre is the honest
+  question: if somebody put a finger there, what would they hit. A failure
+  now prints what it hit, because an element OVER the button and a button
+  with **no box at all** want opposite answers.
+- **THE SUB-TAB HAS TO BE THE ONE THE OFFICE IS STANDING ON.** Tab 6 opens
+  on Main Culling and the Transfer Data panel is `display:none` behind it,
+  so the card has no box, `elementFromPoint` answers the modal backdrop,
+  and the whole finger check is about something nobody can see.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline. Sections 8 and 9 of
+`tests/a_verified_row_is_shut.cjs` take it to 49 checks, **3 red on the
+previous build**, the first in the office's own sentence. **Each section
+opens with its own CONTROL and rests on it**: *+ Another from U7* and *🗑
+Delete* going dead are what prove the lock landed at all, since Show and
+View carry `.mjm-review-allow` and are live by construction — a section
+without them would pass just as green on a build that locked nothing.
+
 ## A tray empties every way the seedlings leave, not two of them
 
 Tray Status read **P3 · 230 (81)** over a batch with nothing standing in P3,

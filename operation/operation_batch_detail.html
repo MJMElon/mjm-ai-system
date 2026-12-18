@@ -6101,7 +6101,14 @@
                                                 <div id="t3e-map-preview-${idx}" class="hidden items-center gap-1.5 p-2 border border-[#e8dcc8] rounded-xl bg-white shadow-sm mt-1">
                                                     <div class="w-9 h-9 rounded-lg bg-cover bg-center shrink-0 border border-[#e8dcc8] cursor-pointer" id="t3e-map-thumb-${idx}" title="View map"></div>
                                                     <span class="text-[9px] font-bold text-[#4a7a2e] uppercase flex-1 truncate">✅ Map attached</span>
-                                                    <button type="button" class="w-6 h-6 bg-[#f0f8ec] text-[#4a7a2e] rounded hover:bg-[#c3e6cb] flex items-center justify-center text-xs" onclick="viewT3EditMap(${idx})">👁</button>
+                                                    <!-- mjm-review-allow: looking at the map is not
+                                                         changing it. The form is reachable while
+                                                         locked only in one way — somebody opens Edit
+                                                         and the card is signed from the strip under
+                                                         them — and in exactly that moment the map is
+                                                         the thing they were checking. ✕ beside it
+                                                         removes one, and stays shut. -->
+                                                    <button type="button" class="mjm-review-allow w-6 h-6 bg-[#f0f8ec] text-[#4a7a2e] rounded hover:bg-[#c3e6cb] flex items-center justify-center text-xs" onclick="viewT3EditMap(${idx})">👁</button>
                                                     <button type="button" class="w-6 h-6 bg-[#fff5f5] text-[#a83020] rounded hover:bg-[#f8d7da] flex items-center justify-center text-xs" onclick="removeT3EditMap(${idx})">✕</button>
                                                 </div>
                                             </div>
@@ -10295,7 +10302,14 @@
                         <div class="t8-verify-result hidden mt-1 text-[10px] font-black"></div>
                         <img class="t8-photo-thumb hidden mt-2 rounded-lg border border-[#e8dcc8] cursor-pointer w-full" style="max-height:160px;object-fit:contain;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
                         <div class="t8-photo-actions hidden mt-2 grid grid-cols-2 gap-2">
-                            <button type="button" class="text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="viewBagPhoto('${rowId}')">🔍 View</button>
+                            <!-- mjm-review-allow: THE PHOTO IS THE SEED COUNT, so a signed
+                                 report is the one it is most asked of. A verified Seed Audit
+                                 locks this whole tab, and a bag that TALLIED shows the button
+                                 and no thumbnail — so without this the picture behind "AI
+                                 counted 250" could not be looked at at all once anybody
+                                 signed. Viewing changes nothing; Delete beside it does, and
+                                 stays shut. -->
+                            <button type="button" class="mjm-review-allow text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="viewBagPhoto('${rowId}')">🔍 View</button>
                             <button type="button" class="text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center gap-1" onclick="deleteBagPhoto('${rowId}')">🗑 Delete</button>
                         </div>
                     </div>
@@ -15309,7 +15323,21 @@ Thank you.`;
                             </div>
                             <!-- The two buttons underneath, at the left. Stacked and the same
                                  width, so Show is always in the same place however long the
-                                 plot name makes the button above it. -->
+                                 plot name makes the button above it.
+
+                                 AND ONE OF THEM IS A WRITE AND THE OTHER IS NOT, which is
+                                 the whole of why only one carries .mjm-review-allow. This
+                                 card is verified in its own right, so a signature shuts it
+                                 — correctly for "+ Another from U7", which adds a movement,
+                                 and wrongly for Show, which only unfolds the movements that
+                                 are already there. The office met it on their own U7:
+
+                                     "verify了还是要可以按show"
+
+                                 A verified card is the one most worth looking INTO, and it
+                                 was the one card whose list could not be opened. Same rule
+                                 as Print and Download on a signed-off report, and as the
+                                 drone-map chip two rows up: READ-ONLY STAYS LIVE. -->
                             <div class="flex flex-col items-stretch gap-2 mt-3 w-fit">
                                 <button type="button" onclick="addT6TransferRecord(${i})"
                                     class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#e8dcc8]
@@ -15318,7 +15346,7 @@ Thank you.`;
                                     <span class="text-sm leading-none">+</span> Another from ${_t6Esc(p.plot)}
                                 </button>
                                 <button type="button" onclick="toggleT6TransferPanel(${i})" id="${rowId}-tr-toggle"
-                                    class="px-3 py-1.5 rounded-lg border border-[#d8cbb4] bg-white text-[#5b4a33]
+                                    class="mjm-review-allow px-3 py-1.5 rounded-lg border border-[#d8cbb4] bg-white text-[#5b4a33]
                                            text-[10px] font-black uppercase tracking-widest hover:bg-[#f5efe4]">Show</button>
                             </div>
                         </div>
