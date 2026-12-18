@@ -322,6 +322,18 @@ async function open(browser, port, level, tab) {
     await page.waitForFunction(() => window.__RPC.some((c) => c.fn === 'seal_list' && c.args.p_search === '9655'), null, { timeout: 3000 }).catch(() => {});
     is(await page.evaluate(() => window.__RPC.some((c) => c.fn === 'seal_list' && c.args.p_search === '9655')), true,
       'a typed seal number is asked of the database');
+    // A search shows EVERY match, whichever block it is in, and sums them.
+    // (The stub answers all six segments to any search.)
+    await page.waitForSelector('[data-search-total]', { timeout: 3000 }).catch(() => {});
+    is(await page.$$eval('#list-table [data-part]', (e) => e.map((x) => x.dataset.part).join(',')), 'cust,cab,used',
+      'a search lists the matches of all three blocks, not only the block pressed');
+    is(await page.$eval('[data-search-total]', (e) => e.textContent).catch(() => null), '11,000', 'and the qty of the whole search is summed above them');
+    is(await page.$$eval('#list-table [data-list-total]', (e) => e.map((x) => x.textContent).join('|')), '2,400|8,000|600',
+      'each block of the search ends in its own Total');
+    await page.click('#nb-cab');
+    await page.waitForFunction(() => !document.querySelector('[data-search-total]'), null, { timeout: 3000 }).catch(() => {});
+    is(await page.$eval('#q', (e) => e.value), '', 'pressing a block clears the search and shows that block');
+    is(await page.$eval('#list-table [data-list-total]', (e) => e.textContent).catch(() => null), '8,000', 'and a plain list carries a Total row too');
 
     // ── Seal at HQ: three blocks, ONE view under them ──
     await page.click('[data-tab="hq"]');

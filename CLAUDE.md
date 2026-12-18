@@ -10299,6 +10299,8 @@ across pending and scanned, so a range part-scanned still reads as one
 start and end, and its View consent opens the `mobile_consent_records`
 row (`select *`, so a column a database lacks cannot refuse the read).
 
+**A search shows EVERY match, whichever block it is in** (*"Seal Manage不能有少的，如果Search就是看到全部。然后Sum up qty"*): it used to be narrowed to the block pressed, so a seal on Seal used read "nothing here" from Seal with Customer. With a search the list is one section per block that has a match, each with its own Total row, and the search total above them (`renderList` / `renderView`). Every list, searched or not, ends in a Total of its Qty. Pressing a block clears the search. The block figures stay unsearched.
+
 **Seal used says how each seal went out** (`loadUsedScans`, `usedCell`):
 the scan rows are read by DO number, and each run shows how many were
 scanned, keyed by hand (`keyed_by_hand`, `RUN_ME_scan_keyed_by_hand.sql`)

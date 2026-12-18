@@ -78,6 +78,7 @@
      which beat the text-right class on a number column. */
   table.t .text-right { text-align:right; }
   table.t .text-center { text-align:center; }
+  table.t tfoot tr.sum-row td { border-top:1.5px solid #cbd5e1; background:#f8fafc; padding:8px; }
   table.t td { padding:10px 8px; border-bottom:1px solid #f1f5f9; font-weight:700; color:#334155; vertical-align:top; }
   .badge { display:inline-block; padding:3px 9px; border-radius:99px; font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
   /* One colour per state, the same four on every screen that shows a seal:
@@ -1362,6 +1363,10 @@ function renderBlocks() {
 document.querySelectorAll('[data-nv]').forEach((el) => el.addEventListener('click', () => {
   nurseryView = el.dataset.nv;
   nurserySort = nurserySortOf[nurseryView] || 'asc';
+  // A search shows every block at once, so pressing one means "show me
+  // this block": the search is cleared and the whole block comes back.
+  const qi = document.getElementById('q');
+  if (qi.value.trim()) { qi.value = ''; renderBlocks(); loadList(); return; }
   renderBlocks(); renderList();
 }));
 
@@ -1400,28 +1405,55 @@ function scanCell(r) {
    (shared/RUN_ME_every_scanned_seal_is_listed.sql) */
 const onNoConsent = (r) => r.allocation_id === null;
 // The list of whichever block is pressed.
+/* THE LIST UNDER THE BLOCKS. With nothing typed it is the block pressed.
+   WITH A SEARCH IT IS EVERY MATCH, whichever block it is in: the search
+   used to be narrowed to the pressed block, so a seal with a customer read
+   "nothing here" while it sat on Seal used. Each block with a match is its
+   own table with its own total, and the total of the whole search is above
+   them. The block figures stay the whole nursery, unsearched. */
+function viewList(key) {
+  let list = rows.filter((r) => NURSERY_VIEW[key].states.includes(r.seg_status));
+  if (key === 'cust') list = mergeRuns(list, true);
+  return list.sort(bySeal);
+}
 function renderList() {
-  const view = NURSERY_VIEW[nurseryView];
-  let list = rows.filter((r) => view.states.includes(r.seg_status));
-  if (nurseryView === 'cust') list = mergeRuns(list, true);
-  list.sort(bySeal);
   const q = document.getElementById('q').value.trim();
-  document.getElementById('nv-title').textContent = view.title;
   const box = document.getElementById('list-table');
+  if (!q) {
+    document.getElementById('nv-title').textContent = NURSERY_VIEW[nurseryView].title;
+    renderView(nurseryView, viewList(nurseryView), box, false);
+    return;
+  }
+  document.getElementById('nv-title').textContent = 'Search: ' + q;
+  const parts = ['cust', 'cab', 'used'].map((k) => ({ k, list: viewList(k) })).filter((p) => p.list.length);
+  if (!parts.length) { box.innerHTML = '<div class="py-6 text-center text-slate-400">Nothing matches this search.</div>'; return; }
+  const all = sumQty(parts.reduce((t, p) => t.concat(p.list), []));
+  box.innerHTML = '<div class="srch-total flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-3 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">'
+    + '<span class="font-bold">Total: <span class="mono" data-search-total>' + fmt(all) + '</span> seals</span>'
+    + parts.map((p) => '<span class="text-slate-500 text-[12px]">' + esc(NURSERY_VIEW[p.k].title) + ': <b class="mono">' + fmt(sumQty(p.list)) + '</b></span>').join('')
+    + '</div>'
+    + parts.map((p) => '<div class="srch-part mb-4" data-part="' + p.k + '"><div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">'
+      + esc(NURSERY_VIEW[p.k].title) + '</div><div class="srch-body"></div></div>').join('');
+  parts.forEach((p) => renderView(p.k, p.list, box.querySelector('[data-part="' + p.k + '"] .srch-body'), true));
+}
+function renderView(key, list, box, searching) {
   if (!list.length) {
-    box.innerHTML = '<div class="py-6 text-center text-slate-400">' + (q ? 'Nothing here matches this search.'
-      : nurseryView === 'cust' ? 'No seals with a customer waiting to be collected.'
-      : nurseryView === 'cab' ? 'The MJM Nursery cabinet is empty.' : 'No seals used yet.') + '</div>';
+    box.innerHTML = '<div class="py-6 text-center text-slate-400">' + (searching ? 'Nothing here matches this search.'
+      : key === 'cust' ? 'No seals with a customer waiting to be collected.'
+      : key === 'cab' ? 'The MJM Nursery cabinet is empty.' : 'No seals used yet.') + '</div>';
     return;
   }
   const head = (cols) => '<table class="t"><thead><tr>' + sortHead() + '<th class="text-right">Qty</th>' + cols + '</tr></thead><tbody>';
-  if (nurseryView === 'cab') {
+  // The foot: the sum of the Qty column, in the Qty column.
+  const foot = (rest) => '</tbody><tfoot><tr class="sum-row"><td class="font-bold">Total</td><td class="text-right mono font-bold" data-list-total>'
+    + fmt(sumQty(list)) + '</td><td colspan="' + rest + '"></td></tr></tfoot></table>';
+  if (key === 'cab') {
     box.innerHTML = head('<th>Received</th>')
       + list.map((r) => '<tr>' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td><td class="text-slate-500">' + fmtDate(r.consent_at) + '</td></tr>').join('')
-      + '</tbody></table>';
+      + foot(1);
     return;
   }
-  if (nurseryView === 'used') {
+  if (key === 'used') {
     box.innerHTML = head('<th>Scanned</th><th>Customer</th><th>DO number</th><th>DO date</th><th></th>')
       + list.map((r) => '<tr class="' + usedRowCls(r) + '">' + sealCell(r) + '<td class="text-right mono">' + fmt(r.qty) + '</td>' + usedCell(r) + custCell(r)
         + '<td class="mono">' + esc(r.do_number || '—') + '</td><td>' + fmtDate(doDates[r.do_number]) + '</td>'
@@ -1430,7 +1462,7 @@ function renderList() {
         + (maySettleSeal() && !onNoConsent(r) ? '<button class="ico-btn ico-edit" data-used-edit="' + list.indexOf(r) + '" title="Edit seal number" aria-label="Edit seal number">' + ICON_PEN + '</button>'
           + '<button class="ico-btn ico-del" data-used-del="' + list.indexOf(r) + '" title="Delete seal" aria-label="Delete seal">' + ICON_BIN + '</button>' : '')
         + '</div></td></tr>').join('')
-      + '</tbody></table>'
+      + foot(5)
       + '<div class="sl-key mt-2"><span class="use-pill use-scan">scanned</span> <span class="use-pill use-typed">keyed by hand</span> <span class="use-pill use-none">not scanned</span></div>';
     box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
     box.querySelectorAll('[data-used-edit]').forEach((b) => b.addEventListener('click', () => openUsedChange(list[Number(b.dataset.usedEdit)], 'edit')));
@@ -1444,7 +1476,7 @@ function renderList() {
         ? '<button class="btn btn-soft btn-sm" data-consent="' + esc(r.consent_ids.join(',')) + '">View consent</button> ' : '')
       + (onNoConsent(r) ? '<span class="text-[11px] text-slate-400" title="Scanned on an order whose consent does not name these seals">Not on consent</span>'
         : '<button class="btn btn-soft btn-sm" data-keydo="' + list.indexOf(r) + '" title="Seals that went out without being scanned">Key DO</button>') + '</td></tr>').join('')
-    + '</tbody></table>';
+    + foot(4);
   box.querySelectorAll('[data-consent]').forEach((b) => b.addEventListener('click', () => openConsent(b.dataset.consent.split(','))));
   box.querySelectorAll('[data-keydo]').forEach((b) => b.addEventListener('click', () => {
     const r = list[Number(b.dataset.keydo)];
