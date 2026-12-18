@@ -15428,6 +15428,13 @@ a card dropped ON another card swaps places with it** (*"drag去隔壁，隔壁�
 位置"*), the other one lit orange while it is under; dropped on empty floor it stays
 where it is let go. Nothing to run in the database.
 
+**A PN BATCH CAN BE MARKED PENDING CULLING** (*"Default就是Active，如果Pending Culled，Dashboard会直接扣除，但是Table里面还是会有"*):
+the Details table carries a Status per tray and batch, Active or Pending Culling (a select for an Operation admin, a pill
+for everybody else). Pending Culling comes off the age cards and the Total seedlings card, which say how many were left out;
+the table keeps the row and its group total. One `nops_maint_config` row, key `bev_pn_status`, `{byRow:{"P3|230":{s,by,at}}}`,
+read again before each write, and a tray and batch no longer standing is dropped from it (it is not drawn anyway). Nothing to
+run in the database.
+
 **THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
 the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
 an age card shows its own group, an empty group says so, and pressing the open card again closes it.

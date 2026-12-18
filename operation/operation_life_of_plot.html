@@ -614,6 +614,11 @@
         .lp-pns-tbl tr.g td { background:#f3f7f3; font-weight:700; color:var(--ink); }
         .lp-pns-tbl tr.g td .ag { display:inline-block; min-width:30px; padding:0 6px; margin-right:8px; border-radius:4px; text-align:center; }
         .lp-pns-wrap { overflow-x:auto; }
+        .lp-pns-card .s.pend { color:#b45309; font-weight:600; }
+        .lp-pns-tbl tr.pend td { background:#fff7ed; }
+        .lp-pns-st { font:inherit; font-size:12px; padding:3px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+        .lp-pns-pill { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; background:#e8f3ec; color:var(--g-700); }
+        .lp-pns-pill.pend { background:#ffedd5; color:#b45309; }
         .lp-pn-canvas { position:absolute; left:0; top:0; transform-origin:0 0; }
         .lp-pn-card { position:absolute; display:flex; flex-direction:column; background:#fff; border:1px solid #b9c4bd; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(16,40,24,.06); }
         .lp-pn-card.h { flex-direction:row; }
@@ -911,6 +916,16 @@
         if (v && isFinite(v.zoom)) { BEV_PN_ZOOM = Math.max(0.3, Math.min(1.5, +v.zoom)); BEV_PN_PAN = { x: +v.x || 0, y: +v.y || 0 }; }
     } catch (e) {}
     const BEV_PN_KEY = 'bev_pn_layout';
+    /* A status per tray and batch on the PN details table (the office: Active or
+       Pending Culling, default Active). Pending Culling comes off the age cards
+       and the Total card only; the table keeps the row and its own totals. One
+       row of nops_maint_config, key bev_pn_status, {byRow:{"P3|230":{s,by,at}}}.
+       A tray and batch no longer standing is simply not drawn, and its entry is
+       dropped on the next save. */
+    const BEV_PN_ST_KEY = 'bev_pn_status';
+    let BEV_PN_STATUS = {};
+    const pnStKey = r => lpNurKey(r.plot) + '|' + lpNurKey(r.batch);
+    const pnPending = r => (BEV_PN_STATUS[pnStKey(r)] || {}).s === 'pending';
     const BEV_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const bevMonth = ym => (ym ? BEV_MON[+ym.slice(5, 7) - 1] + ym.slice(0, 4) : '');
     const bevDay = d => (d ? +d.slice(8, 10) + ' ' + BEV_MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '');
@@ -930,7 +945,9 @@
             _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_KEY).maybeSingle().then(r => r, () => ({})),
             soft(lpFetchAll(() => _supabase.from('shared_do_records').select('status, remark, plot_1, qty_1, batch_1, plot_2, qty_2, batch_2, plot_3, qty_3, batch_3, plot_4, qty_4, batch_4, plot_5, qty_5, batch_5'))),
             soft(L(['DTone_Nursery_Qty'])),
-        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos, dtone]) => {
+            _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_ST_KEY).maybeSingle().then(r => r, () => ({})),
+        ]).then(([plots, balance, trans, seeds, hgt, trays, planted, cull1, cal, xfer, lay, dos, dtone, st]) => {
+            try { BEV_PN_STATUS = (st && st.data && st.data.txt_value) ? (JSON.parse(st.data.txt_value).byRow || {}) : {}; } catch (e) { BEV_PN_STATUS = {}; }
             try { BEV_PN_LAYOUT = (lay && lay.data && lay.data.txt_value) ? (JSON.parse(lay.data.txt_value).byTray || {}) : {}; } catch (e) { BEV_PN_LAYOUT = {}; }
             let trayRows = [];
             try {
@@ -1032,6 +1049,7 @@
                 PN_SUM_PICK = PN_SUM_PICK === c.dataset.bucket ? null : c.dataset.bucket;
                 renderPnSummary();
             });
+            box.addEventListener('change', e => { const s = e.target.closest('[data-pnst]'); if (s) pnSetStatus(s.dataset.pnst, s.value, s); });
         }
         const rows = bevRowsOf('PN');
         if (!rows.length) { box.innerHTML = ''; return; }
@@ -1040,20 +1058,45 @@
         const list = PN_BUCKETS.concat(groups.x ? [{ k: 'x', t: 'No age' }] : []);
         const bgOf = k => PN_AGE_BG(k === 'x' ? null : k === '4' ? 4 : +k);
         const on = k => (PN_SUM_PICK === k ? ' on' : '');
-        const cards = list.map(b => { const g = groups[b.k] || [];
-            return `<div class="lp-pns-card${on(b.k)}" role="button" tabindex="0" data-bucket="${b.k}" style="--c:${bgOf(b.k)}"><div class="k">${b.t}</div>`
-                + `<div class="v">${nf(g.reduce((t, r) => t + r.qty, 0)) || 0}</div><div class="s">seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</div></div>`; }).join('');
+        // The cards count Active only; Pending Culling is said under the figure.
+        const sumOf = g => g.reduce((t, r) => t + r.qty, 0);
+        const cardHtml = (k, title, g, extra, style) => { const act = g.filter(r => !pnPending(r)), pend = g.filter(pnPending);
+            return `<div class="lp-pns-card${extra}${on(k)}" role="button" tabindex="0" data-bucket="${k}" style="${style}"><div class="k">${title}</div>`
+                + `<div class="v">${nf(sumOf(act)) || 0}</div><div class="s">${k === 'all' ? '' : 'seedlings · '}${act.length} ${act.length === 1 ? 'batch' : 'batches'}</div>`
+                + (pend.length ? `<div class="s pend">${nf(sumOf(pend))} pending culling not counted</div>` : '') + '</div>'; };
+        const cards = list.map(b => cardHtml(b.k, b.t, groups[b.k] || [], '', `--c:${bgOf(b.k)}`)).join('');
+        const mayStatus = lpMayEditSettings();
+        const stCell = r => { const p = pnPending(r), k = esc(pnStKey(r));
+            return mayStatus
+                ? `<td><select class="lp-pns-st" data-pnst="${k}"><option value="active"${p ? '' : ' selected'}>Active</option><option value="pending"${p ? ' selected' : ''}>Pending Culling</option></select></td>`
+                : `<td><span class="lp-pns-pill${p ? ' pend' : ''}">${p ? 'Pending Culling' : 'Active'}</span></td>`; };
         const body = list.filter(b => (groups[b.k] || []).length && (PN_SUM_PICK === 'all' || PN_SUM_PICK === b.k)).map(b => { const g = groups[b.k].slice()
                 .sort((x, y) => (pnNum(x.plot) || 999) - (pnNum(y.plot) || 999) || lpNatural(x.plot, y.plot) || lpNatural(x.batch, y.batch));
-            return `<tr class="g"><td colspan="7"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</td></tr>`
-                + g.map(r => `<tr><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
-                    + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${pnCm(r)}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td></tr>`).join(''); }).join('');
-        const all = rows.reduce((t, r) => t + r.qty, 0);
-        const total = `<div class="lp-pns-card tot${on('all')}" role="button" tabindex="0" data-bucket="all" style="--c:var(--g-700)"><div class="k">Total seedlings</div><div class="v">${nf(all) || 0}</div><div class="s">${rows.length} ${rows.length === 1 ? 'batch' : 'batches'}</div></div>`;
+            return `<tr class="g"><td colspan="8"><span class="ag" style="background:${bgOf(b.k)}">${b.t}</span>${nf(g.reduce((t, r) => t + r.qty, 0))} seedlings · ${g.length} ${g.length === 1 ? 'batch' : 'batches'}</td></tr>`
+                + g.map(r => `<tr${pnPending(r) ? ' class="pend"' : ''}><td>${esc(r.plot)}</td><td>${esc(r.batch)}</td><td title="${esc(r.breed || '')}">${esc(MJMBirdEye.breedShort(r.breed) || '–')}</td>`
+                    + `<td class="n">${nf(r.qty)}</td><td>${r.planted ? bevDay(r.planted) : '–'}</td><td class="n">${pnCm(r)}</td><td class="n">${r.age == null ? '–' : r.age + 'm'}</td>${stCell(r)}</tr>`).join(''); }).join('');
+        const total = cardHtml('all', 'Total seedlings', rows, ' tot', '--c:var(--g-700)');
         const picked = PN_SUM_PICK === 'all' || list.some(b => b.k === PN_SUM_PICK);
         if (!picked) PN_SUM_PICK = null;
         box.innerHTML = `<div class="lp-pns-grid">${total}${cards}</div>`
-            + (!PN_SUM_PICK ? '' : !body ? '<div class="panel lp-pns-none">No batches in this age group.</div>' : `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th></tr></thead><tbody>${body}</tbody></table></div>`);
+            + (!PN_SUM_PICK ? '' : !body ? '<div class="panel lp-pns-none">No batches in this age group.</div>' : `<div class="panel lp-pns-wrap"><table class="lp-pns-tbl"><thead><tr><th>Tray</th><th>Batch</th><th>Breed</th><th class="n">Qty</th><th>Planting date</th><th class="n">Height</th><th class="n">Age</th><th>Status</th></tr></thead><tbody>${body}</tbody></table></div>`);
+    }
+    /* One change is one write: the row is read again first so another person
+       change is not lost, entries for trays and batches no longer standing are
+       dropped, and a refused write puts the box back. */
+    async function pnSetStatus(key, val, sel) {
+        if (!lpMayEditSettings()) { renderPnSummary(); return; }
+        if (sel) sel.disabled = true;
+        let who = ''; try { who = (MJMAccess.user() || {}).email || ''; } catch (e) {}
+        let cur = {};
+        try { const r = await _supabase.from('nops_maint_config').select('txt_value').eq('key', BEV_PN_ST_KEY).maybeSingle(); cur = (r && r.data && r.data.txt_value) ? (JSON.parse(r.data.txt_value).byRow || {}) : {}; } catch (e) { cur = Object.assign({}, BEV_PN_STATUS); }
+        if (val === 'pending') cur[key] = { s: 'pending', by: who, at: new Date().toISOString() }; else delete cur[key];
+        const standing = new Set(bevRowsOf('PN').map(pnStKey));
+        Object.keys(cur).forEach(k => { if (!standing.has(k)) delete cur[k]; });
+        const { error } = await _supabase.from('nops_maint_config').upsert({ key: BEV_PN_ST_KEY, txt_value: JSON.stringify({ byRow: cur }), note: 'Bird Eye View PN batch status', updated_by: who, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) alert('The status was not saved: ' + (error.message || error));
+        else BEV_PN_STATUS = cur;
+        renderPnSummary();
     }
     function renderBevPn() {
         const cv = document.getElementById('lp-pn-canvas');
