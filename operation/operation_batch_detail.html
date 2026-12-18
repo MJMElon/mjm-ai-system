@@ -10694,7 +10694,7 @@
            the corners as [y, x] (0–1000), or null if they cancel. Nothing is
            counted until the tray is marked, so a seed or a stray object off
            the tray can never be counted. A tap near a marked corner moves it. */
-        function _seedPickBoard(dataUrl, initialQuad) {
+        function _seedPickBoard(dataUrl, initialQuad, why = '') {
             return new Promise((resolve, reject) => {
                 const img = new Image();
                 img.onerror = () => reject(new Error('photo could not be read'));
@@ -10707,7 +10707,7 @@
                     ov.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,0.75);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;';
                     ov.innerHTML =
                         '<div style="color:#fff;font-size:13px;font-weight:700;text-align:center;max-width:640px;line-height:1.5;">' +
-                          'Tap the four corners of the seed tray.' +
+                          (why ? why + '<br>' : '') + 'Tap the four corners of the seed tray.' +
                           '<div style="font-weight:400;opacity:0.85;font-size:12px;">Only seeds inside these four corners are counted. Tap a corner again to move it.</div>' +
                         '</div>' +
                         '<canvas style="max-width:100%;max-height:66vh;background:#000;border-radius:6px;touch-action:none;cursor:crosshair;"></canvas>' +
@@ -11446,8 +11446,8 @@
                    picture opens with the corners in use already on it, so only
                    the wrong ones need moving. */
                 const quad = manual
-                    ? await _seedPickBoard(source, st.quad || (await _seedFindBoard(source)))
-                    : (st.quad || (await _seedFindBoard(source)) || await _seedPickBoard(source, null));
+                    ? await _seedPickBoard(source, st.quad || (await _seedFindBoard(source)), 'You asked to mark the corners. The outline starts where the photo was counted.')
+                    : (st.quad || (await _seedFindBoard(source)) || await _seedPickBoard(source, null, 'The tray could not be found from the photo, so mark its four corners.'));
                 if (!quad) { say('text-[#c07820]', 'Recount cancelled — the count is unchanged.'); return; }
                 say('text-[#c07820]', '⏳ Counting the same photo again…');
 
@@ -11526,7 +11526,7 @@
                 dataUrl = await _seedCompressImage(dataUrl);
                 /* The board is found from the photo. Only when that fails does the
                    person mark the four corners by hand. */
-                const quad = (await _seedFindBoard(dataUrl)) || await _seedPickBoard(dataUrl, null);
+                const quad = (await _seedFindBoard(dataUrl)) || await _seedPickBoard(dataUrl, null, 'The tray could not be found from the photo, so mark its four corners.');
                 if (!quad) {
                     if (el) { el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#c07820]'; el.innerHTML = 'Not counted — the tray corners were not marked.'; }
                     return;
