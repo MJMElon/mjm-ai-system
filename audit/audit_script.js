@@ -212,7 +212,7 @@ async function loadRecords(){
       // batches never have a Transplanted log (they only have Planted
       // and later Transplanted OUT to a main nursery plot).
       sb.select('shared_inventory_logs',
-                'select=batch_name,plot_name,transaction_type,breed_name'
+                'select=batch_name,plot_name,transaction_type,breed_name,transaction_date,created_at,remark,quantity_change'
               + '&' + MJMAuditRoster.LOG_FILTER)
         .catch(e => { console.warn('[plot-audit] life-stage logs load failed:', e); return []; }),
       sb.select('audit_batches', 'select=nursery,plot,batch_no,breed')

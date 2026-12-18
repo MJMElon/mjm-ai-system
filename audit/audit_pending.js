@@ -184,7 +184,7 @@
            empty, which is the bug audit_script.js carries a comment
            about. */
         sb.select('shared_inventory_logs',
-              'select=plot_name,batch_name,transaction_type,transaction_date,created_at'
+              'select=plot_name,batch_name,transaction_type,transaction_date,created_at,quantity_change,remark'
             + '&transaction_type=in.(Planted,Transplanted,Transplanted_Premium,Transplanted_DoubleTone)')
           .catch(soft('shared_inventory_logs')),
         sb.select('audit_batches',
@@ -226,6 +226,14 @@
       const plot = canonPlot(r.plot_name), batch = trim(r.batch_name);
       if (plot && batch) balance[plot + '|' + batch] = Number(r.qty || 0);
     });
+    /* The Pre Nursery: the view holds no PN row, so the trays owed a walk
+       come off the ledger by the one rule in audit_roster.js (1 to 4 months
+       old, still in the tray). Without that file PN reads as before. */
+    if (typeof MJMAuditRoster !== 'undefined' && MJMAuditRoster.pnStanding) {
+      const pn = MJMAuditRoster.pnStanding(logRows, canonPlot,
+        p => PLOT_TO_NURSERY[p] === 'PN');
+      Object.keys(pn).forEach(k => { if (!(k in balance)) balance[k] = pn[k]; });
+    }
 
     /* ── Audits, indexed by batch and carrying every date they hold ──
        Several audits of one batch across months is normal, and each

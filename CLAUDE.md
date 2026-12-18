@@ -1401,6 +1401,32 @@ pages in a real browser. Three things it had to learn:
   several module scripts reference it bare, so an absent one throws past
   whatever runs next.
 
+## The Pre Nursery trays an auditor walks: 1 to 4 months old, still in the tray
+
+`shared_plot_batch_balance` holds no PN row, so after it was narrowed to the
+main nursery every PN batch read Not Required and the auditors had no PN work
+from 22 Sep on. The office gave the rule: *"用batch来判断 先找出0个月到4个月的
+batch 然后再找出他们在哪一个tray"*, then *"刚种下几天的不用"* and *"只剩几十棵零头
+的tray不用"*. `MJMAuditRoster.pnStanding` in `audit/audit_roster.js` is it, put
+into the same map the gate reads by `build()` (Plot Condition, Seedling
+Height) and by `audit_pending.js` (the To Do board, which now loads the roster
+file too):
+
+- **1 to 4 whole months old**, off the batch's earliest `Planted` day. A batch
+  sown days ago is 0 months and waits.
+- **The tray still holds more than a fifth of what was sown into it.** A
+  transplant names its source trays in the remark; one naming several comes
+  off them IN ORDER, each up to what is left, the rest on the last. Only
+  transplants dated on or before today count.
+- **Logs with no quantity answer nothing**, so an old offline copy leaves the
+  gate as it was. A key the main nursery view already answers is never
+  overwritten.
+
+Checked on the real ledger: on 22 Sep it names exactly what was measured in
+September (270 P31 P32, 271 to 275), and in December 278 to 281. 282 (sown
+1 Dec) joins on 1 Jan. `tests/the_pre_nursery_trays_owed_a_walk.cjs`.
+Nothing to run in the database.
+
 ## A batch's height is a join, because the form never asked for the batch
 
 Seedling Height in the Pre-Nursery is audited **plot by plot** — the form has
