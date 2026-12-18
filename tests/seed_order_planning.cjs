@@ -73,6 +73,43 @@ ok(ry['2026-11'].ordered === 10000 && ry['2026-12'].ordered === 35000, 'ordered 
 ok(ry['2026-11'].received === 25000 && ry['2026-12'].received === 19000, 'received = Seeds In of the month, DO quantity', [ry['2026-11'].received, ry['2026-12'].received]);
 ok(ry['2026-12'].toOrder === 0 && ry['2026-11'].toOrder === Math.max(0, ry['2026-11'].planned - 10000), 'still to order = planned less ordered, never below nought');
 
+console.log('\n1b. breed, IP, schedule, planning grid');
+ok(safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b)).join()) === 'AAR,UP,IOI,UP', 'the three families: AAR, UP, IOI', safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b))));
+ok(safe(() => SP.breedGroup('', 'Kimia Utama Sdn Bhd')) === 'AAR', 'no breed: the supplier names it (Kimia Utama sells AAR)');
+const Mk = safe(() => SP.match([{ id: 9, supplier: 'KIMIA UTAMA SDN BHD', breed: 'AAR HYBRIDA 1S', order_date: '2026-10-01' }], [{ id: 91, order_id: 9, due_date: '2026-11-15', qty: 10000 }], recs, []), null);
+ok(Mk && (Mk.byDelivery[91] || []).map(r => r.batch).join() === '281', 'an order through an agent matches on the breed: Kimia AAR takes 281', Mk && Mk.byDelivery[91]);
+ok(safe(() => SP.addMonths('2026-11-30', 3)) === '2027-02-28' && safe(() => SP.addMonths('2026-12-01', 3)) === '2027-03-01', 'an IP is good for 3 calendar months, 30 Nov runs to 28 Feb', [safe(() => SP.addMonths('2026-11-30', 3))]);
+const ipS = (d, r) => safe(() => SP.ipState(d, r || [], today, 3).state);
+ok(ipS({ qty: 10, due_date: '2027-01-10' }) === 'none', 'no IP date: Not applied');
+ok(ipS({ qty: 10, due_date: '2027-02-10', ip_applied_on: '2026-12-01' }) === 'valid', 'applied 1 Dec for a 10 Feb delivery: valid');
+ok(ipS({ qty: 10, due_date: '2027-04-10', ip_applied_on: '2026-12-01' }) === 'short', 'applied 1 Dec for a 10 Apr delivery: it runs out first');
+ok(ipS({ qty: 10, due_date: '2026-12-10', ip_applied_on: '2026-08-01' }) === 'expired', 'run out on 1 Nov with the delivery not in: Expired');
+ok(ipS({ qty: 10, due_date: '2026-12-10', ip_applied_on: '2026-08-01' }, [{ qty: 10 }]) === 'done', 'a delivery that arrived: the IP has done its job');
+const SY = safe(() => SP.scheduleYear(2026, orders, dels, Mx, recs), null);
+ok(SY && SY.orders.length === 2 && SY.ordered['2026-12'] === 35000 && SY.ordered['2026-11'] === 10000, 'the 2026 schedule: two live orders, 10,000 due in Nov and 35,000 in Dec, the cancelled one left out', SY && [SY.orders.length, SY.ordered['2026-11'], SY.ordered['2026-12']]);
+ok(SY && SY.received['2026-11'] === 25000 && SY.received['2026-12'] === 19000, 'received in the month each batch ARRIVED: 281 and 282 in Nov, 283 and 284 in Dec', SY && [SY.received['2026-11'], SY.received['2026-12']]);
+const s1 = SY && SY.orders.find(x => x.o.id === 1);
+ok(s1 && s1.total === 40000 && s1.have === 29000 && s1.pct === 72.5 && s1.outstanding === 11000, 'order 1: 29,000 of 40,000 is 72.5%, 11,000 outstanding', s1 && [s1.total, s1.have, s1.pct, s1.outstanding]);
+ok(SY && SY.allSeedsIn['2026-05'] === 10000 && SY.received['2026-05'] === 0, 'every Seeds In counts in All Seeds In, on an order or not (270 in May)');
+const GI = { year: 2027, thisYM: '2026-12', settings: S,
+  transplanted: { '2026-03': 8000 }, target: { '2027-06': 9000, '2027-03': 5000 }, salesPlan: { '2027-05': 4000 }, sold: { '2026-11': 300 },
+  orders, deliveries: dels, recs, planRows: [], manual: { alloc: { '2027-01': 1500 }, sales: { '2027-06': 777 } } };
+const GG = safe(() => SP.planGrid(GI), null), gc = ym => GG && GG.cols.find(c => c.ym === ym);
+ok(GG && GG.cols.length === 12, 'the grid: twelve month columns');
+ok(gc('2027-01') && gc('2027-01').alloc === 1500, 'a keyed Allocated figure stands');
+ok(gc('2027-03') && gc('2027-03').propose.suggested === SP.seedsFor(9000, S), 'propose new seed in for Mar is the Jun transplant target as seeds');
+ok(gc('2027-02') && gc('2027-02').sched.AAR === 10000 && gc('2027-02').sched.total === 10000, 'scheduled seed in is by family: the Feb AAR delivery', gc('2027-02') && gc('2027-02').sched);
+ok(gc('2027-02') && gc('2027-02').m1.qty === 10000 && gc('2027-02').m1.from === 'scheduled', 'a future month counts the SCHEDULED seeds at 1 month');
+ok(gc('2027-03') && gc('2027-03').m2.qty === 10000 && gc('2027-04') && gc('2027-04').m3.qty === 10000, 'and they are 2 months old in Mar and 3 months in Apr');
+ok(gc('2027-03') && gc('2027-03').trans.value === 5000 && gc('2027-03').trans.from === 'target', 'transplanting in a future month is the Life of Plot target');
+ok(gc('2027-06') && gc('2027-06').sales.value === 777 && gc('2027-06').sales.keyed && gc('2027-05').sales.value === 4000, 'sales collection: the target, unless keyed', gc('2027-05') && gc('2027-05').sales);
+const G26 = safe(() => SP.planGrid(Object.assign({}, GI, { year: 2026 })), null), g26 = ym => G26 && G26.cols.find(c => c.ym === ym);
+ok(g26('2026-12') && g26('2026-12').full === 8000 && g26('2026-12').fullFrom === 'actual' && g26('2026-12').avail === 7200, 'Dec 2026 matured = the 8,000 transplanted in Mar, 7,200 after 10% culled', g26('2026-12'));
+ok(g26('2026-11') && g26('2026-11').sales.value === 300 && g26('2026-11').sales.from === 'actual', 'a past month sales collection is the delivery orders');
+ok(g26('2026-11') && g26('2026-11').m1.qty === 25000 && g26('2026-11').m1.from === 'actual', 'a past month counts the ACTUAL Seeds In');
+const YR = safe(() => SP.yearly(recs, { '2026-11': 300, '2027-02': 500 }, [2026, 2027]), []);
+ok(YR[0] && YR[0].seedsIn === 54000 && YR[1].sold === 500 && YR[1].ratio === Math.round(500 / 54000 * 1000) / 10, 'seeds purchased by year, and last year in against this year sold', YR);
+
 console.log('\n2. the page');
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
@@ -175,9 +212,20 @@ const server = http.createServer((req, res) => {
     const tabs = await page.$$eval('.seg button[data-tab]', b => b.map(x => x.textContent.trim())).catch(() => []);
     ok(tabs.join('|') === 'Seed Order Planning|Seed Delivery Schedule|Calculators', 'three parts: Seed Order Planning, Seed Delivery Schedule, Calculators', tabs);
     ok(await shown('#view-plan') && !(await shown('#view-delivery')), 'it opens on Seed Order Planning');
-    ok((await page.$$eval('#plan-body tr', t => t.length).catch(() => 0)) === 12, 'twelve month rows');
+    ok((await page.$$eval('#plan-head th', t => t.length).catch(() => 0)) === 13, 'the planning grid: a label column and twelve months');
+    ok((await page.$$eval('[data-plan]', t => t.length).catch(() => 0)) === 12, 'a Propose new seed in box per month');
+    const labs = await page.$$eval('#plan-body td.lab', t => t.map(x => x.textContent.trim())).catch(() => []);
+    ok(['Full matured MN seedling', 'Allocated / estimate deliver', 'Propose new seed in', 'Scheduled seed in', '1 month', '2 months', '≥ 3 months', 'PN total amount', 'Sales collection', 'Transplanting / empty plot / new expansion', 'Vacant in MN (BNN, UNN 1, UNN 2)', 'PN remaining seedling (> 3 months)'].every(l => labs.includes(l)), 'the rows of the office sheet', labs);
+    await page.fill('[data-grid="alloc|' + (await page.evaluate(() => YEAR)) + '-05"]', '2,000').catch(() => {});
+    await page.dispatchEvent('[data-grid^="alloc|"][data-grid$="-05"]', 'change').catch(() => {});
+    await page.waitForTimeout(300);
+    const gcfg = await page.evaluate(() => (window.__DB.nops_maint_config || []).find(r => r.key === 'seed_plan_grid'));
+    ok(gcfg && JSON.parse(gcfg.txt_value).alloc[(await page.evaluate(() => YEAR)) + '-05'] === 2000, 'a keyed cell is stored in seed_plan_grid', gcfg);
+    ok(await page.evaluate(() => document.querySelector('[data-grid^="alloc|"][data-grid$="-05"]').classList.contains('keyed')), 'and shows it is keyed');
+    const yt = await page.textContent('#plan-yearly').catch(() => '');
+    ok(/Seeds purchased/.test(yt) && /54,000/.test(yt), 'the yearly table: seeds purchased in 2026', yt.slice(0, 160));
     const st = await page.textContent('#target-state').catch(() => '');
-    ok(/Suggestion =/.test(st), 'the Life of Plot transplant targets were read', st);
+    ok(/Propose new seed in =/.test(st), 'the Life of Plot transplant targets were read', st);
     const tgt = await page.evaluate(() => Object.keys(target).length ? target : null).catch(() => null);
     ok(!!tgt, 'a transplant target came back from Life of Plot for B1', tgt);
     const sugOk = await page.evaluate(() => SP.monthRows(YEAR - 1, target, [], [], [], [], settings).concat(SP.monthRows(YEAR, target, [], [], [], [], settings), SP.monthRows(YEAR + 1, target, [], [], [], [], settings))
@@ -201,7 +249,7 @@ const server = http.createServer((req, res) => {
     if (SHOT) await page.screenshot({ path: path.join(SHOT, 'seed_plan.png'), fullPage: true });
     // An order with two deliveries.
     await page.click('.seg button[data-tab="delivery"]').catch(() => {});
-    ok(await shown('#view-delivery') && !(await shown('#year-step')), 'Seed Delivery Schedule opens; the year stepper is only for planning');
+    ok(await shown('#view-delivery') && (await shown('#year-step')), 'Seed Delivery Schedule opens, with the year stepper');
     await page.click('#add-order-btn').catch(() => {});
     await page.fill('#o-po', 'PO-31').catch(() => {});
     await page.fill('#o-date', '2026-10-20').catch(() => {});
@@ -209,6 +257,7 @@ const server = http.createServer((req, res) => {
     await page.fill('#o-breed', 'AA Hybrida').catch(() => {});
     await page.fill('#o-dls .dl-row:nth-child(1) .dl-date', '2026-11-15').catch(() => {});
     await page.fill('#o-dls .dl-row:nth-child(1) .dl-qty', '10000').catch(() => {});
+    await page.fill('#o-dls .dl-row:nth-child(1) .dl-ip', '2026-09-01').catch(() => {});
     await page.click('#o-add-dl').catch(() => {});
     await page.fill('#o-dls .dl-row:nth-child(2) .dl-date', '2026-12-10').catch(() => {});
     await page.fill('#o-dls .dl-row:nth-child(2) .dl-qty', '20000').catch(() => {});
@@ -218,11 +267,26 @@ const server = http.createServer((req, res) => {
     const db1 = await page.evaluate(() => window.__DB);
     ok(db1.nops_seed_orders.length === 1 && db1.nops_seed_orders[0].po_no === 'PO-31' && db1.nops_seed_orders[0].created_by === 'Esther', 'one order stored, with its PO and who keyed it', db1.nops_seed_orders);
     ok(db1.nops_seed_deliveries.length === 2 && db1.nops_seed_deliveries.every(d => d.order_id === db1.nops_seed_orders[0].id), 'its two deliveries stored against it', db1.nops_seed_deliveries);
-    const card = await page.textContent('#order-list').catch(() => '');
-    ok(/Batch 281/.test(card) && /Batch 283/.test(card) && /Batch 284/.test(card), 'what arrived is matched by itself off Seeds In: 281, 283 and 284', card);
-    ok(/29,000 \/ 30,000 received/.test(card), 'the order reads 29,000 of 30,000 received', card.match(/[\d,]+ \/ [\d,]+ received/));
-    const cal = await page.textContent('#cal').catch(() => '');
-    ok(/Dec 2026/.test(cal) && /20,000/.test(cal), 'the coming-deliveries strip shows the December delivery', cal.slice(0, 200));
+    ok(db1.nops_seed_deliveries.find(d => d.due_date === '2026-11-15').ip_applied_on === '2026-09-01' && db1.nops_seed_deliveries.find(d => d.due_date === '2026-12-10').ip_applied_on == null, 'the IP applied date is stored on the delivery it was keyed for', db1.nops_seed_deliveries);
+    const card = await page.textContent('#sched').catch(() => '');
+    const rl = await page.$$eval('#sched td.rl', t => t.map(x => x.textContent.trim())).catch(() => []);
+    ok(rl.join('|') === 'Batch|Delivery date|IP|Ordered|Received', 'each order is the sheet five rows: Batch, Delivery date, IP, Ordered, Received', rl);
+    ok(/281/.test(card) && /283/.test(card) && /284/.test(card), 'what arrived is matched by itself off Seeds In: 281, 283 and 284', card.slice(0, 300));
+    ok(/96\.7%/.test(card) && /1,000/.test(card), 'the order reads 96.7% delivered, 1,000 outstanding', card.slice(0, 400));
+    const ipt = await page.$$eval('#sched .ipb', b => b.map(x => x.className.split(' ').pop())).catch(() => []);
+    ok(ipt.join() === 'done,none', 'IP: the Nov delivery arrived, the Dec delivery has none applied', ipt);
+    const dm = await page.textContent('#dl-month').catch(() => '');
+    ok(/Dec 2026/.test(dm) && /20,000/.test(dm), 'the summary table shows the December order', dm.slice(0, 200));
+    ok(/<rect/.test(await page.innerHTML('#dl-chart').catch(() => '')), 'and the summary chart is drawn');
+    await page.click('#sched .ipb.none').catch(() => {});
+    await page.fill('#ip-date', '2026-12-01').catch(() => {});
+    await page.click('#ip-save').catch(() => {});
+    await page.waitForTimeout(300);
+    const dDec = await page.evaluate(() => window.__DB.nops_seed_deliveries.find(d => d.due_date === '2026-12-10'));
+    ok(dDec && dDec.ip_applied_on === '2026-12-01', 'pressing the IP cell stores the day it was applied', dDec);
+    const ipt2 = await page.$$eval('#sched .ipb', b => b.map(x => x.textContent.trim())).catch(() => []);
+    ok(/01 Dec → 01 Mar/.test(ipt2.join(' ')), 'and the cell reads applied 1 Dec, good to 1 Mar', ipt2);
+    if (SHOT) { await page.evaluate(() => { document.querySelector('#sched').parentElement.scrollLeft = 0; }); const el = await page.$('#sched'); if (el) await el.screenshot({ path: path.join(SHOT, 'seed_schedule.png') }); }
     const loose = await page.textContent('#loose-list').catch(() => '');
     ok(/282/.test(loose) && !/>281</.test(loose), 'Tunas 282, on no order, is listed as received on no order', loose.slice(0, 200));
 
@@ -236,7 +300,7 @@ const server = http.createServer((req, res) => {
     await page.click('[data-unaside="284"]').catch(() => {});
     await page.waitForTimeout(300);
     lk = await page.evaluate(() => window.__DB.nops_seed_delivery_links);
-    ok(lk.length === 0 && /Batch 284/.test(await page.textContent('#order-list').catch(() => '')), 'Undo matches it automatically again', lk);
+    ok(lk.length === 0 && /284/.test(await page.textContent('#sched').catch(() => '')), 'Undo matches it automatically again', lk);
 
     // Cancel keeps the record.
     await page.click('[data-cancel]').catch(() => {});

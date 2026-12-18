@@ -16703,3 +16703,49 @@ Record Actual Receive are gone: their two tables (`nops_seed_schedules`,
 
 `tests/seed_order_planning.cjs` (48 checks; `TWCSS=` a Tailwind build and
 `SHOT=/dir` draw it).
+
+### Both tabs are laid out as the office Google Sheets
+
+The office pointed at their two sheets, *Seeds Order Planning* and *Oil Palm
+Seeds Delivery Schedule*, and asked for the page to read like them: what the
+system knows filled in, what only they know keyed by hand.
+
+- **Seed Order Planning is a month grid, months across** (`MJMSeedPlan.planGrid`,
+  pure). Main Nursery: Full matured MN seedling = the transplant of
+  `matureMonths` (9) before (the batch report where that month has gone, the
+  Life of Plot target where not), after `mnCullPct`, and Allocated / estimate
+  (KEYED). Pre Nursery: Propose new seed in (the old suggestion and its
+  `nops_seed_plan_months` override, unchanged), Scheduled seed in by family
+  AAR / IOI / UP (`breedGroup`, off the order breed, else its supplier),
+  Actual seed in, 1 month / 2 months / 3 months and over (a month that has
+  come counts the ACTUAL Seeds In, a future one the SCHEDULED, else the
+  proposed), PN total, PN matured seedlings at (1 - damage)(1 - cull), the
+  same rate the proposal uses. Then Sales collection (delivery orders, else
+  the Life of Plot sales target), Transplanting (actual, else target) and
+  Vacant, each KEYED over, and PN remaining = matured less transplanting,
+  carried on from a year before.
+- **A keyed cell is ONE `nops_maint_config` row, `seed_plan_grid`**,
+  `{ alloc|sales|trans|vacant: { YYYY-MM: n } }`, read again before each
+  write. A purple box is keyed; emptying it goes back to the system figure.
+- **The top is the sheet top**: capacity per main nursery (Life of Plot
+  maximum capacity) and current outstanding (open AL balance, status
+  Verified). The foot is seeds purchased against seedlings sold by year.
+- **The Delivery Schedule is the sheet table** (`scheduleYear`): per order
+  five rows, Batch / Delivery date / IP / Ordered / Received, a column per
+  month, Total, % delivered, Outstanding, Remarks (Edit, Cancel, Delete). A
+  batch is shown in the month it ARRIVED. The foot is Monthly order and
+  Actual received. Above it the summary: KPIs, a bar chart and a month table
+  (Ordered, Actual received, All Seeds In on an order or not). The year
+  stepper is on both tabs now.
+- **IP: each delivery carries `ip_applied_on`**
+  (`shared/RUN_ME_seed_delivery_ip.sql`), keyed in the order form or by
+  pressing the IP cell. It is good for `ipMonths` (3) calendar months
+  (`addMonths`, 30 Nov is 28 Feb). `ipState`: Not applied, Applied, Runs out
+  first (expires before the due day), Expired, Received. The column is probed;
+  without it the IP cannot be keyed and the banner names the file.
+- **An order through an agent matches on the breed**: the sheet orders AAR
+  seeds through Kimia Utama where Tab 1 names Applied Agricultural, so a
+  delivery takes a batch whose breed family is the same even when the
+  suppliers differ.
+
+`tests/seed_order_planning.cjs` is 84 checks.
