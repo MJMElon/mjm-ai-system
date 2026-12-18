@@ -8629,6 +8629,10 @@
             if (!host) return;
             // Older batches do not have this tab — see EMPTY_HOLE_FROM_BATCH.
             if (!applyEmptyHoleVisibility()) { host.innerHTML = ''; return; }
+            // From batch 284 these records are saved by the planting report's
+            // own Save, so the Empty Hole tab has no save button of its own.
+            const ehSave = document.getElementById('t2-eh-save-btn');
+            if (ehSave) ehSave.classList.toggle('hidden', emptyHoleResultMode());
             const trays = t2EhTrays();
             const resultMode = emptyHoleResultMode();
             if (none) none.classList.toggle('hidden', trays.length > 0);
@@ -8788,12 +8792,13 @@
             if (rec) rec[field] = value;
         }
 
-        async function saveEmptyHoles() {
-            const btn = document.getElementById('t2-eh-save-btn');
-            const batch = (document.getElementById('f-batchno')?.value || '').trim();
-            if (!batch) { showToast('Save Tab 1 first to assign a batch number.', 'error'); return; }
-            const breed = document.getElementById('f-brand')?.value || null;
-
+        /* Builds the Empty_Hole log rows from the tab and writes them, replacing
+           whatever was stored for the batch. Used by the Save button (batches
+           276–283) and by the planting report's own Save (batch 284 onward,
+           where the Empty Hole tab has no button of its own).
+           Returns the number of records written; throws on a database error
+           and returns { incomplete } when a record is missing its row or hole. */
+        async function writeEmptyHoleRecords(batch, breed) {
             const rows = [];
             let incomplete = 0;
             const resultMode = emptyHoleResultMode(batch);
@@ -8817,25 +8822,36 @@
                     }));
                 });
             });
-            if (incomplete) {
-                showToast(`${incomplete} record${incomplete === 1 ? '' : 's'} still missing a row or hole number.`, 'error');
-                return;
+            if (incomplete) return { incomplete };
+
+            /* Replace, not append: this tab is the whole truth about the
+               batch's empty holes, and a save that only added would
+               double them every time somebody pressed it. */
+            const { error: delErr } = await _supabase.from('shared_inventory_logs').delete()
+                .eq('batch_name', batch).eq('transaction_type', 'Empty_Hole');
+            if (delErr) throw delErr;
+            if (rows.length) {
+                const { error } = await safeInsertLogs(rows);
+                if (error) throw error;
             }
+            return { written: rows.length };
+        }
+
+        async function saveEmptyHoles() {
+            const btn = document.getElementById('t2-eh-save-btn');
+            const batch = (document.getElementById('f-batchno')?.value || '').trim();
+            if (!batch) { showToast('Save Tab 1 first to assign a batch number.', 'error'); return; }
+            const breed = document.getElementById('f-brand')?.value || null;
 
             const original = btn ? btn.innerText : '';
             if (btn) { btn.disabled = true; btn.innerText = 'Saving…'; }
             try {
-                /* Replace, not append: this tab is the whole truth about the
-                   batch's empty holes, and a save that only added would
-                   double them every time somebody pressed it. */
-                const { error: delErr } = await _supabase.from('shared_inventory_logs').delete()
-                    .eq('batch_name', batch).eq('transaction_type', 'Empty_Hole');
-                if (delErr) throw delErr;
-                if (rows.length) {
-                    const { error } = await safeInsertLogs(rows);
-                    if (error) throw error;
+                const res = await writeEmptyHoleRecords(batch, breed);
+                if (res.incomplete) {
+                    showToast(`${res.incomplete} record${res.incomplete === 1 ? '' : 's'} still missing a row or hole number.`, 'error');
+                    return;
                 }
-                showToast(`Saved ${rows.length} empty hole record${rows.length === 1 ? '' : 's'}.`, 'success');
+                showToast(`Saved ${res.written} empty hole record${res.written === 1 ? '' : 's'}.`, 'success');
                 await loadEmptyHoles(batch);
                 // The planting report's figure comes from these, so its
                 // completion and its own save both have to see them.
@@ -9747,6 +9763,18 @@
                         transaction_date: plantedDate,
                         remark: `No damaged seeds.${gapPart}`
                     }));
+                }
+
+                /* From batch 284 the Empty Hole records are saved WITH this
+                   report — the Empty Hole tab has no button of its own there.
+                   Only when that tab has actually been read for this batch: an
+                   unread tab holds nothing, and replacing from it would wipe
+                   the stored records. */
+                if (emptyHoleResultMode(batchId) && _t2EhLoadedFor === batchId) {
+                    const eh = await writeEmptyHoleRecords(batchId, breed);
+                    if (eh.incomplete) {
+                        throw new Error(`${eh.incomplete} empty hole record${eh.incomplete === 1 ? '' : 's'} still missing a row or hole number. Fill it in on the Empty Hole tab, then save again.`);
+                    }
                 }
 
                 if (logsToInsert.length > 0) {
