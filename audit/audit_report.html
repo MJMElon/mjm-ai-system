@@ -207,6 +207,12 @@ input.input:focus{border-color:var(--green);background:var(--card);
    ON one is filled -- a pair where neither is filled is a pair that does
    not say which unit the sheet is in. */
 .tbtn-unit-bar{display:inline-flex;align-items:center;gap:6px}
+/* PRE NURSERY SEEDLING HEIGHT: BY TRAY OR BY BATCH. Inside the PN height
+   block, because it is a way of reading THAT block (the office: "进去
+   seedling height过后 如果是pre nursery 的话 就可以选择 by tray or by
+   batch"); MN has no such choice. Same two-chip look as the unit. */
+.pnh-view{display:inline-flex;gap:4px;margin-left:auto}
+.pnh-view .tbtn{height:30px;font-size:12px}
 .tbtn-unit-label{font-size:10.5px;font-weight:800;letter-spacing:.08em;
                  text-transform:uppercase;color:var(--ink3)}
 .tbtn-unit{padding:0 14px;min-width:52px;justify-content:center;text-transform:none;
@@ -431,6 +437,7 @@ body.is-full #btn-full{display:none}
    tables at any width, and the two nursery headers keep their colour so a
    printed report is still readable as two nurseries. */
 @media print{
+  .pnh-view{display:none!important}
   @page{margin:12mm;size:A4}
   html,body{background:#fff;font-size:10pt}
   #app{background:#fff}
@@ -547,11 +554,6 @@ body.is-full #btn-full{display:none}
               <label class="tick-chip"><input type="checkbox" class="mod-cb" onchange="toggleMod(this,'height')">📏 Seedling Height</label>
               <label class="tick-chip"><input type="checkbox" class="mod-cb" onchange="toggleMod(this,'papan')">🪧 Papan Tanda</label>
               <label class="tick-chip"><input type="checkbox" class="mod-cb" onchange="toggleMod(this,'maint')">🔧 Maintenance</label>
-              <!-- Not a module of audit records like the four above: it is
-                   the height records read batch by batch instead of plot by
-                   plot. It draws a section of its own, outside the two
-                   nursery sections, which is why NURSERY_MODS exists. -->
-              <label class="tick-chip"><input type="checkbox" class="mod-cb" onchange="toggleMod(this,'bheight')">📦 Height by Batch</label>
             </div>
           </div>
 
@@ -814,7 +816,7 @@ async function fetchData(from,to){
   /* Height by Batch is the same records read a different way, so it asks
      for them too -- and through the same slot, so the Plot search below
      narrows both or neither. */
-  if(selectedMods.has('height')||selectedMods.has('bheight'))
+  if(selectedMods.has('height'))
                                  tasks.push(sb.select('audit_height_records', `select=record_id,nursery,plot,batch,sample_1,sample_2,sample_3,avg_height,auditor_name,date&${df}`).then(r=>out.height=r).catch(()=>out.height=[]));
   if(selectedMods.has('papan'))  tasks.push(sb.select('audit_papan_audits',   `select=audit_id,nursery,plot,batch_no,presence,info_correct,condition,auditor_name,date&${df}`).then(r=>out.papan=r).catch(()=>out.papan=[]));
   if(selectedMods.has('maint'))  tasks.push(sb.select('audit_maintenance_audits',`select=audit_id,task_id,nursery,plot,task_type,result,auditor_name,date&${df}`).then(r=>out.maint=r).catch(()=>out.maint=[]));
@@ -1347,6 +1349,29 @@ const BATCH_HEIGHT_COLS=[
    v:r=>`<b>${hgtMean(r.batchAvg)}</b>`, raw:true, num:true}
 ];
 
+/* The by-batch reading of the PN Seedling Height block: the age cards and
+   the batch table, or why there are none. */
+function buildBatchHeightBody(bh){
+  if(!bh) return '<div class="no-data">Working out the batches…</div>';
+  if(bh.error) return '<div class="no-data">The batch ledger could not be read, so no batch is listed here.<br>'+esc(bh.error)+'</div>';
+  const cards=BATCH_AGE_GROUPS.map(g=>{
+    const s=bh.groups[g];
+    return`<div class="sum-card">
+      <div class="sum-val" style="color:var(--batch)">${hgtMean(s.avg)}</div>
+      <div class="sum-label">${g} Month${g>1?'s':''} Old</div>
+      <div class="sum-foot">${fmtNum(s.batches)} batch${s.batches===1?'':'es'}${
+        s.unmeasured?' · '+fmtNum(s.unmeasured)+' unmeasured':''}</div>
+    </div>`;
+  }).join('');
+  const unmeasured=BATCH_AGE_GROUPS.reduce((s,g)=>s+bh.groups[g].unmeasured,0);
+  return `<div class="pnh-batch-sub" style="padding:10px 20px 0;font-size:12px;color:var(--ink3);font-weight:600">
+      Pre-Nursery batches 1–4 months old and not yet transplanted · age as at ${fmtDate(bh.asOf)} ·
+      ${fmtNum(bh.batches)} batch${bh.batches===1?'':'es'}${unmeasured?' · '+fmtNum(unmeasured)+' with no reading':''}</div>
+    <div class="mod-block-head" style="background:none"><span class="mod-block-name">${hgtHead('Average Height by Age')}</span></div>
+    <div class="age-row"><div class="summary-row">${cards}</div></div>
+    ${buildTable(BATCH_HEIGHT_COLS,bh.rows,'batch row')}`;
+}
+
 function buildBatchHeightSection(bh){
   if(bh.error){
     return`
@@ -1510,11 +1535,30 @@ function buildNurserySection(label, sub, headClass, data, nurseries, allMods){
        own foot says both figures. */
     const recs=recordCount(mod,rows);
     total+=recs;
+    /* Pre Nursery height can be read by tray (the records) or by batch. */
+    const pnHeight = mod==='height' && nurseries.length===1 && nurseries[0]==='PN';
+    const byBatch = pnHeight && _pnHeightView==='batch';
+    const chooser = pnHeight
+      ? `<span class="pnh-view" role="group" aria-label="Read Pre Nursery height by">`
+        + ['tray','batch'].map(v=>`<button class="tbtn tbtn-unit${_pnHeightView===v?' is-on':''}" data-pnh="${v}"`
+          + ` aria-pressed="${_pnHeightView===v}" onclick="setPnHeightView('${v}')">By ${v}</button>`).join('')
+        + `</span>` : '';
+    if(byBatch){
+      modSections+=`
+      <div class="mod-block">
+        <div class="mod-block-head">
+          <span class="mod-block-name">${modLabels[mod]} — by batch</span>
+          ${chooser}
+        </div>
+        <div class="mod-block-body">${buildBatchHeightBody(_batchHeightNow)}</div>
+      </div>`;
+      return;
+    }
     modSections+=`
       <div class="mod-block">
         <div class="mod-block-head">
-          <span class="mod-block-name">${modLabels[mod]}</span>
-          <span class="badge ${modBadge[mod]}">${fmtNum(recs)} records</span>
+          <span class="mod-block-name">${modLabels[mod]}${pnHeight?' — by tray':''}</span>
+          <span class="badge ${modBadge[mod]}">${fmtNum(recs)} records</span>${chooser}
           ${mod==='maint'&&_maintNarrowed?`<span class="mod-block-note">${esc(_maintNarrowed)}</span>`:''}
         </div>
         <div class="mod-block-body">${buildModTable(mod,rows)}</div>
@@ -1870,7 +1914,7 @@ function downloadExcel(){
     /* Height by Batch is about BATCHES rather than about a nursery's
        audits, which is why it is a section of its own on the page -- and a
        sheet of its own here, drawn off its own columns. */
-    if(R.batchHeight&&!R.batchHeight.error){
+    if(R.batchHeight&&!R.batchHeight.error&&_pnHeightView==='batch'&&R.showPN&&(R.mods||[]).indexOf('height')!==-1){
       const bh=_xlSheetOf(BATCH_HEIGHT_COLS,R.batchHeight.rows||[],null);
       if(bh) sheets.push({name:'Height by Batch',head:bh.head,rows:bh.rows});
     }
@@ -1966,11 +2010,10 @@ async function generateReport(){
     /* The ledger reads are the one part of this report that can fail on its
        own, and a section that quietly draws nothing is a section that says
        there are no batches. It says what went wrong instead. */
+    /* By batch is read off the PN Seedling Height block, on request
+       (setPnHeightView); a new report opens by tray. */
     let batchHeight=null;
-    if(selectedMods.has('bheight')){
-      try{ batchHeight=buildBatchHeight(await fetchBatchLedger(to),data.height||[]); }
-      catch(e){ console.error('[batch-height]',e); batchHeight={error:e.message}; }
-    }
+    _pnHeightView='tray';
     /* EVERYTHING THE DRAWING HALF NEEDS, and nothing it can read off the
        panel. The reads above are the expensive part -- the batch half
        pages the whole inventory ledger -- so changing the UNIT must not go
@@ -1997,6 +2040,7 @@ async function generateReport(){
 
 function drawReport(rep){
   const {data,batchHeight,from,to,plotQuery,showPN,showMN,mnNurseries,mods,at}=rep;
+  _batchHeightNow=batchHeight||null;
   /* Read by buildNurserySection a moment later -- restored here rather
      than left standing, because a redraw must say exactly what the
      generate said. */
@@ -2030,7 +2074,6 @@ function drawReport(rep){
     if(has('height')) summaryCards+=`<div class="sum-card"><div class="sum-val" style="color:var(--mn)">${fmtNum(heightTotal)}</div><div class="sum-label">Seedling Height</div></div>`;
     if(has('papan'))  summaryCards+=`<div class="sum-card"><div class="sum-val" style="color:var(--papan)">${fmtNum(papanTotal)}</div><div class="sum-label">Papan Tanda</div></div>`;
     if(has('maint'))  summaryCards+=`<div class="sum-card"><div class="sum-val" style="color:var(--maint)">${fmtNum(maintTotal)}</div><div class="sum-label">Maintenance</div></div>`;
-    if(batchHeight&&!batchHeight.error) summaryCards+=`<div class="sum-card"><div class="sum-val" style="color:var(--batch)">${fmtNum(batchHeight.batches)}</div><div class="sum-label">Batches 1–4 Mth</div></div>`;
 
     let sections='';
     if(showPN) sections+=buildNurserySection('Pre Nursery (PN)','Plots P01 – P52','mod-head-pn',data,PN_NURSERIES,mods);
@@ -2047,7 +2090,6 @@ function drawReport(rep){
        definition (they have not been transplanted), but the section answers
        a question about batches rather than about a nursery's audits, so it
        does not hang off either nursery's tick. */
-    if(batchHeight) sections+=buildBatchHeightSection(batchHeight);
 
     document.getElementById('report-output').innerHTML=`
       <div class="report-header">
@@ -2107,6 +2149,25 @@ function syncHeightUnitBar(show){
     b.classList.toggle('is-on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
   });
+}
+
+/* BY TRAY OR BY BATCH, for the Pre Nursery height block only. The batch
+   reading pages the whole ledger, so it is worked out the first time
+   somebody asks for it and kept with the report; switching back and forth
+   then reads nothing. */
+let _pnHeightView='tray';
+let _batchHeightNow=null;
+async function setPnHeightView(v){
+  if((v!=='tray'&&v!=='batch')||v===_pnHeightView||!_lastReport) return;
+  _pnHeightView=v;
+  if(v==='batch' && !_lastReport.batchHeight){
+    drawReport(_lastReport);                       // shows "working out" at once
+    setLoading(true);
+    try{ _lastReport.batchHeight=buildBatchHeight(await fetchBatchLedger(_lastReport.to),_lastReport.data.height||[]); }
+    catch(e){ console.error('[batch-height]',e); _lastReport.batchHeight={error:e.message}; }
+    setLoading(false);
+  }
+  drawReport(_lastReport);
 }
 
 function setHeightUnit(u){

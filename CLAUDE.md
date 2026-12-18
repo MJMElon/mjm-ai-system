@@ -1455,6 +1455,16 @@ reading of nobody in particular. The office: *"我要seedling height by batch
 
 `tests/a_pre_nursery_height_is_by_batch.cjs`. Nothing to run in the database.
 
+**And on the Monthly Audit Report, Height by Batch is no longer a module
+tick** (*"我要把height by batch 变成seedling height 的一部分 ... 如果是pre
+nursery 的话 就可以选择 by tray or by batch 但是如果是mn的话 就照旧"*). The
+PN Seedling Height block carries **By tray / By batch** (`setPnHeightView`,
+hidden in print, the block name says which); MN has none. A report opens By
+tray; the batch reading pages the ledger, so it is worked out on the first
+press of By batch and kept with the report (`_lastReport.batchHeight`), and
+the Excel carries its sheet only while By batch is on.
+`buildBatchHeightSection` is kept for its tests and drawn by nothing.
+
 ## A batch's height is a join, because the form never asked for the batch
 
 Seedling Height in the Pre-Nursery is audited **plot by plot** — the form has

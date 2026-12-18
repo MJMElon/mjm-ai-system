@@ -541,10 +541,11 @@ const haveOpenpyxl = (bin) => {
       return window.__LEDGER.filter((r) => types.indexOf(r.transaction_type) >= 0);
     };
     selectedMods.clear();
-    ['height', 'bheight'].forEach((m) => selectedMods.add(m));
+    ['height'].forEach((m) => selectedMods.add(m));
     document.querySelectorAll('.f-nurs-cb').forEach((i) => { i.checked = (i.value === 'PN'); });
   }, { height: HEIGHT, ledger: LEDGER });
-  await page.evaluate(() => generateReport());
+  /* Height by Batch is read off the PN Seedling Height block now. */
+  await page.evaluate(async () => { await generateReport(); await setPnHeightView('batch'); });
 
   let X2 = null, xlsx2 = null;
   try {

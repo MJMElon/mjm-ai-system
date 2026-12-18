@@ -11369,18 +11369,14 @@
                 el.innerHTML = ''
                   + '<div style="background:#fdfaf4;border:1.5px solid #e8dcc8;border-radius:18px;padding:22px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)">'
                   + '  <div id="recount-title" style="font-size:13px;font-weight:900;color:#3d2610;letter-spacing:.04em">Recount this bag</div>'
-                  + '  <div id="recount-sub" style="font-size:11px;font-weight:700;color:#8a7a68;margin-top:4px"></div>'
                   + '  <div id="recount-same-wrap">'
                   + '  <button type="button" id="recount-same" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">🔁 Count this photo again</button>'
-                  + '  <div style="font-size:10px;font-weight:700;color:#8a7a68;margin-top:6px;line-height:1.5">The same picture, read by the AI again. Nothing to re-shoot.</div>'
                   + '  <button type="button" id="recount-manual" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">✋ Mark the corners myself</button>'
-                  + '  <div style="font-size:10px;font-weight:700;color:#8a7a68;margin-top:6px;line-height:1.5">Use this only when the automatic outline is wrong. The picture opens with the outline already on it, so you only move the corners that are off.</div>'
                   + '  </div>'
                   + '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">'
                   + '    <button type="button" id="recount-new" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">📷 Take photo</button>'
                   + '    <button type="button" id="recount-upload" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">🖼 Upload photo</button>'
                   + '  </div>'
-                  + '  <div id="recount-new-note" style="font-size:10px;font-weight:700;color:#8a7a68;margin-top:6px;line-height:1.5"></div>'
                   + '  <button type="button" id="recount-cancel" style="margin-top:16px;width:100%;padding:10px;border-radius:12px;border:none;background:transparent;color:#8a7a68;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">Cancel</button>'
                   + '</div>';
                 document.body.appendChild(el);
@@ -11413,18 +11409,10 @@
             }
             const st = seedAuditPhotoState[rowId] || {};
             const hasPhoto = !!(st.sourceBase64 || st.sourceUrl);
-            const sub = _recountChooserEl.querySelector('#recount-sub');
-            const bag = (document.getElementById(rowId)?.querySelector('.t8-bag-no')?.value || '').trim();
             _recountChooserEl.querySelector('#recount-title').textContent = hasPhoto ? 'Recount this bag' : 'Count seeds';
             _recountChooserEl.querySelector('#recount-same-wrap').style.display = hasPhoto ? '' : 'none';
             _recountChooserEl.querySelector('#recount-manual').style.display = hasPhoto ? '' : 'none';
             _recountChooserEl.querySelector('#recount-new').textContent = hasPhoto ? '📷 Take a new photo' : '📷 Take photo';
-            _recountChooserEl.querySelector('#recount-new-note').textContent = hasPhoto
-                ? 'Either one replaces the picture on this row.'
-                : 'Take one now with the camera, or pick one already taken.';
-            sub.textContent = (bag ? bag + ' · ' : '')
-                + (st.aiCount != null ? `the AI counted ${st.aiCount.toLocaleString()} last time`
-                   : hasPhoto ? 'already counted' : 'lay the seeds of one bag out on the tray');
             _recountChooserEl.style.display = 'flex';
         }
 
@@ -19787,5 +19775,37 @@ Thank you.`;
 <!-- Nelos floating To-Do dock — the round button in the corner.
      See shared/shared_nelos_dock.js -->
 <script src="../shared/shared_nelos_dock.js"></script>
+
+<!-- Back-to-top arrow. The page scrolls inside .modal-backdrop, so the
+     arrow is fixed to the window and follows the scroll position. -->
+<button type="button" id="batch-to-top" aria-label="Back to top" title="Back to top"
+        style="display:none;position:fixed;right:20px;bottom:24px;z-index:9000;width:46px;height:46px;border-radius:50%;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:22px;font-weight:900;line-height:1;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.28);cursor:pointer">&#8593;</button>
+<script>
+(function () {
+    const btn = document.getElementById('batch-to-top');
+    if (!btn) return;
+    const scroller = () => document.querySelector('.modal-backdrop');
+    const sync = () => {
+        const s = scroller();
+        const far = s ? s.scrollTop > 300 : window.scrollY > 300;
+        btn.style.display = far ? 'flex' : 'none';
+        /* sit just outside the cream card's right edge */
+        const card = document.querySelector('.modal-window');
+        if (card) {
+            const gap = Math.max(8, window.innerWidth - card.getBoundingClientRect().right - 56);
+            btn.style.right = gap + 'px';
+        }
+    };
+    btn.addEventListener('click', () => {
+        const s = scroller();
+        if (s) s.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    /* scroll does not bubble, so listen on the capture phase */
+    document.addEventListener('scroll', sync, true);
+    window.addEventListener('resize', sync);
+    sync();
+})();
+</script>
 </body>
 </html>

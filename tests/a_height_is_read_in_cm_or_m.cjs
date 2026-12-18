@@ -260,15 +260,19 @@ const PLOT = [
     });
     [...document.querySelectorAll('.f-nurs-cb')].forEach((cb) => { cb.checked = cb.value === 'PN'; });
     await generateReport();
+    /* Height by Batch is a way of reading the PN Seedling Height block now
+       (By tray / By batch), not a module of its own. */
+    if (want.indexOf('Height by Batch') >= 0 && typeof setPnHeightView === 'function')
+      await setPnHeightView('batch');
     return true;
   }, mods);
 
   const batchTable = () => ev(() => {
-    const sec = [...document.querySelectorAll('#report-output .mod-section')]
-      .find((s) => (s.textContent || '').indexOf('Height by Batch') >= 0);
-    if (!sec) return { err: 'no Height by Batch section' };
+    const sec = [...document.querySelectorAll('#report-output .mod-block')]
+      .find((s) => s.querySelector('[data-pnh="batch"].is-on'));
+    if (!sec) return { err: 'no PN Seedling Height block read by batch' };
     return {
-      blockName: (sec.querySelector('.mod-block-name') || {}).textContent || '',
+      blockName: ((sec.querySelectorAll('.mod-block-name')[1]) || {}).textContent || '',
       head: [...sec.querySelectorAll('thead th')].map((x) => x.textContent.trim()),
       row:  [...(sec.querySelector('tbody tr') || { children: [] }).children]
               .map((td) => td.textContent.trim()),
@@ -388,6 +392,11 @@ const PLOT = [
        as a control that cannot say which unit is on. */
     await page.waitForTimeout(400);
     await page.screenshot({ path: cmShot, fullPage: true });
+    const trayShot = process.env.SHOT.replace(/(\.png)?$/, '_tray.png');
+    await ev(async () => { await setPnHeightView('tray'); });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: trayShot, fullPage: true });
+    await ev(async () => { await setPnHeightView('batch'); });
     console.log('\n  shots → ' + process.env.SHOT + '  ' + cmShot);
   }
 
