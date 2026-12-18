@@ -447,28 +447,6 @@
     return (hit && hit.date) || '';
   }
 
-  /* ── PRE NURSERY HEIGHT IS ASKED BY BATCH ──
-     The batches still owed a reading inside the window, each with the
-     trays it is owed in, in batch order. The board draws these as the
-     chips of the PN Seedling Height row; a chip opens the batch. */
-  function batchesOwed(mod, nursery, fromISO, toISO){
-    if (!loaded) return [];
-    const by = new Map();
-    roster.forEach(b => {
-      if (b.nursery !== nursery) return;
-      if (notRequired(b.plot, b.batch)) return;
-      if (auditedIn(mod, nursery, b.plot, b.batch, fromISO, toISO)) return;
-      if (!by.has(b.batch)) by.set(b.batch, []);
-      if (by.get(b.batch).indexOf(b.plot) === -1) by.get(b.batch).push(b.plot);
-    });
-    const order = NURSERY_PLOTS[nursery] || [];
-    const pos = p => { const i = order.indexOf(p); return i < 0 ? 999 : i; };
-    return [...by.entries()]
-      .map(([batch, plots]) => ({ batch, plots: plots.sort((a, c) => pos(a) - pos(c)) }))
-      .sort((a, c) => (Number(a.batch) || 0) - (Number(c.batch) || 0)
-                      || String(a.batch).localeCompare(String(c.batch)));
-  }
-
   /* Every plot with work, audited or not — one task per plot, which is
      how the portal counts a day's workload. */
   function plotsAll(mod, nursery){
@@ -496,7 +474,6 @@
     load: load,
     plots: plots,
     papanPlacedOn: papanPlacedOn,
-    batchesOwed: batchesOwed,
     plotsAll: plotsAll,
     covers: covers,
     ready: () => loaded,

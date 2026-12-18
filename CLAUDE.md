@@ -1434,12 +1434,17 @@ A tray can hold a batch two months old beside one sown three weeks ago
 reading of nobody in particular. The office: *"我要seedling height by batch
 然后auditor 会看到有279 280 281 282要量 然后按进去279会看到有P15"*.
 
-- **The To Do board's PN Seedling Height row is BATCH chips**
-  (`MJMAuditPending.batchesOwed`, square chips), each linking
-  `audit_height_index.html?batch=279`. Owed is the same rule as above.
-- **A batch opens on its trays** (`openBatch`), and a tray opens ONE form
-  with that batch and tray fixed (`_openOneBatchForm`); the record carries
-  the batch. `byPlot()` is false for PN now; the per-plot form is unused.
+- **The auditor still works BY TRAY**, which the office asked for the
+  same day after batch chips shipped for an hour: *"auditor看到的还是by
+  tray ... 如果有两个batch才分开量 ... 人在P06的时候就可以一次过量完"*. The
+  board lists trays; a tray with one batch owed opens one form with that
+  batch filled in, a tray with two runs them one after another
+  (`_openBatchQueue`, Save & Next, written together at the end). Each
+  record carries its batch. `byPlot()` is false for PN now; the per-plot
+  form is unused. `openBatch` (`?batch=`) is kept as a deep link only.
+- **`_pendingBatchesOnPlot` asks THIS ROUND** (`isBatchAudited`), not
+  "ever": a batch measured last round is owed again, and the old test
+  left it on the list with nothing that would open it (MN too).
 - **The report reads a batch's OWN reading** (`_plotHeightInRange(plot,
   rows, batch)`); a tray-level record (no batch, from before) stands in
   only where the batch has none, another batch's reading never does.

@@ -6,12 +6,11 @@
    然后auditor 会看到有279 280 281 282要量 然后按进去279会看到有P15 按进去
    282也会看到有P15"*.
 
-     1. the module page, ?batch=279, lists the trays 279 is owed in
-     2. a tray opens ONE form with that batch and that tray fixed, and the
-        save writes batch 279 on P15
-     3. the To Do board's rule (audit_pending.js batchesOwed) answers with
-        batches, each carrying its trays; and a PN Plot Condition record
-        with no batch answers every batch of its tray
+   Then: *"我想要auditor看到的还是by tray 比如说 他看到P06 按进去 如果有两个
+   batch才分开量"*. So the auditor still works by TRAY:
+     1. a tray with one batch owed opens one form with that batch filled in
+     2. a tray with two runs them one after another, a record each
+     3. a batch measured last round is owed again (the queue asked "ever")
      4. the batch report reads a batch's OWN reading over the tray's
 
    Run with a static server on 8777 serving the repository root.          */
@@ -60,69 +59,71 @@ function check(name, got, want) {
   }
   await page.route('**://*.supabase.co/**', (r) => r.fulfill({ status: 200, body: '[]' }));
 
-  await page.goto('http://localhost:8777/audit/audit_height_index.html?nursery=PN&batch=279',
+  await page.goto('http://localhost:8777/audit/audit_height_index.html?nursery=PN&admin=1',
                   { waitUntil: 'load' });
   const booted = await page.waitForFunction(() => typeof window.saveRecord === 'function',
     { timeout: 20000 }).then(() => true).catch(() => false);
   check('the page booted', booted, true);
   await page.waitForTimeout(800);
 
-  console.log('\n1. A batch opens on its trays');
-  const listed = await page.evaluate(() => {
-    if (typeof openBatch !== 'function') return { err: 'no openBatch' };
-    /* 279 in P06 and P15, 280 in P15; 279 is NOT owed in P09 (gone). */
+  console.log('\n1. The auditor works by TRAY: one batch owed is one form');
+  const one = await page.evaluate(async () => {
+    if (typeof openPlot !== 'function') return { err: 'no openPlot' };
+    /* 279 in P06 and P15, 280 in P15. */
     plotBatches = [
       { nursery: 'PN', plot: 'P06', batch: '279', breed: 'AAR' },
-      { nursery: 'PN', plot: 'P09', batch: '279', breed: 'AAR' },
       { nursery: 'PN', plot: 'P15', batch: '279', breed: 'AAR' },
       { nursery: 'PN', plot: 'P15', batch: '280', breed: 'UPB' }
     ];
-    balanceByPB = { 'P06|279': 900, 'P09|279': 0, 'P15|279': 500, 'P15|280': 800 };
+    balanceByPB = { 'P06|279': 900, 'P15|279': 500, 'P15|280': 800 };
     records = [];
-    window.smartSave = async (...a) => { (window.__saved = window.__saved || []).push(a); return { ok: true }; };
-    window.loadRecords = async () => {};
-    openBatch('279');
-    return {
-      view: activeView,
-      head: document.getElementById('plot-detail-plot').textContent,
-      trays: [...document.querySelectorAll('#plot-detail-list [data-tray]')].map((e) => e.dataset.tray)
-    };
-  });
-  check('it is on the batch view', listed.view, 'plot');
-  check('the heading names the batch', /Batch 279/.test(listed.head || ''), true);
-  check('279 lists the trays it is owed in, P09 (nothing left) is not', listed.trays, ['P06', 'P15']);
-
-  console.log('\n2. A tray opens ONE form for that batch on that tray');
-  const saved = await page.evaluate(async () => {
-    if (typeof _openOneBatchForm !== 'function') return { err: 'no form' };
-    _openOneBatchForm('P15', '279');
-    const f = { view: activeView, plot: document.getElementById('f-plot').value,
-                batch: document.getElementById('f-batch').value,
-                batchShown: document.getElementById('f-batch').closest('.form-field').style.display !== 'none' };
-    formState.s1 = '30'; formState.s2 = '31'; formState.s3 = '32';
-    formState.p1 = 'a.jpg'; formState.p2 = 'b.jpg'; formState.p3 = 'c.jpg';
     window.__saved = [];
-    await saveRecord();
-    const row = (window.__saved[0] || [])[2] || {};
-    return { f, row: { plot: row.plot, batch: row.batch, nursery: row.nursery }, after: activeView,
-             head: document.getElementById('plot-detail-plot').textContent };
+    window.smartSave = async (...a) => { window.__saved.push(a); return { ok: true }; };
+    window.loadRecords = async () => {};
+    const fill = () => { formState.s1 = '30'; formState.s2 = '31'; formState.s3 = '32';
+      formState.p1 = 'a.jpg'; formState.p2 = 'b.jpg'; formState.p3 = 'c.jpg'; };
+    openPlot('P06');
+    const f = { view: activeView, plot: document.getElementById('f-plot').value,
+                batch: document.getElementById('f-batch').value, steps: bq ? bq.items.length : 0 };
+    fill(); await saveRecord();
+    return { f, rows: window.__saved.map(a => [a[2].plot, a[2].batch]) };
   });
-  check('the form is open with P15 and 279 fixed', saved.f && [saved.f.view, saved.f.plot, saved.f.batch], ['form', 'P15', '279']);
-  check('the batch is on the form', saved.f && saved.f.batchShown, true);
-  check('the save writes batch 279 on P15', saved.row, { plot: 'P15', batch: '279', nursery: 'PN' });
-  check('and goes back to the batch', [saved.after, /Batch 279/.test(saved.head || '')], ['plot', true]);
+  check('P06 opens one form, batch 279 filled in', one.f && [one.f.view, one.f.plot, one.f.batch, one.f.steps], ['form', 'P06', '279', 1]);
+  check('the save writes 279 on P06', one.rows, [['P06', '279']]);
 
-  const tray280 = await page.evaluate(() => { openBatch('280');
-    return [...document.querySelectorAll('#plot-detail-list [data-tray]')].map((e) => e.dataset.tray); });
-  check('280 opens on P15 too', tray280, ['P15']);
+  console.log('\n2. Two batches in one tray are measured one after another');
+  const two = await page.evaluate(async () => {
+    records = []; window.__saved = [];
+    const fill = (h) => { formState.s1 = h; formState.s2 = h; formState.s3 = h;
+      formState.p1 = 'a.jpg'; formState.p2 = 'b.jpg'; formState.p3 = 'c.jpg'; };
+    openPlot('P15');
+    const first = document.getElementById('f-batch').value;
+    const steps = bq ? bq.items.map(i => i.batch) : [];
+    fill('30'); await saveRecord();
+    const second = document.getElementById('f-batch').value;
+    const savedAfterFirst = window.__saved.length;
+    fill('50'); await saveRecord();
+    return { steps, first, second, savedAfterFirst,
+             rows: window.__saved.map(a => [a[2].plot, a[2].batch, a[2].sample_1]) };
+  });
+  check('P15 asks for 279 then 280', two.steps, ['279', '280']);
+  check('the first form is 279, the second 280', [two.first, two.second], ['279', '280']);
+  check('nothing is written until the last batch', two.savedAfterFirst, 0);
+  check('then one record per batch, each its own height', two.rows, [['P15', '279', 30], ['P15', '280', 50]]);
+
+  console.log('\n3. A batch measured LAST round is owed again');
+  const again = await page.evaluate(() => {
+    records = [{ uid: '9', nursery: 'PN', plot: 'P06', batch: '279', date: '2026-01-21', s1: '20' }];
+    return _pendingBatchesOnPlot('P06').map(b => b.batch);
+  });
+  check('P06 still asks for 279', again, ['279']);
   await browser.close();
 
-  console.log('\n3. The board asks by batch');
+  console.log('\n3b. The board');
   const src = fs.readFileSync(path.join(__dirname, '..', 'audit', 'audit_pending.js'), 'utf8');
-  check('audit_pending exports batchesOwed', /batchesOwed:\s*batchesOwed/.test(src), true);
   check('a PN plot condition with no batch is filed under the tray', /'\*'/.test(src), true);
   const home = fs.readFileSync(path.join(__dirname, '..', 'audit', 'audit_home.html'), 'utf8');
-  check('the PN height chip links by batch', /&batch=\$\{encodeURIComponent\(e\.batch\)\}/.test(home), true);
+  check('the board lists trays, no batch chips', /&batch=/.test(home), false);
 
   console.log('\n4. The report reads the batch\'s own reading');
   const rep = fs.readFileSync(path.join(__dirname, '..', 'audit', 'audit_report.html'), 'utf8');

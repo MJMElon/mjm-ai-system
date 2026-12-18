@@ -682,7 +682,6 @@
              text-decoration:none;line-height:1;
              -webkit-tap-highlight-color:transparent;
              transition:background .14s,color .14s,transform .14s}
-    .tl-plot.tl-batch{border-radius:10px}   /* a PN height chip is a BATCH, not a tray */
     .tl-plot:hover{background:var(--tone,#2d7a2d);color:#fff}
     .tl-plot:active{transform:scale(.94)}
     /* The month a run of papan plots went out in. Papan is the one
@@ -1152,7 +1151,7 @@
 <script src="../shared/shared_maint_plots.js?v=20261209a"></script>
 <script src="audit_plots.js?v=20261117c"></script>
 <script src="audit_roster.js?v=20261218a"></script>
-<script src="audit_pending.js?v=20261218b"></script>
+<script src="audit_pending.js?v=20261218c"></script>
 <!-- Rounds, maintenance windows and the ages being audited. Defaults to
      what used to be hardcoded below, so this cannot break the board. -->
 <script src="audit_settings.js?v=5"></script>
@@ -2699,12 +2698,6 @@ function loadAuditTodo(){
         /* Already worked out while the timeline was built. */
         const set = o._maintPlots && o._maintPlots.get(x.nursery);
         list = set ? [...set].sort() : [];
-      } else if (o.mod === 'height' && x.nursery === 'PN'
-                 && window.MJMAuditPending && MJMAuditPending.batchesOwed) {
-        /* Pre Nursery height is measured BY BATCH: the chips are the
-           batches owed, and one opens on the trays it stands in. */
-        return MJMAuditPending.batchesOwed('height', 'PN', fromISO, toISO)
-          .map(b => ({ nursery: 'PN', plot: '', batch: b.batch, trays: b.plots }));
       } else if (window.MJMAuditPending) {
         list = MJMAuditPending.plots(o.mod, x.nursery, fromISO, toISO,
                                      _asOfMonthISO(oy, om));
@@ -2772,14 +2765,6 @@ function loadAuditTodo(){
         tag = `<span class="tl-plot-mon" data-month="${e.mon || ''}">${monTag(e.mon)}</span>`;
       }
       const when = isPapan && e.on ? ' · ' + monTag(e.mon) : '';
-      if (e.batch) {
-        const trays = (e.trays || []).join(', ');
-        return `<a class="tl-plot tl-batch"
-                 href="${o.href}?nursery=${encodeURIComponent(e.nursery)}` +
-               `&batch=${encodeURIComponent(e.batch)}&from=home"
-                 title="${nur} batch ${e.batch} — ${trays}"
-                 aria-label="${label} — ${nur} batch ${e.batch}, trays ${trays}">${e.batch}</a>`;
-      }
       return tag + `<a class="tl-plot"
                  href="${o.href}?nursery=${encodeURIComponent(e.nursery)}` +
              `&plot=${encodeURIComponent(e.plot)}&from=home"

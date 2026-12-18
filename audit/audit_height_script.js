@@ -413,9 +413,12 @@ function isBatchAudited(plot, batch){
    The office: a tray can carry a batch two months old beside one sown
    three weeks ago (P15: 279, 280, 282, 283), and one reading for the
    tray is then a reading of nobody in particular. So a PN height is a
-   record per BATCH per TRAY, like the main nursery, and the To Do
-   board lists the PN batches; a batch opens on its own trays
-   (openBatch). Plot Condition stays one record per tray. */
+   record per BATCH per TRAY, like the main nursery. The auditor still
+   works BY TRAY (the office: "auditor看到的还是by tray ... 如果有两个batch
+   才分开量"): the board lists trays, a tray with one batch owed opens one
+   form, a tray with two runs them one after another (_openBatchQueue).
+   openBatch (?batch=) is a batch's own tray list, kept as a deep link.
+   Plot Condition stays one record per tray. */
 function byPlot(){ return false; }
 function plotHasWork(p){
   return batchesOnPlot(p).some(b => !isBatchNotRequired(p, b.batch));
@@ -1508,9 +1511,10 @@ window._openFormForPlot=_openFormForPlot;
    number, same as the list shows them. */
 function _pendingBatchesOnPlot(plot){
   return batchesOnPlot(plot).filter(b=>{
-    const audited=records.some(r=>r.nursery===activeTab && r.plot===plot &&
-                              String(r.batch||'').trim()===b.batch);
-    if(audited) return false;
+    /* Asked of THIS ROUND, like the grid: a batch measured last round is
+       owed again, and asking "ever" left it on the list with nothing
+       that would open it. */
+    if(isBatchAudited(plot,b.batch)) return false;
     if(isBatchNotRequired(plot,b.batch)) return false;
     return true;
   }).sort((a,b)=>{
