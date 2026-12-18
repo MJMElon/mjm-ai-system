@@ -15519,6 +15519,7 @@ the table keeps the row and its group total. One `nops_maint_config` row, key `b
 read again before each write, and a tray and batch no longer standing is dropped from it (it is not drawn anyway). Nothing to
 run in the database.
 **Any Operation user who can open Nursery Overview may change the Status** (`lpMayPnStatus`: Operation admin or the `lifeplot` page tick), asked again at the write; the `nops_maint_config` write policy is `_mjm_ops_staff()`, so no SQL. Edit layout and Settings stay admin only.
+**The Status is BY BATCH** (*"Status是要by Batch的，除了在Double tone和 Premium Care"*): one answer covers a batch in every numbered tray (key `B|230`), while Premium Care and Double-Tone keep their own per tray (`PREMIUMCARE|230`). `pnStNorm` reads an old per-tray key (`P3|230`) as the batch, so nothing saved is lost. The Details table is eight equal columns, every cell centred (`table-layout:fixed`). **Nursery Overview's Back goes to the Nursery Operation Management home** (`nursery_ops/nursery_ops_dashboard.html`), where its tile is.
 
 **THE PN AGE CARDS ARE PRESSED TO SEE THE DETAILS** (*"我要能Click这些Card，然后下面才看到details"*):
 the Details table is not drawn until a card is pressed (`PN_SUM_PICK`); Total shows every age group,
