@@ -4783,6 +4783,15 @@ to what the bag opened on; dots tapped by hand are replaced, so it asks
 first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
 the database.
 
+### The editor bar sits UNDER the photo
+
+*"底下的挡住我视线"*: the Recount / Undo all / Save count bar was absolute over
+the foot of the picture, so the last row of seeds and corner 4 were behind
+it. While the dot editor is open the lightbox is padded 118px at the bottom
+(`_seedLightboxShow`), so the photo shrinks to fit above the bar; the plain
+photo view goes back to 24px. Checked at a 900 x 620 window in
+`tests/the_photo_is_the_count.cjs`.
+
 ### Two dots closer than half a seed are ONE seed
 
 A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of

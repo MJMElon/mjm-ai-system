@@ -11544,6 +11544,9 @@
                 img.style.display = 'none'; img.removeAttribute('src');
                 cv.style.display = '';
                 bar.style.display = 'flex';
+                /* The bar sits UNDER the photo, never over it: the office
+                   could not see the bottom rows or corner 4 behind it. */
+                lb.style.paddingBottom = '118px';
                 lb.querySelector('.seed-lb-compare').style.display = '';
                 lb.querySelector('.seed-lb-compare').textContent = lb._clean ? 'Show dots' : 'Hide dots';
                 _seedEditDraw();
@@ -11553,6 +11556,7 @@
             lb._clean = on;
             cv.style.display = 'none';
             bar.style.display = 'none';
+            lb.style.paddingBottom = '24px';
             img.style.display = '';
             img.src = on ? lb._cleanSrc : lb._dotted;
             lb.querySelector('.seed-lb-compare').textContent = on ? 'Show AI dots' : 'Hide AI dots';

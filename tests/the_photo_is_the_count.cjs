@@ -296,6 +296,19 @@ function rowState(id) {
   checkTrue('…and saying what to do with them',
             /tap a seed to add or remove/i.test(opened.cap));
   check('CONTROL · nothing is offered to save before anything is changed', opened.save, false);
+  // THE BAR IS UNDER THE PHOTO, never over it -- the office: 底下的挡住我视线.
+  const vp0 = page.viewportSize();
+  await safe(() => page.setViewportSize({ width: 900, height: 620 }));
+  await page.waitForTimeout(150);
+  const overlap = await safe(() => page.evaluate(() => {
+    const lb = document.getElementById('seed-photo-lightbox');
+    const cv = lb.querySelector('.seed-lb-canvas').getBoundingClientRect();
+    const bar = lb.querySelector('.seed-lb-bar').getBoundingClientRect();
+    return Math.round(cv.bottom - bar.top);
+  }), 999);
+  checkTrue('the button bar does not cover the photo (overlap ' + overlap + 'px)', overlap <= 0);
+  if (vp0) await safe(() => page.setViewportSize(vp0));
+  await page.waitForTimeout(150);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n2. Tap a seed to take it off, tap again to put one on');
