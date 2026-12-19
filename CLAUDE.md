@@ -4783,6 +4783,17 @@ to what the bag opened on; dots tapped by hand are replaced, so it asks
 first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
 the database.
 
+### Two dots closer than half a seed are ONE seed
+
+A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
+`_seedCountLocal` splits a big blob where the distance map has more than one
+peak, and it could find two peaks a pixel or two apart on one seed: they draw
+as one dot and count as two. So the counter keeps its points in pixels and
+drops a point closer than half a seed (`sqrt(med / PI)`, the radius of a
+median blob) to one already kept. Two real seeds touching sit about a seed
+apart and stay two. Saved counts do not move; only a new count or a Recount
+uses it. Nothing to run in the database.
+
 ### Recount asks WHICH, and it counts the CLEAN frame
 
 The button opened the camera, every time. So an AI count that came back

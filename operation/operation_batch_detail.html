@@ -10605,7 +10605,7 @@
                         const med = sizes.length ? (sizes.length % 2 ? sizes[mid] : (sizes[mid - 1] + sizes[mid]) / 2) : 0;
 
                         const poly = _seedQuadPx(quad, w, h);
-                        const points = [];
+                        const pxPts = [];
                         const toPt = (x, y) => [Math.round((y / h) * 1000), Math.round((x / w) * 1000)];
                         for (const pix of objs) {
                             {
@@ -10629,7 +10629,7 @@
                             if (pix.length <= 1.45 * med || (pix.length <= 2 * med && solid >= SEED_WAIST)) {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                                 continue;
                             }
                             // 6. big blob: split only where distance-transform peaks say two centres
@@ -10684,13 +10684,25 @@
                                 cents.push([x0 + sx / n, y0 + sy / n]);
                             }
                             if (cents.length > 1) {
-                                for (const c of cents) points.push(toPt(c[0], c[1]));
+                                for (const c of cents) pxPts.push([c[0], c[1]]);
                             } else {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                             }
                         }
+                        /* Two dots closer than half a seed are one seed. The split
+                           in step 6 can find two peaks a pixel or two apart on one
+                           seed, which draw as ONE dot and count as two (the office
+                           saw 251 on a tray of 250 with only 250 dots to see). Two
+                           real seeds touching sit about a seed apart, so they stay. */
+                        const halfSeed = med ? Math.sqrt(med / Math.PI) : 0;
+                        const kept = [];
+                        for (const q of pxPts) {
+                            if (kept.some(k => Math.hypot(k[0] - q[0], k[1] - q[1]) < halfSeed)) continue;
+                            kept.push(q);
+                        }
+                        const points = kept.map(q => toPt(q[0], q[1]));
                         resolve({ count: points.length, points });
                     } catch (e) {
                         console.warn('Local seed count failed:', e);
