@@ -145,8 +145,13 @@
     take(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/g, m => ({ iso: iso(m[3], m[2], m[1]) }));
     take(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?[\\s\\-.]*' + MONRX + '\\.?[\\s\\-.,]*(\\d{4}|\\d{2})\\b', 'gi'), m => ({ iso: iso(m[3], monIx(m[2]), m[1]) }));
     take(new RegExp('\\b' + MONRX + '\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b', 'gi'), m => ({ iso: iso(m[3], monIx(m[1]), m[2]) }));
-    take(new RegExp('\\b' + MONRX + "\\.?[\\s\\-'’,]*(\\d{4}|\\d{2})\\b", 'gi'), m => ({ iso: lastDay(m[2], monIx(m[1])), month: true }));
-    return found.filter(f => f.iso).sort((a, b) => a.at - b.at);
+    take(new RegExp('\\b' + MONRX + "\\.?[\\s\\-'’,/]*(\\d{4}|\\d{2})\\b(?![,.]\\d)", 'gi'), m => ({ iso: lastDay(m[2], monIx(m[1])), month: true }));
+    take(/\b(\d{1,2})[\/\-.](20\d{2})\b/g, m => ({ iso: lastDay(m[2], m[1]), month: true }));
+    take(/\b(20\d{2})[\/\-.](\d{1,2})\b/g, m => ({ iso: lastDay(m[1], m[2]), month: true }));
+    /* a month name with no year: the year is worked out by the caller */
+    { const rx = new RegExp('\\b' + MONRX + '\\b\\.?', 'gi'); let m;
+      while ((m = rx.exec(line))) if (!found.some(f => m.index < f.end && m.index + m[0].length > f.at)) found.push({ iso: null, month: true, mon: monIx(m[1]), at: m.index, end: m.index + m[0].length }); }
+    return found.filter(f => f.iso || f.mon).sort((a, b) => a.at - b.at);
   }
 
   /* Seed quantities in a line: whole numbers of 500 or more. A number with
@@ -154,20 +159,20 @@
      date is part of the date. A 4 or 5 digit number with no comma counts only
      on a line that is plainly about seeds, or an address postcode would. */
   const SEEDWORD = /\b(seeds?|qty|quantity|pcs|nos|units?|biji|ea|delivery|deliver)\b/i;
-  function qtysIn(line, dates) {
-    const out = [], rx = /(?:RM\s*)?\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|(?:RM\s*)?\b\d+(?:\.\d+)?\b/gi;
+  function qtysIn(line, dates, plain) {
+    const out = [], rx = /(?:RM\s*)?\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|(?:RM\s*)?\b\d+(?:\.\d+)?\s*[kK]\b|(?:RM\s*)?\b\d+(?:\.\d+)?\b/gi;
     let m;
     while ((m = rx.exec(line))) {
-      const s = m[0];
-      if (/^RM/i.test(s) || /\.\d/.test(s)) continue;
+      const s = m[0], kilo = /[kK]$/.test(s);
+      if (/^RM/i.test(s) || (/\.\d/.test(s) && !kilo)) continue;
       if (dates.some(d => m.index < d.end && m.index + s.length > d.at)) continue;
       if (/^0/.test(s)) continue;
       const after = line.slice(m.index + s.length, m.index + s.length + 3);
       if (/^\s*%/.test(after) || /^\.\d/.test(after)) continue;
-      const n = +s.replace(/,/g, '');
+      const n = kilo ? Math.round(parseFloat(s) * 1000) : +s.replace(/,/g, '');
       if (!(n >= 500 && n <= 5000000)) continue;
       if (n >= 1990 && n <= 2100 && !/,/.test(s)) continue;
-      if (!/,/.test(s) && !SEEDWORD.test(line)) continue;
+      if (!/,/.test(s) && !kilo && !plain && !dates.length && !SEEDWORD.test(line)) continue;
       out.push({ n, at: m.index });
     }
     return out;
@@ -242,20 +247,53 @@
       if (l) { const m = l.match(/([A-Za-z][A-Za-z0-9 ]{0,30}\b(?:hybrida?|d\s*x\s*p|dxp|tenera)\b[A-Za-z0-9 ]{0,12})/i); breed = (m ? m[1] : l).replace(/\s{2,}/g, ' ').trim(); }
     }
 
-    /* deliveries: a line with seeds on it; its date, else a month on the line above */
-    const deliveries = [], foc = [];
+    /* deliveries: every month (and year) paired with its seeds.
+       - a line with a month and seeds: one delivery, or one per month where
+         a line carries several (Jan 2026 30,000  Feb 2026 30,000)
+       - months across one line and the seeds under them on the next
+       - a month with no year takes the year written above it, else the
+         order year (the next year for a month before the order month) */
+    const deliveries = [], foc = [], used = new Set();
     let totalOnPo = 0;
+    const oy = orderDate ? +orderDate.slice(0, 4) : new Date().getFullYear(), om = orderDate ? +orderDate.slice(5, 7) : 1;
+    const dueOf = (d, i) => {
+      if (!d) return '';
+      if (d.iso) return d.iso;
+      for (let k = i; k >= Math.max(0, i - 6); k--) { const y = String(lines[k]).match(/\b(20\d{2})\b/); if (y && !datesIn(lines[k]).some(x => x.iso && !x.month) && (k === i || /deliver|schedule|year|\b20\d{2}\b\s*$/i.test(lines[k]))) return lastDay(+y[1], d.mon); }
+      return lastDay(d.mon < om ? oy + 1 : oy, d.mon);
+    };
+    const pair = (ds, qs, i, inOrder) => {
+      const left = qs.slice();
+      ds.forEach(d => {
+        let k = inOrder ? 0 : left.findIndex(q => q.at > d.at);
+        if (k < 0) k = left.length - 1;
+        if (k < 0) return;
+        deliveries.push({ due_date: dueOf(d, i), qty: left[k].n, remark: '' });
+        left.splice(k, 1);
+      });
+    };
     lines.forEach((l, i) => {
+      if (used.has(i)) return;
       const ds = datesIn(l), qs = qtysIn(l, ds);
       if (/\btotal\b/i.test(l) && qs.length && !/sub\s*-?\s*total/i.test(l)) { totalOnPo = Math.max(totalOnPo, qs[0].n); return; }
-      if (!qs.length || i === orderLine && !ds.some(d => d.month) && ds.length <= 1 && !/deliver/i.test(l)) return;
       if (NOT_A_DELIVERY.test(l)) return;
+      const months = ds.filter(d => d.month || d.iso !== orderDate);
+      if (!qs.length) {
+        if (months.length >= 2 && lines[i + 1]) {
+          const nds = datesIn(lines[i + 1]), nqs = qtysIn(lines[i + 1], nds, true);
+          if (!nds.length && nqs.length === months.length) { used.add(i + 1); pair(months, nqs, i, true); }
+        }
+        return;
+      }
+      if (i === orderLine && !ds.some(d => d.month) && ds.length <= 1 && !/deliver/i.test(l)) return;
       const f = l.search(FOC);
       if (f >= 0 && f <= qs[0].at) { foc.push(qs[0].n); return; }
-      let due = (ds.find(d => d.month) || ds.find(d => d.iso !== orderDate) || {}).iso || '';
-      if (!due && i > 0) { const up = datesIn(lines[i - 1]); const prevQ = qtysIn(lines[i - 1], up); if (!prevQ.length && up.length) due = up[up.length - 1].iso; }
       if (f > qs[0].at && qs[1] && qs[1].at > f) foc.push(qs[1].n);
-      deliveries.push({ due_date: due, qty: qs[0].n, remark: '' });
+      const seeds = f > qs[0].at ? qs.filter(q => q.at < f) : qs;
+      if (months.length >= 2 && seeds.length >= 2) { pair(months, seeds, i); return; }
+      let due = dueOf(months.find(d => d.month) || months[0], i);
+      if (!due && i > 0) { const up = datesIn(lines[i - 1]); const prevQ = qtysIn(lines[i - 1], up); if (!prevQ.length && up.length) due = dueOf(up[up.length - 1], i - 1); }
+      deliveries.push({ due_date: due, qty: seeds[0].n, remark: '' });
     });
 
     /* one item line with the quantity, and the delivery months written apart
@@ -268,7 +306,7 @@
     /* a delivery with no date of its own takes the date of a Delivery line */
     if (deliveries.length === 1 && !deliveries[0].due_date) {
       const l = lines.find(l => /deliver|due|required|eta/i.test(l) && datesIn(l).length);
-      if (l) { const ds = datesIn(l); deliveries[0].due_date = (ds.find(d => d.iso !== orderDate) || ds[0]).iso; }
+      if (l) { const ds = datesIn(l), i = lines.indexOf(l); deliveries[0].due_date = dueOf(ds.find(d => d.iso !== orderDate) || ds[0], i); }
     }
 
     const sum = deliveries.reduce((a, d) => a + d.qty, 0);

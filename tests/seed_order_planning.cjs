@@ -76,6 +76,18 @@ ok(ry['2026-11'].ordered === 10000 && ry['2026-12'].ordered === 35000, 'ordered 
 ok(ry['2026-11'].received === 25000 && ry['2026-12'].received === 19000, 'received = Seeds In of the month, DO quantity', [ry['2026-11'].received, ry['2026-12'].received]);
 ok(ry['2026-12'].toOrder === 0 && ry['2026-11'].toOrder === Math.max(0, ry['2026-11'].planned - 10000), 'still to order = planned less ordered, never below nought');
 
+console.log('\n1c. PO reader: a delivery is a month, a year and its seeds');
+let PO = null;
+try { require(path.join(ROOT, 'nursery_ops/po_ocr.js')); PO = globalThis.MJMPoOcr; } catch (e) { ok(false, 'nursery_ops/po_ocr.js loads', e.message); }
+const poDels = t => safe(() => PO.parse(t, {}).deliveries.map(d => d.due_date.slice(0, 7) + '=' + d.qty).join(' '), 'threw');
+ok(poDels('PO No: 1\nDate: 12/03/2026\nDelivery Month   Year   Qty\nApril   2026   30000\nMay   2026   30000') === '2026-04=30000 2026-05=30000', 'a table of Month  Year  Qty, figures with no comma', poDels('PO No: 1\nDate: 12/03/2026\nDelivery Month   Year   Qty\nApril   2026   30000\nMay   2026   30000'));
+ok(poDels('PO No: 1\nDate: 12/03/2026\nJan 2027   Feb 2027   Mar 2027\n30,000   30,000   20,000') === '2027-01=30000 2027-02=30000 2027-03=20000', 'months across one line, the seeds under them');
+ok(poDels('PO No: 1\nDate: 12/03/2026\nDelivery: Jan 2027 30,000, Feb 2027 30,000, Mar 2027 20,000') === '2027-01=30000 2027-02=30000 2027-03=20000', 'several months and seeds on one line');
+ok(poDels('PO No: 1\nDate: 12/03/2026\n04/2026   30000\n05/2026   30000') === '2026-04=30000 2026-05=30000', 'a month written as 04/2026');
+ok(poDels('PO No: 1\nDate: 12/03/2026\nApr-26  30K\nMay-26  30K') === '2026-04=30000 2026-05=30000', 'Apr-26 and 30K');
+ok(poDels('PO No: 1\nDate: 12/11/2026\nDelivery schedule\nDecember  30,000\nJanuary  30,000') === '2026-12=30000 2027-01=30000', 'a month with no year: the order year, the next year for a month before the order', poDels('PO No: 1\nDate: 12/11/2026\nDelivery schedule\nDecember  30,000\nJanuary  30,000'));
+ok(poDels('PO No: 1\nDate: 12/11/2026\nDelivery Schedule 2027\nJan 30,000\nFeb 30,000') === '2027-01=30000 2027-02=30000', 'a year written over the schedule is used');
+
 console.log('\n1b. breed, IP, schedule, planning grid');
 ok(safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b)).join()) === 'AAR,UP,IOI,UP', 'the three families: AAR, UP, IOI', safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b))));
 ok(safe(() => SP.breedGroup('', 'Kimia Utama Sdn Bhd')) === 'AAR', 'no breed: the supplier names it (Kimia Utama sells AAR)');
