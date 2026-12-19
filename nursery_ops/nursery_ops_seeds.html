@@ -15,6 +15,7 @@
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
 <script src="seed_plan.js?v=2"></script>
+<script src="po_ocr.js?v=1"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -219,7 +220,7 @@
           <p class="text-[12px] text-slate-500 font-semibold mt-1">Key the order and its deliveries. What arrives is read off the batch report (Seeds In) and matched to its delivery by itself. Press an IP cell to key the day the import permit was applied for; it is good for <span id="ip-months-txt">3</span> months.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
+          <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
           <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
           <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
         </div>
@@ -830,8 +831,8 @@ function openOrder(o) {
 /* Upload PO: the PO is READ and the ordinary order form opens filled in.
    Nothing is written until Save is pressed, through the same save a typed
    order goes through, so a misread figure is corrected before it is data.
-   The reading is the scan-seed-po Edge Function. */
-const poB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+   The reading is FREE OCR in the browser (po_ocr.js): pdf.js for a PDF with
+   text in it, Tesseract for a photo or a scanned page. No key, no server. */
 const poMime = f => f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
 function poHints(id) { return [...$(id).options].map(o => o.value).filter(Boolean); }
 function poFill(o, names, files) {
@@ -852,6 +853,7 @@ function poFill(o, names, files) {
   if (!ds.length) lines.push('No delivery could be read: key the due dates and seeds.');
   else if (ds.some(d => !d.due_date)) lines.push('A delivery has no due date on the PO: key it.');
   if (o.notes) lines.push('Reader note: ' + esc(o.notes));
+  if (o.text) lines.push('<details><summary style="cursor:pointer;">Show the text that was read</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:11px;margin-top:4px;">' + esc(o.text) + '</pre></details>');
   if (same.length) lines.push('<span style="color:#b91c1c;">An order with PO ' + esc(o.po_no) + ' is already on the schedule (' + esc(same[0].supplier) + '). Saving makes a second one.</span>');
   $('o-read').innerHTML = lines.join('<br>');
   $('o-read').classList.remove('hidden');
@@ -866,14 +868,9 @@ async function readPO(list) {
   if (files.reduce((a, f) => a + f.size, 0) > 20 * 1024 * 1024) { showToast('The files come to more than 20 MB. Send fewer pages or smaller photos.', 'err'); return; }
   poBusy = true; $('po-btn').disabled = true; $('po-btn').textContent = 'Reading PO…';
   try {
-    const payload = [];
-    for (const f of files) payload.push({ file_base64: await poB64(f), mime_type: poMime(f) });
-    const { data, error } = await _supabase.functions.invoke('scan-seed-po', {
-      body: { files: payload, suppliers: poHints('supplier-list'), breeds: poHints('breed-list') }
-    });
-    let msg = data && data.error;
-    if (error && !msg) { try { const b = await error.context.json(); msg = b && b.error; } catch (_) { } msg = msg || error.message; }
-    if (msg || !data || !data.order) throw new Error(msg || 'Nothing came back.');
+    const order = await MJMPoOcr.read(files, { suppliers: poHints('supplier-list'), breeds: poHints('breed-list') },
+      step => { $('po-btn').textContent = step; });
+    const data = { order };
     poFill(data.order, files.map(f => f.name).join(', '), files);
   } catch (e) {
     showToast('PO not read: ' + (e.message || e), 'err');

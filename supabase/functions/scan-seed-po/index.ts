@@ -1,3 +1,4 @@
+// NOT CALLED: Upload PO reads with free OCR in the browser (nursery_ops/po_ocr.js) since Dec 2026.
 // supabase/functions/scan-seed-po/index.ts
 //
 // Reads a seed Purchase Order (PDF or photos) for Seeds Control and hands

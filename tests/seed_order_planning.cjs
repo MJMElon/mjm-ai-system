@@ -7,6 +7,9 @@ const path = require('path');
 const http = require('http');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'nursery_ops/nursery_ops_seeds.html';
+// OCR_LIBS: a folder with pdfjs-dist@3.11.174, tesseract.js@5.1.1, @tesseract.js-data/eng@1.0.0 and
+// jspdf@2.5.1 installed (npm install). Section 3 reads a real PDF and a real photo with them.
+const LIBS = process.env.OCR_LIBS || '';
 
 let pass = 0, fail = 0;
 const ok = (c, m, got) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (got !== undefined ? '  -> got ' + JSON.stringify(got) : '')); } };
@@ -145,6 +148,14 @@ const server = http.createServer((req, res) => {
     await page.route('**/cdn.tailwindcss.com/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: 'document.head.insertAdjacentHTML("beforeend", ' + JSON.stringify('<style>' + tw + '</style>') + ')' }));
     await page.route('**/cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ status: 200, body: '' }));
+    // The free OCR: pdf.js and Tesseract, served from an npm install (OCR_LIBS) in the CDN's place.
+    if (LIBS) await page.route(/cdn\.jsdelivr\.net\/npm\/(pdfjs-dist|tesseract\.js|tesseract\.js-core|@tesseract\.js-data\/eng)@[^/]+\/(.*)$/, r => {
+      const m = r.request().url().match(/npm\/(pdfjs-dist|tesseract\.js|tesseract\.js-core|@tesseract\.js-data\/eng)@[^/]+\/(.*)$/);
+      const f = path.join(LIBS, 'node_modules', m[1], m[2].split('?')[0]);
+      if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+      const type = /\.wasm$/.test(f) ? 'application/wasm' : /\.js$/.test(f) ? 'application/javascript' : 'application/octet-stream';
+      return r.fulfill({ status: 200, contentType: type, body: fs.readFileSync(f) });
+    });
     await page.route('**/shared_nelos_dock.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await page.addInitScript(({ db, perms }) => {
       const DB = window.__DB = JSON.parse(JSON.stringify(db));
@@ -314,21 +325,33 @@ const server = http.createServer((req, res) => {
     // Upload PO: read, the form opens filled, nothing stored until Save.
     console.log('\n3. Upload PO');
     ok(await shown('#po-btn'), 'an Upload PO button beside + New Order');
-    await page.evaluate(() => { window.__FN_RESP = { data: { order: { po_no: 'PO-31', order_date: '2026-11-02', supplier: 'Applied Agricultural Resources Sdn Bhd', breed: 'AA Hybrida', remark: 'Delivery to UNN 1',
-      deliveries: [{ due_date: '2027-01-15', qty: 10000, remark: '500 FOC' }, { due_date: '', qty: 5000, remark: '' }], notes: 'Second delivery date not printed.' } }, error: null }; });
+    if (!LIBS || !fs.existsSync(path.join(LIBS, 'node_modules/jspdf'))) ok(false, 'OCR_LIBS names a folder with pdfjs-dist, tesseract.js, @tesseract.js-data/eng and jspdf installed');
+    // A real PO, as an accounting system prints it: a PDF with text in it.
+    let pdfBuf = Buffer.from('%PDF-1.4 test');
+    try {
+      const { jsPDF } = require(path.join(LIBS, 'node_modules/jspdf'));
+      const d = new jsPDF();
+      ['MEGA JUTAMAS SDN BHD', 'PURCHASE ORDER', 'To: APPLIED AGRICULTURAL RESOURCES SDN BHD          PO No: PO-31',
+       '                                                    Date: 02/11/2026',
+       'No.  Description                 Qty            Unit Price      Amount',
+       '1    AA Hybrida germinated seeds  15,000 seeds   3.00            45,000.00',
+       '     FOC 5% 750 seeds', 'Delivery Schedule:', '15/01/2027   10,000', 'Delivery 2   5,000',
+       'Total 15,000                  Grand Total RM 45,000.00'].forEach((l, i) => d.text(l, 10, 15 + i * 8));
+      pdfBuf = Buffer.from(d.output('arraybuffer'));
+    } catch (e) { ok(false, 'a test PO PDF is made with jspdf', e.message); }
     const nOrd = (await page.evaluate(() => window.__DB.nops_seed_orders.length));
-    await page.setInputFiles('#po-file', { name: 'PO-31.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }).catch(e => ok(false, 'setInputFiles', e.message));
-    await page.waitForTimeout(500);
-    const inv = await page.evaluate(() => window.__INVOKE);
-    ok(inv && inv.name === 'scan-seed-po' && inv.body.files.length === 1 && inv.body.files[0].mime_type === 'application/pdf' && inv.body.files[0].file_base64 === '' + Buffer.from('%PDF-1.4 test').toString('base64'), 'the PO goes to scan-seed-po as base64, with its type', inv && { name: inv.name, files: inv.body.files });
-    ok(inv && inv.body.suppliers.includes('Applied Agricultural Resources Sdn. Bhd.') && inv.body.breeds.includes('AA Hybrida'), 'the spellings already in use are sent as hints', inv && inv.body);
+    await page.setInputFiles('#po-file', { name: 'PO-31.pdf', mimeType: 'application/pdf', buffer: pdfBuf }).catch(e => ok(false, 'setInputFiles', e.message));
+    await page.waitForSelector('#order-modal:not(.hidden)', { timeout: 20000 }).catch(() => {});
+    ok(await page.evaluate(() => !window.__INVOKE), 'nothing is sent to a server or an AI: the PO is read here, for free');
     ok(await shown('#order-modal'), 'the order form opens');
     const f = await page.evaluate(() => { const o_ = id => document.getElementById(id).value; return ({ po: o_('o-po'), d: o_('o-date'), s: o_('o-supplier'), b: o_('o-breed'), r: o_('o-remark'), t: document.getElementById('o-total').textContent,
-      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value, r.querySelector('.dl-rem').value]) }); });
-    ok(f.po === 'PO-31' && f.d === '2026-11-02' && f.s === 'Applied Agricultural Resources Sdn Bhd' && f.b === 'AA Hybrida' && f.r === 'Delivery to UNN 1', 'filled with what was read', f);
-    ok(JSON.stringify(f.dl) === JSON.stringify([['2027-01-15', '10000', '500 FOC'], ['', '5000', '']]) && f.t === '15,000', 'one row per delivery, the total added up', f.dl);
+      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value]) }); });
+    ok(f.po === 'PO-31' && f.d === '2026-11-02', 'the PO number and the order date are read off the PDF', f);
+    ok(/^Applied Agricultural Resources Sdn\.? Bhd\.?$/.test(f.s) && f.b === 'AA Hybrida', 'the supplier and breed take the spellings already in use, so Seeds In still matches', f);
+    ok(/FOC/.test(f.r) && /750/.test(f.r), 'the FOC is left out of the seeds and named in the remark', f.r);
+    ok(JSON.stringify(f.dl) === JSON.stringify([['2027-01-15', '10000'], ['', '5000']]) && f.t === '15,000', 'one row per delivery, the whole-order item line not counted twice', f.dl);
     const ban = await page.textContent('#o-read').catch(() => '');
-    ok(/Read from PO-31\.pdf/.test(ban) && /no due date/.test(ban) && /Second delivery date not printed/.test(ban) && /already on the schedule/.test(ban), 'the banner says check, the missing date, the reader note, and that PO-31 is already there', ban);
+    ok(/Read from PO-31\.pdf/.test(ban) && /no due date/.test(ban) && /already on the schedule/.test(ban) && /Show the text that was read/.test(ban), 'the banner says check, the missing date, that PO-31 is already there, and offers the text read', ban);
     ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd, 'NOTHING is stored before Save');
     await page.click('#o-save').catch(() => {});
     await page.waitForTimeout(300);
@@ -359,10 +382,23 @@ const server = http.createServer((req, res) => {
     await page.click('#add-order-btn').catch(() => {});
     ok(!(await shown('#o-read')), '+ New Order opens with no PO banner');
     await page.click('#order-modal [data-close]').catch(() => {});
-    await page.evaluate(() => { window.__FN_RESP = { data: { error: 'The reader declined this document.' }, error: null }; });
-    await page.setInputFiles('#po-file', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('png') }).catch(() => {});
-    await page.waitForTimeout(400);
-    ok(!(await shown('#order-modal')) && /PO not read: The reader declined/.test(await page.textContent('#toast').catch(() => '')), 'a PO that could not be read says why and opens nothing');
+    // A PHOTO of a PO: read by Tesseract, in the browser.
+    const shotPage = await browser.newPage({ viewport: { width: 900, height: 420 } });
+    await shotPage.setContent('<body style="margin:30px;font:22px Arial;background:#fff;color:#000;line-height:1.6">PURCHASE ORDER<br>PO No: 022999<br>Date: 05/12/2026<br>Supplier: Tunas Services Enterprise<br>UP Premier seeds &nbsp; Qty 20,000 seeds<br>Delivery: March 2027</body>');
+    const photo = await shotPage.screenshot(); await shotPage.close();
+    await page.setInputFiles('#po-file', { name: 'po-photo.png', mimeType: 'image/png', buffer: photo }).catch(() => {});
+    await page.waitForSelector('#order-modal:not(.hidden)', { timeout: 60000 }).catch(() => {});
+    const g = await page.evaluate(() => ({ po: document.getElementById('o-po').value, d: document.getElementById('o-date').value, s: document.getElementById('o-supplier').value,
+      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value]), ban: document.getElementById('o-read').textContent }));
+    ok(g.po === '022999' && g.d === '2026-12-05' && g.s === 'Tunas Services Enterprise', 'a photo is read by free OCR: PO number, date, supplier', g);
+    ok(JSON.stringify(g.dl) === JSON.stringify([['2027-03-31', '20000']]), 'its seeds, due the end of the month the PO names', g.dl);
+    ok(/Read off a picture by OCR/.test(g.ban), 'and the banner says it came off a picture, to check carefully', g.ban);
+    await page.click('#order-modal [data-close]').catch(() => {});
+    await page.route('**/cdn.jsdelivr.net/npm/pdfjs-dist@*/**', r => r.abort());
+    await page.evaluate(() => { delete window.pdfjsLib; });
+    await page.setInputFiles('#po-file', { name: 'y.pdf', mimeType: 'application/pdf', buffer: pdfBuf }).catch(() => {});
+    await page.waitForTimeout(800);
+    ok(!(await shown('#order-modal')) && /PO not read: Could not load the free OCR reader/.test(await page.textContent('#toast').catch(() => '')), 'a reader that cannot load says why and opens nothing');
     await page.setInputFiles('#po-file', { name: 'x.docx', mimeType: 'application/msword', buffer: Buffer.from('d') }).catch(() => {});
     await page.waitForTimeout(200);
     ok(/not a PDF or a photo/.test(await page.textContent('#toast').catch(() => '')), 'a Word file is refused before anything is sent');
