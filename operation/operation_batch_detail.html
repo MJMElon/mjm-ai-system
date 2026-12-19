@@ -11342,6 +11342,12 @@
                      dots were never kept, which opens exactly as it always
                      did. */
                   + '<canvas class="seed-lb-canvas" style="display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:crosshair;touch-action:none;"></canvas>'
+                  /* A PHOTO COUNTED BEFORE THE DOTS WERE KEPT has none to tick, and
+                     the row has no Recount any more. This counts the CLEAN frame
+                     again, right here on the photo, and the dots become tickable. */
+                  + '<div class="seed-lb-makebar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;">'
+                  +   '<button type="button" class="seed-lb-make" style="height:34px;padding:0 18px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;">Recount</button>'
+                  + '</div>'
                   + '<div class="seed-lb-bar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:center;">'
                   +   '<span class="seed-lb-count" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:0 10px;white-space:nowrap;"></span>'
                   /* RECOUNT WITH THE OUTLINE AS IT NOW STANDS — the office:
@@ -11357,12 +11363,27 @@
                 const closeBtn = lb.querySelector('.seed-lb-close');
                 const cmp = lb.querySelector('.seed-lb-compare');
                 cmp.addEventListener('click', e => { e.stopPropagation(); _seedLightboxShow(!lb._clean); });
+                const make = lb.querySelector('.seed-lb-make');
+                make.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    const id = lb._rowId, at = lb._i;
+                    if (!id || make.disabled) return;
+                    make.disabled = true; make.textContent = 'Counting…';
+                    try { await recountBagPhoto(id); }
+                    finally { make.disabled = false; make.textContent = 'Recount'; }
+                    const st = seedAuditPhotoState[id];
+                    if (lb._rowId !== id || !st || !Array.isArray(st.points) || !st.points.length) return;
+                    lb._dotted = st.photoBase64 || st.photoUrl || lb._dotted;
+                    lb._cleanSrc = st.sourceBase64 || st.sourceUrl || lb._cleanSrc;
+                    _seedEditSetup(id, at);
+                });
                 const img = lb.querySelector('img');
                 const cv  = lb.querySelector('.seed-lb-canvas');
                 const hide = () => {
                     lb.style.display = 'none';
                     img.removeAttribute('src');
                     lb._seq = []; lb._edit = null; lb._rowId = null;
+                    lb.querySelector('.seed-lb-makebar').style.display = 'none';
                 };
                 /* A DOT TICKED AND NOT SAVED MUST NOT GO QUIETLY. The ✕ and
                    Esc ASK; the backdrop does NOTHING while there are changes,
@@ -11481,10 +11502,18 @@
             const st = seedAuditPhotoState[rowId];
             if (!lb || !st) return;
             const cap = lb.querySelector('.seed-lb-cap');
+            const make = lb.querySelector('.seed-lb-makebar');
+            if (make) make.style.display = 'none';
             if (!Array.isArray(st.points) || !st.points.length) {
+                const row = document.getElementById(rowId);
+                const locked = !!(row && row.closest('.mjm-locked'));
+                const hasClean = !!(st.sourceBase64 || st.sourceUrl);
                 if (cap && st.aiCount != null) {
-                    cap.textContent = 'Red dot = 1 seed counted · press Recount to make them tickable';
+                    cap.textContent = hasClean
+                        ? 'Red dot = 1 seed counted · press Recount to tick the dots'
+                        : 'Red dot = 1 seed counted · delete the photo and take a new one to tick the dots';
                 }
+                if (make && hasClean && !locked) { make.style.display = 'flex'; lb.style.paddingBottom = '118px'; }
                 return;
             }
             let clean = st.sourceBase64;

@@ -527,6 +527,26 @@ function rowState(id) {
   check('…as the flat picture it has always been', flat.image, true);
   check('…and not as a canvas with nothing on it', flat.canvas, false);
   checkTrue('…saying how to make it tickable', /recount/i.test(flat.cap));
+  /* THE ROW HAS NO RECOUNT ANY MORE, so the way to tick an old photo is on
+     the photo itself -- the office: 那些我还没按recount的 怎么办. */
+  const makeBtn = await safe(() => old.evaluate(() => {
+    const b = document.querySelector('#seed-photo-lightbox .seed-lb-makebar');
+    return !!b && getComputedStyle(b).display !== 'none' && /recount/i.test(b.textContent);
+  }), false);
+  check('the photo has a bar under it with Recount', makeBtn, true);
+  const ticked = await safe(() => old.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 200; c.height = 200;
+    const png = c.toDataURL('image/png');
+    window._seedUrlToDataUrl = async () => png;
+    window._uploadBagPhotos = async () => {};
+    document.querySelector('#seed-photo-lightbox .seed-lb-make').click();
+    await new Promise(r => setTimeout(r, 900));
+    const lb = document.getElementById('seed-photo-lightbox');
+    return { canvas: getComputedStyle(lb.querySelector('.seed-lb-canvas')).display !== 'none',
+             make: getComputedStyle(lb.querySelector('.seed-lb-makebar')).display !== 'none' };
+  }), {});
+  check('…and pressing it makes the dots tickable', ticked.canvas, true);
+  check('…and the button goes once they are', ticked.make, false);
   const oldRowState = await safe(() => old.evaluate(rowState, oldRow), null);
   check('no Recount on the row of an old photo either: delete it and count again', oldRowState && oldRowState.recountBtn, false);
   const afterDel = await safe(() => old.evaluate(id => {

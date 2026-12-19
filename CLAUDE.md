@@ -4803,6 +4803,15 @@ it. While the dot editor is open the lightbox is padded 118px at the bottom
 photo view goes back to 24px. Checked at a 900 x 620 window in
 `tests/the_photo_is_the_count.cjs`.
 
+### An old photo is made tickable by Recount on the photo
+
+A photo counted before the dots were stored opens flat with no dots to tick,
+and the row has no Recount any more. If the row kept its clean frame
+(`SrcUrl:`), the photo opens with a bar underneath carrying **Recount**
+(`.seed-lb-makebar`), which runs `recountBagPhoto` on the clean frame and
+opens the editor. Not offered on a locked tab, nor on a photo with no clean
+frame (delete it and take a new one).
+
 ### A dark table round the paper does not fill the paper
 
 Bag 17835 read **AI counted 0**: the tray lay on a dark green cloth, which
