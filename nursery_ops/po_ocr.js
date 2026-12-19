@@ -164,12 +164,15 @@
     let m;
     while ((m = rx.exec(line))) {
       const s = m[0], kilo = /[kK]$/.test(s);
-      if (/^RM/i.test(s) || (/\.\d/.test(s) && !kilo)) continue;
+      /* 10,000.00 SEEDS is a quantity: a whole number written with .00 counts
+         when a seed word follows it. 3.20 and 32,000.00 stay money. */
+      const unitAfter = /^\s*(seeds?|biji|pcs|nos|units?)\b/i.test(line.slice(m.index + s.length, m.index + s.length + 12));
+      if (/^RM/i.test(s) || (/\.\d/.test(s) && !kilo && !(/\.0+$/.test(s) && unitAfter))) continue;
       if (dates.some(d => m.index < d.end && m.index + s.length > d.at)) continue;
       if (/^0/.test(s)) continue;
       const after = line.slice(m.index + s.length, m.index + s.length + 3);
-      if (/^\s*%/.test(after) || /^\.\d/.test(after)) continue;
-      const n = kilo ? Math.round(parseFloat(s) * 1000) : +s.replace(/,/g, '');
+      if (/^\s*%/.test(after) || (/^\.\d/.test(after) && !/\.\d/.test(s))) continue;
+      const n = kilo ? Math.round(parseFloat(s) * 1000) : Math.round(+s.replace(/,/g, ''));
       if (!(n >= 500 && n <= 5000000)) continue;
       if (n >= 1990 && n <= 2100 && !/,/.test(s)) continue;
       if (!/,/.test(s) && !kilo && !plain && !dates.length && !SEEDWORD.test(line)) continue;

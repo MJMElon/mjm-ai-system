@@ -88,6 +88,18 @@ ok(poDels('PO No: 1\nDate: 12/03/2026\nApr-26  30K\nMay-26  30K') === '2026-04=3
 ok(poDels('PO No: 1\nDate: 12/11/2026\nDelivery schedule\nDecember  30,000\nJanuary  30,000') === '2026-12=30000 2027-01=30000', 'a month with no year: the order year, the next year for a month before the order', poDels('PO No: 1\nDate: 12/11/2026\nDelivery schedule\nDecember  30,000\nJanuary  30,000'));
 ok(poDels('PO No: 1\nDate: 12/11/2026\nDelivery Schedule 2027\nJan 30,000\nFeb 30,000') === '2027-01=30000 2027-02=30000', 'a year written over the schedule is used');
 
+// The office own PO layout (PO 023115): a quantity written 10,000.00 SEEDS, the FOC on a line of its own.
+const kimia = ['PURCHASE ORDER', 'Supplier : KIMIA UTAMA SDN BHD   PO No.   : 023115', 'Date   : 14/08/2026',
+  'No.   Item Description   Qty   Unit', '1 AA HYBRIDA IS OIL PALM GERMINATED SEEDS   0.00   0.00   0.00   0.00   0.00',
+  '2 ADD 5% FOC   2,000.00   SEEDS   0.00   0.00   0.00   0.00',
+  '3 MONTH OF DELIVERY: MAR 2027   10,000.00 SEEDS   3.20   0.00   0.00 32,000.00',
+  '4 MONTH OF DELIVERY: APR 2027   10,000.00 SEEDS   3.20   0.00   0.00 32,000.00',
+  '5 MONTH OF DELIVERY: MAY 2027   10,000.00 SEEDS   3.20   0.00   0.00 32,000.00',
+  '6 MONTH OF DELIVERY: JUN 2027   10,000.00 SEEDS   3.20   0.00   0.00 32,000.00', 'TOTAL (RM)   128,000.00'].join('\n');
+const kp = safe(() => PO.parse(kimia, { suppliers: ['KIMIA UTAMA SDN BHD'] }), {});
+ok(poDels(kimia) === '2027-03=10000 2027-04=10000 2027-05=10000 2027-06=10000', 'PO 023115: four months of 10,000.00 SEEDS; 3.20 and 32,000.00 stay money', poDels(kimia));
+ok(kp.po_no === '023115' && kp.order_date === '2026-08-14' && kp.supplier === 'KIMIA UTAMA SDN BHD' && /2,000/.test(kp.remark), 'and its PO number, date, supplier, and the 2,000 FOC named, not counted', kp);
+
 console.log('\n1b. breed, IP, schedule, planning grid');
 ok(safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b)).join()) === 'AAR,UP,IOI,UP', 'the three families: AAR, UP, IOI', safe(() => ['AA Hybrida 1S', 'UPB PREMIER HYBRID', 'IOI DxP HYBRID', 'UP'].map(b => SP.breedGroup(b))));
 ok(safe(() => SP.breedGroup('', 'Kimia Utama Sdn Bhd')) === 'AAR', 'no breed: the supplier names it (Kimia Utama sells AAR)');
