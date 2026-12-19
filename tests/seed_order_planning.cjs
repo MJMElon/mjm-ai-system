@@ -83,6 +83,19 @@ ok(safe(() => SP.linkFrom(lfO, lfD)) === '2025-12-29' && safe(() => SP.linkFrom(
 const lfR = [{ batch: '246', date: '2025-11-28', supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI', qty: 10000 }, { batch: '251', date: '2025-12-29', supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI', qty: 10000 }];
 const lfM = safe(() => SP.match(lfO, lfD, lfR, []), { ofBatch: {} });
 ok(lfM.ofBatch['251'] === 1 && !('246' in lfM.ofBatch), 'a batch received before 2026 is never matched: 251 takes the Dec delivery, 246 is history', lfM.ofBatch);
+// One row per PO: Pamol 021831 Jan 2026 is due 31 Jan, and 251 arrived 29 Dec 2025.
+const hlD = [{ id: 1, order_id: 1, due_date: '2026-01-31', qty: 10000 }, { id: 2, order_id: 1, due_date: '2026-02-28', qty: 10000 }];
+const hlR = lfR.concat([{ batch: '255', date: '2026-02-13', supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI', qty: 10000 }]);
+const hlA = safe(() => SP.match(lfO, hlD, hlR, []), { ofBatch: {} });
+const hlB = safe(() => SP.match(lfO, hlD, hlR, [{ batch_name: '251', delivery_id: 1 }]), { ofBatch: {} });
+ok(hlA.ofBatch['251'] === undefined && hlA.ofBatch['255'] === 1, 'without a link 251 (Dec 2025) is history and 255 falls on January', hlA.ofBatch);
+ok(hlB.ofBatch['251'] === 1 && hlB.ofBatch['255'] === 2, 'a HAND LINK counts before 2026: 251 is January, 255 is February', hlB.ofBatch);
+// A line marked Not supplied waits for nothing: Kimia 022475 Aug and Sep.
+const nsO = [{ id: 1, supplier: 'KIMIA UTAMA SDN BHD', breed: 'AAR HYBRIDA 1S', order_date: '2025-11-17' }, { id: 2, supplier: 'KIMIA UTAMA SDN BHD', breed: 'AAR HYBRIDA 1S', order_date: '2026-02-05' }];
+const nsD = [{ id: 1, order_id: 1, due_date: '2026-09-30', qty: 10000 }, { id: 2, order_id: 1, due_date: '2026-10-31', qty: 10000 }, { id: 3, order_id: 2, due_date: '2026-09-30', qty: 10000, remark: 'Not supplied, moving to 2027' }];
+const nsR = [{ batch: '276', date: '2026-09-16', supplier: 'Applied Agricultural Resources Sdn. Bhd.', breed: 'AA Hybrida 1S', qty: 10000 }, { batch: '278', date: '2026-10-13', supplier: 'Applied Agricultural Resources Sdn. Bhd.', breed: 'AA Hybrida 1S', qty: 10000 }];
+const nsM = safe(() => SP.match(nsO, nsD, nsR, []), { ofBatch: {} });
+ok(nsM.ofBatch['276'] === 1 && nsM.ofBatch['278'] === 2, 'a Not supplied line takes no batch: 278 (13 Oct) is October, not the empty September', nsM.ofBatch);
 
 console.log('\n1c. PO reader: a delivery is a month, a year and its seeds');
 let PO = null;

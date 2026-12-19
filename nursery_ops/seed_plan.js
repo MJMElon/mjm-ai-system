@@ -149,7 +149,14 @@
     (links || []).forEach(l => { L[String(l.batch_name)] = l.delivery_id == null ? null : l.delivery_id; });
     const fill = id => (got[id] || []).reduce((a, r) => a + r.qty, 0);
     const from = linkFrom(orders, deliveries);
-    recs = (recs || []).filter(r => String(r.date || '') >= from);
+    /* A HAND LINK to a delivery counts whatever the date: somebody decided it
+       (Pamol 251 arrived 29 Dec 2025 against the January 2026 PO line). The
+       rule and a link to nothing only ever look at batches from the start. */
+    const all = recs || [];
+    recs = all.filter(r => String(r.date || '') >= from);
+    all.forEach(r => {
+      if (String(r.date || '') < from && L[r.batch] != null && got[L[r.batch]]) { got[L[r.batch]].push(Object.assign({ byHand: true }, r)); of[r.batch] = L[r.batch]; }
+    });
     (recs || []).forEach(r => {
       if (Object.prototype.hasOwnProperty.call(L, r.batch)) {
         const id = L[r.batch];
@@ -168,6 +175,10 @@
         const sup = sameSupplier(o.supplier, r.supplier) || (breedGroup(o.breed) !== 'OTHER' && breedGroup(o.breed) === breedGroup(r.breed, r.supplier));
         if (!sup || !breedFits(o, r)) return;
         if (fill(d.id) >= (Number(d.qty) || 0)) return;
+        /* A line the supplier said it will NOT send (remark "Not supplied ...")
+           waits for nothing, so a later batch is not pulled onto it. A hand
+           link can still put one there. */
+        if (/^\s*not supplied/i.test(String(d.remark || ''))) return;
         const gap = Math.abs(dayNo(r.date) - dayNo(d.due_date));
         if (gap > MATCH_DAYS) return;
         if (gap < bestGap || (gap === bestGap && String(d.due_date) < String(best.due_date))) { best = d; bestGap = gap; }
