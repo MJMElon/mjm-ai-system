@@ -217,7 +217,11 @@
           <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Oil Palm Seeds Delivery Schedule Year <span id="sch-year"></span></h2>
           <p class="text-[12px] text-slate-500 font-semibold mt-1">Key the order and its deliveries. What arrives is read off the batch report (Seeds In) and matched to its delivery by itself. Press an IP cell to key the day the import permit was applied for; it is good for <span id="ip-months-txt">3</span> months.</p>
         </div>
-        <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
+          <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
+          <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
+        </div>
       </div>
       <div class="grid-wrap">
         <table class="gtab stab" id="sched"></table>
@@ -289,6 +293,7 @@
     <button type="button" data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
   </div>
   <div class="p-6 space-y-4">
+    <div id="o-read" class="hidden text-[12.5px] font-semibold rounded-xl p-3" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;"></div>
     <input type="hidden" id="o-id">
     <div class="grid grid-cols-2 gap-4">
       <div><label class="lbl" for="o-po">PO number</label><input id="o-po" class="inp" placeholder="e.g. PO-2026-031"></div>
@@ -684,7 +689,7 @@ function renderDelivery() {
   const sups = [...new Set(recs.map(r => r.supplier).concat(orders.map(o => o.supplier)).filter(Boolean))].sort();
   $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
   $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
-  $('add-order-btn').disabled = !tablesOk;
+  $('add-order-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
   $('ip-months-txt').textContent = settings.ipMonths;
   $('sch-year').textContent = YEAR; $('dl-sum-year').textContent = YEAR;
   const S = SP.scheduleYear(YEAR, orders, deliveries, M, recs);
@@ -807,7 +812,60 @@ function openOrder(o) {
   const ds = o ? delsOf(o) : [];
   $('o-dls').innerHTML = (ds.length ? ds : [null]).map(dlRowHtml).join('');
   orderTotal();
+  $('o-read').classList.add('hidden'); $('o-read').innerHTML = '';
   $('order-back').classList.remove('hidden'); $('order-modal').classList.remove('hidden');
+}
+
+/* Upload PO: the PO is READ and the ordinary order form opens filled in.
+   Nothing is written until Save is pressed, through the same save a typed
+   order goes through, so a misread figure is corrected before it is data.
+   The reading is the scan-seed-po Edge Function. */
+const poB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+const poMime = f => f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
+function poHints(id) { return [...$(id).options].map(o => o.value).filter(Boolean); }
+function poFill(o, names) {
+  openOrder(null);
+  $('order-title').textContent = 'New Seed Order (read from PO)';
+  if (o.po_no) $('o-po').value = o.po_no;
+  if (o.order_date) $('o-date').value = o.order_date;
+  $('o-supplier').value = o.supplier || '';
+  $('o-breed').value = o.breed || '';
+  $('o-remark').value = o.remark || '';
+  const ds = (o.deliveries || []).map(d => ({ due_date: d.due_date, qty: d.qty || '', remark: d.remark }));
+  $('o-dls').innerHTML = (ds.length ? ds : [null]).map(dlRowHtml).join('');
+  orderTotal();
+  const same = o.po_no ? orders.filter(x => (x.po_no || '').replace(/\s/g, '').toUpperCase() === o.po_no.replace(/\s/g, '').toUpperCase()) : [];
+  const lines = ['<b>Read from ' + esc(names) + '.</b> Check every figure against the PO, then press Save Order. Nothing is stored until you do.'];
+  if (!o.supplier) lines.push('The supplier could not be read: key it.');
+  if (!ds.length) lines.push('No delivery could be read: key the due dates and seeds.');
+  else if (ds.some(d => !d.due_date)) lines.push('A delivery has no due date on the PO: key it.');
+  if (o.notes) lines.push('Reader note: ' + esc(o.notes));
+  if (same.length) lines.push('<span style="color:#b91c1c;">An order with PO ' + esc(o.po_no) + ' is already on the schedule (' + esc(same[0].supplier) + '). Saving makes a second one.</span>');
+  $('o-read').innerHTML = lines.join('<br>');
+  $('o-read').classList.remove('hidden');
+}
+let poBusy = false;
+async function readPO(list) {
+  const files = [...(list || [])];
+  if (!files.length || poBusy) return;
+  if (!tablesOk) { showToast('Run ' + SQL_FILE + ' first.', 'err'); return; }
+  const bad = files.find(f => !/^(application\/pdf|image\/(jpeg|png|webp))$/.test(poMime(f)));
+  if (bad) { showToast(bad.name + ' is not a PDF or a photo.', 'err'); return; }
+  if (files.reduce((a, f) => a + f.size, 0) > 20 * 1024 * 1024) { showToast('The files come to more than 20 MB. Send fewer pages or smaller photos.', 'err'); return; }
+  poBusy = true; $('po-btn').disabled = true; $('po-btn').textContent = 'Reading PO…';
+  try {
+    const payload = [];
+    for (const f of files) payload.push({ file_base64: await poB64(f), mime_type: poMime(f) });
+    const { data, error } = await _supabase.functions.invoke('scan-seed-po', {
+      body: { files: payload, suppliers: poHints('supplier-list'), breeds: poHints('breed-list') }
+    });
+    let msg = data && data.error;
+    if (error && !msg) { try { const b = await error.context.json(); msg = b && b.error; } catch (_) { } msg = msg || error.message; }
+    if (msg || !data || !data.order) throw new Error(msg || 'Nothing came back.');
+    poFill(data.order, files.map(f => f.name).join(', '));
+  } catch (e) {
+    showToast('PO not read: ' + (e.message || e), 'err');
+  } finally { poBusy = false; $('po-btn').disabled = false; $('po-btn').innerHTML = '&#128196; Upload PO'; $('po-file').value = ''; }
 }
 let saving = false;
 async function saveOrder() {
@@ -974,6 +1032,8 @@ document.addEventListener('keydown', e => {
 $('o-dls').addEventListener('input', orderTotal);
 $('o-add-dl').addEventListener('click', () => { $('o-dls').insertAdjacentHTML('beforeend', dlRowHtml(null)); });
 $('add-order-btn').addEventListener('click', () => openOrder(null));
+$('po-btn').addEventListener('click', () => $('po-file').click());
+$('po-file').addEventListener('change', e => readPO(e.target.files));
 $('o-save').addEventListener('click', saveOrder);
 $('l-save').addEventListener('click', saveLink);
 ['order-back','link-back','ip-back'].forEach(id => $(id).addEventListener('click', closeModals));

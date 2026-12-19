@@ -191,6 +191,7 @@ const server = http.createServer((req, res) => {
       }
       window.supabase = { createClient: () => ({
         from: q, rpc: () => Promise.resolve({ data: [], error: null }),
+        functions: { invoke: async (name, o) => { window.__INVOKE = { name, body: o && o.body }; return window.__FN_RESP || { data: null, error: { message: 'no stub' } }; } },
         auth: {
           getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'e@x.com' } } }, error: null }),
           getUser: async () => ({ data: { user: { id: 'u1', email: 'e@x.com' } }, error: null }),
@@ -307,6 +308,47 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(300);
     const o = await page.evaluate(() => window.__DB.nops_seed_orders[0]);
     ok(o && o.cancelled_at && o.cancelled_by === 'Esther', 'Cancel order is a record, never a deletion', o);
+
+    // Upload PO: read, the form opens filled, nothing stored until Save.
+    console.log('\n3. Upload PO');
+    ok(await shown('#po-btn'), 'an Upload PO button beside + New Order');
+    await page.evaluate(() => { window.__FN_RESP = { data: { order: { po_no: 'PO-31', order_date: '2026-11-02', supplier: 'Applied Agricultural Resources Sdn Bhd', breed: 'AA Hybrida', remark: 'Delivery to UNN 1',
+      deliveries: [{ due_date: '2027-01-15', qty: 10000, remark: '500 FOC' }, { due_date: '', qty: 5000, remark: '' }], notes: 'Second delivery date not printed.' } }, error: null }; });
+    const nOrd = (await page.evaluate(() => window.__DB.nops_seed_orders.length));
+    await page.setInputFiles('#po-file', { name: 'PO-31.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }).catch(e => ok(false, 'setInputFiles', e.message));
+    await page.waitForTimeout(500);
+    const inv = await page.evaluate(() => window.__INVOKE);
+    ok(inv && inv.name === 'scan-seed-po' && inv.body.files.length === 1 && inv.body.files[0].mime_type === 'application/pdf' && inv.body.files[0].file_base64 === '' + Buffer.from('%PDF-1.4 test').toString('base64'), 'the PO goes to scan-seed-po as base64, with its type', inv && { name: inv.name, files: inv.body.files });
+    ok(inv && inv.body.suppliers.includes('Applied Agricultural Resources Sdn. Bhd.') && inv.body.breeds.includes('AA Hybrida'), 'the spellings already in use are sent as hints', inv && inv.body);
+    ok(await shown('#order-modal'), 'the order form opens');
+    const f = await page.evaluate(() => { const o_ = id => document.getElementById(id).value; return ({ po: o_('o-po'), d: o_('o-date'), s: o_('o-supplier'), b: o_('o-breed'), r: o_('o-remark'), t: document.getElementById('o-total').textContent,
+      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value, r.querySelector('.dl-rem').value]) }); });
+    ok(f.po === 'PO-31' && f.d === '2026-11-02' && f.s === 'Applied Agricultural Resources Sdn Bhd' && f.b === 'AA Hybrida' && f.r === 'Delivery to UNN 1', 'filled with what was read', f);
+    ok(JSON.stringify(f.dl) === JSON.stringify([['2027-01-15', '10000', '500 FOC'], ['', '5000', '']]) && f.t === '15,000', 'one row per delivery, the total added up', f.dl);
+    const ban = await page.textContent('#o-read').catch(() => '');
+    ok(/Read from PO-31\.pdf/.test(ban) && /no due date/.test(ban) && /Second delivery date not printed/.test(ban) && /already on the schedule/.test(ban), 'the banner says check, the missing date, the reader note, and that PO-31 is already there', ban);
+    ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd, 'NOTHING is stored before Save');
+    await page.click('#o-save').catch(() => {});
+    await page.waitForTimeout(300);
+    ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd && await shown('#order-modal'), 'a delivery with no due date is refused like a typed one');
+    await page.fill('#o-dls .dl-row:nth-child(2) .dl-date', '2027-02-15').catch(() => {});
+    await page.click('#o-save').catch(() => {});
+    await page.waitForTimeout(400);
+    const db3 = await page.evaluate(() => window.__DB);
+    const no = db3.nops_seed_orders[db3.nops_seed_orders.length - 1];
+    ok(db3.nops_seed_orders.length === nOrd + 1 && no.order_date === '2026-11-02' && db3.nops_seed_deliveries.filter(d => d.order_id === no.id).length === 2, 'Save stores it through the ordinary save', no);
+    await page.click('#add-order-btn').catch(() => {});
+    ok(!(await shown('#o-read')), '+ New Order opens with no PO banner');
+    await page.click('#order-modal [data-close]').catch(() => {});
+    await page.evaluate(() => { window.__FN_RESP = { data: { error: 'The reader declined this document.' }, error: null }; });
+    await page.setInputFiles('#po-file', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('png') }).catch(() => {});
+    await page.waitForTimeout(400);
+    ok(!(await shown('#order-modal')) && /PO not read: The reader declined/.test(await page.textContent('#toast').catch(() => '')), 'a PO that could not be read says why and opens nothing');
+    await page.setInputFiles('#po-file', { name: 'x.docx', mimeType: 'application/msword', buffer: Buffer.from('d') }).catch(() => {});
+    await page.waitForTimeout(200);
+    ok(/not a PDF or a photo/.test(await page.textContent('#toast').catch(() => '')), 'a Word file is refused before anything is sent');
+    ok(/Upload PO/.test(await page.textContent('#po-btn').catch(() => '')) && !(await page.evaluate(() => document.getElementById('po-btn').disabled)), 'the button comes back after each read');
+
     errors.length = 0;
 
     // A plain user sees the planning settings and cannot save them.
