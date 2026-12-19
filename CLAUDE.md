@@ -10978,7 +10978,7 @@ answer under January's label, which is the fault this file keeps finding.
 The month, the CASES and the status all follow `cull2Month` now, and a month
 already read is not read again (`sc2Cache`).
 
-**THE PILL IS ALWAYS DRAWN AND IT HAS THREE ANSWERS**, which is why *not yet
+**THE PILL IS ALWAYS DRAWN AND IT HAS FOUR ANSWERS**, which is why *not yet
 complete* could not simply be the other half of a boolean: **a month with
 NOTHING DUE has nothing to complete**, and telling the office it is not yet
 complete sends them looking for work that does not exist. While the list is
@@ -10986,7 +10986,44 @@ being read it says NOTHING rather than carrying the month before's answer
 over — the pill flickering between Completed and the drone case on every
 press is half of what they filmed — and its slot keeps its height so the
 strip cannot move under the press. Completed still drops the case cells, as
-on the screen they approved; the other two keep them.
+on the screen they approved; the others keep them.
+
+**AND THE FOURTH IS THE OFFICE CORRECTING THE THIRD** — *"还没到的不可以写
+not yet complete 要写 task not yet open"*, over January 2027 reading **NOT YET
+COMPLETE** in amber beside three cells saying **OPENS ON THE 7TH**. The pill
+and the cells next to it were answering one question two ways, and the pill's
+answer was an accusation about a month nobody is late for and nobody can
+start.
+
+**THE TEST WAS ALREADY IN THE FILE, and the pill had simply never asked it.**
+`sc2NotOpenYet(ym)` is the `toCome` the cells use to say *Opens on the 7th*,
+lifted out and named — one rule and two readers, because a second copy of
+that comparison is exactly how the two came to disagree in the first place.
+
+Three things in it:
+
+- **ONLY THE OUTSTANDING ANSWER MOVES.** A future month whose due batches
+  were ALL culled early still reads **Completed**, which is true and worth
+  seeing — the office culled U13 in November for a December case once
+  already, which is the heading above this one. A month with nothing due
+  still reads **Nothing due**, a fact about the schedule that does not wait
+  for the 7th. It is the third answer, and only the third, that the day makes
+  wrong.
+- **IT IS NEUTRAL AND NOT AMBER.** On this strip amber means work
+  outstanding. *Task not yet open* and *Nothing due* both mean there is
+  nothing to do today, so they wear one colour and only the words differ.
+- **THE PAST IS THE CONTROL.** A month that HAS opened and still owes work
+  goes on reading *Not yet complete*, and the test says so by name — a build
+  that merely renamed the amber pill would pass the office's own check and be
+  wrong one step back.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline. Two of the 31 checks in
+`the_2nd_cull_month_step_changes_the_rows.cjs` fail on the previous build.
+**That fixture is pinned to the real clock and will go stale**, which its own
+header now says: the months are hard dates and January is a month that has
+not opened only until 7 January 2027, so a red run there is a date to
+re-set and not a fault in the page.
 
 **AND THE PAGE JUMPED BECAUSE FIFTEEN ROWS BECAME ONE.** The loading row
 replaced the list, the document lost several hundred pixels, the browser
