@@ -4803,6 +4803,15 @@ it. While the dot editor is open the lightbox is padded 118px at the bottom
 photo view goes back to 24px. Checked at a 900 x 620 window in
 `tests/the_photo_is_the_count.cjs`.
 
+### A dark table round the paper does not fill the paper
+
+Bag 17835 read **AI counted 0**: the tray lay on a dark green cloth, which
+step 1 takes as dark and neutral (35,54,48), so the white sheet was cut off
+from the border and the hole fill made the whole sheet one blob, too big to
+be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
+That photo counts 222 of 250: the light grey seeds at the far top are still
+missed, and are added by tapping. Nothing to run in the database.
+
 ### Two dots closer than half a seed are ONE seed
 
 A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of

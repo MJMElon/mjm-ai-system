@@ -10583,7 +10583,24 @@
                             if (x > 0) seed0(i - 1); if (x < w - 1) seed0(i + 1);
                             if (y > 0) seed0(i - w); if (y < h - 1) seed0(i + w);
                         }
-                        for (let i = 0; i < N; i++) if (!outside[i]) op[i] = 1;
+                        /* Only a hole the size of a seed is filled. A dark table round
+                           the paper (bag 17835: a dark green cloth on every side) cuts
+                           the whole sheet off from the border, and filling that made the
+                           paper one giant blob, too big to be a seed, so the count was 0. */
+                        const hole = new Uint8Array(N);
+                        for (let s = 0; s < N; s++) {
+                            if (op[s] || outside[s] || hole[s]) continue;
+                            const pix = [s], st = [s];
+                            hole[s] = 1;
+                            while (st.length) {
+                                const i = st.pop(), x = i % w, y = (i - x) / w;
+                                const nb = [];
+                                if (x > 0) nb.push(i - 1); if (x < w - 1) nb.push(i + 1);
+                                if (y > 0) nb.push(i - w); if (y < h - 1) nb.push(i + w);
+                                for (const j of nb) if (!op[j] && !outside[j] && !hole[j]) { hole[j] = 1; st.push(j); pix.push(j); }
+                            }
+                            if (pix.length <= 2500) for (const i of pix) op[i] = 1;
+                        }
 
                         // 4. connected blobs (4-connected)
                         const lab = new Int32Array(N);
