@@ -5593,7 +5593,7 @@ the hand-keyed box; if it is wrong they overwrite it, and nothing asks them
 anything. **2nd Culling** fills **Dead** (the office: the count is the dead
 seedlings); **3rd Culling** fills **Drone Count** (`.t6-map-qty`), and 3rd
 Culled works itself out as before. `supabase/functions/read-drone-count`
-reads the PRINTED number (not the marks) with Claude, the same
+reads the number beside the word **Quantity** in the panel top left (DroneDeploy: Quantity 2,027; not the batch, not the marks) with Claude, the same
 `ANTHROPIC_API_KEY` secret as `scan-packing-list`; the page shrinks a picture
 to 2400px first (the API takes 5 MB a picture).
 
