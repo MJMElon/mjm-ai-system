@@ -191,6 +191,8 @@ const server = http.createServer((req, res) => {
       }
       window.supabase = { createClient: () => ({
         from: q, rpc: () => Promise.resolve({ data: [], error: null }),
+        storage: { from: (b) => ({ upload: async (path, f, o) => { (window.__UPLOADS = window.__UPLOADS || []).push({ bucket: b, path, type: o && o.contentType, size: f.size }); return { data: { path }, error: null }; },
+          getPublicUrl: (path) => ({ data: { publicUrl: 'https://files.test/' + b + '/' + path } }) }) },
         functions: { invoke: async (name, o) => { window.__INVOKE = { name, body: o && o.body }; return window.__FN_RESP || { data: null, error: { message: 'no stub' } }; } },
         auth: {
           getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'e@x.com' } } }, error: null }),
@@ -337,6 +339,23 @@ const server = http.createServer((req, res) => {
     const db3 = await page.evaluate(() => window.__DB);
     const no = db3.nops_seed_orders[db3.nops_seed_orders.length - 1];
     ok(db3.nops_seed_orders.length === nOrd + 1 && no.order_date === '2026-11-02' && db3.nops_seed_deliveries.filter(d => d.order_id === no.id).length === 2, 'Save stores it through the ordinary save', no);
+    const up = await page.evaluate(() => window.__UPLOADS || []);
+    ok(up.length === 1 && up[0].bucket === 'documents' && /^seed_po\/\d{4}\/\d+_[a-z0-9]+_PO-31\.pdf$/.test(up[0].path) && up[0].type === 'application/pdf', 'the PO file is uploaded to documents/seed_po/ on Save', up);
+    ok(Array.isArray(no.po_files) && no.po_files.length === 1 && no.po_files[0].name === 'PO-31.pdf' && /files\.test\/documents\/seed_po\//.test(no.po_files[0].url) && no.po_files[0].by === 'Esther', 'and kept on the order: its link, name and who', no.po_files);
+    const views = await page.$$eval('#sched a.po-view', a => a.map(x => [x.textContent.trim(), x.getAttribute('href'), x.target])).catch(() => []);
+    ok(views.length === 1 && views[0][0].includes('View PO') && views[0][1] === no.po_files[0].url && views[0][2] === '_blank', 'the schedule shows View PO, opening the file in a new tab', views);
+    // Edit: the file is listed with View, another is attached, the first taken off.
+    await page.click('[data-edit="' + no.id + '"]').catch(() => {});
+    const listed = await page.$$eval('#o-pofiles a', a => a.map(x => x.getAttribute('href'))).catch(() => []);
+    ok(listed.length === 1 && listed[0] === no.po_files[0].url, 'Edit lists the PO file with View', listed);
+    await page.setInputFiles('#o-po-input', [{ name: 'page2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpg') }]).catch(() => {});
+    ok((await page.$$eval('#o-pofiles > div', d => d.length).catch(() => 0)) === 2, 'Attach PO adds a second file to the list');
+    await page.click('#o-pofiles [data-pofx="k0"]').catch(() => {});
+    await page.click('#o-save').catch(() => {});
+    await page.waitForTimeout(400);
+    const no2 = await page.evaluate(id => window.__DB.nops_seed_orders.find(o => o.id === id), no.id);
+    ok(no2.po_files.length === 1 && no2.po_files[0].name === 'page2.jpg', 'Save keeps exactly what is listed: the new photo, the removed PDF off the order', no2.po_files);
+    ok((await page.evaluate(() => window.__UPLOADS.length)) === 2, 'only the new file is uploaded; nothing is deleted from storage');
     await page.click('#add-order-btn').catch(() => {});
     ok(!(await shown('#o-read')), '+ New Order opens with no PO banner');
     await page.click('#order-modal [data-close]').catch(() => {});

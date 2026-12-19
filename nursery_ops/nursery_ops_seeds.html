@@ -34,6 +34,7 @@
   .btn-teal:hover { transform:translateY(-1px); }
   .btn-lite { background:#f0fdfa; color:#0f766e; border:1.5px solid #99f6e4; }
   .btn-lite:hover { background:#ccfbf1; }
+  .po-view { display:inline-block; margin-top:4px; font-size:11px; font-weight:800; color:#0f766e; text-decoration:underline; white-space:nowrap; }
   .btn-ghost { background:white; color:#475569; border:1.5px solid #e2e8f0; }
   .btn-ghost:hover { background:#f8fafc; }
   .btn-danger { background:white; color:#be123c; border:1.5px solid #fecdd3; }
@@ -310,6 +311,14 @@
       <div class="text-right text-[12px] font-bold text-slate-500 mt-2">Order total: <span id="o-total" class="font-black text-slate-800">0</span> seeds</div>
     </div>
     <div><label class="lbl" for="o-remark">Remark</label><textarea id="o-remark" rows="2" class="inp"></textarea></div>
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="lbl" style="margin:0;">PO file</span>
+        <button type="button" id="o-po-attach" class="btn btn-lite btn-sm">+ Attach PO</button>
+        <input type="file" id="o-po-input" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
+      </div>
+      <div id="o-pofiles" class="space-y-1"></div>
+    </div>
   </div>
   <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-[20px]">
     <button type="button" data-close class="btn btn-ghost">Cancel</button>
@@ -560,10 +569,11 @@ async function saveGridCell(row, ym, raw) {
   renderPlan();
 }
 
-let ipOk = true;
+let ipOk = true, poFilesOk = true;
 async function loadAll() {
   await Promise.all([loadOwn(), loadReceptions().catch(e => { recs = []; showToast('Could not read Seeds In: ' + e.message, 'err'); }), loadSettings(), loadGrid(),
     _supabase.from('nops_seed_deliveries').select('ip_applied_on').limit(1).then(r => { ipOk = !(r && r.error); }, () => { ipOk = false; }),
+    _supabase.from('nops_seed_orders').select('po_files').limit(1).then(r => { poFilesOk = !(r && r.error); }, () => { poFilesOk = false; }),
     _supabase.from('shared_breeds').select('name').order('name').then(r => { breeds = (r.data || []).map(b => b.name); }, () => {})]);
   if (tablesOk && !ipOk) {
     const w = $('setup-warn');
@@ -735,7 +745,7 @@ function renderDelivery() {
     const gotRow = S.months.map(m => cell(m, x.received[m] ? fmt(x.received[m]) : '')).join('');
     const acts = `${open ? `<button type="button" class="btn btn-lite btn-sm" data-edit="${o.id}">Edit</button> <button type="button" class="btn btn-ghost btn-sm" data-cancel="${o.id}">Cancel</button>` : ''}${isAdmin && tablesOk ? ` <button type="button" class="btn btn-danger btn-sm" data-del="${o.id}" title="Admin: delete this order and its deliveries">Delete</button>` : ''}`;
     const rs = `rowspan="${n}"`;
-    return `<tr class="first" data-order="${o.id}"><td class="of font-black" ${rs}>${i + 1}</td><td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div></td><td class="of font-bold" ${rs}>${esc(o.supplier)}</td><td class="of" ${rs}>${esc(o.breed || '—')}</td>${lab('Batch')}${batchRow}<td></td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${x.pct}%</td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs} style="min-width:170px">${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
+    return `<tr class="first" data-order="${o.id}"><td class="of font-black" ${rs}>${i + 1}</td><td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td><td class="of font-bold" ${rs}>${esc(o.supplier)}</td><td class="of" ${rs}>${esc(o.breed || '—')}</td>${lab('Batch')}${batchRow}<td></td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${x.pct}%</td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs} style="min-width:170px">${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
       <tr>${lab('Delivery date')}${dateRow}<td></td></tr>
       <tr>${lab('IP')}${ipRow}<td></td></tr>
       <tr>${lab('Ordered')}${ordRow}<td class="font-black">${fmt(sum(x.ordered))}</td></tr>
@@ -813,6 +823,7 @@ function openOrder(o) {
   $('o-dls').innerHTML = (ds.length ? ds : [null]).map(dlRowHtml).join('');
   orderTotal();
   $('o-read').classList.add('hidden'); $('o-read').innerHTML = '';
+  poKeep = o && Array.isArray(o.po_files) ? o.po_files.slice() : []; poNew = []; drawPoFiles();
   $('order-back').classList.remove('hidden'); $('order-modal').classList.remove('hidden');
 }
 
@@ -823,8 +834,9 @@ function openOrder(o) {
 const poB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
 const poMime = f => f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
 function poHints(id) { return [...$(id).options].map(o => o.value).filter(Boolean); }
-function poFill(o, names) {
+function poFill(o, names, files) {
   openOrder(null);
+  poNew = [...(files || [])]; drawPoFiles();
   $('order-title').textContent = 'New Seed Order (read from PO)';
   if (o.po_no) $('o-po').value = o.po_no;
   if (o.order_date) $('o-date').value = o.order_date;
@@ -862,10 +874,44 @@ async function readPO(list) {
     let msg = data && data.error;
     if (error && !msg) { try { const b = await error.context.json(); msg = b && b.error; } catch (_) { } msg = msg || error.message; }
     if (msg || !data || !data.order) throw new Error(msg || 'Nothing came back.');
-    poFill(data.order, files.map(f => f.name).join(', '));
+    poFill(data.order, files.map(f => f.name).join(', '), files);
   } catch (e) {
     showToast('PO not read: ' + (e.message || e), 'err');
   } finally { poBusy = false; $('po-btn').disabled = false; $('po-btn').innerHTML = '&#128196; Upload PO'; $('po-file').value = ''; }
+}
+
+/* The PO file is KEPT with the order: uploaded to documents/seed_po/ on Save
+   and listed in nops_seed_orders.po_files. Taking one off the list leaves the
+   file in storage (a record, never a deletion). */
+let poKeep = [], poNew = [];
+const poLocal = new WeakMap();
+const poOkType = f => /^(application\/pdf|image\/(jpeg|png|webp))$/.test(poMime(f));
+function drawPoFiles() {
+  const row = (name, href, key) => `<div class="flex items-center gap-2 text-[12.5px] font-semibold bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+    <span class="flex-1 truncate">&#128196; ${esc(name)}</span>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener" class="btn btn-lite btn-sm">View</a>` : ''}
+    <button type="button" class="btn btn-ghost btn-sm" data-pofx="${key}" aria-label="Take ${esc(name)} off this order">×</button></div>`;
+  const html = poKeep.map((f, i) => row(f.name || 'PO', f.url, 'k' + i))
+    .concat(poNew.map((f, i) => { if (!poLocal.has(f)) poLocal.set(f, URL.createObjectURL(f)); return row(f.name + ' (saved with the order)', poLocal.get(f), 'n' + i); }));
+  $('o-pofiles').innerHTML = html.length ? html.join('') : `<div class="text-[12px] text-slate-400 font-semibold">${poFilesOk ? 'No PO file on this order.' : 'Run shared/RUN_ME_seed_order_po_files.sql to keep the PO file with the order.'}</div>`;
+  $('o-po-attach').disabled = !poFilesOk;
+}
+async function uploadPoFiles() {
+  const out = [], failed = [];
+  for (const f of poNew) {
+    const safe = f.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
+    const path = 'seed_po/' + today.slice(0, 4) + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '_' + safe;
+    try {
+      const { error } = await _supabase.storage.from('documents').upload(path, f, { contentType: poMime(f), upsert: false });
+      if (error) throw error;
+      const url = _supabase.storage.from('documents').getPublicUrl(path).data.publicUrl;
+      out.push({ url, path, name: f.name, at: new Date().toISOString(), by: who() });
+    } catch (e) { failed.push(f.name + ' (' + (e.message || e) + ')'); }
+  }
+  return { out, failed };
+}
+function poLinks(o) {
+  const fs = Array.isArray(o.po_files) ? o.po_files.filter(f => f && f.url) : [];
+  return fs.map((f, i) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="po-view" title="${esc(f.name || 'PO')}">&#128196; View PO${fs.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' ');
 }
 let saving = false;
 async function saveOrder() {
@@ -882,10 +928,16 @@ async function saveOrder() {
   if (!filled.length) { showToast('Add at least one delivery: its due date and how many seeds.', 'err'); return; }
   if (filled.some(r => !r.due_date || !(r.qty > 0))) { showToast('Every delivery needs a due date and a quantity above 0.', 'err'); return; }
   saving = true; $('o-save').disabled = true; $('o-save').textContent = 'Saving…';
+  let poFailed = [];
   try {
     const id = $('o-id').value ? Number($('o-id').value) : null;
     const head = { po_no: $('o-po').value.trim() || null, order_date: date, supplier, breed: $('o-breed').value.trim() || null,
       remark: $('o-remark').value.trim() || null, updated_at: new Date().toISOString() };
+    if (poFilesOk) {
+      const up = poNew.length ? await uploadPoFiles() : { out: [], failed: [] };
+      poFailed = up.failed;
+      head.po_files = poKeep.concat(up.out);
+    }
     let oid = id;
     if (id) {
       const { error } = await _supabase.from('nops_seed_orders').update(head).eq('id', id);
@@ -907,7 +959,9 @@ async function saveOrder() {
     }
     const add = filled.filter(r => !r.id).map(r => Object.assign({ order_id: oid, due_date: r.due_date, qty: r.qty, remark: r.remark }, ipf(r)));
     if (add.length) { const { error } = await _supabase.from('nops_seed_deliveries').insert(add); if (error) throw error; }
-    closeModals(); showToast('Order saved.');
+    closeModals();
+    if (poFailed.length) showToast('Order saved, but this PO file did not upload: ' + poFailed.join(', ') + '. Edit the order and attach it again.', 'err');
+    else showToast('Order saved.');
     await loadOwn(); recompute(); renderAll();
   } catch (e) {
     showToast('Not saved: ' + (e.message || e), 'err');
@@ -1034,6 +1088,19 @@ $('o-add-dl').addEventListener('click', () => { $('o-dls').insertAdjacentHTML('b
 $('add-order-btn').addEventListener('click', () => openOrder(null));
 $('po-btn').addEventListener('click', () => $('po-file').click());
 $('po-file').addEventListener('change', e => readPO(e.target.files));
+$('o-po-attach').addEventListener('click', () => $('o-po-input').click());
+$('o-po-input').addEventListener('change', e => {
+  const fs = [...(e.target.files || [])], bad = fs.find(f => !poOkType(f));
+  if (bad) showToast(bad.name + ' is not a PDF or a photo.', 'err');
+  else { poNew = poNew.concat(fs); drawPoFiles(); }
+  e.target.value = '';
+});
+$('o-pofiles').addEventListener('click', e => {
+  const x = e.target.closest('[data-pofx]'); if (!x) return;
+  const k = x.dataset.pofx, i = +k.slice(1);
+  if (k[0] === 'k') poKeep.splice(i, 1); else poNew.splice(i, 1);
+  drawPoFiles();
+});
 $('o-save').addEventListener('click', saveOrder);
 $('l-save').addEventListener('click', saveLink);
 ['order-back','link-back','ip-back'].forEach(id => $(id).addEventListener('click', closeModals));
