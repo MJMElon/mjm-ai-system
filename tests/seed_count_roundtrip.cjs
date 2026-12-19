@@ -103,9 +103,22 @@ async function openPage(browser, auditRows) {
   await page.waitForFunction(() => typeof window.saveSeedAudit === 'function', { timeout: 15000 });
   await page.evaluate(() => {
     window.showToast = (m, t) => { window.__TOASTS.push({ m, t }); };
-    // the AI and the two canvas steps; everything else is the real thing
-    window._seedCallGemini = async () => ({
-      seeds: Array.from({ length: 250 }, (_, i) => [i, i]), confidence: 'high' });
+    /* The counter and the canvas steps; everything else is the real thing.
+
+       IT WAS `_seedCallGemini` AND THAT FUNCTION IS GONE — the count is
+       worked out in the browser now (`_seedCountLocal`, the dark-blob rule).
+       The stub went on being written to `window` where nothing read it, the
+       real counter ran on an 11-byte fake JPEG, threw, and this whole file
+       died at the first wait with every check under it unasked. A stub of a
+       function that no longer exists is not a stub of anything.
+
+       `_seedFindBoard` has to be stubbed as well, and that is not tidiness:
+       without it a photo whose tray cannot be found falls through to
+       `_seedPickBoard`, which puts an overlay up and waits for four taps —
+       so the test would hang rather than fail. */
+    window._seedCountLocal = async () => ({
+      count: 250, points: Array.from({ length: 250 }, (_, i) => [i, i]) });
+    window._seedFindBoard = async () => [[0, 0], [0, 1000], [1000, 1000], [1000, 0]];
     window._seedCompressImage = async (d) => d;
     window._seedDrawDotsOnImage = async (d) => d;
   });
@@ -271,7 +284,17 @@ async function openPage(browser, auditRows) {
       same: el ? (el.querySelector('#recount-same').textContent || '').trim() : '',
       fresh: el ? (el.querySelector('#recount-new').textContent || '').trim() : '',
       upload: el ? (el.querySelector('#recount-upload').textContent || '').trim() : '',
-      sub: el ? (el.querySelector('#recount-sub').textContent || '').trim() : ''
+      title: el ? (el.querySelector('#recount-title').textContent || '').trim() : '',
+      /* THREE THINGS HAVE SINCE BEEN TAKEN OFF THIS DIALOG and each is
+         asserted as an ABSENCE rather than left unasked: the sub-line that
+         said what the AI made of it last time, the note under the two photo
+         buttons, and ✋ Mark the corners myself — which went when the corners
+         moved onto the photo itself. Read with `||` because a selector that
+         finds nothing is exactly what is being checked, and reading
+         `.textContent` off it is what took this whole file down. */
+      sub: el ? !!el.querySelector('#recount-sub') : null,
+      note: el ? !!el.querySelector('#recount-new-note') : null,
+      manual: el ? !!el.querySelector('#recount-manual') : null
     };
   });
   checkTrue('pressing Recount opens the choice', chooser.shown === 'flex');
@@ -279,7 +302,10 @@ async function openPage(browser, auditRows) {
   checkTrue('…offering the same photo again', /count this photo again/i.test(chooser.same));
   checkTrue('…and a new one', /take a new photo/i.test(chooser.fresh));
   checkTrue('…or one to upload', /upload photo/i.test(chooser.upload));
-  checkTrue('…and it says what the AI made of it last time', /250/.test(chooser.sub));
+  check('…headed Recount this bag, there being a photo already', chooser.title, 'Recount this bag');
+  check('…and NOT offering to mark the corners, which are on the photo now', chooser.manual, false);
+  check('…no sub-line', chooser.sub, false);
+  check('…no note under the photo buttons', chooser.note, false);
 
   const cancelled = await back.evaluate(() => {
     const r = document.querySelector('.t8-bag-row');
@@ -388,9 +414,9 @@ async function openPage(browser, auditRows) {
   await rc.evaluate(() => {
     window.__SAW = [];
     window._seedDrawDotsOnImage = async (d) => d + '#DOTS';
-    window._seedCallGemini = async (img) => {
+    window._seedCountLocal = async (img) => {
       window.__SAW.push(String(img));
-      return { seeds: Array.from({ length: 250 }, (_, i) => [i, i]), confidence: 'high' };
+      return { count: 250, points: Array.from({ length: 250 }, (_, i) => [i, i]) };
     };
   });
   const rcRow = await rc.evaluate(() => {
@@ -412,14 +438,14 @@ async function openPage(browser, auditRows) {
     dotted: /#DOTS$/.test(window.__SAW[0] || ''),
     thumb: (document.getElementById(id).querySelector('.t8-photo-thumb').getAttribute('src') || '')
   }), rcRow);
-  check('the first count asked the AI once', firstPass.asked, 1);
-  check('…about the frame as it came off the camera', firstPass.dotted, false);
+  check('the first count read the picture once', firstPass.asked, 1);
+  check('…the frame as it came off the camera', firstPass.dotted, false);
 
   await rc.evaluate(() => {
     window.__SAW = [];
-    window._seedCallGemini = async (img) => {
+    window._seedCountLocal = async (img) => {
       window.__SAW.push(String(img));
-      return { seeds: Array.from({ length: 251 }, (_, i) => [i, i]), confidence: 'high' };
+      return { count: 251, points: Array.from({ length: 251 }, (_, i) => [i, i]) };
     };
   });
   await rc.evaluate(id => {
@@ -438,7 +464,7 @@ async function openPage(browser, auditRows) {
     said: (document.getElementById(id).querySelector('.t8-verify-result').textContent || '').trim(),
     thumb: (document.getElementById(id).querySelector('.t8-photo-thumb').getAttribute('src') || '')
   }), rcRow);
-  check('Count this photo again asks the AI once more', second.asked, 1);
+  check('Count this photo again reads it once more', second.asked, 1);
   /* The one that matters: a second pass over the dotted picture would be
      the AI counting red dots, and it would agree with itself for ever. */
   check('…AND IT IS GIVEN THE CLEAN FRAME, not the dotted one', second.dotted, false);

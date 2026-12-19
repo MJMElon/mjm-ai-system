@@ -221,6 +221,13 @@
         .input-style { border: 1.5px solid #e8dcc8; background-color: #ffffff; padding: 12px; border-radius: 12px; outline: none; width: 100%; font-weight: 600; transition: all 0.2s; font-size: 14px; color: #1a150d; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);}
         .input-style:focus { border-color: #c07820; box-shadow: 0 0 0 4px rgba(192, 120, 32, 0.15), inset 0 2px 4px rgba(0,0,0,0.02); }
         .input-style:disabled { background-color: #f8f4ec; color: #a39584; cursor: not-allowed; border-color: transparent;}
+        /* Seed Received (Audit) while it is the photo's own dot count. NOT
+           greyed out like a disabled box: this is a figure the office reads
+           and reconciles against, so it stays black-on-white and legible —
+           the tint and the line under it are what say it is not keyed here.
+           See _seedApplyCount. */
+        .t8-rec-locked { background-color: #f3f8ee; border-color: #cdd9bd; cursor: default; }
+        .t8-rec-locked:focus { border-color: #cdd9bd; box-shadow: none; }
 
         /* Custom select — matches input-style exactly */
         .select-wrapper { position: relative; width: 100%; }
@@ -10272,7 +10279,7 @@
             calcSeedAudit();
         }
 
-        function addSeedAuditRow(bagNo, supplierQty, receivedQty, aiCount, photoUrl, sourceUrl) {
+        function addSeedAuditRow(bagNo, supplierQty, receivedQty, aiCount, photoUrl, sourceUrl, points, quad) {
             seedAuditRowCount++;
             const container = document.getElementById('t8-bag-rows-container');
             const rowId = `t8-bag-row-${seedAuditRowCount}`;
@@ -10293,6 +10300,11 @@
                     <div>
                         <label class="label-style lg:hidden !text-[#4a7a2e]">Seed Received (Audit)</label>
                         <input type="text" inputmode="numeric" class="input-style font-black !text-[#4a7a2e] t8-received-qty" placeholder="0" value="${recVal}" oninput="formatNumericInput(this); calcSeedAudit(); onSeedAuditQtyChange('${rowId}')">
+                        <!-- A box that quietly stops taking keystrokes reads as a
+                             broken box, so the row says which of the two it is:
+                             the photo count, or a figure somebody keyed before
+                             the count was the answer. _seedApplyCount fills it. -->
+                        <div class="t8-rec-note hidden mt-1 text-[9px] font-black uppercase tracking-widest"></div>
                     </div>
                     <div>
                         <label class="label-style lg:hidden">AI Seed Count</label>
@@ -10321,7 +10333,13 @@
                 seedAuditPhotoState[rowId] = {
                     aiCount: Number(aiCount), photoBase64: null, photoUrl: photoUrl || null,
                     // The clean picture, for a recount. See onBagCountBtn.
-                    sourceBase64: null, sourceUrl: sourceUrl || null
+                    sourceBase64: null, sourceUrl: sourceUrl || null,
+                    /* The dots themselves, and the outline they were counted
+                       inside. A row saved before these were kept has neither,
+                       and its photo opens as a picture to look at rather than
+                       one to tick — which is what it has always been. */
+                    points: Array.isArray(points) ? points : null,
+                    quad: (Array.isArray(quad) && quad.length === 4) ? quad : null
                 };
                 renderBagVerify(rowId);
             }
@@ -10692,6 +10710,36 @@
             return inside;
         }
 
+        /* THE DOTS HAVE TO SURVIVE A SAVE, or the office opens a report they
+           keyed yesterday and the one thing they were promised — tap a dot to
+           take it off — is not there. The count alone cannot bring them back.
+
+           So they go in the remark, and the remark is a SPACE-separated list
+           of key:value (PhotoUrl is read with \S+), so the value must carry no
+           space. Each coordinate is 0–1000 and goes in TWO base-36 characters
+           (36² = 1296, so 1000 fits) — four per dot, about 1 KB for a bag of
+           250. A quad is four dots, sixteen characters.
+
+           CAPPED, as a seatbelt and not as a rule: a tray holds a few hundred
+           seeds, so a figure in the thousands is a photo of something else and
+           is not worth putting a novel in the remark for. Past the cap the
+           COUNT is still stored and only the ticking is lost. */
+        const SEED_DOTS_MAX = 2000;
+        function _seedPackPts(pts) {
+            if (!Array.isArray(pts) || !pts.length || pts.length > SEED_DOTS_MAX) return '';
+            const c = n => Math.max(0, Math.min(1000, Math.round(Number(n) || 0))).toString(36).padStart(2, '0');
+            return pts.map(p => c(p[0]) + c(p[1])).join('');
+        }
+        function _seedUnpackPts(s) {
+            const t = String(s || '');
+            const out = [];
+            for (let i = 0; i + 4 <= t.length; i += 4) {
+                const y = parseInt(t.slice(i, i + 2), 36), x = parseInt(t.slice(i + 2, i + 4), 36);
+                if (Number.isFinite(y) && Number.isFinite(x)) out.push([y, x]);
+            }
+            return out;
+        }
+
         /* Finds the seed tray's four corners by itself. The tray's yellow lines
            make a grid that covers the board; they are joined up with a closing
            so the broken stripes become one shape, and the largest such shape is
@@ -11039,6 +11087,68 @@
 
         function _docViewerKey(e) { if (e.key === 'Escape') closeDocViewer(); }
 
+        /* THE COUNT IS THE AUDIT FIGURE — *"图三的号码也不需要手动key了 直接用
+           red dot的数量"*.
+
+           Seed Received (Audit) is what WE counted, and the dots on the photo
+           are that count: keying it again by hand is the same number typed a
+           second time, and the second typing is the one that can be wrong.
+           So the box is FILLED from the count and stops taking keystrokes
+           while it is.
+
+           EXCEPT WHERE SOMEBODY ALREADY KEYED A DIFFERENT ONE. A row saved
+           before this reads whatever the office put in it, and that figure may
+           well be a correction of a count they knew was wrong — the box being
+           keyable is why it exists. Writing over it on load would be the page
+           deciding something nobody asked it to, which is the rule this file
+           already has one tab along: *the field fills an empty cell, it never
+           writes over a full one*. So on LOAD the count fills the box only
+           where the box is empty or already agrees, and a figure that
+           disagrees is kept, left keyable, and NAMED on the row.
+
+           `force` is every path where somebody has just acted — a new photo, a
+           recount, a dot ticked — and there the count wins outright, because
+           making the count IS answering the question. */
+        function _seedApplyCount(rowId, opts) {
+            const force = !!(opts && opts.force);
+            const row = document.getElementById(rowId);
+            if (!row) return;
+            const box  = row.querySelector('.t8-received-qty');
+            const note = row.querySelector('.t8-rec-note');
+            const st   = seedAuditPhotoState[rowId];
+            if (!box) return;
+            const say = (cls, text) => {
+                if (!note) return;
+                note.className = 't8-rec-note mt-1 text-[9px] font-black uppercase tracking-widest ' + cls;
+                note.textContent = text;
+                note.classList.toggle('hidden', !text);
+            };
+            const unlock = () => {
+                box.readOnly = false;
+                box.classList.remove('t8-rec-locked');
+                box.removeAttribute('title');
+            };
+            if (!st || st.aiCount == null) { unlock(); say('', ''); return; }
+
+            const keyed = readNumericInput(box);
+            if (force || !keyed || keyed === st.aiCount) {
+                const was = box.value;
+                box.value = Number(st.aiCount).toLocaleString();
+                box.readOnly = true;
+                box.classList.add('t8-rec-locked');
+                box.title = 'This is the number of red dots on the photo. Open the photo to tick a seed on or off.';
+                say('text-[#4a7a2e] opacity-70', 'From the photo count');
+                /* Only where the figure really moved. renderBagVerify asks
+                   this of every row as a report loads, and calcSeedAudit
+                   walks every row in turn — so an unconditional call is a
+                   hundred rows walked a hundred times for nothing. */
+                if (was !== box.value) calcSeedAudit();
+            } else {
+                unlock();
+                say('text-[#c07820]', `Keyed by hand · the photo counts ${Number(st.aiCount).toLocaleString()}`);
+            }
+        }
+
         function renderBagVerify(rowId) {
             const row = document.getElementById(rowId);
             if (!row) return;
@@ -11058,10 +11168,14 @@
                 el.className = 't8-verify-result hidden mt-1 text-[10px] font-black';
                 el.innerHTML = '';
                 hidePhotoUi();
+                _seedApplyCount(rowId);   // a row with no count takes a keyed one
                 if (btn) btn.innerHTML = '📷 Count Seeds';
                 return;
             }
 
+            /* Asked BEFORE the two figures are read, or the match is worked
+               out against the box as it was a moment ago. */
+            _seedApplyCount(rowId);
             const supQty = readNumericInput(row.querySelector('.t8-supplier-qty'));
             const recQty = readNumericInput(row.querySelector('.t8-received-qty'));
             const match = st.aiCount === supQty && st.aiCount === recQty;
@@ -11177,26 +11291,62 @@
                   + '<div class="seed-lb-cap" style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.75);font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:9999px;white-space:nowrap;">Red dot = 1 seed counted by AI</div>'
                   + '<button type="button" class="seed-lb-prev" aria-label="Previous bag" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:9999px;background:rgba(255,255,255,.15);color:#fff;border:none;cursor:pointer;font-size:28px;font-weight:900;line-height:1;display:none;align-items:center;justify-content:center;">&#8249;</button>'
                   + '<button type="button" class="seed-lb-next" aria-label="Next bag" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:9999px;background:rgba(255,255,255,.15);color:#fff;border:none;cursor:pointer;font-size:28px;font-weight:900;line-height:1;display:none;align-items:center;justify-content:center;">&#8250;</button>'
-                  + '<button type="button" class="seed-lb-compare" style="position:absolute;top:16px;left:16px;height:44px;padding:0 16px;border-radius:9999px;background:rgba(255,255,255,.92);color:#3d2610;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.35);">Hide AI dots</button>';
+                  + '<button type="button" class="seed-lb-compare" style="position:absolute;top:16px;left:16px;height:44px;padding:0 16px;border-radius:9999px;background:rgba(255,255,255,.92);color:#3d2610;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.35);">Hide AI dots</button>'
+                  /* THE PICTURE IS THE EDITOR — the office: *"当我按进去这个招牌
+                     我可以tick and untick 那个红点 也可以adjust四个角落"*.
+                     A canvas rather than the <img>, because a dot that can be
+                     tapped off has to be DRAWN here and not baked into a
+                     picture somewhere else. The <img> stays for a row whose
+                     dots were never kept, which opens exactly as it always
+                     did. */
+                  + '<canvas class="seed-lb-canvas" style="display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:crosshair;touch-action:none;"></canvas>'
+                  + '<div class="seed-lb-bar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:center;">'
+                  +   '<span class="seed-lb-count" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:0 10px;white-space:nowrap;"></span>'
+                  +   '<button type="button" class="seed-lb-cancel" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.45);cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Undo all</button>'
+                  +   '<button type="button" class="seed-lb-save" style="display:none;height:34px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Save count</button>'
+                  + '</div>';
                 document.body.appendChild(lb);
                 const closeBtn = lb.querySelector('.seed-lb-close');
                 const cmp = lb.querySelector('.seed-lb-compare');
                 cmp.addEventListener('click', e => { e.stopPropagation(); _seedLightboxShow(!lb._clean); });
                 const img = lb.querySelector('img');
-                const hide = () => { lb.style.display = 'none'; img.removeAttribute('src'); lb._seq = []; };
-                closeBtn.addEventListener('click', e => { e.stopPropagation(); hide(); });
+                const cv  = lb.querySelector('.seed-lb-canvas');
+                const hide = () => {
+                    lb.style.display = 'none';
+                    img.removeAttribute('src');
+                    lb._seq = []; lb._edit = null; lb._rowId = null;
+                };
+                /* A DOT TICKED AND NOT SAVED MUST NOT GO QUIETLY. The ✕ and
+                   Esc ASK; the backdrop does NOTHING while there are changes,
+                   which is the rule the FC Portal's own scanned-DO form
+                   already follows — *the backdrop closing threw away a signed
+                   form*. With nothing changed all three close as they always
+                   have. */
+                const dirty = () => !!(lb._edit && lb._edit.dirty);
+                const tryClose = () => {
+                    if (dirty() && !confirm('Close without keeping the dots you changed?')) return;
+                    hide();
+                };
+                closeBtn.addEventListener('click', e => { e.stopPropagation(); tryClose(); });
                 img.addEventListener('click', e => e.stopPropagation());
+                cv.addEventListener('click', e => e.stopPropagation());
+                cv.addEventListener('pointerdown', _seedEditDown);
+                cv.addEventListener('pointermove', _seedEditMove);
+                cv.addEventListener('pointerup', _seedEditUp);
+                cv.addEventListener('pointercancel', _seedEditUp);
+                lb.querySelector('.seed-lb-save').addEventListener('click', e => { e.stopPropagation(); _seedEditSave(); });
+                lb.querySelector('.seed-lb-cancel').addEventListener('click', e => { e.stopPropagation(); _seedEditUndo(); });
                 /* A STEP IS NOT A CLICK ON THE BACKDROP. The whole sheet
                    closes on a click, so an arrow that did not stop the event
                    would page and shut in the same press. */
                 lb.querySelector('.seed-lb-prev').addEventListener('click', e => { e.stopPropagation(); _seedLightboxGo(-1); });
                 lb.querySelector('.seed-lb-next').addEventListener('click', e => { e.stopPropagation(); _seedLightboxGo(1); });
-                lb.addEventListener('click', hide);
+                lb.addEventListener('click', () => { if (!dirty()) hide(); });
                 /* 左右 and 上下 both, because that is how the office asked
                    for it and a picture has no reading direction. */
                 document.addEventListener('keydown', e => {
                     if (lb.style.display !== 'flex') return;
-                    if (e.key === 'Escape') { hide(); return; }
+                    if (e.key === 'Escape') { tryClose(); return; }
                     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); _seedLightboxGo(-1); }
                     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); _seedLightboxGo(1); }
                 });
@@ -11212,23 +11362,31 @@
                 _seedLightboxAt(lb._i);
             } else {
                 lb._seq = [];
+                lb._rowId = rowId || null;
+                lb._edit = null;
                 lb._dotted = src;
                 lb._cleanSrc = cleanSrc || null;
                 lb.querySelector('.seed-lb-compare').style.display = cleanSrc ? '' : 'none';
                 lb.querySelector('.seed-lb-bag').textContent = rowId ? _seedBagLabel(rowId) : '';
                 _seedLightboxShow(false);
                 _seedLightboxNav();
+                if (rowId) _seedEditSetup(rowId, -1);
             }
             lb.style.display = 'flex';
         }
 
         /* One step along the sequence, and NOT round the end: a list that
-           starts again reads as a list that has more in it. */
+           starts again reads as a list that has more in it.
+           A step with dots changed and not saved asks first, for the same
+           reason the ✕ does: the next bag's picture would land on top of
+           them with nothing saying they had gone. */
         function _seedLightboxGo(step) {
             const lb = _seedLightboxEl;
             if (!lb || !lb._seq || lb._seq.length < 2) return;
             const i = lb._i + step;
             if (i < 0 || i >= lb._seq.length) return;
+            if (lb._edit && lb._edit.dirty &&
+                !confirm('Go to the next bag without keeping the dots you changed?')) return;
             _seedLightboxAt(i);
         }
 
@@ -11239,6 +11397,7 @@
             const src = st && (st.photoBase64 || st.photoUrl);
             if (!src) return;
             lb._i = i;
+            lb._rowId = id;
             lb._dotted = src;
             lb._cleanSrc = st.sourceBase64 || st.sourceUrl || null;
             lb.querySelector('.seed-lb-compare').style.display = lb._cleanSrc ? '' : 'none';
@@ -11246,8 +11405,68 @@
             /* A bag with no clean frame falls back to the dotted one by
                itself (_seedLightboxShow asks _cleanSrc), so paging onto one
                is a picture and never a blank. */
+            lb._edit = null;
             _seedLightboxShow(lb._clean);
             _seedLightboxNav();
+            /* THE PICTURE IS SHOWN FIRST AND BECOMES TICKABLE A MOMENT LATER.
+               Setting the editor up may have to fetch the clean frame back
+               off storage, and a lightbox that opened on nothing while that
+               happened would read as a photo that had gone. */
+            _seedEditSetup(id, i);
+        }
+
+        /* Builds the tickable canvas for one bag, or leaves the flat picture
+           standing. THREE THINGS HAVE TO BE THERE and each absent one is a
+           different sentence rather than a dead screen:
+
+             · the DOTS themselves. A row counted by a build that only ever
+               baked them into the picture has none, and nothing can take them
+               back out of a JPEG — Recount is what makes it tickable.
+             · the CLEAN frame, because dots are drawn here and a picture that
+               already carries them would end up wearing two sets.
+             · the OUTLINE, which only decides which dots COUNT. Without it
+               every dot counts and the corners are simply not offered, which
+               is what this screen did before corners existed at all. */
+        async function _seedEditSetup(rowId, i) {
+            const lb = _seedLightboxEl;
+            const st = seedAuditPhotoState[rowId];
+            if (!lb || !st) return;
+            const cap = lb.querySelector('.seed-lb-cap');
+            if (!Array.isArray(st.points) || !st.points.length) {
+                if (cap && st.aiCount != null) {
+                    cap.textContent = 'Red dot = 1 seed counted · press Recount to make them tickable';
+                }
+                return;
+            }
+            let clean = st.sourceBase64;
+            if (!clean && st.sourceUrl) {
+                try {
+                    clean = await _seedUrlToDataUrl(st.sourceUrl);
+                    st.sourceBase64 = clean;   // fetched once, not on every View
+                } catch (e) { console.warn('Clean frame unavailable:', e); }
+            }
+            if (!clean) return;                 // the flat picture stays
+            let img;
+            try {
+                img = await new Promise((res, rej) => {
+                    const im = new Image();
+                    im.onload = () => res(im); im.onerror = rej;
+                    im.src = clean;
+                });
+            } catch (e) { console.warn('Clean frame could not be read:', e); return; }
+            /* Somebody paged on, or closed, while this was loading. */
+            if (lb._rowId !== rowId || lb._i !== i || lb.style.display !== 'flex') return;
+            lb._edit = {
+                img, w: img.width, h: img.height,
+                pts: st.points.map(p => [p[0], p[1]]),
+                quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
+                was: { pts: st.points.map(p => [p[0], p[1]]),
+                       quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null },
+                dirty: false, drag: -1, downAt: null, moved: false
+            };
+            const cv = lb.querySelector('.seed-lb-canvas');
+            cv.width = img.width; cv.height = img.height;
+            _seedLightboxShow(lb._clean);
         }
 
         /* An arrow at the end of the list is DIMMED and not taken away: a
@@ -11270,17 +11489,294 @@
         }
 
         /* Opens on the DOTTED picture every time: that is what the AI
-           counted, and the clean one is the thing you compare it against. */
+           counted, and the clean one is the thing you compare it against.
+           Where the bag is tickable the canvas IS both — the clean frame with
+           the dots painted over it — so Hide AI dots stops painting them
+           rather than swapping in a second picture, and it then works on a
+           bag that has no separately stored clean frame. */
         function _seedLightboxShow(clean) {
             const lb = _seedLightboxEl;
             if (!lb) return;
+            const img = lb.querySelector('img');
+            const cv  = lb.querySelector('.seed-lb-canvas');
+            const bar = lb.querySelector('.seed-lb-bar');
+            if (lb._edit) {
+                lb._clean = !!clean;
+                img.style.display = 'none'; img.removeAttribute('src');
+                cv.style.display = '';
+                bar.style.display = 'flex';
+                lb.querySelector('.seed-lb-compare').style.display = '';
+                lb.querySelector('.seed-lb-compare').textContent = lb._clean ? 'Show dots' : 'Hide dots';
+                _seedEditDraw();
+                return;
+            }
             const on = !!(clean && lb._cleanSrc);
             lb._clean = on;
-            lb.querySelector('img').src = on ? lb._cleanSrc : lb._dotted;
+            cv.style.display = 'none';
+            bar.style.display = 'none';
+            img.style.display = '';
+            img.src = on ? lb._cleanSrc : lb._dotted;
             lb.querySelector('.seed-lb-compare').textContent = on ? 'Show AI dots' : 'Hide AI dots';
             lb.querySelector('.seed-lb-cap').textContent = on
                 ? 'Original photo · AI dots hidden'
                 : 'Red dot = 1 seed counted by AI';
+        }
+
+        /* ── Ticking the dots ────────────────────────────────────────────
+           ONE RULE, AND IT IS THE COUNTER'S OWN: the count is the dots INSIDE
+           the outline. `_seedInsidePoly` is the very predicate
+           `_seedCountLocal` filters with, so what this screen counts and what
+           the machine counted cannot come to disagree.
+
+           THAT IS ALSO WHAT MAKES THE CORNERS WORTH DRAGGING. A corner moved
+           does not re-run anything and deletes nothing: dots that fall outside
+           leave the count and go hollow, dots that come inside join it and go
+           solid. So it is reversible — drag the corner back and they return —
+           and a tray outline that was wrong can be put right without losing a
+           single tap. A dot left outside is kept, not deleted, because
+           somebody put it there. */
+        function _seedEditCount(ed) {
+            const poly = ed.quad ? _seedQuadPx(ed.quad, ed.w, ed.h) : null;
+            let n = 0;
+            for (const [y, x] of ed.pts) {
+                if (!poly || _seedInsidePoly(poly, x / 1000 * ed.w, y / 1000 * ed.h)) n++;
+            }
+            return n;
+        }
+
+        function _seedEditDraw() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed) return;
+            const cv = lb.querySelector('.seed-lb-canvas');
+            const ctx = cv.getContext('2d');
+            const { w, h } = ed;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(ed.img, 0, 0, w, h);
+            const poly = ed.quad ? _seedQuadPx(ed.quad, w, h) : null;
+            const r = Math.max(5, Math.round(Math.min(w, h) / 120));
+            let inside = 0;
+            if (poly && !lb._clean) {
+                ctx.beginPath();
+                poly.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+                ctx.closePath();
+                ctx.lineWidth = Math.max(3, Math.min(w, h) / 200);
+                ctx.strokeStyle = 'rgba(255, 200, 0, 0.95)';
+                ctx.stroke();
+            }
+            for (const [y, x] of ed.pts) {
+                const px = x / 1000 * w, py = y / 1000 * h;
+                const on = !poly || _seedInsidePoly(poly, px, py);
+                if (on) inside++;
+                if (lb._clean) continue;
+                ctx.beginPath();
+                ctx.arc(px, py, r, 0, Math.PI * 2);
+                if (on) {
+                    ctx.fillStyle = 'rgba(255, 40, 40, 0.9)';
+                    ctx.fill();
+                    ctx.lineWidth = Math.max(1, r / 6);
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+                    ctx.stroke();
+                } else {
+                    /* Outside the outline: drawn hollow, exactly as a dot the
+                       pixel check dropped is drawn. Both mean one thing — a
+                       seed that is NOT in the figure. */
+                    ctx.lineWidth = Math.max(2, r / 3);
+                    ctx.strokeStyle = 'rgba(30, 110, 255, 0.95)';
+                    ctx.stroke();
+                }
+            }
+            /* The four handles last, so a corner sitting on a crowd of seeds
+               is still the thing under the thumb. */
+            if (poly && !lb._clean) {
+                const hr = Math.max(12, Math.round(Math.min(w, h) / 45));
+                _seedSortCorners(ed.quad.map(([y, x]) => [x / 1000 * w, y / 1000 * h]))
+                    .forEach(([x, y], k) => {
+                        ctx.beginPath(); ctx.arc(x, y, hr, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255, 200, 0, 0.92)'; ctx.fill();
+                        ctx.lineWidth = 2; ctx.strokeStyle = '#3d2610'; ctx.stroke();
+                        ctx.fillStyle = '#3d2610';
+                        ctx.font = 'bold ' + Math.round(hr * 1.05) + 'px sans-serif';
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText(String(k + 1), x, y);
+                    });
+            }
+            const out = ed.pts.length - inside;
+            lb.querySelector('.seed-lb-count').textContent =
+                inside.toLocaleString() + ' seeds' + (out ? ` · ${out.toLocaleString()} outside` : '');
+            lb.querySelector('.seed-lb-save').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-cancel').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-cap').textContent = lb._clean
+                ? 'Original photo · dots hidden'
+                : (ed.quad
+                    ? 'Tap a seed to add or remove it · drag a numbered corner to move the outline'
+                    : 'Tap a seed to add or remove it · this photo has no outline recorded');
+        }
+
+        /* The pointer, in the picture's own pixels. The canvas is drawn at the
+           photo's size and shown scaled down, so every tap has to come back
+           through the box it is actually painted in. */
+        function _seedEditXY(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            const cv = lb && lb.querySelector('.seed-lb-canvas');
+            if (!ed || !cv) return null;
+            const b = cv.getBoundingClientRect();
+            if (!b.width || !b.height) return null;
+            return [(e.clientX - b.left) / b.width * ed.w, (e.clientY - b.top) / b.height * ed.h];
+        }
+
+        /* HOW CLOSE IS CLOSE ENOUGH, and it cannot be answered in the photo's
+           own pixels alone. A tray photographed at 3,000 px is shown at about
+           900, so a target measured on the picture is a THIRD of that under
+           the thumb — fiddly on a phone and fine on the test's own small
+           fixture, which is exactly how this goes unnoticed. The dot keeps
+           its drawn size, and the grab is at least a finger's worth of SCREEN
+           either way. */
+        function _seedEditGrab(ed, onPicture, onScreen) {
+            const cv = _seedLightboxEl && _seedLightboxEl.querySelector('.seed-lb-canvas');
+            const b = cv && cv.getBoundingClientRect();
+            const perScreenPx = (b && b.width) ? ed.w / b.width : 1;
+            return Math.max(onPicture, onScreen * perScreenPx);
+        }
+
+        function _seedEditDown(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            const p = _seedEditXY(e);
+            if (!p) return;
+            e.stopPropagation();
+            ed.drag = -1; ed.downAt = p; ed.moved = false;
+            if (!ed.quad) return;
+            /* The corner is asked FIRST and wins the press, so a handle
+               sitting on a crowd of seeds is still the thing under the
+               thumb — which is what makes it draggable at all. */
+            const hr = _seedEditGrab(ed, Math.max(12, Math.round(Math.min(ed.w, ed.h) / 45)) * 1.6, 22);
+            let best = -1, bd = hr * hr;
+            ed.quad.forEach(([y, x], k) => {
+                const dx = x / 1000 * ed.w - p[0], dy = y / 1000 * ed.h - p[1];
+                const d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; best = k; }
+            });
+            if (best >= 0) {
+                ed.drag = best;
+                try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+            }
+        }
+
+        function _seedEditMove(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            const p = _seedEditXY(e);
+            if (!p) return;
+            if (ed.drag >= 0) {
+                e.stopPropagation();
+                ed.quad[ed.drag] = [
+                    Math.max(0, Math.min(1000, Math.round(p[1] / ed.h * 1000))),
+                    Math.max(0, Math.min(1000, Math.round(p[0] / ed.w * 1000)))
+                ];
+                ed.dirty = true;
+                _seedEditDraw();
+                return;
+            }
+            if (!ed.downAt) return;
+            const dx = p[0] - ed.downAt[0], dy = p[1] - ed.downAt[1];
+            /* A DRAG ACROSS THE PICTURE IS NOT A TAP. Without this, scrolling
+               or a slip of the finger would drop a seed wherever it stopped. */
+            if (dx * dx + dy * dy > Math.pow(Math.min(ed.w, ed.h) / 60, 2)) ed.moved = true;
+        }
+
+        function _seedEditUp(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            if (ed.drag >= 0) { e.stopPropagation(); ed.drag = -1; _seedEditDraw(); return; }
+            const at = ed.downAt;
+            ed.downAt = null;
+            if (!at || ed.moved) return;
+            e.stopPropagation();
+            const r = _seedEditGrab(ed, Math.max(5, Math.round(Math.min(ed.w, ed.h) / 120)) * 1.8, 14);
+            let hit = -1, bd = r * r;
+            ed.pts.forEach(([y, x], k) => {
+                const dx = x / 1000 * ed.w - at[0], dy = y / 1000 * ed.h - at[1];
+                const d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; hit = k; }
+            });
+            if (hit >= 0) ed.pts.splice(hit, 1);
+            else ed.pts.push([
+                Math.max(0, Math.min(1000, Math.round(at[1] / ed.h * 1000))),
+                Math.max(0, Math.min(1000, Math.round(at[0] / ed.w * 1000)))
+            ]);
+            ed.dirty = true;
+            _seedEditDraw();
+        }
+
+        /* Back to the dots and the outline this bag was opened on. The way
+           back from a mis-tap must not be the Recount button, which throws
+           away every tap that was right. */
+        function _seedEditUndo() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed) return;
+            ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
+            ed.quad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
+            ed.dirty = false;
+            _seedEditDraw();
+        }
+
+        /* SAVING RE-BAKES THE PICTURE, because the picture IS the evidence:
+           a row whose figure says 248 over a photo carrying 250 dots is a row
+           that disagrees with itself. The stored URL goes with it and is
+           uploaded again, the same way a recount's does. */
+        async function _seedEditSave() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            const rowId = lb && lb._rowId;
+            const st = rowId && seedAuditPhotoState[rowId];
+            if (!ed || !st) return;
+            const saveBtn = lb.querySelector('.seed-lb-save');
+            saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+            try {
+                const poly = ed.quad ? _seedQuadPx(ed.quad, ed.w, ed.h) : null;
+                const inPts = [], outPts = [];
+                for (const p of ed.pts) {
+                    const px = p[1] / 1000 * ed.w, py = p[0] / 1000 * ed.h;
+                    (!poly || _seedInsidePoly(poly, px, py) ? inPts : outPts).push(p);
+                }
+                /* THE PICTURE IS RE-DRAWN BEFORE ANYTHING IS WRITTEN, which is
+                   the whole of why the catch below can honestly say nothing
+                   was saved. Assigned first, a drawer that threw would leave
+                   the row carrying a NEW figure over the OLD dots — the one
+                   shape this is meant to stop. */
+                const quad = ed.quad ? ed.quad.map(p => [p[0], p[1]]) : null;
+                const clean = st.sourceBase64;
+                const annotated = clean
+                    ? await _seedDrawDotsOnImage(clean, inPts, outPts, quad)
+                    : st.photoBase64;
+                st.points = ed.pts.map(p => [p[0], p[1]]);
+                st.quad = quad;
+                st.aiCount = inPts.length;
+                st.photoBase64 = annotated;
+                st.photoUrl = null;
+                st.uploadStatus = 'idle';
+                _seedAuditDirty = true;
+                ed.dirty = false;
+                _seedApplyCount(rowId, { force: true });
+                renderBagVerify(rowId);
+                lb.style.display = 'none';
+                lb._edit = null; lb._seq = []; lb._rowId = null;
+                lb.querySelector('img').removeAttribute('src');
+                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
+                /* The count IS saved by here, so an upload that fails must
+                   not fall into the catch and say it was not. It has its own
+                   answer — the row reads "photo upload failed, will retry on
+                   Save" — and Save Seed Audit Report is still the fallback. */
+                await _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+            } catch (err) {
+                console.warn('Saving the edited count failed:', err);
+                /* `error` on this page means ONE thing — what you keyed is not
+                   in the database — and here it is not: the re-draw runs
+                   before a single field is written, so the dots are still on
+                   screen and still tickable. */
+                showToast('Nothing was saved: ' + (err.message || err) + ' — the dots are still on the photo.', 'error');
+            } finally {
+                saveBtn.disabled = false; saveBtn.textContent = 'Save count';
+            }
         }
 
         function deleteBagPhoto(rowId) {
@@ -11445,7 +11941,17 @@
                   + '  <div id="recount-title" style="font-size:13px;font-weight:900;color:#3d2610;letter-spacing:.04em">Recount this bag</div>'
                   + '  <div id="recount-same-wrap">'
                   + '  <button type="button" id="recount-same" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">🔁 Count this photo again</button>'
-                  + '  <button type="button" id="recount-manual" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">✋ Mark the corners myself</button>'
+                  /* ✋ Mark the corners myself WAS HERE, and it is gone because
+                     the corners moved into the photo itself — the office:
+                     *"所以当我按recount进入图二的界面是 只需要保留count this
+                     photo again, take a new photo, upload photo, 因为mark
+                     corner 已经换去步骤一了"*. Open the photo and the four
+                     corners are handles on it, beside the dots they decide.
+                     One act in one place, rather than a button here that
+                     opens a second screen to do half of it.
+                     THE AUTOMATIC FALLBACK IS NOT THE BUTTON AND STAYS: a
+                     photo whose tray cannot be found still asks for its
+                     corners, or it could not be counted at all. */
                   + '  </div>'
                   + '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">'
                   + '    <button type="button" id="recount-new" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">📷 Take photo</button>'
@@ -11472,10 +11978,6 @@
                     const id = _recountRowId; close();
                     if (id) recountBagPhoto(id);
                 });
-                el.querySelector('#recount-manual').addEventListener('click', () => {
-                    const id = _recountRowId; close();
-                    if (id) recountBagPhoto(id, true);
-                });
                 document.addEventListener('keydown', e => {
                     if (e.key === 'Escape' && el.style.display === 'flex') close();
                 });
@@ -11485,7 +11987,6 @@
             const hasPhoto = !!(st.sourceBase64 || st.sourceUrl);
             _recountChooserEl.querySelector('#recount-title').textContent = hasPhoto ? 'Recount this bag' : 'Count seeds';
             _recountChooserEl.querySelector('#recount-same-wrap').style.display = hasPhoto ? '' : 'none';
-            _recountChooserEl.querySelector('#recount-manual').style.display = hasPhoto ? '' : 'none';
             _recountChooserEl.querySelector('#recount-new').textContent = hasPhoto ? '📷 Take a new photo' : '📷 Take photo';
             _recountChooserEl.style.display = 'flex';
         }
@@ -11493,7 +11994,7 @@
         /* Re-read the picture already on the row. The AI is not deterministic,
            so a second pass on a photo it misread is a real answer and not a
            cached one — which is the whole reason this is offered. */
-        async function recountBagPhoto(rowId, manual = false) {
+        async function recountBagPhoto(rowId) {
             const row = document.getElementById(rowId);
             const st = seedAuditPhotoState[rowId];
             if (!row || !st) return;
@@ -11504,12 +12005,14 @@
                 if (!source && st.sourceUrl) source = await _seedUrlToDataUrl(st.sourceUrl);
                 if (!source) throw new Error('the original photo is not on this row any more — take a new one');
 
-                /* Automatic corners unless the person asks to mark them. The
-                   picture opens with the corners in use already on it, so only
-                   the wrong ones need moving. */
-                const quad = manual
-                    ? await _seedPickBoard(source, st.quad || (await _seedFindBoard(source)), 'You asked to mark the corners. The outline starts where the photo was counted.')
-                    : (st.quad || (await _seedFindBoard(source)) || await _seedPickBoard(source, null, 'The tray could not be found from the photo, so mark its four corners.'));
+                /* The corners already on the row, else the ones the picture
+                   gives up by itself — and only where NEITHER answers is
+                   anybody asked, because a photo whose tray cannot be found
+                   cannot be counted at all. Moving corners deliberately is
+                   not this: that is done on the photo itself, in the viewer,
+                   where the dots are. */
+                const quad = st.quad || (await _seedFindBoard(source))
+                    || await _seedPickBoard(source, null, 'The tray could not be found from the photo, so mark its four corners.');
                 if (!quad) { say('text-[#c07820]', 'Recount cancelled — the count is unchanged.'); return; }
                 say('text-[#c07820]', '⏳ Counting the same photo again…');
 
@@ -11526,9 +12029,11 @@
                 st.photoBase64 = annotated;
                 st.photoUrl = null;
                 st.sourceBase64 = source;
+                st.points = local.points;
                 st.quad = quad;
                 st.uploadStatus = 'idle';
                 _seedAuditDirty = true;
+                _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId);
                 await _uploadBagPhotos(rowId);
             } catch (e) {
@@ -11604,6 +12109,9 @@
                     droppedCount: 0,
                     confidence: null,
                     quad,
+                    // Every seed centre it found. Kept, not only drawn, so the
+                    // office can tick one off — see _openSeedPhotoLightbox.
+                    points: local.points,
                     photoBase64: annotated,
                     photoUrl: null,
                     // The frame as the AI saw it, with no dots on it — what a
@@ -11613,6 +12121,7 @@
                     uploadStatus: 'idle'   // idle | uploading | saved | failed
                 };
                 _seedAuditDirty = true;
+                _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId); // computes match and draws the row
 
                 /* Uploaded straight away, whether it tallies or not, so the
@@ -12255,6 +12764,16 @@ Thank you.`;
                     const st = seedAuditPhotoState[row.id];
                     if (st && st.aiCount != null) {
                         aiPart = ` AiCount:${st.aiCount}.`;
+                        /* THE DOTS AND THE OUTLINE, so the photo opens tickable
+                           again tomorrow. Both are base-36 and carry no space,
+                           which is what the remark's own key:value shape needs
+                           (PhotoUrl is read with \S+). Written only where there
+                           is something to write, so a row whose count came from
+                           a build before this is saved exactly as it was. */
+                        const dots = _seedPackPts(st.points);
+                        if (dots) aiPart += ` Dots:${dots}`;
+                        const quadPack = _seedPackPts(st.quad);
+                        if (quadPack) aiPart += ` Quad:${quadPack}`;
                         if ((!st.photoUrl && st.photoBase64) || (!st.sourceUrl && st.sourceBase64)) {
                             await _uploadBagPhotos(row.id);   // the fallback for one that failed on the day
                         }
@@ -12984,7 +13503,16 @@ Thank you.`;
                         // camera the way it always did.
                         const srcMatch = rmk.match(/SrcUrl:(\S+)/);
                         const sourceUrl = srcMatch ? srcMatch[1] : null;
-                        addSeedAuditRow(log.plot_name || '', supQty, log.quantity_change || 0, aiCount, photoUrl, sourceUrl);
+                        /* The dots and the outline, where the row was saved by
+                           a build that kept them. Without them the photo opens
+                           as a picture and not as a thing to tick, which is
+                           what it has always been. */
+                        const dotsMatch = rmk.match(/Dots:([0-9a-z]+)/);
+                        const points = dotsMatch ? _seedUnpackPts(dotsMatch[1]) : null;
+                        const quadMatch = rmk.match(/Quad:([0-9a-z]+)/);
+                        const quadPts = quadMatch ? _seedUnpackPts(quadMatch[1]) : null;
+                        addSeedAuditRow(log.plot_name || '', supQty, log.quantity_change || 0, aiCount, photoUrl, sourceUrl,
+                                        points, (quadPts && quadPts.length === 4) ? quadPts : null);
                     });
                 } else {
                     addSeedAuditRow();

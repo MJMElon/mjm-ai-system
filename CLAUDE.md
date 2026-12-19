@@ -4847,6 +4847,118 @@ sentence where the element is not there, or the harness dies on the first
 missing one and the rest go unasked. `SHOT=/path.png` draws it, a check
 being unable to read a layout.
 
+### AND THE PICTURE IS THE COUNT: tick a dot off and the figure follows
+
+Three sentences in one message, and they are one change:
+
+> *"当我按进去这个招牌 我可以tick and untick 那个红点 也可以adjust四个角落"*
+>
+> *"所以当我按recount进入图二的界面是 只需要保留count this photo again, take
+> a new photo, upload photo, 因为mark corner 已经换去步骤一了"*
+>
+> *"图三的号码也不需要手动key了 直接用red dot的数量"*
+
+**THE COUNT WAS A PICTURE AND A NUMBER THAT COULD NOT ANSWER EACH OTHER.**
+A seed the machine missed, or a shadow it counted twice, left exactly one
+way out — Recount, which throws away every dot that was right to fix the one
+that was wrong — and the office then keyed the figure they believed into a
+box of its own, so the number on the row and the dots on the photo were two
+answers nobody could reconcile. The photo opens as a CANVAS now: tap a seed
+to add or remove it, drag a numbered corner to move the outline, and the
+audited figure is what is left.
+
+**ONE RULE, AND IT IS THE COUNTER'S OWN: the count is the dots INSIDE the
+outline.** `_seedInsidePoly` is the very predicate `_seedCountLocal` filters
+with, so what this screen counts and what the machine counted cannot come to
+disagree.
+
+**THAT IS ALSO WHAT MAKES A CORNER WORTH DRAGGING, and it is the decision
+rather than a detail of it.** Moving one re-runs nothing and deletes nothing:
+dots that fall outside leave the count and go hollow, dots that come inside
+join it and go solid. So it is REVERSIBLE — drag the corner back and they
+return — and a tray outline that was wrong can be put right without losing a
+single tap. The two alternatives were both worse: re-counting inside the new
+corners throws away the hand ticks, and deleting the dots that fall outside
+cannot be undone. **A dot left outside is KEPT and not deleted**, because
+somebody put it there, and it is drawn the way a dot the pixel check dropped
+is drawn — both mean one thing, a seed that is not in the figure.
+
+**THE AUDITED FIGURE IS THE COUNT, EXCEPT WHERE SOMEBODY KEYED A DIFFERENT
+ONE.** Seed Received (Audit) is filled from the dots and stops taking
+keystrokes while it is. On LOAD it fills only an empty box or one that
+already agrees: a row saved reading 248 against a count of 250 is the
+office's own correction of a count they knew was wrong, and writing over it
+would be the page deciding something nobody asked it to — *the field fills an
+empty cell, it never writes over a full one*, one tab along. Such a row keeps
+its figure, stays keyable, and SAYS so (*keyed by hand · the photo counts
+250*). `force` is every path where somebody has just acted, and there the
+count wins outright, because making the count IS answering the question.
+
+**THE DOTS HAD TO SURVIVE A SAVE**, or the office opens yesterday's report
+and the one thing they were promised is not there — the count alone cannot
+bring them back. They go in the remark as `Dots:` and `Quad:`, each
+coordinate TWO base-36 characters (36² = 1296, so 0–1000 fits), four per dot,
+about 1 KB for a bag of 250 and no space in it, which is what the remark's
+own key:value shape needs. Capped at `SEED_DOTS_MAX` as a seatbelt: past it
+the COUNT is still stored and only the ticking is lost.
+
+**A ROW WHOSE DOTS WERE NEVER KEPT OPENS EXACTLY AS IT ALWAYS DID** — a flat
+picture — because nothing can take dots back out of a JPEG. Three things have
+to be there and each absent one is a different sentence rather than a dead
+screen: the dots, the CLEAN frame (dots are drawn here, and a picture that
+already carries them would wear two sets), and the OUTLINE, without which
+every dot counts and the corners are simply not offered.
+
+**A TICK NOT SAVED MUST NOT GO QUIETLY.** The ✕ and Esc ask; the BACKDROP
+does nothing while there are changes, which is the rule the FC Portal's own
+scanned-DO form already follows — *the backdrop closing threw away a signed
+form*. Stepping to the next bag asks too. With nothing changed all of them
+close as they always have, and **Undo all** goes back to the dots the bag was
+opened on, because the way back from a mis-tap must not be Recount.
+
+**THE RE-BAKE RUNS BEFORE ANYTHING IS WRITTEN**, and that is not tidiness:
+assigned first, a drawer that threw would leave the row carrying a NEW figure
+over the OLD dots. It was written the other way round and
+`a_warning_is_not_a_failed_save.cjs` is what found it — the sweep that
+forbids an `'error'` toast saying something was saved, catching a real
+ordering fault through its wording.
+
+**HOW CLOSE IS CLOSE ENOUGH CANNOT BE ANSWERED IN THE PHOTO'S OWN PIXELS.** A
+tray photographed at 3,000 px is shown at about 900, so a target measured on
+the picture is a THIRD of that under the thumb — fiddly on a phone and fine
+on a small test fixture, which is exactly how it goes unnoticed.
+`_seedEditGrab` floors the grab at a finger's worth of SCREEN, and the corner
+is asked before the dots so a handle on a crowd of seeds is still the thing
+under the thumb.
+
+**AND THE CORNERS LEFT THE RECOUNT DIALOG**, which is the second sentence:
+one act in one place, rather than a button that opens a second screen to do
+half of it. **THE AUTOMATIC FALLBACK IS NOT THE BUTTON AND STAYS** — a photo
+whose tray cannot be found still asks for its corners, or it could not be
+counted at all — and the test asserts that as hard as it asserts the button
+is gone.
+
+**Nothing to run in the database**, and no `?v=` to bump.
+`tests/the_photo_is_the_count.cjs` is 49 checks and **30 fail on the previous
+build**, each by NAME. Its taps are REAL MOUSE PRESSES: this screen is a
+canvas, so what is under the finger is arithmetic on the box the picture is
+painted in, and an event dispatched at an element proves nothing about it —
+the lesson the Transfer Data card's Show button taught one tab along. **Every
+section opens with a CONTROL**, because nearly every check is about a figure
+CHANGING: the supplier box must stay keyable, a tap must NOT write to the
+row, a photo with no dots must still open flat, and a hand-keyed 248 must
+still be 248. Without them a build that locked every box, or turned every
+photo into a canvas, would pass the lot.
+
+**AND `tests/seed_count_roundtrip.cjs` WAS DEAD AND IS BACK**, 62 checks. It
+stubbed `window._seedCallGemini` — a function the local-counter pass deleted
+— so the real counter ran on an eleven-byte pretend JPEG, threw, and the file
+died at its first wait with every check under it unasked. **A stub of a
+function that no longer exists is not a stub of anything**, and the same went
+for `#recount-sub`, a line the same pass took off the dialog. It covers this
+change end to end, the `Dots:` round trip included, which is why it was worth
+adopting rather than leaving beside a new file.
+
 ## The seed audit sheet prints, and it carries the damage
 
 The office asked for a Print button: bag numbers, the supplier figure, the
