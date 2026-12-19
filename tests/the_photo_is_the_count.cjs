@@ -147,7 +147,14 @@ async function openPage(browser, auditRows) {
     /* The counter and the board finder, and nothing else. The real counter
        reads pixels, so where its dots land is not a thing this file could
        aim a tap at. */
-    window._seedCountLocal  = async () => ({ count: grid.length, points: grid.map(p => [p[0], p[1]]) });
+    /* It honours the outline it is handed, as the real one does
+       (_seedCountLocal filters with _seedInsidePoly), so a Recount after a
+       corner moved counts only what is inside. */
+    window._seedCountLocal  = async (_src, q) => {
+      const poly = q ? window._seedQuadPx(q, 1000, 1000) : null;
+      const pts = grid.filter(([y, x]) => !poly || window._seedInsidePoly(poly, x, y)).map(p => [p[0], p[1]]);
+      return { count: pts.length, points: pts };
+    };
     window._seedFindBoard   = async () => quad.map(p => [p[0], p[1]]);
   }, { grid: GRID, quad: QUAD });
   await page.waitForSelector('.t8-bag-row', { state: 'attached', timeout: 10000 });
@@ -216,6 +223,7 @@ function lbState() {
     seeds: m ? Number(m[1].replace(/,/g, '')) : null,
     outside: out ? Number(out[1].replace(/,/g, '')) : 0,
     save: !!lb.querySelector('.seed-lb-save') && lb.querySelector('.seed-lb-save').style.display !== 'none',
+    recount: !!lb.querySelector('.seed-lb-recount') && lb.querySelector('.seed-lb-recount').style.display !== 'none',
     cap: (lb.querySelector('.seed-lb-cap') || {}).textContent || ''
   };
 }
@@ -314,9 +322,12 @@ function rowState(id) {
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n3. A corner moved takes seeds out of the count — and gives them back');
+  const back0recount = (await safe(() => page.evaluate(lbState), {})).recount;
   const dragged = await dragFromTo(page, 100, 100, 600, 600);
   const pulled = await safe(() => page.evaluate(lbState), {});
   checkTrue('the corner could be dragged', dragged);
+  check('CONTROL · Recount was not offered before a corner moved', back0recount, false);
+  check('a corner moved offers Recount', pulled.recount, true);
   checkTrue('seeds outside the outline leave the count', pulled.seeds < 9);
   checkTrue('…and are counted as outside rather than deleted', pulled.outside > 0);
   check('…outside plus inside is still every dot', (pulled.seeds + pulled.outside), 9);
@@ -327,6 +338,28 @@ function rowState(id) {
      in by mistake costs nothing. */
   check('dragging it back brings them back', back.seeds, 9);
   check('…with nothing left outside', back.outside, 0);
+  check('…and Recount goes away, the outline being the one it was counted with', back.recount, false);
+
+  // ───────────────────────────────────────────────────────────────────
+  console.log('\n3b. Recount counts again inside the outline as it now stands');
+  await dragFromTo(page, 100, 100, 600, 600);
+  await safe(() => page.evaluate(() => document.querySelector('.seed-lb-recount').click()));
+  await page.waitForFunction(() => {
+    const b = document.querySelector('.seed-lb-recount');
+    return b && b.style.display === 'none';
+  }, null, { timeout: 10000 }).catch(() => {});
+  const rec = await safe(() => page.evaluate(lbState), {});
+  check('after Recount every dot is inside the new outline', rec.outside, 0);
+  checkTrue('…the count is what lies inside it', rec.seeds != null && rec.seeds < 9);
+  check('…Recount is taken away again', rec.recount, false);
+  check('…and Save is offered to keep it', rec.save, true);
+  const recRow = await safe(() => page.evaluate(rowState, rowId), null);
+  check('CONTROL · the row still reads 9 — Recount writes nothing', recRow && recRow.rec, '9');
+  await safe(() => page.evaluate(() => document.querySelector('.seed-lb-cancel').click()));
+  await page.waitForTimeout(80);
+  const recUndo = await safe(() => page.evaluate(lbState), {});
+  check('Undo all puts back the nine it opened on', recUndo.seeds, 9);
+  check('…inside the outline it opened on', recUndo.outside, 0);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n4. Save puts the new count on the row');

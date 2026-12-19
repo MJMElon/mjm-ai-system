@@ -4770,6 +4770,19 @@ by running down it for the row that disagrees, and a thumbnail against
 every bag is what stops that working. The mismatch keeps its picture open
 because it is the row to look at.
 
+### Moving a yellow corner offers RECOUNT on the photo itself
+
+*"我移动黄色角 底下要有button可以按recount"*. In the dot editor (View on a
+bag), dragging a corner only decides which dots COUNT; a seed the first
+count cut off stays undotted. So once a corner has moved off the outline
+the dots were counted with (`ed.countedQuad`), the bar offers **Recount**
+(`_seedEditRecount`): the clean frame is counted again by the same
+`_seedCountLocal`, inside the outline as it now stands, and its dots replace
+the ones on screen. Nothing is written until Save count; Undo all goes back
+to what the bag opened on; dots tapped by hand are replaced, so it asks
+first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
+the database.
+
 ### Recount asks WHICH, and it counts the CLEAN frame
 
 The button opened the camera, every time. So an AI count that came back

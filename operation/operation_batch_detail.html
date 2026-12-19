@@ -11318,6 +11318,12 @@
                   + '<canvas class="seed-lb-canvas" style="display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:crosshair;touch-action:none;"></canvas>'
                   + '<div class="seed-lb-bar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:center;">'
                   +   '<span class="seed-lb-count" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:0 10px;white-space:nowrap;"></span>'
+                  /* RECOUNT WITH THE OUTLINE AS IT NOW STANDS — the office:
+                     *"我移动黄色角 底下要有button可以按recount"*. Dragging a
+                     corner only decides which dots COUNT; a seed the first
+                     count never saw (the outline cut it off) stays undotted.
+                     Shown only once a corner has moved since the last count. */
+                  +   '<button type="button" class="seed-lb-recount" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Recount</button>'
                   +   '<button type="button" class="seed-lb-cancel" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.45);cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Undo all</button>'
                   +   '<button type="button" class="seed-lb-save" style="display:none;height:34px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Save count</button>'
                   + '</div>';
@@ -11352,6 +11358,7 @@
                 cv.addEventListener('pointercancel', _seedEditUp);
                 lb.querySelector('.seed-lb-save').addEventListener('click', e => { e.stopPropagation(); _seedEditSave(); });
                 lb.querySelector('.seed-lb-cancel').addEventListener('click', e => { e.stopPropagation(); _seedEditUndo(); });
+                lb.querySelector('.seed-lb-recount').addEventListener('click', e => { e.stopPropagation(); _seedEditRecount(); });
                 /* A STEP IS NOT A CLICK ON THE BACKDROP. The whole sheet
                    closes on a click, so an arrow that did not stop the event
                    would page and shut in the same press. */
@@ -11478,7 +11485,11 @@
                 quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
                 was: { pts: st.points.map(p => [p[0], p[1]]),
                        quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null },
-                dirty: false, drag: -1, downAt: null, moved: false
+                dirty: false, drag: -1, downAt: null, moved: false,
+                /* The outline the dots on screen were COUNTED with. A corner
+                   moved off it is what offers Recount. */
+                countedQuad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
+                clean
             };
             const cv = lb.querySelector('.seed-lb-canvas');
             cv.width = img.width; cv.height = img.height;
@@ -11620,6 +11631,7 @@
             lb.querySelector('.seed-lb-count').textContent =
                 inside.toLocaleString() + ' seeds' + (out ? ` · ${out.toLocaleString()} outside` : '');
             lb.querySelector('.seed-lb-save').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-recount').style.display = (!lb._clean && _seedQuadMoved(ed)) ? '' : 'none';
             lb.querySelector('.seed-lb-cancel').style.display = ed.dirty ? '' : 'none';
             lb.querySelector('.seed-lb-cap').textContent = lb._clean
                 ? 'Original photo · dots hidden'
@@ -11727,11 +11739,50 @@
         /* Back to the dots and the outline this bag was opened on. The way
            back from a mis-tap must not be the Recount button, which throws
            away every tap that was right. */
+        function _seedQuadMoved(ed) {
+            if (!ed || !ed.quad) return false;
+            const a = ed.quad, b = ed.countedQuad;
+            if (!b) return true;
+            return a.some((p, k) => p[0] !== b[k][0] || p[1] !== b[k][1]);
+        }
+
+        /* Counts the clean frame again inside the outline as it NOW stands,
+           with the very counter the first count used (`_seedCountLocal`),
+           and puts its dots on screen. Nothing is written: the bar then
+           offers Save count as after any other change, and Undo all still
+           goes back to the dots this bag was opened on. Taps made before
+           the recount are replaced, so it asks first where there are any. */
+        async function _seedEditRecount() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || !ed.quad || !ed.clean) return;
+            const tapped = ed.pts.length !== ed.was.pts.length
+                || ed.pts.some((p, k) => p[0] !== ed.was.pts[k][0] || p[1] !== ed.was.pts[k][1]);
+            if (tapped && !confirm('Recount replaces the dots you added or removed by hand. Recount anyway?')) return;
+            const btn = lb.querySelector('.seed-lb-recount');
+            btn.disabled = true; btn.textContent = 'Counting…';
+            const quad = ed.quad.map(p => [p[0], p[1]]);
+            try {
+                const local = await _seedCountLocal(ed.clean, quad);
+                if (lb._edit !== ed) return;          // closed or paged meanwhile
+                ed.pts = local.points.map(p => [p[0], p[1]]);
+                ed.countedQuad = quad;
+                ed.dirty = true;
+                _seedEditDraw();
+                showToast(`Recounted: ${local.points.length.toLocaleString()} seeds inside the outline. Press Save count to keep it.`, 'success');
+            } catch (err) {
+                console.warn('Recount failed:', err);
+                showToast('Recount failed: ' + (err.message || err) + ' — the dots are as they were.', 'warn');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Recount';
+            }
+        }
+
         function _seedEditUndo() {
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed) return;
             ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
             ed.quad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
+            ed.countedQuad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
             ed.dirty = false;
             _seedEditDraw();
         }
