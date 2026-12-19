@@ -113,6 +113,22 @@
   /* How far a reception may land from its delivery date and still be that
      delivery. Suppliers run late by weeks, so a month and a half each way. */
   const MATCH_DAYS = 45;
+  /* The link starts in 2026: a Seeds In batch before LINK_FROM is history
+     and is never matched, linked or listed. A 2026 order delivered in the
+     last days of 2025 (Pamol, due 29 Dec 2025) still takes its batch, so the
+     start is the earlier of LINK_FROM and the first delivery due on a live
+     order from LINK_FROM_ORDERS on. */
+  const LINK_FROM = '2026-01-01';
+  function linkFrom(orders, deliveries) {
+    const ord = {};
+    (orders || []).forEach(o => { ord[o.id] = o; });
+    let from = LINK_FROM;
+    (deliveries || []).forEach(d => {
+      const o = ord[d.order_id], due = String(d.due_date || '').slice(0, 10);
+      if (o && !o.cancelled_at && due && due < from && due.slice(0, 4) >= String(+LINK_FROM.slice(0, 4) - 1) && due.slice(5, 7) === '12') from = due;
+    });
+    return from;
+  }
 
   /* Which batch arrived against which delivery.
      A HAND LINK decides first: a batch linked to a delivery is that delivery,
@@ -132,11 +148,8 @@
     const L = {};
     (links || []).forEach(l => { L[String(l.batch_name)] = l.delivery_id == null ? null : l.delivery_id; });
     const fill = id => (got[id] || []).reduce((a, r) => a + r.qty, 0);
-    const firstOrder = (orders || []).reduce((m, o) => {
-      const ds = [o.order_date].concat(live.filter(d => d.order_id === o.id).map(d => d.due_date)).filter(Boolean).map(d => String(d).slice(0, 10));
-      ds.forEach(d => { const back = new Date(Date.parse(d + 'T00:00:00Z') - MATCH_DAYS * 86400000).toISOString().slice(0, 10); if (!m || back < m) m = back; });
-      return m;
-    }, '');
+    const from = linkFrom(orders, deliveries);
+    recs = (recs || []).filter(r => String(r.date || '') >= from);
     (recs || []).forEach(r => {
       if (Object.prototype.hasOwnProperty.call(L, r.batch)) {
         const id = L[r.batch];
@@ -146,7 +159,6 @@
     });
     (recs || []).forEach(r => {
       if (Object.prototype.hasOwnProperty.call(of, r.batch)) return;
-      if (!firstOrder || r.date < firstOrder) return;
       let best = null, bestGap = Infinity;
       live.forEach(d => {
         const o = ord[d.order_id];
@@ -398,7 +410,7 @@
     });
   }
 
-  global.MJMSeedPlan = { key, ymOf, shiftYM, supplierOf, receptions, sameSupplier, match, MATCH_DAYS,
+  global.MJMSeedPlan = { key, ymOf, shiftYM, supplierOf, receptions, sameSupplier, match, MATCH_DAYS, LINK_FROM, linkFrom,
     deliveryState, orderState, DEFAULTS, settingsOf, seedsFor, monthRows,
     BREEDS, breedGroup, addMonths, ipState, scheduleYear, GRID_ROWS, planGrid, yearly };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.MJMSeedPlan;

@@ -14,7 +14,7 @@
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
-<script src="seed_plan.js?v=2"></script>
+<script src="seed_plan.js?v=3"></script>
 <script src="po_ocr.js?v=4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -765,17 +765,15 @@ function renderDelivery() {
   const canc = orders.filter(o => o.cancelled_at && delsOf(o).some(d => String(d.due_date).slice(0, 4) === String(YEAR)));
   $('cancelled-list').innerHTML = canc.length ? 'Cancelled: ' + canc.map(o => `<span class="mr-3">${esc(o.supplier)}${o.po_no ? ' · ' + esc(o.po_no) : ''} (${fmtDate(o.cancelled_at)}${o.cancelled_by ? ' by ' + esc(o.cancelled_by) : ''})${tablesOk ? ` <button type="button" class="btn btn-ghost btn-sm" data-reopen="${o.id}">Reopen</button>` : ''}${isAdmin && tablesOk ? ` <button type="button" class="btn btn-danger btn-sm" data-del="${o.id}">Delete</button>` : ''}</span>`).join('') : '';
 
-  // Seeds In on no order, since the first order was keyed.
-  const first = orders.length ? orders.reduce((m, o) => { const d = String(o.order_date || '').slice(0, 10); return d && (!m || d < m) ? d : m; }, '') : '';
-  const since = first ? new Date(Date.parse(first + 'T00:00:00Z') - SP.MATCH_DAYS * 86400000).toISOString().slice(0, 10) : '';
-  const loose = since ? recs.filter(r => r.date >= since && M.ofBatch[r.batch] == null).reverse() : [];
+  // Seeds In on no order, from 2026 on (SP.linkFrom): anything older is history.
+  const since = SP.linkFrom(orders, deliveries);
+  const loose = recs.filter(r => r.date >= since && M.ofBatch[r.batch] == null).reverse();
   const setAside = new Set(links.filter(l => l.delivery_id == null).map(l => String(l.batch_name)));
-  $('loose-list').innerHTML = !since ? '<div class="text-[12px] font-bold text-slate-400">Nothing to show until an order is keyed.</div>'
-    : loose.length ? `<div class="overflow-x-auto"><table class="dtab"><thead><tr><th>Batch</th><th>Seeds In</th><th>Supplier</th><th>Breed</th><th class="n">Seeds (paid)</th><th></th></tr></thead><tbody>${loose.map(r => `
+  $('loose-list').innerHTML = loose.length ? `<div class="overflow-x-auto"><table class="dtab"><thead><tr><th>Batch</th><th>Seeds In</th><th>Supplier</th><th>Breed</th><th class="n">Seeds (paid)</th><th></th></tr></thead><tbody>${loose.map(r => `
       <tr><td class="font-black">${esc(r.batch)}</td><td>${fmtDate(r.date)}</td><td>${esc(r.supplier || '—')}</td><td>${esc(r.breed || '—')}</td><td class="n">${fmt(r.qty)}</td>
       <td class="text-right">${setAside.has(r.batch) ? `<span class="chip chip-cancelled" title="Set aside by hand: not from any order">Set aside</span> <button type="button" class="btn btn-ghost btn-sm" data-unaside="${esc(r.batch)}">Undo</button>` : ''}
         ${tablesOk ? `<button type="button" class="btn btn-lite btn-sm" data-linkbatch="${esc(r.batch)}">Link to delivery</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
-    : '<div class="text-[12px] font-bold text-emerald-700">Every batch received since the first order is on a delivery.</div>';
+    : '<div class="text-[12px] font-bold text-emerald-700">Every batch received from 2026 is on a delivery.</div>';
 }
 
 // ── The IP of one delivery ───────────────────────────────────
@@ -994,7 +992,7 @@ async function deleteOrder(id) {
 function openLinkToDelivery(did) {
   const d = deliveries.find(x => x.id === Number(did)), o = d && orders.find(x => x.id === d.order_id);
   if (!d || !o) return;
-  const cands = recs.filter(r => M.ofBatch[r.batch] !== d.id).slice().reverse().slice(0, 80);
+  const from = SP.linkFrom(orders, deliveries), cands = recs.filter(r => r.date >= from && M.ofBatch[r.batch] !== d.id).slice().reverse().slice(0, 80);
   $('l-target').value = 'd:' + d.id;
   $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
   $('l-pick-lbl').textContent = 'Batch (Seeds In)';

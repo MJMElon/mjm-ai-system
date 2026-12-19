@@ -76,6 +76,14 @@ ok(ry['2026-11'].ordered === 10000 && ry['2026-12'].ordered === 35000, 'ordered 
 ok(ry['2026-11'].received === 25000 && ry['2026-12'].received === 19000, 'received = Seeds In of the month, DO quantity', [ry['2026-11'].received, ry['2026-12'].received]);
 ok(ry['2026-12'].toOrder === 0 && ry['2026-11'].toOrder === Math.max(0, ry['2026-11'].planned - 10000), 'still to order = planned less ordered, never below nought');
 
+// The link starts in 2026; a 2026 order due in late December 2025 still takes its batch.
+const lfO = [{ id: 1, supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI DXP HYBRID', order_date: '2025-12-29' }];
+const lfD = [{ id: 1, order_id: 1, due_date: '2025-12-29', qty: 10000 }, { id: 2, order_id: 1, due_date: '2026-02-13', qty: 10000 }];
+ok(safe(() => SP.linkFrom(lfO, lfD)) === '2025-12-29' && safe(() => SP.linkFrom([], [])) === '2026-01-01', 'the link starts 1 Jan 2026, or a December delivery of a 2026 order');
+const lfR = [{ batch: '246', date: '2025-11-28', supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI', qty: 10000 }, { batch: '251', date: '2025-12-29', supplier: 'PAMOL PLANTATIONS SDN BHD', breed: 'IOI', qty: 10000 }];
+const lfM = safe(() => SP.match(lfO, lfD, lfR, []), { ofBatch: {} });
+ok(lfM.ofBatch['251'] === 1 && !('246' in lfM.ofBatch), 'a batch received before 2026 is never matched: 251 takes the Dec delivery, 246 is history', lfM.ofBatch);
+
 console.log('\n1c. PO reader: a delivery is a month, a year and its seeds');
 let PO = null;
 try { require(path.join(ROOT, 'nursery_ops/po_ocr.js')); PO = globalThis.MJMPoOcr; } catch (e) { ok(false, 'nursery_ops/po_ocr.js loads', e.message); }
