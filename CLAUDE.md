@@ -16769,6 +16769,8 @@ system knows filled in, what only they know keyed by hand.
 
 `tests/seed_order_planning.cjs` is 84 checks.
 
+**Seeds Control is 1800px wide on a desk** (it was 1280; *View我想要变大一点*), so the month grid and the delivery schedule show more before they scroll.
+
 **A delivery row is Month, Year and Seeds, nothing else** (Dec 2026, the office: *"Delivery我想直接有 Month 和 Year 然后多少Seed就好"*). The two selects store the LAST DAY of that month (`dlDue`); a day already saved inside that month is kept. The IP date and the delivery remark left the row: the IP is keyed by pressing the IP cell on the schedule, and Save writes only `due_date` and `qty`, so a saved IP or remark is never wiped. Delivery dates read as a month everywhere (`fmtMonth`). The explanation lines under each tab heading and in the order form were taken off at the same time (*去除不需要的Description*).
 
 **The 2026 orders came off the office sheet** (`shared/RUN_ME_seed_orders_2026.sql`, run Dec 2026): the four orders of the Delivery Schedule tab 2026, one delivery per delivery date (406,000 seeds). The Kimia Aug and Sep shortfalls are deliveries of their own marked not supplied, and the Tunas December 30,000 with no date is due 31 Dec. Batches 246 to 250 arrived against the 2025 orders, which are not in the sheet, so they are set aside (on no order); otherwise 246 took Pamol's Dec 2025 delivery from 251. The match then reads exactly as the sheet: Kimia 130,000 of 150,000, Pamol 30,000, IOI 36,000 of 46,000, Tunas 150,000 of 180,000. The 2027 tab is not imported yet.
