@@ -10327,17 +10327,21 @@
                              beside it, and a tap on the chip, both open the full
                              photo, which is where the dots are read and ticked.
                              Cover-cropped like the map it matches. -->
-                        <img class="t8-photo-thumb hidden mt-2 w-20 h-20 rounded-lg border border-[#e8dcc8] cursor-pointer" style="object-fit:cover;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
-                        <div class="t8-photo-actions hidden mt-2 grid grid-cols-2 gap-2">
-                            <!-- mjm-review-allow: THE PHOTO IS THE SEED COUNT, so a signed
-                                 report is the one it is most asked of. A verified Seed Audit
-                                 locks this whole tab, and a bag that TALLIED shows the button
-                                 and no thumbnail — so without this the picture behind "AI
-                                 counted 250" could not be looked at at all once anybody
-                                 signed. Viewing changes nothing; Delete beside it does, and
-                                 stays shut. -->
-                            <button type="button" class="mjm-review-allow text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="viewBagPhoto('${rowId}')">🔍 View</button>
-                            <button type="button" class="text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center gap-1" onclick="deleteBagPhoto('${rowId}')">🗑 Delete</button>
+                        <!-- THE PICTURE IS THE ONLY DOOR — the office: *"recount不用
+                             view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边
+                             就好 delete了才要出现upload new"*. A bag with a photo shows
+                             the chip and a small bin to its LEFT and nothing else; the
+                             chip opens the photo, where dots are ticked and corners
+                             moved. Delete clears it and Count Seeds comes back, which
+                             is the way to a new photo. The chip is a BUTTON carrying
+                             mjm-review-allow, so a signed report still opens its
+                             photo (the photo IS the seed count); the bin is not, and
+                             goes dead with the lock. -->
+                        <div class="t8-photo-actions hidden mt-2 flex items-start gap-1.5">
+                            <button type="button" class="t8-photo-del w-7 h-7 shrink-0 rounded-md border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center text-[12px]" onclick="deleteBagPhoto('${rowId}')" title="Delete this photo and its count" aria-label="Delete photo">🗑</button>
+                            <button type="button" class="mjm-review-allow t8-photo-open p-0 border-0 bg-transparent cursor-pointer" onclick="viewBagPhoto('${rowId}')" title="Tap to open the photo — tick dots and move corners there" aria-label="Open photo">
+                                <img class="t8-photo-thumb hidden w-20 h-20 rounded-lg border border-[#e8dcc8]" style="object-fit:cover;background:#fdfaf4" alt="bag seed photo with red dot per counted seed">
+                            </button>
                         </div>
                     </div>
                     <button type="button" class="w-10 h-[45px] rounded-lg border border-[#f8d7da] text-[#a83020] bg-white flex items-center justify-center hover:bg-[#f8d7da] shadow-sm self-end" onclick="removeSeedAuditRow('${rowId}')" title="Remove bag">✕</button>
@@ -11233,32 +11237,18 @@
             if (match) {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#4a7a2e]';
                 el.innerHTML = `✓ Checked · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                /* A MATCHED ROW OFFERS THE BUTTON AND NOT THE PICTURE. This
-                   list is read by running down it for the one row that
-                   disagrees, and a thumbnail against every bag is what stops
-                   that working — twenty open pictures to find the one that
-                   matters. The mismatch keeps its picture open BECAUSE it is
-                   the row to look at. */
-                if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) actions.classList.toggle('hidden', !src);
             } else {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#a83020]';
                 el.innerHTML = `⚠️ Mismatch · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
-                else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) {
-                    if (src) actions.classList.remove('hidden');
-                    else     actions.classList.add('hidden');
-                }
             }
-            /* NO RECOUNT ON THE ROW once the photo itself can be edited — the
-               office: *"recount也不用了 因为我可以直接按照片"*. Ticking dots and
-               moving corners on the photo does it. A row whose dots were never
-               kept (or has no clean frame) still offers Recount, because that
-               is the only way such a photo becomes tickable. */
-            const editable = !!(src && Array.isArray(st.points) && st.points.length
-                                && (st.sourceBase64 || st.sourceUrl));
-            if (btn) { btn.innerHTML = '📷 Recount'; btn.classList.toggle('hidden', editable); }
+            /* EVERY BAG WITH A PHOTO SHOWS THE CHIP, matched or not, because
+               View is gone and the chip is now the only way to the photo.
+               With a photo there is no Recount and no View on the row — the
+               photo itself does both. Without one, the button is the way in. */
+            if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
+            else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
+            if (actions) actions.classList.toggle('hidden', !src);
+            if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.toggle('hidden', !!src); }
         }
 
         /* The chooser is opened by the BUTTON and not by this, so a page that

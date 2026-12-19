@@ -4783,14 +4783,16 @@ to what the bag opened on; dots tapped by hand are replaced, so it asks
 first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
 the database.
 
-### No Recount on the bag row once the photo can be ticked
+### A bag with a photo is the chip and a small bin, nothing else
 
-*"recount也不用了 因为我可以直接按照片"*. `renderBagVerify` hides the row
-button when the bag has a photo, stored dots and a clean frame: ticking dots
-and moving corners on the photo is the way to correct it. A bag with no
-photo still shows Count Seeds, and a bag whose dots were never kept still
-shows Recount, being the only way that photo becomes tickable. Taking a NEW
-photo of such a bag is then not offered from the row.
+*"recount不用 view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边就好
+delete了才要出现upload new"*. With a photo, `renderBagVerify` hides the row
+button and shows `.t8-photo-actions`: a small bin (`.t8-photo-del`) to the
+LEFT of the thumbnail, the thumbnail wrapped in a `mjm-review-allow` button
+that opens the photo (ticking dots and corners happen there). Matched rows
+show the chip too, since View is gone. Delete clears the count and photo and
+**Count Seeds** comes back, which is the way to a new photo. A photo whose
+dots were never kept cannot be ticked; delete it and count again.
 
 ### The editor bar sits UNDER the photo
 

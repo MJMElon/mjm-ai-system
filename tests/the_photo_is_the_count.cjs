@@ -283,6 +283,19 @@ function rowState(id) {
   check('…and the box no longer takes keystrokes', afterCount && afterCount.recLocked, true);
   check('…with no line under it saying so as well', afterCount && afterCount.note, false);
   check('no Recount on the row once the photo can be ticked (the photo itself does it)', afterCount && afterCount.recountBtn, false);
+  /* 我可以直接按图片 把垃圾桶放小小在图片左边: no View button, a small bin to
+     the LEFT of the chip, and the chip is what opens the photo. */
+  const lay = await safe(() => page.evaluate(id => {
+    const r = document.getElementById(id);
+    const act = r.querySelector('.t8-photo-actions');
+    const words = Array.from(act.querySelectorAll('button')).map(b => b.textContent.trim()).join('|');
+    const del = act.querySelector('.t8-photo-del').getBoundingClientRect();
+    const th  = r.querySelector('.t8-photo-thumb').getBoundingClientRect();
+    return { words, binLeft: del.right <= th.left + 1, binSmall: del.width <= 32 && del.height <= 32 };
+  }, rowId), {});
+  check('no View button on the row', /view/i.test(lay.words || ''), false);
+  check('the bin sits to the LEFT of the photo', lay.binLeft, true);
+  check('…and is small', lay.binSmall, true);
   /* THE CONTROL. A build that simply locked the row would pass every check
      above it and be useless: the supplier figure is the office's own and
      must stay keyable. */
@@ -515,7 +528,18 @@ function rowState(id) {
   check('…and not as a canvas with nothing on it', flat.canvas, false);
   checkTrue('…saying how to make it tickable', /recount/i.test(flat.cap));
   const oldRowState = await safe(() => old.evaluate(rowState, oldRow), null);
-  check('CONTROL · a row with no stored dots still offers Recount on the row', oldRowState && oldRowState.recountBtn, true);
+  check('no Recount on the row of an old photo either: delete it and count again', oldRowState && oldRowState.recountBtn, false);
+  const afterDel = await safe(() => old.evaluate(id => {
+    window.confirm = () => true;
+    window.deleteBagPhoto(id);
+    const r = document.getElementById(id);
+    const btn = r.querySelector('.t8-photo-btn');
+    return { btn: !btn.classList.contains('hidden'), label: btn.textContent.trim(),
+             chip: !r.querySelector('.t8-photo-actions').classList.contains('hidden') };
+  }, oldRow), {});
+  check('deleting the photo brings back the button for a new one', afterDel.btn, true);
+  checkTrue('…which counts a new photo', /count seeds/i.test(afterDel.label || ''));
+  check('…and the chip goes', afterDel.chip, false);
   await safe(() => old.evaluate(() => document.getElementById('seed-photo-lightbox').click()));
 
   // ───────────────────────────────────────────────────────────────────
