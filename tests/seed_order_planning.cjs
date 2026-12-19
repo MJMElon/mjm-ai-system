@@ -264,16 +264,18 @@ const server = http.createServer((req, res) => {
     // An order with two deliveries.
     await page.click('.seg button[data-tab="delivery"]').catch(() => {});
     ok(await shown('#view-delivery') && (await shown('#year-step')), 'Seed Delivery Schedule opens, with the year stepper');
+    const setMY = (n, ym) => page.evaluate(([n, ym]) => { const r = document.querySelectorAll('#o-dls .dl-row')[n - 1]; r.querySelector('.dl-mon').value = ym.slice(5, 7); r.querySelector('.dl-yr').value = ym.slice(0, 4); }, [n, ym]).catch(() => {});
     await page.click('#add-order-btn').catch(() => {});
+    const boxes = await page.$$eval('#o-dls .dl-row:first-child input:not([type=hidden]), #o-dls .dl-row:first-child select', e => e.map(x => x.className)).catch(() => []);
+    ok(boxes.length === 3 && /dl-mon/.test(boxes[0]) && /dl-yr/.test(boxes[1]) && /dl-qty/.test(boxes[2]), 'a delivery row is Month, Year and Seeds, nothing else', boxes);
     await page.fill('#o-po', 'PO-31').catch(() => {});
     await page.fill('#o-date', '2026-10-20').catch(() => {});
     await page.fill('#o-supplier', 'Applied Agricultural Resources Sdn Bhd').catch(() => {});
     await page.fill('#o-breed', 'AA Hybrida').catch(() => {});
-    await page.fill('#o-dls .dl-row:nth-child(1) .dl-date', '2026-11-15').catch(() => {});
+    await setMY(1, '2026-11');
     await page.fill('#o-dls .dl-row:nth-child(1) .dl-qty', '10000').catch(() => {});
-    await page.fill('#o-dls .dl-row:nth-child(1) .dl-ip', '2026-09-01').catch(() => {});
     await page.click('#o-add-dl').catch(() => {});
-    await page.fill('#o-dls .dl-row:nth-child(2) .dl-date', '2026-12-10').catch(() => {});
+    await setMY(2, '2026-12');
     await page.fill('#o-dls .dl-row:nth-child(2) .dl-qty', '20000').catch(() => {});
     ok((await page.textContent('#o-total').catch(() => '')) === '30,000', 'the order total adds its deliveries', await page.textContent('#o-total').catch(() => ''));
     await page.click('#o-save').catch(() => {});
@@ -281,7 +283,7 @@ const server = http.createServer((req, res) => {
     const db1 = await page.evaluate(() => window.__DB);
     ok(db1.nops_seed_orders.length === 1 && db1.nops_seed_orders[0].po_no === 'PO-31' && db1.nops_seed_orders[0].created_by === 'Esther', 'one order stored, with its PO and who keyed it', db1.nops_seed_orders);
     ok(db1.nops_seed_deliveries.length === 2 && db1.nops_seed_deliveries.every(d => d.order_id === db1.nops_seed_orders[0].id), 'its two deliveries stored against it', db1.nops_seed_deliveries);
-    ok(db1.nops_seed_deliveries.find(d => d.due_date === '2026-11-15').ip_applied_on === '2026-09-01' && db1.nops_seed_deliveries.find(d => d.due_date === '2026-12-10').ip_applied_on == null, 'the IP applied date is stored on the delivery it was keyed for', db1.nops_seed_deliveries);
+    ok(db1.nops_seed_deliveries.map(d => d.due_date).sort().join() === '2026-11-30,2026-12-31', 'a month and year is stored as the last day of that month', db1.nops_seed_deliveries);
     const card = await page.textContent('#sched').catch(() => '');
     const rl = await page.$$eval('#sched td.rl', t => t.map(x => x.textContent.trim())).catch(() => []);
     ok(rl.join('|') === 'Batch|Delivery date|IP|Ordered|Received', 'each order is the sheet five rows: Batch, Delivery date, IP, Ordered, Received', rl);
@@ -296,7 +298,7 @@ const server = http.createServer((req, res) => {
     await page.fill('#ip-date', '2026-12-01').catch(() => {});
     await page.click('#ip-save').catch(() => {});
     await page.waitForTimeout(300);
-    const dDec = await page.evaluate(() => window.__DB.nops_seed_deliveries.find(d => d.due_date === '2026-12-10'));
+    const dDec = await page.evaluate(() => window.__DB.nops_seed_deliveries.find(d => d.due_date === '2026-12-31'));
     ok(dDec && dDec.ip_applied_on === '2026-12-01', 'pressing the IP cell stores the day it was applied', dDec);
     const ipt2 = await page.$$eval('#sched .ipb', b => b.map(x => x.textContent.trim())).catch(() => []);
     ok(/01 Dec → 01 Mar/.test(ipt2.join(' ')), 'and the cell reads applied 1 Dec, good to 1 Mar', ipt2);
@@ -345,18 +347,18 @@ const server = http.createServer((req, res) => {
     ok(await page.evaluate(() => !window.__INVOKE), 'nothing is sent to a server or an AI: the PO is read here, for free');
     ok(await shown('#order-modal'), 'the order form opens');
     const f = await page.evaluate(() => { const o_ = id => document.getElementById(id).value; return ({ po: o_('o-po'), d: o_('o-date'), s: o_('o-supplier'), b: o_('o-breed'), r: o_('o-remark'), t: document.getElementById('o-total').textContent,
-      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value]) }); });
+      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-yr').value + '-' + r.querySelector('.dl-mon').value, r.querySelector('.dl-qty').value]) }); });
     ok(f.po === 'PO-31' && f.d === '2026-11-02', 'the PO number and the order date are read off the PDF', f);
     ok(/^Applied Agricultural Resources Sdn\.? Bhd\.?$/.test(f.s) && f.b === 'AA Hybrida', 'the supplier and breed take the spellings already in use, so Seeds In still matches', f);
     ok(/FOC/.test(f.r) && /750/.test(f.r), 'the FOC is left out of the seeds and named in the remark', f.r);
-    ok(JSON.stringify(f.dl) === JSON.stringify([['2027-01-15', '10000'], ['', '5000']]) && f.t === '15,000', 'one row per delivery, the whole-order item line not counted twice', f.dl);
+    ok(JSON.stringify(f.dl) === JSON.stringify([['2027-01', '10000'], ['-', '5000']]) && f.t === '15,000', 'one row per delivery, the whole-order item line not counted twice', f.dl);
     const ban = await page.textContent('#o-read').catch(() => '');
-    ok(/Read from PO-31\.pdf/.test(ban) && /no due date/.test(ban) && /already on the schedule/.test(ban) && /Show the text that was read/.test(ban), 'the banner says check, the missing date, that PO-31 is already there, and offers the text read', ban);
+    ok(/Read from PO-31\.pdf/.test(ban) && /no month/.test(ban) && /already on the schedule/.test(ban) && /Text read/.test(ban), 'the banner says check, the missing date, that PO-31 is already there, and offers the text read', ban);
     ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd, 'NOTHING is stored before Save');
     await page.click('#o-save').catch(() => {});
     await page.waitForTimeout(300);
-    ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd && await shown('#order-modal'), 'a delivery with no due date is refused like a typed one');
-    await page.fill('#o-dls .dl-row:nth-child(2) .dl-date', '2027-02-15').catch(() => {});
+    ok((await page.evaluate(() => window.__DB.nops_seed_orders.length)) === nOrd && await shown('#order-modal'), 'a delivery with no month is refused like a typed one');
+    await setMY(2, '2027-02');
     await page.click('#o-save').catch(() => {});
     await page.waitForTimeout(400);
     const db3 = await page.evaluate(() => window.__DB);
@@ -389,10 +391,10 @@ const server = http.createServer((req, res) => {
     await page.setInputFiles('#po-file', { name: 'po-photo.png', mimeType: 'image/png', buffer: photo }).catch(() => {});
     await page.waitForSelector('#order-modal:not(.hidden)', { timeout: 60000 }).catch(() => {});
     const g = await page.evaluate(() => ({ po: document.getElementById('o-po').value, d: document.getElementById('o-date').value, s: document.getElementById('o-supplier').value,
-      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-date').value, r.querySelector('.dl-qty').value]), ban: document.getElementById('o-read').textContent }));
+      dl: [...document.querySelectorAll('#o-dls .dl-row')].map(r => [r.querySelector('.dl-yr').value + '-' + r.querySelector('.dl-mon').value, r.querySelector('.dl-qty').value]), ban: document.getElementById('o-read').textContent }));
     ok(g.po === '022999' && g.d === '2026-12-05' && g.s === 'Tunas Services Enterprise', 'a photo is read by free OCR: PO number, date, supplier', g);
-    ok(JSON.stringify(g.dl) === JSON.stringify([['2027-03-31', '20000']]), 'its seeds, due the end of the month the PO names', g.dl);
-    ok(/Read off a picture by OCR/.test(g.ban), 'and the banner says it came off a picture, to check carefully', g.ban);
+    ok(JSON.stringify(g.dl) === JSON.stringify([['2027-03', '20000']]), 'its seeds, due the end of the month the PO names', g.dl);
+    ok(/Read from a photo/.test(g.ban), 'and the banner says it came off a picture, to check carefully', g.ban);
     await page.click('#order-modal [data-close]').catch(() => {});
     await page.route('**/cdn.jsdelivr.net/npm/pdfjs-dist@*/**', r => r.abort());
     await page.evaluate(() => { delete window.pdfjsLib; });

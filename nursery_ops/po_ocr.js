@@ -278,14 +278,14 @@
       if (i >= 0) deliveries.splice(i, 1);
     }
     const sum2 = deliveries.reduce((a, d) => a + d.qty, 0);
-    if (totalOnPo && sum2 && totalOnPo !== sum2) notes.push('The PO total reads ' + totalOnPo.toLocaleString('en-MY') + ' but the deliveries read add up to ' + sum2.toLocaleString('en-MY') + '.');
-    if (!po) notes.push('No PO number could be found.');
-    if (!orderDate) notes.push('No order date could be found.');
+    if (totalOnPo && sum2 && totalOnPo !== sum2) notes.push('PO total ' + totalOnPo.toLocaleString('en-MY') + ', deliveries ' + sum2.toLocaleString('en-MY') + '.');
+    if (!po) notes.push('No PO number.');
+    if (!orderDate) notes.push('No order date.');
 
     return {
       po_no: po, order_date: orderDate, supplier, breed,
       deliveries,
-      remark: foc.length ? 'FOC on the PO, not counted: ' + foc.map(n => n.toLocaleString('en-MY')).join(', ') + ' seeds.' : '',
+      remark: foc.length ? 'FOC not counted: ' + foc.map(n => n.toLocaleString('en-MY')).join(', ') + ' seeds.' : '',
       notes: notes.join(' ')
     };
   }
@@ -293,7 +293,7 @@
   async function read(files, hints, onStep) {
     const r = await textOf(files, onStep);
     const order = parse(r.text, hints);
-    if (r.ocred) order.notes = ('Read off a picture by OCR: check every figure carefully. ' + (order.notes || '')).trim();
+    if (r.ocred) order.notes = ('Read from a photo: check carefully. ' + (order.notes || '')).trim();
     order.text = r.text;
     return order;
   }

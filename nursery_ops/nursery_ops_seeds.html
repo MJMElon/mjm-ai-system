@@ -15,7 +15,7 @@
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
 <script src="seed_plan.js?v=2"></script>
-<script src="po_ocr.js?v=1"></script>
+<script src="po_ocr.js?v=2"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   * { font-family:'Outfit', system-ui, sans-serif; }
@@ -115,9 +115,10 @@
   .bar { height:7px; background:#f1f5f9; border-radius:999px; overflow:hidden; }
   .bar > i { display:block; height:100%; background:linear-gradient(90deg,#2dd4bf,#0d9488); }
 
-  .dl-row { display:grid; grid-template-columns:1fr .9fr 1fr 1.2fr 34px; gap:8px; align-items:end; }
+  .dl-row { display:grid; grid-template-columns:1.4fr 1fr 34px; gap:8px; align-items:end; }
+  .dl-my { display:flex; gap:6px; } .dl-my select { flex:1; min-width:0; }
   .dl-row .mini { display:block; font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; margin-bottom:2px; }
-  @media (max-width: 560px) { .dl-row { grid-template-columns:1fr 1fr 34px; } .dl-row .dl-ipw, .dl-row .dl-remw { grid-column:1 / span 2; } }
+  @media (max-width: 560px) { .dl-row { grid-template-columns:1fr 34px; } .dl-row label:nth-child(2) { grid-column:1; } }
 </style>
 <script src="../shared/shared_cf_select.js"></script>
 <script src="../shared/shared_page_memory.js?v=2"></script>
@@ -156,7 +157,6 @@
       <div class="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
         <div>
           <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Seed Order Planning <span id="plan-year" class="text-teal-600"></span></h2>
-          <p class="text-[12px] text-slate-500 font-semibold mt-1">Laid out as the office Seeds Order Planning sheet. Grey figures are read off the system; a <span class="lg-keyed">purple box</span> is a figure keyed here, which wins over the one worked out under it. Empty a box to go back to the system figure.</p>
           <p id="target-state" class="text-[11px] font-bold text-slate-400 mt-1"></p>
         </div>
         <button type="button" class="btn btn-lite btn-sm" id="set-open">Planning settings</button>
@@ -217,7 +217,6 @@
         <div>
           <div class="text-[11px] font-black tracking-widest text-slate-400 uppercase">Mega Jutamas Sdn Bhd</div>
           <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Oil Palm Seeds Delivery Schedule Year <span id="sch-year"></span></h2>
-          <p class="text-[12px] text-slate-500 font-semibold mt-1">Key the order and its deliveries. What arrives is read off the batch report (Seeds In) and matched to its delivery by itself. Press an IP cell to key the day the import permit was applied for; it is good for <span id="ip-months-txt">3</span> months.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
@@ -233,7 +232,6 @@
 
     <div class="card p-5">
       <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Received, on no order</h2>
-      <p class="text-[12px] text-slate-500 font-semibold mt-1 mb-3">Seeds In since the first order was keyed that no delivery took. Link one by hand if the match missed it.</p>
       <div id="loose-list"></div>
     </div>
   </section>
@@ -242,7 +240,6 @@
   <section id="view-tools" class="hidden">
     <div class="card p-5">
       <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm mb-1">Seeds Planning Tools</h2>
-      <p class="text-[12px] text-slate-500 font-semibold mb-4">Quick calculators. Nothing here is saved.</p>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="border border-slate-200 rounded-2xl p-4">
           <h3 class="font-black text-slate-700 text-[13px] uppercase tracking-widest mb-3">Seeds Needed</h3>
@@ -305,7 +302,7 @@
     <div><label class="lbl" for="o-breed">Breed</label><input id="o-breed" class="inp" list="breed-list" placeholder="Pick or type a breed (optional)"><datalist id="breed-list"></datalist></div>
     <div>
       <div class="flex items-center justify-between mb-2">
-        <span class="lbl" style="margin:0;">Deliveries (seeds paid for, FOC not counted) and the IP applied date</span>
+        <span class="lbl" style="margin:0;">Deliveries</span>
         <button type="button" id="o-add-dl" class="btn btn-lite btn-sm">+ Delivery</button>
       </div>
       <div id="o-dls" class="space-y-2"></div>
@@ -388,6 +385,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmt = n => Number(n || 0).toLocaleString('en-MY');
 const fmtDate = d => d ? new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-MY', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+/* A delivery is keyed as a MONTH and a YEAR: it is stored as the last day of
+   that month, and a day already saved inside that month is kept. */
+const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtMonth = d => d ? MON_SHORT[+String(d).slice(5, 7) - 1] + ' ' + String(d).slice(0, 4) : '—';
+function dlDue(row) {
+  const m = row.querySelector('.dl-mon').value, y = row.querySelector('.dl-yr').value, was = row.querySelector('.dl-date').value;
+  if (!m || !y) return '';
+  if (was && was.slice(0, 7) === y + '-' + m) return was.slice(0, 10);
+  return y + '-' + m + '-' + String(new Date(Date.UTC(+y, +m, 0)).getUTCDate()).padStart(2, '0');
+}
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ymLabel = ym => MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
 const who = () => { const u = (window.MJMAccess && MJMAccess.user && MJMAccess.user()) || {}; return u.full_name || u.email || null; };
@@ -690,9 +697,9 @@ const IP_LBL = { none: 'Not applied', valid: 'Applied', short: 'Runs out first',
 function ipCell(d, o) {
   const st = SP.ipState(d, M.byDelivery[d.id], today, settings.ipMonths);
   const dateTxt = st.applied ? fmtDate(st.applied).slice(0, 6) + ' → ' + fmtDate(st.expires).slice(0, 6) : '';
-  const tip = st.state === 'none' ? 'IP not applied yet for the ' + fmtDate(d.due_date) + ' delivery. Press to key the day it was applied.'
+  const tip = st.state === 'none' ? 'IP not applied yet for the ' + fmtMonth(d.due_date) + ' delivery. Press to key the day it was applied.'
     : st.state === 'done' && !st.applied ? 'Delivery received.'
-    : 'IP applied ' + fmtDate(st.applied) + ', good to ' + fmtDate(st.expires) + (st.state === 'short' ? ': it runs out BEFORE the delivery is due on ' + fmtDate(d.due_date) : st.state === 'expired' ? ': run out, and the delivery has not all arrived' : '');
+    : 'IP applied ' + fmtDate(st.applied) + ', good to ' + fmtDate(st.expires) + (st.state === 'short' ? ': it runs out BEFORE the ' + fmtMonth(d.due_date) + ' delivery' : st.state === 'expired' ? ': run out, and the delivery has not all arrived' : '');
   const can = tablesOk && ipOk && !o.cancelled_at;
   return `<button type="button" class="ipb ${st.state}" data-ip="${d.id}" ${can ? '' : 'disabled'} title="${esc(tip)}">${IP_LBL[st.state]}${dateTxt ? '<br>' + dateTxt : ''}</button>`;
 }
@@ -701,7 +708,6 @@ function renderDelivery() {
   $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
   $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
   $('add-order-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
-  $('ip-months-txt').textContent = settings.ipMonths;
   $('sch-year').textContent = YEAR; $('dl-sum-year').textContent = YEAR;
   const S = SP.scheduleYear(YEAR, orders, deliveries, M, recs);
 
@@ -740,7 +746,7 @@ function renderDelivery() {
     const cell = (m, inner) => `<td class="mc${m === thisYM ? ' nowc' : ''}">${inner || ''}</td>`;
     const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery">×</button>` : ''}</span>`).join('<br>'))).join('');
     const dateRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => { const st = SP.deliveryState(d, M.byDelivery[d.id], today);
-      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtDate(d.due_date).slice(0, 6)}</span>${open && st !== 'received' ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:9px;margin-top:2px" data-linkto="${d.id}">+ Link</button>` : ''}`; }).join(''))).join('');
+      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>${open && st !== 'received' ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:9px;margin-top:2px" data-linkto="${d.id}">+ Link</button>` : ''}`; }).join(''))).join('');
     const ipRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => ipCell(d, o)).join(''))).join('');
     const ordRow = S.months.map(m => cell(m, x.ordered[m] ? `<b>${fmt(x.ordered[m])}</b>` : '')).join('');
     const gotRow = S.months.map(m => cell(m, x.received[m] ? fmt(x.received[m]) : '')).join('');
@@ -778,7 +784,7 @@ function openIP(did) {
   if (!d || !o) return;
   if (!ipOk) { showToast('Run shared/RUN_ME_seed_delivery_ip.sql first.', 'err'); return; }
   $('ip-did').value = d.id;
-  $('ip-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}${o.po_no ? ' · ' + esc(o.po_no) : ''}<br>Delivery due ${fmtDate(d.due_date)} · ${fmt(d.qty)} seeds`;
+  $('ip-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}${o.po_no ? ' · ' + esc(o.po_no) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
   $('ip-date').value = d.ip_applied_on ? String(d.ip_applied_on).slice(0, 10) : '';
   ipNote();
   $('ip-back').classList.remove('hidden'); $('ip-modal').classList.remove('hidden');
@@ -799,11 +805,14 @@ async function saveIP(clear) {
 
 // ── Order modal ──────────────────────────────────────────────
 function dlRowHtml(d) {
+  const due = d ? String(d.due_date || '').slice(0, 10) : '';
+  const now = new Date().getFullYear(), dy = due ? +due.slice(0, 4) : now;
+  const yrs = []; for (let y = Math.min(now - 1, dy); y <= Math.max(now + 3, dy); y++) yrs.push(y);
   return `<div class="dl-row" data-dl="${d && d.id ? d.id : ''}">
-    <label><span class="mini">Due date</span><input type="date" class="inp dl-date" value="${d ? esc(String(d.due_date || '').slice(0, 10)) : ''}" aria-label="Due date"></label>
+    <label><span class="mini">Delivery month</span><span class="dl-my"><input type="hidden" class="dl-date" value="${due}">
+      <select class="inp dl-mon" aria-label="Delivery month"><option value="">Month</option>${MON_SHORT.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}"${due.slice(5, 7) === String(i + 1).padStart(2, '0') ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <select class="inp dl-yr" aria-label="Delivery year"><option value="">Year</option>${yrs.map(y => `<option value="${y}"${due.slice(0, 4) === String(y) ? ' selected' : ''}>${y}</option>`).join('')}</select></span></label>
     <label><span class="mini">Seeds</span><input type="number" min="1" class="inp dl-qty" value="${d ? esc(d.qty) : ''}" placeholder="Seeds" aria-label="Seeds"></label>
-    <label class="dl-ipw"><span class="mini">IP applied on</span><input type="date" class="inp dl-ip" value="${d && d.ip_applied_on ? esc(String(d.ip_applied_on).slice(0, 10)) : ''}" aria-label="IP applied on" ${ipOk ? '' : 'disabled title="Run shared/RUN_ME_seed_delivery_ip.sql first"'}></label>
-    <label class="dl-remw"><span class="mini">Remark</span><input class="inp dl-rem" value="${d ? esc(d.remark || '') : ''}" placeholder="Optional" aria-label="Remark"></label>
     <button type="button" class="btn btn-danger btn-sm dl-x" aria-label="Remove this delivery" style="padding:6px 9px;">×</button>
   </div>`;
 }
@@ -848,13 +857,13 @@ function poFill(o, names, files) {
   $('o-dls').innerHTML = (ds.length ? ds : [null]).map(dlRowHtml).join('');
   orderTotal();
   const same = o.po_no ? orders.filter(x => (x.po_no || '').replace(/\s/g, '').toUpperCase() === o.po_no.replace(/\s/g, '').toUpperCase()) : [];
-  const lines = ['<b>Read from ' + esc(names) + '.</b> Check every figure against the PO, then press Save Order. Nothing is stored until you do.'];
-  if (!o.supplier) lines.push('The supplier could not be read: key it.');
-  if (!ds.length) lines.push('No delivery could be read: key the due dates and seeds.');
-  else if (ds.some(d => !d.due_date)) lines.push('A delivery has no due date on the PO: key it.');
-  if (o.notes) lines.push('Reader note: ' + esc(o.notes));
-  if (o.text) lines.push('<details><summary style="cursor:pointer;">Show the text that was read</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:11px;margin-top:4px;">' + esc(o.text) + '</pre></details>');
-  if (same.length) lines.push('<span style="color:#b91c1c;">An order with PO ' + esc(o.po_no) + ' is already on the schedule (' + esc(same[0].supplier) + '). Saving makes a second one.</span>');
+  const lines = ['<b>Read from ' + esc(names) + '.</b> Check, then Save.'];
+  if (!o.supplier) lines.push('Supplier not read.');
+  if (!ds.length) lines.push('No delivery read.');
+  else if (ds.some(d => !d.due_date)) lines.push('A delivery has no month.');
+  if (o.notes) lines.push(esc(o.notes));
+  if (o.text) lines.push('<details><summary style="cursor:pointer;">Text read</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:11px;margin-top:4px;">' + esc(o.text) + '</pre></details>');
+  if (same.length) lines.push('<span style="color:#b91c1c;">PO ' + esc(o.po_no) + ' is already on the schedule.</span>');
   $('o-read').innerHTML = lines.join('<br>');
   $('o-read').classList.remove('hidden');
 }
@@ -888,8 +897,8 @@ function drawPoFiles() {
     <span class="flex-1 truncate">&#128196; ${esc(name)}</span>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener" class="btn btn-lite btn-sm">View</a>` : ''}
     <button type="button" class="btn btn-ghost btn-sm" data-pofx="${key}" aria-label="Take ${esc(name)} off this order">×</button></div>`;
   const html = poKeep.map((f, i) => row(f.name || 'PO', f.url, 'k' + i))
-    .concat(poNew.map((f, i) => { if (!poLocal.has(f)) poLocal.set(f, URL.createObjectURL(f)); return row(f.name + ' (saved with the order)', poLocal.get(f), 'n' + i); }));
-  $('o-pofiles').innerHTML = html.length ? html.join('') : `<div class="text-[12px] text-slate-400 font-semibold">${poFilesOk ? 'No PO file on this order.' : 'Run shared/RUN_ME_seed_order_po_files.sql to keep the PO file with the order.'}</div>`;
+    .concat(poNew.map((f, i) => { if (!poLocal.has(f)) poLocal.set(f, URL.createObjectURL(f)); return row(f.name, poLocal.get(f), 'n' + i); }));
+  $('o-pofiles').innerHTML = html.length ? html.join('') : (poFilesOk ? '' : '<div class="text-[12px] text-slate-400 font-semibold">Run shared/RUN_ME_seed_order_po_files.sql to keep the PO file with the order.</div>');
   $('o-po-attach').disabled = !poFilesOk;
 }
 async function uploadPoFiles() {
@@ -915,15 +924,13 @@ async function saveOrder() {
   if (saving) return;
   const supplier = $('o-supplier').value.trim(), date = $('o-date').value;
   const rows = [...document.querySelectorAll('#o-dls .dl-row')].map(r => ({
-    id: r.dataset.dl ? Number(r.dataset.dl) : null, due_date: r.querySelector('.dl-date').value,
-    qty: parseInt(r.querySelector('.dl-qty').value, 10), remark: r.querySelector('.dl-rem').value.trim() || null,
-    ip: r.querySelector('.dl-ip').value || null }));
-  // The IP date is sent only once the database has the column, or the whole write is refused.
-  const ipf = r => ipOk ? { ip_applied_on: r.ip } : {};
-  const filled = rows.filter(r => r.due_date || r.qty || r.ip);
+    id: r.dataset.dl ? Number(r.dataset.dl) : null, due_date: dlDue(r),
+    qty: parseInt(r.querySelector('.dl-qty').value, 10) }));
+  // The row keys only the month and the seeds: a saved delivery keeps its IP date and remark.
+  const filled = rows.filter(r => r.due_date || r.qty);
   if (!supplier || !date) { showToast('Supplier and order date are needed.', 'err'); return; }
-  if (!filled.length) { showToast('Add at least one delivery: its due date and how many seeds.', 'err'); return; }
-  if (filled.some(r => !r.due_date || !(r.qty > 0))) { showToast('Every delivery needs a due date and a quantity above 0.', 'err'); return; }
+  if (!filled.length) { showToast('Add at least one delivery: its month, year and how many seeds.', 'err'); return; }
+  if (filled.some(r => !r.due_date || !(r.qty > 0))) { showToast('Every delivery needs a month, a year and a quantity above 0.', 'err'); return; }
   saving = true; $('o-save').disabled = true; $('o-save').textContent = 'Saving…';
   let poFailed = [];
   try {
@@ -951,10 +958,10 @@ async function saveOrder() {
     const gone = was.filter(x => !keep.includes(x));
     if (gone.length) { const { error } = await _supabase.from('nops_seed_deliveries').delete().in('id', gone); if (error) throw error; }
     for (const r of filled.filter(r => r.id)) {
-      const { error } = await _supabase.from('nops_seed_deliveries').update(Object.assign({ due_date: r.due_date, qty: r.qty, remark: r.remark }, ipf(r))).eq('id', r.id);
+      const { error } = await _supabase.from('nops_seed_deliveries').update({ due_date: r.due_date, qty: r.qty }).eq('id', r.id);
       if (error) throw error;
     }
-    const add = filled.filter(r => !r.id).map(r => Object.assign({ order_id: oid, due_date: r.due_date, qty: r.qty, remark: r.remark }, ipf(r)));
+    const add = filled.filter(r => !r.id).map(r => ({ order_id: oid, due_date: r.due_date, qty: r.qty }));
     if (add.length) { const { error } = await _supabase.from('nops_seed_deliveries').insert(add); if (error) throw error; }
     closeModals();
     if (poFailed.length) showToast('Order saved, but this PO file did not upload: ' + poFailed.join(', ') + '. Edit the order and attach it again.', 'err');
@@ -989,7 +996,7 @@ function openLinkToDelivery(did) {
   if (!d || !o) return;
   const cands = recs.filter(r => M.ofBatch[r.batch] !== d.id).slice().reverse().slice(0, 80);
   $('l-target').value = 'd:' + d.id;
-  $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery due ${fmtDate(d.due_date)} · ${fmt(d.qty)} seeds`;
+  $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
   $('l-pick-lbl').textContent = 'Batch (Seeds In)';
   $('l-pick').innerHTML = cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)} · ${fmtDate(r.date)} · ${esc(r.supplier || '—')} · ${fmt(r.qty)}${M.ofBatch[r.batch] != null ? ' (on another delivery)' : ''}</option>`).join('');
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
@@ -1001,7 +1008,7 @@ function openLinkBatch(batch) {
   $('l-target').value = 'b:' + batch;
   $('l-summary').innerHTML = `<b>Batch ${esc(batch)}</b> · ${fmtDate(r.date)}<br>${esc(r.supplier || '—')}${r.breed ? ' · ' + esc(r.breed) : ''} · ${fmt(r.qty)} seeds`;
   $('l-pick-lbl').textContent = 'Delivery';
-  $('l-pick').innerHTML = live.map(d => { const o = orders.find(x => x.id === d.order_id); return `<option value="${d.id}">${fmtDate(d.due_date)} · ${esc(o.supplier)}${o.breed ? ' · ' + esc(o.breed) : ''} · ${fmt(d.qty)}${o.po_no ? ' · ' + esc(o.po_no) : ''}</option>`; }).join('');
+  $('l-pick').innerHTML = live.map(d => { const o = orders.find(x => x.id === d.order_id); return `<option value="${d.id}">${fmtMonth(d.due_date)} · ${esc(o.supplier)}${o.breed ? ' · ' + esc(o.breed) : ''} · ${fmt(d.qty)}${o.po_no ? ' · ' + esc(o.po_no) : ''}</option>`; }).join('');
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
 }
 async function writeLink(batch, deliveryId) {
@@ -1070,7 +1077,7 @@ document.addEventListener('click', e => {
   if ((el = q('data-unlink'))) { unlinkBatch(el.dataset.unlink); return; }
   if ((el = q('data-unaside'))) { undoAside(el.dataset.unaside); return; }
   if ((el = q('data-ip'))) { if (!el.disabled) openIP(el.dataset.ip); return; }
-  if (e.target.closest('.dl-x')) { const row = e.target.closest('.dl-row'); if (document.querySelectorAll('#o-dls .dl-row').length > 1) row.remove(); else row.querySelectorAll('input').forEach(i => { i.value = ''; }); orderTotal(); return; }
+  if (e.target.closest('.dl-x')) { const row = e.target.closest('.dl-row'); if (document.querySelectorAll('#o-dls .dl-row').length > 1) row.remove(); else row.querySelectorAll('input, select').forEach(i => { i.value = ''; i.dispatchEvent(new Event('change')); }); orderTotal(); return; }
 });
 document.addEventListener('change', e => {
   const p = e.target.closest('[data-plan]'); if (p) savePlan(p.dataset.plan, p.value);
