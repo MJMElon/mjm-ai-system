@@ -5439,6 +5439,29 @@ Eye View), `?v=2` on all three. `shared/CHECK_bird_eye_pn_against_the_report.sql
 compares the two per batch: a TOTAL row and nothing under it is right (it
 read 83,589 both sides after the fix). Nothing to run in the database.
 
+## A drone map fills its own count on 2nd and 3rd Culling, and a person types over it
+
+The office: upload the drone map first and the count printed beside it fills
+the hand-keyed box; if it is wrong they overwrite it, and nothing asks them
+anything. **2nd Culling** fills **Dead** (the office: the count is the dead
+seedlings); **3rd Culling** fills **Drone Count** (`.t6-map-qty`), and 3rd
+Culled works itself out as before. `supabase/functions/read-drone-count`
+reads the PRINTED number (not the marks) with Claude, the same
+`ANTHROPIC_API_KEY` secret as `scan-packing-list`; the page shrinks a picture
+to 2400px first (the API takes 5 MB a picture).
+
+- **It fills, it never decides.** `_droneBoxFree`: only an EMPTY box or one
+  still holding what a map wrote (`dataset.droneAuto`). A typed figure,
+  before or during the read, is never touched; a shut box (signed, locked
+  month) is left alone. The write fires an ordinary `input` event, so the row
+  recalculates and the tab goes dirty as if typed.
+- **3rd Culling adds the maps up** (two passes, two maps); removing a map
+  takes its count back off, and a plot split over days is not filled.
+- **A map that cannot be read** says so once (`warn`) and leaves the box.
+
+`tests/a_drone_map_fills_its_count.cjs` (29 checks, 12 fail on the previous
+page). Nothing to run in the database; the function has to be DEPLOYED.
+
 ## A typo must not lock the row that would fix it
 
 A date box takes four digits for the year and somebody keyed two, so a 3rd

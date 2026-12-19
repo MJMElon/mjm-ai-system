@@ -10384,6 +10384,80 @@
             });
         }
 
+        /* ── A DRONE MAP FILLS ITS OWN COUNT ────────────────────────────────
+
+           The office: upload the map first and the count printed beside it
+           goes into the box; if it is wrong they type over it, and nothing
+           asks them anything. So this FILLS and never decides:
+
+           - it writes only into a box that is EMPTY or still holds what it
+             wrote itself (dataset.droneAuto). A figure somebody typed is
+             their answer and is never touched again by a map.
+           - a figure typed while the map is being read wins: the box is
+             compared before and after, and a change means hands off.
+           - a shut box (a signed row, a locked month) is left alone.
+           - it fires an ordinary input event, so the row recalculates and
+             the tab goes dirty exactly as if it had been typed.
+           - a map it cannot read says so once, quietly, and the box stays
+             as it was. Reading is supabase/functions/read-drone-count. */
+        async function _readDroneCount(file) {
+            if (!file || file.size > 20 * 1024 * 1024) return null;
+            let blob = file, mime = file.type || '';
+            if (mime.startsWith('image/')) {
+                // The API takes 5 MB a picture; a drone export is often more.
+                try {
+                    const bmp = await createImageBitmap(file);
+                    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+                    blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+                    mime = 'image/jpeg';
+                } catch (e) { /* send it as it is */ }
+            } else if (mime !== 'application/pdf') return null;
+            const { data, error } = await _supabase.functions.invoke('read-drone-count', {
+                body: { file_base64: await _fileToBase64(blob), mime_type: mime }
+            });
+            if (error) throw new Error(error.message || 'read-drone-count failed');
+            const n = data && data.count;
+            return (n === null || n === undefined || !Number.isFinite(Number(n))) ? null : Math.round(Number(n));
+        }
+        function _droneBoxFree(el) {
+            return !!el && !el.disabled && !el.closest('.mjm-locked')
+                && (el.value === '' || el.value === el.dataset.droneAuto);
+        }
+        function _droneSetBox(el, n) {
+            if (!el) return;
+            const v = (n === null || n === undefined) ? '' : String(n);
+            if (v) el.dataset.droneAuto = v; else delete el.dataset.droneAuto;
+            if (el.value === v) return;
+            el.value = v;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        /* Reads one map and hands the count back, the box's placeholder
+           saying "Reading…" meanwhile. Null when the box was typed into
+           while reading, or nothing was read. */
+        async function _droneRead(el, file) {
+            if (!_droneBoxFree(el)) return null;
+            // Two maps read at once share the box: count the readings so the
+            // placeholder goes back only when the last one is in.
+            if (!el.dataset.dronePh) el.dataset.dronePh = el.placeholder || ' ';
+            el.dataset.droneBusy = String((+el.dataset.droneBusy || 0) + 1);
+            el.placeholder = 'Reading…';
+            let n = null;
+            try { n = await _readDroneCount(file); }
+            catch (e) { console.warn('Drone count not read:', e); n = null;
+                        showToast('The count could not be read off the map — key it in.', 'warn'); }
+            finally {
+                const left = (+el.dataset.droneBusy || 1) - 1;
+                el.dataset.droneBusy = String(left);
+                if (!left) { el.placeholder = el.dataset.dronePh.trim(); delete el.dataset.dronePh; }
+            }
+            // Anything typed meanwhile is not the map's to change: a typed
+            // figure is neither empty nor what the map wrote.
+            return _droneBoxFree(el) ? n : null;
+        }
+
         // ── Per-bag AI seed count (browser-side Gemini) ───────────────────
         // Tally rule (per spec): the AI count must equal BOTH the supplier qty
         // and the audited qty exactly → the row reads "Checked". Anything else
@@ -14340,6 +14414,12 @@ Thank you.`;
                 const preview = document.getElementById(`${rowId}-map-preview`);
                 preview.classList.remove('hidden'); preview.classList.add('flex');
                 calcT5();
+                // 2nd Culling: the count beside the map is the DEAD figure.
+                const dead = document.querySelector(`#${rowId} .t5-dead`);
+                const mine = e.target.result;
+                _droneRead(dead, file).then(n => {
+                    if (n !== null && t5_plotMaps[rowId] === mine) _droneSetBox(dead, n);
+                });
             };
             reader.readAsDataURL(file);
         }
@@ -14347,6 +14427,9 @@ Thank you.`;
         function removeT5Map(rowId) {
             if (document.getElementById(rowId)?.classList.contains('mjm-locked')) return alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.');
             delete t5_plotMaps[rowId];
+            // The map's own count goes with it; a figure somebody typed stays.
+            const dead = document.querySelector(`#${rowId} .t5-dead`);
+            if (dead && dead.dataset.droneAuto && dead.value === dead.dataset.droneAuto) _droneSetBox(dead, null);
             document.getElementById(`${rowId}-map-input`).value = '';
             const preview = document.getElementById(`${rowId}-map-preview`);
             preview.classList.add('hidden'); preview.classList.remove('flex');
@@ -17850,9 +17933,31 @@ Thank you.`;
                     if (_t6GalleryRow === rowId) renderT6Gallery();
                     calcT6();
                     resolve(at);
+                    _t6ReadDroneCount(rowId, list[at], file);
                 };
                 reader.readAsDataURL(file);
             });
+        }
+
+        /* 3rd Culling: the count beside a map goes into the Drone Count box,
+           and 3rd Culled works itself out from there as it always has. A
+           plot flown in two passes has a map per pass, so the box is the
+           maps' counts ADDED UP; a Replace swaps one map and its count. A
+           plot split over several days is left alone: its box is day one
+           of a list, and which day a map belongs to is not on the map. */
+        function _t6MapBox(rowId) { return document.querySelector(`#${rowId} .t6-map-qty`); }
+        function _t6DroneSum(rowId) {
+            const got = t6DocsOf(rowId).filter(d => Number.isFinite(d.droneCount));
+            return got.length ? got.reduce((a, d) => a + d.droneCount, 0) : null;
+        }
+        async function _t6ReadDroneCount(rowId, doc, file) {
+            const idx = parseInt(String(rowId).replace('t6-row-', ''), 10);
+            if (!doc || t6Sessions(idx).length >= 2) return;
+            const n = await _droneRead(_t6MapBox(rowId), file);
+            if (n === null || !t6DocsOf(rowId).includes(doc)) return;
+            doc.droneCount = n;
+            const box = _t6MapBox(rowId);
+            if (_droneBoxFree(box)) _droneSetBox(box, _t6DroneSum(rowId));
         }
 
         /* Which one the picker about to open is for. Null means "add". */
@@ -17864,6 +17969,8 @@ Thank you.`;
             else list.splice(idx, 1);
             t6SetDocs(rowId, list);
             _t6DocsDirty = true;
+            const box = _t6MapBox(rowId);
+            if (box && box.dataset.droneAuto && box.value === box.dataset.droneAuto) _droneSetBox(box, _t6DroneSum(rowId));
             const input = document.getElementById(`${rowId}-doc-input`);
             if (input) input.value = '';
             t6PaintDocChip(rowId);
