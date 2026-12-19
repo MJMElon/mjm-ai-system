@@ -2103,7 +2103,10 @@
                         <td class="${survColor} font-black text-sm">${survRate}</td>
                         <td class="text-[#c07820] font-black text-sm">${cullDisplay}%</td>
                         <td>
-                            ${isAdmin ? `<button onclick="event.stopPropagation();deleteBatchRecord('${batchNameEsc}')" title="Admin only — permanently delete this batch" class="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 font-bold text-[10px] uppercase tracking-widest hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors shadow-sm">🗑️</button>` : ''}
+                            <div class="flex items-center justify-end gap-2">
+                                <button onclick="event.stopPropagation();openBatchDetail('${batchNameEsc}')" title="Open this batch" class="px-5 py-2.5 rounded-xl bg-[#4a7a2e] text-white font-black text-xs uppercase tracking-widest hover:bg-[#3a6a1e] transition-colors shadow-md">View</button>
+                                ${isAdmin ? `<button onclick="event.stopPropagation();deleteBatchRecord('${batchNameEsc}')" title="Admin only — permanently delete this batch" class="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 font-bold text-[10px] uppercase tracking-widest hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors shadow-sm">🗑️</button>` : ''}
+                            </div>
                         </td>
                     </tr>
                 `);
