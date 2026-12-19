@@ -546,8 +546,14 @@ const MATA_MALAM_FUNCTIONS = [
 /* The modules of Machinery, kept in CMMS 2 (Worker CMMS) and only linked to
    from the FC Portal dashboard, one tile each. THE KEYS are CMMS 2's own
    module keys and are spelled in Barcode_Counter src/lib/machinery.js too.
-   Change one, change the other. CMMS 2's own Worker CMMS setting still decides
-   what that app lets the nursery do once a tile is pressed. */
+   Change one, change the other.
+
+   CMMS 2 DECIDES FIRST. Its own Worker CMMS setting (CMMS 2 -> Worker CMMS ->
+   System setting, the Nursery row) says which of these the nursery may have at
+   all, and a module it has unticked is not drawn here: a switch for a tile
+   that can never appear is a switch that does nothing. The answer comes from
+   CMMS 2's worker-cmms-check (loadCmmsMachinery below), the same one the FC
+   Portal asks before drawing its tiles. No answer hides nothing. */
 const MACHINERY_FUNCTIONS = [
   { key:'fuel',      name:'— Diesel Usage Record' },
   { key:'service',   name:'— Machine Service & Maintenance' },
@@ -664,9 +670,11 @@ function portalRows() {
     if (seen.has(m.key)) return;
     seen.add(m.key);
     rows.push({ kind: 'module', key: m.key, name: m.name });
-    (m.functions || []).forEach((f) => rows.push({
-      kind: 'fn', module: m.key, key: f.key, name: f.name,
-    }));
+    (m.functions || []).forEach((f) => {
+      /* A Machinery module CMMS 2 has not opened for the nursery is not drawn. */
+      if (m.key === 'machinery' && !cmmsOpens(f.key)) return;
+      rows.push({ kind: 'fn', module: m.key, key: f.key, name: f.name });
+    });
   };
 
   PORTAL_MODULES.fc.forEach((m) => add(m, 'fc'));
@@ -759,7 +767,35 @@ function toggleFunction(portal, moduleKey, fnKey, on) {
   $('m-status').textContent = 'Not saved yet.';
 }
 
+/* CMMS 2 -> Worker CMMS -> System setting, the Nursery row: the Machinery
+   modules it opens for the nursery. null = not known (no signal, or CMMS 2
+   could not say), which hides nothing. */
+const CMMS_CHECK_URL = 'https://qcvbzzdbbqmnrljfnxjp.supabase.co/functions/v1/worker-cmms-check';
+const CMMS_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjdmJ6emRiYnFtbnJsamZueGpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1NDM0ODQsImV4cCI6MjA5NDExOTQ4NH0.PyNPxA_KR9LZ-QzYa5OuGTSYHTjvtG9Fm9ErxXtv-jM';
+let cmmsMachinery = null;
+const cmmsOpens = (fnKey) => !Array.isArray(cmmsMachinery) || cmmsMachinery.includes(fnKey);
+
+async function loadCmmsMachinery() {
+  try {
+    const { data } = await _supabase.auth.getSession();
+    const token = data && data.session && data.session.access_token;
+    if (!token) return;
+    const r = await fetch(CMMS_CHECK_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: CMMS_ANON_KEY, authorization: 'Bearer ' + CMMS_ANON_KEY },
+      body: JSON.stringify({ system: 'nursery', token: token, modules_only: true }),
+    });
+    const a = r.ok ? await r.json() : null;
+    if (!a || !Array.isArray(a.modules)) return;
+    cmmsMachinery = a.modules;
+    drawPortals();
+  } catch (e) {
+    /* No answer: every Machinery switch stays, as before. */
+  }
+}
+
 async function loadPortals() {
+  loadCmmsMachinery();
   try {
     const { data, error } = await _supabase
       .from('shared_portal_settings').select('portal,modules,actions');
