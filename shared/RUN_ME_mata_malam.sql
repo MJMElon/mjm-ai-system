@@ -407,7 +407,7 @@ BEGIN
     TO anon
     WITH CHECK (
       bucket_id = 'documents'
-      AND right(name, 4) = '.jpg'
+      AND (right(name, 4) = '.jpg' OR right(name, 4) = '.mp4' OR right(name, 5) = '.webm')
       AND (storage.foldername(name))[1] = 'mata_malam_photos'
       AND public.worker_photo_ticket_live((storage.foldername(name))[2], 'mata_malam')
     )
