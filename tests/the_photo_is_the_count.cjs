@@ -224,10 +224,18 @@ function rowState(id) {
   if (!r) return null;
   const rec = r.querySelector('.t8-received-qty');
   const sup = r.querySelector('.t8-supplier-qty');
-  const note = r.querySelector('.t8-rec-note');
+  const thumb = r.querySelector('.t8-photo-thumb');
   return {
     rec: rec.value, recLocked: !!rec.readOnly, supLocked: !!sup.readOnly,
-    note: (note && !note.classList.contains('hidden')) ? note.textContent.trim() : '',
+    /* ASSERTED AS AN ABSENCE. A line under the box saying "from the photo
+       count" or "keyed by hand" was the same answer the box already gives by
+       being green and shut, or white and open — the office: *"那些字不需要"*.
+       A later hand drawing it back is how a removal like this comes round
+       again, so the row is asked for the element itself. */
+    note: !!r.querySelector('.t8-rec-note'),
+    /* The chip is a DOOR, the size Transplanting's own map chip is. */
+    thumbBox: thumb ? [thumb.clientWidth, thumb.clientHeight] : null,
+    thumbShown: !!thumb && !thumb.classList.contains('hidden'),
     said: (r.querySelector('.t8-verify-result').textContent || '').trim()
   };
 }
@@ -264,8 +272,7 @@ function rowState(id) {
   /* ASK 3. The office never keyed 9 — the count did. */
   check('the audited figure is the count, not something keyed', afterCount && afterCount.rec, '9');
   check('…and the box no longer takes keystrokes', afterCount && afterCount.recLocked, true);
-  checkTrue('…and says where the figure came from',
-            afterCount && /from the photo count/i.test(afterCount.note));
+  check('…with no line under it saying so as well', afterCount && afterCount.note, false);
   /* THE CONTROL. A build that simply locked the row would pass every check
      above it and be useless: the supplier figure is the office's own and
      must stay keyable. */
@@ -335,6 +342,9 @@ function rowState(id) {
   checkTrue('…the row says so', saved && /counted\s*8\b/i.test(saved.said));
   checkTrue('…and it is a mismatch now, the supplier having said 9',
             saved && /Mismatch/i.test(saved.said));
+  /* A mismatch is the row to look at, so it keeps its picture open — that
+     half is unchanged and is the control for the size check in section 6. */
+  check('…and a mismatch still shows its picture', saved && saved.thumbShown, true);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n5. The dots survive a save and come back tickable');
@@ -395,12 +405,47 @@ function rowState(id) {
      all. Read off the shipped file WITH THE COMMENTS STRIPPED, because the
      comment where the button stood quotes the office saying the words. */
   const src = fs.readFileSync(__dirname + '/../operation/operation_batch_detail.html', 'utf8');
-  const bare = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  /* STRIPPING COMMENTS OUT OF AN HTML FILE IS NOT STRIPPING THEM OUT OF JS,
+     and the plain block-comment sweep this repository is full of ATE 38% OF
+     THIS PAGE — 503,062 characters of 1,320,553. `accept="image/*"` is an
+     attribute, not a comment opener, and the fake comment it opens runs to
+     the next real one, taking the bag row's own markup with it. An ABSENCE
+     asked of a swallowed region passes for the wrong reason, which is the
+     worst way for a check like this to be green.
+
+     So: HTML comments first — this file's prose quotes the office saying the
+     very words these checks forbid — then a block comment only where it does
+     not open against a quote or a word character, then line comments. */
+  const bare = src
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/(^|[^"'\w])\/\*[\s\S]*?\*\//g, '$1 ')
+    .replace(/^\s*\/\/.*$/gm, '');
+  /* The sweep must not have eaten the page again. Without this the four
+     checks under it are asked of whatever survived. */
+  checkTrue('the comment sweep left the bag row standing',
+            /class="[^"]*t8-bag-row/.test(bare) && /class="[^"]*t8-received-qty/.test(bare));
   check('the button is gone from the page, not only from the screen',
         /recount-manual/.test(bare), false);
   checkTrue('…and a tray that cannot be found still asks for its corners',
             /_seedPickBoard\(\s*source\s*,\s*null/.test(bare));
   checkTrue('…and so does a brand-new photo', /_seedPickBoard\(\s*dataUrl\s*,\s*null/.test(bare));
+
+  /* THE CHIP IS THE SIZE OF THE ONE IT WAS TOLD TO MATCH — the office:
+     *"图片我也要缩小 太大了 小图就好 像transplant那样小"*. Asked of the SOURCE
+     and against Transplanting's own chip rather than against a number typed
+     in here, because "like transplant" is the ask: pin it to 80 and the two
+     drift apart the day that one is re-sized. The harness serves an empty
+     Tailwind, so there is nothing to measure — `w-20` paints nothing here. */
+  const sizeOf = cls => {
+    const m = bare.match(new RegExp('class="[^"]*' + cls + '[^"]*"'));
+    const w = m && m[0].match(/\bw-(\d+)\b/), h = m && m[0].match(/\bh-(\d+)\b/);
+    return (w && h) ? [w[1], h[1]] : null;
+  };
+  const tp = sizeOf('t3-map-open'), bag = sizeOf('t8-photo-thumb');
+  checkTrue('Transplanting still has a chip to match', !!tp);
+  check('the bag photo is the same size as it', bag, tp);
+  check('…and square, which is what makes it a chip', bag && bag[0] === bag[1], true);
+  check('…with the full-width 160px picture gone', /max-height:160px/.test(bare), false);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n7. CONTROL · a photo whose dots were never kept opens as a picture');
@@ -439,8 +484,12 @@ function rowState(id) {
   const keptState = await safe(() => kept.evaluate(rowState, keptRow), null);
   check('the figure the office keyed is still on the row', keptState && keptState.rec, '248');
   check('…and is still theirs to change', keptState && keptState.recLocked, false);
-  checkTrue('…with the photo count named beside it, not hidden',
-            keptState && /keyed by hand/i.test(keptState.note) && /250/.test(keptState.note));
+  check('…with no line under it explaining itself', keptState && keptState.note, false);
+  /* The count it disagrees with is not lost with the line: it is two columns
+     along on the verify line, where it has always been, and that is the whole
+     reason the line could go. */
+  checkTrue('…and the photo count is still on the row, where it always was',
+            keptState && /counted\s*250\b/i.test(keptState.said));
   await kept.close();
   await old.close();
 

@@ -10300,11 +10300,17 @@
                     <div>
                         <label class="label-style lg:hidden !text-[#4a7a2e]">Seed Received (Audit)</label>
                         <input type="text" inputmode="numeric" class="input-style font-black !text-[#4a7a2e] t8-received-qty" placeholder="0" value="${recVal}" oninput="formatNumericInput(this); calcSeedAudit(); onSeedAuditQtyChange('${rowId}')">
-                        <!-- A box that quietly stops taking keystrokes reads as a
-                             broken box, so the row says which of the two it is:
-                             the photo count, or a figure somebody keyed before
-                             the count was the answer. _seedApplyCount fills it. -->
-                        <div class="t8-rec-note hidden mt-1 text-[9px] font-black uppercase tracking-widest"></div>
+                        <!-- A LINE UNDER THIS BOX WAS BOTH ANSWERS TWICE OVER, and
+                             the office took it off in three words: *"那些字不需要"*.
+                             FROM THE PHOTO COUNT sat under a box that is already
+                             green and already refuses keystrokes; KEYED BY HAND ·
+                             THE PHOTO COUNTS 231 sat under a white one that takes
+                             them, beside a verify line two columns along already
+                             reading "AI counted 231". The box says which it is by
+                             BEING one or the other, and the count is on the row.
+                             What is left is the hover (_seedApplyCount), which
+                             costs no room and answers the one thing neither
+                             shows: how to change the figure. -->
                     </div>
                     <div>
                         <label class="label-style lg:hidden">AI Seed Count</label>
@@ -10312,7 +10318,16 @@
                         <input type="file" accept="image/*" class="hidden t8-upload-input" id="${rowId}-upload" onchange="handleBagPhoto(this,'${rowId}')">
                         <button type="button" class="t8-photo-btn w-full h-[45px] rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] text-[10px] font-black uppercase tracking-widest hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="onBagCountBtn('${rowId}')">📷 Count Seeds</button>
                         <div class="t8-verify-result hidden mt-1 text-[10px] font-black"></div>
-                        <img class="t8-photo-thumb hidden mt-2 rounded-lg border border-[#e8dcc8] cursor-pointer w-full" style="max-height:160px;object-fit:contain;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
+                        <!-- A SMALL SQUARE CHIP, the size Transplanting's own drone
+                             map already is (t3-map-open, w-20 h-20) — the office:
+                             *"图片我也要缩小 太大了 小图就好 像transplant那样小"*.
+                             It ran the width of the column at 160px tall, which is
+                             most of a bag row for a picture nobody can count seeds
+                             in at any size. It is a DOOR and not the evidence: View
+                             beside it, and a tap on the chip, both open the full
+                             photo, which is where the dots are read and ticked.
+                             Cover-cropped like the map it matches. -->
+                        <img class="t8-photo-thumb hidden mt-2 w-20 h-20 rounded-lg border border-[#e8dcc8] cursor-pointer" style="object-fit:cover;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
                         <div class="t8-photo-actions hidden mt-2 grid grid-cols-2 gap-2">
                             <!-- mjm-review-allow: THE PHOTO IS THE SEED COUNT, so a signed
                                  report is the one it is most asked of. A verified Seed Audit
@@ -11114,21 +11129,20 @@
             const row = document.getElementById(rowId);
             if (!row) return;
             const box  = row.querySelector('.t8-received-qty');
-            const note = row.querySelector('.t8-rec-note');
             const st   = seedAuditPhotoState[rowId];
             if (!box) return;
-            const say = (cls, text) => {
-                if (!note) return;
-                note.className = 't8-rec-note mt-1 text-[9px] font-black uppercase tracking-widest ' + cls;
-                note.textContent = text;
-                note.classList.toggle('hidden', !text);
-            };
+            /* THE BOX SAYS WHICH IT IS BY BEING ONE OR THE OTHER — green and
+               refusing keystrokes, or white and taking them. A line under it
+               saying so as well was the same answer twice, and the office took
+               it off: *"那些字不需要"*. The hover stays: it costs no room and
+               answers the one thing neither state shows, which is how to
+               change the figure. */
             const unlock = () => {
                 box.readOnly = false;
                 box.classList.remove('t8-rec-locked');
                 box.removeAttribute('title');
             };
-            if (!st || st.aiCount == null) { unlock(); say('', ''); return; }
+            if (!st || st.aiCount == null) { unlock(); return; }
 
             const keyed = readNumericInput(box);
             if (force || !keyed || keyed === st.aiCount) {
@@ -11137,15 +11151,17 @@
                 box.readOnly = true;
                 box.classList.add('t8-rec-locked');
                 box.title = 'This is the number of red dots on the photo. Open the photo to tick a seed on or off.';
-                say('text-[#4a7a2e] opacity-70', 'From the photo count');
                 /* Only where the figure really moved. renderBagVerify asks
                    this of every row as a report loads, and calcSeedAudit
                    walks every row in turn — so an unconditional call is a
                    hundred rows walked a hundred times for nothing. */
                 if (was !== box.value) calcSeedAudit();
             } else {
+                /* Somebody's own correction, from before the count was the
+                   answer. It is kept and stays keyable; the count it disagrees
+                   with is two columns along on the verify line, which is where
+                   it has always been. */
                 unlock();
-                say('text-[#c07820]', `Keyed by hand · the photo counts ${Number(st.aiCount).toLocaleString()}`);
             }
         }
 

@@ -4890,9 +4890,31 @@ already agrees: a row saved reading 248 against a count of 250 is the
 office's own correction of a count they knew was wrong, and writing over it
 would be the page deciding something nobody asked it to — *the field fills an
 empty cell, it never writes over a full one*, one tab along. Such a row keeps
-its figure, stays keyable, and SAYS so (*keyed by hand · the photo counts
-250*). `force` is every path where somebody has just acted, and there the
-count wins outright, because making the count IS answering the question.
+its figure and stays keyable. `force` is every path where somebody has just
+acted, and there the count wins outright, because making the count IS
+answering the question.
+
+**AND NEITHER STATE EXPLAINS ITSELF IN WORDS** — *"那些字不需要"*. It shipped
+with a line under the box, *FROM THE PHOTO COUNT* or *KEYED BY HAND · THE
+PHOTO COUNTS 231*, and both were the same answer twice: **the box says which
+it is by BEING one or the other**, green and refusing keystrokes or white and
+taking them, and the count the second one quotes is two columns along on the
+verify line already reading *AI counted 231*. What is left is the hover, which
+costs no room and answers the one thing neither state shows — how to change
+the figure. The test asks for `.t8-rec-note` as an ABSENCE, because a later
+hand drawing the line back is how this comes round again.
+
+**THE THUMBNAIL IS A DOOR, NOT THE EVIDENCE** — *"图片我也要缩小 太大了 小图
+就好 像transplant那样小"*. It ran the full width of the column at 160px tall,
+which is most of a bag row for a picture nobody can count seeds in at any
+size. It is the same small square chip Transplanting's own drone map is
+(`t3-map-open`, `w-20 h-20`), cover-cropped to match, and a tap on it — or
+View beside it — opens the full photo, which is where the dots are read and
+ticked. **A matched row still shows no chip at all**, which is unchanged and
+is why the mismatch row is the one that has one. The test reads the size off
+the SOURCE and compares the two chips rather than pinning 80 here: *like
+transplant* is the ask, and a number typed into a check is two sizes that
+drift apart the day either moves.
 
 **THE DOTS HAD TO SURVIVE A SAVE**, or the office opens yesterday's report
 and the one thing they were promised is not there — the count alone cannot
@@ -4938,9 +4960,22 @@ whose tray cannot be found still asks for its corners, or it could not be
 counted at all — and the test asserts that as hard as it asserts the button
 is gone.
 
+**AND STRIPPING COMMENTS OUT OF AN HTML FILE IS NOT STRIPPING THEM OUT OF
+JS.** The plain `/* … */` sweep this file is full of **ate 38% of this page**
+— 503,062 characters of 1,320,553 — because `accept="image/*"` is an
+attribute and not a comment opener, and the fake comment it opens runs to the
+next real one, taking the bag row's own markup with it. **An ABSENCE asked of
+a swallowed region passes for the wrong reason**, which is the worst way for
+a check like this to be green. The sweep in this test strips HTML comments
+first (the page's prose quotes the office saying the very words the checks
+forbid), then a block comment only where it does not open against a quote or
+a word character — and then ASKS whether the bag row is still standing, or
+the four checks under it are about whatever survived. **Every source check in
+this repository written the plain way is reading a third of a file.**
+
 **Nothing to run in the database**, and no `?v=` to bump.
-`tests/the_photo_is_the_count.cjs` is 49 checks and **30 fail on the previous
-build**, each by NAME. Its taps are REAL MOUSE PRESSES: this screen is a
+`tests/the_photo_is_the_count.cjs` is 56 checks and **30 fail on the build
+before any of this**, each by NAME. Its taps are REAL MOUSE PRESSES: this screen is a
 canvas, so what is under the finger is arithmetic on the box the picture is
 painted in, and an event dispatched at an element proves nothing about it —
 the lesson the Transfer Data card's Show button taught one tab along. **Every
