@@ -4783,6 +4783,15 @@ to what the bag opened on; dots tapped by hand are replaced, so it asks
 first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
 the database.
 
+### No Recount on the bag row once the photo can be ticked
+
+*"recount也不用了 因为我可以直接按照片"*. `renderBagVerify` hides the row
+button when the bag has a photo, stored dots and a clean frame: ticking dots
+and moving corners on the photo is the way to correct it. A bag with no
+photo still shows Count Seeds, and a bag whose dots were never kept still
+shows Recount, being the only way that photo becomes tickable. Taking a NEW
+photo of such a bag is then not offered from the row.
+
 ### The editor bar sits UNDER the photo
 
 *"底下的挡住我视线"*: the Recount / Undo all / Save count bar was absolute over

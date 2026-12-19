@@ -11197,7 +11197,7 @@
                 el.innerHTML = '';
                 hidePhotoUi();
                 _seedApplyCount(rowId);   // a row with no count takes a keyed one
-                if (btn) btn.innerHTML = '📷 Count Seeds';
+                if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.remove('hidden'); }
                 return;
             }
 
@@ -11251,7 +11251,14 @@
                     else     actions.classList.add('hidden');
                 }
             }
-            if (btn) btn.innerHTML = '📷 Recount';
+            /* NO RECOUNT ON THE ROW once the photo itself can be edited — the
+               office: *"recount也不用了 因为我可以直接按照片"*. Ticking dots and
+               moving corners on the photo does it. A row whose dots were never
+               kept (or has no clean frame) still offers Recount, because that
+               is the only way such a photo becomes tickable. */
+            const editable = !!(src && Array.isArray(st.points) && st.points.length
+                                && (st.sourceBase64 || st.sourceUrl));
+            if (btn) { btn.innerHTML = '📷 Recount'; btn.classList.toggle('hidden', editable); }
         }
 
         /* The chooser is opened by the BUTTON and not by this, so a page that

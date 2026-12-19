@@ -244,7 +244,8 @@ function rowState(id) {
     /* The chip is a DOOR, the size Transplanting's own map chip is. */
     thumbBox: thumb ? [thumb.clientWidth, thumb.clientHeight] : null,
     thumbShown: !!thumb && !thumb.classList.contains('hidden'),
-    said: (r.querySelector('.t8-verify-result').textContent || '').trim()
+    said: (r.querySelector('.t8-verify-result').textContent || '').trim(),
+    recountBtn: !!r.querySelector('.t8-photo-btn') && !r.querySelector('.t8-photo-btn').classList.contains('hidden')
   };
 }
 
@@ -281,6 +282,7 @@ function rowState(id) {
   check('the audited figure is the count, not something keyed', afterCount && afterCount.rec, '9');
   check('…and the box no longer takes keystrokes', afterCount && afterCount.recLocked, true);
   check('…with no line under it saying so as well', afterCount && afterCount.note, false);
+  check('no Recount on the row once the photo can be ticked (the photo itself does it)', afterCount && afterCount.recountBtn, false);
   /* THE CONTROL. A build that simply locked the row would pass every check
      above it and be useless: the supplier figure is the office's own and
      must stay keyable. */
@@ -512,6 +514,8 @@ function rowState(id) {
   check('…as the flat picture it has always been', flat.image, true);
   check('…and not as a canvas with nothing on it', flat.canvas, false);
   checkTrue('…saying how to make it tickable', /recount/i.test(flat.cap));
+  const oldRowState = await safe(() => old.evaluate(rowState, oldRow), null);
+  check('CONTROL · a row with no stored dots still offers Recount on the row', oldRowState && oldRowState.recountBtn, true);
   await safe(() => old.evaluate(() => document.getElementById('seed-photo-lightbox').click()));
 
   // ───────────────────────────────────────────────────────────────────
