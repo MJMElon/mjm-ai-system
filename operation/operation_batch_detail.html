@@ -11358,8 +11358,41 @@
                   +   '<button type="button" class="seed-lb-recount" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Recount</button>'
                   +   '<button type="button" class="seed-lb-cancel" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.45);cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Undo all</button>'
                   +   '<button type="button" class="seed-lb-save" style="display:none;height:34px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Save count</button>'
+                  + '</div>'
+                  /* SAVE OR NOT, ASKED WHEN AN ARROW LEAVES A CHANGED BAG — the
+                     office: *"如果我移动了 然后按右边箭头 要有pop out 问我 save or
+                     unsave, save的话就save了就下一张图"*. A confirm() could only say
+                     go or stay, and stay meant pressing Save count and then
+                     opening the next bag by hand. */
+                  + '<div class="seed-lb-ask" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:5;">'
+                  +   '<div style="background:#fff;color:#3d2610;border-radius:16px;padding:20px 22px;max-width:340px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center;">'
+                  +     '<div class="seed-lb-ask-t" style="font-size:14px;font-weight:900;margin-bottom:6px;"></div>'
+                  +     '<div style="font-size:12px;color:#7a6650;margin-bottom:16px;">You changed the dots or the corners on this bag.</div>'
+                  +     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
+                  +       '<button type="button" class="seed-lb-ask-save" style="height:36px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Save</button>'
+                  +       '<button type="button" class="seed-lb-ask-drop" style="height:36px;padding:0 16px;border-radius:9999px;background:#fff;color:#a33;border:1px solid #d9b3b3;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Don\'t save</button>'
+                  +       '<button type="button" class="seed-lb-ask-cancel" style="height:36px;padding:0 16px;border-radius:9999px;background:transparent;color:#7a6650;border:1px solid #d6c8b4;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Cancel</button>'
+                  +     '</div>'
+                  +   '</div>'
                   + '</div>';
                 document.body.appendChild(lb);
+                const ask = lb.querySelector('.seed-lb-ask');
+                ask.addEventListener('click', e => e.stopPropagation());
+                lb.querySelector('.seed-lb-ask-cancel').addEventListener('click', () => { ask.style.display = 'none'; lb._askTo = null; });
+                lb.querySelector('.seed-lb-ask-drop').addEventListener('click', () => {
+                    const to = lb._askTo; ask.style.display = 'none'; lb._askTo = null;
+                    if (to != null) _seedLightboxAt(to);
+                });
+                lb.querySelector('.seed-lb-ask-save').addEventListener('click', async e => {
+                    const b = e.currentTarget, to = lb._askTo;
+                    if (b.disabled) return;
+                    b.disabled = true; b.textContent = 'Saving…';
+                    let ok = false;
+                    try { ok = await _seedEditSave({ stay: true }); }
+                    finally { b.disabled = false; b.textContent = 'Save'; }
+                    ask.style.display = 'none'; lb._askTo = null;
+                    if (ok && to != null && lb.style.display === 'flex') _seedLightboxAt(to);
+                });
                 const closeBtn = lb.querySelector('.seed-lb-close');
                 const cmp = lb.querySelector('.seed-lb-compare');
                 cmp.addEventListener('click', e => { e.stopPropagation(); _seedLightboxShow(!lb._clean); });
@@ -11416,6 +11449,10 @@
                    for it and a picture has no reading direction. */
                 document.addEventListener('keydown', e => {
                     if (lb.style.display !== 'flex') return;
+                    if (lb.querySelector('.seed-lb-ask').style.display === 'flex') {
+                        if (e.key === 'Escape') { lb.querySelector('.seed-lb-ask').style.display = 'none'; lb._askTo = null; }
+                        return;
+                    }
                     if (e.key === 'Escape') { tryClose(); return; }
                     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); _seedLightboxGo(-1); }
                     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); _seedLightboxGo(1); }
@@ -11455,8 +11492,12 @@
             if (!lb || !lb._seq || lb._seq.length < 2) return;
             const i = lb._i + step;
             if (i < 0 || i >= lb._seq.length) return;
-            if (lb._edit && lb._edit.dirty &&
-                !confirm('Go to the next bag without keeping the dots you changed?')) return;
+            if (lb._edit && lb._edit.dirty) {
+                lb._askTo = i;
+                lb.querySelector('.seed-lb-ask-t').textContent = 'Save bag ' + _seedBagLabel(lb._rowId) + '?';
+                lb.querySelector('.seed-lb-ask').style.display = 'flex';
+                return;
+            }
             _seedLightboxAt(i);
         }
 
@@ -11850,11 +11891,12 @@
            a row whose figure says 248 over a photo carrying 250 dots is a row
            that disagrees with itself. The stored URL goes with it and is
            uploaded again, the same way a recount's does. */
-        async function _seedEditSave() {
+        async function _seedEditSave(opts) {
+            const stay = !!(opts && opts.stay);
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             const rowId = lb && lb._rowId;
             const st = rowId && seedAuditPhotoState[rowId];
-            if (!ed || !st) return;
+            if (!ed || !st) return false;
             const saveBtn = lb.querySelector('.seed-lb-save');
             saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
             try {
@@ -11884,15 +11926,22 @@
                 ed.dirty = false;
                 _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId);
+                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
+                /* SAVED FROM THE ARROW'S QUESTION: the lightbox stays open and
+                   goes on to the next bag, and the upload runs behind it. */
+                if (stay) {
+                    _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                    return true;
+                }
                 lb.style.display = 'none';
                 lb._edit = null; lb._seq = []; lb._rowId = null;
                 lb.querySelector('img').removeAttribute('src');
-                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
                 /* The count IS saved by here, so an upload that fails must
                    not fall into the catch and say it was not. It has its own
                    answer — the row reads "photo upload failed, will retry on
                    Save" — and Save Seed Audit Report is still the fallback. */
                 await _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                return true;
             } catch (err) {
                 console.warn('Saving the edited count failed:', err);
                 /* `error` on this page means ONE thing — what you keyed is not
@@ -11900,6 +11949,7 @@
                    before a single field is written, so the dots are still on
                    screen and still tickable. */
                 showToast('Nothing was saved: ' + (err.message || err) + ' — the dots are still on the photo.', 'error');
+                return false;
             } finally {
                 saveBtn.disabled = false; saveBtn.textContent = 'Save count';
             }

@@ -4803,6 +4803,16 @@ it. While the dot editor is open the lightbox is padded 118px at the bottom
 photo view goes back to 24px. Checked at a 900 x 620 window in
 `tests/the_photo_is_the_count.cjs`.
 
+### An arrow off a changed bag asks Save, Don't save or Cancel
+
+*"如果我移动了 然后按右边箭头 要有pop out 问我 save or unsave"*. With dots
+or corners changed, ‹ › (and the arrow keys) open `.seed-lb-ask` over the
+photo instead of a confirm: **Save** runs `_seedEditSave({ stay: true })`,
+which saves exactly as Save count does but keeps the lightbox open and
+uploads behind it, then goes to the next bag; **Don't save** goes on and
+writes nothing; **Cancel** (or Esc) stays. Section 7b of
+`tests/the_bag_photo_names_its_bag.cjs`. Nothing to run in the database.
+
 ### An old photo is made tickable by Recount on the photo
 
 A photo counted before the dots were stored opens flat with no dots to tick,
