@@ -153,15 +153,16 @@
             <div id="list-tabs" class="flex items-center gap-7 border-b-2 border-[#f0e7d8] mb-6 overflow-x-auto">
                 <button id="tab-active" class="list-tab-btn list-tab-active" onclick="switchListTab('active')">Active</button>
                 <button id="tab-completed" class="list-tab-btn list-tab-inactive" onclick="switchListTab('completed')" title="A batch moves here automatically once every plot has nothing left standing in it — 3rd culled less drone map quantity is nought. A plot all sold out is nought either way. Any plot still carrying a balance keeps the batch in Active.">Completed</button>
-                <button id="tab-amendment" class="list-tab-btn list-tab-inactive" onclick="switchListTab('amendment')" title="Work waiting to be DONE on a batch: a report HQ sent back, or a figure the report itself is asking about — a drone map that does not tally, a planting gap with no reason against it. Open one and it lands on the tab that needs it. Once it is answered the batch moves to the To Check List.">To Do List</button>
-                <button id="tab-tocheck" class="list-tab-btn list-tab-inactive" onclick="switchListTab('tocheck')" title="Reports that are filled in and still waiting for somebody to check them: Seeds In, Seed Audit, Planting &amp; Damage, Transplanting and 1st Culling. 2nd and 3rd Culling are not counted here.">To Check List</button>
+                <button id="tab-amendment" class="list-tab-btn list-tab-inactive" onclick="switchListTab('amendment')" title="Everything waiting on somebody. Site check: work to be done on a batch — a report HQ sent back, or a figure the report is asking about. HQ check: reports filled in and waiting to be checked. Open one and it lands on the tab that needs it.">To Audit</button>
             </div>
 
-            <!-- 2nd Cull lives here: its month bar and the month status line. Shown only on that tab. -->
-            <!-- To Check List has two views: the batches waiting to be checked, and the 2nd Cull list. -->
-            <div id="tocheck-sub" class="hidden mb-4">
+            <!-- To Audit has two views: Site check (the work waiting on the site)
+                 and HQ check (the reports waiting for HQ to check, with 2nd Cull
+                 beside them). 2nd Cull shows its month bar on its own tab. -->
+            <div id="toaudit-sub" class="hidden mb-4">
                 <div class="flex items-center gap-2">
-                    <button id="sub-batches" class="list-tab-btn list-tab-inactive" onclick="switchListTab('tocheck')">Batches to check</button>
+                    <button id="sub-amendment" class="list-tab-btn list-tab-inactive" onclick="switchListTab('amendment')" title="Work waiting to be DONE on a batch: a report HQ sent back, or a figure the report itself is asking about — a drone map that does not tally, a planting gap with no reason against it. Once it is answered the batch moves to HQ check.">Site check</button>
+                    <button id="sub-batches" class="list-tab-btn list-tab-inactive" onclick="switchListTab('tocheck')" title="Reports that are filled in and still waiting for HQ to check them: Seeds In, Seed Audit, Planting &amp; Damage, Transplanting and 1st Culling. 2nd and 3rd Culling are not counted here.">HQ check</button>
                     <button id="sub-cull2" class="list-tab-btn list-tab-inactive" onclick="switchListTab('cull2')" title="Every batch and plot whose 2nd cull falls due in the month you pick. Fill the figures, save, and it links back to the batch.">2nd Cull</button>
                 </div>
             </div>
@@ -1021,9 +1022,11 @@
            it. Called once the permissions are read, before the first render,
            so the list never flashes a tab it is about to take away. */
         function applyListTabAccess() {
-            const chip = document.getElementById('tab-tocheck');
-            if (chip) chip.style.display = canReview ? '' : 'none';
-            if (!canReview && (currentListTab === 'tocheck' || currentListTab === 'cull2')) switchListTab('active');
+            ['sub-batches', 'sub-cull2'].forEach(id => {
+                const chip = document.getElementById(id);
+                if (chip) chip.style.display = canReview ? '' : 'none';
+            });
+            if (!canReview && (currentListTab === 'tocheck' || currentListTab === 'cull2')) switchListTab('amendment');
         }
 
         /* 2nd cull status per nursery (Pusing Polibeg).
@@ -1247,7 +1250,7 @@
         function switchListTab(tabName) {
             /* A tab somebody may not open is not opened, however they got
                here — a restored session, a stale button, the address bar. */
-            if ((tabName === 'tocheck' || tabName === 'cull2') && !canReview) tabName = 'active';
+            if ((tabName === 'tocheck' || tabName === 'cull2') && !canReview) tabName = 'amendment';
             /* Tray Status was taken off the list (the office, Dec 2026). A session
                remembered on it opens Active instead. */
             if (tabName === 'tray') tabName = 'active';
@@ -1259,18 +1262,17 @@
             currentPage = 1;
 
             // Update Button Styles
-            // 2nd Cull lives inside To Check List, so it lights that tab.
-            const topTab = tabName === 'cull2' ? 'tocheck' : tabName;
-            ['active', 'completed', 'amendment', 'tocheck', 'tray'].forEach(name => {
+            // Site check, HQ check and 2nd Cull all live under To Audit, so they light that tab.
+            const topTab = (tabName === 'tocheck' || tabName === 'cull2') ? 'amendment' : tabName;
+            ['active', 'completed', 'amendment', 'tray'].forEach(name => {
                 const el = document.getElementById('tab-' + name);
                 if (el) el.className = 'list-tab-btn ' + (topTab === name ? 'list-tab-active' : 'list-tab-inactive');
             });
-            const subBar = document.getElementById('tocheck-sub');
-            if (subBar) subBar.classList.toggle('hidden', topTab !== 'tocheck');
-            ['batches', 'cull2'].forEach(name => {
-                const el = document.getElementById('sub-' + name);
-                const on = name === 'cull2' ? tabName === 'cull2' : tabName === 'tocheck';
-                if (el) el.className = 'list-tab-btn ' + (on ? 'list-tab-active' : 'list-tab-inactive');
+            const subBar = document.getElementById('toaudit-sub');
+            if (subBar) subBar.classList.toggle('hidden', topTab !== 'amendment');
+            [['amendment', 'sub-amendment'], ['tocheck', 'sub-batches'], ['cull2', 'sub-cull2']].forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (el) el.className = 'list-tab-btn ' + (tabName === key ? 'list-tab-active' : 'list-tab-inactive');
             });
 
             // Some tabs ask for different columns from the batch list's own.
