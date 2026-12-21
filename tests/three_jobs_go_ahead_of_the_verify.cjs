@@ -184,7 +184,10 @@ const SECTION = () => {
   return rows.map(tr => {
     const td = [...tr.children];
     let i = 0;
-    if (td[0] && td[0].hasAttribute('rowspan')) { plot = td[0].textContent.trim().split('\n')[0].trim(); i = 1; }
+    /* The plot NAME, which is the first text node: the cell can also carry
+       its batches and an added-by-hand mark, each in a div of its own. */
+    if (td[0] && td[0].hasAttribute('rowspan')) { plot = (td[0].childNodes[0] || {}).textContent
+      ? td[0].childNodes[0].textContent.trim() : td[0].textContent.trim(); i = 1; }
     const box = tr.querySelector('input[type=checkbox]');
     return {
       plot,
@@ -431,6 +434,155 @@ const SECTION = () => {
         /tpSendConfirm:\s*'tp_crew'/.test(S) && /tpSendFollow:\s*'tp_crew'/.test(S));
     yes('the SQL that makes the table ships with it',
         fs.existsSync(path.join(__dirname, '..', 'shared', 'RUN_ME_transplant_sends.sql')));
+    check('a plot added by hand is offered all four jobs',
+          one(S, /TP_ADD_JOBS\s*=\s*(.*)$/m).indexOf('TP_JOBS') >= 0, true);
+
+    /* ── 10 · A PLOT WITH NO SEEDLINGS, ADDED BY HAND ────────────────── */
+    console.log('\n-- 10 - ADD PLOT - A PLOT THAT NEVER TOOK A SEEDLING --');
+    /* The office, once the three-job send had shipped:
+         "有一个问题 假如说某个plot 全部工作做了 除了transpalnt 因为pre 没有苗
+          那admin怎么填数量?"
+         "就算有苗 我们也不知道会出哪一个batch的苗"
+         "我想要改成 我在worker activity那边直接是手动加的 Add plot / 选了plot
+          就会出现4个工作 可以tick有哪一些工作有做 做几个 最后send 给FC"
+
+       THE FIXTURE IS A MONTH WITH NOTHING OUTSTANDING, which is the whole
+       point: B6 is SIGNED here, so the section used to hide itself and there
+       was no door at all. A fixture with something outstanding would draw the
+       card anyway and every check below would pass on the previous build. */
+    const SIGNED_ALL = freshDb({ operation_batch_verifications: [
+      { batch_name: '270', stage: 'transplanting' },
+      { batch_name: '275', stage: 'transplanting' },
+      { batch_name: '277', stage: 'transplanting' },
+      { batch_name: '278', stage: 'transplanting' },
+    ] });
+    let a = await boot(browser, SIGNED_ALL);
+    const ADD = () => {
+      const h = document.getElementById('tp-send-section');
+      if (!h) return 'no #tp-send-section on the page';
+      return {
+        card: !!h.querySelector('.card'),
+        open: !!h.querySelector('#tp-add-open'),
+        rows: h.querySelectorAll('tbody tr').length,
+        panel: !!h.querySelector('#tp-add-panel'),
+      };
+    };
+    check('nothing is outstanding, and the card is still there with its Add button',
+          await ev(a.page, ADD), { card: true, open: true, rows: 0, panel: false });
+
+    /* THE CONTROL. A login that may not send sees nothing at all, which is
+       what the section has always done when there is nothing outstanding. */
+    const b = await boot(browser, SIGNED_ALL,
+      { perms: { modules: { nursery_ops: 'normal' },
+                 nursery_ops_actions: { maintenance: { tp_crew: false } } } });
+    check('a login without the tick gets no section and no Add button',
+          await ev(b.page, ADD), { card: false, open: false, rows: 0, panel: false });
+    await b.page.close();
+
+    await ev(a.page, () => { tpAddToggle(); });
+    await a.page.waitForTimeout(250);
+    yes('pressing it opens the panel', (await ev(a.page, ADD)).panel);
+    check('and it asks for a plot before anything else',
+          await ev(a.page, () => {
+            const s = document.getElementById('tp-add-plot');
+            return s ? { has: true, picked: s.value, jobs: document.querySelectorAll('#tp-add-panel tbody tr').length }
+                     : { has: false };
+          }), { has: true, picked: '', jobs: 0 });
+
+    /* B7 IS ON NO LEDGER AT ALL -- no Tab 3 card, no batch, no figure. It is
+       in the plot list because Seedling Stock lists it. */
+    await ev(a.page, () => { tpAddPlot('B7'); });
+    await a.page.waitForTimeout(250);
+    const offered = await ev(a.page, () => [...document.querySelectorAll('#tp-add-panel tbody tr')]
+      .map(tr => tr.children[0].textContent.trim()));
+    check('picking it draws FOUR jobs, the office own 4个工作',
+          Array.isArray(offered) ? offered.length : offered, 4);
+    yes('and transplanting is one of them, which the ledger half never offers',
+        Array.isArray(offered) && offered.some(x => /transplant/i.test(x)));
+    yes('each of them takes a quantity, which is the one place a figure is typed',
+        await ev(a.page, () => document.querySelectorAll('#tp-add-panel .tp-add-qty').length === 4));
+
+    /* A TICK WITH NO FIGURE IS REFUSED AND NAMED. A job sent at nought opens
+       on the conductor board and pays his crew nothing, which is worse than
+       not being sent. */
+    await ev(a.page, () => { tpAddTick('lining', true); tpAddGo(); });
+    await a.page.waitForTimeout(300);
+    check('a tick with no quantity writes nothing',
+          await ev(a.page, () => (window.__DB.nops_transplant_sends || []).length), 0);
+    yes('and it names the job',
+        a.dialogs.some(d => /Key a quantity for/i.test(d) && /Lining/i.test(d)));
+
+    /* THE OFFICE OWN PRESS: the three paid by the bag, 1,000 each, and
+       transplanting left alone because no seedling ever came. */
+    await ev(a.page, () => {
+      ['blanket_spray', 'lining', 'polybag_fill'].forEach(k => { tpAddTick(k, true); tpAddQty(k, '1000'); });
+      tpAddGo();
+    });
+    await a.page.waitForTimeout(400);
+    const went = await ev(a.page, () => (window.__DB.nops_transplant_sends || [])
+      .map(r => [r.plot_name, r.work_type, r.qty, r.batch_name, r.schedule_month]));
+    check('the three go in, under this month', went, [
+      ['B7', 'blanket_spray', 1000, null, THIS_MONTH],
+      ['B7', 'lining',        1000, null, THIS_MONTH],
+      ['B7', 'polybag_fill',  1000, null, THIS_MONTH],
+    ]);
+    /* BOTH OF THESE ASK FOR THE THREE AS WELL, because `[].some` is false and
+       `[].every` is true: over a build that wrote nothing they would pass for
+       the wrong reason, which is the trap this file own header warns about. */
+    yes('and transplanting is not one of them, nothing having been planted',
+        went.length === 3 && !went.some(r => r[1] === 'transplanting'));
+    /* NO BATCH, and that is not a gap -- it is the office own second sentence
+       and the whole reason their third one works. */
+    yes('every row carries NO batch',
+        went.length === 3 && went.every(r => r[3] === null));
+
+    const onList = await ev(a.page, SECTION);
+    check('the plot is now on the list, marked, its three sent and greyed',
+          Array.isArray(onList) ? onList.map(r => [r.plot, r.qty, r.box]) : after, [
+            ['B7', '1,000', 'grey'], ['B7', '1,000', 'grey'],
+            ['B7', '1,000', 'grey'], ['B7', '—', 'none'],
+          ]);
+    yes('the row says it was added by hand',
+        await ev(a.page, () => /added by hand/i.test(
+          (document.getElementById('tp-send-section') || {}).textContent || '')));
+    /* NEVER A FOLLOW IT ON A HAND-ADDED PLOT. There is no Tab 3 figure to
+       follow, so the gap would be minus the whole send -- a button that wipes
+       what was paid. */
+    no('nothing offers to follow a batch report figure that does not exist',
+       await ev(a.page, () => !!document.querySelector('#tp-send-section button[onclick^="tpSendFollow"]')));
+    no('and the unsent job has no tickbox, there being no figure to send',
+       Array.isArray(onList) && onList.some(r => r.qty === '—' && r.box === 'live'));
+    await a.page.close();
+
+    /* ── 10b · AND THE NEXT TIME, THE FC GETS ONLY TRANSPLANTING ─────── */
+    console.log('\n-- 10b - WHEN THE SEEDLINGS DO COME --');
+    /* The office third sentence: *"该plot的下一次出现 确实transplant了的话 FC
+       那边只会收到transplant（就是上个月没被claim的工作）"*.
+
+       NOTHING WAS BUILT FOR THIS. It falls out of two rules that were already
+       there, which is why the send has to carry no batch, and this is what
+       says so rather than a comment claiming it. */
+    const HAND = [
+      { plot_name: 'B7', work_type: 'blanket_spray', source_qty: 1000, batch_name: null },
+      { plot_name: 'B7', work_type: 'lining',        source_qty: 1000, batch_name: null },
+      { plot_name: 'B7', work_type: 'polybag_fill',  source_qty: 1000, batch_name: null },
+    ];
+    const SENT3 = { blanket_spray: 1000, lining: 1000, polybag_fill: 1000 };
+    check('with no seedlings yet, the three are recorded and nothing is owed',
+          (mj('B7', HAND, [], ['blanket_spray', 'lining', 'polybag_fill'], SENT3) || []).map(j => j.key),
+          []);
+    /* Batch 280 arrives and the office signs it, so the plot offers all four
+       (onlyJobs null) -- and the three batchless records cover it. */
+    check('batch 280 lands and ONLY transplanting is owed',
+          (mj('B7', HAND, ['280'], null, SENT3) || []).map(j => j.key),
+          ['transplanting']);
+    /* THE CONTROL, and the file means nothing without it: the same arrival on
+       a plot whose prep records name a batch of their own IS owed again --
+       that is the second-delivery rule, and this must not have turned it off. */
+    const NAMED = HAND.map(r => Object.assign({}, r, { batch_name: '279' }));
+    check('a prep record that names another batch is still owed again',
+          (mj('B7', NAMED, ['280'], null, SENT3) || []).map(j => j.key),
+          ['blanket_spray', 'lining', 'polybag_fill', 'transplanting']);
   } finally {
     await browser.close();
   }

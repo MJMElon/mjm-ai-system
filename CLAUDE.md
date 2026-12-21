@@ -7978,12 +7978,102 @@ REFUSED by name rather than upserted, which would replace a crew somebody
 recorded. Correcting a send inside its own month is not a correction at all —
 nothing has been paid — so the office changes the figure in place.
 
-`tests/three_jobs_go_ahead_of_the_verify.cjs` is 39 checks and **24 fail on
-the previous build**, every one asked by name. Its fixture is **B6 own
-numbers** off the live ledger — batches 275 (257) + 277 (8,464) + 278 (624) =
-9,345, keyed 10 Dec 2026 and unsigned — with a SIGNED plot, a holding tray, a
-plot of another nursery and a plot before the floor as the four controls,
-because a fixture of one plot cannot see what the section leaves out.
+`tests/three_jobs_go_ahead_of_the_verify.cjs` is 59 checks and **24 fail on
+the build before any of this**, every one asked by name. Its fixture is **B6
+own numbers** off the live ledger — batches 275 (257) + 277 (8,464) + 278
+(624) = 9,345, keyed 10 Dec 2026 and unsigned — with a SIGNED plot, a holding
+tray, a plot of another nursery and a plot before the floor as the four
+controls, because a fixture of one plot cannot see what the section leaves
+out.
+
+##### AND A PLOT THAT NEVER TOOK A SEEDLING IS ADDED BY HAND
+
+The office asked the question the day the send shipped: *"假如说某个plot 全部
+工作做了 除了transpalnt 因为pre 没有苗 那admin怎么填数量？"*, then — before
+anybody answered — *"就算有苗 我们也不知道会出哪一个batch的苗"*, and then the
+answer they wanted: *"我想要改成 我在worker activity那边直接是手动加的 Add
+plot / 选了plot就会出现4个工作 可以tick有哪一些工作有做 做几个 最后send 给FC
+… 然后该plot的下一次出现 确实transplant了的话 FC 那边只会收到transplant（就是
+上个月没被claim的工作）"*.
+
+**THEY COULD NOT, AND THE BUILD WAS WRONG ABOUT WHICH HALF OF THEIR FIRST
+SENTENCE IT WAS FOR.** *"因为没有苗可以种"* was read as *the drone count is not
+done yet*; they meant there were literally none. `tpSendRows` is built
+entirely from the `Transplanted` ledger and drops a plot with no row or a
+quantity of nought, so a plot whose bags were filled and lined against ground
+that stayed empty **never appeared in the section at all** — no figure to
+read, and no box to type one into. The phone half had been ready for such a
+plot since the day it shipped (`noLedger` in `loadTransplantingSince`); it was
+the office door that was missing.
+
+**THE FIGURE IS TYPED HERE AND NOWHERE ELSE, which is the one rule this
+overturns.** Every other number on that section is the admin own Tab 3 card,
+and *nothing has a number box on it* was the point. A plot with no card has no
+reading to take, and the only person who knows what it came to is the one who
+sent the crew. **The alternative was keying a transplant on Tab 3 to
+manufacture a figure, which is the thing nobody must ever be driven to**: that
+writes a transplant that did not happen into the ledger, and the Movement
+Report, the Summary Report, the maintenance capacity link and the Balance all
+read it.
+
+**FOUR JOBS, where the ledger half offers three**, and the asymmetry is the
+whole of why: a ledger plot HAS a card, so its transplanting figure is coming
+and must not be typed over; a hand-added plot has no card and no signature on
+the way. `TP_ADD_JOBS` is derived from `TP_JOBS` rather than written out, so a
+fifth job added there is offered without anybody remembering this line exists.
+
+**AND THEIR THIRD SENTENCE NEEDED NOTHING BUILT**, which is worth more than
+the panel: it falls out of two rules that were already there, and that is
+exactly why the send must carry **NO BATCH** —
+
+- the record a conductor saves against a batchless send is itself batchless
+  (`saveTransplantRecord` writes `batch_name: rec.batch || null`), and
+  `missingJobs` reads a record with no batch as covering every batch;
+- `sentGap` compares the SEND against the RECORDS, never against the ledger,
+  so a transplant landing later cannot reopen a prep job.
+
+So when seedlings do arrive the three are recorded and only transplanting is
+owed. Section 10b drives that over the shipped rule rather than claiming it,
+**and its CONTROL is the thing that makes it mean anything**: the same arrival
+on a plot whose prep records name a batch of their own IS owed again, which is
+the second-delivery rule, and a change that quietly turned that off would fail
+there.
+
+Six more things, and four are rules this file already has:
+
+- **THE SECTION IS NOW REACHABLE WITH NOTHING OUTSTANDING**, for somebody who
+  may add. That is the same bend the maintenance dial own rule took — *"nothing
+  due is nothing to record, so the column is not a target"* was right only
+  while the screen could do nothing but confirm what the ledger held — and a
+  month with nothing outstanding is exactly the month this panel has to be
+  reachable in. For a login that may NOT add it hides as before, which is the
+  test own control.
+- **A HAND-ADDED PLOT IS LISTED, marked, once it has been sent.** The loop is
+  over Tab 3 cards, so without that it would be sent and then invisible in the
+  office, with the conductor board the only place it showed — the silence this
+  section is careful about everywhere else.
+- **NOTHING OFFERS TO FOLLOW A TAB 3 FIGURE THAT DOES NOT EXIST.** `changed`
+  compares the send against the card, and on a plot with no card the gap is
+  minus the whole send — a **Follow it** that wipes what was paid. It is
+  nought there by construction, and the ordinary warning comes back the day a
+  transplant really does land on that plot, about two real figures.
+- **A TICK WITH NO FIGURE IS REFUSED AND NAMED, never sent as nought.** A job
+  sent at nought opens on the conductor board and pays his crew nothing, which
+  is worse than not being sent at all. Asked in the panel AND in
+  `tpSendConfirm`, because the table draws no tickbox for such a job and a
+  missing box is a paint.
+- **`tpAddGo` is in `FN_NEED` and `tpAddToggle` is NOT.** The toggle writes
+  nothing and is also what CLOSES the panel: wrapped, a refusal would trap
+  somebody inside a form they may not send. Opening asks on its own.
+- **THE OFFICE MAP NOW CARRIES THE PLOT AND ITS NURSERY**, the same shape the
+  phone reads these rows in (`transplantSendsBy`), because a hand-added plot is
+  on no ledger and that map is the only thing that knows it exists. It was a
+  bare job map — the odd one out of the two repositories. Change one, change
+  the other.
+
+**Nothing to run in the database.** `batch_name` has been nullable since the
+table was created and `work_type` has no CHECK constraint, so the whole of
+this is on the screen; only the file comments moved.
 
 ## User Access is one block per PORTAL, and two of them were on no screen
 

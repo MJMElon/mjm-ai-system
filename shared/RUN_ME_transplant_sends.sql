@@ -55,9 +55,15 @@ CREATE TABLE IF NOT EXISTS nops_transplant_sends (
   nursery_name   TEXT,
   -- The batches the ledger names for this plot, as it spells them, so the
   -- board can hand the conductor the same batch list a verified plot gets.
+  -- NULL on a plot the office added by hand, which is not a gap: nobody knows
+  -- yet which batch will go in, and a record saved against a batchless send is
+  -- itself batchless, which the board reads as covering every batch. That is
+  -- what makes the job not come back when a transplant lands there later.
   batch_name     TEXT,
-  -- blanket_spray | lining | polybag_fill. NEVER transplanting: that one is
-  -- what the drone count is for, and it waits.
+  -- blanket_spray | lining | polybag_fill off a batch report card: never
+  -- transplanting there, that one being what the drone count is for.
+  -- A plot the office ADDS BY HAND offers all four, having no card and no
+  -- signature on the way. TP_ADD_JOBS in plot_maintenance_script.js is it.
   work_type      TEXT        NOT NULL,
   -- The polybag quantity. NEGATIVE on a correction.
   qty            NUMERIC     NOT NULL,
