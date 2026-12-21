@@ -17257,7 +17257,8 @@ Thank you.`;
                 const key = _t6PlotKey(target);
                 const cur = by.get(key) || { plot: target, qty: 0, from: [] };
                 cur.qty += qty;
-                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty });
+                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty,
+                                date: rec.querySelector('.t6-tr-date')?.value || '' });
                 by.set(key, cur);
             });
             /* A saved movement nobody can place still ARRIVED somewhere, and
@@ -17430,8 +17431,19 @@ Thank you.`;
                 const fromCell = row.querySelector('.t6-from-cell');
                 if (fromCell && d && Array.isArray(d.from) && d.from.length) {
                     const names = [];
-                    d.from.forEach(f => { const n = String(f.plot || '').trim(); if (n && !names.includes(n)) names.push(n); });
-                    if (names.length) fromCell.innerHTML = names.map(_t6Esc).join('<br>');
+                    const lines = {};
+                    d.from.forEach(f => {
+                        const n = String(f.plot || '').trim();
+                        if (!n) return;
+                        if (!names.includes(n)) names.push(n);
+                        (lines[n] = lines[n] || []).push(
+                            (f.date ? _t6FmtDate(f.date) : 'No date') + ' · ' + t6Fmt(f.qty || 0));
+                    });
+                    /* Hover a source plot: the date and quantity of each
+                       movement it sent here (the office, Dec 2026). */
+                    if (names.length) fromCell.innerHTML = names.map(n =>
+                        `<span class="t6-from-name cursor-help underline decoration-dotted decoration-[#c4b49a] underline-offset-4"
+                               title="${_escAttr(n + '\n' + lines[n].join('\n'))}">${_t6Esc(n)}</span>`).join('<br>');
                 }
             });
             const empty = document.getElementById('t6-transferplot-empty');
