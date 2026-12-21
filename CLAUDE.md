@@ -8121,6 +8121,75 @@ knows what to do with it.
 four jobs per plot, the sent ones with their figure and the month, the rest a
 dash saying which door to use. Nothing on it is pressed.
 
+####### AND THEN: 你可以detect是不是真的1000
+
+The office asked the question the paragraph above invites — *"我这个月弄了B9
+三个工作 1000 polybag 下次B9真的transplant了 你可以detect是不是真的1000"* —
+and the answer was yes, and the screen **said nothing at all**.
+
+**THAT SILENCE IS THE FAULT, and it is this file's own recurring shape**: a
+send that matched what went into the ground and one that was 200 out are the
+same number on screen, so a right figure and a wrong one are
+indistinguishable — *"It SUBTRACTED and could not say so"*, one module along.
+The only way to tell them apart was to open the batch report and do the
+arithmetic.
+
+**THE LEDGER WAS ALREADY IN THE PAGE'S HAND.** `_tpLoadLedgerDates` reads
+every `Transplanted` row for the Date column and caches it, so carrying
+`quantity_change` is **one word on a select that already happens** and the
+comparison costs no round trip. Both sides read the one transaction type
+(`TRANSPLANT_TYPES` on the phone is `['Transplanted']`), so they cannot
+disagree about what an arrival is.
+
+**IT SAYS THE TWO FIGURES AND DECIDES NOTHING**, which is the whole of it: a
+gap is two completely different things and only the office knows which —
+200 bags standing empty waiting for the next delivery (their own *两种都有*
+makes that ordinary), or a figure that was wrong. So the row reads
+`1,000` with `Planted 800 · 200 short` under it, and stops.
+
+Six things in it, and four are rules this file already has:
+
+- **IT MUST NEVER FOLLOW THE LEDGER BY ITSELF.** That was the Follow-it
+  button the ledger door took with it, and it is wrong for the reason it was
+  deleted for: it would pay the bag jobs by how many SEEDLINGS arrived, and a
+  filled bag is a filled bag whether or not a seedling went into it.
+- **NOTHING IS SAID WHILE NOTHING HAS ARRIVED.** `null` and nought are
+  opposite answers here, and `tpPlanted` returns `null` for *no arrival yet*:
+  read as 0 a fresh send would read **1,000 short on the day it was made**,
+  which is an alarm about a plot nobody has done anything wrong on — and a
+  section that cries wolf on every send is a section nobody reads on the day
+  it says something.
+- **AN AGREEING JOB SAYS SO.** `Planted 1,000` in grey, amber only on a gap.
+  A comparison that shows itself only when it fails cannot be told from one
+  that was never made, which is the whole reason this exists.
+- **IT RUNS BOTH WAYS.** More went in than was sent across is just as much a
+  figure to look at (`over`), and the direction is not decided here.
+- **FROM THE FIRST DAY OF THE MONTH THE JOB WAS SENT UNDER**, asked PER JOB
+  and not per plot — lining sent in December against a spray sent in January
+  are two questions. `tpSendFloor` goes through `monthLabelToInput` and never
+  a second month parser; a label it cannot read is **no floor**, so every
+  arrival counts, which is the safe direction for something that only ever
+  reports.
+- **AN UNREAD LEDGER SAYS NOTHING** rather than breaking the section: what is
+  new here is the figure beside the sent one, so failing open is drawing the
+  section exactly as it was before.
+
+**WHAT IT STILL DOES NOT DO is correct anything**, which is the paragraph
+above and is still the office's to answer. What changed is that a wrong send
+can now be SEEN; before this it could only be suspected.
+
+**Nothing to run in the database.** Section 6b of
+`tests/three_jobs_go_ahead_of_the_verify.cjs` drives five plots on the real
+page — short, over, agreeing, nothing-arrived and before-the-floor, the last
+three being the controls without which a build that printed *short* on
+everything would pass — and 6c lifts `tpPlanted` and drives it. **7 of its 71
+checks fail on the previous build**, and 6c had to learn the house trap
+TWICE: the lift **took the whole file down** on the previous build
+(`tpPlanted is not defined` — both slice boundaries exist there, so a
+boundary check passes and sections 7, 8 and 8b were never asked), and the
+`SECTION` reader read a cell's `textContent` and globbed `1,000Planted 800`
+into one string. Both read the thing itself now.
+
 **Nothing to run in the database** — the table and its rows are unchanged, and
 nothing had been sent on the live database when this landed (`sends` read 0),
 so no row was orphaned. `tests/three_jobs_go_ahead_of_the_verify.cjs` is 49

@@ -2272,7 +2272,7 @@ function _tpLoadLedgerDates() {
     const all = [];
     for (let from = 0; ; from += 1000) {
       const res = await _supabase.from('shared_inventory_logs')
-        .select('plot_name, batch_name, remark, transaction_type, transaction_date, created_at')
+        .select('plot_name, batch_name, quantity_change, remark, transaction_type, transaction_date, created_at')
         .eq('transaction_type', 'Transplanted')
         .order('id', { ascending: true }).range(from, from + 999);
       if (res.error) throw res.error;
@@ -2288,14 +2288,22 @@ function _tpLogDate(l) {
   if (window.MJMCullIncentive) return MJMCullIncentive.logDate(l);
   return l && l.transaction_date ? String(l.transaction_date).slice(0, 10) : '';
 }
-/* { PLOTKEY: [{ batch: BATCHKEY, date: 'YYYY-MM-DD' }] } */
+/* { PLOTKEY: [{ batch: BATCHKEY, name, date: 'YYYY-MM-DD', qty }] }
+
+   THE QUANTITY RIDES ALONG, which is one word on the select above and no
+   second read: the send section asks this same index how many seedlings
+   actually went into a plot whose bags the office sent across. `Math.abs`
+   because the phone counts it that way (loadTransplantingSince) and the two
+   figures have to be the same figure. */
 function tpIndexLedgerDates(rows) {
   const ix = {};
   (rows || []).forEach(l => {
     if (l.transaction_type !== 'Transplanted') return;
     const pk = _tpKey(l.plot_name), d = _tpLogDate(l);
     if (!pk || !d) return;
-    (ix[pk] || (ix[pk] = [])).push({ batch: _tpKey(l.batch_name), date: d });
+    (ix[pk] || (ix[pk] = [])).push({ batch: _tpKey(l.batch_name),
+                                     name: String(l.batch_name || '').trim(),
+                                     date: d, qty: Math.abs(Number(l.quantity_change || 0)) });
   });
   return ix;
 }
@@ -2629,7 +2637,14 @@ function renderTransplantingPayroll() {
    CORRECTS A FIGURE. A send is one row per (plot, job, month) and the Add
    panel refuses a job already sent, so a quantity keyed wrong stands. The
    office has been asked which way they want it put right; until they answer,
-   the honest state is that it cannot be. */
+   the honest state is that it cannot be.
+
+   WHAT IT NOW SAYS, which is the half that did not need their answer: the row
+   draws the LEDGER figure beside the sent one once seedlings have arrived, so
+   a send that was wrong can at least be SEEN -- *"下次B9真的transplant了 你可以
+   detect是不是真的1000"*. See tpPlanted. It reports and decides nothing, and it
+   must never follow the ledger by itself; that was the Follow-it button, and
+   it is wrong for the reason it was deleted for. */
 const TP_SEND_TABLE = 'nops_transplant_sends';
 /* THE FOUR, in the sheet own order -- *"选了plot就会出现4个工作"*. Derived from
    TP_JOBS rather than written out, so a fifth job added there is offered here
@@ -2640,6 +2655,13 @@ const TP_ADD_JOBS   = TP_JOBS.map(j => j.key);
    tray: seedlings are held there and moved on. */
 const TP_HOLDING    = new Set(['PREMIUMCARE', 'DOUBLETONE', 'DTONE']);
 const tpSendKey = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* The first day of the month a job was sent under -- "Dec 2026" -> 2026-12-01.
+   Through monthLabelToInput and never a second month parser: this page already
+   has one, and two readings of a month label is the thinner-copy fault. A
+   label that cannot be read answers '' , which tpPlanted takes as no floor at
+   all -- every arrival counts, which is the safe direction for a comparison
+   that only ever reports. */
+const tpSendFloor = lbl => { const ym = monthLabelToInput(lbl || ''); return ym ? ym + '-01' : ''; };
 
 /* WHAT THE SECTION SHOWS: WHAT HAS BEEN SENT, and nothing else. Pure -- the
    live sends and a plot-to-nursery index in, rows out -- so the test drives
@@ -2653,7 +2675,56 @@ const tpSendKey = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-
    still outstanding on that plot as well as what has gone. A job nobody sent
    carries no figure -- the Add panel is where one is typed, and it is the
    only place one ever is. */
-function tpSendRows(sends, nurseryOf, nursery) {
+
+/* ── WHAT ACTUALLY WENT INTO THE BAGS ────────────────────────────────
+   The office: *"我这个月弄了B9 三个工作 1000 polybag 下次B9真的transplant了
+   你可以detect是不是真的1000"*.
+
+   It can, and until now it said NOTHING -- which is the shape this file is
+   most careful about everywhere else: a figure that agrees with the ledger
+   and a figure that is 200 out are the same number on screen, so a send that
+   was right and one that was wrong are indistinguishable. The office had no
+   way to tell them apart short of opening the batch report and doing the
+   arithmetic, which is exactly how *"It SUBTRACTED and could not say so"*
+   reads one module along.
+
+   IT SAYS THE TWO FIGURES AND DECIDES NOTHING, and that is the whole of it.
+   A gap is two completely different things and only the office knows which:
+
+     - 200 bags really are standing empty, waiting for the next delivery.
+       Their own words make this ordinary -- filling and lining are sometimes
+       done BEFORE the seedlings arrive and sometimes after, *两种都有*.
+     - the 1,000 was wrong and the crew was paid for 200 bags nobody filled.
+
+   So it draws the ledger figure beside the sent one and leaves the judgement
+   where it belongs. IT MUST NEVER FOLLOW THE LEDGER BY ITSELF: that was the
+   Follow-it button the ledger door took with it, and it is wrong for the
+   reason it was deleted for -- it would pay the bag jobs by how many
+   SEEDLINGS arrived, and a filled bag is a filled bag whether or not a
+   seedling went into it.
+
+   NOTHING SAID WHILE NOTHING HAS ARRIVED. `null` and nought are opposite
+   answers here: a plot whose seedlings have not come yet would otherwise read
+   "1,000 sent, 0 planted, 1,000 out" on the very day it was sent, which is an
+   alarm about a plot nobody has done anything wrong on -- and a section that
+   cries wolf on every fresh send is a section nobody reads on the day it says
+   something. The comparison starts at the first arrival and not before.
+
+   FROM THE FIRST DAY OF THE MONTH THE JOB WAS SENT UNDER. The bags were
+   filled that month, so what they received is what came in it or after it.
+   `fromDate` is handed in rather than worked out, so the rule is pure and the
+   month label lives with the caller. */
+function tpPlanted(ledger, plotName, fromDate) {
+  const list = (ledger && ledger[tpSendKey(plotName)]) || [];
+  if (!list.length) return null;
+  const rows = list
+    .filter(x => x && x.date && Number(x.qty) > 0 && (!fromDate || x.date >= fromDate))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (!rows.length) return null;
+  return { qty: rows.reduce((n, x) => n + Number(x.qty), 0), rows };
+}
+
+function tpSendRows(sends, nurseryOf, nursery, ledger) {
   const live = sends || {};
   return Object.keys(live)
     .filter(k => k && !TP_HOLDING.has(k))
@@ -2668,6 +2739,13 @@ function tpSendRows(sends, nurseryOf, nursery) {
         nursery: s.nursery || (nurseryOf && nurseryOf(s.plot)) || '',
         jobs: TP_ADD_JOBS.map(key => {
           const j = s.jobs[key] || null;
+          /* WHAT THE LEDGER SAYS WENT IN, asked PER JOB and not per plot:
+             the floor is that job own sent month, and lining sent in December
+             against a blanket spray sent in January are two questions. An
+             unread ledger answers null and the row reads exactly as it did
+             before any of this -- the comparison is the new thing, so failing
+             open is saying nothing. */
+          const got = j ? tpPlanted(ledger, s.plot || k, tpSendFloor(j.month)) : null;
           return {
             key,
             label: (TP_JOB[key] && TP_JOB[key].label) || key,
@@ -2675,6 +2753,12 @@ function tpSendRows(sends, nurseryOf, nursery) {
                correction is a row of its own carrying a negative. */
             sent: j ? j.qty : null,
             sentMonth: j ? j.month : '',
+            planted: got ? got.qty : null,
+            plantedRows: got ? got.rows : null,
+            /* POSITIVE IS BAGS NOBODY PLANTED INTO, negative is seedlings
+               that went in beyond what was sent across. Both are worth
+               seeing and neither is decided here. */
+            gap: got && j ? Number(j.qty) - got.qty : null,
           };
         }),
       };
@@ -2713,7 +2797,7 @@ async function tpSendLoad(force) {
       }
       return all;
     };
-    const [sends, extra] = await Promise.all([
+    const [sends, extra, ledger] = await Promise.all([
       /* THE TABLE NOT BEING THERE IS NOT A FAILED READ. A database that has
          not had RUN_ME_transplant_sends.sql run has sent nothing, which is
          exactly an empty list -- the section then draws the Add panel with no
@@ -2726,6 +2810,12 @@ async function tpSendLoad(force) {
          `place` index says which nursery a plot is in, and `offer` is the plot
          list the Add panel picks from. Two reads would be two answers. */
       MJMMaintPlots.loadLists(_supabase).then(r => r, () => ({ offer: {}, place: {} })),
+      /* THE LEDGER, FOR THE COMPARISON ONLY -- and it is the read the Date
+         column already makes, cached, so this costs no round trip at all.
+         A READ THAT FAILED SAYS NOTHING RATHER THAN BREAKING THE SECTION:
+         what is new here is the figure beside the sent one, so failing open
+         is drawing the section exactly as it was before this existed. */
+      _tpLoadLedgerDates().catch(() => null),
     ]);
     const ix = (extra && extra.place) || {};
     /* THE SAME SHAPE THE PHONE READS THESE ROWS IN (transplantSendsBy in
@@ -2749,6 +2839,7 @@ async function tpSendLoad(force) {
       live,
       installed: sends !== null,
       offer: (extra && extra.offer) || {},
+      ledger: ledger || null,
       nurseryOf: (plot) => MJMMaintPlots.nurseryOfPlot(plot, ix) || '',
     };
     return _tpSendCache;
@@ -2761,6 +2852,29 @@ async function tpSendLoad(force) {
 
 /* ── THE SECTION ─────────────────────────────────────────────────────
    Drawn under the Transplanting sheet and nowhere else. */
+/* THE LEDGER FIGURE UNDER THE SENT ONE, and the difference where there is
+   one. Drawn on an agreeing job as well as a differing one: a comparison that
+   only ever shows itself when it fails is indistinguishable from a comparison
+   that was never made, which is the whole reason this exists. Amber only on a
+   gap, because on this page amber means somebody has to look. */
+function tpGotLine(j) {
+  if (!j || j.planted == null) return '';
+  const got = Number(j.planted), gap = Number(j.gap || 0);
+  const day = d => { try { return new Date(String(d).slice(0, 10)).toLocaleDateString('en-MY'); }
+                     catch (_) { return String(d || ''); } };
+  const list = (j.plantedRows || [])
+    .map(x => `  ${x.name || '—'} · ${day(x.date)} · ${Number(x.qty).toLocaleString()}`).join('\n');
+  const tip = t('pay.tpSentGotTip', { m: j.sentMonth || '—' }) + '\n' + list;
+  const off = gap !== 0;
+  const note = off
+    ? ' · ' + t(gap > 0 ? 'pay.tpSentShort' : 'pay.tpSentOver',
+                { q: Math.abs(gap).toLocaleString() })
+    : '';
+  return `<div title="${esc(tip)}" style="margin-top:2px;font-size:10.5px;font-weight:700;
+    color:${off ? '#92400e' : 'var(--text-faint)'};">${
+    esc(t('pay.tpSentGot', { q: got.toLocaleString() }) + note)}</div>`;
+}
+
 function renderTransplantSend() {
   const host = document.getElementById('tp-send-section');
   if (!host) return;
@@ -2779,7 +2893,7 @@ function renderTransplantSend() {
     return;
   }
 
-  const rows = tpSendRows(data.live, data.nurseryOf, n);
+  const rows = tpSendRows(data.live, data.nurseryOf, n, data.ledger);
   /* HIDDEN WHEN NOTHING HAS BEEN SENT, which is right for a section that is
      now a RECORD rather than a prompt: a card reading "nothing sent" every day
      is a card nobody reads on the day it says something else. The same choice
@@ -2806,7 +2920,7 @@ function renderTransplantSend() {
             ${esc(p.plot)}</td>` : ''}
         <td style="text-align:left;${sent ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
         <td style="${sent ? 'color:#64748b;' : ''}">${sent
-          ? Number(j.sent).toLocaleString()
+          ? Number(j.sent).toLocaleString() + tpGotLine(j)
           : `<span title="${esc(t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`}</td>
         <td style="${sent ? 'color:#64748b;' : 'color:var(--text-faint);'}"
             ${sent ? `title="${esc(t('pay.tpSendPaid', { m: j.sentMonth || '—' }))}"` : ''}>${
@@ -7056,6 +7170,10 @@ const I18N = {
     'pay.tpSendTitle':'Send to FC Portal',
     'pay.tpSendLead':'What has been sent to the FC Portal — {n}, {m}. Add a plot to send a job; the conductor then records who did it.',
     'pay.tpSendQty':'Polybag quantity',
+    'pay.tpSentGot':'Planted {q}',
+    'pay.tpSentShort':'{q} short',
+    'pay.tpSentOver':'{q} over',
+    'pay.tpSentGotTip':'What the ledger says went into this plot from {m} on. A comparison and nothing more: bags filled and not yet planted into read short, and nothing here follows the ledger or changes a figure. Arrivals:',
     'pay.tpSendTick':'Send to FC Portal',
     'pay.tpSendConfirm':'Confirm send',
     'pay.tpSendNone':'Nothing is ticked.',
@@ -7304,6 +7422,10 @@ const I18N = {
     'pay.tpSendTitle':'Hantar ke FC Portal',
     'pay.tpSendLead':'Apa yang sudah dihantar ke FC Portal — {n}, {m}. Tambah plot untuk menghantar satu kerja; conductor kemudian merekod siapa yang membuatnya.',
     'pay.tpSendQty':'Kuantiti polibeg',
+    'pay.tpSentGot':'Ditanam {q}',
+    'pay.tpSentShort':'kurang {q}',
+    'pay.tpSentOver':'lebih {q}',
+    'pay.tpSentGotTip':'Apa yang lejar catat masuk ke plot ini dari {m}. Perbandingan sahaja: polibeg yang sudah diisi tetapi belum ditanam akan terbaca kurang, dan tiada apa-apa di sini yang mengikut lejar atau mengubah angka. Kemasukan:',
     'pay.tpSendTick':'Hantar ke FC Portal',
     'pay.tpSendConfirm':'Sahkan hantar',
     'pay.tpSendNone':'Tiada apa-apa ditanda.',
