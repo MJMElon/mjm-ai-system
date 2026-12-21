@@ -17376,6 +17376,8 @@ row nested inside it. Signing a source plot's movements does not lock the
 
 ### And the movements live in the P-R row, one sign-off each
 
+(The From Plot column came off again: hovering Transferred says where each lot came from, with its date and quantity.)
+
 The office: *"transfer & pr culling 有办法merge吗？图一的133和图二的133是重复
 数据来的"*, *"图一的balance好像也不需要show"*, *"…接下来又同个batch的plot要转入
 B1-R就不用add new record了"*, *"转一次verify一次"*. A movement into a -R plot

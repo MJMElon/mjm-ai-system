@@ -2430,8 +2430,7 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: minmax(70px,0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
-                                        <span title="The plot these seedlings were transferred out of">From Plot</span>
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
@@ -16123,7 +16122,7 @@ Thank you.`;
                    what they contain instead, with a floor so they never crush
                    the boxes, and the room that frees up goes to the plot. */
                 // See .t6-grid-main / .t6-grid-pr in the stylesheet.
-                const rowGrid = p.isTransferRow ? 't6-grid-pr' : 't6-grid-main';
+                const rowGrid = 't6-grid-main';
 
                 const rowContainer = p.isTransferRow ? trContainer : mainContainer;
                 /* ONE LINE PER PLOT. No fold, no Edit, no Done.
@@ -16142,10 +16141,9 @@ Thank you.`;
                 rowContainer.insertAdjacentHTML('beforeend', `
                     <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
-                            ${p.isTransferRow ? `<div>
-                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">From Plot</div>
-                                <div class="t6-from-cell text-base font-black text-[#3d2610] leading-tight">${_t6Esc(String(p.transferFrom || '—'))}</div>
-                            </div>` : ''}
+                            <!-- No From Plot column on a -R row any more: hovering the
+                                 Transferred figure says where each lot came from, with
+                                 its date and quantity (the office, Dec 2026). -->
 
                             <!-- The plot, and what it started with. Written out, not
                                  abbreviated: "2,812 in · 26 2nd" saved a line and cost the
@@ -17427,23 +17425,6 @@ Thank you.`;
                     const qtyCell = row.querySelector('.t6-src-figure');
                     if (qtyCell) qtyCell.innerText = t6Fmt(d.qty);
                     recalcT6Transfer(i);
-                }
-                const fromCell = row.querySelector('.t6-from-cell');
-                if (fromCell && d && Array.isArray(d.from) && d.from.length) {
-                    const names = [];
-                    const lines = {};
-                    d.from.forEach(f => {
-                        const n = String(f.plot || '').trim();
-                        if (!n) return;
-                        if (!names.includes(n)) names.push(n);
-                        (lines[n] = lines[n] || []).push(
-                            (f.date ? _t6FmtDate(f.date) : 'No date') + ' · ' + t6Fmt(f.qty || 0));
-                    });
-                    /* Hover a source plot: the date and quantity of each
-                       movement it sent here (the office, Dec 2026). */
-                    if (names.length) fromCell.innerHTML = names.map(n =>
-                        `<span class="t6-from-name cursor-help underline decoration-dotted decoration-[#c4b49a] underline-offset-4"
-                               title="${_escAttr(n + '\n' + lines[n].join('\n'))}">${_t6Esc(n)}</span>`).join('<br>');
                 }
             });
             const empty = document.getElementById('t6-transferplot-empty');
