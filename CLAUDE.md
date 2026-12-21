@@ -17274,25 +17274,20 @@ system knows filled in, what only they know keyed by hand.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
 
-## Tab 6: Transfer data and P-R Culling are one card per SOURCE plot
+## Tab 6: a -R row is a Main Culling row with a From Plot column
 
-The office: *"我想要完全merge起来 有一样的数据 就合并"*, answered *按来源 plot
-一行*. Each source plot's Transfer Data card lists its movements, and under
-each movement sits the -R plot it filled: its Sales, 3rd Culled, Drone Map
-and Culled Date (`t6NestDestRows`, run at the end of `syncT6TransferDests`).
+Transfer data and P-R Culling are one sub-tab: the movements (one card per
+source plot) on top, the P-R Culling list under them. Each -R row has the
+SAME cells as a main row (the plot with Transferred under it, Sales,
+Transfer Amount, 3rd Culled with its rate, Drone Map, Date) and one more in
+front, **From Plot** (the office, Dec 2026: *"和main plot culling 一样 只不过
+变成R-plot, 只是比main plot culling 多了一个column 在第一排 from which
+plot"*). `.t6-grid-pr` is the 7-column grid; the From cell (`.t6-from-cell`)
+is filled by `syncT6TransferDests` off each destination's `from` list.
 
-- **The -R row is MOVED, never copied.** It keeps its id, classes and inputs,
-  and every reader (`saveTab6`, `calcT6`, the verify strip) indexes a row off
-  its own id, so nothing about saving or the arithmetic moved.
-- **A slot is tied to its movement by reference** (`slot._t6Rec`), never by
-  being the next element: the verify strip draws beside a record.
-- **A second movement into the same plot** points at the first, where the row is.
-- **A -R row no movement names** (a return moved in) stays in the P-R Culling
-  list under the cards, which is drawn only while it holds one.
-- **The source card's signature stops at the nested row** (`_rowOwns`): its
-  lock, its chip box and its disabled fields skip anything inside a nested
-  `.t6-plot-row`, and a CSS rule keeps that row's inputs live under a signed
-  card. Before this, the two strips fought over one chip box and the page
-  hung. A whole locked tab still wins.
-
-Section 8b of `tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.
+For a day each -R row was NESTED under the movement that filled it; the From
+column says the same thing, so `t6NestDestRows` now only puts back any row
+a slot still holds. `_rowOwns` stays: a card's lock and chip box skip any
+row nested inside it. Signing a source plot's movements does not lock the
+-R row; a whole-tab verify still does. Section 8b of
+`tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.

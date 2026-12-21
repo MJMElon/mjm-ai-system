@@ -353,8 +353,11 @@
           .t6-plot-row .t6-grid-main {
             grid-template-columns: 1.2fr 0.85fr 1fr 0.9fr minmax(96px, 0.95fr) minmax(120px, 1fr);
           }
+          /* A "-R" row is a main row with one column in front of it: which
+             plot its seedlings came from (the office, Dec 2026: "和main plot
+             culling 一样 ... 多了一个column 在第一排 from which plot"). */
           .t6-plot-row .t6-grid-pr {
-            grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px, 0.95fr) minmax(120px, 1fr);
+            grid-template-columns: minmax(70px, 0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px, 0.95fr) minmax(120px, 1fr);
           }
         }
 
@@ -2392,12 +2395,14 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: minmax(70px,0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                                        <span title="The plot these seedlings were transferred out of">From Plot</span>
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
-                                        <span class="text-[#a83020]" title="What is standing in this plot after its sales — the quantity to be culled.">3rd Culled</span>
+                                        <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
+                                        <span class="text-[#a83020]" title="Auto: what is standing after sales and transfers, with the rate below it">3rd Culled</span>
                                         <span>Drone Map</span>
-                                        <span>Culled Date</span>
+                                        <span>Date</span>
                                     </div>
 
                                     <div id="t6-plot-rows-transferplot" class="px-6 pb-4 space-y-3 mt-2"></div>
@@ -16102,6 +16107,10 @@ Thank you.`;
                 rowContainer.insertAdjacentHTML('beforeend', `
                     <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
+                            ${p.isTransferRow ? `<div>
+                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">From Plot</div>
+                                <div class="t6-from-cell text-base font-black text-[#3d2610] leading-tight">${_t6Esc(String(p.transferFrom || '—'))}</div>
+                            </div>` : ''}
 
                             <!-- The plot, and what it started with. Written out, not
                                  abbreviated: "2,812 in · 26 2nd" saved a line and cost the
@@ -16154,13 +16163,6 @@ Thank you.`;
                                          row, and resting on it says where they went. Always
                                          drawn, hidden while nought, so keying a movement can
                                          turn it on without rebuilding the row. -->
-                                    ${!p.isTransferRow ? '' : `<div class="t6-movedout-cell w-px h-7 bg-[#e8dcc8] ${moved ? '' : 'hidden'}"></div>
-                                    <div class="t6-movedout-cell ${moved ? '' : 'hidden'}">
-                                        <div class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none whitespace-nowrap">Moved Out</div>
-                                        <div class="t6-moved-display text-sm font-black text-[#0891b2] cursor-help tabular-nums leading-tight"
-                                             onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"
-                                             title="Where these went">${t6Fmt(moved)}</div>
-                                    </div>`}
                                     <!-- An approved adjustment that took seedlings OUT of this
                                          plot after they were transplanted into it. Shown because
                                          the balance would otherwise drop with nothing on the row
@@ -16196,16 +16198,11 @@ Thank you.`;
                                  figure instead. Sold out, the figure is nought and the cell
                                  says so in words. -->
                             <div>
-                                <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">${p.isTransferRow ? '3rd Culled' : 'Transfer Amount'}</div>
-                                ${p.isTransferRow
-                                    ? `<div class="text-base font-black text-[#a83020] tabular-nums t6-v-rcull t6-rcull-display"
-                                           title="Transferred in less sales — what is standing in this plot and has to be culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>`
-                                    : `<div class="text-base font-black ${moved ? 'text-[#0891b2]' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
-                                           title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>`}
+                                <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">Transfer Amount</div>
+                                <div class="text-base font-black ${moved ? 'text-[#0891b2] cursor-help' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
+                                     ${p.isTransferRow ? `onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}
+                                     title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>
                                 <input type="hidden" class="t6-balance" data-transplanted="${p.qty}" value="${autoBal}">
-                                ${p.isTransferRow
-                                    ? `<input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">`
-                                    : ''}
                             </div>
 
                             <!-- 3rd Culled — auto (2nd culled + balance), with its rate under
@@ -16214,7 +16211,7 @@ Thank you.`;
                                  the visible cell shows it thousands-formatted, which a number
                                  input cannot do. A "-R" row has no cell here — its figure is
                                  in the column before. -->
-                            ${p.isTransferRow ? '' : `
+                            ${`
                             <div>
                                 <div class="text-[9px] font-black text-[#a83020] uppercase lg:hidden mb-0.5">3rd Culled</div>
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
@@ -16276,7 +16273,7 @@ Thank you.`;
                                  .t6-cull-date the same way on either tab. Sized for a date
                                  rather than stretched to fill its column. -->
                             <div class="t6-date-cell">
-                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">${p.isTransferRow ? 'Culled Date' : 'Date'}</div>
+                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">Date</div>
                                 <!-- Centred by a flex parent, not by auto margins. An input is
                                      inline-level, and a date input sizes itself to its own
                                      control besides — so w-full, max-w and mx-auto between
@@ -17292,79 +17289,42 @@ Thank you.`;
                     if (qtyCell) qtyCell.innerText = t6Fmt(d.qty);
                     recalcT6Transfer(i);
                 }
+                const fromCell = row.querySelector('.t6-from-cell');
+                if (fromCell && d && Array.isArray(d.from) && d.from.length) {
+                    const names = [];
+                    d.from.forEach(f => { const n = String(f.plot || '').trim(); if (n && !names.includes(n)) names.push(n); });
+                    if (names.length) fromCell.innerHTML = names.map(_t6Esc).join('<br>');
+                }
             });
             const empty = document.getElementById('t6-transferplot-empty');
             if (empty) empty.classList.toggle('hidden', dests.size > 0);
             t6NestDestRows();
         }
 
-        /* ONE CARD PER SOURCE PLOT, AND THE PLOT EACH MOVEMENT LANDED IN IS
-           UNDER THAT MOVEMENT (the office, Dec 2026: "我想要完全merge起来 有一样
-           的数据 就合并", answered "按来源 plot 一行").
-
-           The "-R" row is MOVED, never copied: it keeps its id, its classes
-           and its inputs, so saveTab6, calcT6 and the verify strip (all of
-           which index a row off its own id, not its place in the document)
-           read it exactly as before. It goes under the FIRST movement into
-           that plot; a second movement into the same plot says where it is.
-           A "-R" row no movement names (a return moved in, a record nobody
-           can place) stays in the P-R Culling list underneath, which shows
-           only while it holds one. Idempotent, and a row already in the
-           right slot is not touched, so a box being typed in keeps its
-           cursor. */
+        /* THE P-R CULLING ROWS ARE A LIST OF THEIR OWN AGAIN (the office, Dec
+           2026: "我要和main plot culling 一样 只不过变成R-plot, 只是比main plot
+           culling 多了一个column 在第一排 from which plot"). For a day each
+           "-R" row was nested under the movement that filled it; a row has a
+           From Plot column now, which says the same thing in the layout the
+           Main Culling list already uses. This puts back any row a slot is
+           still holding (a page drawn by the nesting build) and removes the
+           slots. Idempotent. */
         function t6NestDestRows() {
             const tr = document.getElementById('t6-plot-rows-transferplot');
             if (!tr) return;
-            const want = new Map();
-            const placed = new Set();
-            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
-                const key = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
-                if (!key) return;
-                const idx = t6_plotData.findIndex(p => p && p.isTransferRow && _t6PlotKey(p.plot) === key);
-                if (idx < 0) return;
-                want.set(rec, { idx, first: !placed.has(idx) });
-                placed.add(idx);
-            });
-            // Slots that no longer match their movement give their row back.
-            /* A slot is tied to its movement by reference, never by being
-               the next element: the verify strip draws chips beside a
-               record, and a test of "the element after it" would read every
-               slot as stray and move the rows on every redraw. */
-            document.querySelectorAll('#t6-transferdata-rows .t6-tr-dest-slot').forEach(slot => {
-                const rec = slot._t6Rec;
-                const w = rec && rec.isConnected ? want.get(rec) : null;
+            document.querySelectorAll('.t6-tr-dest-slot').forEach(slot => {
                 const row = slot.querySelector('.t6-plot-row');
-                if (w && String(w.idx) === slot.dataset.row && String(w.first) === slot.dataset.first
-                      && (!w.first || row)) return;
                 if (row) tr.appendChild(row);
-                if (rec) rec._t6Slot = null;
+                if (slot._t6Rec) slot._t6Rec._t6Slot = null;
                 slot.remove();
             });
-            want.forEach((w, rec) => {
-                if (rec._t6Slot && rec._t6Slot.isConnected) return;
-                const p = t6_plotData[w.idx] || {};
-                const slot = document.createElement('div');
-                slot._t6Rec = rec; rec._t6Slot = slot;
-                slot.className = 't6-tr-dest-slot ml-4 pl-3 border-l-4 border-[#cfe3c0]';
-                slot.dataset.row = String(w.idx);
-                slot.dataset.first = String(w.first);
-                if (w.first) {
-                    slot.innerHTML = `<div class="hidden lg:grid gap-3 pl-[17px] pr-[17px] pt-1 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
-                        <span>${_t6Esc(p.plot || '')}</span><span class="text-[#3a7ab4]">Sales</span><span class="text-[#a83020]">3rd Culled</span><span>Drone Map</span><span>Culled Date</span></div>`;
-                    const row = document.getElementById(`t6-row-${w.idx}`);
-                    if (row) slot.appendChild(row);
-                } else {
-                    slot.innerHTML = `<button type="button" class="mjm-review-allow text-[10px] font-bold text-[#4a7a2e] underline py-1" onclick="goToT6Plot(${w.idx})">${_t6Esc(p.plot || '')}: sales, 3rd culled and drone map are under its first movement</button>`;
-                }
-                rec.after(slot);
-            });
-            const left = Array.from(tr.querySelectorAll(':scope > .t6-plot-row')).filter(r => !r.classList.contains('hidden')).length;
+            const any = Array.from(tr.querySelectorAll(':scope > .t6-plot-row')).some(r => !r.classList.contains('hidden'));
             ['t6-pr-leftover-head', 't6-pr-leftover-cols'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.classList.toggle('t6-pr-none', !left);
+                if (el) el.classList.remove('t6-pr-none');
             });
             const empty = document.getElementById('t6-transferplot-empty');
-            if (empty) empty.classList.add('hidden');
+            if (empty) empty.classList.toggle('hidden', any);
         }
 
         /** Press the quantity: how much came from where. */
@@ -17734,10 +17694,9 @@ Thank you.`;
                 /* A "-R" row shows this beside its name and hides it at nought;
                    a main row shows it in its own column and dashes it. Same
                    class either way, so the figure stays live on both. */
-                const isR = !!(t6_plotData[rowIdx] && t6_plotData[rowIdx].isTransferRow);
-                movedDisp.innerText = moved ? t6Fmt(moved) : (isR ? '0' : '—');
-                movedDisp.classList.toggle('text-[#0891b2]', moved > 0 || isR);
-                movedDisp.classList.toggle('text-[#c9bda8]', moved === 0 && !isR);
+                movedDisp.innerText = moved ? t6Fmt(moved) : '—';
+                movedDisp.classList.toggle('text-[#0891b2]', moved > 0);
+                movedDisp.classList.toggle('text-[#c9bda8]', moved === 0);
             }
             rowEl.querySelectorAll('.t6-movedout-cell')
                  .forEach(el => el.classList.toggle('hidden', !moved));
