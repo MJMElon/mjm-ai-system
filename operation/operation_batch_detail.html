@@ -165,6 +165,9 @@
         /* The three columns are ONE width, so From, Date and Quantity sit the
            same distance apart (the office: "之间的距离要一样"). */
         .t6-mv-w-from, .t6-mv-w-date, .t6-mv-w-qty { width: 150px; flex: 0 0 150px; }
+        /* Each heading and its value sit centred in their column. */
+        .t6-move-head > span, .t6-mv-from { text-align: center; }
+        .t6-mv-date, .t6-mv-qty, .t6-dr-date, .t6-dr-qty { text-align: center; }
         .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
         /* The sign-off is pushed right, beside the ✕ (the office, Dec 2026). */
         .t6-move-line > .mjm-row-review { order: 5; flex: 1 1 0; min-width: 0; border-top: 0; background: none; padding: 0; justify-content: flex-end; }
@@ -2430,8 +2433,7 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: minmax(70px,0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
-                                        <span title="The plot these seedlings were transferred out of">From Plot</span>
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
@@ -15727,6 +15729,12 @@ Thank you.`;
                         breed:      log.breed_name || null
                     });
                 });
+                /* The movements that were IN THE DATABASE when the page opened.
+                   Only these can be covered by an old whole-card signature
+                   (SRC|transfer): a movement keyed today was never looked at by
+                   whoever signed that card. See _rowSig. */
+                window.t6SavedMoveKeys = new Set(savedTransfers.filter(t => t.source).map(t =>
+                    `${_t6PlotKey(t.source)}|transfer|${_t6PlotKey(t.target)}|${t.date || ''}`));
                 /* RETURNED SEEDLINGS MOVED TO A RESERVED PLOT land there like any
                    transfer, so the -R plot gets its P-R Culling row and its qty.
                    Only an APPROVED Return Note counts (shared_return_notes.js).
@@ -16123,7 +16131,7 @@ Thank you.`;
                    what they contain instead, with a floor so they never crush
                    the boxes, and the room that frees up goes to the plot. */
                 // See .t6-grid-main / .t6-grid-pr in the stylesheet.
-                const rowGrid = p.isTransferRow ? 't6-grid-pr' : 't6-grid-main';
+                const rowGrid = 't6-grid-main';
 
                 const rowContainer = p.isTransferRow ? trContainer : mainContainer;
                 /* ONE LINE PER PLOT. No fold, no Edit, no Done.
@@ -16142,10 +16150,9 @@ Thank you.`;
                 rowContainer.insertAdjacentHTML('beforeend', `
                     <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
-                            ${p.isTransferRow ? `<div>
-                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">From Plot</div>
-                                <div class="t6-from-cell text-base font-black text-[#3d2610] leading-tight">${_t6Esc(String(p.transferFrom || '—'))}</div>
-                            </div>` : ''}
+                            <!-- No From Plot column on a -R row any more: hovering the
+                                 Transferred figure says where each lot came from, with
+                                 its date and quantity (the office, Dec 2026). -->
 
                             <!-- The plot, and what it started with. Written out, not
                                  abbreviated: "2,812 in · 26 2nd" saved a line and cost the
@@ -16565,6 +16572,27 @@ Thank you.`;
            the plot, and the 2nd cull took its share long before any transfer
            was thought about. Taking it off again showed a plot as having less
            to give than it actually had. */
+        /* What a plot can still SEND: what is standing after sales, returns
+           and every movement already keyed out of it — and nothing once its
+           3rd culling is recorded (a drone count or a cull date), because the
+           rest was culled. The office: "transfer from只可以是还有苗的plot-R和
+           main plot". */
+        function t6SeedlingsLeft(i) {
+            const p = t6_plotData[i];
+            if (!p) return 0;
+            const row = document.getElementById(`t6-row-${i}`);
+            const mapQ = row ? (row.querySelector('.t6-map-qty')?.value || '').trim() : '';
+            const cDate = row ? (row.querySelector('.t6-cull-date')?.value || '').trim() : '';
+            if ((mapQ !== '' && Number(mapQ) > 0) || cDate ||
+                (!row && ((p.savedMapQty || 0) > 0 || p.savedCullDate))) return 0;
+            let moved = 0;
+            document.querySelectorAll(`#t6-row-${i}-transfers .t6-transfer-rec`).forEach(rec => {
+                moved += parseInt(rec.querySelector('.t6-tr-qty')?.value) || 0;
+            });
+            const lost = (typeof adjustPlotLoss === 'function') ? adjustPlotLoss(p.plot, '3rd Culling') : 0;
+            return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0) - moved + lost);
+        }
+
         function t6MoveBalance(p) {
             return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0));
         }
@@ -16999,11 +17027,14 @@ Thank you.`;
            Grouped, because a list of twenty reads better in two halves than
            in one, and because which kind of plot you are sending from is worth
            knowing before you pick. */
-        function t6SourcePlotOptions() {
-            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
-            const rows = t6_plotData.map((p, i) => ({ p, i }));
+        function t6SourcePlotOptions(all) {
+            // `all`: an OLD movement naming its source after the fact, which
+            // may well be empty now — every plot is offered, as before.
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)}${all ? '' : ` (${t6Fmt(left)} left)`}</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: all ? 1 : t6SeedlingsLeft(i) })).filter(r => r.left > 0);
             const main = rows.filter(({ p }) => !p.isTransferRow).map(opt).join('');
             const dest = rows.filter(({ p }) => p.isTransferRow).map(opt).join('');
+            if (!main && !dest) return '<option value="" disabled>No plot has seedlings left</option>';
             if (!dest) return main;
             return `<optgroup label="Main plots">${main}</optgroup>` +
                    `<optgroup label="Transferred-into plots">${dest}</optgroup>`;
@@ -17092,9 +17123,11 @@ Thank you.`;
            plot, without going back up to Add Record (the office: "b1 转了133进
            去B1-R 接下来又同个batch的plot要转入B1-R就不用add new record了"). */
         function t6MoveInOptions(me) {
-            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
-            return '<option value="">Choose plot…</option>' +
-                t6_plotData.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(opt).join('');
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)} (${t6Fmt(left)} left)</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: t6SeedlingsLeft(i) }))
+                .filter(x => x.i !== me && x.left > 0);
+            return '<option value="">Choose plot…</option>' + (rows.length ? rows.map(opt).join('')
+                : '<option value="" disabled>No plot has seedlings left</option>');
         }
         /* Add Record inside a P-R row: an empty line, From / Date / Qty. It
            becomes a real movement the moment From is chosen; a date or a
@@ -17257,7 +17290,8 @@ Thank you.`;
                 const key = _t6PlotKey(target);
                 const cur = by.get(key) || { plot: target, qty: 0, from: [] };
                 cur.qty += qty;
-                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty });
+                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty,
+                                date: rec.querySelector('.t6-tr-date')?.value || '' });
                 by.set(key, cur);
             });
             /* A saved movement nobody can place still ARRIVED somewhere, and
@@ -17426,12 +17460,6 @@ Thank you.`;
                     const qtyCell = row.querySelector('.t6-src-figure');
                     if (qtyCell) qtyCell.innerText = t6Fmt(d.qty);
                     recalcT6Transfer(i);
-                }
-                const fromCell = row.querySelector('.t6-from-cell');
-                if (fromCell && d && Array.isArray(d.from) && d.from.length) {
-                    const names = [];
-                    d.from.forEach(f => { const n = String(f.plot || '').trim(); if (n && !names.includes(n)) names.push(n); });
-                    if (names.length) fromCell.innerHTML = names.map(_t6Esc).join('<br>');
                 }
             });
             const empty = document.getElementById('t6-transferplot-empty');
@@ -17706,7 +17734,7 @@ Thank you.`;
                     <div class="select-wrapper w-full"><select class="input-style !text-[#a83020] t6-unplaced-src !text-sm !py-2.5 w-full"
                         onchange="placeT6Transfer(${n}, this.value)">
                         <option value="">Which plot did it leave?</option>
-                        ${t6SourcePlotOptions()}
+                        ${t6SourcePlotOptions(true)}
                     </select></div>
                     <div class="text-[11px] font-black text-[#0891b2] uppercase">→ ${_t6Esc(t.target)}</div>
                     <div class="text-sm font-black text-[#0891b2] tabular-nums text-right">${t6Fmt(t.qty)}</div>
@@ -19770,8 +19798,17 @@ Thank you.`;
          reads a card as signed while another reads it as not. */
       function _rowSig(stage, key) {
         if (!stage || !key) return null;
+        const legacy = _t6LegacyCovers(key);
         return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key)
-            || rowVerifs[stage + '::' + _t6LegacyTransferKey(key)] || null;
+            || (legacy ? rowVerifs[stage + '::' + legacy] : null) || null;
+      }
+      /* The old card key, but only for a movement that was already saved when
+         the page opened — a new one must be verified on its own. */
+      function _t6LegacyCovers(key) {
+        const legacy = _t6LegacyTransferKey(key);
+        if (!legacy) return '';
+        const saved = window.t6SavedMoveKeys;
+        return saved && saved.has(String(key)) ? legacy : '';
       }
       /* A movement key (SRC|transfer|DEST|DATE) is also covered by a
          signature over its whole source card from before movements were
@@ -20202,7 +20239,7 @@ Thank you.`;
         cfg().forEach(({ el, key }) => {
           if (!el || !key) return;
           const fullKey = stage + '::' + key;
-          const legacy = _t6LegacyTransferKey(key);
+          const legacy = _t6LegacyCovers(key);
           const rej = rejections[fullKey] || (legacy ? rejections[stage + '::' + legacy] : null);
           const ver = _rowSig(stage, key);
           /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
@@ -20843,7 +20880,7 @@ Thank you.`;
         /* A movement covered only by the OLD whole-card signature: the
            signature that comes off is that one, and it covered every movement
            out of the same plot, so they all need verifying again. */
-        const legacy = _t6LegacyTransferKey(key);
+        const legacy = _t6LegacyCovers(key);
         const legacyKey = legacy ? STAGE_BY_TAB[tabIdx] + '::' + legacy : '';
         if (!rowVerifs[mapKey] && legacyKey && rowVerifs[legacyKey]) {
           if (!confirm('This movement was verified together with every movement out of ' +
