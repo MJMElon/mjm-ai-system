@@ -162,11 +162,11 @@
         .t6-move-line, .t6-move-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
         .t6-move-line > .t6-move-cols, .t6-move-draft > .t6-move-cols { display: contents; }
         .t6-move-head { display: flex; gap: 0.5rem; }
-        .t6-mv-w-from { width: 130px; flex: 0 0 130px; }
-        .t6-mv-w-date { width: 150px; flex: 0 0 150px; }
-        .t6-mv-w-qty  { width: 100px; flex: 0 0 100px; }
+        /* The three columns are ONE width, so From, Date and Quantity sit the
+           same distance apart (the office: "之间的距离要一样"). */
+        .t6-mv-w-from, .t6-mv-w-date, .t6-mv-w-qty { width: 150px; flex: 0 0 150px; }
         .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
-        .t6-move-line > .mjm-row-review { order: 5; flex: 0 1 auto; border-top: 0; background: none; padding: 0; justify-content: flex-start; }
+        .t6-move-line > .mjm-row-review { order: 5; flex: 1 1 0; min-width: 0; border-top: 0; background: none; padding: 0; justify-content: flex-start; }
         .t6-move-line > .t6-mv-note, .t6-move-draft > .t6-mv-note { order: 10; flex: 1 1 100%; }
 
         /* NOTE — do not move the 3rd Culling row grid into this stylesheet.
@@ -17476,7 +17476,7 @@ Thank you.`;
             return `
                 <div class="t6-move-line rounded-xl border px-3 py-2">
                     <div class="t6-move-cols">
-                        <span class="t6-mv-from t6-mv-w-from text-[11px] font-black text-[#3d2610] uppercase tracking-widest"></span>
+                        <span class="t6-mv-from t6-mv-w-from text-sm font-bold text-[#3d2610]"></span>
                         <input type="date" class="input-style t6-mv-date t6-mv-w-date !text-sm !py-1.5">
                         <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-mv-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
                         <div class="t6-mv-end flex justify-end">
