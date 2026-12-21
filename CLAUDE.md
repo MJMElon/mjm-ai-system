@@ -17512,7 +17512,7 @@ one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowle
   `GdaModal.jsx`): the order shows again on the scan list with the GDA, its
   seals are scanned (exactly the GDA quantity, this phone own seals), then a
   car plate photo and the customer signature, through `gda_sign` only.
-  Signing needs a line. A signed GDA cannot be edited or deleted (trigger
+  Signing needs NO line: the phone keeps it and sends it, after its scans, when a line comes back. A signed GDA cannot be edited or deleted (trigger
   `shared_gda_guard`).
 - **SEALS**: `seal_sync_gda` files the scanned seals under the GDA number,
   so Seal Manage reads them as used on it, and `fcportal_scan_cap` lets an
