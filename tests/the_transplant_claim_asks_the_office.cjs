@@ -284,11 +284,37 @@ console.log('\n── 6. the office writes the TICK and never the crew ──');
   yes(/r\.checked_at = was\.at/.test(w), 'a refused write is rolled back on screen');
   yes(/confirm\(/.test(w), 'unchecking asks first, because it takes a row off the claim');
   no(/prompt\(/.test(w), 'and never a prompt — a cancel that looks like a save');
-  /* The whole page must not be a second writer of the record itself. */
+  /* THE OFFICE IS NOT A SECOND WRITER OF THE RECORD -- with ONE exception,
+     and the exception is written down rather than waved through.
+
+     Following a corrected Tab 3 figure writes a correction record: the same
+     crew, the difference as its capacity, under the month the correction is
+     made. The office asked for it in one line -- *"平除的就除，手填的送回给FC
+     填 他自己决定扣谁"* -- and the alternative was sending a -200 back to the
+     conductor to re-tick the same people, which is the waiting this whole
+     change exists to end.
+
+     It does NOT make the office a second author of a CREW, which is what the
+     rule is really protecting: the names are copied off the record being
+     corrected, so the conductor answer is carried forward and never replaced.
+     The three checks below are what hold that, and they are stronger than the
+     blanket ban they replaced -- a later hand writing a record with a crew of
+     its own fails here. */
   const writes = SHEET.match(/from\('nops_transplant_field_records'\)[\s\S]{0,160}/g) || [];
   const bad = writes.filter(x => /\.(insert|upsert|delete)\(/.test(x)
     || /\.update\(\{[^}]*(workers|source_qty|work_date|plot_name)/.test(x));
-  is(bad, [], 'the office page inserts, upserts and deletes nothing in that table');
+  const corr = lift(SHEET, 'async function tpWriteCorrection(p, job, j, m)');
+  is(bad.filter(x => corr.indexOf(x.slice(0, 60)) < 0), [],
+     'the office page writes no record of its own except the correction');
+  yes(/\.insert\(\[\{/.test(corr) && /source_qty: j\.changed/.test(corr),
+      'and that one carries the DIFFERENCE as its capacity');
+  yes(/const crew = Array\.isArray\(src\.workers\)/.test(corr)
+      && /workers: crew\.map/.test(corr),
+      'with the crew COPIED off the record it corrects — the office names nobody');
+  no(/picker|checkbox|querySelector/.test(corr),
+     'it reads nothing off the screen, so a crew cannot be chosen here');
+  is((SHEET.match(/tpWriteCorrection\(/g) || []).length, 2,
+     'and it is reached from exactly one place — following a changed figure');
 }
 
 console.log('\n── 7. the sheet totals what the claim pays ──');

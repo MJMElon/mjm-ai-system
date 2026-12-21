@@ -7789,6 +7789,97 @@ compares the two bodies with their comments stripped.
 NAMED, for the reason above: such a record has an empty crew as well, and
 "go and add who did the work" is the wrong instruction for work nobody did.
 
+### THE THREE BAG JOBS GO AHEAD OF THE VERIFY, and the fourth waits
+
+The office, over a plot whose lining and blanket spray were done and whose
+seedlings never came: *"那个plot都做好lining blanket spray那些了 ... 因为没有
+苗可以种 但是我们要出这笔工钱for transplant的工作除了memimdah bibit ke
+polibeg besar"*.
+
+**THEIR OWN PIECE RATE TABLE ANSWERS IT, and it had been saying so all
+along:** Blanket Spraying, Polybag filling and Lining are priced per **Bag**,
+and only Transplanting is priced per **Seedling**. The bags are filled and
+lined BEFORE anybody counts anything, so holding all four behind the Tab 3
+signature — which is what the drone count is about — holds three crews behind
+a question that is not about them.
+
+**THE EQUALS SIGN IS WHAT BROKE, NOT THE ARITHMETIC.** Told the three jobs
+read the seedling figure, the office corrected the framing in one line:
+*"其实是一样的 polybag=seedling 因为transplant的时候一定会把polybag填满"*. They
+are right, and the live data agrees — 16 polybag-filling records and **not one**
+whose keyed bag total differs from `source_qty`, because the phone sheet
+REFUSES an unbalanced save. So bags and seedlings are equal **by rule**, not
+by luck. The equality holds *because the transplant happens*; on a plot where
+it does not, it breaks all the way to nought and the system only knows the
+seedling side.
+
+**SO THE GATE IS NOW "SIGNED **OR** SENT", and the office does the sending.**
+A new section under Worker Activity → Transplanting lists the plots the admin
+has keyed on Tab 3 and the checker has not signed, three rows each, with the
+Tab 3 figure and a tickbox; one **Confirm send** writes
+`nops_transplant_sends` and the plot appears on the FC board carrying exactly
+the jobs that were sent. `shared/RUN_ME_transplant_sends.sql`.
+
+Nine things in it, and six are rules this file already has:
+
+- **A SEND PAYS NOBODY.** It only OPENS the job on the conductor board. The
+  money is still a `nops_transplant_field_records` row with a crew on it,
+  agreed with the Check tick. An empty sends table leaves the whole system
+  behaving exactly as it did.
+- **NEVER THE TRANSPLANTING JOB.** `TP_SEND_JOBS` is the three, and the test
+  asserts the fourth is absent as hard as it asserts the three are there —
+  that one is what the drone count is for and it waits, which is the office
+  own *除了memimdah bibit ke polibeg besar*.
+- **THE FIGURE IS THE ADMIN OWN AND IS NEVER TYPED HERE.** There is no number
+  box in the section, and the test asks for its ABSENCE. polybag = seedling,
+  so the Tab 3 card total IS the bag count.
+- **AND WHEN THE ADMIN MOVES IT, THIS SAYS SO RATHER THAN GUESSING.** The
+  office took back their own first answer — a free force-edit — the moment
+  they saw it: *"admin那边如果有换到别的号码 这里就要detect到 然后一个感叹号说
+  号码变了 问我需要改吗"*. The row carries `changed`, the section raises an
+  exclamation naming BOTH numbers, and **Follow it** is the only way the
+  figure moves. Nobody keys a correction anywhere.
+- **THE MONTH ALREADY PAID IS NEVER REWRITTEN.** Following writes the
+  DIFFERENCE as its own row under THIS month — 1,000 in November and −200 in
+  December is a job standing at 800 — which is the rule the Transplanting
+  Report already follows for an amendment: it belongs to the range covering
+  the day it was made, never the day the work was done.
+- **AND THE MONEY FOLLOWS, SPLIT THE WAY THE OFFICE SPLIT IT** — *"平除的就除，
+  手填的送回给FC 填 他自己决定扣谁"*. Lining and blanket spray divide equally,
+  so the crew is known and `tpWriteCorrection` writes the correction here
+  against that same crew. Polybag filling is keyed per worker, so WHICH
+  worker loses the 200 is the conductor own answer and nothing is written:
+  the gap between what was sent and what is recorded puts the job back on his
+  board for exactly that difference.
+- **THAT IS THE ONE PLACE THE OFFICE WRITES A RECORD, and it is named rather
+  than waved through.** *"The office writes the TICK and never the crew"* was
+  the rule and a test held it; the alternative here was sending a −200 back to
+  the conductor to re-tick the same people, which is the waiting this whole
+  change exists to end. It does not make the office a second author of a
+  CREW: the names are COPIED off the record being corrected. Section 6 of
+  `the_transplant_claim_asks_the_office.cjs` is four checks that say so, and
+  they are stronger than the blanket ban they replaced — a later hand writing
+  a record with a crew of its own fails there.
+- **HOLDING TRAYS ARE EXCLUDED**, which the office asked for by name (*排除*).
+  Nothing is lined or filled in Premium Care or the Double-Tone tray.
+- **A DATABASE WITHOUT THE TABLE DRAWS THE PLOTS AND SAYS WHICH FILE TO RUN.**
+  An absent table is not a failed read — it has sent nothing, which is an
+  empty list — so the section is useful before the SQL is run and the first
+  Confirm names the file.
+
+**AND A CORRECTION CANNOT SHARE A MONTH WITH THE ROW IT CORRECTS**, because
+the unique key is `(plot, work_type, schedule_month)` on both tables. It is
+REFUSED by name rather than upserted, which would replace a crew somebody
+recorded. Correcting a send inside its own month is not a correction at all —
+nothing has been paid — so the office changes the figure in place.
+
+`tests/three_jobs_go_ahead_of_the_verify.cjs` is 39 checks and **24 fail on
+the previous build**, every one asked by name. Its fixture is **B6 own
+numbers** off the live ledger — batches 275 (257) + 277 (8,464) + 278 (624) =
+9,345, keyed 10 Dec 2026 and unsigned — with a SIGNED plot, a holding tray, a
+plot of another nursery and a plot before the floor as the four controls,
+because a fixture of one plot cannot see what the section leaves out.
+
 ## User Access is one block per PORTAL, and two of them were on no screen
 
 The screen was five flat doors in no particular order — the back office, the
