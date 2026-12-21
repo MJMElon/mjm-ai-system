@@ -139,6 +139,13 @@ ok(SY && SY.received['2026-11'] === 25000 && SY.received['2026-12'] === 19000, '
 const s1 = SY && SY.orders.find(x => x.o.id === 1);
 ok(s1 && s1.total === 40000 && s1.have === 29000 && s1.pct === 72.5 && s1.outstanding === 11000, 'order 1: 29,000 of 40,000 is 72.5%, 11,000 outstanding', s1 && [s1.total, s1.have, s1.pct, s1.outstanding]);
 ok(SY && SY.allSeedsIn['2026-05'] === 10000 && SY.received['2026-05'] === 0, 'every Seeds In counts in All Seeds In, on an order or not (270 in May)');
+// What arrived belongs to its delivery year: Pamol Jan 2026, batch 251 in on 29 Dec 2025.
+const PM = { byDelivery: { 58: [{ batch: '251', date: '2025-12-29', qty: 10000, byHand: true }] } };
+const PY = safe(() => SP.scheduleYear(2026, [{ id: 9, supplier: 'PAMOL', breed: 'IOI' }], [{ id: 58, order_id: 9, due_date: '2026-01-31', qty: 10000 }], PM, []), null);
+const pr = PY && PY.orders[0];
+ok(pr && pr.received['2026-01'] === 10000 && pr.recs['2026-01'] && pr.recs['2026-01'][0].otherYear, 'Pamol Jan 2026: batch 251, in on 29 Dec 2025, shows as received in Jan', pr && pr.received);
+const P25 = safe(() => SP.scheduleYear(2025, [{ id: 9, supplier: 'PAMOL', breed: 'IOI' }], [{ id: 58, order_id: 9, due_date: '2026-01-31', qty: 10000 }], PM, []), null);
+ok(P25 && P25.orders.length === 0 && P25.received['2025-12'] === 0, 'and not on the 2025 sheet as well, so it is counted once', P25 && P25.received['2025-12']);
 // The same supplier and breed is one group: No, Supplier, Breed, Total and % delivered once.
 const mk = (id, sup, br, total, have, oc, rc) => ({ o: { id, supplier: sup, breed: br }, total, have, ordered: { '2026-11': oc }, received: { '2026-11': rc } });
 const GR = safe(() => SP.scheduleGroups([mk(1, 'Kimia Utama', 'AAR', 30000, 20000, 30000, 20000), mk(2, 'Tunas', 'UP', 10000, 0, 10000, 0), mk(3, 'KIMIA  utama', 'aar', 10000, 10000, 10000, 10000)]), []);
