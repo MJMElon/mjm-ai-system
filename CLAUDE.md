@@ -4770,6 +4770,78 @@ by running down it for the row that disagrees, and a thumbnail against
 every bag is what stops that working. The mismatch keeps its picture open
 because it is the row to look at.
 
+### Moving a yellow corner offers RECOUNT on the photo itself
+
+*"我移动黄色角 底下要有button可以按recount"*. In the dot editor (View on a
+bag), dragging a corner only decides which dots COUNT; a seed the first
+count cut off stays undotted. So once a corner has moved off the outline
+the dots were counted with (`ed.countedQuad`), the bar offers **Recount**
+(`_seedEditRecount`): the clean frame is counted again by the same
+`_seedCountLocal`, inside the outline as it now stands, and its dots replace
+the ones on screen. Nothing is written until Save count; Undo all goes back
+to what the bag opened on; dots tapped by hand are replaced, so it asks
+first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
+the database.
+
+### A bag with a photo is the chip and a small bin, nothing else
+
+*"recount不用 view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边就好
+delete了才要出现upload new"*. With a photo, `renderBagVerify` hides the row
+button and shows `.t8-photo-actions`: a small bin (`.t8-photo-del`) to the
+LEFT of the thumbnail, the thumbnail wrapped in a `mjm-review-allow` button
+that opens the photo (ticking dots and corners happen there). Matched rows
+show the chip too, since View is gone. Delete clears the count and photo and
+**Count Seeds** comes back, which is the way to a new photo. A photo whose
+dots were never kept cannot be ticked; delete it and count again.
+
+### The editor bar sits UNDER the photo
+
+*"底下的挡住我视线"*: the Recount / Undo all / Save count bar was absolute over
+the foot of the picture, so the last row of seeds and corner 4 were behind
+it. While the dot editor is open the lightbox is padded 118px at the bottom
+(`_seedLightboxShow`), so the photo shrinks to fit above the bar; the plain
+photo view goes back to 24px. Checked at a 900 x 620 window in
+`tests/the_photo_is_the_count.cjs`.
+
+### An arrow off a changed bag asks Save, Don't save or Cancel
+
+*"如果我移动了 然后按右边箭头 要有pop out 问我 save or unsave"*. With dots
+or corners changed, ‹ › (and the arrow keys) open `.seed-lb-ask` over the
+photo instead of a confirm: **Save** runs `_seedEditSave({ stay: true })`,
+which saves exactly as Save count does but keeps the lightbox open and
+uploads behind it, then goes to the next bag; **Don't save** goes on and
+writes nothing; **Cancel** (or Esc) stays. Section 7b of
+`tests/the_bag_photo_names_its_bag.cjs`. Nothing to run in the database.
+
+### An old photo is made tickable by Recount on the photo
+
+A photo counted before the dots were stored opens flat with no dots to tick,
+and the row has no Recount any more. If the row kept its clean frame
+(`SrcUrl:`), the photo opens with a bar underneath carrying **Recount**
+(`.seed-lb-makebar`), which runs `recountBagPhoto` on the clean frame and
+opens the editor. Not offered on a locked tab, nor on a photo with no clean
+frame (delete it and take a new one).
+
+### A dark table round the paper does not fill the paper
+
+Bag 17835 read **AI counted 0**: the tray lay on a dark green cloth, which
+step 1 takes as dark and neutral (35,54,48), so the white sheet was cut off
+from the border and the hole fill made the whole sheet one blob, too big to
+be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
+That photo counts 222 of 250: the light grey seeds at the far top are still
+missed, and are added by tapping. Nothing to run in the database.
+
+### Two dots closer than half a seed are ONE seed
+
+A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
+`_seedCountLocal` splits a big blob where the distance map has more than one
+peak, and it could find two peaks a pixel or two apart on one seed: they draw
+as one dot and count as two. So the counter keeps its points in pixels and
+drops a point closer than half a seed (`sqrt(med / PI)`, the radius of a
+median blob) to one already kept. Two real seeds touching sit about a seed
+apart and stay two. Saved counts do not move; only a new count or a Recount
+uses it. Nothing to run in the database.
+
 ### Recount asks WHICH, and it counts the CLEAN frame
 
 The button opened the camera, every time. So an AI count that came back

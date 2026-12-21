@@ -177,10 +177,10 @@ async function openPage(browser, auditRows) {
   }, rowId);
   checkTrue('a bag that tallies still has its photo', /photo saved/i.test(kept.said));
   checkTrue('…and still reads as Checked, not as a mismatch', /Checked/i.test(kept.said));
-  check('…the View button is offered', kept.actionsHidden, false);
-  /* The list is read by running down it for the row that disagrees, so a
-     matched row offers the button and not the picture. */
-  check('…and the thumbnail stays shut on a row that agrees', kept.thumbHidden, true);
+  check('…the photo chip and its bin are offered', kept.actionsHidden, false);
+  /* View is gone (the office: 我可以直接按图片), so the chip is the only door
+     to the photo and a row that agrees shows it too. */
+  check('…and the thumbnail is shown on a row that agrees as well', kept.thumbHidden, false);
 
   const lb = await page.evaluate(id => {
     window.viewBagPhoto(id);

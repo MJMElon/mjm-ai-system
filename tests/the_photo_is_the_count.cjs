@@ -147,7 +147,14 @@ async function openPage(browser, auditRows) {
     /* The counter and the board finder, and nothing else. The real counter
        reads pixels, so where its dots land is not a thing this file could
        aim a tap at. */
-    window._seedCountLocal  = async () => ({ count: grid.length, points: grid.map(p => [p[0], p[1]]) });
+    /* It honours the outline it is handed, as the real one does
+       (_seedCountLocal filters with _seedInsidePoly), so a Recount after a
+       corner moved counts only what is inside. */
+    window._seedCountLocal  = async (_src, q) => {
+      const poly = q ? window._seedQuadPx(q, 1000, 1000) : null;
+      const pts = grid.filter(([y, x]) => !poly || window._seedInsidePoly(poly, x, y)).map(p => [p[0], p[1]]);
+      return { count: pts.length, points: pts };
+    };
     window._seedFindBoard   = async () => quad.map(p => [p[0], p[1]]);
   }, { grid: GRID, quad: QUAD });
   await page.waitForSelector('.t8-bag-row', { state: 'attached', timeout: 10000 });
@@ -216,6 +223,7 @@ function lbState() {
     seeds: m ? Number(m[1].replace(/,/g, '')) : null,
     outside: out ? Number(out[1].replace(/,/g, '')) : 0,
     save: !!lb.querySelector('.seed-lb-save') && lb.querySelector('.seed-lb-save').style.display !== 'none',
+    recount: !!lb.querySelector('.seed-lb-recount') && lb.querySelector('.seed-lb-recount').style.display !== 'none',
     cap: (lb.querySelector('.seed-lb-cap') || {}).textContent || ''
   };
 }
@@ -236,7 +244,8 @@ function rowState(id) {
     /* The chip is a DOOR, the size Transplanting's own map chip is. */
     thumbBox: thumb ? [thumb.clientWidth, thumb.clientHeight] : null,
     thumbShown: !!thumb && !thumb.classList.contains('hidden'),
-    said: (r.querySelector('.t8-verify-result').textContent || '').trim()
+    said: (r.querySelector('.t8-verify-result').textContent || '').trim(),
+    recountBtn: !!r.querySelector('.t8-photo-btn') && !r.querySelector('.t8-photo-btn').classList.contains('hidden')
   };
 }
 
@@ -273,6 +282,20 @@ function rowState(id) {
   check('the audited figure is the count, not something keyed', afterCount && afterCount.rec, '9');
   check('…and the box no longer takes keystrokes', afterCount && afterCount.recLocked, true);
   check('…with no line under it saying so as well', afterCount && afterCount.note, false);
+  check('no Recount on the row once the photo can be ticked (the photo itself does it)', afterCount && afterCount.recountBtn, false);
+  /* 我可以直接按图片 把垃圾桶放小小在图片左边: no View button, a small bin to
+     the LEFT of the chip, and the chip is what opens the photo. */
+  const lay = await safe(() => page.evaluate(id => {
+    const r = document.getElementById(id);
+    const act = r.querySelector('.t8-photo-actions');
+    const words = Array.from(act.querySelectorAll('button')).map(b => b.textContent.trim()).join('|');
+    const del = act.querySelector('.t8-photo-del').getBoundingClientRect();
+    const th  = r.querySelector('.t8-photo-thumb').getBoundingClientRect();
+    return { words, binLeft: del.right <= th.left + 1, binSmall: del.width <= 32 && del.height <= 32 };
+  }, rowId), {});
+  check('no View button on the row', /view/i.test(lay.words || ''), false);
+  check('the bin sits to the LEFT of the photo', lay.binLeft, true);
+  check('…and is small', lay.binSmall, true);
   /* THE CONTROL. A build that simply locked the row would pass every check
      above it and be useless: the supplier figure is the office's own and
      must stay keyable. */
@@ -288,6 +311,19 @@ function rowState(id) {
   checkTrue('…and saying what to do with them',
             /tap a seed to add or remove/i.test(opened.cap));
   check('CONTROL · nothing is offered to save before anything is changed', opened.save, false);
+  // THE BAR IS UNDER THE PHOTO, never over it -- the office: 底下的挡住我视线.
+  const vp0 = page.viewportSize();
+  await safe(() => page.setViewportSize({ width: 900, height: 620 }));
+  await page.waitForTimeout(150);
+  const overlap = await safe(() => page.evaluate(() => {
+    const lb = document.getElementById('seed-photo-lightbox');
+    const cv = lb.querySelector('.seed-lb-canvas').getBoundingClientRect();
+    const bar = lb.querySelector('.seed-lb-bar').getBoundingClientRect();
+    return Math.round(cv.bottom - bar.top);
+  }), 999);
+  checkTrue('the button bar does not cover the photo (overlap ' + overlap + 'px)', overlap <= 0);
+  if (vp0) await safe(() => page.setViewportSize(vp0));
+  await page.waitForTimeout(150);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n2. Tap a seed to take it off, tap again to put one on');
@@ -314,9 +350,12 @@ function rowState(id) {
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n3. A corner moved takes seeds out of the count — and gives them back');
+  const back0recount = (await safe(() => page.evaluate(lbState), {})).recount;
   const dragged = await dragFromTo(page, 100, 100, 600, 600);
   const pulled = await safe(() => page.evaluate(lbState), {});
   checkTrue('the corner could be dragged', dragged);
+  check('CONTROL · Recount was not offered before a corner moved', back0recount, false);
+  check('a corner moved offers Recount', pulled.recount, true);
   checkTrue('seeds outside the outline leave the count', pulled.seeds < 9);
   checkTrue('…and are counted as outside rather than deleted', pulled.outside > 0);
   check('…outside plus inside is still every dot', (pulled.seeds + pulled.outside), 9);
@@ -327,6 +366,28 @@ function rowState(id) {
      in by mistake costs nothing. */
   check('dragging it back brings them back', back.seeds, 9);
   check('…with nothing left outside', back.outside, 0);
+  check('…and Recount goes away, the outline being the one it was counted with', back.recount, false);
+
+  // ───────────────────────────────────────────────────────────────────
+  console.log('\n3b. Recount counts again inside the outline as it now stands');
+  await dragFromTo(page, 100, 100, 600, 600);
+  await safe(() => page.evaluate(() => document.querySelector('.seed-lb-recount').click()));
+  await page.waitForFunction(() => {
+    const b = document.querySelector('.seed-lb-recount');
+    return b && b.style.display === 'none';
+  }, null, { timeout: 10000 }).catch(() => {});
+  const rec = await safe(() => page.evaluate(lbState), {});
+  check('after Recount every dot is inside the new outline', rec.outside, 0);
+  checkTrue('…the count is what lies inside it', rec.seeds != null && rec.seeds < 9);
+  check('…Recount is taken away again', rec.recount, false);
+  check('…and Save is offered to keep it', rec.save, true);
+  const recRow = await safe(() => page.evaluate(rowState, rowId), null);
+  check('CONTROL · the row still reads 9 — Recount writes nothing', recRow && recRow.rec, '9');
+  await safe(() => page.evaluate(() => document.querySelector('.seed-lb-cancel').click()));
+  await page.waitForTimeout(80);
+  const recUndo = await safe(() => page.evaluate(lbState), {});
+  check('Undo all puts back the nine it opened on', recUndo.seeds, 9);
+  check('…inside the outline it opened on', recUndo.outside, 0);
 
   // ───────────────────────────────────────────────────────────────────
   console.log('\n4. Save puts the new count on the row');
@@ -466,6 +527,39 @@ function rowState(id) {
   check('…as the flat picture it has always been', flat.image, true);
   check('…and not as a canvas with nothing on it', flat.canvas, false);
   checkTrue('…saying how to make it tickable', /recount/i.test(flat.cap));
+  /* THE ROW HAS NO RECOUNT ANY MORE, so the way to tick an old photo is on
+     the photo itself -- the office: 那些我还没按recount的 怎么办. */
+  const makeBtn = await safe(() => old.evaluate(() => {
+    const b = document.querySelector('#seed-photo-lightbox .seed-lb-makebar');
+    return !!b && getComputedStyle(b).display !== 'none' && /recount/i.test(b.textContent);
+  }), false);
+  check('the photo has a bar under it with Recount', makeBtn, true);
+  const ticked = await safe(() => old.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 200; c.height = 200;
+    const png = c.toDataURL('image/png');
+    window._seedUrlToDataUrl = async () => png;
+    window._uploadBagPhotos = async () => {};
+    document.querySelector('#seed-photo-lightbox .seed-lb-make').click();
+    await new Promise(r => setTimeout(r, 900));
+    const lb = document.getElementById('seed-photo-lightbox');
+    return { canvas: getComputedStyle(lb.querySelector('.seed-lb-canvas')).display !== 'none',
+             make: getComputedStyle(lb.querySelector('.seed-lb-makebar')).display !== 'none' };
+  }), {});
+  check('…and pressing it makes the dots tickable', ticked.canvas, true);
+  check('…and the button goes once they are', ticked.make, false);
+  const oldRowState = await safe(() => old.evaluate(rowState, oldRow), null);
+  check('no Recount on the row of an old photo either: delete it and count again', oldRowState && oldRowState.recountBtn, false);
+  const afterDel = await safe(() => old.evaluate(id => {
+    window.confirm = () => true;
+    window.deleteBagPhoto(id);
+    const r = document.getElementById(id);
+    const btn = r.querySelector('.t8-photo-btn');
+    return { btn: !btn.classList.contains('hidden'), label: btn.textContent.trim(),
+             chip: !r.querySelector('.t8-photo-actions').classList.contains('hidden') };
+  }, oldRow), {});
+  check('deleting the photo brings back the button for a new one', afterDel.btn, true);
+  checkTrue('…which counts a new photo', /count seeds/i.test(afterDel.label || ''));
+  check('…and the chip goes', afterDel.chip, false);
   await safe(() => old.evaluate(() => document.getElementById('seed-photo-lightbox').click()));
 
   // ───────────────────────────────────────────────────────────────────

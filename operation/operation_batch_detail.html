@@ -10327,17 +10327,21 @@
                              beside it, and a tap on the chip, both open the full
                              photo, which is where the dots are read and ticked.
                              Cover-cropped like the map it matches. -->
-                        <img class="t8-photo-thumb hidden mt-2 w-20 h-20 rounded-lg border border-[#e8dcc8] cursor-pointer" style="object-fit:cover;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
-                        <div class="t8-photo-actions hidden mt-2 grid grid-cols-2 gap-2">
-                            <!-- mjm-review-allow: THE PHOTO IS THE SEED COUNT, so a signed
-                                 report is the one it is most asked of. A verified Seed Audit
-                                 locks this whole tab, and a bag that TALLIED shows the button
-                                 and no thumbnail — so without this the picture behind "AI
-                                 counted 250" could not be looked at at all once anybody
-                                 signed. Viewing changes nothing; Delete beside it does, and
-                                 stays shut. -->
-                            <button type="button" class="mjm-review-allow text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="viewBagPhoto('${rowId}')">🔍 View</button>
-                            <button type="button" class="text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center gap-1" onclick="deleteBagPhoto('${rowId}')">🗑 Delete</button>
+                        <!-- THE PICTURE IS THE ONLY DOOR — the office: *"recount不用
+                             view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边
+                             就好 delete了才要出现upload new"*. A bag with a photo shows
+                             the chip and a small bin to its LEFT and nothing else; the
+                             chip opens the photo, where dots are ticked and corners
+                             moved. Delete clears it and Count Seeds comes back, which
+                             is the way to a new photo. The chip is a BUTTON carrying
+                             mjm-review-allow, so a signed report still opens its
+                             photo (the photo IS the seed count); the bin is not, and
+                             goes dead with the lock. -->
+                        <div class="t8-photo-actions hidden mt-2 flex items-start gap-1.5">
+                            <button type="button" class="t8-photo-del w-7 h-7 shrink-0 rounded-md border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center text-[12px]" onclick="deleteBagPhoto('${rowId}')" title="Delete this photo and its count" aria-label="Delete photo">🗑</button>
+                            <button type="button" class="mjm-review-allow t8-photo-open p-0 border-0 bg-transparent cursor-pointer" onclick="viewBagPhoto('${rowId}')" title="Tap to open the photo — tick dots and move corners there" aria-label="Open photo">
+                                <img class="t8-photo-thumb hidden w-20 h-20 rounded-lg border border-[#e8dcc8]" style="object-fit:cover;background:#fdfaf4" alt="bag seed photo with red dot per counted seed">
+                            </button>
                         </div>
                     </div>
                     <button type="button" class="w-10 h-[45px] rounded-lg border border-[#f8d7da] text-[#a83020] bg-white flex items-center justify-center hover:bg-[#f8d7da] shadow-sm self-end" onclick="removeSeedAuditRow('${rowId}')" title="Remove bag">✕</button>
@@ -10579,7 +10583,24 @@
                             if (x > 0) seed0(i - 1); if (x < w - 1) seed0(i + 1);
                             if (y > 0) seed0(i - w); if (y < h - 1) seed0(i + w);
                         }
-                        for (let i = 0; i < N; i++) if (!outside[i]) op[i] = 1;
+                        /* Only a hole the size of a seed is filled. A dark table round
+                           the paper (bag 17835: a dark green cloth on every side) cuts
+                           the whole sheet off from the border, and filling that made the
+                           paper one giant blob, too big to be a seed, so the count was 0. */
+                        const hole = new Uint8Array(N);
+                        for (let s = 0; s < N; s++) {
+                            if (op[s] || outside[s] || hole[s]) continue;
+                            const pix = [s], st = [s];
+                            hole[s] = 1;
+                            while (st.length) {
+                                const i = st.pop(), x = i % w, y = (i - x) / w;
+                                const nb = [];
+                                if (x > 0) nb.push(i - 1); if (x < w - 1) nb.push(i + 1);
+                                if (y > 0) nb.push(i - w); if (y < h - 1) nb.push(i + w);
+                                for (const j of nb) if (!op[j] && !outside[j] && !hole[j]) { hole[j] = 1; st.push(j); pix.push(j); }
+                            }
+                            if (pix.length <= 2500) for (const i of pix) op[i] = 1;
+                        }
 
                         // 4. connected blobs (4-connected)
                         const lab = new Int32Array(N);
@@ -10605,7 +10626,7 @@
                         const med = sizes.length ? (sizes.length % 2 ? sizes[mid] : (sizes[mid - 1] + sizes[mid]) / 2) : 0;
 
                         const poly = _seedQuadPx(quad, w, h);
-                        const points = [];
+                        const pxPts = [];
                         const toPt = (x, y) => [Math.round((y / h) * 1000), Math.round((x / w) * 1000)];
                         for (const pix of objs) {
                             {
@@ -10629,7 +10650,7 @@
                             if (pix.length <= 1.45 * med || (pix.length <= 2 * med && solid >= SEED_WAIST)) {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                                 continue;
                             }
                             // 6. big blob: split only where distance-transform peaks say two centres
@@ -10684,13 +10705,25 @@
                                 cents.push([x0 + sx / n, y0 + sy / n]);
                             }
                             if (cents.length > 1) {
-                                for (const c of cents) points.push(toPt(c[0], c[1]));
+                                for (const c of cents) pxPts.push([c[0], c[1]]);
                             } else {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                             }
                         }
+                        /* Two dots closer than half a seed are one seed. The split
+                           in step 6 can find two peaks a pixel or two apart on one
+                           seed, which draw as ONE dot and count as two (the office
+                           saw 251 on a tray of 250 with only 250 dots to see). Two
+                           real seeds touching sit about a seed apart, so they stay. */
+                        const halfSeed = med ? Math.sqrt(med / Math.PI) : 0;
+                        const kept = [];
+                        for (const q of pxPts) {
+                            if (kept.some(k => Math.hypot(k[0] - q[0], k[1] - q[1]) < halfSeed)) continue;
+                            kept.push(q);
+                        }
+                        const points = kept.map(q => toPt(q[0], q[1]));
                         resolve({ count: points.length, points });
                     } catch (e) {
                         console.warn('Local seed count failed:', e);
@@ -11185,7 +11218,7 @@
                 el.innerHTML = '';
                 hidePhotoUi();
                 _seedApplyCount(rowId);   // a row with no count takes a keyed one
-                if (btn) btn.innerHTML = '📷 Count Seeds';
+                if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.remove('hidden'); }
                 return;
             }
 
@@ -11221,25 +11254,18 @@
             if (match) {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#4a7a2e]';
                 el.innerHTML = `✓ Checked · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                /* A MATCHED ROW OFFERS THE BUTTON AND NOT THE PICTURE. This
-                   list is read by running down it for the one row that
-                   disagrees, and a thumbnail against every bag is what stops
-                   that working — twenty open pictures to find the one that
-                   matters. The mismatch keeps its picture open BECAUSE it is
-                   the row to look at. */
-                if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) actions.classList.toggle('hidden', !src);
             } else {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#a83020]';
                 el.innerHTML = `⚠️ Mismatch · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
-                else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) {
-                    if (src) actions.classList.remove('hidden');
-                    else     actions.classList.add('hidden');
-                }
             }
-            if (btn) btn.innerHTML = '📷 Recount';
+            /* EVERY BAG WITH A PHOTO SHOWS THE CHIP, matched or not, because
+               View is gone and the chip is now the only way to the photo.
+               With a photo there is no Recount and no View on the row — the
+               photo itself does both. Without one, the button is the way in. */
+            if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
+            else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
+            if (actions) actions.classList.toggle('hidden', !src);
+            if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.toggle('hidden', !!src); }
         }
 
         /* The chooser is opened by the BUTTON and not by this, so a page that
@@ -11316,21 +11342,81 @@
                      dots were never kept, which opens exactly as it always
                      did. */
                   + '<canvas class="seed-lb-canvas" style="display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:crosshair;touch-action:none;"></canvas>'
+                  /* A PHOTO COUNTED BEFORE THE DOTS WERE KEPT has none to tick, and
+                     the row has no Recount any more. This counts the CLEAN frame
+                     again, right here on the photo, and the dots become tickable. */
+                  + '<div class="seed-lb-makebar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;">'
+                  +   '<button type="button" class="seed-lb-make" style="height:34px;padding:0 18px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;">Recount</button>'
+                  + '</div>'
                   + '<div class="seed-lb-bar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:center;">'
                   +   '<span class="seed-lb-count" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:0 10px;white-space:nowrap;"></span>'
+                  /* RECOUNT WITH THE OUTLINE AS IT NOW STANDS — the office:
+                     *"我移动黄色角 底下要有button可以按recount"*. Dragging a
+                     corner only decides which dots COUNT; a seed the first
+                     count never saw (the outline cut it off) stays undotted.
+                     Shown only once a corner has moved since the last count. */
+                  +   '<button type="button" class="seed-lb-recount" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Recount</button>'
                   +   '<button type="button" class="seed-lb-cancel" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.45);cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Undo all</button>'
                   +   '<button type="button" class="seed-lb-save" style="display:none;height:34px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Save count</button>'
+                  + '</div>'
+                  /* SAVE OR NOT, ASKED WHEN AN ARROW LEAVES A CHANGED BAG — the
+                     office: *"如果我移动了 然后按右边箭头 要有pop out 问我 save or
+                     unsave, save的话就save了就下一张图"*. A confirm() could only say
+                     go or stay, and stay meant pressing Save count and then
+                     opening the next bag by hand. */
+                  + '<div class="seed-lb-ask" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:5;">'
+                  +   '<div style="background:#fff;color:#3d2610;border-radius:16px;padding:20px 22px;max-width:340px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center;">'
+                  +     '<div class="seed-lb-ask-t" style="font-size:14px;font-weight:900;margin-bottom:6px;"></div>'
+                  +     '<div style="font-size:12px;color:#7a6650;margin-bottom:16px;">You changed the dots or the corners on this bag.</div>'
+                  +     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
+                  +       '<button type="button" class="seed-lb-ask-save" style="height:36px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Save</button>'
+                  +       '<button type="button" class="seed-lb-ask-drop" style="height:36px;padding:0 16px;border-radius:9999px;background:#fff;color:#a33;border:1px solid #d9b3b3;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Don\'t save</button>'
+                  +       '<button type="button" class="seed-lb-ask-cancel" style="height:36px;padding:0 16px;border-radius:9999px;background:transparent;color:#7a6650;border:1px solid #d6c8b4;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Cancel</button>'
+                  +     '</div>'
+                  +   '</div>'
                   + '</div>';
                 document.body.appendChild(lb);
+                const ask = lb.querySelector('.seed-lb-ask');
+                ask.addEventListener('click', e => e.stopPropagation());
+                lb.querySelector('.seed-lb-ask-cancel').addEventListener('click', () => { ask.style.display = 'none'; lb._askTo = null; });
+                lb.querySelector('.seed-lb-ask-drop').addEventListener('click', () => {
+                    const to = lb._askTo; ask.style.display = 'none'; lb._askTo = null;
+                    if (to != null) _seedLightboxAt(to);
+                });
+                lb.querySelector('.seed-lb-ask-save').addEventListener('click', async e => {
+                    const b = e.currentTarget, to = lb._askTo;
+                    if (b.disabled) return;
+                    b.disabled = true; b.textContent = 'Saving…';
+                    let ok = false;
+                    try { ok = await _seedEditSave({ stay: true }); }
+                    finally { b.disabled = false; b.textContent = 'Save'; }
+                    ask.style.display = 'none'; lb._askTo = null;
+                    if (ok && to != null && lb.style.display === 'flex') _seedLightboxAt(to);
+                });
                 const closeBtn = lb.querySelector('.seed-lb-close');
                 const cmp = lb.querySelector('.seed-lb-compare');
                 cmp.addEventListener('click', e => { e.stopPropagation(); _seedLightboxShow(!lb._clean); });
+                const make = lb.querySelector('.seed-lb-make');
+                make.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    const id = lb._rowId, at = lb._i;
+                    if (!id || make.disabled) return;
+                    make.disabled = true; make.textContent = 'Counting…';
+                    try { await recountBagPhoto(id); }
+                    finally { make.disabled = false; make.textContent = 'Recount'; }
+                    const st = seedAuditPhotoState[id];
+                    if (lb._rowId !== id || !st || !Array.isArray(st.points) || !st.points.length) return;
+                    lb._dotted = st.photoBase64 || st.photoUrl || lb._dotted;
+                    lb._cleanSrc = st.sourceBase64 || st.sourceUrl || lb._cleanSrc;
+                    _seedEditSetup(id, at);
+                });
                 const img = lb.querySelector('img');
                 const cv  = lb.querySelector('.seed-lb-canvas');
                 const hide = () => {
                     lb.style.display = 'none';
                     img.removeAttribute('src');
                     lb._seq = []; lb._edit = null; lb._rowId = null;
+                    lb.querySelector('.seed-lb-makebar').style.display = 'none';
                 };
                 /* A DOT TICKED AND NOT SAVED MUST NOT GO QUIETLY. The ✕ and
                    Esc ASK; the backdrop does NOTHING while there are changes,
@@ -11352,6 +11438,7 @@
                 cv.addEventListener('pointercancel', _seedEditUp);
                 lb.querySelector('.seed-lb-save').addEventListener('click', e => { e.stopPropagation(); _seedEditSave(); });
                 lb.querySelector('.seed-lb-cancel').addEventListener('click', e => { e.stopPropagation(); _seedEditUndo(); });
+                lb.querySelector('.seed-lb-recount').addEventListener('click', e => { e.stopPropagation(); _seedEditRecount(); });
                 /* A STEP IS NOT A CLICK ON THE BACKDROP. The whole sheet
                    closes on a click, so an arrow that did not stop the event
                    would page and shut in the same press. */
@@ -11362,6 +11449,10 @@
                    for it and a picture has no reading direction. */
                 document.addEventListener('keydown', e => {
                     if (lb.style.display !== 'flex') return;
+                    if (lb.querySelector('.seed-lb-ask').style.display === 'flex') {
+                        if (e.key === 'Escape') { lb.querySelector('.seed-lb-ask').style.display = 'none'; lb._askTo = null; }
+                        return;
+                    }
                     if (e.key === 'Escape') { tryClose(); return; }
                     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); _seedLightboxGo(-1); }
                     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); _seedLightboxGo(1); }
@@ -11401,8 +11492,12 @@
             if (!lb || !lb._seq || lb._seq.length < 2) return;
             const i = lb._i + step;
             if (i < 0 || i >= lb._seq.length) return;
-            if (lb._edit && lb._edit.dirty &&
-                !confirm('Go to the next bag without keeping the dots you changed?')) return;
+            if (lb._edit && lb._edit.dirty) {
+                lb._askTo = i;
+                lb.querySelector('.seed-lb-ask-t').textContent = 'Save bag ' + _seedBagLabel(lb._rowId) + '?';
+                lb.querySelector('.seed-lb-ask').style.display = 'flex';
+                return;
+            }
             _seedLightboxAt(i);
         }
 
@@ -11448,10 +11543,18 @@
             const st = seedAuditPhotoState[rowId];
             if (!lb || !st) return;
             const cap = lb.querySelector('.seed-lb-cap');
+            const make = lb.querySelector('.seed-lb-makebar');
+            if (make) make.style.display = 'none';
             if (!Array.isArray(st.points) || !st.points.length) {
+                const row = document.getElementById(rowId);
+                const locked = !!(row && row.closest('.mjm-locked'));
+                const hasClean = !!(st.sourceBase64 || st.sourceUrl);
                 if (cap && st.aiCount != null) {
-                    cap.textContent = 'Red dot = 1 seed counted · press Recount to make them tickable';
+                    cap.textContent = hasClean
+                        ? 'Red dot = 1 seed counted · press Recount to tick the dots'
+                        : 'Red dot = 1 seed counted · delete the photo and take a new one to tick the dots';
                 }
+                if (make && hasClean && !locked) { make.style.display = 'flex'; lb.style.paddingBottom = '118px'; }
                 return;
             }
             let clean = st.sourceBase64;
@@ -11478,7 +11581,11 @@
                 quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
                 was: { pts: st.points.map(p => [p[0], p[1]]),
                        quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null },
-                dirty: false, drag: -1, downAt: null, moved: false
+                dirty: false, drag: -1, downAt: null, moved: false,
+                /* The outline the dots on screen were COUNTED with. A corner
+                   moved off it is what offers Recount. */
+                countedQuad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
+                clean
             };
             const cv = lb.querySelector('.seed-lb-canvas');
             cv.width = img.width; cv.height = img.height;
@@ -11521,6 +11628,9 @@
                 img.style.display = 'none'; img.removeAttribute('src');
                 cv.style.display = '';
                 bar.style.display = 'flex';
+                /* The bar sits UNDER the photo, never over it: the office
+                   could not see the bottom rows or corner 4 behind it. */
+                lb.style.paddingBottom = '118px';
                 lb.querySelector('.seed-lb-compare').style.display = '';
                 lb.querySelector('.seed-lb-compare').textContent = lb._clean ? 'Show dots' : 'Hide dots';
                 _seedEditDraw();
@@ -11530,6 +11640,7 @@
             lb._clean = on;
             cv.style.display = 'none';
             bar.style.display = 'none';
+            lb.style.paddingBottom = '24px';
             img.style.display = '';
             img.src = on ? lb._cleanSrc : lb._dotted;
             lb.querySelector('.seed-lb-compare').textContent = on ? 'Show AI dots' : 'Hide AI dots';
@@ -11620,6 +11731,7 @@
             lb.querySelector('.seed-lb-count').textContent =
                 inside.toLocaleString() + ' seeds' + (out ? ` · ${out.toLocaleString()} outside` : '');
             lb.querySelector('.seed-lb-save').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-recount').style.display = (!lb._clean && _seedQuadMoved(ed)) ? '' : 'none';
             lb.querySelector('.seed-lb-cancel').style.display = ed.dirty ? '' : 'none';
             lb.querySelector('.seed-lb-cap').textContent = lb._clean
                 ? 'Original photo · dots hidden'
@@ -11727,11 +11839,50 @@
         /* Back to the dots and the outline this bag was opened on. The way
            back from a mis-tap must not be the Recount button, which throws
            away every tap that was right. */
+        function _seedQuadMoved(ed) {
+            if (!ed || !ed.quad) return false;
+            const a = ed.quad, b = ed.countedQuad;
+            if (!b) return true;
+            return a.some((p, k) => p[0] !== b[k][0] || p[1] !== b[k][1]);
+        }
+
+        /* Counts the clean frame again inside the outline as it NOW stands,
+           with the very counter the first count used (`_seedCountLocal`),
+           and puts its dots on screen. Nothing is written: the bar then
+           offers Save count as after any other change, and Undo all still
+           goes back to the dots this bag was opened on. Taps made before
+           the recount are replaced, so it asks first where there are any. */
+        async function _seedEditRecount() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || !ed.quad || !ed.clean) return;
+            const tapped = ed.pts.length !== ed.was.pts.length
+                || ed.pts.some((p, k) => p[0] !== ed.was.pts[k][0] || p[1] !== ed.was.pts[k][1]);
+            if (tapped && !confirm('Recount replaces the dots you added or removed by hand. Recount anyway?')) return;
+            const btn = lb.querySelector('.seed-lb-recount');
+            btn.disabled = true; btn.textContent = 'Counting…';
+            const quad = ed.quad.map(p => [p[0], p[1]]);
+            try {
+                const local = await _seedCountLocal(ed.clean, quad);
+                if (lb._edit !== ed) return;          // closed or paged meanwhile
+                ed.pts = local.points.map(p => [p[0], p[1]]);
+                ed.countedQuad = quad;
+                ed.dirty = true;
+                _seedEditDraw();
+                showToast(`Recounted: ${local.points.length.toLocaleString()} seeds inside the outline. Press Save count to keep it.`, 'success');
+            } catch (err) {
+                console.warn('Recount failed:', err);
+                showToast('Recount failed: ' + (err.message || err) + ' — the dots are as they were.', 'warn');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Recount';
+            }
+        }
+
         function _seedEditUndo() {
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed) return;
             ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
             ed.quad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
+            ed.countedQuad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
             ed.dirty = false;
             _seedEditDraw();
         }
@@ -11740,11 +11891,12 @@
            a row whose figure says 248 over a photo carrying 250 dots is a row
            that disagrees with itself. The stored URL goes with it and is
            uploaded again, the same way a recount's does. */
-        async function _seedEditSave() {
+        async function _seedEditSave(opts) {
+            const stay = !!(opts && opts.stay);
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             const rowId = lb && lb._rowId;
             const st = rowId && seedAuditPhotoState[rowId];
-            if (!ed || !st) return;
+            if (!ed || !st) return false;
             const saveBtn = lb.querySelector('.seed-lb-save');
             saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
             try {
@@ -11774,15 +11926,22 @@
                 ed.dirty = false;
                 _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId);
+                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
+                /* SAVED FROM THE ARROW'S QUESTION: the lightbox stays open and
+                   goes on to the next bag, and the upload runs behind it. */
+                if (stay) {
+                    _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                    return true;
+                }
                 lb.style.display = 'none';
                 lb._edit = null; lb._seq = []; lb._rowId = null;
                 lb.querySelector('img').removeAttribute('src');
-                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
                 /* The count IS saved by here, so an upload that fails must
                    not fall into the catch and say it was not. It has its own
                    answer — the row reads "photo upload failed, will retry on
                    Save" — and Save Seed Audit Report is still the fallback. */
                 await _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                return true;
             } catch (err) {
                 console.warn('Saving the edited count failed:', err);
                 /* `error` on this page means ONE thing — what you keyed is not
@@ -11790,6 +11949,7 @@
                    before a single field is written, so the dots are still on
                    screen and still tickable. */
                 showToast('Nothing was saved: ' + (err.message || err) + ' — the dots are still on the photo.', 'error');
+                return false;
             } finally {
                 saveBtn.disabled = false; saveBtn.textContent = 'Save count';
             }
