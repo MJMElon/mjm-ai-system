@@ -408,123 +408,122 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   eq('and it wrote the figure that was signed, unchanged',
      saved.filter(s => s.startsWith('P42:')), ['P42:162']);
 
-  /* ── 8 · READ-ONLY STAYS LIVE ────────────────────────────────────
-     The office, over their own U7 card carrying ✓ VERIFIED BY ESTHER WONG
-     SZE QI · 14 NOV 2026 with its Show button greyed:
+  /* ── 8 · A MOVEMENT IS A LINE UNDER ITS P-R ROW, SIGNED ON ITS OWN ──
+     The office (Dec 2026): "transfer & pr culling 有办法merge吗？图一的133和
+     图二的133是重复数据来的" and "转一次verify一次". So U7's 280 into U7-R is
+     drawn ONCE, as a line under U7-R, not again on a U7 card; the card's
+     Balance is gone; each movement carries its own sign-off; a signature
+     from before (U7|transfer, the whole card) still counts for the line; and
+     a second movement in is added from the row itself.
 
-         "verify了还是要可以按show"
-
-     A Transfer Data card is verified in its own right, so the signature
-     shuts it — and the CSS greys every button inside, which is right for
-     "+ Another from U7" and wrong for Show, which only unfolds movements
-     that are already there.
-
-     "+ ANOTHER FROM U7" IS THE CONTROL and the whole section rests on it:
-     Show carries .mjm-review-allow, so "it is live" is true by construction
-     and says nothing about whether the lock landed at all. The write going
-     dead is what proves it did. The disabled quantity box says the same
-     thing a second way.
-
-     AND THE PRESS IS ASKED, not only the paint. A button that is clickable
-     and does nothing is the same screen to the person pressing it.        */
-  console.log('\n── 8 · A VERIFIED TRANSFER CARD STILL OPENS ──');
-  const card = await safe(() => page.evaluate(async () => {
+     THE CONTROL is the line's own quantity box being live before anybody
+     signs, and U7-R's drone count staying live after the LINE is signed: a
+     build that shut everything would otherwise pass every check here. */
+  console.log('\n── 8 · A MOVEMENT IS A LINE UNDER ITS P-R ROW ──');
+  const mv = await safe(() => page.evaluate(async () => {
     switchTab(6);
     await new Promise(r => setTimeout(r, 2600));
-    /* The sub-tab the office is standing on. The tab opens on Main Culling
-       and the Transfer Data panel is display:none behind it — so without
-       this the card has no box at all, and a check about what a finger
-       would hit is asking about something nobody can see. */
     switchT6SubTab('transferdata');
     await new Promise(r => setTimeout(r, 400));
-    /* The card is found by its PLOT, never by position: this batch has a
-       B9 card and a U7-R one too, and a positional read would answer about
-       whichever the tab happened to draw first. */
-    const cards = Array.from(document.querySelectorAll('[id^="t6-row-"][id$="-tdata"]'))
-      .filter(c => !c.classList.contains('hidden'));
-    const el = cards.find(c => {
-      const i = parseInt(String(c.id).replace('t6-row-', '').replace('-tdata', ''), 10);
-      const p = (typeof t6_plotData !== 'undefined' && t6_plotData[i]) || null;
-      return p && String(p.plot || '').trim().toUpperCase() === 'U7';
-    });
-    if (!el) return { missing: true, drew: cards.map(c => c.id) };
-    const idx  = parseInt(String(el.id).replace('t6-row-', '').replace('-tdata', ''), 10);
-    const read = () => {
-      const show = document.getElementById(`t6-row-${idx}-tr-toggle`);
-      const body = document.getElementById(`t6-row-${idx}-tr-body`);
-      const add  = Array.from(el.querySelectorAll('button'))
-        .find(b => /addT6TransferRecord/.test(b.getAttribute('onclick') || ''));
-      const rm   = Array.from(el.querySelectorAll('button'))
-        .find(b => /removeT6TransferRecord/.test(b.getAttribute('onclick') || ''));
-      const qty  = el.querySelector('.t6-tr-qty');
-      const live = b => !!(b && getComputedStyle(b).pointerEvents !== 'none');
-      return {
-        locked:   el.classList.contains('mjm-locked'),
-        mark:     el.dataset.rowVer === '1',
-        showLive: live(show),
-        addLive:  live(add),
-        rmLive:   live(rm),
-        qtyOff:   !!(qty && qty.disabled),
-        hidden:   !!(body && body.classList.contains('hidden')),
-        label:    show ? (show.innerText || '').trim() : null
-      };
+    const idxOf = (pl) => t6_plotData.findIndex(x => String(x.plot).trim().toUpperCase() === pl);
+    const u7 = idxOf('U7'), r7 = idxOf('U7-R');
+    const card = document.getElementById(`t6-row-${u7}-tdata`);
+    const row  = document.getElementById(`t6-row-${r7}`);
+    if (!row) return { missing: true };
+    const lines = () => Array.from(row.querySelectorAll('.t6-move-line'));
+    const line = lines()[0];
+    if (!line) return { noLine: true };
+    const q = line.querySelector('.t6-mv-qty');
+    const live = el => !!(el && !el.disabled && getComputedStyle(el).pointerEvents !== 'none');
+    const map = row.querySelector('.t6-map-qty');
+    const out = {
+      cardShown: !!(card && !card.classList.contains('hidden')),
+      balanceGone: !document.querySelector('[id$="-tdata-balance"]'),
+      nLines: lines().length,
+      from: (line.querySelector('.t6-mv-from') || {}).textContent || '',
+      qty: q ? q.value : null,
+      key: line.dataset.moveKey || '',
+      qtyLive0: live(q)
     };
-
-    const before = read();
+    /* An OLD whole-card signature still covers the line. First, while the
+       tab has nothing unsaved on it — a sign-off refuses an unsaved tab, and
+       pressing + Transfer in below makes it one. */
     await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 500));
-    const shut = read();
-
-    /* THE PRESS, ASKED THE WAY A FINGER ASKS IT. `el.click()` is not a
-       press: it runs the handler whatever the stylesheet says, so it
-       passes just as green over a button `pointer-events:none` has made
-       unreachable — which IS the fault. elementFromPoint is the honest
-       question: if somebody put a finger in the middle of this button,
-       what would they hit? */
-    const show = document.getElementById(`t6-row-${idx}-tr-toggle`);
-    // Scrolled to, because a person scrolls to it — and elementFromPoint
-    // answers in VIEWPORT coordinates, so a button below the fold reads as
-    // unreachable whatever the stylesheet says.
-    if (show) show.scrollIntoView({ block: 'center' });
-    await new Promise(r0 => setTimeout(r0, 150));
-    const r = show ? show.getBoundingClientRect() : null;
-    const hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
-    const reached = !!(hit && show && (hit === show || show.contains(hit)));
-    const hitWhat = hit ? (hit.tagName + '.' + String(hit.className).slice(0,50) + '#' + (hit.id||'')) : 'null';
-    const rectWas = r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
-    if (show) show.click();
-    await new Promise(r2 => setTimeout(r2, 250));
-    const pressed = Object.assign(read(), { reached, hitWhat, rectWas });
-
+    out.legacyLocks = line.classList.contains('mjm-locked');
     await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 400));
-    const back = read();
-    return { before, shut, pressed, back };
+    out.legacyBack = live(q);
+    // Signed on its own.
+    await MJMReview.rowVerify(6, encodeURIComponent(out.key));
+    await new Promise(r => setTimeout(r, 500));
+    out.lineLocked = line.classList.contains('mjm-locked');
+    out.qtyOff = !!q.disabled;
+    out.lineChip = !!line.querySelector(':scope > .mjm-row-review .mjm-row-chip-ok');
+    out.rowStillLive = live(map) && !row.classList.contains('mjm-locked');
+    out.addLive = live(row.querySelector('.t6-move-add select'));
+    // A second movement in, from the row: B9 → U7-R.
+    const sel = row.querySelector('.t6-move-add select');
+    sel.value = String(idxOf('B9'));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 400));
+    const row2 = document.getElementById(`t6-row-${idxOf('U7-R')}`);
+    const ls = Array.from(row2.querySelectorAll('.t6-move-line'));
+    out.nAfterAdd = ls.length;
+    out.secondFrom = ls[1] ? (ls[1].querySelector('.t6-mv-from') || {}).textContent : '';
+    out.secondLive = live(ls[1] && ls[1].querySelector('.t6-mv-qty'));
+    out.firstStillSigned = !!(ls[0] && ls[0].classList.contains('mjm-locked'));
+    out.b9CardShown = !!(document.getElementById(`t6-row-${idxOf('B9')}-tdata`) &&
+                         !document.getElementById(`t6-row-${idxOf('B9')}-tdata`).classList.contains('hidden'));
+    // Take the new one off again, and the first signature off.
+    ls[1] && ls[1].querySelector('.t6-mv-del').click();
+    await MJMReview.rowUnverify(6, encodeURIComponent(out.key));
+    await new Promise(r => setTimeout(r, 400));
+    const l0 = document.getElementById(`t6-row-${idxOf('U7-R')}`).querySelector('.t6-move-line');
+    out.backLive = live(l0 && l0.querySelector('.t6-mv-qty'));
+    /* Add Record asks BOTH ends, and a movement into a -R plot lands as a
+       line under that row rather than on a card. */
+    askT6TransferSource();
+    const ask = document.getElementById('t6-tr-ask');
+    const fromSel = ask.querySelector('.t6-ask-from'), toSel = ask.querySelector('.t6-ask-to');
+    out.askHasTo = !!toSel;
+    if (fromSel && toSel) {
+      fromSel.value = String(idxOf('B9')); fromSel.dispatchEvent(new Event('change', { bubbles: true }));
+      out.waitsForTo = !ask.classList.contains('hidden');
+      toSel.value = 'U7-R'; toSel.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 400));
+      const rr = document.getElementById(`t6-row-${idxOf('U7-R')}`);
+      out.addRecLines = rr ? rr.querySelectorAll('.t6-move-line').length : 0;
+      const ls2 = rr ? Array.from(rr.querySelectorAll('.t6-move-line')) : [];
+      ls2.slice(1).forEach(l => l.querySelector('.t6-mv-del').click());
+    }
+    /* LAST, because it leaves the tab with unsaved keying and a sign-off
+       refuses an unsaved tab: typing into the line writes the record. */
+    const q0 = l0 && l0.querySelector('.t6-mv-qty');
+    if (q0) { q0.value = '281'; q0.dispatchEvent(new Event('input', { bubbles: true })); }
+    const rec = card.querySelector('.t6-transfer-rec');
+    out.recQty = rec ? rec.querySelector('.t6-tr-qty').value : null;
+    return out;
   }), { missing: true });
 
-  check('the tab drew the office U7 transfer card', card.missing !== true);
-  check('CONTROL — before anybody signs, both buttons are live',
-        card.before && card.before.addLive === true && card.before.showLive === true);
-  check('a signed card carries the lock', card.shut && card.shut.locked === true);
-  check('and the mark saying the SIGNATURE put it there', card.shut && card.shut.mark === true);
-  check('CONTROL — + Another from U7 goes dead, so the lock really landed',
-        card.shut && card.shut.addLive === false);
-  check('and the ✕ on a movement with it', card.shut && card.shut.rmLive === false);
-  check('and the quantity box cannot be typed into', card.shut && card.shut.qtyOff === true);
-  check('AND SHOW IS STILL LIVE — "verify了还是要可以按show"',
-        card.shut && card.shut.showLive === true);
-  check('a finger landing on it reaches the button and nothing over it',
-        card.pressed && card.pressed.reached === true);
-  /* A failure here says WHAT was in the way, because the two causes want
-     opposite answers: an element over the button is the fault, and a button
-     with no box at all is the harness standing on the wrong sub-tab. */
-  if (!(card.pressed && card.pressed.reached))
-    console.log('       what a finger hits: ' + ((card.pressed && card.pressed.hitWhat) || '?')
-              + '   the button box [l,t,w,h]: ' + JSON.stringify((card.pressed && card.pressed.rectWas) || null));
-  check('and the press opens the list, which is what live has to mean',
-        card.pressed && card.shut && card.shut.hidden === true && card.pressed.hidden === false);
-  check('and the button then reads Hide', card.pressed && card.pressed.label === 'Hide');
-  check('unverify opens the card again', card.back && card.back.addLive === true);
+  check('U7-R carries its movement as a line', mv.missing !== true && mv.noLine !== true && mv.nLines === 1);
+  check('the line says it came from U7, 280', mv.from === 'U7' && mv.qty === '280');
+  check('and U7 has no card of its own any more — 280 is drawn once', mv.cardShown === false);
+  check('no Balance on any transfer card', mv.balanceGone === true);
+  check('the line key names both ends and the day', mv.key === 'U7|transfer|U7-R|2026-12-12');
+  check('CONTROL — before anybody signs, the line can be typed into', mv.qtyLive0 === true);
+  check('typing into the line writes the record behind it', mv.recQty === '281');
+  check('a signed line is shut', mv.lineLocked === true && mv.qtyOff === true);
+  check('and carries its own sign-off', mv.lineChip === true);
+  check('CONTROL — U7-R\'s own culling is not shut by it', mv.rowStillLive === true);
+  check('and + Transfer in stays live', mv.addLive === true);
+  check('+ Transfer in from B9 adds a second line to U7-R, no new card', mv.nAfterAdd === 2 && mv.secondFrom === 'B9' && mv.b9CardShown === false);
+  check('the new line is open while the first stays signed', mv.secondLive === true && mv.firstStillSigned === true);
+  check('unverify opens the line again', mv.backLive === true);
+  check('Add Record asks where to as well as where from', mv.askHasTo === true && mv.waitsForTo === true);
+  check('and a movement into U7-R lands as a line under U7-R', mv.addRecLines === 2);
+  check('an OLD U7|transfer signature still covers the line', mv.legacyLocks === true);
+  check('and taking it off opens it again', mv.legacyBack === true);
 
   /* ── 8b · A -R ROW IS A MAIN CULLING ROW WITH A FROM PLOT COLUMN ──
      The office (Dec 2026): "我要和main plot culling 一样 只不过变成R-plot,
@@ -548,7 +547,7 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 500));
     const after = live(), rowLocked = row.classList.contains('mjm-locked');
-    const boxes = row.querySelectorAll('.mjm-row-review').length;
+    const boxes = row.querySelectorAll(':scope > .mjm-row-review').length;
     await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 400));
     return { slot: !!row.closest('.t6-tr-dest-slot'), pr: !!row.closest('#t6-plot-rows-transferplot'),

@@ -17360,3 +17360,31 @@ a slot still holds. `_rowOwns` stays: a card's lock and chip box skip any
 row nested inside it. Signing a source plot's movements does not lock the
 -R row; a whole-tab verify still does. Section 8b of
 `tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.
+
+### And the movements live in the P-R row, one sign-off each
+
+The office: *"transfer & pr culling 有办法merge吗？图一的133和图二的133是重复
+数据来的"*, *"图一的balance好像也不需要show"*, *"…接下来又同个batch的plot要转入
+B1-R就不用add new record了"*, *"转一次verify一次"*. A movement into a -R plot
+is drawn ONCE, as a line under that -R row (From, Date, Qty, ✕, its own
+Verify), with **+ Transfer in from** at the foot of the row for the next one.
+
+- **The lines are PROXIES** (`t6RenderMoveLines`, `t6PaintMoveLine`): the
+  real `.t6-transfer-rec` still lives in its source plot's container and is
+  hidden (`t6-rec-proxied`), so `saveTab6`, the balance and the duplicate
+  check read exactly what they read before. Typing in a line writes the
+  record and calls the record's own handler.
+- **A Transfers card shows only movements with no P-R row** (into a main
+  plot, 2 in live data). Its Balance is gone. Add Record asks From AND To.
+- **Each movement is signed on its own**, key `SRC|transfer|DEST|DATE`
+  (`t6MoveKey`). An old whole-card signature (`SRC|transfer`, 131 rows on
+  the database) still covers every movement out of that plot (`_rowSig`,
+  `_t6LegacyTransferKey`); unverifying one of those removes the old
+  signature and says the sibling movements need verifying again.
+- **Life of Seedlings reads both keys** (`_losVerKey` keeps the movement
+  key whole; `_losLineSigned` checks `SRC|TRANSFER|DEST|DATE` off the
+  line's `plot_name` and `transaction_date`). The two read-only SQL checks
+  still count any `|transfer` signature as covering its source.
+
+Section 8 of `tests/a_verified_row_is_shut.cjs`. Nothing to run in the
+database.
