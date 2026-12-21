@@ -8190,6 +8190,73 @@ boundary check passes and sections 7, 8 and 8b were never asked), and the
 `SECTION` reader read a cell's `textContent` and globbed `1,000Planted 800`
 into one string. Both read the thing itself now.
 
+####### AND THE OFFICE PAIRS IT BY HAND: 我可以drag过去
+
+The office read the comparison and offered a better rule than the one it
+uses — *"例如B9 做了三个工作并且发出去了 然后下个月B9 transplant进来了 我可以
+drag 过去 你就会知道 原来这两个是一起的"*. The month floor is a GUESS; they
+know which delivery the bags were filled for.
+
+**AND IT IS A CREW'S PAY, not a tidier figure.** A send is made before anybody
+knows which batch will come — *"就算有苗 我们也不知道会出哪一个batch的苗"* — so
+the record the conductor saves against it carries **no batch**, and
+`missingJobs` reads a record with no batch as covering **every batch, for
+ever**. So the SECOND delivery into that plot would never ask for its new
+filling or its new lining: the bags really are filled a second time and nobody
+is ever asked to record it. That hole was named one message earlier and this
+is what shuts it. Section 8c drives it through the shipped `missingJobs`:
+before pairing a second delivery asks for `transplanting` alone, after it asks
+for all four.
+
+**NOTHING TO RUN IN THE DATABASE.** `nops_transplant_sends.batch_name` has
+been a column since the table was created and `tpAddGo` has always written
+`null` into it; the phone already reads it (`transplantSendsBy`), and this
+page already has UPDATE on `nops_transplant_field_records` (the crew
+correction on Worker Record uses it).
+
+Seven things in it, and five are rules this file already has:
+
+- **IT WRITES THE BATCH AND NOTHING ELSE.** *The office writes the TICK and
+  never the crew* still holds: the day, the plot, the job, the month, the
+  quantity and the crew are untouched. **`nops_transplant_clear_check` names
+  those six and not the batch**, which was read out of the shipped trigger
+  rather than assumed — so **a month already agreed stays agreed**, and the
+  test asserts the three `checked_at` are still standing afterwards.
+- **IT NEVER WRITES OVER A FULL CELL.** Only a record carrying NO batch is
+  stamped — a record that names one is the conductor's own answer, saved
+  after the transplant with the card naming it. **`blanket_spray` at batch
+  277 is the test's control** and the section means nothing without it: a
+  build that stamped every record would pass every other check.
+- **A HAND PAIRING WINS over the month floor**, which is the Seed Delivery
+  Schedule's own shape (`nops_seed_delivery_links`): the rule matches, a hand
+  link wins. Once paired, `tpPlanted` reads exactly those arrivals and the
+  floor is not consulted.
+- **A DRAG *AND* A PRESS.** The office asked for a drag and the gesture is
+  there — the chip is dragged onto the plot's own cell, so it reads as
+  putting the delivery onto the plot — but this page is opened on a phone,
+  where there is no drag, so the chip is pressable too.
+- **THE WAY BACK IS A ✕**, and it takes the batch off **exactly the records
+  the pairing wrote** (`.eq('batch_name', <the old list>)`), never a record
+  that named a batch of its own.
+- **THE CHIPS ARE DRAWN ONLY FOR SOMEBODY WHO MAY SEND**, and the paint is
+  not the gate: `tpPairBatch` is in `FN_NEED` and asks again inside itself.
+  Section 6e calls it straight out of the console on a login without the
+  tick. The drag handlers are deliberately NOT in `FN_NEED` — they write
+  nothing, and wrapping a `dragover` would be refusing a mouse move.
+- **THE FLOOR FOR THE CHIPS IS THE EARLIEST MONTH any job of the plot went
+  across**, where the comparison's is each job's own: one plot is one round on
+  the ground, so a per-job floor would hide a candidate arrival from the one
+  chip that could pair it.
+
+**It is 86 checks and 6 fail on the build before the pairing**, each by name.
+The harness stub had to start **applying** an update, with `.eq`, `.in` and
+`.is` as real predicates: one that recorded the write and left the row alone
+would sign off a pairing the database never made, and every check that
+re-reads afterwards — which is all of them — would be asking about nothing.
+One check had to be narrowed from *nothing was written* to *nothing in these
+two tables*, because the page's own schedule sync upserts `nops_maint_records`
+on every load and a failure on that reports the wrong thing.
+
 **Nothing to run in the database** — the table and its rows are unchanged, and
 nothing had been sent on the live database when this landed (`sends` read 0),
 so no row was orphaned. `tests/three_jobs_go_ahead_of_the_verify.cjs` is 49
