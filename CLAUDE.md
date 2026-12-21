@@ -17273,3 +17273,26 @@ system knows filled in, what only they know keyed by hand.
 **A seed order can be READ off its PO** (*"我只要Upload PO，然后你就用OCR来Read里面的内容"*). **Upload PO** beside + New Order on the Seed Delivery Schedule takes a PDF or photos and reads them with FREE OCR in the browser (`nursery_ops/po_ocr.js`, `MJMPoOcr`): pdf.js for a PDF with text in it (exact), Tesseract for a photo or a scanned page (can misread, and the banner says so), both from jsdelivr and loaded only on the first press. No key and no server: the office asked for free OCR after the project turned out to have no `ANTHROPIC_API_KEY` (so `supabase/functions/scan-seed-po`, still deployed, is called by nothing). `parse()` is pure and rule based: the PO number off a PO No / Purchase Order label, the order date off a Date line that is not a delivery date, supplier and breed matched against the spellings already in use (never MJM itself), every MONTH and YEAR paired with its seeds (a line with a month and seeds; several pairs on one line; months across one line and the seeds under them; `Apr-26`, `04/2026`, `30K`; a month with no year takes the year written above it, else the order year, the next year for a month before the order month), stored as the last day of the month; seeds are whole numbers of 500 or more, money, references and postcodes are not (a whole number written `10,000.00` counts when SEEDS follows it, the office own PO layout, PO 023115), an FOC line left out and named in the remark, and an item line carrying the whole order dropped when a schedule under it adds up to the total. The banner offers the text that was read. It writes NOTHING: the ordinary order form opens filled in (PO number, date, supplier, breed, one row per delivery with FOC left out of the seeds, remark) under a blue box saying what to check, what could not be read and whether that PO number is already on the schedule, and the order is stored only by Save, through the same save and the same refusals as a typed order. The supplier and breed spellings already in use are sent as hints, so the match to Seeds In keeps working. **The PO file is KEPT with the order** (*"PO文件也要保存在订单里, 可以View"*): on Save every new file is uploaded to `documents/seed_po/<year>/` and listed in `nops_seed_orders.po_files` (`{url, path, name, at, by}`, `shared/RUN_ME_seed_order_po_files.sql`); the order form lists them with View, + Attach PO adds more, × takes one off the order and leaves the file in storage; the schedule PO cell carries View PO. Without the column the PO is still read but not kept, and the form says which file to run. A file that fails to upload still saves the order and says so. Section 3 of `tests/seed_order_planning.cjs`.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
+
+## Tab 6: Transfer data and P-R Culling are one card per SOURCE plot
+
+The office: *"我想要完全merge起来 有一样的数据 就合并"*, answered *按来源 plot
+一行*. Each source plot's Transfer Data card lists its movements, and under
+each movement sits the -R plot it filled: its Sales, 3rd Culled, Drone Map
+and Culled Date (`t6NestDestRows`, run at the end of `syncT6TransferDests`).
+
+- **The -R row is MOVED, never copied.** It keeps its id, classes and inputs,
+  and every reader (`saveTab6`, `calcT6`, the verify strip) indexes a row off
+  its own id, so nothing about saving or the arithmetic moved.
+- **A slot is tied to its movement by reference** (`slot._t6Rec`), never by
+  being the next element: the verify strip draws beside a record.
+- **A second movement into the same plot** points at the first, where the row is.
+- **A -R row no movement names** (a return moved in) stays in the P-R Culling
+  list under the cards, which is drawn only while it holds one.
+- **The source card's signature stops at the nested row** (`_rowOwns`): its
+  lock, its chip box and its disabled fields skip anything inside a nested
+  `.t6-plot-row`, and a CSS rule keeps that row's inputs live under a signed
+  card. Before this, the two strips fought over one chip box and the page
+  hung. A whole locked tab still wins.
+
+Section 8b of `tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.

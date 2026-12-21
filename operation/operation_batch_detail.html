@@ -140,6 +140,7 @@
            is not a thing: a responsive prefix only works on classes Tailwind
            itself generates, so the six-track rule never existed and the
            grid-cols-1 beside it won by default. Nothing competes with these. */
+        .t6-pr-none { display: none !important; }
         .t6-tr-cols { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
         @media (min-width: 640px) {
             .t6-tr-cols { grid-template-columns: 1.1fr 1.1fr 0.8fr 40px; }
@@ -432,6 +433,17 @@
            enforcement (rejecting the file) still happens in JS — this is
            the visual half so a still-active-looking dropzone doesn't invite
            a tap that then silently does nothing. */
+        /* A "-R" plot row nested under a movement in a SIGNED Transfer Data
+           card is not part of that signature (t6NestDestRows): its own lock,
+           if any, is its own .mjm-locked. A whole locked tab still wins. */
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) input,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) select,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) textarea,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) button {
+          pointer-events: auto !important;
+          opacity: 1;
+          filter: none;
+        }
         .mjm-locked .mlk-zone {
           pointer-events: none !important;
           opacity: .55;
@@ -2371,7 +2383,7 @@
                                     <!-- MERGED with Transfer data on the office's word (Dec 2026,
                                          "我想要merge这两个tab"): one button shows both panels,
                                          the movements first and P-R Culling under this heading. -->
-                                    <div class="mx-6 mt-6 pt-4 border-t-2 border-[#e8dcc8] text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest">P-R Culling</div>
+                                    <div id="t6-pr-leftover-head" class="mx-6 mt-6 pt-4 border-t-2 border-[#e8dcc8] text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest">P-R Culling</div>
 
                                     <!-- Six columns, not seven. "Culled?" has gone: it asked a
                                          question the next two columns already answer. A plot with
@@ -2380,7 +2392,7 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#a83020]" title="What is standing in this plot after its sales — the quantity to be culled.">3rd Culled</span>
@@ -17283,6 +17295,76 @@ Thank you.`;
             });
             const empty = document.getElementById('t6-transferplot-empty');
             if (empty) empty.classList.toggle('hidden', dests.size > 0);
+            t6NestDestRows();
+        }
+
+        /* ONE CARD PER SOURCE PLOT, AND THE PLOT EACH MOVEMENT LANDED IN IS
+           UNDER THAT MOVEMENT (the office, Dec 2026: "我想要完全merge起来 有一样
+           的数据 就合并", answered "按来源 plot 一行").
+
+           The "-R" row is MOVED, never copied: it keeps its id, its classes
+           and its inputs, so saveTab6, calcT6 and the verify strip (all of
+           which index a row off its own id, not its place in the document)
+           read it exactly as before. It goes under the FIRST movement into
+           that plot; a second movement into the same plot says where it is.
+           A "-R" row no movement names (a return moved in, a record nobody
+           can place) stays in the P-R Culling list underneath, which shows
+           only while it holds one. Idempotent, and a row already in the
+           right slot is not touched, so a box being typed in keeps its
+           cursor. */
+        function t6NestDestRows() {
+            const tr = document.getElementById('t6-plot-rows-transferplot');
+            if (!tr) return;
+            const want = new Map();
+            const placed = new Set();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
+                const key = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+                if (!key) return;
+                const idx = t6_plotData.findIndex(p => p && p.isTransferRow && _t6PlotKey(p.plot) === key);
+                if (idx < 0) return;
+                want.set(rec, { idx, first: !placed.has(idx) });
+                placed.add(idx);
+            });
+            // Slots that no longer match their movement give their row back.
+            /* A slot is tied to its movement by reference, never by being
+               the next element: the verify strip draws chips beside a
+               record, and a test of "the element after it" would read every
+               slot as stray and move the rows on every redraw. */
+            document.querySelectorAll('#t6-transferdata-rows .t6-tr-dest-slot').forEach(slot => {
+                const rec = slot._t6Rec;
+                const w = rec && rec.isConnected ? want.get(rec) : null;
+                const row = slot.querySelector('.t6-plot-row');
+                if (w && String(w.idx) === slot.dataset.row && String(w.first) === slot.dataset.first
+                      && (!w.first || row)) return;
+                if (row) tr.appendChild(row);
+                if (rec) rec._t6Slot = null;
+                slot.remove();
+            });
+            want.forEach((w, rec) => {
+                if (rec._t6Slot && rec._t6Slot.isConnected) return;
+                const p = t6_plotData[w.idx] || {};
+                const slot = document.createElement('div');
+                slot._t6Rec = rec; rec._t6Slot = slot;
+                slot.className = 't6-tr-dest-slot ml-4 pl-3 border-l-4 border-[#cfe3c0]';
+                slot.dataset.row = String(w.idx);
+                slot.dataset.first = String(w.first);
+                if (w.first) {
+                    slot.innerHTML = `<div class="hidden lg:grid gap-3 pl-[17px] pr-[17px] pt-1 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                        <span>${_t6Esc(p.plot || '')}</span><span class="text-[#3a7ab4]">Sales</span><span class="text-[#a83020]">3rd Culled</span><span>Drone Map</span><span>Culled Date</span></div>`;
+                    const row = document.getElementById(`t6-row-${w.idx}`);
+                    if (row) slot.appendChild(row);
+                } else {
+                    slot.innerHTML = `<button type="button" class="mjm-review-allow text-[10px] font-bold text-[#4a7a2e] underline py-1" onclick="goToT6Plot(${w.idx})">${_t6Esc(p.plot || '')}: sales, 3rd culled and drone map are under its first movement</button>`;
+                }
+                rec.after(slot);
+            });
+            const left = Array.from(tr.querySelectorAll(':scope > .t6-plot-row')).filter(r => !r.classList.contains('hidden')).length;
+            ['t6-pr-leftover-head', 't6-pr-leftover-cols'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('t6-pr-none', !left);
+            });
+            const empty = document.getElementById('t6-transferplot-empty');
+            if (empty) empty.classList.add('hidden');
         }
 
         /** Press the quantity: how much came from where. */
@@ -18026,6 +18108,12 @@ Thank you.`;
             const p = t6_plotData[idx];
             // Main plots live on Main Culling; a "-R" plot on P-R Culling.
             switchT6SubTab(p && p.isTransferRow ? 'transferplot' : 'main');
+            // A "-R" row sits under its movement, inside a card that may be folded.
+            const body = row.closest('[id$="-tr-body"]');
+            if (body && body.classList.contains('hidden')) {
+                const m = /^t6-row-(\d+)-tr-body$/.exec(body.id);
+                if (m) toggleT6TransferPanel(parseInt(m[1], 10));
+            }
             // Nothing to unfold: the row is one line and everything on it is
             // already keyable. Getting there is all that is left to do.
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -19767,9 +19855,16 @@ Thank you.`;
          and buttons are never disabled here anyway — and so does anything
          carrying `.mjm-review-allow` or `.mjm-always-open`, for the reasons
          those two marks already exist. */
+      /* A "-R" plot row now sits INSIDE the Transfer Data card of the plot
+         that sent to it (t6NestDestRows). It is a row of its own with its own
+         signature, so the card's lock, chips and fields stop at it. */
+      function _rowOwns(el, node) {
+        const r = node.closest('.t6-plot-row');
+        return !r || r === el || !el.contains(r);
+      }
       function _rowLockFields(el) {
         return Array.from(el.querySelectorAll('input, select, textarea')).filter(i =>
-          i.type !== 'file' && i.type !== 'hidden'
+          _rowOwns(el, i) && i.type !== 'file' && i.type !== 'hidden'
           && !i.closest('.mjm-row-review')
           && !i.classList.contains('mjm-review-allow') && !i.closest('.mjm-review-allow')
           && !i.classList.contains('mjm-always-open') && !i.closest('.mjm-always-open'));
@@ -19791,7 +19886,7 @@ Thank you.`;
           if (el.dataset.rowVerWas !== '1') el.classList.remove('mjm-locked');
           el.dataset.rowVer = '';
           delete el.dataset.rowVerWas;
-          Array.from(el.querySelectorAll('[data-rowver-off]')).forEach(i => {
+          Array.from(el.querySelectorAll('[data-rowver-off]')).filter(i => _rowOwns(el, i)).forEach(i => {
             i.disabled = false;
             delete i.dataset.rowverOff;
           });
@@ -19816,7 +19911,8 @@ Thank you.`;
              observer (childList) does not watch. */
           _setRowVerLock(el, !!ver && !rej);
           const sig = rej ? 'rej:' + (rej.remark || '') : ver ? 'ver:' + (ver.last_edited_by || ver.created_at || '1') : 'none';
-          let box = el.querySelector(':scope > .mjm-row-review, :scope .mjm-row-review');
+          let box = el.querySelector(':scope > .mjm-row-review')
+                 || Array.from(el.querySelectorAll('.mjm-row-review')).find(b => _rowOwns(el, b)) || null;
           if (box && box.dataset.sig === sig) return;
           if (!box) {
             box = document.createElement('div');
