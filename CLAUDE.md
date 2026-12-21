@@ -10929,6 +10929,19 @@ Seal with Customer opens NEWEST FIRST (`nurserySortOf`); the cabinet and Seal
 used still rise, and each list keeps its own direction. A customer run is
 still joined by `mergeRuns` wherever the numbers are consecutive.
 
+### Seal Manage reads every page of the list
+
+21 Dec 2026: 060001 to 065000 was received at UNN 1 and the Nursery tab read
+**Seal in MJM Nursery Cabinet 0**. The database was right (5,663 in stock);
+`seal_list` returned 2,117 rows and PostgREST answers at most 1,000 with
+nothing said, so the page saw only the first 1,000 by seal number and every
+in_stock row sat after them. Seal with Customer and Seal used were short too.
+`rpcAll(name, args)` in `seal/seal_dashboard.html` pages a set-returning rpc
+through `.range()`, and every list read goes through it (`seal_list`,
+`seal_used_runs`, `seal_hq_stock`). **A new list rpc on this page goes through
+it too.** The last section of `tests/seal_dashboard.cjs` (its stub caps at
+1,000 rows like PostgREST). Nothing to run in the database.
+
 ## A Seal Scan Record is the customer copy of what was scanned
 
 Seal Manage → Signed consent carries a download ICON (no words; the
