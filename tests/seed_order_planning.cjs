@@ -476,6 +476,29 @@ const server = http.createServer((req, res) => {
   } catch (e) {
     ok(false, 'the browser half ran to the end', e.message);
   }
+  // Section 4, a page of its own: the live 2026 shape, three Kimia POs (two
+  // spellings of the AAR breed) and two Tunas POs. A group spans every row
+  // of its POs.
+  try {
+    const O = (id, po, sup, br) => ({ id, po_no: po, order_date: '2026-01-05', supplier: sup, breed: br });
+    const Dl = (id, oid, due, qty) => ({ id, order_id: oid, due_date: due, qty });
+    const g = await open({ modules: { nursery_ops: 'admin' } }, Object.assign({}, DB, {
+      nops_seed_orders: [O(1, '021830', 'KIMIA UTAMA SDN BHD', 'AAR HYBRIDA 1S'), O(2, '021833', 'TUNAS SERVICES ENTERPRISE', 'UP PREMIER HYBRID'),
+        O(3, '022217', 'KIMIA UTAMA SDN BHD', 'AAR HYBRIDA 1S'), O(4, '023115', 'KIMIA UTAMA SDN BHD', 'AA Hybrida 1S'), O(5, '022196', 'TUNAS SERVICES ENTERPRISE', 'UP PREMIER HYBRID')],
+      nops_seed_deliveries: [Dl(11, 1, '2026-02-28', 10000), Dl(12, 2, '2026-03-31', 10000), Dl(13, 3, '2026-04-30', 10000), Dl(14, 4, '2026-09-30', 10000), Dl(15, 5, '2026-10-31', 10000)] }));
+    await g.page.click('.seg button[data-tab="delivery"]').catch(() => {});
+    await g.page.waitForTimeout(300);
+    const grid = await g.page.evaluate(() => [...document.querySelectorAll('#sched tbody tr.first')].map(tr => ({
+      no: tr.cells[0].textContent.trim(), sup: tr.cells[1].textContent.trim(), span: tr.cells[0].getAttribute('rowspan'),
+      pos: (() => { const out = []; let r = tr; const n = +tr.cells[0].getAttribute('rowspan'); for (let i = 0; i < n; i++, r = r.nextElementSibling) if (r.dataset.order) out.push([...r.querySelectorAll('td.of')].find(c => c.getAttribute('rowspan') === '5').textContent.trim().slice(0, 6)); return out; })(),
+    })));
+    ok(grid.length === 2 && grid[0].sup.startsWith('KIMIA') && grid[0].span === '15' && grid[0].pos.join() === '021830,022217,023115', 'Kimia: one No, Supplier and Breed cell over its three POs (15 rows)', grid);
+    ok(grid[1] && grid[1].sup.startsWith('TUNAS') && grid[1].span === '10' && grid[1].pos.join() === '021833,022196', 'Tunas: one cell over its two POs', grid[1]);
+    const tot = await g.page.evaluate(() => { const tr = document.querySelector('#sched tbody tr.first'); return [...tr.cells].filter(c => c.getAttribute('rowspan') === '15').map(c => c.textContent.trim()); });
+    ok(tot.length === 5 && /30,000/.test(tot[3]), 'Total and % delivered are merged over the group too, 30,000 ordered', tot);
+    if (process.env.SHOT) { const el = await g.page.$('#sched'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'seed_schedule_groups.png') }); }
+    await g.page.close();
+  } catch (e) { ok(false, 'section 4 ran', e.message); }
   await browser.close();
   server.close();
   console.log(`\n${pass} passed, ${fail} failed`);
