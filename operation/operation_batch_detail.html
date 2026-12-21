@@ -16247,7 +16247,7 @@ Thank you.`;
                                      total under them — see renderCullSessions. Quantities
                                      under the DATES is what made this column read as a
                                      list of nothing and the other as a list of both. -->
-                                <div id="${rowId}-mapparts" class="${nilCull ? 'hidden' : ''} w-full"></div>
+                                <div id="${rowId}-mapparts" class="${nilCull ? 'hidden' : ''} w-full mjm-always-open"></div>
                                 <!-- multiple: a plot flown in two passes is two files, and
                                      picking them one at a time used to REPLACE rather than add. -->
                                 <input type="file" id="${rowId}-doc-input" class="hidden" multiple
@@ -16282,7 +16282,7 @@ Thank you.`;
                                   ? `<div class="text-[9px] font-black text-[#a83020] uppercase tracking-widest mt-0.5 whitespace-nowrap"
                                           title="A year outside 2000-2100 is a keying slip. The row is left open so it can be put right.">⚠ Check the year</div>` : ''}
                                 </div>
-                                <div id="${rowId}-sessions" class="w-full"></div>   <!-- extra DATES only; their quantities are in the Drone Map column -->
+                                <div id="${rowId}-sessions" class="w-full mjm-always-open"></div>   <!-- extra DATES only; their quantities are in the Drone Map column -->
                                 <!-- A plot is sometimes culled over two days or more.
                                      This splits the cull into dated parts, each with its
                                      own quantity — see renderCullSessions. It sits UNDER
@@ -16292,7 +16292,7 @@ Thank you.`;
                                 <button type="button" id="${rowId}-add-session"
                                     onclick="addCullSession(${i})"
                                     title="Culled on more than one day? Add a date and how many came out on it"
-                                    class="text-[9px] font-black text-[#3a7ab4] uppercase tracking-widest hover:underline bg-transparent border-0 p-0 cursor-pointer">＋ Split over days</button>
+                                    class="mjm-always-open text-[9px] font-black text-[#3a7ab4] uppercase tracking-widest hover:underline bg-transparent border-0 p-0 cursor-pointer">＋ Split over days</button>
                                 </div>
                             </div>
                         </div>
