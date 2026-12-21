@@ -15270,7 +15270,7 @@ Thank you.`;
         const T6_DOC_SEP = ';', T6_FIELD_SEP = '|';
         function t6EncodeDocs(list) {
             return (list || []).filter(d => d && d.base64).map(d =>
-                [d.base64, d.name || '', d.note || '']
+                [d.base64, d.name || '', d.note || ''].concat(d.day > 0 ? [d.day] : [])
                     .map(v => encodeURIComponent(String(v))).join(T6_FIELD_SEP)
             ).join(T6_DOC_SEP);
         }
@@ -15281,7 +15281,11 @@ Thank you.`;
                 const dec = (v) => { try { return decodeURIComponent(v || ''); } catch (_) { return v || ''; } };
                 const url = dec(bits[0]);
                 if (!url) return null;
+                /* A 4th field is the DAY of a plot culled over several days
+                   (Split over days): 0 or absent is the row's own map. */
+                const day = parseInt(dec(bits[3]), 10) || 0;
                 return { base64: url, name: dec(bits[1]) || 'document', note: dec(bits[2]) || '',
+                         day: day > 0 ? day : 0,
                          isImg: /\.(jpg|jpeg|png|webp|gif|heic|heif|avif|tif|tiff|bmp|svg)(\?|#|$)/i.test(url) };
             }).filter(Boolean);
         }
@@ -16722,10 +16726,30 @@ Thank you.`;
            viewer, where Replace and Remove live. Nothing attached, it is a
            plus and pressing it opens the file picker. One control, two
            states, and no separate preview panel to keep in step with it. */
+        /* WHICH MAPS BELONG TO WHICH DAY. A plot split over days carries a
+           map per day; day 0 is the row's own chip, and a map whose day no
+           longer exists (a day removed) falls back to the row. */
+        function t6DocDay(rowId, d) {
+            const idx = parseInt(String(rowId).replace('t6-row-', ''), 10);
+            const n = t6Sessions(idx).length;
+            const day = Number(d && d.day) || 0;
+            return day > 0 && day < n ? day : 0;
+        }
+        function t6DocsForDay(rowId, day) {
+            return t6DocsOf(rowId).filter(d => t6DocDay(rowId, d) === (day || 0));
+        }
         function t6PaintDocChip(rowId) {
+            const idx = parseInt(String(rowId).replace('t6-row-', ''), 10);
+            const n = t6Sessions(idx).length;
+            for (let day = 1; day < n; day++) {
+                const c = document.getElementById(`${rowId}-doc-chip-d${day}`);
+                if (c) _t6PaintOneChip(c, t6DocsForDay(rowId, day), true);
+            }
             const chip = document.getElementById(`${rowId}-doc-chip`);
             if (!chip) return;
-            const docs = t6DocsOf(rowId);
+            _t6PaintOneChip(chip, t6DocsForDay(rowId, 0), false);
+        }
+        function _t6PaintOneChip(chip, docs, isDay) {
             const doc = docs[0];
             if (doc) {
                 const isPdf = /\.pdf(\?|#|$)/i.test(doc.name || '') ||
@@ -16742,7 +16766,8 @@ Thank you.`;
                 // viewT6Doc() is what actually withholds Replace/Remove once
                 // the row is date-locked, by not opening them from the viewer.
                 chip.className = 't6-doc-chip mjm-review-allow shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center ' +
-                                 'bg-white border-[#4a7a2e] text-[#4a7a2e] text-sm bg-cover bg-center hover:ring-2 hover:ring-[#c3e6cb]';
+                                 'bg-white border-[#4a7a2e] text-[#4a7a2e] text-sm bg-cover bg-center hover:ring-2 hover:ring-[#c3e6cb]' +
+                                 (isDay ? ' mjm-always-open' : '');
                 chip.title = docs.length > 1
                     ? `${docs.length} drone maps — press to open them`
                     : `${doc.name || 'Drone map'} — press to view, replace or remove`;
@@ -16750,8 +16775,9 @@ Thank you.`;
                 chip.style.backgroundImage = '';
                 chip.innerText = '＋';
                 chip.className = 't6-doc-chip mjm-review-allow shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center ' +
-                                 'bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]';
-                chip.title = 'Attach the drone map';
+                                 'bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]' +
+                                 (isDay ? ' mjm-always-open' : '');
+                chip.title = isDay ? 'Attach the drone map of this day' : 'Attach the drone map';
             }
         }
 
@@ -16767,8 +16793,10 @@ Thank you.`;
            and the remarks are not editable. Same view-stays-open,
            edit-does-not rule as everywhere else on this tab. */
         let _t6GalleryRow = '';
-        function openT6Gallery(rowId) {
+        let _t6GalleryDay = 0;     // which day of a split plot the panel shows
+        function openT6Gallery(rowId, day) {
             _t6GalleryRow = rowId;
+            _t6GalleryDay = day || 0;
             renderT6Gallery();
             document.getElementById('t6-maps-panel')?.classList.remove('hidden');
             document.addEventListener('keydown', _t6GalleryKey);
@@ -16781,6 +16809,8 @@ Thank you.`;
         function _t6GalleryKey(e) { if (e.key === 'Escape') closeT6Gallery(); }
 
         function t6GalleryLocked() {
+            // A split day's maps stay open on a locked row, like the split.
+            if (_t6GalleryDay > 0) return false;
             return !!document.getElementById(_t6GalleryRow)?.classList.contains('mjm-locked');
         }
 
@@ -16805,13 +16835,15 @@ Thank you.`;
             const add  = document.getElementById('t6-maps-add');
             if (!body) return;
             const rowId = _t6GalleryRow;
-            const docs = t6DocsOf(rowId);
+            const all = t6DocsOf(rowId);
+            const docs = t6DocsForDay(rowId, _t6GalleryDay);
             // `i` is the map inside the row below, so the ROW index needs its
             // own name or the two collide in the same scope.
             const rowIdx = parseInt(String(rowId).replace('t6-row-', ''), 10);
             const p = t6_plotData[rowIdx];
             const locked = t6GalleryLocked();
-            if (ttl) ttl.innerText = `${p ? p.plot : 'Plot'} — ${docs.length} drone map${docs.length === 1 ? '' : 's'}`;
+            const dayTxt = _t6GalleryDay > 0 ? ` · Day ${_t6GalleryDay + 1}` : '';
+            if (ttl) ttl.innerText = `${p ? p.plot : 'Plot'}${dayTxt} — ${docs.length} drone map${docs.length === 1 ? '' : 's'}`;
             if (add) add.classList.toggle('hidden', locked);
             if (!docs.length) {
                 body.innerHTML = `<div class="text-center py-10 text-[#8a7a68] text-sm font-bold">
@@ -16820,7 +16852,8 @@ Thank you.`;
             }
             const esc = (v) => String(v == null ? '' : v)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-            body.innerHTML = docs.map((d, i) => {
+            body.innerHTML = docs.map((d) => {
+                const i = all.indexOf(d);   // the real place in the row's list
                 const isPdf = /\.pdf(\?|#|$)/i.test(d.name || '')
                            || String(d.base64 || '').startsWith('data:application/pdf');
                 const thumb = (d.isImg && !isPdf)
@@ -16861,16 +16894,20 @@ Thank you.`;
         /* Pressing the chip. With a file behind it that means "show me";
            without one it means "let me pick one", which is the only thing it
            could mean. */
-        function onT6DocChip(rowId) {
-            if (t6DocsOf(rowId).length) { openT6Gallery(rowId); return; }
-            if (document.getElementById(rowId)?.classList.contains('mjm-locked')) return alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.');
-            addT6Doc(rowId);
+        function onT6DocChip(rowId, day) {
+            day = day || 0;
+            if (t6DocsForDay(rowId, day).length) { openT6Gallery(rowId, day); return; }
+            if (!day && document.getElementById(rowId)?.classList.contains('mjm-locked')) return alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.');
+            addT6Doc(rowId, day);
         }
         /* Opening the picker to ADD rather than to replace. The flag has to be
            cleared or the next file picked lands on whichever one Replace was
            last pressed against. */
-        function addT6Doc(rowId) {
+        let _t6UploadDay = 0;      // the day the picker about to open is for
+        function addT6Doc(rowId, day) {
             _t6ReplaceAt = null; _t6ReplaceRow = '';
+            _t6UploadDay = day != null ? day
+                         : (_t6GalleryRow === rowId ? _t6GalleryDay : 0);
             document.getElementById(`${rowId}-doc-input`)?.click();
         }
 
@@ -17860,6 +17897,19 @@ Thank you.`;
             const ss = t6Sessions(idx);
             if (i === 0) return;              // day one is the row's own boxes
             ss.splice(i, 1);
+            /* The day's maps are NOT thrown away: they move to the row's own
+               chip, and the maps of the days after it move down a day. */
+            const rowId = `t6-row-${idx}`;
+            const docs = t6DocsOf(rowId);
+            if (docs.length) {
+                docs.forEach(d => {
+                    const dd = Number(d.day) || 0;
+                    if (dd === i) d.day = 0;
+                    else if (dd > i) d.day = dd - 1;
+                    if (ss.length === 1) d.day = 0;
+                });
+                _t6DocsDirty = true;
+            }
             // One day left is no split at all: fold it back into the row's
             // own boxes and leave the plot looking like every other one.
             if (ss.length === 1) {
@@ -17920,7 +17970,7 @@ Thank you.`;
             if (!dateHost || !mapHost) return;
             const ss = t6Sessions(idx);
             if (addBtn) addBtn.classList.toggle('hidden', ss.length >= 2);
-            if (ss.length < 2) { dateHost.innerHTML = ''; mapHost.innerHTML = ''; return; }
+            if (ss.length < 2) { dateHost.innerHTML = ''; mapHost.innerHTML = ''; t6PaintDocChip(`t6-row-${idx}`); return; }
 
             const extra = ss.slice(1);
             dateHost.innerHTML = `
@@ -17943,6 +17993,10 @@ Thank you.`;
                                 placeholder="Qty"
                                 class="input-style t6-cull-part-qty !text-[11px] !py-1 !px-1 !rounded-lg !text-center w-full max-w-[48px]"
                                 title="How many came out on that day">
+                            <button type="button" id="t6-row-${idx}-doc-chip-d${n + 1}"
+                                onclick="onT6DocChip('t6-row-${idx}', ${n + 1})"
+                                class="t6-doc-chip mjm-always-open shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]"
+                                title="Attach the drone map of this day">＋</button>
                             <button type="button" onclick="removeCullSession(${idx}, ${n + 1})"
                                 class="shrink-0 w-7 h-7 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] text-xs font-black flex items-center justify-center hover:bg-[#fff5f5]"
                                 title="Remove this day">✕</button>
@@ -17954,6 +18008,7 @@ Thank you.`;
                          class="mt-0.5 pt-1 border-t border-[#e8dcc8] w-full text-center text-[15px] font-black text-[#a83020] leading-none"></div>
                 </div>`;
             syncCullSessionTotal(idx);
+            t6PaintDocChip(`t6-row-${idx}`);
             if (focusLast) {
                 const el = document.getElementById(`t6-s-${idx}-${ss.length - 1}-d`);
                 if (el) el.focus();
@@ -18575,10 +18630,11 @@ Thank you.`;
                named one map to swap, so four files would silently add three
                they did not ask for. */
             const replacing = (_t6ReplaceAt != null && _t6ReplaceRow === rowId);
+            const day = _t6UploadDay; _t6UploadDay = 0;
             if (replacing) {
-                if (files[0]) await processT6Doc(files[0], rowId);
+                if (files[0]) await processT6Doc(files[0], rowId, day);
             } else {
-                await Promise.all(files.map(f => processT6Doc(f, rowId)));
+                await Promise.all(files.map(f => processT6Doc(f, rowId, day)));
             }
             input.value = '';
         }
@@ -18605,8 +18661,9 @@ Thank you.`;
            reader could not read, answers null — and nothing is offered,
            which is the only honest thing to do about a map that is not
            there. */
-        function processT6Doc(file, rowId) {
-            if (document.getElementById(rowId)?.classList.contains('mjm-locked')) { alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.'); return Promise.resolve(null); }
+        function processT6Doc(file, rowId, day) {
+            day = day || 0;
+            if (!day && document.getElementById(rowId)?.classList.contains('mjm-locked')) { alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.'); return Promise.resolve(null); }
             return new Promise((resolve) => {
                 const reader = new FileReader();
                 reader.onerror = function () {
@@ -18623,11 +18680,11 @@ Thank you.`;
                         // what they wrote about where it was flown.
                         at = _t6ReplaceAt;
                         list[at] = { name: file.name, base64: e.target.result, isImg,
-                                     note: list[at].note || '' };
+                                     note: list[at].note || '', day: list[at].day || 0 };
                         _t6ReplaceAt = null; _t6ReplaceRow = '';
                     } else {
                         at = list.length;
-                        list.push({ name: file.name, base64: e.target.result, isImg, note: '' });
+                        list.push({ name: file.name, base64: e.target.result, isImg, note: '', day });
                     }
                     t6SetDocs(rowId, list);
                     // Held in memory until saveTab6, exactly as the bag counts
@@ -18687,6 +18744,7 @@ Thank you.`;
            to replace. */
         function replaceT6Doc(rowId, idx) {
             closeDocViewer();
+            _t6UploadDay = 0;
             _t6ReplaceRow = rowId;
             _t6ReplaceAt = (idx == null ? 0 : Number(idx));
             document.getElementById(`${rowId}-doc-input`)?.click();
