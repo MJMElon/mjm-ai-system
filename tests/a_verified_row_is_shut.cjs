@@ -526,6 +526,43 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('and the button then reads Hide', card.pressed && card.pressed.label === 'Hide');
   check('unverify opens the card again', card.back && card.back.addLive === true);
 
+  /* ── 8b · A -R ROW IS A MAIN CULLING ROW WITH A FROM PLOT COLUMN ──
+     The office (Dec 2026): "我要和main plot culling 一样 只不过变成R-plot,
+     只是比main plot culling 多了一个column 在第一排 from which plot". So
+     U7-R sits in the P-R Culling list, not under U7's movement, carries the
+     same cells as a main row (Transfer Amount, 3rd Culled with its rate)
+     and one more in front saying U7. Signing U7's movements must still not
+     shut U7-R's culling, which nobody has signed. */
+  console.log('\n── 8b · A -R ROW IS A MAIN ROW WITH A FROM PLOT ──');
+  const nest = await safe(() => page.evaluate(async () => {
+    const idxOf = (pl) => t6_plotData.findIndex(x => String(x.plot).trim().toUpperCase() === pl);
+    const row = document.getElementById('t6-row-' + idxOf('U7-R'));
+    if (!row) return { missing: true };
+    const box = row.querySelector('.t6-map-qty');
+    const live = () => !!(box && !box.disabled && getComputedStyle(box).pointerEvents !== 'none');
+    const before = live();
+    const cols = row.querySelector('.t6-pr-view').children.length;
+    const from = (row.querySelector('.t6-from-cell') || {}).textContent || '';
+    const shape = { moved: !!row.querySelector('.t6-moved-display'), culled: !!row.querySelector('.t6-culled-display'),
+                    rate: !!row.querySelector('.t6-cull-rate-cell'), oldR: !!row.querySelector('.t6-rcull-display') };
+    await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 500));
+    const after = live(), rowLocked = row.classList.contains('mjm-locked');
+    const boxes = row.querySelectorAll('.mjm-row-review').length;
+    await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 400));
+    return { slot: !!row.closest('.t6-tr-dest-slot'), pr: !!row.closest('#t6-plot-rows-transferplot'),
+             cols, from: from.trim(), shape, before, after, rowLocked, boxes, back: live() };
+  }), { missing: true });
+  check('U7-R is in the P-R Culling list, not under a movement', nest.pr === true && nest.slot === false);
+  check('its first cell says it came from U7', nest.from === 'U7');
+  check('it has the main row cells plus one: 7 columns', nest.cols === 7);
+  check('Transfer Amount, 3rd Culled and its rate, as a main row', nest.shape && nest.shape.moved && nest.shape.culled && nest.shape.rate && !nest.shape.oldR);
+  check('CONTROL — its drone count is keyable before anybody signs', nest.before === true);
+  check('signing U7 does not shut U7-R — nobody signed it', nest.after === true && nest.rowLocked === false);
+  check('and the row keeps one strip of its own', nest.boxes === 1);
+  check('unverify leaves it open', nest.back === true);
+
   /* ── 9 · THE SAME RULE, ONE TAB ALONG ─────────────────────────────
      Found while fixing section 8 and the same class of fault: a verified
      Seed Audit locks the WHOLE tab, and a bag whose count tallied shows the
