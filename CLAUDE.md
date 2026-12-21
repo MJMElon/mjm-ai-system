@@ -58,6 +58,24 @@ What that SQL should be:
   NOT EXISTS`. Somebody will run it twice.
 - **Ending in a check** that prints what should have happened, so they can see
   it worked rather than hoping. Say what a good result looks like.
+- **A CHECK THAT COUNTS IS NOT A CHECK OF THE THING, and row-level security is
+  where that bites.** `RUN_ME_transplant_sends.sql` ended in `policies 2`,
+  printed `VERDICT ready`, and had written `USING (true)` on both of them —
+  two policies and **no gate at all**, on a table the one beside it closes with
+  `_mjm_ops_staff()`. Every signed-in account could read and write it, customer
+  logins among them, and the result said READY. So a check of a policy prints
+  **who it lets in** and the verdict REFUSES the open answer where the gate
+  function exists: `coalesce(qual, '') LIKE '%_mjm_ops_staff%'` against
+  `btrim(coalesce(qual, '')) = 'true'`, no regex, no escapes.
+- **AND THE WRAPPER IS NOT THE GATE.** That file asked whether
+  `_mjm_close_table` exists and fell to its open branch when it did not — but
+  this database HAS `_mjm_ops_staff()` and no wrapper, so the fallback was
+  reached on a database perfectly able to close the table properly. A new
+  table asks for the FUNCTION in its own right, and the open branch is the
+  last resort it was meant to be. **Read the policies of the table beside it
+  before writing any of this**, and compare the two clause for clause
+  afterwards — that comparison is what found it, half an hour after the file
+  had been run on the live database and reported ready.
 - **One result set.** The SQL Editor shows only the LAST statement's result, so
   a file of nine queries answers eight questions into the void. UNION ALL them.
 - **Survives a paste.** The editor is not psql: it has choked on a regular
@@ -7938,6 +7956,21 @@ Nine things in it, and six are rules this file already has:
   An absent table is not a failed read — it has sent nothing, which is an
   empty list — so the section is useful before the SQL is run and the first
   Confirm names the file.
+
+**IT WAS RUN ON 21 DEC 2026 AND LEFT THE TABLE WIDE OPEN**, which is the
+heading two hundred lines up and is recorded here as well because this is the
+file it happened to. The run reported `policies 2` and `VERDICT ready` over
+two policies both reading `USING (true)`: the `DO` block asked for
+`_mjm_close_table`, which this database has never had, and fell to its open
+branch on a database that carries `_mjm_ops_staff()` perfectly well. The
+policies were repointed at that function by hand the same hour and now match
+`nops_transplant_field_records` clause for clause; the file asks for the
+function in its own right, and its check prints a **gate** row and refuses
+the open answer. **Nothing was written in between** — `sends` read 0
+throughout, so no send, no record and no figure was ever exposed; what a
+signed-in non-staff account could have done is open a job on a conductor
+board, which pays nobody, the money still being a field record they cannot
+write.
 
 **AND A CORRECTION CANNOT SHARE A MONTH WITH THE ROW IT CORRECTS**, because
 the unique key is `(plot, work_type, schedule_month)` on both tables. It is

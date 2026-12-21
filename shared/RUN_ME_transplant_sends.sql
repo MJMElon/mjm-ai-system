@@ -92,13 +92,24 @@ CREATE INDEX IF NOT EXISTS nops_transplant_sends_plot_idx
 
 
 -- ── Row-level security ──────────────────────────────────────────────────
--- The same gate nops_transplant_field_records carries, applied the same
--- way, so this table cannot drift into being the open one. A worker signs
--- in with a PIN and is anon: anon reads this through worker_* functions or
--- not at all, exactly as it reads everything else.
+-- THE SAME GATE nops_transplant_field_records CARRIES, and it has to be the
+-- same one rather than merely a gate: this table decides which jobs reach a
+-- conductor board, so a looser rule here is a door the table beside it does
+-- not have. A worker signs in with a PIN and is anon: anon reads this
+-- through worker_* functions or not at all, as it reads everything else.
+--
+-- THE FIRST VERSION ASKED FOR THE WRAPPER AND NOT THE GATE, and the live
+-- database has the gate and no wrapper -- so it fell to the open branch and
+-- wrote USING (true), which every signed-in account passes, customer logins
+-- among them. _mjm_ops_staff() is asked for in its own right now, and the
+-- open branch is the last resort it was meant to be.
 ALTER TABLE nops_transplant_sends ENABLE ROW LEVEL SECURITY;
 
 DO $$
+DECLARE
+  has_fn boolean := EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = '_mjm_ops_staff');
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname = 'public' AND p.proname = '_mjm_close_table') THEN
@@ -107,11 +118,22 @@ BEGIN
   ELSE
     DROP POLICY IF EXISTS "Authenticated read maint"  ON nops_transplant_sends;
     DROP POLICY IF EXISTS "Authenticated write maint" ON nops_transplant_sends;
-    CREATE POLICY "Authenticated read maint"  ON nops_transplant_sends
-      FOR SELECT TO authenticated USING (true);
-    CREATE POLICY "Authenticated write maint" ON nops_transplant_sends
-      FOR ALL TO authenticated USING (true) WITH CHECK (true);
-    RAISE NOTICE 'closed to signed-in staff -- run migration_rls_hardening_2.sql for the finer gate';
+    IF has_fn THEN
+      CREATE POLICY "Authenticated read maint" ON nops_transplant_sends
+        FOR SELECT TO authenticated
+        USING ((SELECT public._mjm_ops_staff()));
+      CREATE POLICY "Authenticated write maint" ON nops_transplant_sends
+        FOR ALL TO authenticated
+        USING ((SELECT public._mjm_ops_staff()))
+        WITH CHECK ((SELECT public._mjm_ops_staff()));
+      RAISE NOTICE 'closed with _mjm_ops_staff, the same gate the field records carry';
+    ELSE
+      CREATE POLICY "Authenticated read maint"  ON nops_transplant_sends
+        FOR SELECT TO authenticated USING (true);
+      CREATE POLICY "Authenticated write maint" ON nops_transplant_sends
+        FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      RAISE NOTICE 'closed to signed-in staff -- run migration_rls_hardening_2.sql for the finer gate';
+    END IF;
   END IF;
 END $$;
 
@@ -134,9 +156,15 @@ NOTIFY pgrst, 'reload schema';
 --   column     qty             numeric
 --   ...
 --   index      nops_transplant_sends_once   one live send per plot per job
---   policies   2                            row-level security is on
+--   policies   2                            row-level security policies
+--   gate       internal staff only          who can read and write it
 --   sends      0                            nothing sent yet
 --   VERDICT    ready
+--
+-- THE "gate" ROW IS THE ONE TO READ, and it is here because counting the
+-- policies was what hid a hole: two policies reading USING (true) is two
+-- policies and no gate at all. Where it says ANY signed-in account on a
+-- database that has _mjm_ops_staff, the VERDICT below refuses.
 -- ────────────────────────────────────────────────────────────────────────
 SELECT * FROM (
   SELECT 1 AS ord, 'column'::text AS what, column_name::text AS value, data_type::text AS detail
@@ -151,7 +179,23 @@ SELECT * FROM (
     FROM pg_policies
    WHERE schemaname = 'public' AND tablename = 'nops_transplant_sends'
   UNION ALL
-  SELECT 4, 'sends', count(*)::text, 'jobs sent ahead of the verify so far'
+  SELECT 4, 'gate',
+         CASE
+           WHEN EXISTS (SELECT 1 FROM pg_policies
+                         WHERE schemaname = 'public'
+                           AND tablename = 'nops_transplant_sends'
+                           AND coalesce(qual, '') LIKE '%_mjm_ops_staff%')
+             THEN 'internal staff only'
+           WHEN EXISTS (SELECT 1 FROM pg_policies
+                         WHERE schemaname = 'public'
+                           AND tablename = 'nops_transplant_sends'
+                           AND btrim(coalesce(qual, '')) = 'true')
+             THEN 'ANY signed-in account'
+           ELSE 'no policy grants a read'
+         END,
+         'who can read and write this table'
+  UNION ALL
+  SELECT 5, 'sends', count(*)::text, 'jobs sent ahead of the verify so far'
     FROM nops_transplant_sends
   UNION ALL
   SELECT 9, 'VERDICT',
@@ -161,6 +205,16 @@ SELECT * FROM (
                AND EXISTS (SELECT 1 FROM pg_indexes
                             WHERE schemaname = 'public'
                               AND indexname = 'nops_transplant_sends_once')
+               AND NOT (
+                     EXISTS (SELECT 1 FROM pg_proc p
+                               JOIN pg_namespace n ON n.oid = p.pronamespace
+                              WHERE n.nspname = 'public'
+                                AND p.proname = '_mjm_ops_staff')
+                 AND EXISTS (SELECT 1 FROM pg_policies
+                              WHERE schemaname = 'public'
+                                AND tablename = 'nops_transplant_sends'
+                                AND btrim(coalesce(qual, '')) = 'true')
+                   )
               THEN 'ready' ELSE 'something above is missing' END,
          'the office can now send a job ahead of the verify'
 ) x
