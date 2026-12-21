@@ -2713,16 +2713,38 @@ const tpSendFloor = lbl => { const ym = monthLabelToInput(lbl || ''); return ym 
    FROM THE FIRST DAY OF THE MONTH THE JOB WAS SENT UNDER. The bags were
    filled that month, so what they received is what came in it or after it.
    `fromDate` is handed in rather than worked out, so the rule is pure and the
-   month label lives with the caller. */
-function tpPlanted(ledger, plotName, fromDate) {
+   month label lives with the caller.
+
+   AND A HAND PAIRING WINS, which is the office own next ask -- *"我可以drag
+   过去 你就会知道 原来这两个是一起的"*. The month floor is a GUESS and they
+   know which delivery the bags were filled for, so once they have said it
+   (`only`, the batch keys on the send) the arrivals are exactly those and the
+   floor stops being consulted at all. The same shape the Seed Delivery
+   Schedule already uses: the rule matches, a hand link wins. */
+function tpPlanted(ledger, plotName, fromDate, only) {
   const list = (ledger && ledger[tpSendKey(plotName)]) || [];
   if (!list.length) return null;
+  const want = (only && only.length) ? new Set(only.map(tpSendKey).filter(Boolean)) : null;
   const rows = list
-    .filter(x => x && x.date && Number(x.qty) > 0 && (!fromDate || x.date >= fromDate))
+    .filter(x => x && x.date && Number(x.qty) > 0
+                 && (want ? want.has(tpSendKey(x.name)) : (!fromDate || x.date >= fromDate)))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   if (!rows.length) return null;
-  return { qty: rows.reduce((n, x) => n + Number(x.qty), 0), rows };
+  return { qty: rows.reduce((n, x) => n + Number(x.qty), 0), rows, paired: !!want };
 }
+
+/* THE ARRIVALS THE OFFICE MAY PAIR, for the chips. Asked of the PLOT and not
+   of a job: a plot whose jobs went across in two different months is one
+   round on the ground, so the widest floor is the one that offers every
+   candidate. A batch already paired is still listed -- that is what carries
+   the way back. */
+function tpArrivals(ledger, plotName, fromDate, paired) {
+  const got = tpPlanted(ledger, plotName, fromDate);
+  const on = new Set((paired || []).map(tpSendKey).filter(Boolean));
+  return (got ? got.rows : []).map(r => Object.assign({}, r, { on: on.has(tpSendKey(r.name)) }));
+}
+/* The batches a send names, as the office paired them. */
+const tpPairedOf = (s) => String((s && s.batch) || '').split(',').map(x => x.trim()).filter(Boolean);
 
 function tpSendRows(sends, nurseryOf, nursery, ledger) {
   const live = sends || {};
@@ -2730,9 +2752,18 @@ function tpSendRows(sends, nurseryOf, nursery, ledger) {
     .filter(k => k && !TP_HOLDING.has(k))
     .map(k => {
       const s = live[k];
+      const paired = tpPairedOf(s);
+      /* THE WIDEST FLOOR FOR THE CHIPS: the earliest month any job of this
+         plot went across. One plot is one round on the ground even where the
+         jobs were sent in two months, so a per-job floor would hide a
+         candidate arrival from the one chip that could pair it. */
+      const floors = TP_ADD_JOBS.map(key => s.jobs[key] && tpSendFloor(s.jobs[key].month))
+        .filter(Boolean).sort();
       return {
         key: k,
         plot: s.plot || k,
+        paired,
+        arrivals: tpArrivals(ledger, s.plot || k, floors[0] || '', paired),
         /* The nursery the send itself carries, which tpAddGo writes off the
            same index. The lookup is the fallback for a row stored before that
            column was written. */
@@ -2745,7 +2776,7 @@ function tpSendRows(sends, nurseryOf, nursery, ledger) {
              unread ledger answers null and the row reads exactly as it did
              before any of this -- the comparison is the new thing, so failing
              open is saying nothing. */
-          const got = j ? tpPlanted(ledger, s.plot || k, tpSendFloor(j.month)) : null;
+          const got = j ? tpPlanted(ledger, s.plot || k, tpSendFloor(j.month), paired) : null;
           return {
             key,
             label: (TP_JOB[key] && TP_JOB[key].label) || key,
@@ -2803,7 +2834,7 @@ async function tpSendLoad(force) {
          exactly an empty list -- the section then draws the Add panel with no
          rows under it, and the first Confirm says which file to run. */
       page(() => _supabase.from(TP_SEND_TABLE)
-        .select('id, plot_name, nursery_name, work_type, qty, schedule_month')
+        .select('id, plot_name, nursery_name, batch_name, work_type, qty, schedule_month')
         .is('removed_at', null))
         .catch(() => null),
       /* BOTH ANSWERS FROM ONE READ, which is that function own argument: the
@@ -2827,8 +2858,14 @@ async function tpSendLoad(force) {
       const k = tpSendKey(r.plot_name), j = String(r.work_type || '').trim();
       if (!k || !j) return;
       const cur = live[k] || (live[k] = { plot: String(r.plot_name || '').trim(),
-                                          nursery: '', jobs: {} });
+                                          nursery: '', batch: '', jobs: {} });
       if (!cur.nursery && r.nursery_name) cur.nursery = String(r.nursery_name).trim();
+      /* THE BATCH THE OFFICE PAIRED THIS SEND WITH, which is empty until they
+         do -- a send is made before anybody knows which batch will come, which
+         is the office own *"就算有苗 我们也不知道会出哪一个batch的苗"*. Carried
+         the same way the phone carries it (transplantSendsBy), so one send row
+         naming it is enough; change one, change the other. */
+      if (!cur.batch && r.batch_name) cur.batch = String(r.batch_name).trim();
       /* SUMMED, because a correction is a row of its own carrying a negative:
          1,000 in November and -200 in December is a job standing at 800. */
       cur.jobs[j] = cur.jobs[j]
@@ -2875,6 +2912,30 @@ function tpGotLine(j) {
     esc(t('pay.tpSentGot', { q: got.toLocaleString() }) + note)}</div>`;
 }
 
+/* THE ARRIVALS, under the plot name, one chip each.
+   AN UNPAIRED ONE IS THE GESTURE and a paired one is the way back. Both are
+   drawn for somebody who may send and NEITHER for anybody else: a chip that
+   cannot be acted on is a fact already in the hover under the figure. */
+function tpPairChips(p, may) {
+  const list = (p && p.arrivals) || [];
+  if (!may || !list.length) return '';
+  const day = d => { try { return new Date(String(d).slice(0, 10)).toLocaleDateString('en-MY'); }
+                     catch (_) { return String(d || ''); } };
+  return `<div class="tp-pair-chips">` + list.map(a => {
+    const lbl = esc((a.name || '—') + ' · ' + Number(a.qty).toLocaleString());
+    const q = (s) => String(s).replace(/'/g, '&#39;');
+    return a.on
+      ? `<span class="tp-chip on" title="${esc(t('pay.tpPairedTip',
+           { b: a.name || '—', d: day(a.date) }))}">✓ ${lbl}<button type="button"
+           class="tp-chip-x" title="${esc(t('pay.tpUnpair'))}"
+           onclick="tpUnpairBatch('${q(p.key)}','${q(a.name)}')">✕</button></span>`
+      : `<span class="tp-chip" draggable="true"
+           ondragstart="tpPairDragStart(event,'${q(p.key)}','${q(a.name)}')"
+           onclick="tpPairBatch('${q(p.key)}','${q(a.name)}')"
+           title="${esc(t('pay.tpPairTip', { b: a.name || '—', d: day(a.date) }))}">${lbl}</span>`;
+  }).join('') + `</div>`;
+}
+
 function renderTransplantSend() {
   const host = document.getElementById('tp-send-section');
   if (!host) return;
@@ -2916,8 +2977,11 @@ function renderTransplantSend() {
          Add panel and nowhere else. The dash is what is still outstanding on
          that plot, which is the other half of what this row says. */
       cells.push(`<tr${sent ? ' style="background:#f8fafc;"' : ''}>
-        ${i === 0 ? `<td rowspan="${p.jobs.length}" style="font-weight:800;vertical-align:middle;">
-            ${esc(p.plot)}</td>` : ''}
+        ${i === 0 ? `<td rowspan="${p.jobs.length}" style="font-weight:800;vertical-align:middle;"
+            ${may ? `ondragover="tpPairDragOver(event,'${esc(p.key)}')"
+                    ondragleave="tpPairDragLeave(event)"
+                    ondrop="tpPairDrop(event,'${esc(p.key)}')"` : ''}>
+            ${esc(p.plot)}${tpPairChips(p, may)}</td>` : ''}
         <td style="text-align:left;${sent ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
         <td style="${sent ? 'color:#64748b;' : ''}">${sent
           ? Number(j.sent).toLocaleString() + tpGotLine(j)
@@ -3094,6 +3158,95 @@ async function tpAddGo() {
       : /duplicate key|23505/i.test(msg) ? t('pay.tpAddTwice')
       : t('pay.tpSendFail') + ' ' + msg);
   } finally { _tpSendBusy = false; }
+}
+
+/* ── PAIRING A SEND WITH THE DELIVERY IT WAS FILLED FOR ──────────────
+   The office: *"例如B9 做了三个工作并且发出去了 然后下个月B9 transplant进来了
+   我可以drag 过去 你就会知道 原来这两个是一起的"*.
+
+   WHY IT IS WORTH A GESTURE RATHER THAN A GUESS, and it is a crew pay rather
+   than a tidier figure. A send is made BEFORE anybody knows which batch will
+   come -- *"就算有苗 我们也不知道会出哪一个batch的苗"* -- so the record the
+   conductor saves against it carries NO BATCH, and `missingJobs` on the phone
+   reads a record with no batch as covering EVERY batch, for ever. So the
+   second delivery into that plot would never ask for its new filling or its
+   new lining again: the bags really are filled a second time and nobody is
+   asked to record it. Pairing writes the batch down, and after it the plot
+   reads exactly like B11 -- one set of records per delivery, and the next
+   arrival asks for its four jobs the way it always has.
+
+   IT WRITES THE BATCH AND NOTHING ELSE. *The office writes the TICK and never
+   the crew* is the standing rule and it still holds: the day, the plot, the
+   job, the month, the quantity and the crew are untouched, and the clear-the-
+   agreement trigger names those six and not this one -- so a month already
+   agreed stays agreed. A batch is a LABEL saying which delivery the work was
+   for, and it is one the conductor could not have supplied, because when he
+   recorded it the seedlings had not arrived.
+
+   AND IT NEVER WRITES OVER A FULL CELL. Only a record carrying NO batch is
+   stamped (or one carrying exactly what a previous pairing wrote, which is
+   what makes the ✕ able to take it back). A record that names a batch is
+   somebody own answer -- the conductor recorded it after the transplant and
+   the card named it -- and this does not touch it. */
+async function tpPairBatch(plotKey, batch, undo) {
+  if (_tpSendBusy) return;
+  if (!needDo('tp_crew')) return;
+  const data = _tpSendCache; if (!data) return;
+  const s = data.live[plotKey]; if (!s) return;
+  const b = String(batch || '').trim(); if (!b) return;
+  const was = tpPairedOf(s);
+  const on = was.some(x => tpSendKey(x) === tpSendKey(b));
+  if (undo ? !on : on) return;                       // already in the state asked for
+  const now = undo ? was.filter(x => tpSendKey(x) !== tpSendKey(b)) : was.concat([b]);
+  const jobs = Object.keys(s.jobs);
+  if (!jobs.length) return;
+  const txt = (l) => (l.length ? l.join(', ') : null);
+  if (!confirm(t(undo ? 'pay.tpUnpairAsk' : 'pay.tpPairAsk',
+                 { p: s.plot, b, n: jobs.length }))) return;
+  _tpSendBusy = true;
+  try {
+    const send = await _supabase.from(TP_SEND_TABLE)
+      .update({ batch_name: txt(now) }).eq('plot_name', s.plot).is('removed_at', null);
+    if (send.error) throw send.error;
+    /* THE RECORDS, in two narrow writes rather than one wide one: a single
+       statement would need an OR and this file pastes nothing it cannot spell
+       plainly. Neither can reach a record that names a batch of its own. */
+    const stamp = async (q) => { const r = await q; if (r.error) throw r.error; };
+    const rec = () => _supabase.from('nops_transplant_field_records')
+      .update({ batch_name: txt(now) }).eq('plot_name', s.plot).in('work_type', jobs);
+    if (was.length) await stamp(rec().eq('batch_name', was.join(', ')));
+    if (!undo)      await stamp(rec().is('batch_name', null));
+    alert(t(undo ? 'pay.tpUnpairDone' : 'pay.tpPairDone', { p: s.plot, b }));
+    await tpSendLoad(true);
+    _tpRecordsCache = {};                 // the batch cell on the sheet above moved
+    renderPayroll();
+  } catch (e) {
+    alert(t('pay.tpPairFail') + ' ' + String((e && e.message) || e));
+  } finally { _tpSendBusy = false; }
+}
+function tpUnpairBatch(plotKey, batch) { return tpPairBatch(plotKey, batch, true); }
+
+/* The drag the office asked for, and a PRESS that does the same thing: this
+   page is opened on a phone, where there is no drag. The chip is the thing
+   dragged and the plot own cell is what it is dropped on, so the gesture
+   reads as putting the delivery onto the plot. */
+let _tpDragPair = null;
+function tpPairDragStart(ev, plotKey, batch) {
+  _tpDragPair = { plotKey, batch };
+  try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', batch); } catch (_) {}
+}
+function tpPairDragOver(ev, plotKey) {
+  if (!_tpDragPair || _tpDragPair.plotKey !== plotKey) return;
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.add('tp-pair-over');
+}
+function tpPairDragLeave(ev) { if (ev.currentTarget) ev.currentTarget.classList.remove('tp-pair-over'); }
+function tpPairDrop(ev, plotKey) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove('tp-pair-over');
+  if (!_tpDragPair || _tpDragPair.plotKey !== plotKey) return;
+  ev.preventDefault();
+  const b = _tpDragPair.batch; _tpDragPair = null;
+  tpPairBatch(plotKey, b);
 }
 
 /* THE TICK CELL. Both ways offered to whoever can press either, which is the
@@ -7174,6 +7327,14 @@ const I18N = {
     'pay.tpSentShort':'{q} short',
     'pay.tpSentOver':'{q} over',
     'pay.tpSentGotTip':'What the ledger says went into this plot from {m} on. A comparison and nothing more: bags filled and not yet planted into read short, and nothing here follows the ledger or changes a figure. Arrivals:',
+    'pay.tpPairTip':'Batch {b} went in on {d}. Drag it onto the plot, or press it, to say these bags were filled for this delivery.',
+    'pay.tpPairedTip':'Paired with batch {b} ({d}). The figure above is compared against this delivery, and the records now name it — so the NEXT delivery asks for its filling and lining again.',
+    'pay.tpUnpair':'Undo this pairing',
+    'pay.tpPairAsk':'Pair {p} with batch {b}?\n\nThe {n} sent job(s) will be recorded as having been done for this delivery. Nothing else on the record moves — not the crew, the figure, the day or the month — and a month already agreed stays agreed.',
+    'pay.tpUnpairAsk':'Take batch {b} off {p}?\n\nThe {n} sent job(s) go back to naming no delivery.',
+    'pay.tpPairDone':'{p} is paired with batch {b}.',
+    'pay.tpUnpairDone':'Batch {b} is no longer paired with {p}.',
+    'pay.tpPairFail':'The pairing was not saved.',
     'pay.tpSendTick':'Send to FC Portal',
     'pay.tpSendConfirm':'Confirm send',
     'pay.tpSendNone':'Nothing is ticked.',
@@ -7426,6 +7587,14 @@ const I18N = {
     'pay.tpSentShort':'kurang {q}',
     'pay.tpSentOver':'lebih {q}',
     'pay.tpSentGotTip':'Apa yang lejar catat masuk ke plot ini dari {m}. Perbandingan sahaja: polibeg yang sudah diisi tetapi belum ditanam akan terbaca kurang, dan tiada apa-apa di sini yang mengikut lejar atau mengubah angka. Kemasukan:',
+    'pay.tpPairTip':'Batch {b} masuk pada {d}. Seret ke plot, atau tekan, untuk mengatakan polibeg ini diisi untuk kemasukan ini.',
+    'pay.tpPairedTip':'Dipadankan dengan batch {b} ({d}). Angka di atas dibandingkan dengan kemasukan ini, dan rekod kini menamakannya — jadi kemasukan BERIKUTNYA akan meminta isi dan lining sekali lagi.',
+    'pay.tpUnpair':'Batalkan padanan ini',
+    'pay.tpPairAsk':'Padankan {p} dengan batch {b}?\n\n{n} kerja yang dihantar akan direkod sebagai dibuat untuk kemasukan ini. Tiada apa-apa lagi pada rekod berubah — bukan pekerja, angka, tarikh atau bulan — dan bulan yang sudah disahkan kekal disahkan.',
+    'pay.tpUnpairAsk':'Keluarkan batch {b} daripada {p}?\n\n{n} kerja yang dihantar kembali tidak menamakan sebarang kemasukan.',
+    'pay.tpPairDone':'{p} dipadankan dengan batch {b}.',
+    'pay.tpUnpairDone':'Batch {b} tidak lagi dipadankan dengan {p}.',
+    'pay.tpPairFail':'Padanan tidak disimpan.',
     'pay.tpSendTick':'Hantar ke FC Portal',
     'pay.tpSendConfirm':'Sahkan hantar',
     'pay.tpSendNone':'Tiada apa-apa ditanda.',
@@ -20130,6 +20299,10 @@ const FN_NEED = {
      what CLOSES the panel -- wrapped, a refusal would trap somebody inside a
      form they may not send. Opening asks on its own, inside the function. */
   tpAddGo: 'tp_crew',
+  /* The pairing and its way back. The drag handlers are NOT here: they carry
+     nothing to a database and tpPairBatch asks on its own, so wrapping a
+     dragover would be refusing a mouse move. */
+  tpPairBatch: 'tp_crew', tpUnpairBatch: 'tp_crew',
   toggleTransplantChecked: 'check_activity', toggleSeedPlantingCheck: 'check_activity',
   toggleCullChecked: 'check_activity', toggleCustomJobCheck: 'check_activity',
   setSeedPlantingJobOff: 'seed_planting', setSeedPlantingQty: 'seed_planting',

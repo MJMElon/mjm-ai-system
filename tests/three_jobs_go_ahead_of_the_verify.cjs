@@ -108,18 +108,30 @@ async function boot(browser, db, opts) {
     window.Chart = class { constructor() {} update() {} destroy() {} resize() {} };
     try { localStorage.setItem('mjm_maint_nursery', 'BNN'); localStorage.setItem('mjm_lang', 'en'); } catch (_) {}
     function makeQuery(table) {
-      const st = { eqs: [], single: false, op: 'select' };
+      const st = { preds: [], single: false, op: 'select', patch: null };
       const tbl = () => (window.__DB[table] || (window.__DB[table] = []));
-      const match = (r) => st.eqs.every(([c, v]) => String(r[c]) === String(v));
+      const match = (r) => st.preds.every(f => f(r));
       const run = () => {
         if ((window.__DB.__MISSING || []).includes(table))
           return { data: null, error: { message: 'relation "' + table + '" does not exist' } };
         const o = tbl().filter(match);
+        /* THE PATCH LANDS, and the filters are real. A stub that recorded an
+           update and left the row as it was would sign off a pairing the
+           database never made, and every check that re-reads afterwards --
+           which is all of them -- would be asking about nothing. */
+        if (st.op === 'update') { o.forEach(r => Object.assign(r, st.patch)); return { data: o, error: null }; }
         return st.single ? { data: o[0] || null, error: null } : { data: o, error: null };
       };
       const q = new Proxy({}, { get(_, p) {
         if (p === 'then') return (a, b) => Promise.resolve(run()).then(a, b);
-        if (p === 'eq') return (c, v) => { st.eqs.push([c, v]); return q; };
+        if (p === 'eq') return (c, v) => { st.preds.push(r => String(r[c]) === String(v)); return q; };
+        /* `in` and `is` are the pairing's own filters, and a stub blunter than
+           the database would let a write reach rows the page never asked for.
+           An absent column reads as NULL, which is what Postgres does. */
+        if (p === 'in') return (c, l) => {
+          st.preds.push(r => (l || []).map(String).includes(String(r[c]))); return q; };
+        if (p === 'is') return (c, v) => {
+          st.preds.push(r => (v === null ? r[c] == null : String(r[c]) === String(v))); return q; };
         if (p === 'maybeSingle' || p === 'single') return () => { st.single = true; return Promise.resolve(run()); };
         if (p === 'range') return () => Promise.resolve(run());
         /* THE INSERT LANDS. A stub that recorded it and kept nothing would
@@ -136,6 +148,7 @@ async function boot(browser, db, opts) {
         };
         if (p === 'update' || p === 'upsert') return (patch) => {
           (window.__WRITES = window.__WRITES || []).push([p, table, patch]);
+          st.op = 'update'; st.patch = patch;
           return q;
         };
         return () => q;
@@ -570,6 +583,111 @@ const ADD = () => {
       }
     }
 
+    /* ── 6d · THE OFFICE PAIRS THE SEND WITH THE DELIVERY ─────────────
+       *"例如B9 做了三个工作并且发出去了 然后下个月B9 transplant进来了 我可以
+       drag 过去 你就会知道 原来这两个是一起的"*.
+
+       WHY IT IS A CREW PAY AND NOT A TIDIER FIGURE: a send is made before
+       anybody knows which batch will come, so the record the conductor saves
+       carries NO BATCH -- and missingJobs reads that as covering EVERY batch,
+       for ever. The second delivery into B9 would never ask for its new
+       filling or its new lining. Pairing writes the batch down and the plot
+       then reads exactly like B11.
+
+       THE CONTROL IS blanket_spray, which already names batch 277: a record
+       that carries a batch is somebody own answer and the pairing must not
+       write over it. Without that row a build that stamped every record would
+       pass every other check here. */
+    console.log('\n-- 6d - THE OFFICE PAIRS THE SEND WITH THE DELIVERY --');
+    const REC = (job, batch) => ({
+      id: 900 + ['blanket_spray', 'lining', 'polybag_fill'].indexOf(job),
+      plot_name: 'B9', nursery_name: 'BNN', work_type: job, source_qty: 1000,
+      schedule_month: 'Dec 2026', work_date: '2026-12-20', batch_name: batch,
+      workers: ['Haerul'], checked_at: '2026-12-21T00:00:00Z', checked_by: 'office' });
+    const b5 = await boot(browser, freshDb({
+      nops_transplant_sends: THREE('B9'),
+      nops_transplant_field_records: [REC('blanket_spray', '277'),
+                                      REC('lining', null), REC('polybag_fill', null)],
+      shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+        { plot_name: 'B9', batch_name: '280', quantity_change: -800, transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+    }));
+    const CHIPS = () => {
+      const h = document.getElementById('tp-send-section');
+      if (!h) return 'no #tp-send-section on the page';
+      return [...h.querySelectorAll('.tp-chip')].map(c => ({
+        text: c.textContent.trim().replace(/\s+/g, ' '),
+        on: c.classList.contains('on'),
+        drag: c.getAttribute('draggable') === 'true',
+      }));
+    };
+    check('the arrival is offered as a chip on the plot, draggable',
+          await ev(b5.page, CHIPS), [{ text: '280 · 800', on: false, drag: true }]);
+    yes('and the plot cell is what it is dropped on',
+        await ev(b5.page, () => !!document.querySelector('#tp-send-section td[ondrop^="tpPairDrop"]')));
+    await ev(b5.page, () => { tpPairBatch('B9', '280'); });
+    await b5.page.waitForTimeout(700);
+    check('pairing writes the batch onto every live send row of the plot',
+          await ev(b5.page, () => (window.__DB.nops_transplant_sends || [])
+            .map(r => r.work_type + ':' + String(r.batch_name))),
+          ['blanket_spray:280', 'lining:280', 'polybag_fill:280']);
+    /* THE POINT OF THE WHOLE THING. */
+    check('and stamps it on the records that carried none',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .map(r => r.work_type + ':' + String(r.batch_name)).sort()),
+          ['blanket_spray:277', 'lining:280', 'polybag_fill:280']);
+    check('a month already agreed is still agreed — batch is not one of the six',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .filter(r => r.checked_at).length), 3);
+    /* ONE COLUMN AND ONE WRITE. The first pairing has nothing to replace, so
+       only the batchless records are touched; the key list is what says the
+       crew, the figure, the day and the month were not sent. */
+    check('nothing else on the record moved',
+          await ev(b5.page, () => (window.__WRITES || [])
+            .filter(w => w[1] === 'nops_transplant_field_records')
+            .map(w => Object.keys(w[2]).join('+'))), ['batch_name']);
+    check('the chip says it is paired, and carries the way back',
+          await ev(b5.page, CHIPS), [{ text: '✓ 280 · 800✕', on: true, drag: false }]);
+    /* A HAND PAIRING WINS over the month floor, so the comparison is now
+       about that delivery and not about whatever happened to land after the
+       send month. */
+    check('and the comparison is now against that delivery',
+          await ev(b5.page, () => {
+            const d = [...document.querySelectorAll('#tp-send-section tbody td div')]
+              .find(x => /Planted/.test(x.textContent));
+            return d ? d.textContent.trim().replace(/\s+/g, ' ') : 'no line drawn';
+          }), 'Planted 800 · 200 short');
+    await ev(b5.page, () => { tpUnpairBatch('B9', '280'); });
+    await b5.page.waitForTimeout(700);
+    check('the ✕ takes it off the send',
+          await ev(b5.page, () => (window.__DB.nops_transplant_sends || [])
+            .every(r => r.batch_name == null)), true);
+    check('and off exactly the records the pairing wrote, never the other one',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .map(r => r.work_type + ':' + String(r.batch_name)).sort()),
+          ['blanket_spray:277', 'lining:null', 'polybag_fill:null']);
+    await b5.page.close();
+
+    /* ── 6e · AND A LOGIN THAT MAY NOT SEND CANNOT PAIR ───────────────
+       The paint is never the gate: the chips are not drawn, AND the writer
+       called straight out of the console writes nothing. */
+    console.log('\n-- 6e - THE PAIRING IS A GATE, NOT A PAINT --');
+    const b6 = await boot(browser, freshDb({
+      nops_transplant_sends: THREE('B9'),
+      shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+        { plot_name: 'B9', batch_name: '280', quantity_change: -800, transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+    }), { perms: { modules: { nursery_ops: 'normal' },
+                   nursery_ops_actions: { maintenance: { tp_crew: false } } } });
+    check('no chip is drawn for somebody who may not send', await ev(b6.page, CHIPS), []);
+    await ev(b6.page, () => { tpPairBatch('B9', '280'); });
+    await b6.page.waitForTimeout(600);
+    /* NAMED BY TABLE. Unscoped this catches the page own schedule sync, which
+       fires on every load and has nothing to do with the pairing -- a check
+       that failed on it would be reporting the wrong thing. */
+    check('and calling it from the console writes nothing',
+          await ev(b6.page, () => (window.__WRITES || [])
+            .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1])), []);
+    await b6.page.close();
+
     /* ── 7 · THE SOURCE ──────────────────────────────────────────────── */
     console.log('\n-- 7 - THE RULES THAT MUST NOT DRIFT --');
     const S = read('nursery_ops', 'plot_maintenance_script.js');
@@ -674,6 +792,35 @@ const ADD = () => {
             ? (mj('B7', NAMED, ['280'], null, SENT3) || []).map(j => j.key)
             : 'missingJobs is NOT IN THE FILE',
           ['blanket_spray', 'lining', 'polybag_fill', 'transplanting']);
+
+    /* ── 8c · WHAT THE PAIRING BUYS, ON THE PHONE OWN RULE ────────────
+       A batchless record covers EVERY batch, for ever. That is right while
+       nobody can say which delivery the bags were filled for, and it is the
+       hole: the SECOND delivery into that plot is a second filling and a
+       second lining, and nobody would ever be asked to record them.
+
+       The pairing is what shuts it, and this is driven through the SHIPPED
+       missingJobs rather than claimed -- the office writes a batch on the
+       office page and the consequence is entirely the phone's. */
+    console.log('\n-- 8c - AND THE SECOND DELIVERY IS ASKED AGAIN --');
+    const PAIRED = HAND.map(r => Object.assign({}, r, { batch_name: '280' }));
+    check('BEFORE pairing, a second delivery asks for NOTHING but transplanting',
+          typeof mj === 'function'
+            ? (mj('B7', HAND, ['280', '281'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['transplanting']);
+    check('AFTER pairing, 281 asks for its own filling and lining — three crews',
+          typeof mj === 'function'
+            ? (mj('B7', PAIRED, ['280', '281'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['blanket_spray', 'lining', 'polybag_fill', 'transplanting']);
+    /* AND IT DOES NOT TURN THE FIRST DELIVERY BACK ON. Pairing says which
+       delivery the bags were for; 280 on its own is still answered. */
+    check('and 280 on its own is still finished',
+          typeof mj === 'function'
+            ? (mj('B7', PAIRED, ['280'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['transplanting']);
   } finally {
     await browser.close();
   }

@@ -2482,3 +2482,23 @@ th.wk-th.sp-title{text-align:left !important;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table th.wk-th{text-align:left;padding-left:0;padding-right:0;}
 #tab-payroll .tbl-wrap.ls-freeze #payroll-table .ls-title{position:sticky;left:0;display:inline-block;
   width:var(--ls-visw, auto);text-align:center;}
+
+/* ── SEND TO FC PORTAL: THE ARRIVAL CHIPS ────────────────────────────
+   One chip per Transplanted arrival the plot has taken since its bags went
+   across. Unpaired is the gesture -- dragged onto the plot, or pressed,
+   because this page is opened on a phone and there is no drag there. Paired
+   is the way back, with its own ✕. */
+#tp-send-section .tp-pair-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;
+  margin-top:5px;font-weight:700;}
+#tp-send-section .tp-chip{display:inline-flex;align-items:center;gap:3px;font-size:10px;
+  padding:2px 7px;border-radius:999px;border:1.5px dashed var(--line,#cbd5e1);
+  background:#fff;color:#475569;cursor:grab;white-space:nowrap;}
+#tp-send-section .tp-chip:hover{border-color:var(--ink,#1b4332);color:var(--ink,#1b4332);}
+#tp-send-section .tp-chip.on{border-style:solid;border-color:#86efac;background:#f0fdf4;
+  color:#166534;cursor:default;}
+#tp-send-section .tp-chip-x{border:0;background:none;padding:0 0 0 2px;margin:0;
+  font-size:10px;line-height:1;color:#166534;cursor:pointer;font-weight:900;}
+#tp-send-section .tp-chip-x:hover{color:var(--danger,#c0392b);}
+/* The plot cell is the drop target, so the drag reads as putting the delivery
+   onto the plot it went into. */
+#tp-send-section td.tp-pair-over{background:#f0fdf4;outline:2px dashed #86efac;outline-offset:-3px;}
