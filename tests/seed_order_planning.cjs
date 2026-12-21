@@ -139,6 +139,15 @@ ok(SY && SY.received['2026-11'] === 25000 && SY.received['2026-12'] === 19000, '
 const s1 = SY && SY.orders.find(x => x.o.id === 1);
 ok(s1 && s1.total === 40000 && s1.have === 29000 && s1.pct === 72.5 && s1.outstanding === 11000, 'order 1: 29,000 of 40,000 is 72.5%, 11,000 outstanding', s1 && [s1.total, s1.have, s1.pct, s1.outstanding]);
 ok(SY && SY.allSeedsIn['2026-05'] === 10000 && SY.received['2026-05'] === 0, 'every Seeds In counts in All Seeds In, on an order or not (270 in May)');
+// The same supplier and breed is one group: No, Supplier, Breed, Total and % delivered once.
+const mk = (id, sup, br, total, have, oc, rc) => ({ o: { id, supplier: sup, breed: br }, total, have, ordered: { '2026-11': oc }, received: { '2026-11': rc } });
+const GR = safe(() => SP.scheduleGroups([mk(1, 'Kimia Utama', 'AAR', 30000, 20000, 30000, 20000), mk(2, 'Tunas', 'UP', 10000, 0, 10000, 0), mk(3, 'KIMIA  utama', 'aar', 10000, 10000, 10000, 10000)]), []);
+ok(GR.length === 2 && GR[0].rows.map(x => x.o.id).join() === '1,3' && GR[1].rows.map(x => x.o.id).join() === '2', 'two Kimia AAR POs are one group (case and spaces do not split it), Tunas its own', GR.map(g => g.rows.map(x => x.o.id)));
+ok(GR[0] && GR[0].ordered === 40000 && GR[0].received === 30000 && GR[0].pct === 75, 'the group Total is the two POs added, 30,000 of 40,000 is 75%', GR[0] && [GR[0].ordered, GR[0].received, GR[0].pct]);
+const GR3 = safe(() => SP.scheduleGroups([mk(1, 'KIMIA UTAMA SDN BHD', 'AAR HYBRIDA 1S', 1, 0, 1, 0), mk(2, 'KIMIA UTAMA SDN BHD', 'AA Hybrida 1S', 1, 0, 1, 0)]), []);
+ok(GR3.length === 1 && GR3[0].breeds.join('|') === 'AAR HYBRIDA 1S|AA Hybrida 1S', 'two spellings of the AAR breed on Kimia POs are one group, both spellings listed', GR3.map(g => g.breeds));
+const GR2 = safe(() => SP.scheduleGroups([mk(1, 'Kimia Utama', 'AAR', 1, 0, 1, 0), mk(2, 'Kimia Utama', 'IOI', 1, 0, 1, 0)]), []);
+ok(GR2.length === 2, 'the same supplier with another breed is another group', GR2.length);
 const GI = { year: 2027, thisYM: '2026-12', settings: S,
   transplanted: { '2026-03': 8000 }, target: { '2027-06': 9000, '2027-03': 5000 }, salesPlan: { '2027-05': 4000 }, sold: { '2026-11': 300 },
   orders, deliveries: dels, recs, planRows: [], manual: { alloc: { '2027-01': 1500 }, sales: { '2027-06': 777 } } };
@@ -331,6 +340,10 @@ const server = http.createServer((req, res) => {
     ok(db1.nops_seed_deliveries.map(d => d.due_date).sort().join() === '2026-11-30,2026-12-31', 'a month and year is stored as the last day of that month', db1.nops_seed_deliveries);
     const card = await page.textContent('#sched').catch(() => '');
     const rl = await page.$$eval('#sched td.rl', t => t.map(x => x.textContent.trim())).catch(() => []);
+    const hd = await page.$$eval('#sched thead th', t => t.slice(0, 5).map(x => x.textContent.trim())).catch(() => []);
+    ok(hd.join('|') === 'No|Supplier|Breed|PO|Month', 'the schedule reads No, Supplier, Breed, then PO', hd);
+    const spans = await page.$$eval('#sched tbody tr.first td.of', t => t.map(x => x.getAttribute('rowspan'))).catch(() => []);
+    ok(spans.length === 8 && spans.every(x => x === '5'), 'one PO: No, Supplier, Breed, PO, Total, % delivered, Outstanding and Remarks span its five rows', spans);
     ok(rl.join('|') === 'Batch|Delivery date|IP|Ordered|Received', 'each order is the sheet five rows: Batch, Delivery date, IP, Ordered, Received', rl);
     ok(/281/.test(card) && /283/.test(card) && /284/.test(card), 'what arrived is matched by itself off Seeds In: 281, 283 and 284', card.slice(0, 300));
     ok(/96\.7%/.test(card) && /1,000/.test(card), 'the order reads 96.7% delivered, 1,000 outstanding', card.slice(0, 400));

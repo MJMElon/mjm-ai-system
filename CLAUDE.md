@@ -17356,6 +17356,8 @@ system knows filled in, what only they know keyed by hand.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
 
+**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database.
+
 ## Tab 6: a -R row is a Main Culling row with a From Plot column
 
 Transfer data and P-R Culling are one sub-tab: the movements (one card per
