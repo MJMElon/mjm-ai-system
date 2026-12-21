@@ -562,6 +562,7 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     const before = live();
     const cols = row.querySelector('.t6-pr-view').children.length;
     const from = (row.querySelector('.t6-from-cell') || {}).textContent || '';
+    const fromTip = (row.querySelector('.t6-from-cell .t6-from-name') || {}).title || '';
     const shape = { moved: !!row.querySelector('.t6-moved-display'), culled: !!row.querySelector('.t6-culled-display'),
                     rate: !!row.querySelector('.t6-cull-rate-cell'), oldR: !!row.querySelector('.t6-rcull-display') };
     await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
@@ -573,10 +574,11 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 400));
     return { slot: !!row.closest('.t6-tr-dest-slot'), pr: !!row.closest('#t6-plot-rows-transferplot'),
-             cols, from: from.trim(), shape, before, after, rowLocked, boxes, stripAbove, back: live() };
+             cols, from: from.trim(), fromTip, shape, before, after, rowLocked, boxes, stripAbove, back: live() };
   }), { missing: true });
   check('U7-R is in the P-R Culling list, not under a movement', nest.pr === true && nest.slot === false);
   check('its first cell says it came from U7', nest.from === 'U7');
+  check('hovering U7 says the date and the quantity', /12\/12\/2026|12 Dec 2026/.test(nest.fromTip || '') && /28[01]/.test(nest.fromTip || ''));
   check('it has the main row cells plus one: 7 columns', nest.cols === 7);
   check('Transfer Amount, 3rd Culled and its rate, as a main row', nest.shape && nest.shape.moved && nest.shape.culled && nest.shape.rate && !nest.shape.oldR);
   check('CONTROL — its drone count is keyable before anybody signs', nest.before === true);
