@@ -150,6 +150,28 @@
            rather than with Tailwind's col-span-full, so it reads the same
            whether or not that stylesheet has loaded. */
         .t6-tr-cols > .t6-tr-todo { grid-column: 1 / -1; }
+        /* TRANSFERS LIVE IN THE P-R CULLING ROW (the office, Dec 2026: "transfer
+           & pr culling 有办法merge吗？…133和133是重复数据"). A movement into a
+           "-R" plot is drawn ONCE, as a line under that plot's row, and the
+           record behind it stays hidden in its source plot's container, which
+           is what saveTab6() reads. Only a movement whose destination has no
+           P-R row (a main plot) is still drawn on a Transfers card. */
+        .t6-transfer-rec.t6-rec-proxied { display: none !important; }
+        /* One compact line: From, Date, Qty, then its sign-off, ✕ at the end
+           (the office: "把这三个数据的空间压缩 把verified放去qty 后面"). */
+        .t6-move-line, .t6-move-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .t6-move-line > .t6-move-cols, .t6-move-draft > .t6-move-cols { display: contents; }
+        .t6-move-head { display: flex; gap: 0.5rem; }
+        /* The three columns are ONE width, so From, Date and Quantity sit the
+           same distance apart (the office: "之间的距离要一样"). */
+        .t6-mv-w-from, .t6-mv-w-date, .t6-mv-w-qty { width: 150px; flex: 0 0 150px; }
+        /* Each heading and its value sit centred in their column. */
+        .t6-move-head > span, .t6-mv-from { text-align: center; }
+        .t6-mv-date, .t6-mv-qty, .t6-dr-date, .t6-dr-qty { text-align: center; }
+        .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
+        /* The sign-off is pushed right, beside the ✕ (the office, Dec 2026). */
+        .t6-move-line > .mjm-row-review { order: 5; flex: 1 1 0; min-width: 0; border-top: 0; background: none; padding: 0; justify-content: flex-end; }
+        .t6-move-line > .t6-mv-note, .t6-move-draft > .t6-mv-note { order: 10; flex: 1 1 100%; }
 
         /* NOTE — do not move the 3rd Culling row grid into this stylesheet.
            It was tried: one .t6-grid rule for the heading strips and both
@@ -443,6 +465,18 @@
         #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) select,
         #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) textarea,
         #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) button {
+          pointer-events: auto !important;
+          opacity: 1;
+          filter: none;
+        }
+        /* A movement line is signed on its OWN (one movement, one verify), so a
+           signed "-R" row does not shut the lines under it, nor the way to add
+           another movement in. A whole locked tab still wins. */
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) input,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) select,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) button,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-add select,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-add button {
           pointer-events: auto !important;
           opacity: 1;
           filter: none;
@@ -2275,7 +2309,7 @@
                                     </button>
                                     <button type="button" id="t6-subtab-btn-transferdata" onclick="switchT6SubTab('transferdata')"
                                         class="t6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
-                                        Transfer data &amp; P-R Culling
+                                        Transfer &amp; P-R Culling
                                     </button>
                                 </div>
 
@@ -2348,8 +2382,12 @@
                                     <div id="t6-tr-ask" class="hidden mx-6 mb-3 p-3 rounded-xl border border-[#bee3f8] bg-[#f0f8ff]">
                                         <div class="flex flex-wrap items-center gap-3">
                                             <span class="text-[10px] font-black text-[#2b6cb0] uppercase tracking-widest">Transfer from</span>
-                                            <div class="select-wrapper flex-1 min-w-[180px]">
-                                                <select class="input-style !text-sm !py-2 w-full" onchange="onT6TransferSourceChosen(this)"></select>
+                                            <div class="select-wrapper flex-1 min-w-[160px]">
+                                                <select class="input-style !text-sm !py-2 w-full t6-ask-from" onchange="onT6TransferSourceChosen(this)"></select>
+                                            </div>
+                                            <span class="text-[10px] font-black text-[#2b6cb0] uppercase tracking-widest">To</span>
+                                            <div class="select-wrapper flex-1 min-w-[160px]">
+                                                <select class="input-style !text-sm !py-2 w-full t6-ask-to" onchange="onT6TransferSourceChosen(this)"></select>
                                             </div>
                                             <button type="button" onclick="cancelT6TransferSource()"
                                                 class="px-2.5 py-1 bg-white border border-[#d8cbb4] text-[#5b4a33] text-[9px] font-black uppercase tracking-widest rounded hover:bg-[#f5efe4]">Cancel</button>
@@ -2395,8 +2433,7 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: minmax(70px,0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
-                                        <span title="The plot these seedlings were transferred out of">From Plot</span>
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
@@ -15692,6 +15729,12 @@ Thank you.`;
                         breed:      log.breed_name || null
                     });
                 });
+                /* The movements that were IN THE DATABASE when the page opened.
+                   Only these can be covered by an old whole-card signature
+                   (SRC|transfer): a movement keyed today was never looked at by
+                   whoever signed that card. See _rowSig. */
+                window.t6SavedMoveKeys = new Set(savedTransfers.filter(t => t.source).map(t =>
+                    `${_t6PlotKey(t.source)}|transfer|${_t6PlotKey(t.target)}|${t.date || ''}`));
                 /* RETURNED SEEDLINGS MOVED TO A RESERVED PLOT land there like any
                    transfer, so the -R plot gets its P-R Culling row and its qty.
                    Only an APPROVED Return Note counts (shared_return_notes.js).
@@ -16088,7 +16131,7 @@ Thank you.`;
                    what they contain instead, with a floor so they never crush
                    the boxes, and the room that frees up goes to the plot. */
                 // See .t6-grid-main / .t6-grid-pr in the stylesheet.
-                const rowGrid = p.isTransferRow ? 't6-grid-pr' : 't6-grid-main';
+                const rowGrid = 't6-grid-main';
 
                 const rowContainer = p.isTransferRow ? trContainer : mainContainer;
                 /* ONE LINE PER PLOT. No fold, no Edit, no Done.
@@ -16107,10 +16150,9 @@ Thank you.`;
                 rowContainer.insertAdjacentHTML('beforeend', `
                     <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
-                            ${p.isTransferRow ? `<div>
-                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">From Plot</div>
-                                <div class="t6-from-cell text-base font-black text-[#3d2610] leading-tight">${_t6Esc(String(p.transferFrom || '—'))}</div>
-                            </div>` : ''}
+                            <!-- No From Plot column on a -R row any more: hovering the
+                                 Transferred figure says where each lot came from, with
+                                 its date and quantity (the office, Dec 2026). -->
 
                             <!-- The plot, and what it started with. Written out, not
                                  abbreviated: "2,812 in · 26 2nd" saved a line and cost the
@@ -16346,13 +16388,12 @@ Thank you.`;
                                  line with the buttons pushed all three into whatever was
                                  left, which is how "Total Transferred" ended up over a
                                  figure two columns from where its heading was. -->
-                            <div class="grid grid-cols-3 keep-cols gap-x-4 gap-y-1 items-baseline text-center">
+                            <!-- No Balance here (the office: "图一的balance好像也不需要show 前面3rd
+                                 cull tab 看得到") — the plot's own culling row already says it. -->
+                            <div class="grid grid-cols-2 keep-cols gap-x-4 gap-y-1 items-baseline text-center">
                                 <span class="text-[8px] font-black text-[#8a7a68] uppercase tracking-widest leading-none">Plot</span>
-                                <span class="text-[8px] font-black text-[#8a7a68] uppercase tracking-widest leading-none">Balance</span>
                                 <span class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none">Total Transferred</span>
                                 <span class="text-lg font-black text-[#3d2610] leading-none">${p.plot}</span>
-                                <span class="text-lg font-black text-[#3d2610] tabular-nums leading-none" id="${rowId}-tdata-balance"
-                                      title="Transplanted less Sales — what this plot has standing and could still send.">—</span>
                                 <span class="text-lg font-black text-[#0891b2] tabular-nums leading-none cursor-help" id="${rowId}-tdata-total"
                                       onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()">—</span>
                             </div>
@@ -16531,6 +16572,27 @@ Thank you.`;
            the plot, and the 2nd cull took its share long before any transfer
            was thought about. Taking it off again showed a plot as having less
            to give than it actually had. */
+        /* What a plot can still SEND: what is standing after sales, returns
+           and every movement already keyed out of it — and nothing once its
+           3rd culling is recorded (a drone count or a cull date), because the
+           rest was culled. The office: "transfer from只可以是还有苗的plot-R和
+           main plot". */
+        function t6SeedlingsLeft(i) {
+            const p = t6_plotData[i];
+            if (!p) return 0;
+            const row = document.getElementById(`t6-row-${i}`);
+            const mapQ = row ? (row.querySelector('.t6-map-qty')?.value || '').trim() : '';
+            const cDate = row ? (row.querySelector('.t6-cull-date')?.value || '').trim() : '';
+            if ((mapQ !== '' && Number(mapQ) > 0) || cDate ||
+                (!row && ((p.savedMapQty || 0) > 0 || p.savedCullDate))) return 0;
+            let moved = 0;
+            document.querySelectorAll(`#t6-row-${i}-transfers .t6-transfer-rec`).forEach(rec => {
+                moved += parseInt(rec.querySelector('.t6-tr-qty')?.value) || 0;
+            });
+            const lost = (typeof adjustPlotLoss === 'function') ? adjustPlotLoss(p.plot, '3rd Culling') : 0;
+            return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0) - moved + lost);
+        }
+
         function t6MoveBalance(p) {
             return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0));
         }
@@ -16965,11 +17027,14 @@ Thank you.`;
            Grouped, because a list of twenty reads better in two halves than
            in one, and because which kind of plot you are sending from is worth
            knowing before you pick. */
-        function t6SourcePlotOptions() {
-            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
-            const rows = t6_plotData.map((p, i) => ({ p, i }));
+        function t6SourcePlotOptions(all) {
+            // `all`: an OLD movement naming its source after the fact, which
+            // may well be empty now — every plot is offered, as before.
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)}${all ? '' : ` (${t6Fmt(left)} left)`}</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: all ? 1 : t6SeedlingsLeft(i) })).filter(r => r.left > 0);
             const main = rows.filter(({ p }) => !p.isTransferRow).map(opt).join('');
             const dest = rows.filter(({ p }) => p.isTransferRow).map(opt).join('');
+            if (!main && !dest) return '<option value="" disabled>No plot has seedlings left</option>';
             if (!dest) return main;
             return `<optgroup label="Main plots">${main}</optgroup>` +
                    `<optgroup label="Transferred-into plots">${dest}</optgroup>`;
@@ -16986,24 +17051,117 @@ Thank you.`;
            did this leave? Answer it and the movement joins that plot's card —
            the card appearing if this is its first — with its balance filled in
            and the date, destination and quantity ready to key. */
+        /* Add Record asks BOTH ends now: where from, and where to. A movement
+           into a "-R" plot is drawn under that plot's P-R Culling row, so the
+           destination decides where the line appears and has to be known
+           before it is drawn. */
         function askT6TransferSource() {
             const box = document.getElementById('t6-tr-ask');
             if (!box) return;
-            box.querySelector('select').innerHTML =
-                '<option value="">Choose plot…</option>' + t6SourcePlotOptions();
+            const from = box.querySelector('.t6-ask-from');
+            const to   = box.querySelector('.t6-ask-to');
+            from.innerHTML = '<option value="">Choose plot…</option>' + t6SourcePlotOptions();
+            if (to) {
+                /* Every plot Seedling Stock lists, and every P-R plot already on
+                   this batch even if Seedling Stock does not list it. */
+                const known = new Set((globalPlots || []).map(g => _t6PlotKey(g.plot_name)));
+                const extra = t6_plotData.filter(p => p.isTransferRow && !known.has(_t6PlotKey(p.plot)))
+                    .map(p => `<option value="${_escAttr(p.plot)}">${_t6Esc(p.plot)}</option>`).join('');
+                to.innerHTML = '<option value="">Choose plot…</option>' +
+                    (extra ? `<optgroup label="P-R plots on this batch">${extra}</optgroup>` : '') +
+                    getPlotOptionsHTML().replace(/^<option value="">[^<]*<\/option>/, '');
+            }
             box.classList.remove('hidden');
-            box.querySelector('select').focus();
+            from.focus();
         }
 
         function cancelT6TransferSource() {
             const box = document.getElementById('t6-tr-ask');
-            if (box) { box.classList.add('hidden'); box.querySelector('select').value = ''; }
+            if (!box) return;
+            box.classList.add('hidden');
+            box.querySelectorAll('select').forEach(s => { s.value = ''; });
         }
 
         function onT6TransferSourceChosen(sel) {
-            const idx = sel.value === '' ? -1 : parseInt(sel.value, 10);
+            const box  = document.getElementById('t6-tr-ask');
+            const from = box ? box.querySelector('.t6-ask-from') : sel;
+            const to   = box ? box.querySelector('.t6-ask-to') : null;
+            const idx  = from && from.value !== '' ? parseInt(from.value, 10) : -1;
+            const target = to ? to.value : '';
+            if (idx < 0) return;                       // still waiting for the source
+            if (to && !target) { to.focus(); return; } // and for where it went
             cancelT6TransferSource();
-            if (idx >= 0) addT6TransferRecord(idx);
+            t6AddMoveTo(idx, target);
+        }
+
+        // Which P-R rows have their transfer data unfolded — see t6ToggleMoves.
+        const _t6MovesOpen = new Set();
+        /* One movement from plot `srcIdx` into `target`, ready to key. */
+        function t6AddMoveTo(srcIdx, target, carry) {
+            if (!target) { addT6TransferRecord(srcIdx); return; }
+            _t6MovesOpen.add(_t6PlotKey(target));   // a movement being keyed has to be seen
+            const c = carry || {};
+            addT6TransferRecord(srcIdx, { target, _new: true, date: c.date || '', qty: c.qty ?? null });
+            t6EnsureDestRows();
+            syncT6TransferList();
+            const want = _t6PlotKey(target);
+            const ri = t6_plotData.findIndex(p => p.isTransferRow && _t6PlotKey(p.plot) === want);
+            const row = ri >= 0 ? document.getElementById(`t6-row-${ri}`) : null;
+            const lines = row ? Array.from(row.querySelectorAll('.t6-move-line')) : [];
+            const line = lines.reverse().find(l => !l.querySelector('.t6-mv-date')?.value) || lines[0];
+            if (line) {
+                line.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                line.querySelector('.t6-mv-date')?.focus();
+                return;
+            }
+            // Not a "-R" plot: the movement stays on its source plot's card.
+            const body = document.getElementById(`t6-row-${srcIdx}-tr-body`);
+            if (body && body.classList.contains('hidden')) toggleT6TransferPanel(srcIdx);
+        }
+
+        /* "+ Transfer in" on a P-R Culling row: another movement into THIS
+           plot, without going back up to Add Record (the office: "b1 转了133进
+           去B1-R 接下来又同个batch的plot要转入B1-R就不用add new record了"). */
+        function t6MoveInOptions(me) {
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)} (${t6Fmt(left)} left)</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: t6SeedlingsLeft(i) }))
+                .filter(x => x.i !== me && x.left > 0);
+            return '<option value="">Choose plot…</option>' + (rows.length ? rows.map(opt).join('')
+                : '<option value="" disabled>No plot has seedlings left</option>');
+        }
+        /* Add Record inside a P-R row: an empty line, From / Date / Qty. It
+           becomes a real movement the moment From is chosen; a date or a
+           quantity typed before that goes with it. */
+        function t6AddMoveDraft(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
+            const list = row && row.querySelector('.t6-move-list');
+            if (!list || me < 0) return;
+            list.insertAdjacentHTML('beforeend', `
+                <div class="t6-move-draft rounded-xl border border-[#e8b84b] bg-[#fffaf0] px-3 py-2">
+                    <div class="t6-move-cols">
+                        <div class="select-wrapper t6-mv-w-from"><select class="input-style !text-sm !py-1.5 w-full t6-dr-from" onchange="t6DraftFromChosen(this)">${t6MoveInOptions(me)}</select></div>
+                        <input type="date" class="input-style t6-dr-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-dr-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
+                            <button type="button" title="Remove this line" onclick="this.closest('.t6-move-draft').remove()"
+                                class="w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
+                        </div>
+                    </div>
+                    <div class="t6-mv-note text-[9px] font-black text-[#a8742a] uppercase tracking-widest pt-1">Choose where it came from</div>
+                </div>`);
+            list.lastElementChild.querySelector('.t6-dr-from')?.focus();
+        }
+        function t6DraftFromChosen(sel) {
+            const draft = sel.closest('.t6-move-draft');
+            const row = sel.closest('.t6-plot-row');
+            const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
+            const src = sel.value === '' ? -1 : parseInt(sel.value, 10);
+            if (!draft || src < 0 || me < 0 || !t6_plotData[me]) return;
+            const date = draft.querySelector('.t6-dr-date')?.value || '';
+            const q = (draft.querySelector('.t6-dr-qty')?.value || '').trim();
+            draft.remove();
+            t6AddMoveTo(src, t6_plotData[me].plot, { date, qty: q === '' ? null : (parseInt(q) || 0) });
         }
 
         /** Recalculate whichever plot the record that fired this belongs to. */
@@ -17014,11 +17172,13 @@ Thank you.`;
             syncT6TransferList();
         }
 
+        let _t6TidSeq = 0;
         function addT6TransferRecord(rowIdx, rec) {
             const host = document.getElementById(`t6-row-${rowIdx}-transfers`);
             if (!host) return;
             host.insertAdjacentHTML('beforeend', t6TransferRecordHtml(rec));
             const el = host.lastElementChild;
+            el.dataset.tid = String(++_t6TidSeq);
 
             // The options only exist once the markup is in the document.
             if (rec && rec.date) {
@@ -17051,6 +17211,7 @@ Thank you.`;
 
             syncT6TransferList();
             recalcT6Transfer(rowIdx);
+            if (rec && rec._new) return;           // t6AddMoveTo puts the cursor in it
             if (!rec) {
                 // A movement being keyed now has to be visible to key: open the
                 // list if it is shut, then put the cursor on the first decision.
@@ -17073,17 +17234,19 @@ Thank you.`;
            record, and the "no transfer record" panel when there is none. */
         function syncT6TransferList() {
             let total = 0;
+            t6ClassifyRecs();
             t6_plotData.forEach((p, i) => {
                 const card = document.getElementById(`t6-row-${i}-tdata`);
                 const host = document.getElementById(`t6-row-${i}-transfers`);
                 if (!card || !host) return;
                 const n = host.querySelectorAll('.t6-transfer-rec').length;
                 total += n;
-                /* A plot that has sent nothing is not part of this story.
-                   Hidden, never removed — saveTab6() reads its container. */
-                card.classList.toggle('hidden', n === 0);
-                const bal = document.getElementById(`t6-row-${i}-tdata-balance`);
-                if (bal) bal.innerText = t6Fmt(t6MoveBalance(p));
+                /* A plot that has sent nothing is not part of this story, and
+                   neither is one whose every movement is drawn under its P-R
+                   Culling row. Hidden, never removed — saveTab6() reads its
+                   container. */
+                const shown = host.querySelectorAll('.t6-transfer-rec:not(.t6-rec-proxied)').length;
+                card.classList.toggle('hidden', shown === 0);
                 // What has actually gone, added up from this plot's own lines.
                 const tot = document.getElementById(`t6-row-${i}-tdata-total`);
                 if (tot) {
@@ -17127,7 +17290,8 @@ Thank you.`;
                 const key = _t6PlotKey(target);
                 const cur = by.get(key) || { plot: target, qty: 0, from: [] };
                 cur.qty += qty;
-                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty });
+                cur.from.push({ plot: (t6_plotData[owner] || {}).plot || '—', qty,
+                                date: rec.querySelector('.t6-tr-date')?.value || '' });
                 by.set(key, cur);
             });
             /* A saved movement nobody can place still ARRIVED somewhere, and
@@ -17243,6 +17407,14 @@ Thank you.`;
 
         function syncT6TransferDests() {
             const dests = t6TransferDests();
+            /* Every destination a movement NAMES, finished or not: a movement
+               being keyed under a P-R row has to keep that row on screen, or
+               the line somebody is typing into vanishes with it. */
+            const named = new Set();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec .t6-tr-plot').forEach(sel => {
+                const k = _t6PlotKey(sel.value || '');
+                if (k) named.add(k);
+            });
             t6_plotData.forEach((p, i) => {
                 const row = document.getElementById(`t6-row-${i}`);
                 if (!row) return;
@@ -17270,7 +17442,7 @@ Thank you.`;
                 }
                 // A destination with nothing sent to it yet is not a plot on
                 // this batch. Hidden, not removed — saveTab6() still reads it.
-                row.classList.toggle('hidden', !d);
+                row.classList.toggle('hidden', !d && !named.has(_t6PlotKey(p.plot)));
                 const cell = row.querySelector('.t6-dest-qty');
                 if (cell && d) {
                     cell.innerText = t6Fmt(d.qty);
@@ -17289,16 +17461,195 @@ Thank you.`;
                     if (qtyCell) qtyCell.innerText = t6Fmt(d.qty);
                     recalcT6Transfer(i);
                 }
-                const fromCell = row.querySelector('.t6-from-cell');
-                if (fromCell && d && Array.isArray(d.from) && d.from.length) {
-                    const names = [];
-                    d.from.forEach(f => { const n = String(f.plot || '').trim(); if (n && !names.includes(n)) names.push(n); });
-                    if (names.length) fromCell.innerHTML = names.map(_t6Esc).join('<br>');
-                }
             });
             const empty = document.getElementById('t6-transferplot-empty');
             if (empty) empty.classList.toggle('hidden', dests.size > 0);
             t6NestDestRows();
+            t6RenderMoveLines();
+        }
+
+        /* A movement record whose destination has a P-R Culling row is drawn
+           as a line under THAT row, and hidden on its source card. */
+        function t6PrRowsByKey() {
+            const by = new Map();
+            t6_plotData.forEach((p, i) => {
+                if (!p.isTransferRow) return;
+                const row = document.getElementById(`t6-row-${i}`);
+                if (row) by.set(_t6PlotKey(p.plot), { row, i, p });
+            });
+            return by;
+        }
+        function t6ClassifyRecs() {
+            const rows = t6PrRowsByKey();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
+                const k = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+                rec.classList.toggle('t6-rec-proxied', !!(k && rows.has(k)));
+            });
+        }
+
+        /* ONE MOVEMENT, ONE SIGNATURE (the office: "转一次verify一次 … 133的时候
+           verify一次 第二次转入verify也要"). The key names both ends and the day:
+           SRC|transfer|DEST|DATE. A signature from before this (SRC|transfer,
+           the whole source card) still counts for every movement out of that
+           plot — see _rowSig. */
+        function t6MoveKey(rec) {
+            if (!rec) return '';
+            const owner = t6RecOwner(rec);
+            const src = owner >= 0 ? String((t6_plotData[owner] || {}).plot || '').trim().toUpperCase() : '';
+            const dest = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+            const date = rec.querySelector('.t6-tr-date')?.value || '';
+            return src && dest ? `${src}|transfer|${dest}|${date}` : '';
+        }
+
+        function t6MoveLineHtml() {
+            return `
+                <div class="t6-move-line rounded-xl border px-3 py-2">
+                    <div class="t6-move-cols">
+                        <span class="t6-mv-from t6-mv-w-from text-sm font-bold text-[#3d2610]"></span>
+                        <input type="date" class="input-style t6-mv-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-mv-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
+                            <button type="button" title="Remove this movement"
+                                class="t6-mv-del w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
+                        </div>
+                    </div>
+                    <div class="t6-mv-note hidden text-[9px] font-black uppercase tracking-widest pt-1"></div>
+                </div>`;
+        }
+
+        /* The lines are PROXIES: what is typed goes straight into the hidden
+           record behind them, through the same handlers the record's own boxes
+           use, so the save, the balance and the duplicate check are untouched.
+           Kept by reference and only moved when out of place, so a redraw
+           while somebody is typing does not take the cursor out of the box. */
+        function t6RenderMoveLines() {
+            const rows = t6PrRowsByKey();
+            const byRow = new Map();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
+                const k = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+                const hit = k && rows.get(k);
+                rec.classList.toggle('t6-rec-proxied', !!hit);
+                if (!hit) {
+                    if (rec._t6Line) { rec._t6Line.remove(); rec._t6Line = null; }
+                    return;
+                }
+                if (!byRow.has(hit.row)) byRow.set(hit.row, []);
+                byRow.get(hit.row).push(rec);
+            });
+            rows.forEach(({ row }) => {
+                let box = row.querySelector(':scope > .t6-moves');
+                if (!box) {
+                    row.insertAdjacentHTML('beforeend', `
+                        <div class="t6-moves mt-2 rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] p-2.5">
+                            <!-- Folded until somebody presses Show (the office, Dec 2026:
+                                 "把transfer data hide 起来 我要自己按show"). Show only
+                                 unfolds, so it stays live on a signed row. -->
+                            <div class="flex items-center gap-3">
+                                <span class="t6-moves-sum text-[10px] font-black text-[#8a7a68] uppercase tracking-widest">Transfer data</span>
+                                <button type="button" onclick="t6ToggleMoves(this)"
+                                    class="t6-moves-toggle mjm-review-allow px-3 py-1 rounded-lg border border-[#d8cbb4] bg-white text-[#5b4a33]
+                                           text-[10px] font-black uppercase tracking-widest hover:bg-[#f5efe4]">Show</button>
+                            </div>
+                            <div class="t6-moves-body hidden mt-2">
+                            <div class="hidden sm:block">
+                                <div class="t6-move-head px-3 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">
+                                    <span class="t6-mv-w-from">From</span><span class="t6-mv-w-date">Date Transferred</span><span class="t6-mv-w-qty">Quantity</span>
+                                </div>
+                            </div>
+                            <div class="t6-move-list flex flex-col gap-2"></div>
+                            <!-- A small Add Record: it adds an empty line to fill in —
+                                 from which plot, the date and the quantity. -->
+                            <div class="t6-move-add mt-2">
+                                <button type="button" onclick="t6AddMoveDraft(this)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e8dcc8] bg-white text-[#3a7ab4]
+                                           text-[9px] font-black uppercase tracking-widest hover:bg-[#f4f8fc] hover:border-[#3a7ab4]">
+                                    <span class="text-xs leading-none">+</span> Add Record
+                                </button>
+                            </div>
+                            </div>
+                        </div>`);
+                    box = row.querySelector(':scope > .t6-moves');
+                }
+                const list = box.querySelector('.t6-move-list');
+                const recs = byRow.get(row) || [];
+                const open = _t6MovesOpen.has(_t6PlotKey((t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] || {}).plot));
+                box.querySelector('.t6-moves-body')?.classList.toggle('hidden', !open);
+                const tg = box.querySelector('.t6-moves-toggle');
+                if (tg) tg.innerText = open ? 'Hide' : 'Show';
+                const sum = box.querySelector('.t6-moves-sum');
+                if (sum) sum.innerText = `Transfer data · ${recs.length} movement${recs.length === 1 ? '' : 's'}`;
+                Array.from(list.children).forEach(l => {
+                    if (l.classList.contains('t6-move-draft')) return;   // being filled in
+                    if (!recs.includes(l._t6Rec)) l.remove();
+                });
+                recs.forEach((rec, n) => {
+                    let line = rec._t6Line;
+                    if (!line || !line.isConnected) {
+                        const t = document.createElement('div');
+                        t.innerHTML = t6MoveLineHtml().trim();
+                        line = t.firstElementChild;
+                        line._t6Rec = rec;
+                        rec._t6Line = line;
+                        const rd = rec.querySelector('.t6-tr-date');
+                        const rq = rec.querySelector('.t6-tr-qty');
+                        line.querySelector('.t6-mv-date').addEventListener('change', e => {
+                            if (rd) { rd.value = e.target.value; recalcT6TransferFor(rd); }
+                        });
+                        line.querySelector('.t6-mv-qty').addEventListener('input', e => {
+                            if (rq) { rq.value = e.target.value; recalcT6TransferFor(rq); }
+                        });
+                        line.querySelector('.t6-mv-del').addEventListener('click', () => {
+                            // A signed movement comes off only after Unverify.
+                            if (line.dataset.rowVer === '1') return alert('This movement is verified. Unverify it first to remove it.');
+                            const b = rec.querySelector('button');
+                            if (b) removeT6TransferRecord(b);
+                        });
+                    }
+                    if (list.children[n] !== line) list.insertBefore(line, list.children[n] || null);
+                    t6PaintMoveLine(line, rec);
+                });
+                // The movements sit under the row's own sign-off strip.
+                if (row.lastElementChild !== box && !box.contains(document.activeElement)) row.appendChild(box);
+            });
+        }
+
+        /* Which P-R rows have their transfer data unfolded, by plot, so a
+           redraw keeps what somebody opened. */
+        function t6ToggleMoves(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const p = row ? t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] : null;
+            if (!p) return;
+            const k = _t6PlotKey(p.plot);
+            if (_t6MovesOpen.has(k)) _t6MovesOpen.delete(k); else _t6MovesOpen.add(k);
+            t6RenderMoveLines();
+        }
+
+        function t6PaintMoveLine(line, rec) {
+            const owner = t6RecOwner(rec);
+            line.querySelector('.t6-mv-from').innerText = owner >= 0 ? String((t6_plotData[owner] || {}).plot || '—') : '—';
+            const d = line.querySelector('.t6-mv-date'), q = line.querySelector('.t6-mv-qty');
+            const rd = rec.querySelector('.t6-tr-date'), rq = rec.querySelector('.t6-tr-qty');
+            if (d && rd && document.activeElement !== d && d.value !== rd.value) d.value = rd.value;
+            if (q && rq && document.activeElement !== q && q.value !== rq.value) q.value = rq.value;
+            line.dataset.moveKey = t6MoveKey(rec);
+            // A movement dated in a locked month is shut like its record. A
+            // signed line is shut by the sign-off code, which owns that class.
+            if (line.dataset.rowVer !== '1') line.classList.toggle('mjm-locked', rec.classList.contains('mjm-locked'));
+            const dupe = rec.classList.contains('bg-[#fff5f5]');
+            const done = t6TransferRecComplete(rec);
+            line.classList.toggle('border-[#efe6d6]', done && !dupe);
+            line.classList.toggle('border-[#e8b84b]', !done);
+            line.classList.toggle('border-[#a83020]', dupe);
+            line.classList.toggle('bg-white', done && !dupe);
+            line.classList.toggle('bg-[#fffaf0]', !done);
+            line.classList.toggle('bg-[#fff5f5]', dupe);
+            const note = line.querySelector('.t6-mv-note');
+            const src = rec.querySelector('.t6-tr-todo');
+            if (note) {
+                note.innerText = src ? src.innerText : '';
+                note.className = 't6-mv-note text-[9px] font-black uppercase tracking-widest pt-1 ' +
+                    (src ? (dupe ? 'text-[#a83020]' : 'text-[#a8742a]') : 'hidden');
+            }
         }
 
         /* THE P-R CULLING ROWS ARE A LIST OF THEIR OWN AGAIN (the office, Dec
@@ -17383,7 +17734,7 @@ Thank you.`;
                     <div class="select-wrapper w-full"><select class="input-style !text-[#a83020] t6-unplaced-src !text-sm !py-2.5 w-full"
                         onchange="placeT6Transfer(${n}, this.value)">
                         <option value="">Which plot did it leave?</option>
-                        ${t6SourcePlotOptions()}
+                        ${t6SourcePlotOptions(true)}
                     </select></div>
                     <div class="text-[11px] font-black text-[#0891b2] uppercase">→ ${_t6Esc(t.target)}</div>
                     <div class="text-sm font-black text-[#0891b2] tabular-nums text-right">${t6Fmt(t.qty)}</div>
@@ -19447,7 +19798,24 @@ Thank you.`;
          reads a card as signed while another reads it as not. */
       function _rowSig(stage, key) {
         if (!stage || !key) return null;
-        return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key) || null;
+        const legacy = _t6LegacyCovers(key);
+        return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key)
+            || (legacy ? rowVerifs[stage + '::' + legacy] : null) || null;
+      }
+      /* The old card key, but only for a movement that was already saved when
+         the page opened — a new one must be verified on its own. */
+      function _t6LegacyCovers(key) {
+        const legacy = _t6LegacyTransferKey(key);
+        if (!legacy) return '';
+        const saved = window.t6SavedMoveKeys;
+        return saved && saved.has(String(key)) ? legacy : '';
+      }
+      /* A movement key (SRC|transfer|DEST|DATE) is also covered by a
+         signature over its whole source card from before movements were
+         signed one by one (SRC|transfer). '' for any other key. */
+      function _t6LegacyTransferKey(key) {
+        const m = /^(.*?\|transfer)\|/i.exec(String(key || ''));
+        return m ? m[1] : '';
       }
 
       /* Every tray-level row behind a card, by id. A card signed or
@@ -19558,6 +19926,14 @@ Thank you.`;
                     const i = parseInt(String(el.id).replace('t6-row-', '').replace('-tdata', ''), 10);
                     const p = (typeof t6_plotData !== 'undefined' && t6_plotData[i]) || null;
                     if (p) rows.push({ el, key: `${String(p.plot || '').trim().toUpperCase()}|transfer` });
+                  });
+                  /* And every movement drawn under a P-R Culling row, each a
+                     signature of its own: SRC|transfer|DEST|DATE. */
+                  document.querySelectorAll('.t6-move-line').forEach(el => {
+                    const row = el.closest('.t6-plot-row');
+                    if (row && row.classList.contains('hidden')) return;
+                    const key = (typeof t6MoveKey === 'function') ? t6MoveKey(el._t6Rec) : '';
+                    if (key) rows.push({ el, key });
                   });
                   return rows;
                 }
@@ -19818,7 +20194,10 @@ Thank you.`;
          that sent to it (t6NestDestRows). It is a row of its own with its own
          signature, so the card's lock, chips and fields stop at it. */
       function _rowOwns(el, node) {
-        const r = node.closest('.t6-plot-row');
+        /* So does a movement line under a P-R row, and the way to add one:
+           each line is signed on its own, and adding a movement in is not
+           part of the "-R" row's culling. */
+        const r = node.closest('.t6-plot-row, .t6-move-line, .t6-move-add');
         return !r || r === el || !el.contains(r);
       }
       function _rowLockFields(el) {
@@ -19860,7 +20239,8 @@ Thank you.`;
         cfg().forEach(({ el, key }) => {
           if (!el || !key) return;
           const fullKey = stage + '::' + key;
-          const rej = rejections[fullKey];
+          const legacy = _t6LegacyCovers(key);
+          const rej = rejections[fullKey] || (legacy ? rejections[stage + '::' + legacy] : null);
           const ver = _rowSig(stage, key);
           /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
              return exists so the MutationObserver on this tab does not loop,
@@ -19876,7 +20256,11 @@ Thank you.`;
           if (!box) {
             box = document.createElement('div');
             box.className = 'mjm-row-review';
-            el.appendChild(box);
+            /* A P-R row's own sign-off sits right under the row, above its
+               transfer data — never at the foot, where it read as signing
+               the transfers (the office chose this, Dec 2026). */
+            const mv = el.querySelector(':scope > .t6-moves');
+            if (mv) el.insertBefore(box, mv); else el.appendChild(box);
           }
           box.dataset.sig = sig;
           const k = encodeURIComponent(key);
@@ -20392,7 +20776,7 @@ Thank you.`;
           const day = lab && lab.nextElementSibling ? lab.nextElementSibling.textContent.trim() : '';
           if (day && day !== '—' && day !== '-') return true;
         } else {
-          const dateInput = el.querySelector('.cull-date, .t5-cull-date, .t6-cull-date');
+          const dateInput = el.querySelector('.cull-date, .t5-cull-date, .t6-cull-date, .t6-mv-date');
           if (dateInput && dateInput.value) return true;
         }
         // Anything typed into the row counts as keyed by hand.
@@ -20492,8 +20876,19 @@ Thank you.`;
         const key   = decodeURIComponent(keyEnc);
         const batch = currentBatchId();
         if (!batch || !key) return;
-        const mapKey = STAGE_BY_TAB[tabIdx] + '::' + key;
-        if (!confirm('Remove the verification on this row?')) return;
+        let mapKey = STAGE_BY_TAB[tabIdx] + '::' + key;
+        /* A movement covered only by the OLD whole-card signature: the
+           signature that comes off is that one, and it covered every movement
+           out of the same plot, so they all need verifying again. */
+        const legacy = _t6LegacyCovers(key);
+        const legacyKey = legacy ? STAGE_BY_TAB[tabIdx] + '::' + legacy : '';
+        if (!rowVerifs[mapKey] && legacyKey && rowVerifs[legacyKey]) {
+          if (!confirm('This movement was verified together with every movement out of ' +
+                       legacy.split('|')[0] + ' before movements were verified one by one.\n\n' +
+                       'Removing it removes that signature, so the other movements out of ' +
+                       legacy.split('|')[0] + ' will need verifying again. Continue?')) return;
+          mapKey = legacyKey;
+        } else if (!confirm('Remove the verification on this row?')) return;
         /* The delete is CHECKED. It used to be fire-and-forget: a delete the
            database refused left the row showing unverified on this screen
            while the sign-off stayed on the record — and the batch list, which

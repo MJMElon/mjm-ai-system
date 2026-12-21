@@ -79,17 +79,24 @@ window.supabase = { createClient: function () {
     storage: { from: function () { return { upload: function () { return Promise.resolve({ error: null }); }, getPublicUrl: function () { return { data: { publicUrl: 'x' } }; } }; } },
     rpc: function (fn, args) {
       window.__RPC.push({ fn: fn, args: args });
+      // supabase-js hands back a builder, so .range() works whatever the answer.
+      var withRange = function (p) { p.range = function () { return p; }; return p; };
       var d = (window.__RPCDATA || {})[fn];
       // seal_used_runs is the scan log grouped into runs: one run per scan row
       // is the same answer, the page adds up the overlap.
       if (d === undefined && fn === 'seal_used_runs') {
-        if (window.__NO_USED_RUNS) return Promise.resolve({ data: null, error: { message: 'Could not find the function public.seal_used_runs without parameters in the schema cache', code: 'PGRST202' } });
+        if (window.__NO_USED_RUNS) return withRange(Promise.resolve({ data: null, error: { message: 'Could not find the function public.seal_used_runs without parameters in the schema cache', code: 'PGRST202' } }));
         d = ((window.__ROWS || {}).fcportal_scan_records || []).filter(function (x) { return x.do_number; })
           .map(function (x) { return { do_number: x.do_number, start_no: x.seal_no, end_no: x.seal_no, typed: !!x.keyed_by_hand }; });
       }
       if (typeof d === 'function') d = d(args);
-      if (d && d.__error) return Promise.resolve({ data: null, error: { message: d.__error } });
-      return Promise.resolve({ data: d || [], error: null });
+      if (d && d.__error) return withRange(Promise.resolve({ data: null, error: { message: d.__error } }));
+      // PostgREST stops at 1,000 rows and says nothing; .range() is the way past.
+      var all = Array.isArray(d) ? d : (d || []);
+      var q = { _from: 0, _to: 999 };
+      q.range = function (a, b) { q._from = a; q._to = Math.min(b, a + 999); return q; };
+      q.then = function (r, j) { return Promise.resolve({ data: Array.isArray(d) || !d ? all.slice(q._from, q._to + 1) : d, error: null }).then(r, j); };
+      return q;
     },
     channel: function () { var c = { on: function(){return c;}, subscribe: function(){return c;} }; return c; },
     removeChannel: function () {},
@@ -631,6 +638,31 @@ async function open(browser, port, level, tab) {
     is(!!nodo && nodo.includes('Not on consent') && !nodo.includes('Key DO'), true,
       'one still with the customer is on Seal with Customer, saying it is not on the consent, with no Key DO');
     await op.close();
+  }
+
+  // ── PostgREST stops at 1,000 rows: a seal past row 1,000 must still be counted ──
+  // 21 Dec 2026: 060001-065000 received at UNN 1, the list was 2,117 rows, and the
+  // cabinet read 0 because every in_stock row sat after the first 1,000.
+  {
+    const pp = await open(browser, port, 'normal', 'nursery');
+    await pp.waitForSelector('#nb-cab', { timeout: 5000 }).catch(() => {});
+    await pp.waitForTimeout(300);
+    await pp.evaluate(() => {
+      const fill = [];
+      for (let i = 0; i < 1100; i++) fill.push({ seg_status: 'collected', start_code: String(100 + i * 2).padStart(6, '0'), end_code: String(100 + i * 2).padStart(6, '0'),
+        start_no: 100 + i * 2, end_no: 100 + i * 2, qty: 1, al_number: 'F-' + i, customer_name: 'Filler ' + i, do_number: 'DO-F-' + i, open_problems: 0 });
+      window.__RPCDATA.seal_list = fill.concat(window.__RPCDATA.seal_list,
+        [{ seg_status: 'in_stock', start_code: '060001', end_code: '065000', start_no: 60001, end_no: 65000, qty: 5000, open_problems: 0 }]);
+      usedScans = {}; allRows = [];
+      return loadList();
+    }).catch(() => {});
+    const cab = await pp.$eval('#nb-cab .text-2xl', (e) => e.textContent).catch(() => 'no cabinet block');
+    is(cab, '13,000', 'a seal past the first 1,000 rows is counted: the cabinet reads 8,000 + 5,000');
+    await pp.click('#nb-cab').catch(() => {});
+    const rows = await pp.$$eval('#list-table tbody tr', (t) => t.map((r) => r.children[0].textContent.replace(/\s+/g, ' ').trim())).catch(() => []);
+    is(rows.includes('060001 – 065000'), true, 'and listed in the cabinet');
+    is(await pp.$eval('#nb-used .text-2xl', (e) => e.textContent).catch(() => ''), '1,700', 'Seal used counts every page too (600 + 1,100)');
+    await pp.close();
   }
 
   } finally {
