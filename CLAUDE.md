@@ -8053,15 +8053,14 @@ Six more things, and four are rules this file already has:
   office, with the conductor board the only place it showed — the silence this
   section is careful about everywhere else.
 - **NOTHING OFFERS TO FOLLOW A TAB 3 FIGURE THAT DOES NOT EXIST.** `changed`
-  compares the send against the card, and on a plot with no card the gap is
-  minus the whole send — a **Follow it** that wipes what was paid. It is
-  nought there by construction, and the ordinary warning comes back the day a
-  transplant really does land on that plot, about two real figures.
+  compared the send against the card, and on a plot with no card the gap is
+  minus the whole send — a **Follow it** that wipes what was paid. **That
+  reasoning is what cancelled the ledger door a day later**, because with one
+  door every plot is hand-added and the warning is wrong on all of them; the
+  sub-section below is the whole of it.
 - **A TICK WITH NO FIGURE IS REFUSED AND NAMED, never sent as nought.** A job
   sent at nought opens on the conductor board and pays his crew nothing, which
-  is worse than not being sent at all. Asked in the panel AND in
-  `tpSendConfirm`, because the table draws no tickbox for such a job and a
-  missing box is a paint.
+  is worse than not being sent at all.
 - **`tpAddGo` is in `FN_NEED` and `tpAddToggle` is NOT.** The toggle writes
   nothing and is also what CLOSES the panel: wrapped, a refusal would trap
   somebody inside a form they may not send. Opening asks on its own.
@@ -8074,6 +8073,76 @@ Six more things, and four are rules this file already has:
 **Nothing to run in the database.** `batch_name` has been nullable since the
 table was created and `work_type` has no CHECK constraint, so the whole of
 this is on the screen; only the file comments moved.
+
+###### AND THEN THERE WAS ONE DOOR: 直接取消入口A
+
+The office read the whole flow back and answered the ledger half in three
+words. Everything above this line describes TWO doors — a plot whose Tab 3
+card was keyed and not yet signed, listed by itself at the card own figure
+with nothing typed; and the Add panel. The first is gone.
+
+**THEY ARE RIGHT, AND THE REASON IS ABOUT WHEN THE WORK HAPPENS rather than
+about screens.** The bags are filled and lined BEFORE the transplant, so a Tab
+3 figure does not exist in the month the prep crew has to be paid — the ledger
+door could only ever list a plot weeks after the work, which is the very wait
+this whole change was built to end. It was answering the right question at the
+wrong moment, and the office own second sentence had already said so:
+*"就算有苗 我们也不知道会出哪一个batch的苗"*.
+
+**THREE THINGS WENT WITH IT, and the second is the one to read before anybody
+puts the ledger door back:**
+
+- **the asymmetry.** The ledger door offered THREE jobs and the hand door
+  offers four, and justifying that took a paragraph. One door offers four and
+  there is nothing left to explain.
+- **THE "号码变了 / Follow it" WARNING**, which was the office own earlier ask
+  (*"admin那边如果有换到别的号码 这里就要detect到"*). It compared a send against
+  the Tab 3 card; with every send typed by hand there is no card to compare
+  against — and following one would pay a crew for the bags the LEDGER says
+  were filled rather than the bags they filled. It was already refused on a
+  hand-added plot for exactly that reason, so with one door it is refused
+  everywhere, **which is correct and not a casualty**.
+- **`tpWriteCorrection`**, the only thing on that page that ever wrote a CREW.
+  The documented rule — *the office writes the TICK and never the crew* — is
+  whole again, and the question that had been put to the office about it is
+  answered by the removal rather than by them.
+
+**WHAT IT COSTS, named rather than buried: NOTHING ON THAT SCREEN CORRECTS A
+FIGURE ANY MORE.** A send is one live row per (plot, job, month), the Add
+panel refuses a job already sent, and there is no removal gesture either
+(`removed_at` is a column the reader filters on and nothing writes), so a
+quantity keyed wrong stands. The office has been asked which way they want it
+put right. **The phone rule is untouched and still correct** — `sentGap`
+compares the send against the records and answers the difference — so the day
+they ask, a hand-typed correction is a row in that table and the board already
+knows what to do with it.
+
+**THE LIST IS A RECORD NOW, not a prompt.** It draws what has been sent: all
+four jobs per plot, the sent ones with their figure and the month, the rest a
+dash saying which door to use. Nothing on it is pressed.
+
+**Nothing to run in the database** — the table and its rows are unchanged, and
+nothing had been sent on the live database when this landed (`sends` read 0),
+so no row was orphaned. `tests/three_jobs_go_ahead_of_the_verify.cjs` is 49
+checks and **15 fail on the build with two doors**, each by NAME. Its section
+5 is the absences and its ledger fixture is now **entirely a control** — B6,
+keyed and unsigned, is the plot entry A listed, so the headline check is that
+it is NOT on the section. **That check first passed for the wrong reason**:
+the old plot cell also carried a batch div, so `textContent` read
+`B6\n275, 277, 278` and an equality against `'B6'` matched nothing — the
+house trap, met inside the file whose own header warns about it. It reads the
+first text node and asks the section's text as well.
+
+**AND `the_transplant_claim_asks_the_office.cjs` HAD TO LEARN THE SAME TRAP.**
+Its section 6 lifted `tpWriteCorrection` to prove the office never writes a
+crew, so it DIED on the removal; it asserts the absence instead — and the
+first version of that search read the new section-head comment, which names
+all three deleted functions in the paragraph saying they are gone. It strips
+the prose first, **checks the strip left the code standing** (this file is
+40% comment, so a stripper that ate too much would make every absence pass
+for the worst possible reason), and asks for `function tpSendConfirm` rather
+than the bare word, because `pay.tpSendConfirm` is the LABEL on the Add
+panel own Confirm button and is perfectly live.
 
 ## User Access is one block per PORTAL, and two of them were on no screen
 

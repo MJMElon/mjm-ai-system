@@ -2578,10 +2578,7 @@ function renderTransplantingPayroll() {
   try { renderTransplantSend(); } catch (e) { console.warn('send section:', e); }
 }
 
-/* ══ SENDING THE THREE BAG JOBS AHEAD OF THE VERIFY ═══════════════════
-   The office: *"一旦admin填进去了图一 (图二假设我还没填) 图三这里要show admin
-   填了我还没填的plot ... 如果是我填了的照常直接flow过去FC portal"*.
-
+/* ══ SENDING THE BAG JOBS AHEAD OF THE VERIFY ═════════════════════════
    A transplant reaches the FC Portal once its Tab 3 line is SIGNED, and that
    is right for the transplanting job: the drone count is what the signature
    is about. It is wrong for the other three. Blanket spray, lining and
@@ -2590,146 +2587,111 @@ function renderTransplantingPayroll() {
    and lined before anybody counts anything. The crew has to be paid this
    month whether or not the checker has got to the drone count.
 
-   So those three can be ticked across on their own, and nops_transplant_sends
-   is the record of it. See shared/RUN_ME_transplant_sends.sql.
+   So a job can be sent across on its own, and nops_transplant_sends is the
+   record of it. See shared/RUN_ME_transplant_sends.sql.
 
    IT PAYS NOBODY. A send only OPENS the job on the FC board; the money is
    still a nops_transplant_field_records row with a crew on it, agreed with
-   the Check tick, exactly as before. */
+   the Check tick, exactly as before.
+
+   ══ THERE IS ONE DOOR IN, AND IT IS THE OFFICE OWN HAND ═══════════════
+   This section shipped with TWO. The other read the LEDGER: a plot whose
+   Tab 3 card was keyed and not yet signed was listed by itself, offering the
+   three bag jobs at the card own figure, with nothing typed. The office
+   cancelled it in three words -- *"直接取消入口A"* -- and they are right, for
+   a reason that is about WHEN the work happens rather than about screens:
+
+     THE BAGS ARE FILLED AND LINED BEFORE THE TRANSPLANT. A Tab 3 figure only
+     exists once the seedlings have gone in, so a door keyed on the ledger
+     cannot list the plot in the month the prep crew has to be paid. It was
+     answering the right question at the wrong moment -- and the office own
+     second sentence had already said so: *"就算有苗 我们也不知道会出哪一个
+     batch的苗"*.
+
+   THREE THINGS WENT WITH IT, and the second is the one to read before anybody
+   puts the ledger door back:
+
+     * the asymmetry. The ledger door offered THREE jobs and the hand door
+       offers four, and that needed a paragraph to justify. One door offers
+       four, and there is nothing left to explain.
+     * THE "号码变了 / Follow it" WARNING, which compared a send against the
+       Tab 3 card. With every send typed by hand there is no card to compare
+       against -- and following one would be a crew paid for bags the ledger
+       says were filled rather than the bags they filled. It was already
+       refused on a hand-added plot (`!p.noLedger`) for exactly that reason,
+       so with one door it is refused everywhere, which is correct and not a
+       casualty.
+     * `tpWriteCorrection`, which was the only thing on this page that ever
+       wrote a CREW. The documented rule -- the office writes the TICK and
+       never the crew -- is whole again.
+
+   WHAT THAT COSTS, named rather than buried: NOTHING ON THIS SCREEN NOW
+   CORRECTS A FIGURE. A send is one row per (plot, job, month) and the Add
+   panel refuses a job already sent, so a quantity keyed wrong stands. The
+   office has been asked which way they want it put right; until they answer,
+   the honest state is that it cannot be. */
 const TP_SEND_TABLE = 'nops_transplant_sends';
-/* WHAT A PLOT OFF THE LEDGER OFFERS: never `transplanting`, that being the one
-   the drone count is for, and the office named the other three -- *"除了
-   memimdah bibit ke polibeg besar"*. A plot the office ADDS BY HAND offers all
-   four (TP_ADD_JOBS below), and the difference is the whole of why: a ledger
-   plot HAS a Tab 3 card, so its transplanting figure is coming and must not be
-   typed over; a hand-added plot has no card and no signature on the way. */
-const TP_SEND_JOBS  = ['blanket_spray', 'lining', 'polybag_fill'];
 /* THE FOUR, in the sheet own order -- *"选了plot就会出现4个工作"*. Derived from
    TP_JOBS rather than written out, so a fifth job added there is offered here
    without anybody remembering this line exists. */
 const TP_ADD_JOBS   = TP_JOBS.map(j => j.key);
-/* The same floor the phone counts a transplant from (TRANSPLANT_FLOW_FROM in
-   transplantData.js). A plot finished long before this screen existed is not
-   a plot anybody is about to send. Change one, change the other. */
-const TP_SEND_FROM  = '2026-08-25';
 /* HOLDING TRAYS ARE NOT FIELD PLOTS and are excluded, which the office asked
    for by name. Nothing is lined or filled in Premium Care or the Double-Tone
    tray: seedlings are held there and moved on. */
 const TP_HOLDING    = new Set(['PREMIUMCARE', 'DOUBLETONE', 'DTONE']);
 const tpSendKey = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-/* THE SIGN-OFFS, read exactly as the phone reads them (loadTransplantSignoffs
-   in transplantData.js) and as _losLineSigned does in operation_reports.html:
-   one signature over the whole tab, or a Row_Verification log for that plot
-   whose key is matched on the part before the first pipe.
-   SHARED RULE: change one, change the others. */
-function tpSignoffIndex(stageRows, rowRows) {
-  const stage = new Set(), rows = new Set();
-  (stageRows || []).forEach(r => {
-    if (String(r.stage || '') === 'transplanting') stage.add(String(r.batch_name || '').trim());
-  });
-  (rowRows || []).forEach(r => {
-    const k = String(r.plot_name || '');
-    if (k.indexOf('transplanting::') !== 0) return;
-    const plot = k.slice('transplanting::'.length).split('|')[0];
-    rows.add(String(r.batch_name || '').trim() + '::' + tpSendKey(plot));
-  });
-  return { stage, rows };
-}
-function tpRowSigned(r, sig) {
-  if (!sig) return true;
-  const b = String(r.batch_name || '').trim();
-  return sig.stage.has(b) || sig.rows.has(b + '::' + tpSendKey(r.plot_name));
-}
+/* WHAT THE SECTION SHOWS: WHAT HAS BEEN SENT, and nothing else. Pure -- the
+   live sends and a plot-to-nursery index in, rows out -- so the test drives
+   the real rule.
 
-/* WHAT THE SECTION SHOWS. Pure -- ledger rows, sign-offs, live sends and a
-   plot-to-nursery index in, rows out -- so the test drives the real rule.
+   A PLOT IS HERE BECAUSE SOMEBODY SENT SOMETHING ON IT. It is not a prompt
+   any more and does not try to be: nothing on this page knows which plots are
+   waiting, because the bags are filled before the ledger has anything to say.
 
-   A plot is here when the admin has keyed its Tab 3 card and the checker has
-   NOT signed it off. A plot with any signed row is NOT here: it flows by
-   itself, which is the office own second sentence. */
-function tpSendRows(ledger, sig, sends, nurseryOf, nursery) {
-  const byPlot = new Map();
-  (ledger || []).forEach(l => {
-    const k = tpSendKey(l.plot_name);
-    if (!k || TP_HOLDING.has(k)) return;
-    const d = _tpLogDate(l);
-    if (!d || d < TP_SEND_FROM) return;
-    const qty = Math.abs(Number(l.quantity_change || 0));
-    if (!qty) return;
-    const cur = byPlot.get(k) || { key: k, plot: String(l.plot_name || '').trim(),
-      nursery: (nurseryOf && nurseryOf(l.plot_name)) || '', batches: [], qty: 0,
-      signed: false, last: '' };
-    if (tpRowSigned(l, sig)) cur.signed = true;
-    cur.qty += qty;
-    const b = String(l.batch_name || '').trim();
-    if (b && !cur.batches.includes(b)) cur.batches.push(b);
-    if (!cur.last || d > cur.last) cur.last = d;
-    byPlot.set(k, cur);
-  });
-
+   ALL FOUR JOBS ARE DRAWN, not only the sent ones, so the row says what is
+   still outstanding on that plot as well as what has gone. A job nobody sent
+   carries no figure -- the Add panel is where one is typed, and it is the
+   only place one ever is. */
+function tpSendRows(sends, nurseryOf, nursery) {
   const live = sends || {};
-
-  /* A PLOT THE OFFICE ADDED BY HAND IS ON NO LEDGER, and so was on no screen.
-     The loop above is over Tab 3 cards, so the case this whole panel exists
-     for -- bags filled and lined on a plot that never took a seedling -- would
-     be sent and then invisible here, with the FC board the only place it
-     showed. That is the silence this section is careful about everywhere else.
-     Marked `noLedger`, so nothing offers to follow a Tab 3 figure that does
-     not exist. */
-  Object.keys(live).forEach(k => {
-    if (byPlot.has(k) || TP_HOLDING.has(k)) return;
-    const s = live[k];
-    byPlot.set(k, { key: k, plot: s.plot || k, nursery: s.nursery
-      || (nurseryOf && nurseryOf(s.plot)) || '', batches: [], qty: 0,
-      signed: false, last: '', noLedger: true });
-  });
-
-  return [...byPlot.values()]
-    .filter(p => !p.signed)
+  return Object.keys(live)
+    .filter(k => k && !TP_HOLDING.has(k))
+    .map(k => {
+      const s = live[k];
+      return {
+        key: k,
+        plot: s.plot || k,
+        /* The nursery the send itself carries, which tpAddGo writes off the
+           same index. The lookup is the fallback for a row stored before that
+           column was written. */
+        nursery: s.nursery || (nurseryOf && nurseryOf(s.plot)) || '',
+        jobs: TP_ADD_JOBS.map(key => {
+          const j = s.jobs[key] || null;
+          return {
+            key,
+            label: (TP_JOB[key] && TP_JOB[key].label) || key,
+            /* THE OFFICE OWN FIGURE, summed over its rows, because a
+               correction is a row of its own carrying a negative. */
+            sent: j ? j.qty : null,
+            sentMonth: j ? j.month : '',
+          };
+        }),
+      };
+    })
     .filter(p => !nursery || !p.nursery || tpSendKey(p.nursery) === tpSendKey(nursery))
-    .map(p => ({
-      ...p,
-      batch: p.batches.join(', '),
-      jobs: (p.noLedger ? TP_ADD_JOBS : TP_SEND_JOBS).map(key => {
-        const s = (live[p.key] && live[p.key].jobs[key]) || null;
-        return {
-          key,
-          label: (TP_JOB[key] && TP_JOB[key].label) || key,
-          /* WHAT WOULD BE SENT: the admin own Tab 3 figure, never typed here.
-             polybag = seedling, because a transplant fills every bag -- the
-             office own words -- so the card total IS the bag count.
-             On a hand-added plot there is no card, so there is no figure to
-             offer and `qty` is nought: what it was sent at is all there is. */
-          qty: p.qty,
-          sent: s ? s.qty : null,
-          sentMonth: s ? s.month : '',
-          /* AND WHETHER THE ADMIN HAS MOVED IT SINCE. The office:
-             *"admin那边如果有换到别的号码 这里就要detect到 然后一个感叹号说
-             号码变了 问我需要改吗"*. Nobody keys a correction: the figure is
-             the report own, and this only asks whether to follow it.
-             NEVER ON A HAND-ADDED PLOT. There is no Tab 3 figure there, so
-             `qty` is nought and the gap would be minus the whole send -- a
-             Follow it that wipes what was paid. The day a transplant really
-             does land on that plot it gets a ledger row, and the warning is
-             then the ordinary one, about two real figures. */
-          changed: s && !p.noLedger && Number(s.qty) !== Number(p.qty)
-                     ? Number(p.qty) - Number(s.qty) : 0,
-        };
-      }),
-    }))
-    .sort((a, b) => String(b.last).localeCompare(String(a.last))
-                 || a.plot.localeCompare(b.plot, undefined, { numeric: true }));
+    .sort((a, b) => a.plot.localeCompare(b.plot, undefined, { numeric: true }));
 }
 
 /* ── THE READ ────────────────────────────────────────────────────────
-   Four questions in one go: what the admin has keyed, what the checker has
-   signed, what has already been sent, and which nursery each plot is in.
+   Two questions in one go: what has already been sent, and which plots this
+   nursery has. The ledger and the two sign-off reads went with the ledger
+   door -- see the section head.
 
    A READ THAT FAILED DRAWS NOTHING AND SAYS SO. This section is the one
-   place the office can pay three jobs early, so a silent empty section is
-   indistinguishable from a month with nothing outstanding -- which is the
-   shape this file is most careful about everywhere else. */
+   place the office can pay a job early, so a silent empty section is
+   indistinguishable from a month with nothing sent -- which is the shape
+   this file is most careful about everywhere else. */
 let _tpSendCache = null, _tpSendErr = '', _tpSendBusy = false;
 /* The Add-a-plot draft, declared up here with the rest of this section state
    rather than beside its own panel: renderTransplantSend reads it, and a `let`
@@ -2751,19 +2713,11 @@ async function tpSendLoad(force) {
       }
       return all;
     };
-    const [ledger, stages, rowv, sends, extra] = await Promise.all([
-      page(() => _supabase.from('shared_inventory_logs')
-        .select('plot_name, batch_name, quantity_change, transaction_type, transaction_date, created_at, remark')
-        .eq('transaction_type', 'Transplanted')),
-      page(() => _supabase.from('operation_batch_verifications')
-        .select('batch_name, stage').eq('stage', 'transplanting')),
-      page(() => _supabase.from('shared_inventory_logs')
-        .select('batch_name, plot_name').eq('transaction_type', 'Row_Verification')
-        .like('plot_name', 'transplanting::%')),
+    const [sends, extra] = await Promise.all([
       /* THE TABLE NOT BEING THERE IS NOT A FAILED READ. A database that has
          not had RUN_ME_transplant_sends.sql run has sent nothing, which is
-         exactly an empty list -- the section then draws every plot with
-         nothing ticked, and the first Confirm says which file to run. */
+         exactly an empty list -- the section then draws the Add panel with no
+         rows under it, and the first Confirm says which file to run. */
       page(() => _supabase.from(TP_SEND_TABLE)
         .select('id, plot_name, nursery_name, work_type, qty, schedule_month')
         .is('removed_at', null))
@@ -2792,7 +2746,7 @@ async function tpSendLoad(force) {
         : { qty: Number(r.qty || 0), month: String(r.schedule_month || '') };
     });
     _tpSendCache = {
-      ledger, sig: tpSignoffIndex(stages, rowv), live,
+      live,
       installed: sends !== null,
       offer: (extra && extra.offer) || {},
       nurseryOf: (plot) => MJMMaintPlots.nurseryOfPlot(plot, ix) || '',
@@ -2825,65 +2779,42 @@ function renderTransplantSend() {
     return;
   }
 
-  const rows = tpSendRows(data.ledger, data.sig, data.live, data.nurseryOf, n);
-  /* HIDDEN WHEN THERE IS NOTHING OUTSTANDING, which is right for a prompt: a
-     section reading "nothing to send" every day is a section nobody reads on
-     the day it says something else. The same choice the Verification Board
-     made.
+  const rows = tpSendRows(data.live, data.nurseryOf, n);
+  /* HIDDEN WHEN NOTHING HAS BEEN SENT, which is right for a section that is
+     now a RECORD rather than a prompt: a card reading "nothing sent" every day
+     is a card nobody reads on the day it says something else. The same choice
+     the Verification Board made.
 
-     EXCEPT FOR SOMEBODY WHO MAY ADD A PLOT, and that is the same bend the
-     maintenance dial own rule already took: *"nothing due is nothing to
-     record, so the column is not a target"* was right only for as long as the
-     screen could do nothing but confirm what the ledger held. A plot with no
-     seedlings has no Tab 3 card, so a month with nothing outstanding is
-     exactly the month its Add panel has to be reachable in. */
+     EXCEPT FOR SOMEBODY WHO MAY ADD A PLOT, which is the whole point of it
+     now: with the ledger door gone, a month with nothing sent is exactly the
+     month the Add panel has to be reachable in. The same bend the maintenance
+     dial own rule already took. */
   if (!rows.length && !may) { draw(''); return; }
 
   const cells = [];
   rows.forEach(p => {
     p.jobs.forEach((j, i) => {
-      const id = `${p.key}|${j.key}`;
-      const paid = j.sent != null;
-      /* A SENT JOB IS GREY AND CANNOT BE MOVED. It is on the list so the
-         office can see what has already gone and what it was paid at --
-         *"已经上个月出工钱了"* -- and not so it can be sent twice. */
-      /* A HAND-ADDED PLOT HAS NO FIGURE FOR A JOB NOBODY SENT, so there is
-         nothing for a tick to send and the cell says which door to use. The
-         Add panel is where a figure is typed, and it is the only place one
-         ever is. */
-      const noFig = p.noLedger && !paid;
-      const box = paid
-        ? `<input type="checkbox" checked disabled
-             title="${esc(t('pay.tpSendPaid', { m: j.sentMonth || '—' }))}"
-             style="width:16px;height:16px;accent-color:#94a3b8;cursor:not-allowed;">`
-        : noFig
-        ? `<span title="${esc(t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`
-        : `<input type="checkbox" class="tp-send-box" data-id="${esc(id)}"${may ? '' : ' disabled'}
-             style="width:16px;height:16px;accent-color:var(--ink,#1b4332);">`;
-      cells.push(`<tr${paid ? ' style="background:#f8fafc;"' : ''}>
+      const sent = j.sent != null;
+      /* A SENT JOB IS GREY. It is on the list so the office can see what has
+         gone and what it was sent at -- *"已经上个月出工钱了"* -- and not so it
+         can be sent twice; the Add panel refuses a job already sent.
+         A JOB NOBODY SENT CARRIES NO FIGURE, because a figure is typed in the
+         Add panel and nowhere else. The dash is what is still outstanding on
+         that plot, which is the other half of what this row says. */
+      cells.push(`<tr${sent ? ' style="background:#f8fafc;"' : ''}>
         ${i === 0 ? `<td rowspan="${p.jobs.length}" style="font-weight:800;vertical-align:middle;">
-            ${esc(p.plot)}${p.batch ? `<div style="font-weight:600;font-size:10.5px;color:var(--text-faint);">
-            ${esc(p.batch)}</div>` : ''}${p.noLedger ? `<div style="font-weight:700;font-size:10px;
-            color:#64748b;margin-top:2px;">${esc(t('pay.tpAddMark'))}</div>` : ''}</td>` : ''}
-        <td style="text-align:left;${paid ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
-        <td style="${paid ? 'color:#64748b;' : ''}">${
-          noFig ? '—' : Number(paid ? j.sent : j.qty).toLocaleString()}${
-          /* THE ADMIN HAS MOVED THE FIGURE SINCE IT WAS SENT. Nobody types a
-             correction: the number is the Tab 3 card own, and this asks
-             whether to follow it. */
-          j.changed ? `<div style="margin-top:3px;font-size:10.5px;font-weight:800;color:#92400e;">
-              <span title="${esc(t('pay.tpSendChangedWhy'))}">!</span>
-              ${esc(t('pay.tpSendChanged', { was: Number(j.sent).toLocaleString(),
-                                             now: Number(j.qty).toLocaleString() }))}
-              ${may ? `<button class="btn btn-sm" style="margin-left:6px;padding:1px 7px;font-size:10px;"
-                 onclick="tpSendFollow('${esc(id)}')">${esc(t('pay.tpSendFollow'))}</button>` : ''}
-            </div>` : ''}</td>
-        <td style="text-align:center;">${box}</td>
+            ${esc(p.plot)}</td>` : ''}
+        <td style="text-align:left;${sent ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
+        <td style="${sent ? 'color:#64748b;' : ''}">${sent
+          ? Number(j.sent).toLocaleString()
+          : `<span title="${esc(t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`}</td>
+        <td style="${sent ? 'color:#64748b;' : 'color:var(--text-faint);'}"
+            ${sent ? `title="${esc(t('pay.tpSendPaid', { m: j.sentMonth || '—' }))}"` : ''}>${
+          sent ? esc(j.sentMonth || '—') : '—'}</td>
       </tr>`);
     });
   });
 
-  const anyTick = rows.some(p => p.jobs.some(j => j.sent == null && !(p.noLedger)));
   draw(`<div class="card" style="margin-top:14px;">
     <div style="padding:12px 14px 0;display:flex;align-items:flex-start;gap:10px;">
       <div style="flex:1;min-width:0;">
@@ -2903,13 +2834,9 @@ function renderTransplantSend() {
         <th style="text-align:left;">${esc(t('pay.plot'))}</th>
         <th style="text-align:left;">${esc(t('pay.work'))}</th>
         <th>${esc(t('pay.tpSendQty'))}</th>
-        <th>${esc(t('pay.tpSendTick'))}</th>
+        <th>${esc(t('pay.month'))}</th>
       </tr></thead><tbody>${cells.join('')}</tbody>
     </table></div>` : ''}
-    ${anyTick ? `<div style="padding:12px 14px;display:flex;justify-content:flex-end;">
-      <button id="tp-send-go" class="btn btn-primary"${may ? '' : ' disabled'}
-        onclick="tpSendConfirm()">${esc(t('pay.tpSendConfirm'))}</button>
-    </div>` : ''}
   </div>`);
 }
 
@@ -3053,159 +2980,6 @@ async function tpAddGo() {
       : /duplicate key|23505/i.test(msg) ? t('pay.tpAddTwice')
       : t('pay.tpSendFail') + ' ' + msg);
   } finally { _tpSendBusy = false; }
-}
-
-/* THE PRESS. One insert for everything ticked, so a half-sent plot is not a
-   state anybody can reach. */
-async function tpSendConfirm() {
-  if (_tpSendBusy) return;
-  /* ASKED AGAIN AT THE WRITE: a button drawn before somebody access changed
-     is still sitting on the screen. */
-  if (!needDo('tp_crew')) return;
-  const picked = [...document.querySelectorAll('.tp-send-box')]
-    .filter(b => b.checked).map(b => b.dataset.id);
-  if (!picked.length) { alert(t('pay.tpSendNone')); return; }
-  const data = _tpSendCache;
-  if (!data) return;
-  const n = getNursery(), m = getMonth();
-  const rows = tpSendRows(data.ledger, data.sig, data.live, data.nurseryOf, n);
-  const byKey = Object.fromEntries(rows.map(p => [p.key, p]));
-  const out = [];
-  picked.forEach(id => {
-    const [pk, job] = id.split('|');
-    const p = byKey[pk];
-    if (!p) return;
-    const j = p.jobs.find(x => x.key === job);
-    /* AND NEVER A FIGURE OF NOUGHT. A hand-added plot has no Tab 3 card, so
-       its unsent jobs carry no figure and draw no tickbox at all -- this is
-       the gate behind that paint. */
-    if (!j || j.sent != null || !(Number(j.qty) > 0)) return;
-    out.push({ plot_name: p.plot, nursery_name: p.nursery || NURSERY_NAMES[n] || n,
-               batch_name: p.batch || null, work_type: job, qty: j.qty,
-               schedule_month: m, sent_by: _signingAs() });
-  });
-  if (!out.length) { alert(t('pay.tpSendNone')); return; }
-  if (!confirm(t('pay.tpSendAsk', { n: out.length }))) return;
-  _tpSendBusy = true;
-  try {
-    const { error } = await _supabase.from(TP_SEND_TABLE).insert(out);
-    if (error) throw error;
-    alert(t('pay.tpSendDone', { n: out.length }));
-    await tpSendLoad(true);
-    renderTransplantSend();
-  } catch (e) {
-    const msg = String((e && e.message) || e);
-    alert(/does not exist|schema cache|Could not find the table/i.test(msg)
-      ? t('pay.tpSendSetup') : t('pay.tpSendFail') + ' ' + msg);
-  } finally { _tpSendBusy = false; }
-}
-
-/* FOLLOW THE ADMIN FIGURE. The difference is written as its own row under
-   THIS month, and the month that has gone by is not touched -- it is signed
-   and paid, and rewriting it would move money inside a settled claim. The
-   same rule the Transplanting Report already follows for an amendment: it
-   belongs to the range that covers the day it was made. */
-async function tpSendFollow(id) {
-  if (_tpSendBusy) return;
-  if (!needDo('tp_crew')) return;
-  const data = _tpSendCache;
-  if (!data) return;
-  const [pk, job] = String(id).split('|');
-  const rows = tpSendRows(data.ledger, data.sig, data.live, data.nurseryOf, getNursery());
-  const p = rows.find(x => x.key === pk);
-  const j = p && p.jobs.find(x => x.key === job);
-  if (!j || !j.changed) return;
-  const m = getMonth();
-  if (!confirm(t('pay.tpSendFollowAsk', {
-    p: p.plot, j: j.label, was: Number(j.sent).toLocaleString(),
-    now: Number(j.qty).toLocaleString(),
-    d: (j.changed > 0 ? '+' : '') + Number(j.changed).toLocaleString(), m,
-  }))) return;
-  _tpSendBusy = true;
-  try {
-    const { error } = await _supabase.from(TP_SEND_TABLE).insert([{
-      plot_name: p.plot, nursery_name: p.nursery || null, batch_name: p.batch || null,
-      work_type: job, qty: j.changed, schedule_month: m, sent_by: _signingAs(),
-    }]);
-    if (error) throw error;
-
-    /* AND THE MONEY FOLLOWS, which is the half a send row cannot do on its
-       own: a send only OPENS a job on the FC board, and this one is already
-       recorded. The office split it in one line -- *"平除的就除，手填的送回给
-       FC 填 他自己决定扣谁"*:
-
-         lining, blanket spray   divided equally, so the crew is known and the
-                                 correction is written here against that same
-                                 crew. Nobody is asked anything.
-         polybag filling         keyed per worker, so WHICH worker loses the
-                                 200 is the conductor own answer. Nothing is
-                                 written: the gap between what was sent and
-                                 what is recorded puts the job back on his
-                                 board, for exactly that difference.
-
-       THE MONTH ALREADY PAID IS NEVER REWRITTEN. The correction is its own
-       row under THIS month -- the rule the Transplanting Report follows for
-       an amendment, which belongs to the range covering the day it was made. */
-    let note = '';
-    if (job !== 'polybag_fill') note = await tpWriteCorrection(p, job, j, m);
-    else note = '\n\n' + t('pay.tpSendFollowFC');
-
-    alert(t('pay.tpSendFollowDone', {
-      d: (j.changed > 0 ? '+' : '') + Number(j.changed).toLocaleString(), m }) + note);
-    await tpSendLoad(true);
-    renderTransplantSend();
-    /* The sheet above now has one more row, so it is redrawn from the
-       database rather than from what it was holding. */
-    loadTransplantRecordsForPayroll(getNursery(), m);
-  } catch (e) {
-    alert(t('pay.tpSendFail') + ' ' + String((e && e.message) || e));
-  } finally { _tpSendBusy = false; }
-}
-
-/* The correction record for a job that divides equally: the SAME crew that
-   was paid, the difference as its capacity, under this month.
-
-   It answers with a sentence rather than throwing, because the send row has
-   already gone in by the time it runs -- a throw here would roll nothing
-   back and would read as the whole press having failed. */
-async function tpWriteCorrection(p, job, j, m) {
-  try {
-    /* THE CREW IS THE ONE THAT WAS PAID, read straight from the record rather
-       than from anything on screen: this sheet holds one month and the record
-       being corrected is in another. */
-    const res = await _supabase.from('nops_transplant_field_records')
-      .select('id, workers, jenis, batch_name, nursery_name, schedule_month, work_type, plot_name')
-      .eq('plot_name', p.plot).eq('work_type', job);
-    if (res.error) throw res.error;
-    const rows = (res.data || []).filter(r => String(r.schedule_month || '') !== m);
-    if (!rows.length) return '\n\n' + t('pay.tpSendNoCrew');
-    /* A RECORD ALREADY UNDER THIS MONTH IS A COLLISION, not a second crew:
-       the unique key is (plot, work_type, schedule_month). Refused by name,
-       because an upsert here would replace a crew somebody recorded. */
-    if ((res.data || []).some(r => String(r.schedule_month || '') === m))
-      return '\n\n' + t('pay.tpSendMonthTaken', { m });
-    const src = rows[rows.length - 1];
-    const crew = Array.isArray(src.workers) ? src.workers.filter(w => w && w.name) : [];
-    if (!crew.length) return '\n\n' + t('pay.tpSendNoCrew');
-    const ins = await _supabase.from('nops_transplant_field_records').insert([{
-      work_date: new Date().toLocaleDateString('en-CA'),
-      nursery_name: src.nursery_name || p.nursery || null,
-      plot_name: p.plot, batch_name: src.batch_name || p.batch || null,
-      work_type: job, jenis: src.jenis || null, schedule_month: m,
-      source_qty: j.changed,
-      /* The names only. A job that divides equally carries no per-worker
-         figure, and copying one across would invent a split nobody keyed. */
-      workers: crew.map(w => ({ name: w.name, qty: null })),
-      total_qty: null, reported_by: _signingAs(),
-      remark: `Correction of ${src.schedule_month || 'an earlier month'}: `
-            + `${Number(j.sent).toLocaleString()} to ${Number(j.qty).toLocaleString()}.`,
-    }]);
-    if (ins.error) throw ins.error;
-    return '\n\n' + t('pay.tpSendCorrected', {
-      n: crew.length, d: (j.changed > 0 ? '+' : '') + Number(j.changed).toLocaleString() });
-  } catch (e) {
-    return '\n\n' + t('pay.tpSendCorrectFail') + ' ' + String((e && e.message) || e);
-  }
 }
 
 /* THE TICK CELL. Both ways offered to whoever can press either, which is the
@@ -7274,43 +7048,33 @@ const I18N = {
     'pay.tpNotDoneCell':'Nobody did it',
     'pay.tpNotDoneWhy':'The Field Conductor recorded this job as not done — nobody carried it out, so there is nothing to check and nothing to pay. If it was done after all, he reopens the job on the FC Portal and ticks the crew.',
     'pay.tpNotDoneLabel':'Not done',
-    /* SENDING THE THREE BAG JOBS AHEAD OF THE VERIFY. Blanket spray, lining
-       and polybag filling are priced by the BAG and are done before anybody
-       counts anything, so the office can tick them across on their own. */
+    /* SENDING A BAG JOB AHEAD OF THE VERIFY. Blanket spray, lining and
+       polybag filling are priced by the BAG and are done before anybody
+       counts anything, so the office sends them across on their own. The
+       office picks the plot and types the figure: there is ONE door in, and
+       the section head says why the ledger one was cancelled. */
     'pay.tpSendTitle':'Send to FC Portal',
-    'pay.tpSendLead':'Keyed on the batch report and not yet verified — {n}, {m}. Ticking a job opens it on the FC Portal so the conductor can record who did it.',
+    'pay.tpSendLead':'What has been sent to the FC Portal — {n}, {m}. Add a plot to send a job; the conductor then records who did it.',
     'pay.tpSendQty':'Polybag quantity',
     'pay.tpSendTick':'Send to FC Portal',
     'pay.tpSendConfirm':'Confirm send',
     'pay.tpSendNone':'Nothing is ticked.',
-    'pay.tpSendAsk':'Send {n} job(s) to the FC Portal?\n\nThe conductor can then record who did them. Nobody is paid until he does and you tick Checked.',
     'pay.tpSendDone':'{n} job(s) sent. They are on the FC Portal now.',
     'pay.tpSendFail':'Nothing was sent:',
     'pay.tpSendErr':'This section could not be read:',
     'pay.tpSendSetup':'Nothing can be sent yet — run shared/RUN_ME_transplant_sends.sql in the Supabase SQL Editor.',
-    'pay.tpSendPaid':'Already sent and paid, {m}. The figure is locked; the crew can still be corrected on the sheet above.',
-    'pay.tpSendChanged':'figure changed: {was} → {now}',
-    'pay.tpSendChangedWhy':'The batch report now says a different quantity from the one that was sent. Nothing has moved on its own.',
-    'pay.tpSendFollow':'Follow it',
-    'pay.tpSendFollowAsk':'{p} — {j}\n\nSent at {was}, the batch report now says {now}.\n\nThe difference of {d} is recorded under {m}. The month already paid is NOT changed.',
-    'pay.tpSendFollowDone':'{d} recorded under {m}.',
-    'pay.tpSendFollowFC':'Polybag filling is keyed per worker, so the job has gone back to the Field Conductor for that difference — he decides whose figure moves.',
-    'pay.tpSendCorrected':'The same {n} worker(s) carry {d} on this month sheet.',
-    'pay.tpSendNoCrew':'No crew was found on the earlier record, so no correction was written. Put it right on the sheet above.',
-    'pay.tpSendMonthTaken':'This plot and job already have a record under {m}, so the correction was not written — correct that row on the sheet above instead.',
+    'pay.tpSendPaid':'Sent under {m}. The figure is locked; the crew can still be corrected on the sheet above.',
     'pay.tpAddOpen':'+ Add plot',
     'pay.tpAddClose':'Close',
     'pay.tpAddPick':'Choose a plot…',
-    'pay.tpAddLead':'For a plot with no batch report — the bags were filled and lined and no seedling ever came. Choose it and tick which of the four jobs were done.',
+    'pay.tpAddLead':'Choose the plot and tick which of the four jobs were done, with the quantity for each. The bags are filled and lined before the seedlings arrive, so nothing on the batch report can say this for you.',
     'pay.tpAddQty':'Polybag quantity',
     'pay.tpAddNote':'No batch is recorded, because nobody knows yet which batch will go in. If a transplant lands on this plot later, the FC Portal will ask only for the job that was not sent.',
-    'pay.tpAddMark':'added by hand',
-    'pay.tpAddUse':'No batch report for this plot, so there is no figure to send. Use + Add plot.',
+    'pay.tpAddUse':'Not sent. Use + Add plot to send this one.',
     'pay.tpAddNoPlot':'Choose a plot first.',
     'pay.tpAddNoQty':'Key a quantity for: {j}',
     'pay.tpAddAsk':'{p} — send {n} job(s) under {m}?\n\nThe conductor can then record who did them. Nobody is paid until he does and you tick Checked.',
     'pay.tpAddTwice':'That job has already been sent for this plot this month. It is on the list above.',
-    'pay.tpSendCorrectFail':'The send was recorded, but the correction on the sheet was not:',
     'pay.tpNotDoneFoot':'{n} job(s) are recorded as NOT DONE — a blanket spray is not always needed, so a plot can genuinely never have one. They are in no total here and on no salary claim. That is the conductor’s answer, not a missing crew.',
     'pay.noDOs':'No Delivery Order has been issued for this nursery this month yet.',
     'pay.loadingHint':'Ticks come from the driver’s phone when the DO is signed, or from here if nobody has ticked it yet. Once saved, a row locks — only an admin can change it after that.',
@@ -7538,39 +7302,27 @@ const I18N = {
     'pay.tpNotDoneWhy':'Field Conductor merekodkan kerja ini sebagai tidak dibuat — tiada sesiapa melakukannya, jadi tiada apa untuk disemak dan tiada apa untuk dibayar. Jika ia ada dibuat, beliau membuka kerja itu semula di FC Portal dan menanda pekerjanya.',
     'pay.tpNotDoneLabel':'Tidak dibuat',
     'pay.tpSendTitle':'Hantar ke FC Portal',
-    'pay.tpSendLead':'Sudah dikunci masuk pada laporan batch dan belum disahkan — {n}, {m}. Tanda satu kerja untuk membukanya di FC Portal supaya conductor boleh merekod siapa yang membuatnya.',
+    'pay.tpSendLead':'Apa yang sudah dihantar ke FC Portal — {n}, {m}. Tambah plot untuk menghantar satu kerja; conductor kemudian merekod siapa yang membuatnya.',
     'pay.tpSendQty':'Kuantiti polibeg',
     'pay.tpSendTick':'Hantar ke FC Portal',
     'pay.tpSendConfirm':'Sahkan hantar',
     'pay.tpSendNone':'Tiada apa-apa ditanda.',
-    'pay.tpSendAsk':'Hantar {n} kerja ke FC Portal?\n\nConductor kemudian boleh merekod siapa yang membuatnya. Tiada sesiapa dibayar sehingga dia berbuat demikian dan anda menanda Checked.',
     'pay.tpSendDone':'{n} kerja dihantar. Ia sudah ada di FC Portal.',
     'pay.tpSendFail':'Tiada apa-apa dihantar:',
     'pay.tpSendErr':'Bahagian ini tidak dapat dibaca:',
     'pay.tpSendSetup':'Belum boleh hantar — jalankan shared/RUN_ME_transplant_sends.sql di Supabase SQL Editor.',
-    'pay.tpSendPaid':'Sudah dihantar dan dibayar, {m}. Angka dikunci; pekerja masih boleh dibetulkan di helaian di atas.',
-    'pay.tpSendChanged':'angka berubah: {was} → {now}',
-    'pay.tpSendChangedWhy':'Laporan batch kini menyatakan kuantiti yang berbeza daripada yang dihantar. Tiada apa-apa berubah dengan sendirinya.',
-    'pay.tpSendFollow':'Ikut',
-    'pay.tpSendFollowAsk':'{p} — {j}\n\nDihantar pada {was}, laporan batch kini menyatakan {now}.\n\nPerbezaan {d} direkod di bawah {m}. Bulan yang sudah dibayar TIDAK diubah.',
-    'pay.tpSendFollowDone':'{d} direkod di bawah {m}.',
-    'pay.tpSendFollowFC':'Mengisi polibeg dikunci masuk setiap pekerja, jadi kerja itu dihantar semula kepada Field Conductor untuk perbezaan tersebut — dia yang menentukan angka siapa berubah.',
-    'pay.tpSendCorrected':'{n} pekerja yang sama membawa {d} pada helaian bulan ini.',
-    'pay.tpSendNoCrew':'Tiada pekerja dijumpai pada rekod terdahulu, jadi tiada pembetulan ditulis. Betulkan pada helaian di atas.',
-    'pay.tpSendMonthTaken':'Plot dan kerja ini sudah ada rekod di bawah {m}, jadi pembetulan tidak ditulis — betulkan baris itu pada helaian di atas.',
+    'pay.tpSendPaid':'Dihantar di bawah {m}. Angka dikunci; pekerja masih boleh dibetulkan di helaian di atas.',
     'pay.tpAddOpen':'+ Tambah plot',
     'pay.tpAddClose':'Tutup',
     'pay.tpAddPick':'Pilih plot…',
-    'pay.tpAddLead':'Untuk plot yang tiada laporan batch — polibeg sudah diisi dan dibaris tetapi tiada anak benih sampai. Pilih plot itu dan tanda kerja mana antara empat yang sudah dibuat.',
+    'pay.tpAddLead':'Pilih plot dan tanda kerja mana antara empat yang sudah dibuat, dengan kuantiti bagi setiap satu. Polibeg diisi dan dibaris sebelum anak benih sampai, jadi tiada apa-apa pada laporan batch yang boleh menyatakannya untuk anda.',
     'pay.tpAddQty':'Kuantiti polibeg',
     'pay.tpAddNote':'Tiada batch direkod, kerana belum ada sesiapa tahu batch mana akan ditanam. Jika transplant berlaku di plot ini kemudian, FC Portal hanya akan meminta kerja yang belum dihantar.',
-    'pay.tpAddMark':'ditambah dengan tangan',
-    'pay.tpAddUse':'Tiada laporan batch untuk plot ini, jadi tiada angka untuk dihantar. Guna + Tambah plot.',
+    'pay.tpAddUse':'Belum dihantar. Guna + Tambah plot untuk menghantarnya.',
     'pay.tpAddNoPlot':'Pilih plot dahulu.',
     'pay.tpAddNoQty':'Kunci masuk kuantiti untuk: {j}',
     'pay.tpAddAsk':'{p} — hantar {n} kerja di bawah {m}?\n\nConductor kemudian boleh merekod siapa yang membuatnya. Tiada sesiapa dibayar sehingga dia berbuat demikian dan anda menanda Checked.',
     'pay.tpAddTwice':'Kerja itu sudah dihantar untuk plot ini bulan ini. Ia ada pada senarai di atas.',
-    'pay.tpSendCorrectFail':'Hantaran direkod, tetapi pembetulan pada helaian tidak:',
     'pay.tpNotDoneFoot':'{n} kerja direkod sebagai TIDAK DIBUAT — semburan rata tidak selalu diperlukan, jadi ada plot yang memang tidak pernah perlu. Ia tiada dalam mana-mana jumlah di sini dan tiada dalam tuntutan gaji. Itu jawapan conductor, bukan pekerja yang tertinggal.',
     'pay.noDOs':'Belum ada Delivery Order dikeluarkan untuk nurseri ini bulan ini.',
     'pay.loadingHint':'Tanda datang daripada telefon pemandu semasa DO ditandatangan, atau dari sini jika belum ditanda lagi. Setelah disimpan, baris dikunci — hanya admin boleh menukarnya selepas itu.',
@@ -20252,7 +20004,6 @@ const FN_NEED = {
      both are this office saying what the conductor is to record against a
      plot, and a switch of its own would be handed to everybody on the day it
      shipped (every key in MAINT_FUNCTION_DEFAULT is ON). */
-  tpSendConfirm: 'tp_crew', tpSendFollow: 'tp_crew',
   /* tpAddGo and not tpAddToggle: the toggle writes nothing, and it is also
      what CLOSES the panel -- wrapped, a refusal would trap somebody inside a
      form they may not send. Opening asks on its own, inside the function. */
