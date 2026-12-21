@@ -49,7 +49,7 @@
   L3870  — scrollTabs()
 
   ──────────────────────────────────────────────────────────────
-  KEY IDs — Tab 6 (3rd Culling) — 3 sub-tabs, switchT6SubTab('main'|'transferdata'|'transferplot')
+  KEY IDs — Tab 6 (3rd Culling) — 2 sub-tabs (Transfer data and P-R Culling are one), switchT6SubTab('main'|'transferdata'|'transferplot')
   #t6-plot-rows-main (Main) · #t6-transferdata-rows (Transfer Data)
   · #t6-plot-rows-transferplot (Transfer Plot) · #t6-no-plots · #t6-totals-row
   #t6-done-count · #t6-plot-count
@@ -2260,11 +2260,7 @@
                                     </button>
                                     <button type="button" id="t6-subtab-btn-transferdata" onclick="switchT6SubTab('transferdata')"
                                         class="t6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
-                                        Transfer data
-                                    </button>
-                                    <button type="button" id="t6-subtab-btn-transferplot" onclick="switchT6SubTab('transferplot')"
-                                        class="t6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
-                                        P-R Culling
+                                        Transfer data &amp; P-R Culling
                                     </button>
                                 </div>
 
@@ -2372,6 +2368,10 @@
                                      only created by a movement; it is just no longer read underneath
                                      one. ── -->
                                 <div id="t6-subpanel-transferplot" class="t6-subpanel hidden">
+                                    <!-- MERGED with Transfer data on the office's word (Dec 2026,
+                                         "我想要merge这两个tab"): one button shows both panels,
+                                         the movements first and P-R Culling under this heading. -->
+                                    <div class="mx-6 mt-6 pt-4 border-t-2 border-[#e8dcc8] text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest">P-R Culling</div>
 
                                     <!-- Six columns, not seven. "Culled?" has gone: it asked a
                                          question the next two columns already answer. A plot with
@@ -17738,9 +17738,14 @@ Thank you.`;
            DOM and keeps saving regardless of which panel is showing. */
         function switchT6SubTab(name) {
             const panels = ['main', 'transferdata', 'transferplot'];
+            /* Transfer data and P-R Culling are ONE tab now: either name
+               shows both panels and lights the one button. */
+            const merged = (name === 'transferdata' || name === 'transferplot');
+            const shown = (n) => merged ? (n === 'transferdata' || n === 'transferplot') : n === name;
+            if (merged) name = 'transferdata';
             panels.forEach(n => {
                 const panel = document.getElementById(`t6-subpanel-${n}`);
-                if (panel) panel.classList.toggle('hidden', n !== name);
+                if (panel) panel.classList.toggle('hidden', !shown(n));
                 const btn = document.getElementById(`t6-subtab-btn-${n}`);
                 if (btn) {
                     btn.className = 't6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
