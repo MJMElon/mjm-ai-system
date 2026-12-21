@@ -17396,3 +17396,6 @@ across redraws (`_t6MovesOpen`). Inside, a small **+ Add Record** adds an
 empty line (From, Date, Qty, `t6AddMoveDraft`) that becomes a movement the
 moment From is chosen (`t6DraftFromChosen`), carrying what was keyed. A line
 is one compact row: From, Date, Qty, its Verify, ✕ at the end.
+**A P-R row's own sign-off sits right under the row, above its transfer
+data** (the office chose this over removing it): `decorateRows` inserts the
+strip before `.t6-moves`, so it never reads as signing the transfers.

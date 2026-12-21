@@ -568,10 +568,12 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     await new Promise(r => setTimeout(r, 500));
     const after = live(), rowLocked = row.classList.contains('mjm-locked');
     const boxes = row.querySelectorAll(':scope > .mjm-row-review').length;
+    const strip = row.querySelector(':scope > .mjm-row-review'), mvBox = row.querySelector(':scope > .t6-moves');
+    const stripAbove = !!(strip && mvBox && (strip.compareDocumentPosition(mvBox) & Node.DOCUMENT_POSITION_FOLLOWING));
     await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
     await new Promise(r => setTimeout(r, 400));
     return { slot: !!row.closest('.t6-tr-dest-slot'), pr: !!row.closest('#t6-plot-rows-transferplot'),
-             cols, from: from.trim(), shape, before, after, rowLocked, boxes, back: live() };
+             cols, from: from.trim(), shape, before, after, rowLocked, boxes, stripAbove, back: live() };
   }), { missing: true });
   check('U7-R is in the P-R Culling list, not under a movement', nest.pr === true && nest.slot === false);
   check('its first cell says it came from U7', nest.from === 'U7');
@@ -580,6 +582,7 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('CONTROL — its drone count is keyable before anybody signs', nest.before === true);
   check('signing U7 does not shut U7-R — nobody signed it', nest.after === true && nest.rowLocked === false);
   check('and the row keeps one strip of its own', nest.boxes === 1);
+  check('and it sits under the row, above the transfer data', nest.stripAbove === true);
   check('unverify leaves it open', nest.back === true);
 
   /* ── 9 · THE SAME RULE, ONE TAB ALONG ─────────────────────────────

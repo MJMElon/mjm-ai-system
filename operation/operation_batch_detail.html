@@ -20218,7 +20218,11 @@ Thank you.`;
           if (!box) {
             box = document.createElement('div');
             box.className = 'mjm-row-review';
-            el.appendChild(box);
+            /* A P-R row's own sign-off sits right under the row, above its
+               transfer data — never at the foot, where it read as signing
+               the transfers (the office chose this, Dec 2026). */
+            const mv = el.querySelector(':scope > .t6-moves');
+            if (mv) el.insertBefore(box, mv); else el.appendChild(box);
           }
           box.dataset.sig = sig;
           const k = encodeURIComponent(key);
