@@ -15726,6 +15726,12 @@ Thank you.`;
                         breed:      log.breed_name || null
                     });
                 });
+                /* The movements that were IN THE DATABASE when the page opened.
+                   Only these can be covered by an old whole-card signature
+                   (SRC|transfer): a movement keyed today was never looked at by
+                   whoever signed that card. See _rowSig. */
+                window.t6SavedMoveKeys = new Set(savedTransfers.filter(t => t.source).map(t =>
+                    `${_t6PlotKey(t.source)}|transfer|${_t6PlotKey(t.target)}|${t.date || ''}`));
                 /* RETURNED SEEDLINGS MOVED TO A RESERVED PLOT land there like any
                    transfer, so the -R plot gets its P-R Culling row and its qty.
                    Only an APPROVED Return Note counts (shared_return_notes.js).
@@ -16563,6 +16569,27 @@ Thank you.`;
            the plot, and the 2nd cull took its share long before any transfer
            was thought about. Taking it off again showed a plot as having less
            to give than it actually had. */
+        /* What a plot can still SEND: what is standing after sales, returns
+           and every movement already keyed out of it — and nothing once its
+           3rd culling is recorded (a drone count or a cull date), because the
+           rest was culled. The office: "transfer from只可以是还有苗的plot-R和
+           main plot". */
+        function t6SeedlingsLeft(i) {
+            const p = t6_plotData[i];
+            if (!p) return 0;
+            const row = document.getElementById(`t6-row-${i}`);
+            const mapQ = row ? (row.querySelector('.t6-map-qty')?.value || '').trim() : '';
+            const cDate = row ? (row.querySelector('.t6-cull-date')?.value || '').trim() : '';
+            if ((mapQ !== '' && Number(mapQ) > 0) || cDate ||
+                (!row && ((p.savedMapQty || 0) > 0 || p.savedCullDate))) return 0;
+            let moved = 0;
+            document.querySelectorAll(`#t6-row-${i}-transfers .t6-transfer-rec`).forEach(rec => {
+                moved += parseInt(rec.querySelector('.t6-tr-qty')?.value) || 0;
+            });
+            const lost = (typeof adjustPlotLoss === 'function') ? adjustPlotLoss(p.plot, '3rd Culling') : 0;
+            return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0) - moved + lost);
+        }
+
         function t6MoveBalance(p) {
             return Math.max(0, (p.qty || 0) - (p.sales || 0) - (p.retOut || 0));
         }
@@ -16997,11 +17024,14 @@ Thank you.`;
            Grouped, because a list of twenty reads better in two halves than
            in one, and because which kind of plot you are sending from is worth
            knowing before you pick. */
-        function t6SourcePlotOptions() {
-            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
-            const rows = t6_plotData.map((p, i) => ({ p, i }));
+        function t6SourcePlotOptions(all) {
+            // `all`: an OLD movement naming its source after the fact, which
+            // may well be empty now — every plot is offered, as before.
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)}${all ? '' : ` (${t6Fmt(left)} left)`}</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: all ? 1 : t6SeedlingsLeft(i) })).filter(r => r.left > 0);
             const main = rows.filter(({ p }) => !p.isTransferRow).map(opt).join('');
             const dest = rows.filter(({ p }) => p.isTransferRow).map(opt).join('');
+            if (!main && !dest) return '<option value="" disabled>No plot has seedlings left</option>';
             if (!dest) return main;
             return `<optgroup label="Main plots">${main}</optgroup>` +
                    `<optgroup label="Transferred-into plots">${dest}</optgroup>`;
@@ -17090,9 +17120,11 @@ Thank you.`;
            plot, without going back up to Add Record (the office: "b1 转了133进
            去B1-R 接下来又同个batch的plot要转入B1-R就不用add new record了"). */
         function t6MoveInOptions(me) {
-            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
-            return '<option value="">Choose plot…</option>' +
-                t6_plotData.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(opt).join('');
+            const opt = ({ p, i, left }) => `<option value="${i}">${_t6Esc(p.plot)} (${t6Fmt(left)} left)</option>`;
+            const rows = t6_plotData.map((p, i) => ({ p, i, left: t6SeedlingsLeft(i) }))
+                .filter(x => x.i !== me && x.left > 0);
+            return '<option value="">Choose plot…</option>' + (rows.length ? rows.map(opt).join('')
+                : '<option value="" disabled>No plot has seedlings left</option>');
         }
         /* Add Record inside a P-R row: an empty line, From / Date / Qty. It
            becomes a real movement the moment From is chosen; a date or a
@@ -17699,7 +17731,7 @@ Thank you.`;
                     <div class="select-wrapper w-full"><select class="input-style !text-[#a83020] t6-unplaced-src !text-sm !py-2.5 w-full"
                         onchange="placeT6Transfer(${n}, this.value)">
                         <option value="">Which plot did it leave?</option>
-                        ${t6SourcePlotOptions()}
+                        ${t6SourcePlotOptions(true)}
                     </select></div>
                     <div class="text-[11px] font-black text-[#0891b2] uppercase">→ ${_t6Esc(t.target)}</div>
                     <div class="text-sm font-black text-[#0891b2] tabular-nums text-right">${t6Fmt(t.qty)}</div>
@@ -19763,8 +19795,17 @@ Thank you.`;
          reads a card as signed while another reads it as not. */
       function _rowSig(stage, key) {
         if (!stage || !key) return null;
+        const legacy = _t6LegacyCovers(key);
         return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key)
-            || rowVerifs[stage + '::' + _t6LegacyTransferKey(key)] || null;
+            || (legacy ? rowVerifs[stage + '::' + legacy] : null) || null;
+      }
+      /* The old card key, but only for a movement that was already saved when
+         the page opened — a new one must be verified on its own. */
+      function _t6LegacyCovers(key) {
+        const legacy = _t6LegacyTransferKey(key);
+        if (!legacy) return '';
+        const saved = window.t6SavedMoveKeys;
+        return saved && saved.has(String(key)) ? legacy : '';
       }
       /* A movement key (SRC|transfer|DEST|DATE) is also covered by a
          signature over its whole source card from before movements were
@@ -20195,7 +20236,7 @@ Thank you.`;
         cfg().forEach(({ el, key }) => {
           if (!el || !key) return;
           const fullKey = stage + '::' + key;
-          const legacy = _t6LegacyTransferKey(key);
+          const legacy = _t6LegacyCovers(key);
           const rej = rejections[fullKey] || (legacy ? rejections[stage + '::' + legacy] : null);
           const ver = _rowSig(stage, key);
           /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
@@ -20836,7 +20877,7 @@ Thank you.`;
         /* A movement covered only by the OLD whole-card signature: the
            signature that comes off is that one, and it covered every movement
            out of the same plot, so they all need verifying again. */
-        const legacy = _t6LegacyTransferKey(key);
+        const legacy = _t6LegacyCovers(key);
         const legacyKey = legacy ? STAGE_BY_TAB[tabIdx] + '::' + legacy : '';
         if (!rowVerifs[mapKey] && legacyKey && rowVerifs[legacyKey]) {
           if (!confirm('This movement was verified together with every movement out of ' +

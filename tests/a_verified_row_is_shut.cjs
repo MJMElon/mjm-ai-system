@@ -519,6 +519,27 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     if (q0) { q0.value = '281'; q0.dispatchEvent(new Event('input', { bubbles: true })); }
     const rec = card.querySelector('.t6-transfer-rec');
     out.recQty = rec ? rec.querySelector('.t6-tr-qty').value : null;
+    /* A movement KEYED TODAY is never covered by an old card signature —
+       the office added one from N7 and it read Verified at once. */
+    const realU = window._unsavedOnTab; window._unsavedOnTab = () => false;
+    await MJMReview.rowVerify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 400));
+    t6AddMoveTo(idxOf('U7'), 'U7-R');
+    await new Promise(r => setTimeout(r, 400));
+    const ls3 = Array.from(document.getElementById(`t6-row-${idxOf('U7-R')}`).querySelectorAll('.t6-move-line'));
+    out.oldCovered = !!(ls3[0] && ls3[0].classList.contains('mjm-locked'));
+    out.newOpen = !!(ls3[ls3.length - 1] && ls3.length > 1 && !ls3[ls3.length - 1].classList.contains('mjm-locked'));
+    if (ls3.length > 1) ls3[ls3.length - 1].querySelector('.t6-mv-del').click();
+    await MJMReview.rowUnverify(6, encodeURIComponent('U7|transfer'));
+    await new Promise(r => setTimeout(r, 300));
+    window._unsavedOnTab = realU;
+    /* Only a plot with seedlings left is offered as a source. */
+    const u7row = document.getElementById(`t6-row-${idxOf('U7')}`);
+    out.u7OfferedBefore = t6MoveInOptions(idxOf('U7-R')).includes(`value="${idxOf('U7')}"`);
+    const cd = u7row.querySelector('.t6-cull-date');
+    if (cd) cd.value = '2026-12-01';
+    out.u7OfferedAfterCull = t6MoveInOptions(idxOf('U7-R')).includes(`value="${idxOf('U7')}"`);
+    if (cd) cd.value = '';
     return out;
   }), { missing: true });
 
@@ -543,6 +564,9 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('Add Record asks where to as well as where from', mv.askHasTo === true && mv.waitsForTo === true);
   check('and a movement into U7-R lands as a line under U7-R', mv.addRecLines === 2);
   check('an OLD U7|transfer signature still covers the line', mv.legacyLocks === true);
+  check('but a movement keyed today is NOT covered by it', mv.oldCovered === true && mv.newOpen === true);
+  check('a plot with seedlings left is offered as a source', mv.u7OfferedBefore === true);
+  check('and not once its 3rd culling is recorded', mv.u7OfferedAfterCull === false);
   check('and taking it off opens it again', mv.legacyBack === true);
 
   /* ── 8b · A -R ROW IS A MAIN CULLING ROW WITH A FROM PLOT COLUMN ──

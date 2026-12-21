@@ -17414,3 +17414,13 @@ is one compact row: From, Date, Qty, its Verify, ✕ at the end.
 **A P-R row's own sign-off sits right under the row, above its transfer
 data** (the office chose this over removing it): `decorateRows` inserts the
 strip before `.t6-moves`, so it never reads as signing the transfers.
+
+**A transfer leaves only a plot that still has seedlings** (*"transfer from
+只可以是还有苗的plot-R和main plot"*): `t6SeedlingsLeft` is transplanted less
+sales, returns and every movement already keyed out, plus an approved plot
+loss, and nought once the plot's 3rd culling is recorded (a drone count or a
+cull date). Both From lists show only plots above nought, with what is left;
+the "which plot did it leave" list for an old unplaced movement still offers
+every plot. **An old whole-card signature covers only movements that were in
+the database when the page opened** (`window.t6SavedMoveKeys`,
+`_t6LegacyCovers`): a movement keyed today is verified on its own.
