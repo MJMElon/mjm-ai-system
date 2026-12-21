@@ -157,10 +157,17 @@
            is what saveTab6() reads. Only a movement whose destination has no
            P-R row (a main plot) is still drawn on a Transfers card. */
         .t6-transfer-rec.t6-rec-proxied { display: none !important; }
-        .t6-move-cols { display: grid; grid-template-columns: 1fr; gap: 0.5rem; align-items: center; }
-        @media (min-width: 640px) {
-            .t6-move-cols { grid-template-columns: 0.7fr 1.2fr 0.9fr 40px; }
-        }
+        /* One compact line: From, Date, Qty, then its sign-off, ✕ at the end
+           (the office: "把这三个数据的空间压缩 把verified放去qty 后面"). */
+        .t6-move-line, .t6-move-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .t6-move-line > .t6-move-cols, .t6-move-draft > .t6-move-cols { display: contents; }
+        .t6-move-head { display: flex; gap: 0.5rem; }
+        .t6-mv-w-from { width: 130px; flex: 0 0 130px; }
+        .t6-mv-w-date { width: 150px; flex: 0 0 150px; }
+        .t6-mv-w-qty  { width: 100px; flex: 0 0 100px; }
+        .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
+        .t6-move-line > .mjm-row-review { order: 5; flex: 0 1 auto; border-top: 0; background: none; padding: 0; justify-content: flex-start; }
+        .t6-move-line > .t6-mv-note, .t6-move-draft > .t6-mv-note { order: 10; flex: 1 1 100%; }
 
         /* NOTE — do not move the 3rd Culling row grid into this stylesheet.
            It was tried: one .t6-grid rule for the heading strips and both
@@ -17055,10 +17062,14 @@ Thank you.`;
             t6AddMoveTo(idx, target);
         }
 
+        // Which P-R rows have their transfer data unfolded — see t6ToggleMoves.
+        const _t6MovesOpen = new Set();
         /* One movement from plot `srcIdx` into `target`, ready to key. */
-        function t6AddMoveTo(srcIdx, target) {
+        function t6AddMoveTo(srcIdx, target, carry) {
             if (!target) { addT6TransferRecord(srcIdx); return; }
-            addT6TransferRecord(srcIdx, { target, _new: true });
+            _t6MovesOpen.add(_t6PlotKey(target));   // a movement being keyed has to be seen
+            const c = carry || {};
+            addT6TransferRecord(srcIdx, { target, _new: true, date: c.date || '', qty: c.qty ?? null });
             t6EnsureDestRows();
             syncT6TransferList();
             const want = _t6PlotKey(target);
@@ -17084,13 +17095,39 @@ Thank you.`;
             return '<option value="">Choose plot…</option>' +
                 t6_plotData.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(opt).join('');
         }
-        function t6MoveInChosen(sel) {
+        /* Add Record inside a P-R row: an empty line, From / Date / Qty. It
+           becomes a real movement the moment From is chosen; a date or a
+           quantity typed before that goes with it. */
+        function t6AddMoveDraft(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
+            const list = row && row.querySelector('.t6-move-list');
+            if (!list || me < 0) return;
+            list.insertAdjacentHTML('beforeend', `
+                <div class="t6-move-draft rounded-xl border border-[#e8b84b] bg-[#fffaf0] px-3 py-2">
+                    <div class="t6-move-cols">
+                        <div class="select-wrapper t6-mv-w-from"><select class="input-style !text-sm !py-1.5 w-full t6-dr-from" onchange="t6DraftFromChosen(this)">${t6MoveInOptions(me)}</select></div>
+                        <input type="date" class="input-style t6-dr-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-dr-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
+                            <button type="button" title="Remove this line" onclick="this.closest('.t6-move-draft').remove()"
+                                class="w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
+                        </div>
+                    </div>
+                    <div class="t6-mv-note text-[9px] font-black text-[#a8742a] uppercase tracking-widest pt-1">Choose where it came from</div>
+                </div>`);
+            list.lastElementChild.querySelector('.t6-dr-from')?.focus();
+        }
+        function t6DraftFromChosen(sel) {
+            const draft = sel.closest('.t6-move-draft');
             const row = sel.closest('.t6-plot-row');
             const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
             const src = sel.value === '' ? -1 : parseInt(sel.value, 10);
-            sel.value = '';
-            if (src < 0 || me < 0 || !t6_plotData[me]) return;
-            t6AddMoveTo(src, t6_plotData[me].plot);
+            if (!draft || src < 0 || me < 0 || !t6_plotData[me]) return;
+            const date = draft.querySelector('.t6-dr-date')?.value || '';
+            const q = (draft.querySelector('.t6-dr-qty')?.value || '').trim();
+            draft.remove();
+            t6AddMoveTo(src, t6_plotData[me].plot, { date, qty: q === '' ? null : (parseInt(q) || 0) });
         }
 
         /** Recalculate whichever plot the record that fired this belongs to. */
@@ -17439,10 +17476,10 @@ Thank you.`;
             return `
                 <div class="t6-move-line rounded-xl border px-3 py-2">
                     <div class="t6-move-cols">
-                        <span class="t6-mv-from text-[11px] font-black text-[#3d2610] uppercase tracking-widest"></span>
-                        <input type="date" class="input-style t6-mv-date !text-sm !py-2">
-                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-mv-qty !text-sm !py-2" placeholder="Qty">
-                        <div class="flex justify-end">
+                        <span class="t6-mv-from t6-mv-w-from text-[11px] font-black text-[#3d2610] uppercase tracking-widest"></span>
+                        <input type="date" class="input-style t6-mv-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-mv-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
                             <button type="button" title="Remove this movement"
                                 class="t6-mv-del w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
                         </div>
@@ -17475,30 +17512,47 @@ Thank you.`;
                 if (!box) {
                     row.insertAdjacentHTML('beforeend', `
                         <div class="t6-moves mt-2 rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] p-2.5">
+                            <!-- Folded until somebody presses Show (the office, Dec 2026:
+                                 "把transfer data hide 起来 我要自己按show"). Show only
+                                 unfolds, so it stays live on a signed row. -->
+                            <div class="flex items-center gap-3">
+                                <span class="t6-moves-sum text-[10px] font-black text-[#8a7a68] uppercase tracking-widest">Transfer data</span>
+                                <button type="button" onclick="t6ToggleMoves(this)"
+                                    class="t6-moves-toggle mjm-review-allow px-3 py-1 rounded-lg border border-[#d8cbb4] bg-white text-[#5b4a33]
+                                           text-[10px] font-black uppercase tracking-widest hover:bg-[#f5efe4]">Show</button>
+                            </div>
+                            <div class="t6-moves-body hidden mt-2">
                             <div class="hidden sm:block">
-                                <div class="t6-move-cols px-3 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">
-                                    <span>Transfer from</span><span>Date Transferred</span><span>Quantity</span><span></span>
+                                <div class="t6-move-head px-3 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">
+                                    <span class="t6-mv-w-from">From</span><span class="t6-mv-w-date">Date Transferred</span><span class="t6-mv-w-qty">Quantity</span>
                                 </div>
                             </div>
                             <div class="t6-move-list flex flex-col gap-2"></div>
-                            <div class="t6-move-add mt-2 flex flex-wrap items-center gap-2">
-                                <span class="text-[10px] font-black text-[#3a7ab4] uppercase tracking-widest">+ Transfer in from</span>
-                                <div class="select-wrapper w-[220px]"><select class="input-style !text-sm !py-2 w-full" onchange="t6MoveInChosen(this)"></select></div>
+                            <!-- A small Add Record: it adds an empty line to fill in —
+                                 from which plot, the date and the quantity. -->
+                            <div class="t6-move-add mt-2">
+                                <button type="button" onclick="t6AddMoveDraft(this)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e8dcc8] bg-white text-[#3a7ab4]
+                                           text-[9px] font-black uppercase tracking-widest hover:bg-[#f4f8fc] hover:border-[#3a7ab4]">
+                                    <span class="text-xs leading-none">+</span> Add Record
+                                </button>
+                            </div>
                             </div>
                         </div>`);
                     box = row.querySelector(':scope > .t6-moves');
                 }
-                const addSel = box.querySelector('.t6-move-add select');
-                if (addSel && document.activeElement !== addSel) {
-                    const me = parseInt(String(row.id).replace('t6-row-', ''), 10);
-                    const html = t6MoveInOptions(me);
-                    if (addSel._t6Opts !== html) {
-                        addSel.innerHTML = html; addSel._t6Opts = html; addSel.value = '';
-                    }
-                }
                 const list = box.querySelector('.t6-move-list');
                 const recs = byRow.get(row) || [];
-                Array.from(list.children).forEach(l => { if (!recs.includes(l._t6Rec)) l.remove(); });
+                const open = _t6MovesOpen.has(_t6PlotKey((t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] || {}).plot));
+                box.querySelector('.t6-moves-body')?.classList.toggle('hidden', !open);
+                const tg = box.querySelector('.t6-moves-toggle');
+                if (tg) tg.innerText = open ? 'Hide' : 'Show';
+                const sum = box.querySelector('.t6-moves-sum');
+                if (sum) sum.innerText = `Transfer data · ${recs.length} movement${recs.length === 1 ? '' : 's'}`;
+                Array.from(list.children).forEach(l => {
+                    if (l.classList.contains('t6-move-draft')) return;   // being filled in
+                    if (!recs.includes(l._t6Rec)) l.remove();
+                });
                 recs.forEach((rec, n) => {
                     let line = rec._t6Line;
                     if (!line || !line.isConnected) {
@@ -17528,6 +17582,17 @@ Thank you.`;
                 // The movements sit under the row's own sign-off strip.
                 if (row.lastElementChild !== box && !box.contains(document.activeElement)) row.appendChild(box);
             });
+        }
+
+        /* Which P-R rows have their transfer data unfolded, by plot, so a
+           redraw keeps what somebody opened. */
+        function t6ToggleMoves(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const p = row ? t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] : null;
+            if (!p) return;
+            const k = _t6PlotKey(p.plot);
+            if (_t6MovesOpen.has(k)) _t6MovesOpen.delete(k); else _t6MovesOpen.add(k);
+            t6RenderMoveLines();
         }
 
         function t6PaintMoveLine(line, rec) {

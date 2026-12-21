@@ -17388,3 +17388,11 @@ Verify), with **+ Transfer in from** at the foot of the row for the next one.
 
 Section 8 of `tests/a_verified_row_is_shut.cjs`. Nothing to run in the
 database.
+
+**The transfer data is folded** (*"把transfer data hide 起来 我要自己按show"*):
+each P-R row shows *Transfer data · N movements* and a **Show** button
+(`.mjm-review-allow`, live on a signed row); what was opened is kept per plot
+across redraws (`_t6MovesOpen`). Inside, a small **+ Add Record** adds an
+empty line (From, Date, Qty, `t6AddMoveDraft`) that becomes a movement the
+moment From is chosen (`t6DraftFromChosen`), carrying what was keyed. A line
+is one compact row: From, Date, Qty, its Verify, ✕ at the end.

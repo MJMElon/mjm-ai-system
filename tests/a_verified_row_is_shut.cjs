@@ -430,6 +430,12 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     const card = document.getElementById(`t6-row-${u7}-tdata`);
     const row  = document.getElementById(`t6-row-${r7}`);
     if (!row) return { missing: true };
+    // Folded until Show is pressed, and + Transfer in is inside the fold.
+    const body = row.querySelector('.t6-moves-body');
+    const foldedAtFirst = !!(body && body.classList.contains('hidden'));
+    row.querySelector('.t6-moves-toggle')?.click();
+    const openAfterShow = !!(body && !body.classList.contains('hidden'));
+    const addInFold = !!(body && body.querySelector('.t6-move-add'));
     const lines = () => Array.from(row.querySelectorAll('.t6-move-line'));
     const line = lines()[0];
     if (!line) return { noLine: true };
@@ -437,6 +443,7 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     const live = el => !!(el && !el.disabled && getComputedStyle(el).pointerEvents !== 'none');
     const map = row.querySelector('.t6-map-qty');
     const out = {
+      foldedAtFirst, openAfterShow, addInFold,
       cardShown: !!(card && !card.classList.contains('hidden')),
       balanceGone: !document.querySelector('[id$="-tdata-balance"]'),
       nLines: lines().length,
@@ -461,17 +468,26 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     out.qtyOff = !!q.disabled;
     out.lineChip = !!line.querySelector(':scope > .mjm-row-review .mjm-row-chip-ok');
     out.rowStillLive = live(map) && !row.classList.contains('mjm-locked');
-    out.addLive = live(row.querySelector('.t6-move-add select'));
-    // A second movement in, from the row: B9 → U7-R.
-    const sel = row.querySelector('.t6-move-add select');
-    sel.value = String(idxOf('B9'));
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    out.addLive = live(row.querySelector('.t6-move-add button'));
+    // A second movement in, from the row: Add Record gives an empty line,
+    // From is chosen, the date typed first goes with it.
+    row.querySelector('.t6-move-add button').click();
+    const draft = row.querySelector('.t6-move-draft');
+    out.draftDrawn = !!draft;
+    if (draft) {
+      draft.querySelector('.t6-dr-date').value = '2026-12-15';
+      const sel = draft.querySelector('.t6-dr-from');
+      sel.value = String(idxOf('B9'));
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     await new Promise(r => setTimeout(r, 400));
     const row2 = document.getElementById(`t6-row-${idxOf('U7-R')}`);
     const ls = Array.from(row2.querySelectorAll('.t6-move-line'));
     out.nAfterAdd = ls.length;
     out.secondFrom = ls[1] ? (ls[1].querySelector('.t6-mv-from') || {}).textContent : '';
     out.secondLive = live(ls[1] && ls[1].querySelector('.t6-mv-qty'));
+    out.secondDate = ls[1] ? ls[1].querySelector('.t6-mv-date').value : '';
+    out.draftGone = !row2.querySelector('.t6-move-draft');
     out.firstStillSigned = !!(ls[0] && ls[0].classList.contains('mjm-locked'));
     out.b9CardShown = !!(document.getElementById(`t6-row-${idxOf('B9')}-tdata`) &&
                          !document.getElementById(`t6-row-${idxOf('B9')}-tdata`).classList.contains('hidden'));
@@ -506,6 +522,8 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     return out;
   }), { missing: true });
 
+  check('the transfer data is folded until somebody presses Show', mv.foldedAtFirst === true && mv.openAfterShow === true);
+  check('and + Transfer in is only there once it is shown', mv.addInFold === true);
   check('U7-R carries its movement as a line', mv.missing !== true && mv.noLine !== true && mv.nLines === 1);
   check('the line says it came from U7, 280', mv.from === 'U7' && mv.qty === '280');
   check('and U7 has no card of its own any more — 280 is drawn once', mv.cardShown === false);
@@ -516,8 +534,10 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('a signed line is shut', mv.lineLocked === true && mv.qtyOff === true);
   check('and carries its own sign-off', mv.lineChip === true);
   check('CONTROL — U7-R\'s own culling is not shut by it', mv.rowStillLive === true);
-  check('and + Transfer in stays live', mv.addLive === true);
+  check('and Add Record stays live', mv.addLive === true);
   check('+ Transfer in from B9 adds a second line to U7-R, no new card', mv.nAfterAdd === 2 && mv.secondFrom === 'B9' && mv.b9CardShown === false);
+  check('Add Record in the row draws an empty line to fill', mv.draftDrawn === true);
+  check('choosing From makes it a movement, the date keyed first goes with it', mv.secondDate === '2026-12-15' && mv.draftGone === true);
   check('the new line is open while the first stays signed', mv.secondLive === true && mv.firstStillSigned === true);
   check('unverify opens the line again', mv.backLive === true);
   check('Add Record asks where to as well as where from', mv.askHasTo === true && mv.waitsForTo === true);
