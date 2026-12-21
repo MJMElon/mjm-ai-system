@@ -120,7 +120,7 @@ checkTrue('Remove takes one by index', /function removeT6Doc\(rowId, idx\)/.test
 console.log('\nThe row says how many, and the panel says which');
 checkTrue('the chip shows the count where there is more than one',
           /chip\.innerText = docs\.length > 1 \? String\(docs\.length\)/.test(SRC));
-checkTrue('the chip opens the panel', /if \(t6DocsOf\(rowId\)\.length\) \{ openT6Gallery\(rowId\); return; \}/.test(SRC));
+checkTrue('the chip opens the panel', /if \(t6DocsForDay\(rowId, day\)\.length\) \{ openT6Gallery\(rowId, day\); return; \}/.test(SRC));
 checkTrue('the panel draws a remark box per map', /class="input-style !text-\[12px\] !py-1\.5 mt-1\.5 w-full t6-doc-note"/.test(SRC));
 checkTrue('…and the box writes back onto that map',
           /oninput="onT6DocNote\('\$\{rowId\}', \$\{i\}, this\.value\)"/.test(SRC));

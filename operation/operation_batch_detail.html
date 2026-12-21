@@ -49,7 +49,7 @@
   L3870  — scrollTabs()
 
   ──────────────────────────────────────────────────────────────
-  KEY IDs — Tab 6 (3rd Culling) — 3 sub-tabs, switchT6SubTab('main'|'transferdata'|'transferplot')
+  KEY IDs — Tab 6 (3rd Culling) — 2 sub-tabs (Transfer data and P-R Culling are one), switchT6SubTab('main'|'transferdata'|'transferplot')
   #t6-plot-rows-main (Main) · #t6-transferdata-rows (Transfer Data)
   · #t6-plot-rows-transferplot (Transfer Plot) · #t6-no-plots · #t6-totals-row
   #t6-done-count · #t6-plot-count
@@ -140,6 +140,7 @@
            is not a thing: a responsive prefix only works on classes Tailwind
            itself generates, so the six-track rule never existed and the
            grid-cols-1 beside it won by default. Nothing competes with these. */
+        .t6-pr-none { display: none !important; }
         .t6-tr-cols { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
         @media (min-width: 640px) {
             .t6-tr-cols { grid-template-columns: 1.1fr 1.1fr 0.8fr 40px; }
@@ -149,6 +150,25 @@
            rather than with Tailwind's col-span-full, so it reads the same
            whether or not that stylesheet has loaded. */
         .t6-tr-cols > .t6-tr-todo { grid-column: 1 / -1; }
+        /* TRANSFERS LIVE IN THE P-R CULLING ROW (the office, Dec 2026: "transfer
+           & pr culling 有办法merge吗？…133和133是重复数据"). A movement into a
+           "-R" plot is drawn ONCE, as a line under that plot's row, and the
+           record behind it stays hidden in its source plot's container, which
+           is what saveTab6() reads. Only a movement whose destination has no
+           P-R row (a main plot) is still drawn on a Transfers card. */
+        .t6-transfer-rec.t6-rec-proxied { display: none !important; }
+        /* One compact line: From, Date, Qty, then its sign-off, ✕ at the end
+           (the office: "把这三个数据的空间压缩 把verified放去qty 后面"). */
+        .t6-move-line, .t6-move-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .t6-move-line > .t6-move-cols, .t6-move-draft > .t6-move-cols { display: contents; }
+        .t6-move-head { display: flex; gap: 0.5rem; }
+        /* The three columns are ONE width, so From, Date and Quantity sit the
+           same distance apart (the office: "之间的距离要一样"). */
+        .t6-mv-w-from, .t6-mv-w-date, .t6-mv-w-qty { width: 150px; flex: 0 0 150px; }
+        .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
+        /* The sign-off is pushed right, beside the ✕ (the office, Dec 2026). */
+        .t6-move-line > .mjm-row-review { order: 5; flex: 1 1 0; min-width: 0; border-top: 0; background: none; padding: 0; justify-content: flex-end; }
+        .t6-move-line > .t6-mv-note, .t6-move-draft > .t6-mv-note { order: 10; flex: 1 1 100%; }
 
         /* NOTE — do not move the 3rd Culling row grid into this stylesheet.
            It was tried: one .t6-grid rule for the heading strips and both
@@ -221,6 +241,13 @@
         .input-style { border: 1.5px solid #e8dcc8; background-color: #ffffff; padding: 12px; border-radius: 12px; outline: none; width: 100%; font-weight: 600; transition: all 0.2s; font-size: 14px; color: #1a150d; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);}
         .input-style:focus { border-color: #c07820; box-shadow: 0 0 0 4px rgba(192, 120, 32, 0.15), inset 0 2px 4px rgba(0,0,0,0.02); }
         .input-style:disabled { background-color: #f8f4ec; color: #a39584; cursor: not-allowed; border-color: transparent;}
+        /* Seed Received (Audit) while it is the photo's own dot count. NOT
+           greyed out like a disabled box: this is a figure the office reads
+           and reconciles against, so it stays black-on-white and legible —
+           the tint and the line under it are what say it is not keyed here.
+           See _seedApplyCount. */
+        .t8-rec-locked { background-color: #f3f8ee; border-color: #cdd9bd; cursor: default; }
+        .t8-rec-locked:focus { border-color: #cdd9bd; box-shadow: none; }
 
         /* Custom select — matches input-style exactly */
         .select-wrapper { position: relative; width: 100%; }
@@ -345,8 +372,11 @@
           .t6-plot-row .t6-grid-main {
             grid-template-columns: 1.2fr 0.85fr 1fr 0.9fr minmax(96px, 0.95fr) minmax(120px, 1fr);
           }
+          /* A "-R" row is a main row with one column in front of it: which
+             plot its seedlings came from (the office, Dec 2026: "和main plot
+             culling 一样 ... 多了一个column 在第一排 from which plot"). */
           .t6-plot-row .t6-grid-pr {
-            grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px, 0.95fr) minmax(120px, 1fr);
+            grid-template-columns: minmax(70px, 0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px, 0.95fr) minmax(120px, 1fr);
           }
         }
 
@@ -425,6 +455,29 @@
            enforcement (rejecting the file) still happens in JS — this is
            the visual half so a still-active-looking dropzone doesn't invite
            a tap that then silently does nothing. */
+        /* A "-R" plot row nested under a movement in a SIGNED Transfer Data
+           card is not part of that signature (t6NestDestRows): its own lock,
+           if any, is its own .mjm-locked. A whole locked tab still wins. */
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) input,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) select,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) textarea,
+        #tab-6:not(.mjm-locked) [id$="-tdata"].mjm-locked .t6-tr-dest-slot .t6-plot-row:not(.mjm-locked) button {
+          pointer-events: auto !important;
+          opacity: 1;
+          filter: none;
+        }
+        /* A movement line is signed on its OWN (one movement, one verify), so a
+           signed "-R" row does not shut the lines under it, nor the way to add
+           another movement in. A whole locked tab still wins. */
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) input,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) select,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-line:not(.mjm-locked) button,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-add select,
+        #tab-6:not(.mjm-locked) .t6-plot-row.mjm-locked .t6-move-add button {
+          pointer-events: auto !important;
+          opacity: 1;
+          filter: none;
+        }
         .mjm-locked .mlk-zone {
           pointer-events: none !important;
           opacity: .55;
@@ -2253,11 +2306,7 @@
                                     </button>
                                     <button type="button" id="t6-subtab-btn-transferdata" onclick="switchT6SubTab('transferdata')"
                                         class="t6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
-                                        Transfer data
-                                    </button>
-                                    <button type="button" id="t6-subtab-btn-transferplot" onclick="switchT6SubTab('transferplot')"
-                                        class="t6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors bg-[#fdfaf4] border-[#e8dcc8] text-[#8a7a68]">
-                                        P-R Culling
+                                        Transfer &amp; P-R Culling
                                     </button>
                                 </div>
 
@@ -2330,8 +2379,12 @@
                                     <div id="t6-tr-ask" class="hidden mx-6 mb-3 p-3 rounded-xl border border-[#bee3f8] bg-[#f0f8ff]">
                                         <div class="flex flex-wrap items-center gap-3">
                                             <span class="text-[10px] font-black text-[#2b6cb0] uppercase tracking-widest">Transfer from</span>
-                                            <div class="select-wrapper flex-1 min-w-[180px]">
-                                                <select class="input-style !text-sm !py-2 w-full" onchange="onT6TransferSourceChosen(this)"></select>
+                                            <div class="select-wrapper flex-1 min-w-[160px]">
+                                                <select class="input-style !text-sm !py-2 w-full t6-ask-from" onchange="onT6TransferSourceChosen(this)"></select>
+                                            </div>
+                                            <span class="text-[10px] font-black text-[#2b6cb0] uppercase tracking-widest">To</span>
+                                            <div class="select-wrapper flex-1 min-w-[160px]">
+                                                <select class="input-style !text-sm !py-2 w-full t6-ask-to" onchange="onT6TransferSourceChosen(this)"></select>
                                             </div>
                                             <button type="button" onclick="cancelT6TransferSource()"
                                                 class="px-2.5 py-1 bg-white border border-[#d8cbb4] text-[#5b4a33] text-[9px] font-black uppercase tracking-widest rounded hover:bg-[#f5efe4]">Cancel</button>
@@ -2365,6 +2418,10 @@
                                      only created by a movement; it is just no longer read underneath
                                      one. ── -->
                                 <div id="t6-subpanel-transferplot" class="t6-subpanel hidden">
+                                    <!-- MERGED with Transfer data on the office's word (Dec 2026,
+                                         "我想要merge这两个tab"): one button shows both panels,
+                                         the movements first and P-R Culling under this heading. -->
+                                    <div id="t6-pr-leftover-head" class="mx-6 mt-6 pt-4 border-t-2 border-[#e8dcc8] text-[12px] font-black text-[#4a7a2e] uppercase tracking-widest">P-R Culling</div>
 
                                     <!-- Six columns, not seven. "Culled?" has gone: it asked a
                                          question the next two columns already answer. A plot with
@@ -2373,12 +2430,14 @@
                                          were on screen, so now they always are and the answer is
                                          given by filling them in. Sold out is still the exception
                                          — nothing standing means nothing to fly over. -->
-                                    <div class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: 1.2fr 0.85fr 1.1fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                                    <div id="t6-pr-leftover-cols" class="hidden lg:grid gap-3 pl-[41px] pr-[41px] pt-4 pb-2 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest t-tidy" style="grid-template-columns: minmax(70px,0.6fr) 1.2fr 0.85fr 1fr 0.9fr minmax(96px,0.95fr) minmax(120px,1fr);">
+                                        <span title="The plot these seedlings were transferred out of">From Plot</span>
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
-                                        <span class="text-[#a83020]" title="What is standing in this plot after its sales — the quantity to be culled.">3rd Culled</span>
+                                        <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
+                                        <span class="text-[#a83020]" title="Auto: what is standing after sales and transfers, with the rate below it">3rd Culled</span>
                                         <span>Drone Map</span>
-                                        <span>Culled Date</span>
+                                        <span>Date</span>
                                     </div>
 
                                     <div id="t6-plot-rows-transferplot" class="px-6 pb-4 space-y-3 mt-2"></div>
@@ -10272,7 +10331,7 @@
             calcSeedAudit();
         }
 
-        function addSeedAuditRow(bagNo, supplierQty, receivedQty, aiCount, photoUrl, sourceUrl) {
+        function addSeedAuditRow(bagNo, supplierQty, receivedQty, aiCount, photoUrl, sourceUrl, points, quad) {
             seedAuditRowCount++;
             const container = document.getElementById('t8-bag-rows-container');
             const rowId = `t8-bag-row-${seedAuditRowCount}`;
@@ -10293,6 +10352,17 @@
                     <div>
                         <label class="label-style lg:hidden !text-[#4a7a2e]">Seed Received (Audit)</label>
                         <input type="text" inputmode="numeric" class="input-style font-black !text-[#4a7a2e] t8-received-qty" placeholder="0" value="${recVal}" oninput="formatNumericInput(this); calcSeedAudit(); onSeedAuditQtyChange('${rowId}')">
+                        <!-- A LINE UNDER THIS BOX WAS BOTH ANSWERS TWICE OVER, and
+                             the office took it off in three words: *"那些字不需要"*.
+                             FROM THE PHOTO COUNT sat under a box that is already
+                             green and already refuses keystrokes; KEYED BY HAND ·
+                             THE PHOTO COUNTS 231 sat under a white one that takes
+                             them, beside a verify line two columns along already
+                             reading "AI counted 231". The box says which it is by
+                             BEING one or the other, and the count is on the row.
+                             What is left is the hover (_seedApplyCount), which
+                             costs no room and answers the one thing neither
+                             shows: how to change the figure. -->
                     </div>
                     <div>
                         <label class="label-style lg:hidden">AI Seed Count</label>
@@ -10300,17 +10370,30 @@
                         <input type="file" accept="image/*" class="hidden t8-upload-input" id="${rowId}-upload" onchange="handleBagPhoto(this,'${rowId}')">
                         <button type="button" class="t8-photo-btn w-full h-[45px] rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] text-[10px] font-black uppercase tracking-widest hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="onBagCountBtn('${rowId}')">📷 Count Seeds</button>
                         <div class="t8-verify-result hidden mt-1 text-[10px] font-black"></div>
-                        <img class="t8-photo-thumb hidden mt-2 rounded-lg border border-[#e8dcc8] cursor-pointer w-full" style="max-height:160px;object-fit:contain;background:#fdfaf4" onclick="viewBagPhoto('${rowId}')" title="Tap to view full photo — red dots show each seed the AI counted" alt="bag seed photo with red dot per counted seed">
-                        <div class="t8-photo-actions hidden mt-2 grid grid-cols-2 gap-2">
-                            <!-- mjm-review-allow: THE PHOTO IS THE SEED COUNT, so a signed
-                                 report is the one it is most asked of. A verified Seed Audit
-                                 locks this whole tab, and a bag that TALLIED shows the button
-                                 and no thumbnail — so without this the picture behind "AI
-                                 counted 250" could not be looked at at all once anybody
-                                 signed. Viewing changes nothing; Delete beside it does, and
-                                 stays shut. -->
-                            <button type="button" class="mjm-review-allow text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#cdd9bd] bg-white text-[#4a7a2e] hover:bg-[#e8f5da] shadow-sm flex items-center justify-center gap-1" onclick="viewBagPhoto('${rowId}')">🔍 View</button>
-                            <button type="button" class="text-[10px] font-black uppercase tracking-widest px-2 py-1.5 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center gap-1" onclick="deleteBagPhoto('${rowId}')">🗑 Delete</button>
+                        <!-- A SMALL SQUARE CHIP, the size Transplanting's own drone
+                             map already is (t3-map-open, w-20 h-20) — the office:
+                             *"图片我也要缩小 太大了 小图就好 像transplant那样小"*.
+                             It ran the width of the column at 160px tall, which is
+                             most of a bag row for a picture nobody can count seeds
+                             in at any size. It is a DOOR and not the evidence: View
+                             beside it, and a tap on the chip, both open the full
+                             photo, which is where the dots are read and ticked.
+                             Cover-cropped like the map it matches. -->
+                        <!-- THE PICTURE IS THE ONLY DOOR — the office: *"recount不用
+                             view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边
+                             就好 delete了才要出现upload new"*. A bag with a photo shows
+                             the chip and a small bin to its LEFT and nothing else; the
+                             chip opens the photo, where dots are ticked and corners
+                             moved. Delete clears it and Count Seeds comes back, which
+                             is the way to a new photo. The chip is a BUTTON carrying
+                             mjm-review-allow, so a signed report still opens its
+                             photo (the photo IS the seed count); the bin is not, and
+                             goes dead with the lock. -->
+                        <div class="t8-photo-actions hidden mt-2 flex items-start gap-1.5">
+                            <button type="button" class="t8-photo-del w-7 h-7 shrink-0 rounded-md border border-[#f8d7da] bg-white text-[#a83020] hover:bg-[#f8d7da] shadow-sm flex items-center justify-center text-[12px]" onclick="deleteBagPhoto('${rowId}')" title="Delete this photo and its count" aria-label="Delete photo">🗑</button>
+                            <button type="button" class="mjm-review-allow t8-photo-open p-0 border-0 bg-transparent cursor-pointer" onclick="viewBagPhoto('${rowId}')" title="Tap to open the photo — tick dots and move corners there" aria-label="Open photo">
+                                <img class="t8-photo-thumb hidden w-20 h-20 rounded-lg border border-[#e8dcc8]" style="object-fit:cover;background:#fdfaf4" alt="bag seed photo with red dot per counted seed">
+                            </button>
                         </div>
                     </div>
                     <button type="button" class="w-10 h-[45px] rounded-lg border border-[#f8d7da] text-[#a83020] bg-white flex items-center justify-center hover:bg-[#f8d7da] shadow-sm self-end" onclick="removeSeedAuditRow('${rowId}')" title="Remove bag">✕</button>
@@ -10321,7 +10404,13 @@
                 seedAuditPhotoState[rowId] = {
                     aiCount: Number(aiCount), photoBase64: null, photoUrl: photoUrl || null,
                     // The clean picture, for a recount. See onBagCountBtn.
-                    sourceBase64: null, sourceUrl: sourceUrl || null
+                    sourceBase64: null, sourceUrl: sourceUrl || null,
+                    /* The dots themselves, and the outline they were counted
+                       inside. A row saved before these were kept has neither,
+                       and its photo opens as a picture to look at rather than
+                       one to tick — which is what it has always been. */
+                    points: Array.isArray(points) ? points : null,
+                    quad: (Array.isArray(quad) && quad.length === 4) ? quad : null
                 };
                 renderBagVerify(rowId);
             }
@@ -10546,7 +10635,24 @@
                             if (x > 0) seed0(i - 1); if (x < w - 1) seed0(i + 1);
                             if (y > 0) seed0(i - w); if (y < h - 1) seed0(i + w);
                         }
-                        for (let i = 0; i < N; i++) if (!outside[i]) op[i] = 1;
+                        /* Only a hole the size of a seed is filled. A dark table round
+                           the paper (bag 17835: a dark green cloth on every side) cuts
+                           the whole sheet off from the border, and filling that made the
+                           paper one giant blob, too big to be a seed, so the count was 0. */
+                        const hole = new Uint8Array(N);
+                        for (let s = 0; s < N; s++) {
+                            if (op[s] || outside[s] || hole[s]) continue;
+                            const pix = [s], st = [s];
+                            hole[s] = 1;
+                            while (st.length) {
+                                const i = st.pop(), x = i % w, y = (i - x) / w;
+                                const nb = [];
+                                if (x > 0) nb.push(i - 1); if (x < w - 1) nb.push(i + 1);
+                                if (y > 0) nb.push(i - w); if (y < h - 1) nb.push(i + w);
+                                for (const j of nb) if (!op[j] && !outside[j] && !hole[j]) { hole[j] = 1; st.push(j); pix.push(j); }
+                            }
+                            if (pix.length <= 2500) for (const i of pix) op[i] = 1;
+                        }
 
                         // 4. connected blobs (4-connected)
                         const lab = new Int32Array(N);
@@ -10572,7 +10678,7 @@
                         const med = sizes.length ? (sizes.length % 2 ? sizes[mid] : (sizes[mid - 1] + sizes[mid]) / 2) : 0;
 
                         const poly = _seedQuadPx(quad, w, h);
-                        const points = [];
+                        const pxPts = [];
                         const toPt = (x, y) => [Math.round((y / h) * 1000), Math.round((x / w) * 1000)];
                         for (const pix of objs) {
                             {
@@ -10596,7 +10702,7 @@
                             if (pix.length <= 1.45 * med || (pix.length <= 2 * med && solid >= SEED_WAIST)) {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                                 continue;
                             }
                             // 6. big blob: split only where distance-transform peaks say two centres
@@ -10651,13 +10757,25 @@
                                 cents.push([x0 + sx / n, y0 + sy / n]);
                             }
                             if (cents.length > 1) {
-                                for (const c of cents) points.push(toPt(c[0], c[1]));
+                                for (const c of cents) pxPts.push([c[0], c[1]]);
                             } else {
                                 let sx = 0, sy = 0;
                                 for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                points.push(toPt(sx / pix.length, sy / pix.length));
+                                pxPts.push([sx / pix.length, sy / pix.length]);
                             }
                         }
+                        /* Two dots closer than half a seed are one seed. The split
+                           in step 6 can find two peaks a pixel or two apart on one
+                           seed, which draw as ONE dot and count as two (the office
+                           saw 251 on a tray of 250 with only 250 dots to see). Two
+                           real seeds touching sit about a seed apart, so they stay. */
+                        const halfSeed = med ? Math.sqrt(med / Math.PI) : 0;
+                        const kept = [];
+                        for (const q of pxPts) {
+                            if (kept.some(k => Math.hypot(k[0] - q[0], k[1] - q[1]) < halfSeed)) continue;
+                            kept.push(q);
+                        }
+                        const points = kept.map(q => toPt(q[0], q[1]));
                         resolve({ count: points.length, points });
                     } catch (e) {
                         console.warn('Local seed count failed:', e);
@@ -10690,6 +10808,36 @@
                 if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
             }
             return inside;
+        }
+
+        /* THE DOTS HAVE TO SURVIVE A SAVE, or the office opens a report they
+           keyed yesterday and the one thing they were promised — tap a dot to
+           take it off — is not there. The count alone cannot bring them back.
+
+           So they go in the remark, and the remark is a SPACE-separated list
+           of key:value (PhotoUrl is read with \S+), so the value must carry no
+           space. Each coordinate is 0–1000 and goes in TWO base-36 characters
+           (36² = 1296, so 1000 fits) — four per dot, about 1 KB for a bag of
+           250. A quad is four dots, sixteen characters.
+
+           CAPPED, as a seatbelt and not as a rule: a tray holds a few hundred
+           seeds, so a figure in the thousands is a photo of something else and
+           is not worth putting a novel in the remark for. Past the cap the
+           COUNT is still stored and only the ticking is lost. */
+        const SEED_DOTS_MAX = 2000;
+        function _seedPackPts(pts) {
+            if (!Array.isArray(pts) || !pts.length || pts.length > SEED_DOTS_MAX) return '';
+            const c = n => Math.max(0, Math.min(1000, Math.round(Number(n) || 0))).toString(36).padStart(2, '0');
+            return pts.map(p => c(p[0]) + c(p[1])).join('');
+        }
+        function _seedUnpackPts(s) {
+            const t = String(s || '');
+            const out = [];
+            for (let i = 0; i + 4 <= t.length; i += 4) {
+                const y = parseInt(t.slice(i, i + 2), 36), x = parseInt(t.slice(i + 2, i + 4), 36);
+                if (Number.isFinite(y) && Number.isFinite(x)) out.push([y, x]);
+            }
+            return out;
         }
 
         /* Finds the seed tray's four corners by itself. The tray's yellow lines
@@ -11039,6 +11187,69 @@
 
         function _docViewerKey(e) { if (e.key === 'Escape') closeDocViewer(); }
 
+        /* THE COUNT IS THE AUDIT FIGURE — *"图三的号码也不需要手动key了 直接用
+           red dot的数量"*.
+
+           Seed Received (Audit) is what WE counted, and the dots on the photo
+           are that count: keying it again by hand is the same number typed a
+           second time, and the second typing is the one that can be wrong.
+           So the box is FILLED from the count and stops taking keystrokes
+           while it is.
+
+           EXCEPT WHERE SOMEBODY ALREADY KEYED A DIFFERENT ONE. A row saved
+           before this reads whatever the office put in it, and that figure may
+           well be a correction of a count they knew was wrong — the box being
+           keyable is why it exists. Writing over it on load would be the page
+           deciding something nobody asked it to, which is the rule this file
+           already has one tab along: *the field fills an empty cell, it never
+           writes over a full one*. So on LOAD the count fills the box only
+           where the box is empty or already agrees, and a figure that
+           disagrees is kept, left keyable, and NAMED on the row.
+
+           `force` is every path where somebody has just acted — a new photo, a
+           recount, a dot ticked — and there the count wins outright, because
+           making the count IS answering the question. */
+        function _seedApplyCount(rowId, opts) {
+            const force = !!(opts && opts.force);
+            const row = document.getElementById(rowId);
+            if (!row) return;
+            const box  = row.querySelector('.t8-received-qty');
+            const st   = seedAuditPhotoState[rowId];
+            if (!box) return;
+            /* THE BOX SAYS WHICH IT IS BY BEING ONE OR THE OTHER — green and
+               refusing keystrokes, or white and taking them. A line under it
+               saying so as well was the same answer twice, and the office took
+               it off: *"那些字不需要"*. The hover stays: it costs no room and
+               answers the one thing neither state shows, which is how to
+               change the figure. */
+            const unlock = () => {
+                box.readOnly = false;
+                box.classList.remove('t8-rec-locked');
+                box.removeAttribute('title');
+            };
+            if (!st || st.aiCount == null) { unlock(); return; }
+
+            const keyed = readNumericInput(box);
+            if (force || !keyed || keyed === st.aiCount) {
+                const was = box.value;
+                box.value = Number(st.aiCount).toLocaleString();
+                box.readOnly = true;
+                box.classList.add('t8-rec-locked');
+                box.title = 'This is the number of red dots on the photo. Open the photo to tick a seed on or off.';
+                /* Only where the figure really moved. renderBagVerify asks
+                   this of every row as a report loads, and calcSeedAudit
+                   walks every row in turn — so an unconditional call is a
+                   hundred rows walked a hundred times for nothing. */
+                if (was !== box.value) calcSeedAudit();
+            } else {
+                /* Somebody's own correction, from before the count was the
+                   answer. It is kept and stays keyable; the count it disagrees
+                   with is two columns along on the verify line, which is where
+                   it has always been. */
+                unlock();
+            }
+        }
+
         function renderBagVerify(rowId) {
             const row = document.getElementById(rowId);
             if (!row) return;
@@ -11058,10 +11269,14 @@
                 el.className = 't8-verify-result hidden mt-1 text-[10px] font-black';
                 el.innerHTML = '';
                 hidePhotoUi();
-                if (btn) btn.innerHTML = '📷 Count Seeds';
+                _seedApplyCount(rowId);   // a row with no count takes a keyed one
+                if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.remove('hidden'); }
                 return;
             }
 
+            /* Asked BEFORE the two figures are read, or the match is worked
+               out against the box as it was a moment ago. */
+            _seedApplyCount(rowId);
             const supQty = readNumericInput(row.querySelector('.t8-supplier-qty'));
             const recQty = readNumericInput(row.querySelector('.t8-received-qty'));
             const match = st.aiCount === supQty && st.aiCount === recQty;
@@ -11091,25 +11306,18 @@
             if (match) {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#4a7a2e]';
                 el.innerHTML = `✓ Checked · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                /* A MATCHED ROW OFFERS THE BUTTON AND NOT THE PICTURE. This
-                   list is read by running down it for the one row that
-                   disagrees, and a thumbnail against every bag is what stops
-                   that working — twenty open pictures to find the one that
-                   matters. The mismatch keeps its picture open BECAUSE it is
-                   the row to look at. */
-                if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) actions.classList.toggle('hidden', !src);
             } else {
                 el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#a83020]';
                 el.innerHTML = `⚠️ Mismatch · AI counted ${st.aiCount.toLocaleString()}${photoHint()}`;
-                if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
-                else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
-                if (actions) {
-                    if (src) actions.classList.remove('hidden');
-                    else     actions.classList.add('hidden');
-                }
             }
-            if (btn) btn.innerHTML = '📷 Recount';
+            /* EVERY BAG WITH A PHOTO SHOWS THE CHIP, matched or not, because
+               View is gone and the chip is now the only way to the photo.
+               With a photo there is no Recount and no View on the row — the
+               photo itself does both. Without one, the button is the way in. */
+            if (thumb && src) { thumb.src = src; thumb.classList.remove('hidden'); }
+            else if (thumb)   { thumb.classList.add('hidden'); thumb.removeAttribute('src'); }
+            if (actions) actions.classList.toggle('hidden', !src);
+            if (btn) { btn.innerHTML = '📷 Count Seeds'; btn.classList.toggle('hidden', !!src); }
         }
 
         /* The chooser is opened by the BUTTON and not by this, so a page that
@@ -11177,26 +11385,127 @@
                   + '<div class="seed-lb-cap" style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.75);font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:9999px;white-space:nowrap;">Red dot = 1 seed counted by AI</div>'
                   + '<button type="button" class="seed-lb-prev" aria-label="Previous bag" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:9999px;background:rgba(255,255,255,.15);color:#fff;border:none;cursor:pointer;font-size:28px;font-weight:900;line-height:1;display:none;align-items:center;justify-content:center;">&#8249;</button>'
                   + '<button type="button" class="seed-lb-next" aria-label="Next bag" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:9999px;background:rgba(255,255,255,.15);color:#fff;border:none;cursor:pointer;font-size:28px;font-weight:900;line-height:1;display:none;align-items:center;justify-content:center;">&#8250;</button>'
-                  + '<button type="button" class="seed-lb-compare" style="position:absolute;top:16px;left:16px;height:44px;padding:0 16px;border-radius:9999px;background:rgba(255,255,255,.92);color:#3d2610;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.35);">Hide AI dots</button>';
+                  + '<button type="button" class="seed-lb-compare" style="position:absolute;top:16px;left:16px;height:44px;padding:0 16px;border-radius:9999px;background:rgba(255,255,255,.92);color:#3d2610;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.35);">Hide AI dots</button>'
+                  /* THE PICTURE IS THE EDITOR — the office: *"当我按进去这个招牌
+                     我可以tick and untick 那个红点 也可以adjust四个角落"*.
+                     A canvas rather than the <img>, because a dot that can be
+                     tapped off has to be DRAWN here and not baked into a
+                     picture somewhere else. The <img> stays for a row whose
+                     dots were never kept, which opens exactly as it always
+                     did. */
+                  + '<canvas class="seed-lb-canvas" style="display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:crosshair;touch-action:none;"></canvas>'
+                  /* A PHOTO COUNTED BEFORE THE DOTS WERE KEPT has none to tick, and
+                     the row has no Recount any more. This counts the CLEAN frame
+                     again, right here on the photo, and the dots become tickable. */
+                  + '<div class="seed-lb-makebar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;">'
+                  +   '<button type="button" class="seed-lb-make" style="height:34px;padding:0 18px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;">Recount</button>'
+                  + '</div>'
+                  + '<div class="seed-lb-bar" style="position:absolute;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:9999px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:center;">'
+                  +   '<span class="seed-lb-count" style="color:#fff;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:0 10px;white-space:nowrap;"></span>'
+                  /* RECOUNT WITH THE OUTLINE AS IT NOW STANDS — the office:
+                     *"我移动黄色角 底下要有button可以按recount"*. Dragging a
+                     corner only decides which dots COUNT; a seed the first
+                     count never saw (the outline cut it off) stays undotted.
+                     Shown only once a corner has moved since the last count. */
+                  +   '<button type="button" class="seed-lb-recount" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:#c07820;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Recount</button>'
+                  +   '<button type="button" class="seed-lb-cancel" style="display:none;height:34px;padding:0 14px;border-radius:9999px;background:transparent;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.45);cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Undo all</button>'
+                  +   '<button type="button" class="seed-lb-save" style="display:none;height:34px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;">Save count</button>'
+                  + '</div>'
+                  /* SAVE OR NOT, ASKED WHEN AN ARROW LEAVES A CHANGED BAG — the
+                     office: *"如果我移动了 然后按右边箭头 要有pop out 问我 save or
+                     unsave, save的话就save了就下一张图"*. A confirm() could only say
+                     go or stay, and stay meant pressing Save count and then
+                     opening the next bag by hand. */
+                  + '<div class="seed-lb-ask" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:5;">'
+                  +   '<div style="background:#fff;color:#3d2610;border-radius:16px;padding:20px 22px;max-width:340px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center;">'
+                  +     '<div class="seed-lb-ask-t" style="font-size:14px;font-weight:900;margin-bottom:6px;"></div>'
+                  +     '<div style="font-size:12px;color:#7a6650;margin-bottom:16px;">You changed the dots or the corners on this bag.</div>'
+                  +     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
+                  +       '<button type="button" class="seed-lb-ask-save" style="height:36px;padding:0 16px;border-radius:9999px;background:#4a7a2e;color:#fff;border:none;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Save</button>'
+                  +       '<button type="button" class="seed-lb-ask-drop" style="height:36px;padding:0 16px;border-radius:9999px;background:#fff;color:#a33;border:1px solid #d9b3b3;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Don\'t save</button>'
+                  +       '<button type="button" class="seed-lb-ask-cancel" style="height:36px;padding:0 16px;border-radius:9999px;background:transparent;color:#7a6650;border:1px solid #d6c8b4;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;">Cancel</button>'
+                  +     '</div>'
+                  +   '</div>'
+                  + '</div>';
                 document.body.appendChild(lb);
+                const ask = lb.querySelector('.seed-lb-ask');
+                ask.addEventListener('click', e => e.stopPropagation());
+                lb.querySelector('.seed-lb-ask-cancel').addEventListener('click', () => { ask.style.display = 'none'; lb._askTo = null; });
+                lb.querySelector('.seed-lb-ask-drop').addEventListener('click', () => {
+                    const to = lb._askTo; ask.style.display = 'none'; lb._askTo = null;
+                    if (to != null) _seedLightboxAt(to);
+                });
+                lb.querySelector('.seed-lb-ask-save').addEventListener('click', async e => {
+                    const b = e.currentTarget, to = lb._askTo;
+                    if (b.disabled) return;
+                    b.disabled = true; b.textContent = 'Saving…';
+                    let ok = false;
+                    try { ok = await _seedEditSave({ stay: true }); }
+                    finally { b.disabled = false; b.textContent = 'Save'; }
+                    ask.style.display = 'none'; lb._askTo = null;
+                    if (ok && to != null && lb.style.display === 'flex') _seedLightboxAt(to);
+                });
                 const closeBtn = lb.querySelector('.seed-lb-close');
                 const cmp = lb.querySelector('.seed-lb-compare');
                 cmp.addEventListener('click', e => { e.stopPropagation(); _seedLightboxShow(!lb._clean); });
+                const make = lb.querySelector('.seed-lb-make');
+                make.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    const id = lb._rowId, at = lb._i;
+                    if (!id || make.disabled) return;
+                    make.disabled = true; make.textContent = 'Counting…';
+                    try { await recountBagPhoto(id); }
+                    finally { make.disabled = false; make.textContent = 'Recount'; }
+                    const st = seedAuditPhotoState[id];
+                    if (lb._rowId !== id || !st || !Array.isArray(st.points) || !st.points.length) return;
+                    lb._dotted = st.photoBase64 || st.photoUrl || lb._dotted;
+                    lb._cleanSrc = st.sourceBase64 || st.sourceUrl || lb._cleanSrc;
+                    _seedEditSetup(id, at);
+                });
                 const img = lb.querySelector('img');
-                const hide = () => { lb.style.display = 'none'; img.removeAttribute('src'); lb._seq = []; };
-                closeBtn.addEventListener('click', e => { e.stopPropagation(); hide(); });
+                const cv  = lb.querySelector('.seed-lb-canvas');
+                const hide = () => {
+                    lb.style.display = 'none';
+                    img.removeAttribute('src');
+                    lb._seq = []; lb._edit = null; lb._rowId = null;
+                    lb.querySelector('.seed-lb-makebar').style.display = 'none';
+                };
+                /* A DOT TICKED AND NOT SAVED MUST NOT GO QUIETLY. The ✕ and
+                   Esc ASK; the backdrop does NOTHING while there are changes,
+                   which is the rule the FC Portal's own scanned-DO form
+                   already follows — *the backdrop closing threw away a signed
+                   form*. With nothing changed all three close as they always
+                   have. */
+                const dirty = () => !!(lb._edit && lb._edit.dirty);
+                const tryClose = () => {
+                    if (dirty() && !confirm('Close without keeping the dots you changed?')) return;
+                    hide();
+                };
+                closeBtn.addEventListener('click', e => { e.stopPropagation(); tryClose(); });
                 img.addEventListener('click', e => e.stopPropagation());
+                cv.addEventListener('click', e => e.stopPropagation());
+                cv.addEventListener('pointerdown', _seedEditDown);
+                cv.addEventListener('pointermove', _seedEditMove);
+                cv.addEventListener('pointerup', _seedEditUp);
+                cv.addEventListener('pointercancel', _seedEditUp);
+                lb.querySelector('.seed-lb-save').addEventListener('click', e => { e.stopPropagation(); _seedEditSave(); });
+                lb.querySelector('.seed-lb-cancel').addEventListener('click', e => { e.stopPropagation(); _seedEditUndo(); });
+                lb.querySelector('.seed-lb-recount').addEventListener('click', e => { e.stopPropagation(); _seedEditRecount(); });
                 /* A STEP IS NOT A CLICK ON THE BACKDROP. The whole sheet
                    closes on a click, so an arrow that did not stop the event
                    would page and shut in the same press. */
                 lb.querySelector('.seed-lb-prev').addEventListener('click', e => { e.stopPropagation(); _seedLightboxGo(-1); });
                 lb.querySelector('.seed-lb-next').addEventListener('click', e => { e.stopPropagation(); _seedLightboxGo(1); });
-                lb.addEventListener('click', hide);
+                lb.addEventListener('click', () => { if (!dirty()) hide(); });
                 /* 左右 and 上下 both, because that is how the office asked
                    for it and a picture has no reading direction. */
                 document.addEventListener('keydown', e => {
                     if (lb.style.display !== 'flex') return;
-                    if (e.key === 'Escape') { hide(); return; }
+                    if (lb.querySelector('.seed-lb-ask').style.display === 'flex') {
+                        if (e.key === 'Escape') { lb.querySelector('.seed-lb-ask').style.display = 'none'; lb._askTo = null; }
+                        return;
+                    }
+                    if (e.key === 'Escape') { tryClose(); return; }
                     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); _seedLightboxGo(-1); }
                     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); _seedLightboxGo(1); }
                 });
@@ -11212,23 +11521,35 @@
                 _seedLightboxAt(lb._i);
             } else {
                 lb._seq = [];
+                lb._rowId = rowId || null;
+                lb._edit = null;
                 lb._dotted = src;
                 lb._cleanSrc = cleanSrc || null;
                 lb.querySelector('.seed-lb-compare').style.display = cleanSrc ? '' : 'none';
                 lb.querySelector('.seed-lb-bag').textContent = rowId ? _seedBagLabel(rowId) : '';
                 _seedLightboxShow(false);
                 _seedLightboxNav();
+                if (rowId) _seedEditSetup(rowId, -1);
             }
             lb.style.display = 'flex';
         }
 
         /* One step along the sequence, and NOT round the end: a list that
-           starts again reads as a list that has more in it. */
+           starts again reads as a list that has more in it.
+           A step with dots changed and not saved asks first, for the same
+           reason the ✕ does: the next bag's picture would land on top of
+           them with nothing saying they had gone. */
         function _seedLightboxGo(step) {
             const lb = _seedLightboxEl;
             if (!lb || !lb._seq || lb._seq.length < 2) return;
             const i = lb._i + step;
             if (i < 0 || i >= lb._seq.length) return;
+            if (lb._edit && lb._edit.dirty) {
+                lb._askTo = i;
+                lb.querySelector('.seed-lb-ask-t').textContent = 'Save bag ' + _seedBagLabel(lb._rowId) + '?';
+                lb.querySelector('.seed-lb-ask').style.display = 'flex';
+                return;
+            }
             _seedLightboxAt(i);
         }
 
@@ -11239,6 +11560,7 @@
             const src = st && (st.photoBase64 || st.photoUrl);
             if (!src) return;
             lb._i = i;
+            lb._rowId = id;
             lb._dotted = src;
             lb._cleanSrc = st.sourceBase64 || st.sourceUrl || null;
             lb.querySelector('.seed-lb-compare').style.display = lb._cleanSrc ? '' : 'none';
@@ -11246,8 +11568,80 @@
             /* A bag with no clean frame falls back to the dotted one by
                itself (_seedLightboxShow asks _cleanSrc), so paging onto one
                is a picture and never a blank. */
+            lb._edit = null;
             _seedLightboxShow(lb._clean);
             _seedLightboxNav();
+            /* THE PICTURE IS SHOWN FIRST AND BECOMES TICKABLE A MOMENT LATER.
+               Setting the editor up may have to fetch the clean frame back
+               off storage, and a lightbox that opened on nothing while that
+               happened would read as a photo that had gone. */
+            _seedEditSetup(id, i);
+        }
+
+        /* Builds the tickable canvas for one bag, or leaves the flat picture
+           standing. THREE THINGS HAVE TO BE THERE and each absent one is a
+           different sentence rather than a dead screen:
+
+             · the DOTS themselves. A row counted by a build that only ever
+               baked them into the picture has none, and nothing can take them
+               back out of a JPEG — Recount is what makes it tickable.
+             · the CLEAN frame, because dots are drawn here and a picture that
+               already carries them would end up wearing two sets.
+             · the OUTLINE, which only decides which dots COUNT. Without it
+               every dot counts and the corners are simply not offered, which
+               is what this screen did before corners existed at all. */
+        async function _seedEditSetup(rowId, i) {
+            const lb = _seedLightboxEl;
+            const st = seedAuditPhotoState[rowId];
+            if (!lb || !st) return;
+            const cap = lb.querySelector('.seed-lb-cap');
+            const make = lb.querySelector('.seed-lb-makebar');
+            if (make) make.style.display = 'none';
+            if (!Array.isArray(st.points) || !st.points.length) {
+                const row = document.getElementById(rowId);
+                const locked = !!(row && row.closest('.mjm-locked'));
+                const hasClean = !!(st.sourceBase64 || st.sourceUrl);
+                if (cap && st.aiCount != null) {
+                    cap.textContent = hasClean
+                        ? 'Red dot = 1 seed counted · press Recount to tick the dots'
+                        : 'Red dot = 1 seed counted · delete the photo and take a new one to tick the dots';
+                }
+                if (make && hasClean && !locked) { make.style.display = 'flex'; lb.style.paddingBottom = '118px'; }
+                return;
+            }
+            let clean = st.sourceBase64;
+            if (!clean && st.sourceUrl) {
+                try {
+                    clean = await _seedUrlToDataUrl(st.sourceUrl);
+                    st.sourceBase64 = clean;   // fetched once, not on every View
+                } catch (e) { console.warn('Clean frame unavailable:', e); }
+            }
+            if (!clean) return;                 // the flat picture stays
+            let img;
+            try {
+                img = await new Promise((res, rej) => {
+                    const im = new Image();
+                    im.onload = () => res(im); im.onerror = rej;
+                    im.src = clean;
+                });
+            } catch (e) { console.warn('Clean frame could not be read:', e); return; }
+            /* Somebody paged on, or closed, while this was loading. */
+            if (lb._rowId !== rowId || lb._i !== i || lb.style.display !== 'flex') return;
+            lb._edit = {
+                img, w: img.width, h: img.height,
+                pts: st.points.map(p => [p[0], p[1]]),
+                quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
+                was: { pts: st.points.map(p => [p[0], p[1]]),
+                       quad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null },
+                dirty: false, drag: -1, downAt: null, moved: false,
+                /* The outline the dots on screen were COUNTED with. A corner
+                   moved off it is what offers Recount. */
+                countedQuad: (Array.isArray(st.quad) && st.quad.length === 4) ? st.quad.map(p => [p[0], p[1]]) : null,
+                clean
+            };
+            const cv = lb.querySelector('.seed-lb-canvas');
+            cv.width = img.width; cv.height = img.height;
+            _seedLightboxShow(lb._clean);
         }
 
         /* An arrow at the end of the list is DIMMED and not taken away: a
@@ -11270,17 +11664,347 @@
         }
 
         /* Opens on the DOTTED picture every time: that is what the AI
-           counted, and the clean one is the thing you compare it against. */
+           counted, and the clean one is the thing you compare it against.
+           Where the bag is tickable the canvas IS both — the clean frame with
+           the dots painted over it — so Hide AI dots stops painting them
+           rather than swapping in a second picture, and it then works on a
+           bag that has no separately stored clean frame. */
         function _seedLightboxShow(clean) {
             const lb = _seedLightboxEl;
             if (!lb) return;
+            const img = lb.querySelector('img');
+            const cv  = lb.querySelector('.seed-lb-canvas');
+            const bar = lb.querySelector('.seed-lb-bar');
+            if (lb._edit) {
+                lb._clean = !!clean;
+                img.style.display = 'none'; img.removeAttribute('src');
+                cv.style.display = '';
+                bar.style.display = 'flex';
+                /* The bar sits UNDER the photo, never over it: the office
+                   could not see the bottom rows or corner 4 behind it. */
+                lb.style.paddingBottom = '118px';
+                lb.querySelector('.seed-lb-compare').style.display = '';
+                lb.querySelector('.seed-lb-compare').textContent = lb._clean ? 'Show dots' : 'Hide dots';
+                _seedEditDraw();
+                return;
+            }
             const on = !!(clean && lb._cleanSrc);
             lb._clean = on;
-            lb.querySelector('img').src = on ? lb._cleanSrc : lb._dotted;
+            cv.style.display = 'none';
+            bar.style.display = 'none';
+            lb.style.paddingBottom = '24px';
+            img.style.display = '';
+            img.src = on ? lb._cleanSrc : lb._dotted;
             lb.querySelector('.seed-lb-compare').textContent = on ? 'Show AI dots' : 'Hide AI dots';
             lb.querySelector('.seed-lb-cap').textContent = on
                 ? 'Original photo · AI dots hidden'
                 : 'Red dot = 1 seed counted by AI';
+        }
+
+        /* ── Ticking the dots ────────────────────────────────────────────
+           ONE RULE, AND IT IS THE COUNTER'S OWN: the count is the dots INSIDE
+           the outline. `_seedInsidePoly` is the very predicate
+           `_seedCountLocal` filters with, so what this screen counts and what
+           the machine counted cannot come to disagree.
+
+           THAT IS ALSO WHAT MAKES THE CORNERS WORTH DRAGGING. A corner moved
+           does not re-run anything and deletes nothing: dots that fall outside
+           leave the count and go hollow, dots that come inside join it and go
+           solid. So it is reversible — drag the corner back and they return —
+           and a tray outline that was wrong can be put right without losing a
+           single tap. A dot left outside is kept, not deleted, because
+           somebody put it there. */
+        function _seedEditCount(ed) {
+            const poly = ed.quad ? _seedQuadPx(ed.quad, ed.w, ed.h) : null;
+            let n = 0;
+            for (const [y, x] of ed.pts) {
+                if (!poly || _seedInsidePoly(poly, x / 1000 * ed.w, y / 1000 * ed.h)) n++;
+            }
+            return n;
+        }
+
+        function _seedEditDraw() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed) return;
+            const cv = lb.querySelector('.seed-lb-canvas');
+            const ctx = cv.getContext('2d');
+            const { w, h } = ed;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(ed.img, 0, 0, w, h);
+            const poly = ed.quad ? _seedQuadPx(ed.quad, w, h) : null;
+            const r = Math.max(5, Math.round(Math.min(w, h) / 120));
+            let inside = 0;
+            if (poly && !lb._clean) {
+                ctx.beginPath();
+                poly.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+                ctx.closePath();
+                ctx.lineWidth = Math.max(3, Math.min(w, h) / 200);
+                ctx.strokeStyle = 'rgba(255, 200, 0, 0.95)';
+                ctx.stroke();
+            }
+            for (const [y, x] of ed.pts) {
+                const px = x / 1000 * w, py = y / 1000 * h;
+                const on = !poly || _seedInsidePoly(poly, px, py);
+                if (on) inside++;
+                if (lb._clean) continue;
+                ctx.beginPath();
+                ctx.arc(px, py, r, 0, Math.PI * 2);
+                if (on) {
+                    ctx.fillStyle = 'rgba(255, 40, 40, 0.9)';
+                    ctx.fill();
+                    ctx.lineWidth = Math.max(1, r / 6);
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+                    ctx.stroke();
+                } else {
+                    /* Outside the outline: drawn hollow, exactly as a dot the
+                       pixel check dropped is drawn. Both mean one thing — a
+                       seed that is NOT in the figure. */
+                    ctx.lineWidth = Math.max(2, r / 3);
+                    ctx.strokeStyle = 'rgba(30, 110, 255, 0.95)';
+                    ctx.stroke();
+                }
+            }
+            /* The four handles last, so a corner sitting on a crowd of seeds
+               is still the thing under the thumb. */
+            if (poly && !lb._clean) {
+                const hr = Math.max(12, Math.round(Math.min(w, h) / 45));
+                _seedSortCorners(ed.quad.map(([y, x]) => [x / 1000 * w, y / 1000 * h]))
+                    .forEach(([x, y], k) => {
+                        ctx.beginPath(); ctx.arc(x, y, hr, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255, 200, 0, 0.92)'; ctx.fill();
+                        ctx.lineWidth = 2; ctx.strokeStyle = '#3d2610'; ctx.stroke();
+                        ctx.fillStyle = '#3d2610';
+                        ctx.font = 'bold ' + Math.round(hr * 1.05) + 'px sans-serif';
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText(String(k + 1), x, y);
+                    });
+            }
+            const out = ed.pts.length - inside;
+            lb.querySelector('.seed-lb-count').textContent =
+                inside.toLocaleString() + ' seeds' + (out ? ` · ${out.toLocaleString()} outside` : '');
+            lb.querySelector('.seed-lb-save').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-recount').style.display = (!lb._clean && _seedQuadMoved(ed)) ? '' : 'none';
+            lb.querySelector('.seed-lb-cancel').style.display = ed.dirty ? '' : 'none';
+            lb.querySelector('.seed-lb-cap').textContent = lb._clean
+                ? 'Original photo · dots hidden'
+                : (ed.quad
+                    ? 'Tap a seed to add or remove it · drag a numbered corner to move the outline'
+                    : 'Tap a seed to add or remove it · this photo has no outline recorded');
+        }
+
+        /* The pointer, in the picture's own pixels. The canvas is drawn at the
+           photo's size and shown scaled down, so every tap has to come back
+           through the box it is actually painted in. */
+        function _seedEditXY(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            const cv = lb && lb.querySelector('.seed-lb-canvas');
+            if (!ed || !cv) return null;
+            const b = cv.getBoundingClientRect();
+            if (!b.width || !b.height) return null;
+            return [(e.clientX - b.left) / b.width * ed.w, (e.clientY - b.top) / b.height * ed.h];
+        }
+
+        /* HOW CLOSE IS CLOSE ENOUGH, and it cannot be answered in the photo's
+           own pixels alone. A tray photographed at 3,000 px is shown at about
+           900, so a target measured on the picture is a THIRD of that under
+           the thumb — fiddly on a phone and fine on the test's own small
+           fixture, which is exactly how this goes unnoticed. The dot keeps
+           its drawn size, and the grab is at least a finger's worth of SCREEN
+           either way. */
+        function _seedEditGrab(ed, onPicture, onScreen) {
+            const cv = _seedLightboxEl && _seedLightboxEl.querySelector('.seed-lb-canvas');
+            const b = cv && cv.getBoundingClientRect();
+            const perScreenPx = (b && b.width) ? ed.w / b.width : 1;
+            return Math.max(onPicture, onScreen * perScreenPx);
+        }
+
+        function _seedEditDown(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            const p = _seedEditXY(e);
+            if (!p) return;
+            e.stopPropagation();
+            ed.drag = -1; ed.downAt = p; ed.moved = false;
+            if (!ed.quad) return;
+            /* The corner is asked FIRST and wins the press, so a handle
+               sitting on a crowd of seeds is still the thing under the
+               thumb — which is what makes it draggable at all. */
+            const hr = _seedEditGrab(ed, Math.max(12, Math.round(Math.min(ed.w, ed.h) / 45)) * 1.6, 22);
+            let best = -1, bd = hr * hr;
+            ed.quad.forEach(([y, x], k) => {
+                const dx = x / 1000 * ed.w - p[0], dy = y / 1000 * ed.h - p[1];
+                const d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; best = k; }
+            });
+            if (best >= 0) {
+                ed.drag = best;
+                try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+            }
+        }
+
+        function _seedEditMove(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            const p = _seedEditXY(e);
+            if (!p) return;
+            if (ed.drag >= 0) {
+                e.stopPropagation();
+                ed.quad[ed.drag] = [
+                    Math.max(0, Math.min(1000, Math.round(p[1] / ed.h * 1000))),
+                    Math.max(0, Math.min(1000, Math.round(p[0] / ed.w * 1000)))
+                ];
+                ed.dirty = true;
+                _seedEditDraw();
+                return;
+            }
+            if (!ed.downAt) return;
+            const dx = p[0] - ed.downAt[0], dy = p[1] - ed.downAt[1];
+            /* A DRAG ACROSS THE PICTURE IS NOT A TAP. Without this, scrolling
+               or a slip of the finger would drop a seed wherever it stopped. */
+            if (dx * dx + dy * dy > Math.pow(Math.min(ed.w, ed.h) / 60, 2)) ed.moved = true;
+        }
+
+        function _seedEditUp(e) {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || lb._clean) return;
+            if (ed.drag >= 0) { e.stopPropagation(); ed.drag = -1; _seedEditDraw(); return; }
+            const at = ed.downAt;
+            ed.downAt = null;
+            if (!at || ed.moved) return;
+            e.stopPropagation();
+            const r = _seedEditGrab(ed, Math.max(5, Math.round(Math.min(ed.w, ed.h) / 120)) * 1.8, 14);
+            let hit = -1, bd = r * r;
+            ed.pts.forEach(([y, x], k) => {
+                const dx = x / 1000 * ed.w - at[0], dy = y / 1000 * ed.h - at[1];
+                const d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; hit = k; }
+            });
+            if (hit >= 0) ed.pts.splice(hit, 1);
+            else ed.pts.push([
+                Math.max(0, Math.min(1000, Math.round(at[1] / ed.h * 1000))),
+                Math.max(0, Math.min(1000, Math.round(at[0] / ed.w * 1000)))
+            ]);
+            ed.dirty = true;
+            _seedEditDraw();
+        }
+
+        /* Back to the dots and the outline this bag was opened on. The way
+           back from a mis-tap must not be the Recount button, which throws
+           away every tap that was right. */
+        function _seedQuadMoved(ed) {
+            if (!ed || !ed.quad) return false;
+            const a = ed.quad, b = ed.countedQuad;
+            if (!b) return true;
+            return a.some((p, k) => p[0] !== b[k][0] || p[1] !== b[k][1]);
+        }
+
+        /* Counts the clean frame again inside the outline as it NOW stands,
+           with the very counter the first count used (`_seedCountLocal`),
+           and puts its dots on screen. Nothing is written: the bar then
+           offers Save count as after any other change, and Undo all still
+           goes back to the dots this bag was opened on. Taps made before
+           the recount are replaced, so it asks first where there are any. */
+        async function _seedEditRecount() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed || !ed.quad || !ed.clean) return;
+            const tapped = ed.pts.length !== ed.was.pts.length
+                || ed.pts.some((p, k) => p[0] !== ed.was.pts[k][0] || p[1] !== ed.was.pts[k][1]);
+            if (tapped && !confirm('Recount replaces the dots you added or removed by hand. Recount anyway?')) return;
+            const btn = lb.querySelector('.seed-lb-recount');
+            btn.disabled = true; btn.textContent = 'Counting…';
+            const quad = ed.quad.map(p => [p[0], p[1]]);
+            try {
+                const local = await _seedCountLocal(ed.clean, quad);
+                if (lb._edit !== ed) return;          // closed or paged meanwhile
+                ed.pts = local.points.map(p => [p[0], p[1]]);
+                ed.countedQuad = quad;
+                ed.dirty = true;
+                _seedEditDraw();
+                showToast(`Recounted: ${local.points.length.toLocaleString()} seeds inside the outline. Press Save count to keep it.`, 'success');
+            } catch (err) {
+                console.warn('Recount failed:', err);
+                showToast('Recount failed: ' + (err.message || err) + ' — the dots are as they were.', 'warn');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Recount';
+            }
+        }
+
+        function _seedEditUndo() {
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            if (!ed) return;
+            ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
+            ed.quad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
+            ed.countedQuad = ed.was.quad ? ed.was.quad.map(p => [p[0], p[1]]) : null;
+            ed.dirty = false;
+            _seedEditDraw();
+        }
+
+        /* SAVING RE-BAKES THE PICTURE, because the picture IS the evidence:
+           a row whose figure says 248 over a photo carrying 250 dots is a row
+           that disagrees with itself. The stored URL goes with it and is
+           uploaded again, the same way a recount's does. */
+        async function _seedEditSave(opts) {
+            const stay = !!(opts && opts.stay);
+            const lb = _seedLightboxEl, ed = lb && lb._edit;
+            const rowId = lb && lb._rowId;
+            const st = rowId && seedAuditPhotoState[rowId];
+            if (!ed || !st) return false;
+            const saveBtn = lb.querySelector('.seed-lb-save');
+            saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+            try {
+                const poly = ed.quad ? _seedQuadPx(ed.quad, ed.w, ed.h) : null;
+                const inPts = [], outPts = [];
+                for (const p of ed.pts) {
+                    const px = p[1] / 1000 * ed.w, py = p[0] / 1000 * ed.h;
+                    (!poly || _seedInsidePoly(poly, px, py) ? inPts : outPts).push(p);
+                }
+                /* THE PICTURE IS RE-DRAWN BEFORE ANYTHING IS WRITTEN, which is
+                   the whole of why the catch below can honestly say nothing
+                   was saved. Assigned first, a drawer that threw would leave
+                   the row carrying a NEW figure over the OLD dots — the one
+                   shape this is meant to stop. */
+                const quad = ed.quad ? ed.quad.map(p => [p[0], p[1]]) : null;
+                const clean = st.sourceBase64;
+                const annotated = clean
+                    ? await _seedDrawDotsOnImage(clean, inPts, outPts, quad)
+                    : st.photoBase64;
+                st.points = ed.pts.map(p => [p[0], p[1]]);
+                st.quad = quad;
+                st.aiCount = inPts.length;
+                st.photoBase64 = annotated;
+                st.photoUrl = null;
+                st.uploadStatus = 'idle';
+                _seedAuditDirty = true;
+                ed.dirty = false;
+                _seedApplyCount(rowId, { force: true });
+                renderBagVerify(rowId);
+                showToast(`Counted ${inPts.length.toLocaleString()} seeds on this bag.`, 'success');
+                /* SAVED FROM THE ARROW'S QUESTION: the lightbox stays open and
+                   goes on to the next bag, and the upload runs behind it. */
+                if (stay) {
+                    _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                    return true;
+                }
+                lb.style.display = 'none';
+                lb._edit = null; lb._seq = []; lb._rowId = null;
+                lb.querySelector('img').removeAttribute('src');
+                /* The count IS saved by here, so an upload that fails must
+                   not fall into the catch and say it was not. It has its own
+                   answer — the row reads "photo upload failed, will retry on
+                   Save" — and Save Seed Audit Report is still the fallback. */
+                await _uploadBagPhotos(rowId).catch(e => console.warn('Photo upload after an edit failed:', e));
+                return true;
+            } catch (err) {
+                console.warn('Saving the edited count failed:', err);
+                /* `error` on this page means ONE thing — what you keyed is not
+                   in the database — and here it is not: the re-draw runs
+                   before a single field is written, so the dots are still on
+                   screen and still tickable. */
+                showToast('Nothing was saved: ' + (err.message || err) + ' — the dots are still on the photo.', 'error');
+                return false;
+            } finally {
+                saveBtn.disabled = false; saveBtn.textContent = 'Save count';
+            }
         }
 
         function deleteBagPhoto(rowId) {
@@ -11445,7 +12169,17 @@
                   + '  <div id="recount-title" style="font-size:13px;font-weight:900;color:#3d2610;letter-spacing:.04em">Recount this bag</div>'
                   + '  <div id="recount-same-wrap">'
                   + '  <button type="button" id="recount-same" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #4a7a2e;background:#4a7a2e;color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">🔁 Count this photo again</button>'
-                  + '  <button type="button" id="recount-manual" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">✋ Mark the corners myself</button>'
+                  /* ✋ Mark the corners myself WAS HERE, and it is gone because
+                     the corners moved into the photo itself — the office:
+                     *"所以当我按recount进入图二的界面是 只需要保留count this
+                     photo again, take a new photo, upload photo, 因为mark
+                     corner 已经换去步骤一了"*. Open the photo and the four
+                     corners are handles on it, beside the dots they decide.
+                     One act in one place, rather than a button here that
+                     opens a second screen to do half of it.
+                     THE AUTOMATIC FALLBACK IS NOT THE BUTTON AND STAYS: a
+                     photo whose tray cannot be found still asks for its
+                     corners, or it could not be counted at all. */
                   + '  </div>'
                   + '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">'
                   + '    <button type="button" id="recount-new" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #cdd9bd;background:#fff;color:#4a7a2e;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">📷 Take photo</button>'
@@ -11472,10 +12206,6 @@
                     const id = _recountRowId; close();
                     if (id) recountBagPhoto(id);
                 });
-                el.querySelector('#recount-manual').addEventListener('click', () => {
-                    const id = _recountRowId; close();
-                    if (id) recountBagPhoto(id, true);
-                });
                 document.addEventListener('keydown', e => {
                     if (e.key === 'Escape' && el.style.display === 'flex') close();
                 });
@@ -11485,7 +12215,6 @@
             const hasPhoto = !!(st.sourceBase64 || st.sourceUrl);
             _recountChooserEl.querySelector('#recount-title').textContent = hasPhoto ? 'Recount this bag' : 'Count seeds';
             _recountChooserEl.querySelector('#recount-same-wrap').style.display = hasPhoto ? '' : 'none';
-            _recountChooserEl.querySelector('#recount-manual').style.display = hasPhoto ? '' : 'none';
             _recountChooserEl.querySelector('#recount-new').textContent = hasPhoto ? '📷 Take a new photo' : '📷 Take photo';
             _recountChooserEl.style.display = 'flex';
         }
@@ -11493,7 +12222,7 @@
         /* Re-read the picture already on the row. The AI is not deterministic,
            so a second pass on a photo it misread is a real answer and not a
            cached one — which is the whole reason this is offered. */
-        async function recountBagPhoto(rowId, manual = false) {
+        async function recountBagPhoto(rowId) {
             const row = document.getElementById(rowId);
             const st = seedAuditPhotoState[rowId];
             if (!row || !st) return;
@@ -11504,12 +12233,14 @@
                 if (!source && st.sourceUrl) source = await _seedUrlToDataUrl(st.sourceUrl);
                 if (!source) throw new Error('the original photo is not on this row any more — take a new one');
 
-                /* Automatic corners unless the person asks to mark them. The
-                   picture opens with the corners in use already on it, so only
-                   the wrong ones need moving. */
-                const quad = manual
-                    ? await _seedPickBoard(source, st.quad || (await _seedFindBoard(source)), 'You asked to mark the corners. The outline starts where the photo was counted.')
-                    : (st.quad || (await _seedFindBoard(source)) || await _seedPickBoard(source, null, 'The tray could not be found from the photo, so mark its four corners.'));
+                /* The corners already on the row, else the ones the picture
+                   gives up by itself — and only where NEITHER answers is
+                   anybody asked, because a photo whose tray cannot be found
+                   cannot be counted at all. Moving corners deliberately is
+                   not this: that is done on the photo itself, in the viewer,
+                   where the dots are. */
+                const quad = st.quad || (await _seedFindBoard(source))
+                    || await _seedPickBoard(source, null, 'The tray could not be found from the photo, so mark its four corners.');
                 if (!quad) { say('text-[#c07820]', 'Recount cancelled — the count is unchanged.'); return; }
                 say('text-[#c07820]', '⏳ Counting the same photo again…');
 
@@ -11526,9 +12257,11 @@
                 st.photoBase64 = annotated;
                 st.photoUrl = null;
                 st.sourceBase64 = source;
+                st.points = local.points;
                 st.quad = quad;
                 st.uploadStatus = 'idle';
                 _seedAuditDirty = true;
+                _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId);
                 await _uploadBagPhotos(rowId);
             } catch (e) {
@@ -11604,6 +12337,9 @@
                     droppedCount: 0,
                     confidence: null,
                     quad,
+                    // Every seed centre it found. Kept, not only drawn, so the
+                    // office can tick one off — see _openSeedPhotoLightbox.
+                    points: local.points,
                     photoBase64: annotated,
                     photoUrl: null,
                     // The frame as the AI saw it, with no dots on it — what a
@@ -11613,6 +12349,7 @@
                     uploadStatus: 'idle'   // idle | uploading | saved | failed
                 };
                 _seedAuditDirty = true;
+                _seedApplyCount(rowId, { force: true });
                 renderBagVerify(rowId); // computes match and draws the row
 
                 /* Uploaded straight away, whether it tallies or not, so the
@@ -12255,6 +12992,16 @@ Thank you.`;
                     const st = seedAuditPhotoState[row.id];
                     if (st && st.aiCount != null) {
                         aiPart = ` AiCount:${st.aiCount}.`;
+                        /* THE DOTS AND THE OUTLINE, so the photo opens tickable
+                           again tomorrow. Both are base-36 and carry no space,
+                           which is what the remark's own key:value shape needs
+                           (PhotoUrl is read with \S+). Written only where there
+                           is something to write, so a row whose count came from
+                           a build before this is saved exactly as it was. */
+                        const dots = _seedPackPts(st.points);
+                        if (dots) aiPart += ` Dots:${dots}`;
+                        const quadPack = _seedPackPts(st.quad);
+                        if (quadPack) aiPart += ` Quad:${quadPack}`;
                         if ((!st.photoUrl && st.photoBase64) || (!st.sourceUrl && st.sourceBase64)) {
                             await _uploadBagPhotos(row.id);   // the fallback for one that failed on the day
                         }
@@ -12984,7 +13731,16 @@ Thank you.`;
                         // camera the way it always did.
                         const srcMatch = rmk.match(/SrcUrl:(\S+)/);
                         const sourceUrl = srcMatch ? srcMatch[1] : null;
-                        addSeedAuditRow(log.plot_name || '', supQty, log.quantity_change || 0, aiCount, photoUrl, sourceUrl);
+                        /* The dots and the outline, where the row was saved by
+                           a build that kept them. Without them the photo opens
+                           as a picture and not as a thing to tick, which is
+                           what it has always been. */
+                        const dotsMatch = rmk.match(/Dots:([0-9a-z]+)/);
+                        const points = dotsMatch ? _seedUnpackPts(dotsMatch[1]) : null;
+                        const quadMatch = rmk.match(/Quad:([0-9a-z]+)/);
+                        const quadPts = quadMatch ? _seedUnpackPts(quadMatch[1]) : null;
+                        addSeedAuditRow(log.plot_name || '', supQty, log.quantity_change || 0, aiCount, photoUrl, sourceUrl,
+                                        points, (quadPts && quadPts.length === 4) ? quadPts : null);
                     });
                 } else {
                     addSeedAuditRow();
@@ -14566,7 +15322,7 @@ Thank you.`;
         const T6_DOC_SEP = ';', T6_FIELD_SEP = '|';
         function t6EncodeDocs(list) {
             return (list || []).filter(d => d && d.base64).map(d =>
-                [d.base64, d.name || '', d.note || '']
+                [d.base64, d.name || '', d.note || ''].concat(d.day > 0 ? [d.day] : [])
                     .map(v => encodeURIComponent(String(v))).join(T6_FIELD_SEP)
             ).join(T6_DOC_SEP);
         }
@@ -14577,7 +15333,11 @@ Thank you.`;
                 const dec = (v) => { try { return decodeURIComponent(v || ''); } catch (_) { return v || ''; } };
                 const url = dec(bits[0]);
                 if (!url) return null;
+                /* A 4th field is the DAY of a plot culled over several days
+                   (Split over days): 0 or absent is the row's own map. */
+                const day = parseInt(dec(bits[3]), 10) || 0;
                 return { base64: url, name: dec(bits[1]) || 'document', note: dec(bits[2]) || '',
+                         day: day > 0 ? day : 0,
                          isImg: /\.(jpg|jpeg|png|webp|gif|heic|heif|avif|tif|tiff|bmp|svg)(\?|#|$)/i.test(url) };
             }).filter(Boolean);
         }
@@ -15382,6 +16142,10 @@ Thank you.`;
                 rowContainer.insertAdjacentHTML('beforeend', `
                     <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
+                            ${p.isTransferRow ? `<div>
+                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">From Plot</div>
+                                <div class="t6-from-cell text-base font-black text-[#3d2610] leading-tight">${_t6Esc(String(p.transferFrom || '—'))}</div>
+                            </div>` : ''}
 
                             <!-- The plot, and what it started with. Written out, not
                                  abbreviated: "2,812 in · 26 2nd" saved a line and cost the
@@ -15434,13 +16198,6 @@ Thank you.`;
                                          row, and resting on it says where they went. Always
                                          drawn, hidden while nought, so keying a movement can
                                          turn it on without rebuilding the row. -->
-                                    ${!p.isTransferRow ? '' : `<div class="t6-movedout-cell w-px h-7 bg-[#e8dcc8] ${moved ? '' : 'hidden'}"></div>
-                                    <div class="t6-movedout-cell ${moved ? '' : 'hidden'}">
-                                        <div class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none whitespace-nowrap">Moved Out</div>
-                                        <div class="t6-moved-display text-sm font-black text-[#0891b2] cursor-help tabular-nums leading-tight"
-                                             onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"
-                                             title="Where these went">${t6Fmt(moved)}</div>
-                                    </div>`}
                                     <!-- An approved adjustment that took seedlings OUT of this
                                          plot after they were transplanted into it. Shown because
                                          the balance would otherwise drop with nothing on the row
@@ -15476,16 +16233,11 @@ Thank you.`;
                                  figure instead. Sold out, the figure is nought and the cell
                                  says so in words. -->
                             <div>
-                                <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">${p.isTransferRow ? '3rd Culled' : 'Transfer Amount'}</div>
-                                ${p.isTransferRow
-                                    ? `<div class="text-base font-black text-[#a83020] tabular-nums t6-v-rcull t6-rcull-display"
-                                           title="Transferred in less sales — what is standing in this plot and has to be culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>`
-                                    : `<div class="text-base font-black ${moved ? 'text-[#0891b2]' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
-                                           title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>`}
+                                <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">Transfer Amount</div>
+                                <div class="text-base font-black ${moved ? 'text-[#0891b2] cursor-help' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
+                                     ${p.isTransferRow ? `onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}
+                                     title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>
                                 <input type="hidden" class="t6-balance" data-transplanted="${p.qty}" value="${autoBal}">
-                                ${p.isTransferRow
-                                    ? `<input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">`
-                                    : ''}
                             </div>
 
                             <!-- 3rd Culled — auto (2nd culled + balance), with its rate under
@@ -15494,7 +16246,7 @@ Thank you.`;
                                  the visible cell shows it thousands-formatted, which a number
                                  input cannot do. A "-R" row has no cell here — its figure is
                                  in the column before. -->
-                            ${p.isTransferRow ? '' : `
+                            ${`
                             <div>
                                 <div class="text-[9px] font-black text-[#a83020] uppercase lg:hidden mb-0.5">3rd Culled</div>
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
@@ -15543,7 +16295,7 @@ Thank you.`;
                                      total under them — see renderCullSessions. Quantities
                                      under the DATES is what made this column read as a
                                      list of nothing and the other as a list of both. -->
-                                <div id="${rowId}-mapparts" class="${nilCull ? 'hidden' : ''} w-full"></div>
+                                <div id="${rowId}-mapparts" class="${nilCull ? 'hidden' : ''} w-full mjm-always-open"></div>
                                 <!-- multiple: a plot flown in two passes is two files, and
                                      picking them one at a time used to REPLACE rather than add. -->
                                 <input type="file" id="${rowId}-doc-input" class="hidden" multiple
@@ -15556,7 +16308,7 @@ Thank you.`;
                                  .t6-cull-date the same way on either tab. Sized for a date
                                  rather than stretched to fill its column. -->
                             <div class="t6-date-cell">
-                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">${p.isTransferRow ? 'Culled Date' : 'Date'}</div>
+                                <div class="text-[9px] font-black text-[#8a7a68] uppercase lg:hidden mb-0.5">Date</div>
                                 <!-- Centred by a flex parent, not by auto margins. An input is
                                      inline-level, and a date input sizes itself to its own
                                      control besides — so w-full, max-w and mx-auto between
@@ -15578,7 +16330,7 @@ Thank you.`;
                                   ? `<div class="text-[9px] font-black text-[#a83020] uppercase tracking-widest mt-0.5 whitespace-nowrap"
                                           title="A year outside 2000-2100 is a keying slip. The row is left open so it can be put right.">⚠ Check the year</div>` : ''}
                                 </div>
-                                <div id="${rowId}-sessions" class="w-full"></div>   <!-- extra DATES only; their quantities are in the Drone Map column -->
+                                <div id="${rowId}-sessions" class="w-full mjm-always-open"></div>   <!-- extra DATES only; their quantities are in the Drone Map column -->
                                 <!-- A plot is sometimes culled over two days or more.
                                      This splits the cull into dated parts, each with its
                                      own quantity — see renderCullSessions. It sits UNDER
@@ -15588,7 +16340,7 @@ Thank you.`;
                                 <button type="button" id="${rowId}-add-session"
                                     onclick="addCullSession(${i})"
                                     title="Culled on more than one day? Add a date and how many came out on it"
-                                    class="text-[9px] font-black text-[#3a7ab4] uppercase tracking-widest hover:underline bg-transparent border-0 p-0 cursor-pointer">＋ Split over days</button>
+                                    class="mjm-always-open text-[9px] font-black text-[#3a7ab4] uppercase tracking-widest hover:underline bg-transparent border-0 p-0 cursor-pointer">＋ Split over days</button>
                                 </div>
                             </div>
                         </div>
@@ -15629,13 +16381,12 @@ Thank you.`;
                                  line with the buttons pushed all three into whatever was
                                  left, which is how "Total Transferred" ended up over a
                                  figure two columns from where its heading was. -->
-                            <div class="grid grid-cols-3 keep-cols gap-x-4 gap-y-1 items-baseline text-center">
+                            <!-- No Balance here (the office: "图一的balance好像也不需要show 前面3rd
+                                 cull tab 看得到") — the plot's own culling row already says it. -->
+                            <div class="grid grid-cols-2 keep-cols gap-x-4 gap-y-1 items-baseline text-center">
                                 <span class="text-[8px] font-black text-[#8a7a68] uppercase tracking-widest leading-none">Plot</span>
-                                <span class="text-[8px] font-black text-[#8a7a68] uppercase tracking-widest leading-none">Balance</span>
                                 <span class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none">Total Transferred</span>
                                 <span class="text-lg font-black text-[#3d2610] leading-none">${p.plot}</span>
-                                <span class="text-lg font-black text-[#3d2610] tabular-nums leading-none" id="${rowId}-tdata-balance"
-                                      title="Transplanted less Sales — what this plot has standing and could still send.">—</span>
                                 <span class="text-lg font-black text-[#0891b2] tabular-nums leading-none cursor-help" id="${rowId}-tdata-total"
                                       onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()">—</span>
                             </div>
@@ -16018,10 +16769,30 @@ Thank you.`;
            viewer, where Replace and Remove live. Nothing attached, it is a
            plus and pressing it opens the file picker. One control, two
            states, and no separate preview panel to keep in step with it. */
+        /* WHICH MAPS BELONG TO WHICH DAY. A plot split over days carries a
+           map per day; day 0 is the row's own chip, and a map whose day no
+           longer exists (a day removed) falls back to the row. */
+        function t6DocDay(rowId, d) {
+            const idx = parseInt(String(rowId).replace('t6-row-', ''), 10);
+            const n = t6Sessions(idx).length;
+            const day = Number(d && d.day) || 0;
+            return day > 0 && day < n ? day : 0;
+        }
+        function t6DocsForDay(rowId, day) {
+            return t6DocsOf(rowId).filter(d => t6DocDay(rowId, d) === (day || 0));
+        }
         function t6PaintDocChip(rowId) {
+            const idx = parseInt(String(rowId).replace('t6-row-', ''), 10);
+            const n = t6Sessions(idx).length;
+            for (let day = 1; day < n; day++) {
+                const c = document.getElementById(`${rowId}-doc-chip-d${day}`);
+                if (c) _t6PaintOneChip(c, t6DocsForDay(rowId, day), true);
+            }
             const chip = document.getElementById(`${rowId}-doc-chip`);
             if (!chip) return;
-            const docs = t6DocsOf(rowId);
+            _t6PaintOneChip(chip, t6DocsForDay(rowId, 0), false);
+        }
+        function _t6PaintOneChip(chip, docs, isDay) {
             const doc = docs[0];
             if (doc) {
                 const isPdf = /\.pdf(\?|#|$)/i.test(doc.name || '') ||
@@ -16038,7 +16809,8 @@ Thank you.`;
                 // viewT6Doc() is what actually withholds Replace/Remove once
                 // the row is date-locked, by not opening them from the viewer.
                 chip.className = 't6-doc-chip mjm-review-allow shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center ' +
-                                 'bg-white border-[#4a7a2e] text-[#4a7a2e] text-sm bg-cover bg-center hover:ring-2 hover:ring-[#c3e6cb]';
+                                 'bg-white border-[#4a7a2e] text-[#4a7a2e] text-sm bg-cover bg-center hover:ring-2 hover:ring-[#c3e6cb]' +
+                                 (isDay ? ' mjm-always-open' : '');
                 chip.title = docs.length > 1
                     ? `${docs.length} drone maps — press to open them`
                     : `${doc.name || 'Drone map'} — press to view, replace or remove`;
@@ -16046,8 +16818,9 @@ Thank you.`;
                 chip.style.backgroundImage = '';
                 chip.innerText = '＋';
                 chip.className = 't6-doc-chip mjm-review-allow shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center ' +
-                                 'bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]';
-                chip.title = 'Attach the drone map';
+                                 'bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]' +
+                                 (isDay ? ' mjm-always-open' : '');
+                chip.title = isDay ? 'Attach the drone map of this day' : 'Attach the drone map';
             }
         }
 
@@ -16063,8 +16836,10 @@ Thank you.`;
            and the remarks are not editable. Same view-stays-open,
            edit-does-not rule as everywhere else on this tab. */
         let _t6GalleryRow = '';
-        function openT6Gallery(rowId) {
+        let _t6GalleryDay = 0;     // which day of a split plot the panel shows
+        function openT6Gallery(rowId, day) {
             _t6GalleryRow = rowId;
+            _t6GalleryDay = day || 0;
             renderT6Gallery();
             document.getElementById('t6-maps-panel')?.classList.remove('hidden');
             document.addEventListener('keydown', _t6GalleryKey);
@@ -16077,6 +16852,8 @@ Thank you.`;
         function _t6GalleryKey(e) { if (e.key === 'Escape') closeT6Gallery(); }
 
         function t6GalleryLocked() {
+            // A split day's maps stay open on a locked row, like the split.
+            if (_t6GalleryDay > 0) return false;
             return !!document.getElementById(_t6GalleryRow)?.classList.contains('mjm-locked');
         }
 
@@ -16101,13 +16878,15 @@ Thank you.`;
             const add  = document.getElementById('t6-maps-add');
             if (!body) return;
             const rowId = _t6GalleryRow;
-            const docs = t6DocsOf(rowId);
+            const all = t6DocsOf(rowId);
+            const docs = t6DocsForDay(rowId, _t6GalleryDay);
             // `i` is the map inside the row below, so the ROW index needs its
             // own name or the two collide in the same scope.
             const rowIdx = parseInt(String(rowId).replace('t6-row-', ''), 10);
             const p = t6_plotData[rowIdx];
             const locked = t6GalleryLocked();
-            if (ttl) ttl.innerText = `${p ? p.plot : 'Plot'} — ${docs.length} drone map${docs.length === 1 ? '' : 's'}`;
+            const dayTxt = _t6GalleryDay > 0 ? ` · Day ${_t6GalleryDay + 1}` : '';
+            if (ttl) ttl.innerText = `${p ? p.plot : 'Plot'}${dayTxt} — ${docs.length} drone map${docs.length === 1 ? '' : 's'}`;
             if (add) add.classList.toggle('hidden', locked);
             if (!docs.length) {
                 body.innerHTML = `<div class="text-center py-10 text-[#8a7a68] text-sm font-bold">
@@ -16116,7 +16895,8 @@ Thank you.`;
             }
             const esc = (v) => String(v == null ? '' : v)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-            body.innerHTML = docs.map((d, i) => {
+            body.innerHTML = docs.map((d) => {
+                const i = all.indexOf(d);   // the real place in the row's list
                 const isPdf = /\.pdf(\?|#|$)/i.test(d.name || '')
                            || String(d.base64 || '').startsWith('data:application/pdf');
                 const thumb = (d.isImg && !isPdf)
@@ -16157,16 +16937,20 @@ Thank you.`;
         /* Pressing the chip. With a file behind it that means "show me";
            without one it means "let me pick one", which is the only thing it
            could mean. */
-        function onT6DocChip(rowId) {
-            if (t6DocsOf(rowId).length) { openT6Gallery(rowId); return; }
-            if (document.getElementById(rowId)?.classList.contains('mjm-locked')) return alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.');
-            addT6Doc(rowId);
+        function onT6DocChip(rowId, day) {
+            day = day || 0;
+            if (t6DocsForDay(rowId, day).length) { openT6Gallery(rowId, day); return; }
+            if (!day && document.getElementById(rowId)?.classList.contains('mjm-locked')) return alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.');
+            addT6Doc(rowId, day);
         }
         /* Opening the picker to ADD rather than to replace. The flag has to be
            cleared or the next file picked lands on whichever one Replace was
            last pressed against. */
-        function addT6Doc(rowId) {
+        let _t6UploadDay = 0;      // the day the picker about to open is for
+        function addT6Doc(rowId, day) {
             _t6ReplaceAt = null; _t6ReplaceRow = '';
+            _t6UploadDay = day != null ? day
+                         : (_t6GalleryRow === rowId ? _t6GalleryDay : 0);
             document.getElementById(`${rowId}-doc-input`)?.click();
         }
 
@@ -16236,24 +17020,115 @@ Thank you.`;
            did this leave? Answer it and the movement joins that plot's card —
            the card appearing if this is its first — with its balance filled in
            and the date, destination and quantity ready to key. */
+        /* Add Record asks BOTH ends now: where from, and where to. A movement
+           into a "-R" plot is drawn under that plot's P-R Culling row, so the
+           destination decides where the line appears and has to be known
+           before it is drawn. */
         function askT6TransferSource() {
             const box = document.getElementById('t6-tr-ask');
             if (!box) return;
-            box.querySelector('select').innerHTML =
-                '<option value="">Choose plot…</option>' + t6SourcePlotOptions();
+            const from = box.querySelector('.t6-ask-from');
+            const to   = box.querySelector('.t6-ask-to');
+            from.innerHTML = '<option value="">Choose plot…</option>' + t6SourcePlotOptions();
+            if (to) {
+                /* Every plot Seedling Stock lists, and every P-R plot already on
+                   this batch even if Seedling Stock does not list it. */
+                const known = new Set((globalPlots || []).map(g => _t6PlotKey(g.plot_name)));
+                const extra = t6_plotData.filter(p => p.isTransferRow && !known.has(_t6PlotKey(p.plot)))
+                    .map(p => `<option value="${_escAttr(p.plot)}">${_t6Esc(p.plot)}</option>`).join('');
+                to.innerHTML = '<option value="">Choose plot…</option>' +
+                    (extra ? `<optgroup label="P-R plots on this batch">${extra}</optgroup>` : '') +
+                    getPlotOptionsHTML().replace(/^<option value="">[^<]*<\/option>/, '');
+            }
             box.classList.remove('hidden');
-            box.querySelector('select').focus();
+            from.focus();
         }
 
         function cancelT6TransferSource() {
             const box = document.getElementById('t6-tr-ask');
-            if (box) { box.classList.add('hidden'); box.querySelector('select').value = ''; }
+            if (!box) return;
+            box.classList.add('hidden');
+            box.querySelectorAll('select').forEach(s => { s.value = ''; });
         }
 
         function onT6TransferSourceChosen(sel) {
-            const idx = sel.value === '' ? -1 : parseInt(sel.value, 10);
+            const box  = document.getElementById('t6-tr-ask');
+            const from = box ? box.querySelector('.t6-ask-from') : sel;
+            const to   = box ? box.querySelector('.t6-ask-to') : null;
+            const idx  = from && from.value !== '' ? parseInt(from.value, 10) : -1;
+            const target = to ? to.value : '';
+            if (idx < 0) return;                       // still waiting for the source
+            if (to && !target) { to.focus(); return; } // and for where it went
             cancelT6TransferSource();
-            if (idx >= 0) addT6TransferRecord(idx);
+            t6AddMoveTo(idx, target);
+        }
+
+        // Which P-R rows have their transfer data unfolded — see t6ToggleMoves.
+        const _t6MovesOpen = new Set();
+        /* One movement from plot `srcIdx` into `target`, ready to key. */
+        function t6AddMoveTo(srcIdx, target, carry) {
+            if (!target) { addT6TransferRecord(srcIdx); return; }
+            _t6MovesOpen.add(_t6PlotKey(target));   // a movement being keyed has to be seen
+            const c = carry || {};
+            addT6TransferRecord(srcIdx, { target, _new: true, date: c.date || '', qty: c.qty ?? null });
+            t6EnsureDestRows();
+            syncT6TransferList();
+            const want = _t6PlotKey(target);
+            const ri = t6_plotData.findIndex(p => p.isTransferRow && _t6PlotKey(p.plot) === want);
+            const row = ri >= 0 ? document.getElementById(`t6-row-${ri}`) : null;
+            const lines = row ? Array.from(row.querySelectorAll('.t6-move-line')) : [];
+            const line = lines.reverse().find(l => !l.querySelector('.t6-mv-date')?.value) || lines[0];
+            if (line) {
+                line.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                line.querySelector('.t6-mv-date')?.focus();
+                return;
+            }
+            // Not a "-R" plot: the movement stays on its source plot's card.
+            const body = document.getElementById(`t6-row-${srcIdx}-tr-body`);
+            if (body && body.classList.contains('hidden')) toggleT6TransferPanel(srcIdx);
+        }
+
+        /* "+ Transfer in" on a P-R Culling row: another movement into THIS
+           plot, without going back up to Add Record (the office: "b1 转了133进
+           去B1-R 接下来又同个batch的plot要转入B1-R就不用add new record了"). */
+        function t6MoveInOptions(me) {
+            const opt = ({ p, i }) => `<option value="${i}">${_t6Esc(p.plot)}</option>`;
+            return '<option value="">Choose plot…</option>' +
+                t6_plotData.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(opt).join('');
+        }
+        /* Add Record inside a P-R row: an empty line, From / Date / Qty. It
+           becomes a real movement the moment From is chosen; a date or a
+           quantity typed before that goes with it. */
+        function t6AddMoveDraft(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
+            const list = row && row.querySelector('.t6-move-list');
+            if (!list || me < 0) return;
+            list.insertAdjacentHTML('beforeend', `
+                <div class="t6-move-draft rounded-xl border border-[#e8b84b] bg-[#fffaf0] px-3 py-2">
+                    <div class="t6-move-cols">
+                        <div class="select-wrapper t6-mv-w-from"><select class="input-style !text-sm !py-1.5 w-full t6-dr-from" onchange="t6DraftFromChosen(this)">${t6MoveInOptions(me)}</select></div>
+                        <input type="date" class="input-style t6-dr-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-dr-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
+                            <button type="button" title="Remove this line" onclick="this.closest('.t6-move-draft').remove()"
+                                class="w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
+                        </div>
+                    </div>
+                    <div class="t6-mv-note text-[9px] font-black text-[#a8742a] uppercase tracking-widest pt-1">Choose where it came from</div>
+                </div>`);
+            list.lastElementChild.querySelector('.t6-dr-from')?.focus();
+        }
+        function t6DraftFromChosen(sel) {
+            const draft = sel.closest('.t6-move-draft');
+            const row = sel.closest('.t6-plot-row');
+            const me = row ? parseInt(String(row.id).replace('t6-row-', ''), 10) : -1;
+            const src = sel.value === '' ? -1 : parseInt(sel.value, 10);
+            if (!draft || src < 0 || me < 0 || !t6_plotData[me]) return;
+            const date = draft.querySelector('.t6-dr-date')?.value || '';
+            const q = (draft.querySelector('.t6-dr-qty')?.value || '').trim();
+            draft.remove();
+            t6AddMoveTo(src, t6_plotData[me].plot, { date, qty: q === '' ? null : (parseInt(q) || 0) });
         }
 
         /** Recalculate whichever plot the record that fired this belongs to. */
@@ -16264,11 +17139,13 @@ Thank you.`;
             syncT6TransferList();
         }
 
+        let _t6TidSeq = 0;
         function addT6TransferRecord(rowIdx, rec) {
             const host = document.getElementById(`t6-row-${rowIdx}-transfers`);
             if (!host) return;
             host.insertAdjacentHTML('beforeend', t6TransferRecordHtml(rec));
             const el = host.lastElementChild;
+            el.dataset.tid = String(++_t6TidSeq);
 
             // The options only exist once the markup is in the document.
             if (rec && rec.date) {
@@ -16301,6 +17178,7 @@ Thank you.`;
 
             syncT6TransferList();
             recalcT6Transfer(rowIdx);
+            if (rec && rec._new) return;           // t6AddMoveTo puts the cursor in it
             if (!rec) {
                 // A movement being keyed now has to be visible to key: open the
                 // list if it is shut, then put the cursor on the first decision.
@@ -16323,17 +17201,19 @@ Thank you.`;
            record, and the "no transfer record" panel when there is none. */
         function syncT6TransferList() {
             let total = 0;
+            t6ClassifyRecs();
             t6_plotData.forEach((p, i) => {
                 const card = document.getElementById(`t6-row-${i}-tdata`);
                 const host = document.getElementById(`t6-row-${i}-transfers`);
                 if (!card || !host) return;
                 const n = host.querySelectorAll('.t6-transfer-rec').length;
                 total += n;
-                /* A plot that has sent nothing is not part of this story.
-                   Hidden, never removed — saveTab6() reads its container. */
-                card.classList.toggle('hidden', n === 0);
-                const bal = document.getElementById(`t6-row-${i}-tdata-balance`);
-                if (bal) bal.innerText = t6Fmt(t6MoveBalance(p));
+                /* A plot that has sent nothing is not part of this story, and
+                   neither is one whose every movement is drawn under its P-R
+                   Culling row. Hidden, never removed — saveTab6() reads its
+                   container. */
+                const shown = host.querySelectorAll('.t6-transfer-rec:not(.t6-rec-proxied)').length;
+                card.classList.toggle('hidden', shown === 0);
                 // What has actually gone, added up from this plot's own lines.
                 const tot = document.getElementById(`t6-row-${i}-tdata-total`);
                 if (tot) {
@@ -16493,6 +17373,14 @@ Thank you.`;
 
         function syncT6TransferDests() {
             const dests = t6TransferDests();
+            /* Every destination a movement NAMES, finished or not: a movement
+               being keyed under a P-R row has to keep that row on screen, or
+               the line somebody is typing into vanishes with it. */
+            const named = new Set();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec .t6-tr-plot').forEach(sel => {
+                const k = _t6PlotKey(sel.value || '');
+                if (k) named.add(k);
+            });
             t6_plotData.forEach((p, i) => {
                 const row = document.getElementById(`t6-row-${i}`);
                 if (!row) return;
@@ -16520,7 +17408,7 @@ Thank you.`;
                 }
                 // A destination with nothing sent to it yet is not a plot on
                 // this batch. Hidden, not removed — saveTab6() still reads it.
-                row.classList.toggle('hidden', !d);
+                row.classList.toggle('hidden', !d && !named.has(_t6PlotKey(p.plot)));
                 const cell = row.querySelector('.t6-dest-qty');
                 if (cell && d) {
                     cell.innerText = t6Fmt(d.qty);
@@ -16539,9 +17427,227 @@ Thank you.`;
                     if (qtyCell) qtyCell.innerText = t6Fmt(d.qty);
                     recalcT6Transfer(i);
                 }
+                const fromCell = row.querySelector('.t6-from-cell');
+                if (fromCell && d && Array.isArray(d.from) && d.from.length) {
+                    const names = [];
+                    d.from.forEach(f => { const n = String(f.plot || '').trim(); if (n && !names.includes(n)) names.push(n); });
+                    if (names.length) fromCell.innerHTML = names.map(_t6Esc).join('<br>');
+                }
             });
             const empty = document.getElementById('t6-transferplot-empty');
             if (empty) empty.classList.toggle('hidden', dests.size > 0);
+            t6NestDestRows();
+            t6RenderMoveLines();
+        }
+
+        /* A movement record whose destination has a P-R Culling row is drawn
+           as a line under THAT row, and hidden on its source card. */
+        function t6PrRowsByKey() {
+            const by = new Map();
+            t6_plotData.forEach((p, i) => {
+                if (!p.isTransferRow) return;
+                const row = document.getElementById(`t6-row-${i}`);
+                if (row) by.set(_t6PlotKey(p.plot), { row, i, p });
+            });
+            return by;
+        }
+        function t6ClassifyRecs() {
+            const rows = t6PrRowsByKey();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
+                const k = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+                rec.classList.toggle('t6-rec-proxied', !!(k && rows.has(k)));
+            });
+        }
+
+        /* ONE MOVEMENT, ONE SIGNATURE (the office: "转一次verify一次 … 133的时候
+           verify一次 第二次转入verify也要"). The key names both ends and the day:
+           SRC|transfer|DEST|DATE. A signature from before this (SRC|transfer,
+           the whole source card) still counts for every movement out of that
+           plot — see _rowSig. */
+        function t6MoveKey(rec) {
+            if (!rec) return '';
+            const owner = t6RecOwner(rec);
+            const src = owner >= 0 ? String((t6_plotData[owner] || {}).plot || '').trim().toUpperCase() : '';
+            const dest = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+            const date = rec.querySelector('.t6-tr-date')?.value || '';
+            return src && dest ? `${src}|transfer|${dest}|${date}` : '';
+        }
+
+        function t6MoveLineHtml() {
+            return `
+                <div class="t6-move-line rounded-xl border px-3 py-2">
+                    <div class="t6-move-cols">
+                        <span class="t6-mv-from t6-mv-w-from text-sm font-bold text-[#3d2610]"></span>
+                        <input type="date" class="input-style t6-mv-date t6-mv-w-date !text-sm !py-1.5">
+                        <input type="number" min="0" class="input-style !text-[#0891b2] font-black t6-mv-qty t6-mv-w-qty !text-sm !py-1.5" placeholder="Qty">
+                        <div class="t6-mv-end flex justify-end">
+                            <button type="button" title="Remove this movement"
+                                class="t6-mv-del w-8 h-8 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg hover:bg-[#f8d7da] text-sm font-black flex items-center justify-center">✕</button>
+                        </div>
+                    </div>
+                    <div class="t6-mv-note hidden text-[9px] font-black uppercase tracking-widest pt-1"></div>
+                </div>`;
+        }
+
+        /* The lines are PROXIES: what is typed goes straight into the hidden
+           record behind them, through the same handlers the record's own boxes
+           use, so the save, the balance and the duplicate check are untouched.
+           Kept by reference and only moved when out of place, so a redraw
+           while somebody is typing does not take the cursor out of the box. */
+        function t6RenderMoveLines() {
+            const rows = t6PrRowsByKey();
+            const byRow = new Map();
+            document.querySelectorAll('#t6-transferdata-rows .t6-transfer-rec').forEach(rec => {
+                const k = _t6PlotKey(rec.querySelector('.t6-tr-plot')?.value || '');
+                const hit = k && rows.get(k);
+                rec.classList.toggle('t6-rec-proxied', !!hit);
+                if (!hit) {
+                    if (rec._t6Line) { rec._t6Line.remove(); rec._t6Line = null; }
+                    return;
+                }
+                if (!byRow.has(hit.row)) byRow.set(hit.row, []);
+                byRow.get(hit.row).push(rec);
+            });
+            rows.forEach(({ row }) => {
+                let box = row.querySelector(':scope > .t6-moves');
+                if (!box) {
+                    row.insertAdjacentHTML('beforeend', `
+                        <div class="t6-moves mt-2 rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] p-2.5">
+                            <!-- Folded until somebody presses Show (the office, Dec 2026:
+                                 "把transfer data hide 起来 我要自己按show"). Show only
+                                 unfolds, so it stays live on a signed row. -->
+                            <div class="flex items-center gap-3">
+                                <span class="t6-moves-sum text-[10px] font-black text-[#8a7a68] uppercase tracking-widest">Transfer data</span>
+                                <button type="button" onclick="t6ToggleMoves(this)"
+                                    class="t6-moves-toggle mjm-review-allow px-3 py-1 rounded-lg border border-[#d8cbb4] bg-white text-[#5b4a33]
+                                           text-[10px] font-black uppercase tracking-widest hover:bg-[#f5efe4]">Show</button>
+                            </div>
+                            <div class="t6-moves-body hidden mt-2">
+                            <div class="hidden sm:block">
+                                <div class="t6-move-head px-3 pb-1 text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">
+                                    <span class="t6-mv-w-from">From</span><span class="t6-mv-w-date">Date Transferred</span><span class="t6-mv-w-qty">Quantity</span>
+                                </div>
+                            </div>
+                            <div class="t6-move-list flex flex-col gap-2"></div>
+                            <!-- A small Add Record: it adds an empty line to fill in —
+                                 from which plot, the date and the quantity. -->
+                            <div class="t6-move-add mt-2">
+                                <button type="button" onclick="t6AddMoveDraft(this)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e8dcc8] bg-white text-[#3a7ab4]
+                                           text-[9px] font-black uppercase tracking-widest hover:bg-[#f4f8fc] hover:border-[#3a7ab4]">
+                                    <span class="text-xs leading-none">+</span> Add Record
+                                </button>
+                            </div>
+                            </div>
+                        </div>`);
+                    box = row.querySelector(':scope > .t6-moves');
+                }
+                const list = box.querySelector('.t6-move-list');
+                const recs = byRow.get(row) || [];
+                const open = _t6MovesOpen.has(_t6PlotKey((t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] || {}).plot));
+                box.querySelector('.t6-moves-body')?.classList.toggle('hidden', !open);
+                const tg = box.querySelector('.t6-moves-toggle');
+                if (tg) tg.innerText = open ? 'Hide' : 'Show';
+                const sum = box.querySelector('.t6-moves-sum');
+                if (sum) sum.innerText = `Transfer data · ${recs.length} movement${recs.length === 1 ? '' : 's'}`;
+                Array.from(list.children).forEach(l => {
+                    if (l.classList.contains('t6-move-draft')) return;   // being filled in
+                    if (!recs.includes(l._t6Rec)) l.remove();
+                });
+                recs.forEach((rec, n) => {
+                    let line = rec._t6Line;
+                    if (!line || !line.isConnected) {
+                        const t = document.createElement('div');
+                        t.innerHTML = t6MoveLineHtml().trim();
+                        line = t.firstElementChild;
+                        line._t6Rec = rec;
+                        rec._t6Line = line;
+                        const rd = rec.querySelector('.t6-tr-date');
+                        const rq = rec.querySelector('.t6-tr-qty');
+                        line.querySelector('.t6-mv-date').addEventListener('change', e => {
+                            if (rd) { rd.value = e.target.value; recalcT6TransferFor(rd); }
+                        });
+                        line.querySelector('.t6-mv-qty').addEventListener('input', e => {
+                            if (rq) { rq.value = e.target.value; recalcT6TransferFor(rq); }
+                        });
+                        line.querySelector('.t6-mv-del').addEventListener('click', () => {
+                            // A signed movement comes off only after Unverify.
+                            if (line.dataset.rowVer === '1') return alert('This movement is verified. Unverify it first to remove it.');
+                            const b = rec.querySelector('button');
+                            if (b) removeT6TransferRecord(b);
+                        });
+                    }
+                    if (list.children[n] !== line) list.insertBefore(line, list.children[n] || null);
+                    t6PaintMoveLine(line, rec);
+                });
+                // The movements sit under the row's own sign-off strip.
+                if (row.lastElementChild !== box && !box.contains(document.activeElement)) row.appendChild(box);
+            });
+        }
+
+        /* Which P-R rows have their transfer data unfolded, by plot, so a
+           redraw keeps what somebody opened. */
+        function t6ToggleMoves(btn) {
+            const row = btn.closest('.t6-plot-row');
+            const p = row ? t6_plotData[parseInt(String(row.id).replace('t6-row-', ''), 10)] : null;
+            if (!p) return;
+            const k = _t6PlotKey(p.plot);
+            if (_t6MovesOpen.has(k)) _t6MovesOpen.delete(k); else _t6MovesOpen.add(k);
+            t6RenderMoveLines();
+        }
+
+        function t6PaintMoveLine(line, rec) {
+            const owner = t6RecOwner(rec);
+            line.querySelector('.t6-mv-from').innerText = owner >= 0 ? String((t6_plotData[owner] || {}).plot || '—') : '—';
+            const d = line.querySelector('.t6-mv-date'), q = line.querySelector('.t6-mv-qty');
+            const rd = rec.querySelector('.t6-tr-date'), rq = rec.querySelector('.t6-tr-qty');
+            if (d && rd && document.activeElement !== d && d.value !== rd.value) d.value = rd.value;
+            if (q && rq && document.activeElement !== q && q.value !== rq.value) q.value = rq.value;
+            line.dataset.moveKey = t6MoveKey(rec);
+            // A movement dated in a locked month is shut like its record. A
+            // signed line is shut by the sign-off code, which owns that class.
+            if (line.dataset.rowVer !== '1') line.classList.toggle('mjm-locked', rec.classList.contains('mjm-locked'));
+            const dupe = rec.classList.contains('bg-[#fff5f5]');
+            const done = t6TransferRecComplete(rec);
+            line.classList.toggle('border-[#efe6d6]', done && !dupe);
+            line.classList.toggle('border-[#e8b84b]', !done);
+            line.classList.toggle('border-[#a83020]', dupe);
+            line.classList.toggle('bg-white', done && !dupe);
+            line.classList.toggle('bg-[#fffaf0]', !done);
+            line.classList.toggle('bg-[#fff5f5]', dupe);
+            const note = line.querySelector('.t6-mv-note');
+            const src = rec.querySelector('.t6-tr-todo');
+            if (note) {
+                note.innerText = src ? src.innerText : '';
+                note.className = 't6-mv-note text-[9px] font-black uppercase tracking-widest pt-1 ' +
+                    (src ? (dupe ? 'text-[#a83020]' : 'text-[#a8742a]') : 'hidden');
+            }
+        }
+
+        /* THE P-R CULLING ROWS ARE A LIST OF THEIR OWN AGAIN (the office, Dec
+           2026: "我要和main plot culling 一样 只不过变成R-plot, 只是比main plot
+           culling 多了一个column 在第一排 from which plot"). For a day each
+           "-R" row was nested under the movement that filled it; a row has a
+           From Plot column now, which says the same thing in the layout the
+           Main Culling list already uses. This puts back any row a slot is
+           still holding (a page drawn by the nesting build) and removes the
+           slots. Idempotent. */
+        function t6NestDestRows() {
+            const tr = document.getElementById('t6-plot-rows-transferplot');
+            if (!tr) return;
+            document.querySelectorAll('.t6-tr-dest-slot').forEach(slot => {
+                const row = slot.querySelector('.t6-plot-row');
+                if (row) tr.appendChild(row);
+                if (slot._t6Rec) slot._t6Rec._t6Slot = null;
+                slot.remove();
+            });
+            const any = Array.from(tr.querySelectorAll(':scope > .t6-plot-row')).some(r => !r.classList.contains('hidden'));
+            ['t6-pr-leftover-head', 't6-pr-leftover-cols'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('t6-pr-none');
+            });
+            const empty = document.getElementById('t6-transferplot-empty');
+            if (empty) empty.classList.toggle('hidden', any);
         }
 
         /** Press the quantity: how much came from where. */
@@ -16911,10 +18017,9 @@ Thank you.`;
                 /* A "-R" row shows this beside its name and hides it at nought;
                    a main row shows it in its own column and dashes it. Same
                    class either way, so the figure stays live on both. */
-                const isR = !!(t6_plotData[rowIdx] && t6_plotData[rowIdx].isTransferRow);
-                movedDisp.innerText = moved ? t6Fmt(moved) : (isR ? '0' : '—');
-                movedDisp.classList.toggle('text-[#0891b2]', moved > 0 || isR);
-                movedDisp.classList.toggle('text-[#c9bda8]', moved === 0 && !isR);
+                movedDisp.innerText = moved ? t6Fmt(moved) : '—';
+                movedDisp.classList.toggle('text-[#0891b2]', moved > 0);
+                movedDisp.classList.toggle('text-[#c9bda8]', moved === 0);
             }
             rowEl.querySelectorAll('.t6-movedout-cell')
                  .forEach(el => el.classList.toggle('hidden', !moved));
@@ -16997,9 +18102,14 @@ Thank you.`;
            DOM and keeps saving regardless of which panel is showing. */
         function switchT6SubTab(name) {
             const panels = ['main', 'transferdata', 'transferplot'];
+            /* Transfer data and P-R Culling are ONE tab now: either name
+               shows both panels and lights the one button. */
+            const merged = (name === 'transferdata' || name === 'transferplot');
+            const shown = (n) => merged ? (n === 'transferdata' || n === 'transferplot') : n === name;
+            if (merged) name = 'transferdata';
             panels.forEach(n => {
                 const panel = document.getElementById(`t6-subpanel-${n}`);
-                if (panel) panel.classList.toggle('hidden', n !== name);
+                if (panel) panel.classList.toggle('hidden', !shown(n));
                 const btn = document.getElementById(`t6-subtab-btn-${n}`);
                 if (btn) {
                     btn.className = 't6-subtab-btn px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-colors ' +
@@ -17156,6 +18266,19 @@ Thank you.`;
             const ss = t6Sessions(idx);
             if (i === 0) return;              // day one is the row's own boxes
             ss.splice(i, 1);
+            /* The day's maps are NOT thrown away: they move to the row's own
+               chip, and the maps of the days after it move down a day. */
+            const rowId = `t6-row-${idx}`;
+            const docs = t6DocsOf(rowId);
+            if (docs.length) {
+                docs.forEach(d => {
+                    const dd = Number(d.day) || 0;
+                    if (dd === i) d.day = 0;
+                    else if (dd > i) d.day = dd - 1;
+                    if (ss.length === 1) d.day = 0;
+                });
+                _t6DocsDirty = true;
+            }
             // One day left is no split at all: fold it back into the row's
             // own boxes and leave the plot looking like every other one.
             if (ss.length === 1) {
@@ -17216,7 +18339,7 @@ Thank you.`;
             if (!dateHost || !mapHost) return;
             const ss = t6Sessions(idx);
             if (addBtn) addBtn.classList.toggle('hidden', ss.length >= 2);
-            if (ss.length < 2) { dateHost.innerHTML = ''; mapHost.innerHTML = ''; return; }
+            if (ss.length < 2) { dateHost.innerHTML = ''; mapHost.innerHTML = ''; t6PaintDocChip(`t6-row-${idx}`); return; }
 
             const extra = ss.slice(1);
             dateHost.innerHTML = `
@@ -17239,6 +18362,10 @@ Thank you.`;
                                 placeholder="Qty"
                                 class="input-style t6-cull-part-qty !text-[11px] !py-1 !px-1 !rounded-lg !text-center w-full max-w-[48px]"
                                 title="How many came out on that day">
+                            <button type="button" id="t6-row-${idx}-doc-chip-d${n + 1}"
+                                onclick="onT6DocChip('t6-row-${idx}', ${n + 1})"
+                                class="t6-doc-chip mjm-always-open shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]"
+                                title="Attach the drone map of this day">＋</button>
                             <button type="button" onclick="removeCullSession(${idx}, ${n + 1})"
                                 class="shrink-0 w-7 h-7 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] text-xs font-black flex items-center justify-center hover:bg-[#fff5f5]"
                                 title="Remove this day">✕</button>
@@ -17250,6 +18377,7 @@ Thank you.`;
                          class="mt-0.5 pt-1 border-t border-[#e8dcc8] w-full text-center text-[15px] font-black text-[#a83020] leading-none"></div>
                 </div>`;
             syncCullSessionTotal(idx);
+            t6PaintDocChip(`t6-row-${idx}`);
             if (focusLast) {
                 const el = document.getElementById(`t6-s-${idx}-${ss.length - 1}-d`);
                 if (el) el.focus();
@@ -17262,6 +18390,12 @@ Thank you.`;
             const p = t6_plotData[idx];
             // Main plots live on Main Culling; a "-R" plot on P-R Culling.
             switchT6SubTab(p && p.isTransferRow ? 'transferplot' : 'main');
+            // A "-R" row sits under its movement, inside a card that may be folded.
+            const body = row.closest('[id$="-tr-body"]');
+            if (body && body.classList.contains('hidden')) {
+                const m = /^t6-row-(\d+)-tr-body$/.exec(body.id);
+                if (m) toggleT6TransferPanel(parseInt(m[1], 10));
+            }
             // Nothing to unfold: the row is one line and everything on it is
             // already keyable. Getting there is all that is left to do.
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -17871,10 +19005,11 @@ Thank you.`;
                named one map to swap, so four files would silently add three
                they did not ask for. */
             const replacing = (_t6ReplaceAt != null && _t6ReplaceRow === rowId);
+            const day = _t6UploadDay; _t6UploadDay = 0;
             if (replacing) {
-                if (files[0]) await processT6Doc(files[0], rowId);
+                if (files[0]) await processT6Doc(files[0], rowId, day);
             } else {
-                await Promise.all(files.map(f => processT6Doc(f, rowId)));
+                await Promise.all(files.map(f => processT6Doc(f, rowId, day)));
             }
             input.value = '';
         }
@@ -17901,8 +19036,9 @@ Thank you.`;
            reader could not read, answers null — and nothing is offered,
            which is the only honest thing to do about a map that is not
            there. */
-        function processT6Doc(file, rowId) {
-            if (document.getElementById(rowId)?.classList.contains('mjm-locked')) { alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.'); return Promise.resolve(null); }
+        function processT6Doc(file, rowId, day) {
+            day = day || 0;
+            if (!day && document.getElementById(rowId)?.classList.contains('mjm-locked')) { alert('This row is dated in a locked month (Month Lock Calendar, System Settings) and cannot be changed.'); return Promise.resolve(null); }
             return new Promise((resolve) => {
                 const reader = new FileReader();
                 reader.onerror = function () {
@@ -17919,11 +19055,11 @@ Thank you.`;
                         // what they wrote about where it was flown.
                         at = _t6ReplaceAt;
                         list[at] = { name: file.name, base64: e.target.result, isImg,
-                                     note: list[at].note || '' };
+                                     note: list[at].note || '', day: list[at].day || 0 };
                         _t6ReplaceAt = null; _t6ReplaceRow = '';
                     } else {
                         at = list.length;
-                        list.push({ name: file.name, base64: e.target.result, isImg, note: '' });
+                        list.push({ name: file.name, base64: e.target.result, isImg, note: '', day });
                     }
                     t6SetDocs(rowId, list);
                     // Held in memory until saveTab6, exactly as the bag counts
@@ -17983,6 +19119,7 @@ Thank you.`;
            to replace. */
         function replaceT6Doc(rowId, idx) {
             closeDocViewer();
+            _t6UploadDay = 0;
             _t6ReplaceRow = rowId;
             _t6ReplaceAt = (idx == null ? 0 : Number(idx));
             document.getElementById(`${rowId}-doc-input`)?.click();
@@ -18633,7 +19770,15 @@ Thank you.`;
          reads a card as signed while another reads it as not. */
       function _rowSig(stage, key) {
         if (!stage || !key) return null;
-        return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key) || null;
+        return rowVerifs[stage + '::' + key] || _t3TraySig(stage, key)
+            || rowVerifs[stage + '::' + _t6LegacyTransferKey(key)] || null;
+      }
+      /* A movement key (SRC|transfer|DEST|DATE) is also covered by a
+         signature over its whole source card from before movements were
+         signed one by one (SRC|transfer). '' for any other key. */
+      function _t6LegacyTransferKey(key) {
+        const m = /^(.*?\|transfer)\|/i.exec(String(key || ''));
+        return m ? m[1] : '';
       }
 
       /* Every tray-level row behind a card, by id. A card signed or
@@ -18744,6 +19889,14 @@ Thank you.`;
                     const i = parseInt(String(el.id).replace('t6-row-', '').replace('-tdata', ''), 10);
                     const p = (typeof t6_plotData !== 'undefined' && t6_plotData[i]) || null;
                     if (p) rows.push({ el, key: `${String(p.plot || '').trim().toUpperCase()}|transfer` });
+                  });
+                  /* And every movement drawn under a P-R Culling row, each a
+                     signature of its own: SRC|transfer|DEST|DATE. */
+                  document.querySelectorAll('.t6-move-line').forEach(el => {
+                    const row = el.closest('.t6-plot-row');
+                    if (row && row.classList.contains('hidden')) return;
+                    const key = (typeof t6MoveKey === 'function') ? t6MoveKey(el._t6Rec) : '';
+                    if (key) rows.push({ el, key });
                   });
                   return rows;
                 }
@@ -19000,9 +20153,19 @@ Thank you.`;
          and buttons are never disabled here anyway — and so does anything
          carrying `.mjm-review-allow` or `.mjm-always-open`, for the reasons
          those two marks already exist. */
+      /* A "-R" plot row now sits INSIDE the Transfer Data card of the plot
+         that sent to it (t6NestDestRows). It is a row of its own with its own
+         signature, so the card's lock, chips and fields stop at it. */
+      function _rowOwns(el, node) {
+        /* So does a movement line under a P-R row, and the way to add one:
+           each line is signed on its own, and adding a movement in is not
+           part of the "-R" row's culling. */
+        const r = node.closest('.t6-plot-row, .t6-move-line, .t6-move-add');
+        return !r || r === el || !el.contains(r);
+      }
       function _rowLockFields(el) {
         return Array.from(el.querySelectorAll('input, select, textarea')).filter(i =>
-          i.type !== 'file' && i.type !== 'hidden'
+          _rowOwns(el, i) && i.type !== 'file' && i.type !== 'hidden'
           && !i.closest('.mjm-row-review')
           && !i.classList.contains('mjm-review-allow') && !i.closest('.mjm-review-allow')
           && !i.classList.contains('mjm-always-open') && !i.closest('.mjm-always-open'));
@@ -19024,7 +20187,7 @@ Thank you.`;
           if (el.dataset.rowVerWas !== '1') el.classList.remove('mjm-locked');
           el.dataset.rowVer = '';
           delete el.dataset.rowVerWas;
-          Array.from(el.querySelectorAll('[data-rowver-off]')).forEach(i => {
+          Array.from(el.querySelectorAll('[data-rowver-off]')).filter(i => _rowOwns(el, i)).forEach(i => {
             i.disabled = false;
             delete i.dataset.rowverOff;
           });
@@ -19039,7 +20202,8 @@ Thank you.`;
         cfg().forEach(({ el, key }) => {
           if (!el || !key) return;
           const fullKey = stage + '::' + key;
-          const rej = rejections[fullKey];
+          const legacy = _t6LegacyTransferKey(key);
+          const rej = rejections[fullKey] || (legacy ? rejections[stage + '::' + legacy] : null);
           const ver = _rowSig(stage, key);
           /* BEFORE THE `sig` EARLY RETURN BELOW, and on every pass. That
              return exists so the MutationObserver on this tab does not loop,
@@ -19049,12 +20213,17 @@ Thank you.`;
              observer (childList) does not watch. */
           _setRowVerLock(el, !!ver && !rej);
           const sig = rej ? 'rej:' + (rej.remark || '') : ver ? 'ver:' + (ver.last_edited_by || ver.created_at || '1') : 'none';
-          let box = el.querySelector(':scope > .mjm-row-review, :scope .mjm-row-review');
+          let box = el.querySelector(':scope > .mjm-row-review')
+                 || Array.from(el.querySelectorAll('.mjm-row-review')).find(b => _rowOwns(el, b)) || null;
           if (box && box.dataset.sig === sig) return;
           if (!box) {
             box = document.createElement('div');
             box.className = 'mjm-row-review';
-            el.appendChild(box);
+            /* A P-R row's own sign-off sits right under the row, above its
+               transfer data — never at the foot, where it read as signing
+               the transfers (the office chose this, Dec 2026). */
+            const mv = el.querySelector(':scope > .t6-moves');
+            if (mv) el.insertBefore(box, mv); else el.appendChild(box);
           }
           box.dataset.sig = sig;
           const k = encodeURIComponent(key);
@@ -19570,7 +20739,7 @@ Thank you.`;
           const day = lab && lab.nextElementSibling ? lab.nextElementSibling.textContent.trim() : '';
           if (day && day !== '—' && day !== '-') return true;
         } else {
-          const dateInput = el.querySelector('.cull-date, .t5-cull-date, .t6-cull-date');
+          const dateInput = el.querySelector('.cull-date, .t5-cull-date, .t6-cull-date, .t6-mv-date');
           if (dateInput && dateInput.value) return true;
         }
         // Anything typed into the row counts as keyed by hand.
@@ -19670,8 +20839,19 @@ Thank you.`;
         const key   = decodeURIComponent(keyEnc);
         const batch = currentBatchId();
         if (!batch || !key) return;
-        const mapKey = STAGE_BY_TAB[tabIdx] + '::' + key;
-        if (!confirm('Remove the verification on this row?')) return;
+        let mapKey = STAGE_BY_TAB[tabIdx] + '::' + key;
+        /* A movement covered only by the OLD whole-card signature: the
+           signature that comes off is that one, and it covered every movement
+           out of the same plot, so they all need verifying again. */
+        const legacy = _t6LegacyTransferKey(key);
+        const legacyKey = legacy ? STAGE_BY_TAB[tabIdx] + '::' + legacy : '';
+        if (!rowVerifs[mapKey] && legacyKey && rowVerifs[legacyKey]) {
+          if (!confirm('This movement was verified together with every movement out of ' +
+                       legacy.split('|')[0] + ' before movements were verified one by one.\n\n' +
+                       'Removing it removes that signature, so the other movements out of ' +
+                       legacy.split('|')[0] + ' will need verifying again. Continue?')) return;
+          mapKey = legacyKey;
+        } else if (!confirm('Remove the verification on this row?')) return;
         /* The delete is CHECKED. It used to be fire-and-forget: a delete the
            database refused left the row showing unverified on this screen
            while the sign-off stayed on the record — and the batch list, which

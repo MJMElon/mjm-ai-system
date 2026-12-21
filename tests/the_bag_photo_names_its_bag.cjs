@@ -70,6 +70,7 @@ function bagSvg(url) {
     + o + `</svg>`;
 }
 
+async function safe(fn, d) { try { return await fn(); } catch (e) { console.log("  (threw: " + e.message + ")"); return d; } }
 async function openPage(browser, audits) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   page.on('pageerror', e => { if (!/MJMReview/.test(e.message)) console.log('  [page error] ' + e.message); });
@@ -249,6 +250,65 @@ const press = (page, sel) => page.evaluate(s => {
   s = await lb(page);
   check('…and Escape still closes it', s.open, false);
   await page.close();
+
+  console.log('\n7b. An arrow off a CHANGED bag asks: Save, Don\u2019t save or Cancel');
+  {
+    const pg = await openPage(browser, AUDIT_ROWS);
+    const first = await rowOf(pg, 'MJ22');
+    await pg.evaluate(id => window.viewBagPhoto(id), first);
+    const dirtyAndNext = () => pg.evaluate(() => {
+      const L = document.getElementById('seed-photo-lightbox');
+      L._edit = Object.assign(L._edit || {}, { dirty: true });
+      L.querySelector('.seed-lb-next').click();
+      const a = L.querySelector('.seed-lb-ask');
+      return { ask: a && getComputedStyle(a).display !== 'none',
+               title: a ? a.querySelector('.seed-lb-ask-t').textContent : '',
+               bag: L.querySelector('.seed-lb-bag').textContent.trim() };
+    });
+    let r = await safe(dirtyAndNext, {});
+    check('pressing next with changes opens the question, not the next bag', [r.ask, r.bag], [true, 'MJ22']);
+    checkTrue('…naming the bag', /MJ22/.test(r.title || ''));
+    r = await safe(() => pg.evaluate(() => {
+      const L = document.getElementById('seed-photo-lightbox');
+      L.querySelector('.seed-lb-ask-cancel').click();
+      return { ask: getComputedStyle(L.querySelector('.seed-lb-ask')).display !== 'none',
+               bag: L.querySelector('.seed-lb-bag').textContent.trim(), open: L.style.display === 'flex' };
+    }), {});
+    check('Cancel stays on the bag, still open', [r.ask, r.bag, r.open], [false, 'MJ22', true]);
+    r = await safe(dirtyAndNext, {});
+    r = await safe(async () => {
+      await pg.evaluate(() => {
+        window.__saved = 0;
+        window._seedEditSave = async o => { window.__saved = o && o.stay ? 2 : 1; return true; };
+        document.querySelector('#seed-photo-lightbox .seed-lb-ask-save').click();
+      });
+      await pg.waitForTimeout(300);
+      return pg.evaluate(() => { const L = document.getElementById('seed-photo-lightbox');
+        return { saved: window.__saved, bag: L.querySelector('.seed-lb-bag').textContent.trim(),
+                 ask: getComputedStyle(L.querySelector('.seed-lb-ask')).display !== 'none', open: L.style.display === 'flex' }; });
+    }, {});
+    check('Save saves (staying open) and goes on to the next bag', [r.saved, r.bag, r.ask, r.open], [2, 'MJ23', false, true]);
+    r = await safe(dirtyAndNext, {});
+    r = await safe(async () => {
+      await pg.evaluate(() => { window.__saved = 0; document.querySelector('#seed-photo-lightbox .seed-lb-ask-drop').click(); });
+      await pg.waitForTimeout(300);
+      return pg.evaluate(() => ({ saved: window.__saved,
+        bag: document.querySelector('#seed-photo-lightbox .seed-lb-bag').textContent.trim() }));
+    }, {});
+    check('Don\u2019t save writes nothing and goes on', [r.saved, r.bag], [0, 'MJ25']);
+    r = await safe(async () => {
+      await pg.evaluate(() => {
+        const L = document.getElementById('seed-photo-lightbox');
+        L._edit = Object.assign(L._edit || {}, { dirty: true });
+        L.querySelector('.seed-lb-prev').click();
+      });
+      await pg.keyboard.press('Escape');
+      return pg.evaluate(() => { const L = document.getElementById('seed-photo-lightbox');
+        return { ask: getComputedStyle(L.querySelector('.seed-lb-ask')).display !== 'none', open: L.style.display === 'flex' }; });
+    }, {});
+    check('Escape over the question closes only the question', [r.ask, r.open], [false, true]);
+    await pg.close();
+  }
 
   console.log('\n8. One bag with a photo is no sequence at all');
   const one = await openPage(browser, [AUDIT_ROWS[1], AUDIT_ROWS[2]]);

@@ -41,6 +41,17 @@ const CLAIM = R('npayroll/npayroll_script.js');
 const SHEET = R('nursery_ops/plot_maintenance_script.js');
 const SQL   = R('shared/RUN_ME_transplant_checked.sql');
 
+/* THE CODE WITH ITS PROSE TAKEN OUT, for the absence checks only. This file
+   explains at length what it does NOT do -- the section head names
+   tpWriteCorrection, tpSendFollow and tpSendConfirm in the paragraph saying
+   they are gone -- and a plain search reads the explanation as the thing
+   itself. That is the house trap, met here the day the door was cancelled.
+   A `//` inside a string is left alone (an http:// in a URL is not a
+   comment); a block comment cannot open against a word character either. */
+const NO_PROSE = SHEET
+  .replace(/(^|[^:\w])\/\*[\s\S]*?\*\//g, '$1')
+  .replace(/(^|[^:\w"'`])\/\/[^\n]*/g, '$1');
+
 function lift(src, header) {
   const at = src.indexOf(header);
   if (at < 0) throw new Error('not in the shipped file: ' + header);
@@ -284,11 +295,35 @@ console.log('\n── 6. the office writes the TICK and never the crew ──');
   yes(/r\.checked_at = was\.at/.test(w), 'a refused write is rolled back on screen');
   yes(/confirm\(/.test(w), 'unchecking asks first, because it takes a row off the claim');
   no(/prompt\(/.test(w), 'and never a prompt — a cancel that looks like a save');
-  /* The whole page must not be a second writer of the record itself. */
+  /* THE OFFICE IS NOT A SECOND WRITER OF THE RECORD -- with ONE exception,
+     and the exception is written down rather than waved through.
+
+     THE RULE IS WHOLE AGAIN, and this section used to hold the one exception
+     to it. Following a corrected Tab 3 figure wrote a correction record --
+     `tpWriteCorrection`, the same crew, the difference as its capacity -- and
+     these checks held it to copying the names off the record it corrected
+     rather than naming anybody. It went with the ledger door the office
+     cancelled (*"直接取消入口A"*): with every send typed by hand there is no
+     Tab 3 figure to follow, so there is nothing to write.
+
+     SO IT IS AN ABSENCE NOW, asserted as hard as the writes were. A later
+     hand giving this page a record writer of its own fails here. */
   const writes = SHEET.match(/from\('nops_transplant_field_records'\)[\s\S]{0,160}/g) || [];
   const bad = writes.filter(x => /\.(insert|upsert|delete)\(/.test(x)
     || /\.update\(\{[^}]*(workers|source_qty|work_date|plot_name)/.test(x));
-  is(bad, [], 'the office page inserts, upserts and deletes nothing in that table');
+  is(bad, [], 'the office page writes no record of its own at all');
+  /* ASKED OF THE CODE WITH THE PROSE OUT -- and the strip is CHECKED first,
+     because an absence asked of a region the stripper swallowed passes for
+     the worst possible reason. */
+  yes(NO_PROSE.length > SHEET.length * 0.5 && /function tpAddGo\(\)/.test(NO_PROSE),
+      'the prose strip left the code standing');
+  is((NO_PROSE.match(/tpWriteCorrection/g) || []).length, 0,
+     'the correction writer is gone with the door that reached it');
+  /* ASKED OF THE FUNCTION, never of the name: `pay.tpSendConfirm` is the
+     LABEL on the Add panel own Confirm button and is perfectly live. A check
+     on the bare word reads a button caption as the deleted press. */
+  no(/function tpSendFollow|function tpSendConfirm|tpSendFollow\(|tpSendConfirm\(\)/.test(NO_PROSE),
+     'and so are the two presses that reached it');
 }
 
 console.log('\n── 7. the sheet totals what the claim pays ──');

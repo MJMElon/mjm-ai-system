@@ -20,7 +20,16 @@
        NODE_PATH=/opt/node-tools/node_modules node tests/the_2nd_cull_month_step_changes_the_rows.cjs
 
    SECTION 1 IS THE CONTROL and the rest means nothing without it: December
-   must still read Completed, as it does on the screen the office approved.  */
+   must still read Completed, as it does on the screen the office approved.
+
+   THE FIXTURE IS PINNED TO THE REAL CLOCK AND WILL GO STALE, which is worth
+   knowing before anybody reads a red run here as a fault in the page. The
+   months are hard dates — November and December 2026, January 2027 — and the
+   page opens on whatever month it is today, so section 1 only lands while
+   that is December 2026 (from the 7th). Section 2 leans on it twice over:
+   January is a month that has NOT OPENED YET only while today is before
+   7 January 2027. Re-dating the three lists, or installing a fixed clock,
+   is what brings it back; the rules under test have not moved.             */
 const { chromium } = require('playwright');
 let pass = 0, fail = 0;
 const is = (got, want, name) => {
@@ -174,7 +183,12 @@ const listed = (page) => page.evaluate(() =>
   await settle(page);
   s = await safe(() => strip(page), {});
   is(s.month, 'January 2027', 'the strip follows the stepper to January 2027');
-  is(s.status, 'Not yet complete', 'and a month with a row still owed says so');
+  /* The office, over this very screen: *"还没到的不可以写not yet complete
+     要写 task not yet open"*. NOT YET COMPLETE is an accusation about a month
+     nobody is late for and nobody can start, and it sat in amber over three
+     cells saying OPENS ON THE 7TH — the pill and the cells beside it answering
+     the same question two ways. */
+  is(s.status, 'Task not yet open', 'a month that has not opened yet is NOT "not yet complete"');
   ok(/Opens on the 7th/.test(s.cells || ''), 'January, whose cases are not open yet, says when they open');
   ok(!/NLS-0011/.test(s.cells || ''), 'and December\u2019s case is NOT left standing under January');
   ok((await safe(() => page.evaluate(() => window.__statusMonths), [])).includes('2027-01'),
@@ -199,7 +213,10 @@ const listed = (page) => page.evaluate(() =>
   await settle(page);
   s = await safe(() => strip(page), {});
   is(s.month, 'November 2026', 'stepping back reaches November 2026');
-  is(s.status, 'Not yet complete', 'November, nothing culled, is not complete');
+  /* THE CONTROL for the answer above. A month that HAS opened and still owes
+     work is genuinely not complete, and must go on saying so — a build that
+     simply renamed the amber pill would pass section 2 and be wrong here. */
+  is(s.status, 'Not yet complete', 'CONTROL: November, open and nothing culled, IS not complete');
   ok(/NLS-0009/.test(s.cells || ''), 'and the strip shows NOVEMBER\u2019s own case');
   ok(!/NLS-0011|NLS-0012/.test(s.cells || ''), 'and not December\u2019s');
 
@@ -243,7 +260,7 @@ const listed = (page) => page.evaluate(() =>
   is(during.status, '', 'and says NOTHING about it rather than carrying December\u2019s pill over');
   await page.evaluate(() => { window.__hold = 0; });
   await settle(page);
-  is((await safe(() => strip(page), {})).status, 'Not yet complete', 'and answers once the rows land');
+  is((await safe(() => strip(page), {})).status, 'Task not yet open', 'and answers once the rows land');
 
   // ---- 6. THE LEDGER IS READ ONCE, not once a month. This is what makes the
   //         step quick enough that most presses never reach the dim at all.

@@ -992,6 +992,12 @@ function _losVerKey(mapKey) {
   const bar   = rest.indexOf('|');
   const head  = bar < 0 ? rest : rest.slice(0, bar);
   const tail  = bar < 0 ? '' : rest.slice(bar + 1).toLowerCase();
+  /* One MOVEMENT signed on its own (Dec 2026): 'SRC|transfer|DEST|DATE'.
+     Kept whole, so it can never collapse into the plot's culling key. */
+  if (tail.indexOf('transfer|') === 0) {
+    const parts = rest.split('|');
+    return { stage, key: _losPlotKey(head) + '|TRANSFER|' + _losPlotKey(parts[2] || '') + '|' + String(parts[3] || '').slice(0, 10) };
+  }
   return { stage, key: _losPlotKey(head) + (tail === 'transfer' ? '|TRANSFER' : '') };
 }
 
@@ -1100,7 +1106,15 @@ function _losLineSigned(l, ctx) {
   if (ctx.stageSigned.has(batch + '::' + stage)) return true;
   if (!LOS_ROW_STAGES[stage]) return false;
   const rowKey = _losLineRowKey(l);
-  return !!rowKey && ctx.rowSigned.has(batch + '::' + stage + '::' + rowKey);
+  if (!rowKey) return false;
+  if (ctx.rowSigned.has(batch + '::' + stage + '::' + rowKey)) return true;
+  /* A movement signed on its own: the source card key, then where it went
+     and the day, exactly as the batch page builds it. */
+  if (l.transaction_type === 'Cull3_Transfer') {
+    const mv = rowKey + '|' + _losPlotKey(l.plot_name) + '|' + String(l.transaction_date || '').slice(0, 10);
+    return ctx.rowSigned.has(batch + '::' + stage + '::' + mv);
+  }
+  return false;
 }
 
 function _losHeld(r, groups) {

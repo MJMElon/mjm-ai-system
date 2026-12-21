@@ -58,6 +58,24 @@ What that SQL should be:
   NOT EXISTS`. Somebody will run it twice.
 - **Ending in a check** that prints what should have happened, so they can see
   it worked rather than hoping. Say what a good result looks like.
+- **A CHECK THAT COUNTS IS NOT A CHECK OF THE THING, and row-level security is
+  where that bites.** `RUN_ME_transplant_sends.sql` ended in `policies 2`,
+  printed `VERDICT ready`, and had written `USING (true)` on both of them —
+  two policies and **no gate at all**, on a table the one beside it closes with
+  `_mjm_ops_staff()`. Every signed-in account could read and write it, customer
+  logins among them, and the result said READY. So a check of a policy prints
+  **who it lets in** and the verdict REFUSES the open answer where the gate
+  function exists: `coalesce(qual, '') LIKE '%_mjm_ops_staff%'` against
+  `btrim(coalesce(qual, '')) = 'true'`, no regex, no escapes.
+- **AND THE WRAPPER IS NOT THE GATE.** That file asked whether
+  `_mjm_close_table` exists and fell to its open branch when it did not — but
+  this database HAS `_mjm_ops_staff()` and no wrapper, so the fallback was
+  reached on a database perfectly able to close the table properly. A new
+  table asks for the FUNCTION in its own right, and the open branch is the
+  last resort it was meant to be. **Read the policies of the table beside it
+  before writing any of this**, and compare the two clause for clause
+  afterwards — that comparison is what found it, half an hour after the file
+  had been run on the live database and reported ready.
 - **One result set.** The SQL Editor shows only the LAST statement's result, so
   a file of nine queries answers eight questions into the void. UNION ALL them.
 - **Survives a paste.** The editor is not psql: it has choked on a regular
@@ -4770,6 +4788,78 @@ by running down it for the row that disagrees, and a thumbnail against
 every bag is what stops that working. The mismatch keeps its picture open
 because it is the row to look at.
 
+### Moving a yellow corner offers RECOUNT on the photo itself
+
+*"我移动黄色角 底下要有button可以按recount"*. In the dot editor (View on a
+bag), dragging a corner only decides which dots COUNT; a seed the first
+count cut off stays undotted. So once a corner has moved off the outline
+the dots were counted with (`ed.countedQuad`), the bar offers **Recount**
+(`_seedEditRecount`): the clean frame is counted again by the same
+`_seedCountLocal`, inside the outline as it now stands, and its dots replace
+the ones on screen. Nothing is written until Save count; Undo all goes back
+to what the bag opened on; dots tapped by hand are replaced, so it asks
+first. Section 3b of `tests/the_photo_is_the_count.cjs`. Nothing to run in
+the database.
+
+### A bag with a photo is the chip and a small bin, nothing else
+
+*"recount不用 view也不用 因为我可以直接按图片 把垃圾桶放小小在图片左边就好
+delete了才要出现upload new"*. With a photo, `renderBagVerify` hides the row
+button and shows `.t8-photo-actions`: a small bin (`.t8-photo-del`) to the
+LEFT of the thumbnail, the thumbnail wrapped in a `mjm-review-allow` button
+that opens the photo (ticking dots and corners happen there). Matched rows
+show the chip too, since View is gone. Delete clears the count and photo and
+**Count Seeds** comes back, which is the way to a new photo. A photo whose
+dots were never kept cannot be ticked; delete it and count again.
+
+### The editor bar sits UNDER the photo
+
+*"底下的挡住我视线"*: the Recount / Undo all / Save count bar was absolute over
+the foot of the picture, so the last row of seeds and corner 4 were behind
+it. While the dot editor is open the lightbox is padded 118px at the bottom
+(`_seedLightboxShow`), so the photo shrinks to fit above the bar; the plain
+photo view goes back to 24px. Checked at a 900 x 620 window in
+`tests/the_photo_is_the_count.cjs`.
+
+### An arrow off a changed bag asks Save, Don't save or Cancel
+
+*"如果我移动了 然后按右边箭头 要有pop out 问我 save or unsave"*. With dots
+or corners changed, ‹ › (and the arrow keys) open `.seed-lb-ask` over the
+photo instead of a confirm: **Save** runs `_seedEditSave({ stay: true })`,
+which saves exactly as Save count does but keeps the lightbox open and
+uploads behind it, then goes to the next bag; **Don't save** goes on and
+writes nothing; **Cancel** (or Esc) stays. Section 7b of
+`tests/the_bag_photo_names_its_bag.cjs`. Nothing to run in the database.
+
+### An old photo is made tickable by Recount on the photo
+
+A photo counted before the dots were stored opens flat with no dots to tick,
+and the row has no Recount any more. If the row kept its clean frame
+(`SrcUrl:`), the photo opens with a bar underneath carrying **Recount**
+(`.seed-lb-makebar`), which runs `recountBagPhoto` on the clean frame and
+opens the editor. Not offered on a locked tab, nor on a photo with no clean
+frame (delete it and take a new one).
+
+### A dark table round the paper does not fill the paper
+
+Bag 17835 read **AI counted 0**: the tray lay on a dark green cloth, which
+step 1 takes as dark and neutral (35,54,48), so the white sheet was cut off
+from the border and the hole fill made the whole sheet one blob, too big to
+be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
+That photo counts 222 of 250: the light grey seeds at the far top are still
+missed, and are added by tapping. Nothing to run in the database.
+
+### Two dots closer than half a seed are ONE seed
+
+A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
+`_seedCountLocal` splits a big blob where the distance map has more than one
+peak, and it could find two peaks a pixel or two apart on one seed: they draw
+as one dot and count as two. So the counter keeps its points in pixels and
+drops a point closer than half a seed (`sqrt(med / PI)`, the radius of a
+median blob) to one already kept. Two real seeds touching sit about a seed
+apart and stay two. Saved counts do not move; only a new count or a Recount
+uses it. Nothing to run in the database.
+
 ### Recount asks WHICH, and it counts the CLEAN frame
 
 The button opened the camera, every time. So an AI count that came back
@@ -4846,6 +4936,153 @@ the previous page**, each by NAME — every reader is guarded and answers a
 sentence where the element is not there, or the harness dies on the first
 missing one and the rest go unasked. `SHOT=/path.png` draws it, a check
 being unable to read a layout.
+
+### AND THE PICTURE IS THE COUNT: tick a dot off and the figure follows
+
+Three sentences in one message, and they are one change:
+
+> *"当我按进去这个招牌 我可以tick and untick 那个红点 也可以adjust四个角落"*
+>
+> *"所以当我按recount进入图二的界面是 只需要保留count this photo again, take
+> a new photo, upload photo, 因为mark corner 已经换去步骤一了"*
+>
+> *"图三的号码也不需要手动key了 直接用red dot的数量"*
+
+**THE COUNT WAS A PICTURE AND A NUMBER THAT COULD NOT ANSWER EACH OTHER.**
+A seed the machine missed, or a shadow it counted twice, left exactly one
+way out — Recount, which throws away every dot that was right to fix the one
+that was wrong — and the office then keyed the figure they believed into a
+box of its own, so the number on the row and the dots on the photo were two
+answers nobody could reconcile. The photo opens as a CANVAS now: tap a seed
+to add or remove it, drag a numbered corner to move the outline, and the
+audited figure is what is left.
+
+**ONE RULE, AND IT IS THE COUNTER'S OWN: the count is the dots INSIDE the
+outline.** `_seedInsidePoly` is the very predicate `_seedCountLocal` filters
+with, so what this screen counts and what the machine counted cannot come to
+disagree.
+
+**THAT IS ALSO WHAT MAKES A CORNER WORTH DRAGGING, and it is the decision
+rather than a detail of it.** Moving one re-runs nothing and deletes nothing:
+dots that fall outside leave the count and go hollow, dots that come inside
+join it and go solid. So it is REVERSIBLE — drag the corner back and they
+return — and a tray outline that was wrong can be put right without losing a
+single tap. The two alternatives were both worse: re-counting inside the new
+corners throws away the hand ticks, and deleting the dots that fall outside
+cannot be undone. **A dot left outside is KEPT and not deleted**, because
+somebody put it there, and it is drawn the way a dot the pixel check dropped
+is drawn — both mean one thing, a seed that is not in the figure.
+
+**THE AUDITED FIGURE IS THE COUNT, EXCEPT WHERE SOMEBODY KEYED A DIFFERENT
+ONE.** Seed Received (Audit) is filled from the dots and stops taking
+keystrokes while it is. On LOAD it fills only an empty box or one that
+already agrees: a row saved reading 248 against a count of 250 is the
+office's own correction of a count they knew was wrong, and writing over it
+would be the page deciding something nobody asked it to — *the field fills an
+empty cell, it never writes over a full one*, one tab along. Such a row keeps
+its figure and stays keyable. `force` is every path where somebody has just
+acted, and there the count wins outright, because making the count IS
+answering the question.
+
+**AND NEITHER STATE EXPLAINS ITSELF IN WORDS** — *"那些字不需要"*. It shipped
+with a line under the box, *FROM THE PHOTO COUNT* or *KEYED BY HAND · THE
+PHOTO COUNTS 231*, and both were the same answer twice: **the box says which
+it is by BEING one or the other**, green and refusing keystrokes or white and
+taking them, and the count the second one quotes is two columns along on the
+verify line already reading *AI counted 231*. What is left is the hover, which
+costs no room and answers the one thing neither state shows — how to change
+the figure. The test asks for `.t8-rec-note` as an ABSENCE, because a later
+hand drawing the line back is how this comes round again.
+
+**THE THUMBNAIL IS A DOOR, NOT THE EVIDENCE** — *"图片我也要缩小 太大了 小图
+就好 像transplant那样小"*. It ran the full width of the column at 160px tall,
+which is most of a bag row for a picture nobody can count seeds in at any
+size. It is the same small square chip Transplanting's own drone map is
+(`t3-map-open`, `w-20 h-20`), cover-cropped to match, and a tap on it — or
+View beside it — opens the full photo, which is where the dots are read and
+ticked. **A matched row still shows no chip at all**, which is unchanged and
+is why the mismatch row is the one that has one. The test reads the size off
+the SOURCE and compares the two chips rather than pinning 80 here: *like
+transplant* is the ask, and a number typed into a check is two sizes that
+drift apart the day either moves.
+
+**THE DOTS HAD TO SURVIVE A SAVE**, or the office opens yesterday's report
+and the one thing they were promised is not there — the count alone cannot
+bring them back. They go in the remark as `Dots:` and `Quad:`, each
+coordinate TWO base-36 characters (36² = 1296, so 0–1000 fits), four per dot,
+about 1 KB for a bag of 250 and no space in it, which is what the remark's
+own key:value shape needs. Capped at `SEED_DOTS_MAX` as a seatbelt: past it
+the COUNT is still stored and only the ticking is lost.
+
+**A ROW WHOSE DOTS WERE NEVER KEPT OPENS EXACTLY AS IT ALWAYS DID** — a flat
+picture — because nothing can take dots back out of a JPEG. Three things have
+to be there and each absent one is a different sentence rather than a dead
+screen: the dots, the CLEAN frame (dots are drawn here, and a picture that
+already carries them would wear two sets), and the OUTLINE, without which
+every dot counts and the corners are simply not offered.
+
+**A TICK NOT SAVED MUST NOT GO QUIETLY.** The ✕ and Esc ask; the BACKDROP
+does nothing while there are changes, which is the rule the FC Portal's own
+scanned-DO form already follows — *the backdrop closing threw away a signed
+form*. Stepping to the next bag asks too. With nothing changed all of them
+close as they always have, and **Undo all** goes back to the dots the bag was
+opened on, because the way back from a mis-tap must not be Recount.
+
+**THE RE-BAKE RUNS BEFORE ANYTHING IS WRITTEN**, and that is not tidiness:
+assigned first, a drawer that threw would leave the row carrying a NEW figure
+over the OLD dots. It was written the other way round and
+`a_warning_is_not_a_failed_save.cjs` is what found it — the sweep that
+forbids an `'error'` toast saying something was saved, catching a real
+ordering fault through its wording.
+
+**HOW CLOSE IS CLOSE ENOUGH CANNOT BE ANSWERED IN THE PHOTO'S OWN PIXELS.** A
+tray photographed at 3,000 px is shown at about 900, so a target measured on
+the picture is a THIRD of that under the thumb — fiddly on a phone and fine
+on a small test fixture, which is exactly how it goes unnoticed.
+`_seedEditGrab` floors the grab at a finger's worth of SCREEN, and the corner
+is asked before the dots so a handle on a crowd of seeds is still the thing
+under the thumb.
+
+**AND THE CORNERS LEFT THE RECOUNT DIALOG**, which is the second sentence:
+one act in one place, rather than a button that opens a second screen to do
+half of it. **THE AUTOMATIC FALLBACK IS NOT THE BUTTON AND STAYS** — a photo
+whose tray cannot be found still asks for its corners, or it could not be
+counted at all — and the test asserts that as hard as it asserts the button
+is gone.
+
+**AND STRIPPING COMMENTS OUT OF AN HTML FILE IS NOT STRIPPING THEM OUT OF
+JS.** The plain `/* … */` sweep this file is full of **ate 38% of this page**
+— 503,062 characters of 1,320,553 — because `accept="image/*"` is an
+attribute and not a comment opener, and the fake comment it opens runs to the
+next real one, taking the bag row's own markup with it. **An ABSENCE asked of
+a swallowed region passes for the wrong reason**, which is the worst way for
+a check like this to be green. The sweep in this test strips HTML comments
+first (the page's prose quotes the office saying the very words the checks
+forbid), then a block comment only where it does not open against a quote or
+a word character — and then ASKS whether the bag row is still standing, or
+the four checks under it are about whatever survived. **Every source check in
+this repository written the plain way is reading a third of a file.**
+
+**Nothing to run in the database**, and no `?v=` to bump.
+`tests/the_photo_is_the_count.cjs` is 56 checks and **30 fail on the build
+before any of this**, each by NAME. Its taps are REAL MOUSE PRESSES: this screen is a
+canvas, so what is under the finger is arithmetic on the box the picture is
+painted in, and an event dispatched at an element proves nothing about it —
+the lesson the Transfer Data card's Show button taught one tab along. **Every
+section opens with a CONTROL**, because nearly every check is about a figure
+CHANGING: the supplier box must stay keyable, a tap must NOT write to the
+row, a photo with no dots must still open flat, and a hand-keyed 248 must
+still be 248. Without them a build that locked every box, or turned every
+photo into a canvas, would pass the lot.
+
+**AND `tests/seed_count_roundtrip.cjs` WAS DEAD AND IS BACK**, 62 checks. It
+stubbed `window._seedCallGemini` — a function the local-counter pass deleted
+— so the real counter ran on an eleven-byte pretend JPEG, threw, and the file
+died at its first wait with every check under it unasked. **A stub of a
+function that no longer exists is not a stub of anything**, and the same went
+for `#recount-sub`, a line the same pass took off the dialog. It covers this
+change end to end, the `Dots:` round trip included, which is why it was worth
+adopting rather than leaving beside a new file.
 
 ## The seed audit sheet prints, and it carries the damage
 
@@ -5446,7 +5683,7 @@ the hand-keyed box; if it is wrong they overwrite it, and nothing asks them
 anything. **2nd Culling** fills **Dead** (the office: the count is the dead
 seedlings); **3rd Culling** fills **Drone Count** (`.t6-map-qty`), and 3rd
 Culled works itself out as before. `supabase/functions/read-drone-count`
-reads the PRINTED number (not the marks) with Claude, the same
+reads the number beside the word **Quantity** in the panel top left (DroneDeploy: Quantity 2,027; not the batch, not the marks) with Claude, the same
 `ANTHROPIC_API_KEY` secret as `scan-packing-list`; the page shrinks a picture
 to 2400px first (the API takes 5 MB a picture).
 
@@ -7641,6 +7878,271 @@ compares the two bodies with their comments stripped.
 `shared/CHECK_transplant_not_on_claim.sql` asks NOT DONE **before** NOBODY
 NAMED, for the reason above: such a record has an empty crew as well, and
 "go and add who did the work" is the wrong instruction for work nobody did.
+
+### THE THREE BAG JOBS GO AHEAD OF THE VERIFY, and the fourth waits
+
+The office, over a plot whose lining and blanket spray were done and whose
+seedlings never came: *"那个plot都做好lining blanket spray那些了 ... 因为没有
+苗可以种 但是我们要出这笔工钱for transplant的工作除了memimdah bibit ke
+polibeg besar"*.
+
+**THEIR OWN PIECE RATE TABLE ANSWERS IT, and it had been saying so all
+along:** Blanket Spraying, Polybag filling and Lining are priced per **Bag**,
+and only Transplanting is priced per **Seedling**. The bags are filled and
+lined BEFORE anybody counts anything, so holding all four behind the Tab 3
+signature — which is what the drone count is about — holds three crews behind
+a question that is not about them.
+
+**THE EQUALS SIGN IS WHAT BROKE, NOT THE ARITHMETIC.** Told the three jobs
+read the seedling figure, the office corrected the framing in one line:
+*"其实是一样的 polybag=seedling 因为transplant的时候一定会把polybag填满"*. They
+are right, and the live data agrees — 16 polybag-filling records and **not one**
+whose keyed bag total differs from `source_qty`, because the phone sheet
+REFUSES an unbalanced save. So bags and seedlings are equal **by rule**, not
+by luck. The equality holds *because the transplant happens*; on a plot where
+it does not, it breaks all the way to nought and the system only knows the
+seedling side.
+
+**SO THE GATE IS NOW "SIGNED **OR** SENT", and the office does the sending.**
+A new section under Worker Activity → Transplanting lists the plots the admin
+has keyed on Tab 3 and the checker has not signed, three rows each, with the
+Tab 3 figure and a tickbox; one **Confirm send** writes
+`nops_transplant_sends` and the plot appears on the FC board carrying exactly
+the jobs that were sent. `shared/RUN_ME_transplant_sends.sql`.
+
+Nine things in it, and six are rules this file already has:
+
+- **A SEND PAYS NOBODY.** It only OPENS the job on the conductor board. The
+  money is still a `nops_transplant_field_records` row with a crew on it,
+  agreed with the Check tick. An empty sends table leaves the whole system
+  behaving exactly as it did.
+- **NEVER THE TRANSPLANTING JOB.** `TP_SEND_JOBS` is the three, and the test
+  asserts the fourth is absent as hard as it asserts the three are there —
+  that one is what the drone count is for and it waits, which is the office
+  own *除了memimdah bibit ke polibeg besar*.
+- **THE FIGURE IS THE ADMIN OWN AND IS NEVER TYPED HERE.** There is no number
+  box in the section, and the test asks for its ABSENCE. polybag = seedling,
+  so the Tab 3 card total IS the bag count.
+- **AND WHEN THE ADMIN MOVES IT, THIS SAYS SO RATHER THAN GUESSING.** The
+  office took back their own first answer — a free force-edit — the moment
+  they saw it: *"admin那边如果有换到别的号码 这里就要detect到 然后一个感叹号说
+  号码变了 问我需要改吗"*. The row carries `changed`, the section raises an
+  exclamation naming BOTH numbers, and **Follow it** is the only way the
+  figure moves. Nobody keys a correction anywhere.
+- **THE MONTH ALREADY PAID IS NEVER REWRITTEN.** Following writes the
+  DIFFERENCE as its own row under THIS month — 1,000 in November and −200 in
+  December is a job standing at 800 — which is the rule the Transplanting
+  Report already follows for an amendment: it belongs to the range covering
+  the day it was made, never the day the work was done.
+- **AND THE MONEY FOLLOWS, SPLIT THE WAY THE OFFICE SPLIT IT** — *"平除的就除，
+  手填的送回给FC 填 他自己决定扣谁"*. Lining and blanket spray divide equally,
+  so the crew is known and `tpWriteCorrection` writes the correction here
+  against that same crew. Polybag filling is keyed per worker, so WHICH
+  worker loses the 200 is the conductor own answer and nothing is written:
+  the gap between what was sent and what is recorded puts the job back on his
+  board for exactly that difference.
+- **THAT IS THE ONE PLACE THE OFFICE WRITES A RECORD, and it is named rather
+  than waved through.** *"The office writes the TICK and never the crew"* was
+  the rule and a test held it; the alternative here was sending a −200 back to
+  the conductor to re-tick the same people, which is the waiting this whole
+  change exists to end. It does not make the office a second author of a
+  CREW: the names are COPIED off the record being corrected. Section 6 of
+  `the_transplant_claim_asks_the_office.cjs` is four checks that say so, and
+  they are stronger than the blanket ban they replaced — a later hand writing
+  a record with a crew of its own fails there.
+- **HOLDING TRAYS ARE EXCLUDED**, which the office asked for by name (*排除*).
+  Nothing is lined or filled in Premium Care or the Double-Tone tray.
+- **A DATABASE WITHOUT THE TABLE DRAWS THE PLOTS AND SAYS WHICH FILE TO RUN.**
+  An absent table is not a failed read — it has sent nothing, which is an
+  empty list — so the section is useful before the SQL is run and the first
+  Confirm names the file.
+
+**IT WAS RUN ON 21 DEC 2026 AND LEFT THE TABLE WIDE OPEN**, which is the
+heading two hundred lines up and is recorded here as well because this is the
+file it happened to. The run reported `policies 2` and `VERDICT ready` over
+two policies both reading `USING (true)`: the `DO` block asked for
+`_mjm_close_table`, which this database has never had, and fell to its open
+branch on a database that carries `_mjm_ops_staff()` perfectly well. The
+policies were repointed at that function by hand the same hour and now match
+`nops_transplant_field_records` clause for clause; the file asks for the
+function in its own right, and its check prints a **gate** row and refuses
+the open answer. **Nothing was written in between** — `sends` read 0
+throughout, so no send, no record and no figure was ever exposed; what a
+signed-in non-staff account could have done is open a job on a conductor
+board, which pays nobody, the money still being a field record they cannot
+write.
+
+**AND A CORRECTION CANNOT SHARE A MONTH WITH THE ROW IT CORRECTS**, because
+the unique key is `(plot, work_type, schedule_month)` on both tables. It is
+REFUSED by name rather than upserted, which would replace a crew somebody
+recorded. Correcting a send inside its own month is not a correction at all —
+nothing has been paid — so the office changes the figure in place.
+
+`tests/three_jobs_go_ahead_of_the_verify.cjs` is 59 checks and **24 fail on
+the build before any of this**, every one asked by name. Its fixture is **B6
+own numbers** off the live ledger — batches 275 (257) + 277 (8,464) + 278
+(624) = 9,345, keyed 10 Dec 2026 and unsigned — with a SIGNED plot, a holding
+tray, a plot of another nursery and a plot before the floor as the four
+controls, because a fixture of one plot cannot see what the section leaves
+out.
+
+##### AND A PLOT THAT NEVER TOOK A SEEDLING IS ADDED BY HAND
+
+The office asked the question the day the send shipped: *"假如说某个plot 全部
+工作做了 除了transpalnt 因为pre 没有苗 那admin怎么填数量？"*, then — before
+anybody answered — *"就算有苗 我们也不知道会出哪一个batch的苗"*, and then the
+answer they wanted: *"我想要改成 我在worker activity那边直接是手动加的 Add
+plot / 选了plot就会出现4个工作 可以tick有哪一些工作有做 做几个 最后send 给FC
+… 然后该plot的下一次出现 确实transplant了的话 FC 那边只会收到transplant（就是
+上个月没被claim的工作）"*.
+
+**THEY COULD NOT, AND THE BUILD WAS WRONG ABOUT WHICH HALF OF THEIR FIRST
+SENTENCE IT WAS FOR.** *"因为没有苗可以种"* was read as *the drone count is not
+done yet*; they meant there were literally none. `tpSendRows` is built
+entirely from the `Transplanted` ledger and drops a plot with no row or a
+quantity of nought, so a plot whose bags were filled and lined against ground
+that stayed empty **never appeared in the section at all** — no figure to
+read, and no box to type one into. The phone half had been ready for such a
+plot since the day it shipped (`noLedger` in `loadTransplantingSince`); it was
+the office door that was missing.
+
+**THE FIGURE IS TYPED HERE AND NOWHERE ELSE, which is the one rule this
+overturns.** Every other number on that section is the admin own Tab 3 card,
+and *nothing has a number box on it* was the point. A plot with no card has no
+reading to take, and the only person who knows what it came to is the one who
+sent the crew. **The alternative was keying a transplant on Tab 3 to
+manufacture a figure, which is the thing nobody must ever be driven to**: that
+writes a transplant that did not happen into the ledger, and the Movement
+Report, the Summary Report, the maintenance capacity link and the Balance all
+read it.
+
+**FOUR JOBS, where the ledger half offers three**, and the asymmetry is the
+whole of why: a ledger plot HAS a card, so its transplanting figure is coming
+and must not be typed over; a hand-added plot has no card and no signature on
+the way. `TP_ADD_JOBS` is derived from `TP_JOBS` rather than written out, so a
+fifth job added there is offered without anybody remembering this line exists.
+
+**AND THEIR THIRD SENTENCE NEEDED NOTHING BUILT**, which is worth more than
+the panel: it falls out of two rules that were already there, and that is
+exactly why the send must carry **NO BATCH** —
+
+- the record a conductor saves against a batchless send is itself batchless
+  (`saveTransplantRecord` writes `batch_name: rec.batch || null`), and
+  `missingJobs` reads a record with no batch as covering every batch;
+- `sentGap` compares the SEND against the RECORDS, never against the ledger,
+  so a transplant landing later cannot reopen a prep job.
+
+So when seedlings do arrive the three are recorded and only transplanting is
+owed. Section 10b drives that over the shipped rule rather than claiming it,
+**and its CONTROL is the thing that makes it mean anything**: the same arrival
+on a plot whose prep records name a batch of their own IS owed again, which is
+the second-delivery rule, and a change that quietly turned that off would fail
+there.
+
+Six more things, and four are rules this file already has:
+
+- **THE SECTION IS NOW REACHABLE WITH NOTHING OUTSTANDING**, for somebody who
+  may add. That is the same bend the maintenance dial own rule took — *"nothing
+  due is nothing to record, so the column is not a target"* was right only
+  while the screen could do nothing but confirm what the ledger held — and a
+  month with nothing outstanding is exactly the month this panel has to be
+  reachable in. For a login that may NOT add it hides as before, which is the
+  test own control.
+- **A HAND-ADDED PLOT IS LISTED, marked, once it has been sent.** The loop is
+  over Tab 3 cards, so without that it would be sent and then invisible in the
+  office, with the conductor board the only place it showed — the silence this
+  section is careful about everywhere else.
+- **NOTHING OFFERS TO FOLLOW A TAB 3 FIGURE THAT DOES NOT EXIST.** `changed`
+  compared the send against the card, and on a plot with no card the gap is
+  minus the whole send — a **Follow it** that wipes what was paid. **That
+  reasoning is what cancelled the ledger door a day later**, because with one
+  door every plot is hand-added and the warning is wrong on all of them; the
+  sub-section below is the whole of it.
+- **A TICK WITH NO FIGURE IS REFUSED AND NAMED, never sent as nought.** A job
+  sent at nought opens on the conductor board and pays his crew nothing, which
+  is worse than not being sent at all.
+- **`tpAddGo` is in `FN_NEED` and `tpAddToggle` is NOT.** The toggle writes
+  nothing and is also what CLOSES the panel: wrapped, a refusal would trap
+  somebody inside a form they may not send. Opening asks on its own.
+- **THE OFFICE MAP NOW CARRIES THE PLOT AND ITS NURSERY**, the same shape the
+  phone reads these rows in (`transplantSendsBy`), because a hand-added plot is
+  on no ledger and that map is the only thing that knows it exists. It was a
+  bare job map — the odd one out of the two repositories. Change one, change
+  the other.
+
+**Nothing to run in the database.** `batch_name` has been nullable since the
+table was created and `work_type` has no CHECK constraint, so the whole of
+this is on the screen; only the file comments moved.
+
+###### AND THEN THERE WAS ONE DOOR: 直接取消入口A
+
+The office read the whole flow back and answered the ledger half in three
+words. Everything above this line describes TWO doors — a plot whose Tab 3
+card was keyed and not yet signed, listed by itself at the card own figure
+with nothing typed; and the Add panel. The first is gone.
+
+**THEY ARE RIGHT, AND THE REASON IS ABOUT WHEN THE WORK HAPPENS rather than
+about screens.** The bags are filled and lined BEFORE the transplant, so a Tab
+3 figure does not exist in the month the prep crew has to be paid — the ledger
+door could only ever list a plot weeks after the work, which is the very wait
+this whole change was built to end. It was answering the right question at the
+wrong moment, and the office own second sentence had already said so:
+*"就算有苗 我们也不知道会出哪一个batch的苗"*.
+
+**THREE THINGS WENT WITH IT, and the second is the one to read before anybody
+puts the ledger door back:**
+
+- **the asymmetry.** The ledger door offered THREE jobs and the hand door
+  offers four, and justifying that took a paragraph. One door offers four and
+  there is nothing left to explain.
+- **THE "号码变了 / Follow it" WARNING**, which was the office own earlier ask
+  (*"admin那边如果有换到别的号码 这里就要detect到"*). It compared a send against
+  the Tab 3 card; with every send typed by hand there is no card to compare
+  against — and following one would pay a crew for the bags the LEDGER says
+  were filled rather than the bags they filled. It was already refused on a
+  hand-added plot for exactly that reason, so with one door it is refused
+  everywhere, **which is correct and not a casualty**.
+- **`tpWriteCorrection`**, the only thing on that page that ever wrote a CREW.
+  The documented rule — *the office writes the TICK and never the crew* — is
+  whole again, and the question that had been put to the office about it is
+  answered by the removal rather than by them.
+
+**WHAT IT COSTS, named rather than buried: NOTHING ON THAT SCREEN CORRECTS A
+FIGURE ANY MORE.** A send is one live row per (plot, job, month), the Add
+panel refuses a job already sent, and there is no removal gesture either
+(`removed_at` is a column the reader filters on and nothing writes), so a
+quantity keyed wrong stands. The office has been asked which way they want it
+put right. **The phone rule is untouched and still correct** — `sentGap`
+compares the send against the records and answers the difference — so the day
+they ask, a hand-typed correction is a row in that table and the board already
+knows what to do with it.
+
+**THE LIST IS A RECORD NOW, not a prompt.** It draws what has been sent: all
+four jobs per plot, the sent ones with their figure and the month, the rest a
+dash saying which door to use. Nothing on it is pressed.
+
+**Nothing to run in the database** — the table and its rows are unchanged, and
+nothing had been sent on the live database when this landed (`sends` read 0),
+so no row was orphaned. `tests/three_jobs_go_ahead_of_the_verify.cjs` is 49
+checks and **15 fail on the build with two doors**, each by NAME. Its section
+5 is the absences and its ledger fixture is now **entirely a control** — B6,
+keyed and unsigned, is the plot entry A listed, so the headline check is that
+it is NOT on the section. **That check first passed for the wrong reason**:
+the old plot cell also carried a batch div, so `textContent` read
+`B6\n275, 277, 278` and an equality against `'B6'` matched nothing — the
+house trap, met inside the file whose own header warns about it. It reads the
+first text node and asks the section's text as well.
+
+**AND `the_transplant_claim_asks_the_office.cjs` HAD TO LEARN THE SAME TRAP.**
+Its section 6 lifted `tpWriteCorrection` to prove the office never writes a
+crew, so it DIED on the removal; it asserts the absence instead — and the
+first version of that search read the new section-head comment, which names
+all three deleted functions in the paragraph saying they are gone. It strips
+the prose first, **checks the strip left the code standing** (this file is
+40% comment, so a stripper that ate too much would make every absence pass
+for the worst possible reason), and asks for `function tpSendConfirm` rather
+than the bare word, because `pay.tpSendConfirm` is the LABEL on the Add
+panel own Confirm button and is perfectly live.
 
 ## User Access is one block per PORTAL, and two of them were on no screen
 
@@ -10427,6 +10929,19 @@ Seal with Customer opens NEWEST FIRST (`nurserySortOf`); the cabinet and Seal
 used still rise, and each list keeps its own direction. A customer run is
 still joined by `mergeRuns` wherever the numbers are consecutive.
 
+### Seal Manage reads every page of the list
+
+21 Dec 2026: 060001 to 065000 was received at UNN 1 and the Nursery tab read
+**Seal in MJM Nursery Cabinet 0**. The database was right (5,663 in stock);
+`seal_list` returned 2,117 rows and PostgREST answers at most 1,000 with
+nothing said, so the page saw only the first 1,000 by seal number and every
+in_stock row sat after them. Seal with Customer and Seal used were short too.
+`rpcAll(name, args)` in `seal/seal_dashboard.html` pages a set-returning rpc
+through `.range()`, and every list read goes through it (`seal_list`,
+`seal_used_runs`, `seal_hq_stock`). **A new list rpc on this page goes through
+it too.** The last section of `tests/seal_dashboard.cjs` (its stub caps at
+1,000 rows like PostgREST). Nothing to run in the database.
+
 ## A Seal Scan Record is the customer copy of what was scanned
 
 Seal Manage → Signed consent carries a download ICON (no words; the
@@ -10866,7 +11381,7 @@ answer under January's label, which is the fault this file keeps finding.
 The month, the CASES and the status all follow `cull2Month` now, and a month
 already read is not read again (`sc2Cache`).
 
-**THE PILL IS ALWAYS DRAWN AND IT HAS THREE ANSWERS**, which is why *not yet
+**THE PILL IS ALWAYS DRAWN AND IT HAS FOUR ANSWERS**, which is why *not yet
 complete* could not simply be the other half of a boolean: **a month with
 NOTHING DUE has nothing to complete**, and telling the office it is not yet
 complete sends them looking for work that does not exist. While the list is
@@ -10874,7 +11389,44 @@ being read it says NOTHING rather than carrying the month before's answer
 over — the pill flickering between Completed and the drone case on every
 press is half of what they filmed — and its slot keeps its height so the
 strip cannot move under the press. Completed still drops the case cells, as
-on the screen they approved; the other two keep them.
+on the screen they approved; the others keep them.
+
+**AND THE FOURTH IS THE OFFICE CORRECTING THE THIRD** — *"还没到的不可以写
+not yet complete 要写 task not yet open"*, over January 2027 reading **NOT YET
+COMPLETE** in amber beside three cells saying **OPENS ON THE 7TH**. The pill
+and the cells next to it were answering one question two ways, and the pill's
+answer was an accusation about a month nobody is late for and nobody can
+start.
+
+**THE TEST WAS ALREADY IN THE FILE, and the pill had simply never asked it.**
+`sc2NotOpenYet(ym)` is the `toCome` the cells use to say *Opens on the 7th*,
+lifted out and named — one rule and two readers, because a second copy of
+that comparison is exactly how the two came to disagree in the first place.
+
+Three things in it:
+
+- **ONLY THE OUTSTANDING ANSWER MOVES.** A future month whose due batches
+  were ALL culled early still reads **Completed**, which is true and worth
+  seeing — the office culled U13 in November for a December case once
+  already, which is the heading above this one. A month with nothing due
+  still reads **Nothing due**, a fact about the schedule that does not wait
+  for the 7th. It is the third answer, and only the third, that the day makes
+  wrong.
+- **IT IS NEUTRAL AND NOT AMBER.** On this strip amber means work
+  outstanding. *Task not yet open* and *Nothing due* both mean there is
+  nothing to do today, so they wear one colour and only the words differ.
+- **THE PAST IS THE CONTROL.** A month that HAS opened and still owes work
+  goes on reading *Not yet complete*, and the test says so by name — a build
+  that merely renamed the amber pill would pass the office's own check and be
+  wrong one step back.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline. Two of the 31 checks in
+`the_2nd_cull_month_step_changes_the_rows.cjs` fail on the previous build.
+**That fixture is pinned to the real clock and will go stale**, which its own
+header now says: the months are hard dates and January is a month that has
+not opened only until 7 January 2027, so a red run there is a date to
+re-set and not a fault in the page.
 
 **AND THE PAGE JUMPED BECAUSE FIFTEEN ROWS BECAME ONE.** The loading row
 replaced the list, the document lost several hundred pixels, the browser
@@ -16803,3 +17355,60 @@ system knows filled in, what only they know keyed by hand.
 **A seed order can be READ off its PO** (*"我只要Upload PO，然后你就用OCR来Read里面的内容"*). **Upload PO** beside + New Order on the Seed Delivery Schedule takes a PDF or photos and reads them with FREE OCR in the browser (`nursery_ops/po_ocr.js`, `MJMPoOcr`): pdf.js for a PDF with text in it (exact), Tesseract for a photo or a scanned page (can misread, and the banner says so), both from jsdelivr and loaded only on the first press. No key and no server: the office asked for free OCR after the project turned out to have no `ANTHROPIC_API_KEY` (so `supabase/functions/scan-seed-po`, still deployed, is called by nothing). `parse()` is pure and rule based: the PO number off a PO No / Purchase Order label, the order date off a Date line that is not a delivery date, supplier and breed matched against the spellings already in use (never MJM itself), every MONTH and YEAR paired with its seeds (a line with a month and seeds; several pairs on one line; months across one line and the seeds under them; `Apr-26`, `04/2026`, `30K`; a month with no year takes the year written above it, else the order year, the next year for a month before the order month), stored as the last day of the month; seeds are whole numbers of 500 or more, money, references and postcodes are not (a whole number written `10,000.00` counts when SEEDS follows it, the office own PO layout, PO 023115), an FOC line left out and named in the remark, and an item line carrying the whole order dropped when a schedule under it adds up to the total. The banner offers the text that was read. It writes NOTHING: the ordinary order form opens filled in (PO number, date, supplier, breed, one row per delivery with FOC left out of the seeds, remark) under a blue box saying what to check, what could not be read and whether that PO number is already on the schedule, and the order is stored only by Save, through the same save and the same refusals as a typed order. The supplier and breed spellings already in use are sent as hints, so the match to Seeds In keeps working. **The PO file is KEPT with the order** (*"PO文件也要保存在订单里, 可以View"*): on Save every new file is uploaded to `documents/seed_po/<year>/` and listed in `nops_seed_orders.po_files` (`{url, path, name, at, by}`, `shared/RUN_ME_seed_order_po_files.sql`); the order form lists them with View, + Attach PO adds more, × takes one off the order and leaves the file in storage; the schedule PO cell carries View PO. Without the column the PO is still read but not kept, and the form says which file to run. A file that fails to upload still saves the order and says so. Section 3 of `tests/seed_order_planning.cjs`.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
+
+## Tab 6: a -R row is a Main Culling row with a From Plot column
+
+Transfer data and P-R Culling are one sub-tab: the movements (one card per
+source plot) on top, the P-R Culling list under them. Each -R row has the
+SAME cells as a main row (the plot with Transferred under it, Sales,
+Transfer Amount, 3rd Culled with its rate, Drone Map, Date) and one more in
+front, **From Plot** (the office, Dec 2026: *"和main plot culling 一样 只不过
+变成R-plot, 只是比main plot culling 多了一个column 在第一排 from which
+plot"*). `.t6-grid-pr` is the 7-column grid; the From cell (`.t6-from-cell`)
+is filled by `syncT6TransferDests` off each destination's `from` list.
+
+For a day each -R row was NESTED under the movement that filled it; the From
+column says the same thing, so `t6NestDestRows` now only puts back any row
+a slot still holds. `_rowOwns` stays: a card's lock and chip box skip any
+row nested inside it. Signing a source plot's movements does not lock the
+-R row; a whole-tab verify still does. Section 8b of
+`tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.
+
+### And the movements live in the P-R row, one sign-off each
+
+The office: *"transfer & pr culling 有办法merge吗？图一的133和图二的133是重复
+数据来的"*, *"图一的balance好像也不需要show"*, *"…接下来又同个batch的plot要转入
+B1-R就不用add new record了"*, *"转一次verify一次"*. A movement into a -R plot
+is drawn ONCE, as a line under that -R row (From, Date, Qty, ✕, its own
+Verify), with **+ Transfer in from** at the foot of the row for the next one.
+
+- **The lines are PROXIES** (`t6RenderMoveLines`, `t6PaintMoveLine`): the
+  real `.t6-transfer-rec` still lives in its source plot's container and is
+  hidden (`t6-rec-proxied`), so `saveTab6`, the balance and the duplicate
+  check read exactly what they read before. Typing in a line writes the
+  record and calls the record's own handler.
+- **A Transfers card shows only movements with no P-R row** (into a main
+  plot, 2 in live data). Its Balance is gone. Add Record asks From AND To.
+- **Each movement is signed on its own**, key `SRC|transfer|DEST|DATE`
+  (`t6MoveKey`). An old whole-card signature (`SRC|transfer`, 131 rows on
+  the database) still covers every movement out of that plot (`_rowSig`,
+  `_t6LegacyTransferKey`); unverifying one of those removes the old
+  signature and says the sibling movements need verifying again.
+- **Life of Seedlings reads both keys** (`_losVerKey` keeps the movement
+  key whole; `_losLineSigned` checks `SRC|TRANSFER|DEST|DATE` off the
+  line's `plot_name` and `transaction_date`). The two read-only SQL checks
+  still count any `|transfer` signature as covering its source.
+
+Section 8 of `tests/a_verified_row_is_shut.cjs`. Nothing to run in the
+database.
+
+**The transfer data is folded** (*"把transfer data hide 起来 我要自己按show"*):
+each P-R row shows *Transfer data · N movements* and a **Show** button
+(`.mjm-review-allow`, live on a signed row); what was opened is kept per plot
+across redraws (`_t6MovesOpen`). Inside, a small **+ Add Record** adds an
+empty line (From, Date, Qty, `t6AddMoveDraft`) that becomes a movement the
+moment From is chosen (`t6DraftFromChosen`), carrying what was keyed. A line
+is one compact row: From, Date, Qty, its Verify, ✕ at the end.
+**A P-R row's own sign-off sits right under the row, above its transfer
+data** (the office chose this over removing it): `decorateRows` inserts the
+strip before `.t6-moves`, so it never reads as signing the transfers.

@@ -23,13 +23,15 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const PROMPT = `This is a drone map of one plot in an oil palm seedling nursery, exported from a counting tool (for example DroneDeploy). Somewhere on the image, usually beside or under the map, a COUNT of the seedlings marked on it is printed (labelled e.g. "Count", "Total", "Qty", "Plant count", or a number beside the plot name).
+const PROMPT = `This is a screenshot of a drone map of one plot in an oil palm seedling nursery, from a counting tool (for example DroneDeploy). Usually a small white panel in the top left corner names the batch (e.g. "276"), the mapping and date, and then a row with the word "Quantity" and a number beside it (e.g. "Quantity 2,027").
 
-Read that printed count. Do not count the marks on the map yourself; only read the number that is printed.
+Find the word "Quantity" first, then read the number printed beside it (on the same row, usually to its right). That number is the count.
+Do not use the batch number, the plot name, a date or any other number. Do not count the marks on the map yourself.
+If there is no "Quantity", use a number labelled "Count", "Total" or "Qty" instead.
 
-Return ONLY a JSON object, no prose:
-{"count": <whole number>}
-If no count is printed, or it cannot be read with confidence, return {"count": null}.`;
+Reply with JSON only, no other words:
+{"count": <whole number, no commas>}
+If no such number is printed, or it cannot be read with confidence, return {"count": null}.`;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -89,6 +91,6 @@ Deno.serve(async (req) => {
   if (!m) return json({ count: null });
   let parsed: any;
   try { parsed = JSON.parse(m[0]); } catch { return json({ count: null }); }
-  const n = Number(parsed?.count);
+  const n = Number(String(parsed?.count ?? "").replace(/[^0-9.]/g, "") || NaN);
   return json({ count: Number.isFinite(n) && n >= 0 ? Math.round(n) : null });
 });

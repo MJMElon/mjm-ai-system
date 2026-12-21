@@ -383,6 +383,25 @@
 <script>
 const _supabase = supabase.createClient(SHARED_SUPA_URL, SHARED_SUPA_KEY);
 
+// PostgREST answers at most 1,000 rows and says nothing when it stops. The
+// seal list is past 2,000 rows, so a bare rpc read only the first 1,000 by
+// seal number: the cabinet (every in_stock row sits after them) read 0 and the
+// other blocks were short. Every list read here pages through Range.
+async function rpcAll(name, args) {
+  const PAGE = 1000, out = [], seen = new Set();
+  for (let from = 0; from < 200000; from += PAGE) {
+    const r = await _supabase.rpc(name, args || {}).range(from, from + PAGE - 1).then((x) => x, (e) => ({ error: e }));
+    if (r.error) return { data: null, error: r.error };
+    const rows = r.data || [];
+    rows.forEach((x) => {
+      const k = JSON.stringify(x);
+      if (!seen.has(k)) { seen.add(k); out.push(x); }
+    });
+    if (rows.length < PAGE) break;
+  }
+  return { data: out, error: null };
+}
+
 const STATUS = {
   in_stock:  { label: 'In stock at nursery', cls: 's-in_stock',  bg: '#f8fafc', ink: '#475569' },
   pending:   { label: 'Pending collection', cls: 's-pending',   bg: '#fffbeb', ink: '#92400e' },
@@ -706,7 +725,7 @@ async function loadSummary() {
 // draws it.
 async function loadHQSeals() {
   const [st, d, p] = await Promise.all([
-    _supabase.rpc('seal_hq_stock'),
+    rpcAll('seal_hq_stock'),
     _supabase.from('seal_deliveries').select('*').order('id', { ascending: false }).limit(300),
     _supabase.from('seal_problems').select('id,kind,delivery_id,status').not('delivery_id', 'is', null).eq('status', 'open'),
   ]);
@@ -1213,7 +1232,7 @@ document.getElementById('q').addEventListener('input', () => {
 async function loadList() {
   const q = document.getElementById('q').value.trim();
   const box = document.getElementById('list-table');
-  const { data, error } = await _supabase.rpc('seal_list', { p_search: q || null, p_status: null });
+  const { data, error } = await rpcAll('seal_list', { p_search: q || null, p_status: null });
   if (error) {
     box.innerHTML = missingSetup(error) ? 'Not set up yet.' : '<span class="text-red-600">' + esc(error.message) + '</span>';
     return;
@@ -1223,7 +1242,7 @@ async function loadList() {
   // search -- the search narrows the list under them, not the totals.
   if (!q) allRows = rows;
   else if (!allRows.length) {
-    const all = await _supabase.rpc('seal_list', { p_search: null, p_status: null });
+    const all = await rpcAll('seal_list', { p_search: null, p_status: null });
     allRows = mergeRuns((all.data || []).filter((r) => CUSTOMER_STATES.includes(r.seg_status)));
   }
   // The DO dates and the scan split are independent: ask both at once.
@@ -1260,7 +1279,7 @@ async function loadUsedScans(list) {
     const want = Array.from(new Set(list.filter((r) => r.seg_status === 'collected').map((r) => r.do_number)
       .filter((d) => d && !(d in usedScans))));
     if (!want.length) return;
-    const r = await _supabase.rpc('seal_used_runs').then((x) => x, (e) => ({ error: e }));
+    const r = await rpcAll('seal_used_runs');
     if (!r.error) {
       want.forEach((d) => { usedScans[d] = []; });
       (r.data || []).forEach((x) => {
@@ -1971,10 +1990,10 @@ let reportFilter = new Set();   // statuses ticked; empty is All
 async function loadReport() {
   const box = document.getElementById('rp-table');
   const [seg, ord, hqr, st, dv] = await Promise.all([
-    _supabase.rpc('seal_list', { p_search: null, p_status: null }),
+    rpcAll('seal_list', { p_search: null, p_status: null }),
     _supabase.from('seal_orders').select('*').limit(2000),
     _supabase.from('seal_hq_receipts').select('*').limit(5000),
-    _supabase.rpc('seal_hq_stock'),
+    rpcAll('seal_hq_stock'),
     _supabase.from('seal_deliveries').select('*').limit(2000),
   ]);
   if (seg.error) { box.innerHTML = missingSetup(seg.error) ? 'Not set up yet.' : '<span class="text-red-600">' + esc(seg.error.message) + '</span>'; return; }

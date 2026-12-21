@@ -610,6 +610,11 @@
       <div id="payroll-offreg" style="display:none;font-size:11.5px;font-weight:700;color:#92400e;background:var(--gold-bg);border:1.5px solid var(--gold-border);border-radius:var(--r-sm);padding:9px 12px;margin-top:8px;"></div>
       <div id="payroll-hint" style="font-size:11px;color:var(--text-faint);margin-top:8px;"></div>
       <div id="payroll-extra"></div>
+      <!-- Plots keyed on the batch report and not yet verified: the three jobs
+           paid BY THE BAG can be sent to the FC Portal ahead of the drone
+           count. Drawn under the Transplanting sheet only, and hidden when
+           there is nothing outstanding. See renderTransplantSend(). -->
+      <div id="tp-send-section"></div>
       <!-- Jobs the office added under this sheet (Where Each Job Is Done -> Add job), each a section of its own. -->
       <div id="cj-sections"></div>
       <!-- Loading Seedlings Incentive: drawn under the Loading Seedlings sheet only. -->
@@ -1176,7 +1181,7 @@
      page's own, and the office asked for it here; the rules are shared, so
      the file is shared. -->
 <script src="../shared/shared_npayroll_lock.js?v=3"></script>
-<script src="plot_maintenance_script.js?v=363"></script>
+<script src="plot_maintenance_script.js?v=366"></script>
 <script src="watchman_report.js?v=13"></script>
 
 <!-- Back to the top of the Work Record list. The record table runs to
