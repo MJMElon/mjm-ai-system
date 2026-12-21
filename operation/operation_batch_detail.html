@@ -165,6 +165,9 @@
         /* The three columns are ONE width, so From, Date and Quantity sit the
            same distance apart (the office: "之间的距离要一样"). */
         .t6-mv-w-from, .t6-mv-w-date, .t6-mv-w-qty { width: 150px; flex: 0 0 150px; }
+        /* Each heading and its value sit centred in their column. */
+        .t6-move-head > span, .t6-mv-from { text-align: center; }
+        .t6-mv-date, .t6-mv-qty, .t6-dr-date, .t6-dr-qty { text-align: center; }
         .t6-move-line .t6-mv-end, .t6-move-draft .t6-mv-end { order: 9; margin-left: auto; }
         /* The sign-off is pushed right, beside the ✕ (the office, Dec 2026). */
         .t6-move-line > .mjm-row-review { order: 5; flex: 1 1 0; min-width: 0; border-top: 0; background: none; padding: 0; justify-content: flex-end; }
