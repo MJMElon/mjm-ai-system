@@ -17562,3 +17562,36 @@ the "which plot did it leave" list for an old unplaced movement still offers
 every plot. **An old whole-card signature covers only movements that were in
 the database when the page opened** (`window.t6SavedMoveKeys`,
 `_t6LegacyCovers`): a movement keyed today is verified on its own.
+
+## A Goods Delivery Acknowledgment (GDA) is a record of a shortage supplied
+
+Customer Order Monitoring, tab 5 (`operation/operation_gda.html`). A DO was
+short; the office keys a GDA off it: the DO number finds the customer and
+the DO lines, the plots that were short are ticked (each line links its
+batch) and the quantity keyed, and the remark reads *Shortage balance from
+DO No. ... — Supplied. No additional stock deduction or billing.* One DO,
+one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowledgment.sql`.
+
+- **A RECORD AND NOTHING ELSE.** No stock comes off, it is on no report,
+  batch record, loading gang or payroll, and the DO and the AL are not
+  touched. `shared_gda` keeps only what nothing else holds: the DO line
+  numbers ticked and their quantities, the remark, and the signing. The
+  customer, plots, breeds and batches are read off the DO and the AL.
+- **THE FC PORTAL SIGNS IT** (`FC-Portal src/modules/scan/gda.js`,
+  `GdaModal.jsx`): the order shows again on the scan list with the GDA, its
+  seals are scanned (exactly the GDA quantity, this phone own seals), then a
+  car plate photo and the customer signature, through `gda_sign` only.
+  Signing needs NO line: the phone keeps it and sends it, after its scans, when a line comes back. A signed GDA cannot be edited or deleted (trigger
+  `shared_gda_guard`).
+- **SEALS**: `seal_sync_gda` files the scanned seals under the GDA number,
+  so Seal Manage reads them as used on it, and `fcportal_scan_cap` lets an
+  order take its open GDA quantity on top of its consents.
+- **BOOKING**: `al_booking_availability` (customer booking page and the
+  booking quota trigger) is the AL balance PLUS every open GDA of the AL; a
+  signed GDA dated on a booking day completes that booking. The office
+  collection booking (`_alAddOpenGDA`) and the Admin Portal `Booking.jsx`
+  add it the same way and bring back an AL with nothing left but a GDA.
+- **The DO Manage view names its GDA** (`_appendDOGda`).
+
+`tests/a_gda_records_a_shortage.cjs` here and
+`FC-Portal tests/a_gda_is_signed_after_the_scan.cjs`.
