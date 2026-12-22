@@ -273,6 +273,25 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is(d && d.tabs, TABS.filter((t) => t !== 'settings'), 'views every tab but Settings, which is hidden from a Normal login');
     await go(page, 'list'); await page.waitForTimeout(200);
     is(await page.locator('#addBtn').isVisible(), false, 'and cannot add a task');
+    // ... but may edit one that is already there, from the Task list: the status above all.
+    await page.evaluate(() => [...document.querySelectorAll('#v-list tbody tr')].find((r) => r.textContent.includes('Batch Report from the portal tables')).click()); await page.waitForTimeout(200);
+    const sh = () => page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
+      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled), name: !!s.querySelector('#f-name'),
+        save: [...s.querySelectorAll('footer button')].some((x) => /save changes/i.test(x.textContent)),
+        del: [...s.querySelectorAll('footer button')].some((x) => /delete/i.test(x.textContent)) }; });
+    is(await sh(), { status: true, name: true, save: true, del: false }, 'opens a task on the Task list able to edit and save it, with no Delete');
+    await page.evaluate(() => { [...document.querySelectorAll('#sheetRoot .statusbtns button')].find((x) => x.dataset.s === 'Complete').click(); });
+    is(await press(page, '#sheetRoot footer button', 'save changes'), 'pressed', 'Save changes is pressed');
+    await page.waitForTimeout(300);
+    const tw = await page.evaluate(() => window.__WRITES.filter((x) => x.table === 'pms_tasks').map((x) => ({ op: x.op, id: x.eq && x.eq.id, status: x.row.status })));
+    is(tw, [{ op: 'update', id: 't001', status: 'Complete' }], 'the status went in as an UPDATE of that task, and nothing was inserted');
+    // On the other tabs a Normal login is view only, as before.
+    await go(page, 'board'); await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#v-board .card').click()); await page.waitForTimeout(200);
+    is(await page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
+      return { status: [...s.querySelectorAll('.statusbtns button')].some((x) => !x.disabled), name: !!s.querySelector('#f-name') }; }),
+      { status: false, name: false }, 'a task opened from the Board is still view only');
+    await go(page, 'list'); await page.waitForTimeout(200);
     const typed = await page.evaluate(() => { location.hash = '#settings'; return true; });
     await page.reload({ waitUntil: 'domcontentloaded' }); await drawn(page);
     is(await page.evaluate(() => document.querySelector('#v-settings').hidden), true, 'typing the Settings address does not open it either');

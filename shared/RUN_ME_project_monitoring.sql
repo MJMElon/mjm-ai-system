@@ -173,6 +173,20 @@ AS $fn$
                      public.pms_tab_level('settings'))
 $fn$;
 
+-- Changing a task that is already there is wider than adding or
+-- deleting one: Normal on the Task list may do it too, so a person can
+-- move their own task along. Kept the same in
+-- RUN_ME_pms_normal_can_edit_tasks.sql
+CREATE OR REPLACE FUNCTION public.pms_can_update_tasks()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $fn$
+  SELECT public.pms_can_edit_tasks() OR public.pms_tab_level('list') = 'Normal'
+$fn$;
+REVOKE ALL ON FUNCTION public.pms_can_update_tasks() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.pms_can_update_tasks() TO authenticated;
+
 REVOKE ALL ON FUNCTION public.pms_tab_level(text)   FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.pms_can_open()        FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.pms_can_edit_tasks()  FROM PUBLIC, anon;
@@ -246,7 +260,7 @@ DROP POLICY IF EXISTS pms_tasks_update ON public.pms_tasks;
 DROP POLICY IF EXISTS pms_tasks_delete ON public.pms_tasks;
 CREATE POLICY pms_tasks_read   ON public.pms_tasks FOR SELECT TO authenticated USING (public.pms_can_open());
 CREATE POLICY pms_tasks_insert ON public.pms_tasks FOR INSERT TO authenticated WITH CHECK (public.pms_can_edit_tasks());
-CREATE POLICY pms_tasks_update ON public.pms_tasks FOR UPDATE TO authenticated USING (public.pms_can_edit_tasks()) WITH CHECK (public.pms_can_edit_tasks());
+CREATE POLICY pms_tasks_update ON public.pms_tasks FOR UPDATE TO authenticated USING (public.pms_can_update_tasks()) WITH CHECK (public.pms_can_update_tasks());
 CREATE POLICY pms_tasks_delete ON public.pms_tasks FOR DELETE TO authenticated USING (public.pms_can_edit_tasks());
 
 DROP POLICY IF EXISTS pms_settings_read   ON public.pms_settings;
