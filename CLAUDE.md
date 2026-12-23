@@ -4849,6 +4849,27 @@ be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
 That photo counts 222 of 250: the light grey seeds at the far top are still
 missed, and are added by tapping. Nothing to run in the database.
 
+### Seeds laid out at RANDOM are counted: a cluster is split, never dropped
+
+The office laid a bag out at random and the counter read 111 against
+their hand count of 150. Seeds touching made blobs of three or four, and
+step 5 threw any blob over 2,500 px away as "too big to be a seed". Now
+everything is measured off this photo's own typical seed (`med`, the
+median blob, taken again over the blobs near it): a blob is one seed under
+1.45 of it, or up to 2 with no waist (`SEED_WAIST`), or up to 2.6 with
+solidity 0.95 or more (the seeds nearest the camera come out twice the
+size of the far ones). Anything bigger is `round(area / med)` seeds, and
+`_seedSplitBlob` places them: distance-to-edge peaks, then k-means on the
+blob's pixels. Under 2.5 seeds' worth it splits only where there really
+are separate peaks, so a long seed or one touching a printed number stays
+one. Only blobs over 5% of the photo are dropped. Measured: that random
+tray 147 to 151 (hand 150, old 111); six saved grid bags of 250 read
+217 to 250, each as close or closer than before. Light brown seeds on a
+grid are still missed (step 1 takes only dark pixels), unchanged.
+`tests/random_seeds_are_counted.cjs` draws a tray of 101; old 78, now 99.
+Saved counts do not move; only a new count or Recount uses it. Nothing to
+run in the database.
+
 ### Two dots closer than half a seed are ONE seed
 
 A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
