@@ -210,7 +210,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is(d && d.tabs, TABS, 'has every tab');
     is(await page.title(), 'Project Monitoring System', 'the page is called Project Monitoring System');
     await go(page, 'list'); await page.waitForTimeout(200);
-    is(await page.locator('#v-list').innerText().then((t) => t.includes('Batch Report from the portal tables')), true, 'the task list is read from pms_tasks');
+    is(await page.locator('#v-list').innerText().then((t) => t.includes('BATCH REPORT FROM THE PORTAL TABLES')), true, 'the task list is read from pms_tasks, the name in capital letters');
     is(await page.locator('#addBtn').isVisible(), true, 'and may add a task');
     // The task list fits a laptop: the project path and the people wrap, so nothing runs off the right edge.
     await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(150);
@@ -274,7 +274,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     await go(page, 'list'); await page.waitForTimeout(200);
     is(await page.locator('#addBtn').isVisible(), false, 'and cannot add a task');
     // ... but may edit one that is already there, from the Task list: the status above all.
-    await page.evaluate(() => [...document.querySelectorAll('#v-list tbody tr')].find((r) => r.textContent.includes('Batch Report from the portal tables')).click()); await page.waitForTimeout(200);
+    await page.evaluate(() => [...document.querySelectorAll('#v-list tbody tr')].find((r) => r.textContent.includes('BATCH REPORT FROM THE PORTAL TABLES')).click()); await page.waitForTimeout(200);
     const sh = () => page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
       return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled), name: !!s.querySelector('#f-name'),
         save: [...s.querySelectorAll('footer button')].some((x) => /save changes/i.test(x.textContent)),
@@ -403,7 +403,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
       return { shut, kept, w, closed, plane, planeGone: !document.querySelector('svg.paperplane'), landed: target.classList.contains('landed'),
         badge: (target.querySelector('#reqCount') || {}).textContent, stayed: !document.querySelector('#v-board').hidden };
     });
-    is(sent, { shut: true, kept: 'Stock card for the store', w: [['Stock card for the store', 'Nursery', 'Pending', 'The Boss']], closed: true, plane: true, planeGone: true, landed: true, badge: '1', stayed: true },
+    is(sent, { shut: true, kept: 'Stock card for the store', w: [['STOCK CARD FOR THE STORE', 'Nursery', 'Pending', 'The Boss']], closed: true, plane: true, planeGone: true, landed: true, badge: '1', stayed: true },
       'what was typed survives the window being shut; Submit writes one request, shuts the window and flies a paper aeroplane to Task Request Status');
     await page.waitForTimeout(1000);
     await page.evaluate(() => document.querySelector('#reqBtn').click());
@@ -418,7 +418,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     }
     await page.keyboard.press('Escape');
     await go(page, 'requests'); await page.waitForTimeout(150);
-    is(await page.evaluate(() => [document.querySelector('#v-requests h2').textContent, !!document.querySelector('#v-requests .seg'), document.querySelector('#v-requests').innerText.includes('Stock card for the store')]),
+    is(await page.evaluate(() => [document.querySelector('#v-requests h2').textContent, !!document.querySelector('#v-requests .seg'), document.querySelector('#v-requests').innerText.includes('STOCK CARD FOR THE STORE')]),
       ['Task Request Status', true, true], 'Task Request Status is the list of requests, with the one just sent on it');
     if (process.env.SHOT) { await page.setViewportSize({ width: 1400, height: 900 }); await go(page, 'overview'); await page.waitForTimeout(200); await page.screenshot({ path: process.env.SHOT.replace('.png', '_side.png') }); }
     await page.close();

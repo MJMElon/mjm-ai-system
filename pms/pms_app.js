@@ -1143,7 +1143,7 @@ function modifyDraft(src){
   const fam = family(src), latest = fam[fam.length-1] || src;
   const original = fam.find(x => stripVersion(x.name) === x.name.trim()) || latest;
   const n = nextVersion(fam);
-  return {name:`${stripVersion(original.name)} (Modify - ver. ${n}.0)`, project:latest.project, module:latest.module||"", sub:latest.sub||"", type:latest.type,
+  return {name:`${stripVersion(original.name)} (MODIFY - VER. ${n}.0)`, project:latest.project, module:latest.module||"", sub:latest.sub||"", type:latest.type,
     priority:latest.priority, assignees:[...(latest.assignees||[])], link:latest.link||"", modifies:latest.id,
     _ver:{n, base:stripVersion(original.name), count:fam.length}};
 }
@@ -1595,7 +1595,14 @@ const COLS = {
 };
 const DATE_COLS = new Set(["start_date","due_date","end_date","cancelled_date"]);
 const mapFor = table => table === "tasks" ? TASK_MAP : SET_MAP;
+// A TASK NAME IS ALWAYS IN CAPITAL LETTERS (the office, Dec 2026). It is made so on the way OUT (toRow) and on
+// the way IN (fromRow), for a task and for a request alike, so no screen has to remember; the two name boxes only
+// SHOW capitals (CSS). The database holds the same rule in a trigger, shared/RUN_ME_pms_task_names_in_capitals.sql,
+// because this page is not the only thing that can write the table.
+const capName = s => String(s == null ? "" : s).trim().toUpperCase();
+const capsOn = (table, o) => (table === "tasks" || table === "task_requests") && o && typeof o.name === "string" ? {...o, name: capName(o.name)} : o;
 function toRow(table, obj){
+  obj = capsOn(table, obj);
   if (table === "task_requests"){ const {id, ...data} = obj || {}; return {data}; }
   const map = mapFor(table), r = {};
   for (const [k,v] of Object.entries(obj||{})){
@@ -1608,7 +1615,7 @@ function toRow(table, obj){
   return r;
 }
 function fromRow(table, row){
-  if (table === "task_requests") return {...(row && row.data || {}), id: row && row.id};
+  if (table === "task_requests") return capsOn(table, {...(row && row.data || {}), id: row && row.id});
   const inv = Object.fromEntries(Object.entries(mapFor(table)).map(([a,b]) => [b,a])), o = {};
   for (const [c,v] of Object.entries(row||{})){
     const k = inv[c] || c;
@@ -1617,7 +1624,7 @@ function fromRow(table, row){
     else if (v == null && (k === "modifies" || k === "valueRate")) { if (k === "valueRate") o[k] = ""; }
     else o[k] = v;
   }
-  return o;
+  return capsOn(table, o);
 }
 function makeSupabaseDb(sb){
   const reloads = {};

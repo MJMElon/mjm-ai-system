@@ -14585,6 +14585,13 @@ So there are two layers, and they are the house pattern:
   `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
   `pms_can_edit_tasks()`. Task list set to None for a person closes it.
   Change the page rule, change the function.
+- **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
+  task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
+  in `toRow` and `fromRow`, so every screen reads and writes capitals with
+  no screen remembering; the two name boxes only SHOW it (CSS). The
+  database holds the same rule in two triggers
+  (`shared/RUN_ME_pms_task_names_in_capitals.sql`, which also rewrote the
+  names already there). A new version is named `(MODIFY - VER. n.0)`.
 - **THERE IS NO TEAM LIST, and there was one for a day.** It was a list of
   names each linked to a login by hand, and the office asked for it out:
   *"remove the team as the assignee will be the user who get accessed for
