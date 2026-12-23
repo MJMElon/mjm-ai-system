@@ -11820,7 +11820,7 @@
 
         function _seedEditDown(e) {
             const lb = _seedLightboxEl, ed = lb && lb._edit;
-            if (!ed || lb._clean) return;
+            if (!ed || lb._clean || _t8Locked()) return;
             const p = _seedEditXY(e);
             if (!p) return;
             e.stopPropagation();
@@ -11905,6 +11905,7 @@
            goes back to the dots this bag was opened on. Taps made before
            the recount are replaced, so it asks first where there are any. */
         async function _seedEditRecount() {
+            if (_t8Locked()) return;
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed || !ed.quad || !ed.clean) return;
             const tapped = ed.pts.length !== ed.was.pts.length
@@ -11930,6 +11931,7 @@
         }
 
         function _seedEditUndo() {
+            if (_t8Locked()) return;
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed) return;
             ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
@@ -11944,6 +11946,7 @@
            that disagrees with itself. The stored URL goes with it and is
            uploaded again, the same way a recount's does. */
         async function _seedEditSave(opts) {
+            if (_t8Locked()) return;
             const stay = !!(opts && opts.stay);
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             const rowId = lb && lb._rowId;
@@ -12008,6 +12011,7 @@
         }
 
         function deleteBagPhoto(rowId) {
+            if (_t8Locked()) return;
             const st = seedAuditPhotoState[rowId];
             if (!st) return;
             if (!confirm('Remove the AI seed count and photo for this bag?')) return;
@@ -12053,6 +12057,7 @@
            own marks. The untouched frame is kept beside it (`sourceBase64`,
            uploaded as SrcUrl) and that is what a recount is given. */
         function onBagCountBtn(rowId) {
+            if (_t8Locked()) return;
             _openRecountChooser(rowId);
         }
 
@@ -12223,6 +12228,7 @@
            so a second pass on a photo it misread is a real answer and not a
            cached one — which is the whole reason this is offered. */
         async function recountBagPhoto(rowId) {
+            if (_t8Locked()) return;
             const row = document.getElementById(rowId);
             const st = seedAuditPhotoState[rowId];
             if (!row || !st) return;
@@ -12311,7 +12317,7 @@
 
         async function handleBagPhoto(input, rowId) {
             const file = input && input.files && input.files[0];
-            if (!file) return;
+            if (!file || _t8Locked()) return;
             const row = document.getElementById(rowId);
             const el = row ? row.querySelector('.t8-verify-result') : null;
             if (el) { el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#c07820]'; el.innerHTML = '⏳ Counting seeds…'; }
