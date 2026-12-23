@@ -16180,7 +16180,7 @@ Thank you.`;
                                              was TRANSPLANTED — anything moved into it later is its
                                              own figure beside this one, not folded into this word. -->
                                         <div class="text-sm font-black ${p.isTransferRow ? 'text-[#a83020] cursor-help t6-src-figure' : 'text-[#8a7a68] t6-transplanted-figure'} tabular-nums leading-tight"
-                                             ${p.isTransferRow ? `onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()" title="Where these came from"` : ''}>${t6Fmt(p.isTransferRow ? p.qty : p.qty - transferredIn)}</div>
+                                             ${p.isTransferRow ? `onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}>${t6Fmt(p.isTransferRow ? p.qty : p.qty - transferredIn)}</div>
                                     </div>
                                     <!-- Always drawn, hidden while nought: a movement keyed now can
                                          turn this on without rebuilding the row and taking the
@@ -16195,8 +16195,7 @@ Thank you.`;
                                     <div class="t6-movedin-cell ${transferredIn ? '' : 'hidden'}">
                                         <div class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none whitespace-nowrap">Moved In</div>
                                         <div class="t6-movedin-figure text-sm font-black text-[#0891b2] cursor-help tabular-nums leading-tight"
-                                             onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()"
-                                             title="Where these came from">${t6Fmt(transferredIn)}</div>
+                                             onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()">${t6Fmt(transferredIn)}</div>
                                     </div>`}
                                     <!-- A "-R" PLOT SENDS SEEDLINGS ON TOO.
 
@@ -16249,7 +16248,7 @@ Thank you.`;
                                 <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">Transfer Amount</div>
                                 <div class="text-base font-black ${moved ? 'text-[#0891b2] cursor-help' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
                                      ${p.isTransferRow ? `onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}
-                                     title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>
+                                     >${moved ? t6Fmt(moved) : '—'}</div>
                                 <input type="hidden" class="t6-balance" data-transplanted="${p.qty}" value="${autoBal}">
                             </div>
 
