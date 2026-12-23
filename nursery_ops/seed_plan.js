@@ -300,8 +300,16 @@
         const q = Number(d.qty) || 0, r = (M && M.byDelivery && M.byDelivery[d.id]) || [];
         total += q; have += r.reduce((a, x) => a + x.qty, 0);
         const ym = ymOf(d.due_date);
-        if (ord[ym] != null) { ord[ym] += q; (dl[ym] = dl[ym] || []).push(d); any = true; }
-        r.forEach(x => { const m = ymOf(x.date); if (got[m] != null) { got[m] += x.qty; (rc[m] = rc[m] || []).push(x); any = true; } });
+        if (ord[ym] == null) return;
+        ord[ym] += q; (dl[ym] = dl[ym] || []).push(d); any = true;
+        /* What arrived belongs to the YEAR of its delivery: in the month it
+           arrived, or, where that month is in another year (Pamol Jan 2026,
+           batch 251 arrived 29 Dec 2025), in the month the delivery was due.
+           Otherwise it is on no year's sheet and the cell reads empty. */
+        r.forEach(x => {
+          const at = ymOf(x.date), m = got[at] != null ? at : ym;
+          got[m] += x.qty; (rc[m] = rc[m] || []).push(m === at ? x : Object.assign({}, x, { otherYear: true }));
+        });
       });
       if (!any) return;
       months.forEach(m => { ordered[m] += ord[m]; received[m] += got[m]; });
@@ -313,6 +321,30 @@
     const sum = o => months.reduce((a, m) => a + o[m], 0);
     return { months, orders: out, ordered, received, allSeedsIn: allIn,
       totalOrdered: sum(ordered), totalReceived: sum(received), totalSeedsIn: sum(allIn) };
+  }
+
+  /* Orders of ONE supplier and ONE breed are one group on the schedule:
+     No, Supplier, Breed, Total and % delivered are written once for the
+     group, and each PO keeps its own rows after that. The breed is matched
+     on its FAMILY (breedGroup), so AA Hybrida 1S and AAR HYBRIDA 1S on two
+     Kimia POs are one group, and every spelling used is listed. A breed of
+     no known family is matched on its letters and digits. The groups
+     keep the order the first of each came in (earliest delivery first). */
+  function scheduleGroups(rows) {
+    const k = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const by = new Map(), out = [];
+    (rows || []).forEach(x => {
+      const fam = breedGroup(x.o.breed, '');
+      const key = k(x.o.supplier) + '|' + (fam !== 'OTHER' ? fam : k(x.o.breed));
+      let g = by.get(key);
+      if (!g) { g = { key, supplier: x.o.supplier, breed: x.o.breed, breeds: [], rows: [], total: 0, have: 0, ordered: 0, received: 0 }; by.set(key, g); out.push(g); }
+      if (x.o.breed && !g.breeds.some(b => k(b) === k(x.o.breed))) g.breeds.push(x.o.breed);
+      g.rows.push(x); g.total += x.total; g.have += x.have;
+      g.ordered += Object.values(x.ordered).reduce((a, n) => a + n, 0);
+      g.received += Object.values(x.received).reduce((a, n) => a + n, 0);
+    });
+    out.forEach(g => { g.pct = g.total > 0 ? Math.round(g.have / g.total * 1000) / 10 : 0; });
+    return out;
   }
 
   /* ── The PLANNING GRID, as the office Seeds Order Planning sheet ────
@@ -423,6 +455,6 @@
 
   global.MJMSeedPlan = { key, ymOf, shiftYM, supplierOf, receptions, sameSupplier, match, MATCH_DAYS, LINK_FROM, linkFrom,
     deliveryState, orderState, DEFAULTS, settingsOf, seedsFor, monthRows,
-    BREEDS, breedGroup, addMonths, ipState, scheduleYear, GRID_ROWS, planGrid, yearly };
+    BREEDS, breedGroup, addMonths, ipState, scheduleYear, scheduleGroups, GRID_ROWS, planGrid, yearly };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.MJMSeedPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

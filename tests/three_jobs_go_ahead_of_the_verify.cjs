@@ -108,18 +108,30 @@ async function boot(browser, db, opts) {
     window.Chart = class { constructor() {} update() {} destroy() {} resize() {} };
     try { localStorage.setItem('mjm_maint_nursery', 'BNN'); localStorage.setItem('mjm_lang', 'en'); } catch (_) {}
     function makeQuery(table) {
-      const st = { eqs: [], single: false, op: 'select' };
+      const st = { preds: [], single: false, op: 'select', patch: null };
       const tbl = () => (window.__DB[table] || (window.__DB[table] = []));
-      const match = (r) => st.eqs.every(([c, v]) => String(r[c]) === String(v));
+      const match = (r) => st.preds.every(f => f(r));
       const run = () => {
         if ((window.__DB.__MISSING || []).includes(table))
           return { data: null, error: { message: 'relation "' + table + '" does not exist' } };
         const o = tbl().filter(match);
+        /* THE PATCH LANDS, and the filters are real. A stub that recorded an
+           update and left the row as it was would sign off a pairing the
+           database never made, and every check that re-reads afterwards --
+           which is all of them -- would be asking about nothing. */
+        if (st.op === 'update') { o.forEach(r => Object.assign(r, st.patch)); return { data: o, error: null }; }
         return st.single ? { data: o[0] || null, error: null } : { data: o, error: null };
       };
       const q = new Proxy({}, { get(_, p) {
         if (p === 'then') return (a, b) => Promise.resolve(run()).then(a, b);
-        if (p === 'eq') return (c, v) => { st.eqs.push([c, v]); return q; };
+        if (p === 'eq') return (c, v) => { st.preds.push(r => String(r[c]) === String(v)); return q; };
+        /* `in` and `is` are the pairing's own filters, and a stub blunter than
+           the database would let a write reach rows the page never asked for.
+           An absent column reads as NULL, which is what Postgres does. */
+        if (p === 'in') return (c, l) => {
+          st.preds.push(r => (l || []).map(String).includes(String(r[c]))); return q; };
+        if (p === 'is') return (c, v) => {
+          st.preds.push(r => (v === null ? r[c] == null : String(r[c]) === String(v))); return q; };
         if (p === 'maybeSingle' || p === 'single') return () => { st.single = true; return Promise.resolve(run()); };
         if (p === 'range') return () => Promise.resolve(run());
         /* THE INSERT LANDS. A stub that recorded it and kept nothing would
@@ -136,6 +148,7 @@ async function boot(browser, db, opts) {
         };
         if (p === 'update' || p === 'upsert') return (patch) => {
           (window.__WRITES = window.__WRITES || []).push([p, table, patch]);
+          st.op = 'update'; st.patch = patch;
           return q;
         };
         return () => q;
@@ -198,22 +211,27 @@ const SECTION = () => {
   if (!h) return 'no #tp-send-section on the page';
   const rows = [...h.querySelectorAll('tbody tr')];
   if (!rows.length) return [];
+  /* THE CELL OWN FIRST TEXT NODE, never its textContent. A cell that carries
+     a second line in a child element -- the plot with its batches, the sent
+     figure with the ledger figure under it -- globs into `1,000Planted 800`
+     out of textContent, and an equality check then passes or fails for a
+     reason that has nothing to do with what it is about. The trap this file
+     own header warns about, met twice now. */
+  const txt = (el) => {
+    if (!el) return '';
+    const n = el.childNodes[0];
+    return ((n && n.nodeType === 3 ? n.textContent : el.textContent) || '').trim();
+  };
   let plot = '';
   return rows.map(tr => {
     const td = [...tr.children];
     let i = 0;
-    /* THE FIRST TEXT NODE, not the cell. A build where the plot cell also
-       carries a batch list or a mark reads `B6\n275, 277, 278` out of
-       textContent, and an equality check against 'B6' then passes for the
-       wrong reason -- which is the trap this file own header warns about, and
-       it caught exactly that on the previous build. */
-    if (td[0] && td[0].hasAttribute('rowspan')) {
-      const first = td[0].childNodes[0];
-      plot = (first && first.textContent ? first.textContent : td[0].textContent).trim();
-      i = 1;
-    }
-    const cell = (k) => ((td[k] || {}).textContent || '').trim().split('\n')[0].trim();
-    return { plot, work: cell(i), qty: cell(i + 1), month: cell(i + 2) };
+    if (td[0] && td[0].hasAttribute('rowspan')) { plot = txt(td[0]); i = 1; }
+    /* The ledger line read off its OWN element: the sent figure and the
+       comparison are two facts and a check has to be able to move one. */
+    const g = (td[i + 1] || {}).querySelector ? td[i + 1].querySelector('div') : null;
+    return { plot, work: txt(td[i]), qty: txt(td[i + 1]), month: txt(td[i + 2]),
+             got: g ? g.textContent.trim().replace(/\s+/g, ' ') : '' };
   });
 };
 
@@ -396,6 +414,280 @@ const ADD = () => {
         b3.dialogs.some(d => /RUN_ME_transplant_sends\.sql/.test(d)));
     await b3.page.close();
 
+    /* ── 6b · IS IT REALLY 1,000? ─────────────────────────────────────
+       The office: *"我这个月弄了B9 三个工作 1000 polybag 下次B9真的transplant
+       了 你可以detect是不是真的1000"*. The send is the office own figure and
+       nothing had ever compared it with what the ledger says went in.
+
+       FIVE PLOTS AND EACH IS A DIFFERENT ANSWER, because one fixture cannot
+       say anything about a rule with five states:
+         B9  1,000 sent in December, 800 planted in January  -> 200 short
+         B4  1,000 sent, 6,118 planted                       -> 5,118 OVER
+         B5  1,000 sent, 1,000 planted                       -> agrees, SAID
+         B8  1,000 sent, its only arrival is in JULY          -> before the
+             floor, so the comparison has nothing to say and says nothing
+         B7  1,000 sent and no arrival at all                -> says nothing
+
+       B5, B7 AND B8 ARE THE CONTROLS and the section means nothing without
+       them: a build that simply printed "short" on everything would pass
+       every check about B9 on its own. */
+    console.log('\n-- 6b - IS IT REALLY 1,000? THE LEDGER BESIDE THE SENT FIGURE --');
+    const SENT = (plot, job, qty) => ({
+      plot_name: plot, nursery_name: 'BNN', batch_name: null, work_type: job,
+      qty, schedule_month: 'Dec 2026', sent_by: 'elon.mjm@gmail.com', removed_at: null });
+    const THREE = (plot) => ['blanket_spray', 'lining', 'polybag_fill'].map(j => SENT(plot, j, 1000));
+    const b4 = await boot(browser, freshDb({
+      nops_transplant_sends: [...THREE('B9'), SENT('B5', 'lining', 1000),
+                              SENT('B8', 'lining', 1000), SENT('B7', 'lining', 1000),
+                              SENT('B4', 'lining', 1000)],
+      shared_inventory_logs: [
+        ...LEDGER.map(r => Object.assign({}, r)),
+        { plot_name: 'B9', batch_name: '280', quantity_change: -800,  transaction_type: 'Transplanted', transaction_date: '2027-01-15' },
+        { plot_name: 'B5', batch_name: '281', quantity_change: -1000, transaction_type: 'Transplanted', transaction_date: '2027-01-20' },
+      ],
+    }));
+    const got4 = await ev(b4.page, SECTION);
+    const gotOf = (plot, work) => Array.isArray(got4)
+      ? ((got4.find(r => r.plot === plot && r.work === work) || {}).got ?? 'no such row drawn')
+      : got4;
+    check('B9: the office own 1,000 is still what the row says',
+          Array.isArray(got4) ? (got4.find(r => r.plot === 'B9') || {}).qty : got4, '1,000');
+    check('and under it, what actually went in and how far out it is',
+          gotOf('B9', 'Lining & Arranging Polybag 15" x 18"'), 'Planted 800 · 200 short');
+    check('asked of every sent job on the plot, not one of them',
+          Array.isArray(got4) ? got4.filter(r => r.plot === 'B9' && /short/.test(r.got)).length : got4, 3);
+    yes('the amber says somebody has to look',
+        await ev(b4.page, () => [...document.querySelectorAll('#tp-send-section tbody td div')]
+          .some(d => /short/.test(d.textContent) && /92400e/.test(d.getAttribute('style') || ''))));
+    yes('and the hover names each arrival, so a second delivery can be seen coming',
+        await ev(b4.page, () => [...document.querySelectorAll('#tp-send-section tbody td div[title]')]
+          .some(d => /280/.test(d.title) && /800/.test(d.title))));
+    /* A COMPARISON THAT ONLY SHOWS ITSELF WHEN IT FAILS cannot be told from
+       one that was never made. */
+    check('B5 agrees, and the row SAYS it agrees',
+          gotOf('B5', 'Lining & Arranging Polybag 15" x 18"'), 'Planted 1,000');
+    no('agreeing is not amber',
+       await ev(b4.page, () => [...document.querySelectorAll('#tp-send-section tbody td div')]
+         .some(d => d.textContent.trim() === 'Planted 1,000' && /92400e/.test(d.getAttribute('style') || ''))));
+    /* AND IT RUNS BOTH WAYS. More seedlings than bags were sent across is
+       just as much a figure somebody has to look at. */
+    check('B4: more went in than was ever sent, and it says so',
+          gotOf('B4', 'Lining & Arranging Polybag 15" x 18"'), 'Planted 6,118 · 5,118 over');
+    /* NOUGHT AND "NOTHING YET" ARE OPPOSITE ANSWERS. A fresh send must not
+       read "1,000 short" on the day it was made. */
+    check('B7, sent and nothing arrived: the row says nothing about the ledger',
+          gotOf('B7', 'Lining & Arranging Polybag 15" x 18"'), '');
+    check('B8, whose only arrival is before the month it was sent under: nothing either',
+          gotOf('B8', 'Lining & Arranging Polybag 15" x 18"'), '');
+    /* IT REPORTS AND IT CHANGES NOTHING -- named by table, so a failure says
+       WHICH writer fired rather than only that one did. */
+    check('neither the sends nor the records were written, all run',
+          await ev(b4.page, () => (window.__WRITES || [])
+            .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1])), []);
+    no('and nothing offers to follow the ledger',
+       await ev(b4.page, () => /follow/i.test(
+         (document.getElementById('tp-send-section') || {}).textContent || '')));
+    /* SHOT=/path.png draws the section as the office reads it. A two-line
+       cell in the narrowest column on the row is a width question as much as
+       a content one, and a check cannot read a layout. */
+    if (process.env.SHOT) {
+      /* Clipped off the box rather than el.screenshot(): the section sits
+         inside a pane Playwright reads as not stable, and a drawing step must
+         never be able to fail a run. */
+      try {
+        /* The pane is display:none in the harness (the checks read the DOM,
+           which does not care). Forced open for the drawing and for nothing
+           else -- no check reads anything after this point. */
+        await ev(b4.page, () => {
+          const pane = document.getElementById('tab-payroll');
+          if (pane) pane.style.display = 'block';
+          const h = document.getElementById('tp-send-section');
+          if (h) h.scrollIntoView({ block: 'center' });
+        });
+        await b4.page.waitForTimeout(350);
+        const box = await ev(b4.page, () => {
+          const h = document.getElementById('tp-send-section');
+          if (!h) return null;
+          const r = h.getBoundingClientRect();
+          return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+        });
+        console.log('  ..   box ' + JSON.stringify(box));
+        await b4.page.screenshot(box && box.width > 1 && box.height > 1
+          ? { path: process.env.SHOT, clip: box } : { path: process.env.SHOT, fullPage: true });
+        console.log('  ..   drew ' + process.env.SHOT);
+      } catch (e) { console.log('  ..   could not draw: ' + String(e.message || e).split('\n')[0]); }
+    }
+    await b4.page.close();
+
+    /* ── 6c · THE RULE ITSELF, LIFTED ─────────────────────────────────
+       tpPlanted is pure, so it is driven rather than read off a screen: the
+       floor, the null-against-nought distinction and the order are each a way
+       this goes quietly wrong. monthLabelToInput is lifted out of the shipped
+       file too -- a second month parser written here would be testing this
+       file own copy and not the page own. */
+    console.log('\n-- 6c - THE RULE, DRIVEN DIRECTLY --');
+    {
+      const SS = read('nursery_ops', 'plot_maintenance_script.js');
+      const a1 = SS.indexOf('const tpSendKey = ');
+      const b1 = SS.indexOf('function tpSendRows(');
+      const a2 = SS.indexOf('function monthInputToLabel(');
+      const b2m = SS.indexOf('const getMonth   =');
+      /* THE LIFT IS GUARDED AND THE GUARD ASKS FOR THE FUNCTION ITSELF, not
+         only for the slice boundaries. Both of those exist on the build
+         before this rule -- `const tpSendKey` and `function tpSendRows(` have
+         been there all along -- so a boundary check passes, the runInContext
+         throws `tpPlanted is not defined`, and the file DIES with sections 7,
+         8 and 8b never asked. That is the trap this file own header warns
+         about and it fired here on the first previous-build run. */
+      let api = null, why = '';
+      if (a1 < 0 || b1 < 0 || a2 < 0 || b2m < 0) why = 'the slice boundaries are not in the shipped file';
+      else if (!/function tpPlanted\(/.test(SS.slice(a1, b1))) why = 'tpPlanted is not in the shipped file';
+      else try {
+        const ctx = { console, MONTH_ABBR };
+        require('vm').createContext(ctx);
+        require('vm').runInContext(
+          SS.slice(a2, b2m) + '\n' + SS.slice(a1, b1) +
+          '\nthis.api = { tpPlanted, tpSendFloor };', ctx);
+        api = ctx.api;
+      } catch (e) { why = 'the lift threw: ' + String(e.message || e).split('\n')[0]; }
+      if (!api) {
+        fail++; console.log('  FAIL the rule cannot be driven — ' + why);
+      } else {
+        const { tpPlanted, tpSendFloor } = api;
+        const IX = { B9: [
+          { batch: '281', name: '281', date: '2027-02-02', qty: 150 },
+          { batch: '280', name: '280', date: '2027-01-15', qty: 800 },
+          { batch: '201', name: '201', date: '2026-07-01', qty: 900 },
+        ] };
+        check('the month the job was sent under is the floor',
+              tpSendFloor('Dec 2026'), '2026-12-01');
+        check('a label it cannot read is no floor at all, never a wrong one',
+              tpSendFloor('rubbish'), '');
+        check('every arrival from that month on, added up',
+              tpPlanted(IX, 'B9', '2026-12-01').qty, 950);
+        check('and named in the order they came',
+              tpPlanted(IX, 'B9', '2026-12-01').rows.map(r => r.name), ['280', '281']);
+        check('an earlier arrival is another round bags and is not counted',
+              tpPlanted(IX, 'B9', '2026-12-01').rows.some(r => r.name === '201'), false);
+        check('no floor counts the lot', tpPlanted(IX, 'B9', '').qty, 1850);
+        /* NULL, NOT NOUGHT: the caller draws nothing on null and would draw
+           "1,000 short" on 0. */
+        check('a plot the ledger has nothing for answers null',
+              tpPlanted(IX, 'B4', '2026-12-01'), null);
+        check('and so does a plot whose arrivals are all before the floor',
+              tpPlanted(IX, 'B9', '2027-03-01'), null);
+        check('an unread ledger answers null rather than throwing',
+              tpPlanted(null, 'B9', '2026-12-01'), null);
+        check('matched on letters and digits like every other plot key',
+              tpPlanted({ B9: [{ name: '280', date: '2027-01-15', qty: 800 }] }, 'b 9', '').qty, 800);
+      }
+    }
+
+    /* ── 6d · THE OFFICE PAIRS THE SEND WITH THE DELIVERY ─────────────
+       *"例如B9 做了三个工作并且发出去了 然后下个月B9 transplant进来了 我可以
+       drag 过去 你就会知道 原来这两个是一起的"*.
+
+       WHY IT IS A CREW PAY AND NOT A TIDIER FIGURE: a send is made before
+       anybody knows which batch will come, so the record the conductor saves
+       carries NO BATCH -- and missingJobs reads that as covering EVERY batch,
+       for ever. The second delivery into B9 would never ask for its new
+       filling or its new lining. Pairing writes the batch down and the plot
+       then reads exactly like B11.
+
+       THE CONTROL IS blanket_spray, which already names batch 277: a record
+       that carries a batch is somebody own answer and the pairing must not
+       write over it. Without that row a build that stamped every record would
+       pass every other check here. */
+    console.log('\n-- 6d - THE OFFICE PAIRS THE SEND WITH THE DELIVERY --');
+    const REC = (job, batch) => ({
+      id: 900 + ['blanket_spray', 'lining', 'polybag_fill'].indexOf(job),
+      plot_name: 'B9', nursery_name: 'BNN', work_type: job, source_qty: 1000,
+      schedule_month: 'Dec 2026', work_date: '2026-12-20', batch_name: batch,
+      workers: ['Haerul'], checked_at: '2026-12-21T00:00:00Z', checked_by: 'office' });
+    const b5 = await boot(browser, freshDb({
+      nops_transplant_sends: THREE('B9'),
+      nops_transplant_field_records: [REC('blanket_spray', '277'),
+                                      REC('lining', null), REC('polybag_fill', null)],
+      shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+        { plot_name: 'B9', batch_name: '280', quantity_change: -800, transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+    }));
+    const CHIPS = () => {
+      const h = document.getElementById('tp-send-section');
+      if (!h) return 'no #tp-send-section on the page';
+      return [...h.querySelectorAll('.tp-chip')].map(c => ({
+        text: c.textContent.trim().replace(/\s+/g, ' '),
+        on: c.classList.contains('on'),
+        drag: c.getAttribute('draggable') === 'true',
+      }));
+    };
+    check('the arrival is offered as a chip on the plot, draggable',
+          await ev(b5.page, CHIPS), [{ text: '280 · 800', on: false, drag: true }]);
+    yes('and the plot cell is what it is dropped on',
+        await ev(b5.page, () => !!document.querySelector('#tp-send-section td[ondrop^="tpPairDrop"]')));
+    await ev(b5.page, () => { tpPairBatch('B9', '280'); });
+    await b5.page.waitForTimeout(700);
+    check('pairing writes the batch onto every live send row of the plot',
+          await ev(b5.page, () => (window.__DB.nops_transplant_sends || [])
+            .map(r => r.work_type + ':' + String(r.batch_name))),
+          ['blanket_spray:280', 'lining:280', 'polybag_fill:280']);
+    /* THE POINT OF THE WHOLE THING. */
+    check('and stamps it on the records that carried none',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .map(r => r.work_type + ':' + String(r.batch_name)).sort()),
+          ['blanket_spray:277', 'lining:280', 'polybag_fill:280']);
+    check('a month already agreed is still agreed — batch is not one of the six',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .filter(r => r.checked_at).length), 3);
+    /* ONE COLUMN AND ONE WRITE. The first pairing has nothing to replace, so
+       only the batchless records are touched; the key list is what says the
+       crew, the figure, the day and the month were not sent. */
+    check('nothing else on the record moved',
+          await ev(b5.page, () => (window.__WRITES || [])
+            .filter(w => w[1] === 'nops_transplant_field_records')
+            .map(w => Object.keys(w[2]).join('+'))), ['batch_name']);
+    check('the chip says it is paired, and carries the way back',
+          await ev(b5.page, CHIPS), [{ text: '✓ 280 · 800✕', on: true, drag: false }]);
+    /* A HAND PAIRING WINS over the month floor, so the comparison is now
+       about that delivery and not about whatever happened to land after the
+       send month. */
+    check('and the comparison is now against that delivery',
+          await ev(b5.page, () => {
+            const d = [...document.querySelectorAll('#tp-send-section tbody td div')]
+              .find(x => /Planted/.test(x.textContent));
+            return d ? d.textContent.trim().replace(/\s+/g, ' ') : 'no line drawn';
+          }), 'Planted 800 · 200 short');
+    await ev(b5.page, () => { tpUnpairBatch('B9', '280'); });
+    await b5.page.waitForTimeout(700);
+    check('the ✕ takes it off the send',
+          await ev(b5.page, () => (window.__DB.nops_transplant_sends || [])
+            .every(r => r.batch_name == null)), true);
+    check('and off exactly the records the pairing wrote, never the other one',
+          await ev(b5.page, () => (window.__DB.nops_transplant_field_records || [])
+            .map(r => r.work_type + ':' + String(r.batch_name)).sort()),
+          ['blanket_spray:277', 'lining:null', 'polybag_fill:null']);
+    await b5.page.close();
+
+    /* ── 6e · AND A LOGIN THAT MAY NOT SEND CANNOT PAIR ───────────────
+       The paint is never the gate: the chips are not drawn, AND the writer
+       called straight out of the console writes nothing. */
+    console.log('\n-- 6e - THE PAIRING IS A GATE, NOT A PAINT --');
+    const b6 = await boot(browser, freshDb({
+      nops_transplant_sends: THREE('B9'),
+      shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+        { plot_name: 'B9', batch_name: '280', quantity_change: -800, transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+    }), { perms: { modules: { nursery_ops: 'normal' },
+                   nursery_ops_actions: { maintenance: { tp_crew: false } } } });
+    check('no chip is drawn for somebody who may not send', await ev(b6.page, CHIPS), []);
+    await ev(b6.page, () => { tpPairBatch('B9', '280'); });
+    await b6.page.waitForTimeout(600);
+    /* NAMED BY TABLE. Unscoped this catches the page own schedule sync, which
+       fires on every load and has nothing to do with the pairing -- a check
+       that failed on it would be reporting the wrong thing. */
+    check('and calling it from the console writes nothing',
+          await ev(b6.page, () => (window.__WRITES || [])
+            .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1])), []);
+    await b6.page.close();
+
     /* ── 7 · THE SOURCE ──────────────────────────────────────────────── */
     console.log('\n-- 7 - THE RULES THAT MUST NOT DRIFT --');
     const S = read('nursery_ops', 'plot_maintenance_script.js');
@@ -500,6 +792,35 @@ const ADD = () => {
             ? (mj('B7', NAMED, ['280'], null, SENT3) || []).map(j => j.key)
             : 'missingJobs is NOT IN THE FILE',
           ['blanket_spray', 'lining', 'polybag_fill', 'transplanting']);
+
+    /* ── 8c · WHAT THE PAIRING BUYS, ON THE PHONE OWN RULE ────────────
+       A batchless record covers EVERY batch, for ever. That is right while
+       nobody can say which delivery the bags were filled for, and it is the
+       hole: the SECOND delivery into that plot is a second filling and a
+       second lining, and nobody would ever be asked to record them.
+
+       The pairing is what shuts it, and this is driven through the SHIPPED
+       missingJobs rather than claimed -- the office writes a batch on the
+       office page and the consequence is entirely the phone's. */
+    console.log('\n-- 8c - AND THE SECOND DELIVERY IS ASKED AGAIN --');
+    const PAIRED = HAND.map(r => Object.assign({}, r, { batch_name: '280' }));
+    check('BEFORE pairing, a second delivery asks for NOTHING but transplanting',
+          typeof mj === 'function'
+            ? (mj('B7', HAND, ['280', '281'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['transplanting']);
+    check('AFTER pairing, 281 asks for its own filling and lining — three crews',
+          typeof mj === 'function'
+            ? (mj('B7', PAIRED, ['280', '281'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['blanket_spray', 'lining', 'polybag_fill', 'transplanting']);
+    /* AND IT DOES NOT TURN THE FIRST DELIVERY BACK ON. Pairing says which
+       delivery the bags were for; 280 on its own is still answered. */
+    check('and 280 on its own is still finished',
+          typeof mj === 'function'
+            ? (mj('B7', PAIRED, ['280'], null, SENT3) || []).map(j => j.key)
+            : 'missingJobs is NOT IN THE FILE',
+          ['transplanting']);
   } finally {
     await browser.close();
   }

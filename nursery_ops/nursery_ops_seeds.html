@@ -14,7 +14,7 @@
 <script src="../shared/shared_staff_gate.js"></script>
 <script src="../shared/shared_access.js"></script>
 <script src="../shared/shared_life_of_plot_build.js?v=146"></script>
-<script src="seed_plan.js?v=4"></script>
+<script src="seed_plan.js?v=6"></script>
 <script src="po_ocr.js?v=4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -88,6 +88,7 @@
   .stab td.of { text-align:left; vertical-align:top; background:white; white-space:normal; min-width:90px; }
   .stab td.rl { text-align:left; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; color:#64748b; background:#fafafa; }
   .stab tr.first td { border-top:2px solid #cbd5e1; }
+  .stab tr.po td { border-top:1px dashed #cbd5e1; }
   .stab td.mc { vertical-align:top; min-width:84px; }
   .stab .bt { display:inline-flex; align-items:center; gap:2px; font-size:11px; font-weight:800; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:999px; padding:1px 3px 1px 7px; margin:1px 0; }
   .stab .bt.hand { color:#6b21a8; background:#faf5ff; border-color:#e9d5ff; }
@@ -738,13 +739,12 @@ function renderDelivery() {
     <tr style="background:#134e4a;color:white"><td class="font-black" style="color:white">Total</td><td class="n font-black" style="color:white">${fmt(S.totalOrdered)}</td><td class="n font-black" style="color:white">${fmt(S.totalReceived)}</td><td class="n font-black" style="color:white">${fmt(S.totalSeedsIn)}</td></tr></tbody>`;
 
   // ── The schedule, as the office sheet ──
-  const head = `<thead><tr><th>No</th><th>PO</th><th>Supplier</th><th>Breed</th><th class="lab" style="min-width:110px">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
-  const body = S.orders.map((x, i) => {
-    const o = x.o, open = !o.cancelled_at && tablesOk, n = 5;
-    const sum = obj => S.months.reduce((a, m) => a + obj[m], 0);
+  const head = `<thead><tr><th>No</th><th>Supplier</th><th>Breed</th><th>PO</th><th class="lab" style="min-width:110px">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
+  const body = SP.scheduleGroups(S.orders).map((g, gi) => g.rows.map((x, ri) => {
+    const o = x.o, open = !o.cancelled_at && tablesOk, n = 5, first = ri === 0, gs = `rowspan="${n * g.rows.length}"`;
     const lab = t => `<td class="rl lab" style="min-width:110px">${t}</td>`;
     const cell = (m, inner) => `<td class="mc${m === thisYM ? ' nowc' : ''}">${inner || ''}</td>`;
-    const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery">×</button>` : ''}</span>`).join('<br>'))).join('');
+    const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + (r.otherYear ? 'arrived ' : '') + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery">×</button>` : ''}</span>`).join('<br>'))).join('');
     const dateRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => { const st = SP.deliveryState(d, M.byDelivery[d.id], today);
       return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>${open && st !== 'received' ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:9px;margin-top:2px" data-linkto="${d.id}">+ Link</button>` : ''}`; }).join(''))).join('');
     const ipRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => ipCell(d, o)).join(''))).join('');
@@ -752,12 +752,14 @@ function renderDelivery() {
     const gotRow = S.months.map(m => cell(m, x.received[m] ? fmt(x.received[m]) : '')).join('');
     const acts = `${open ? `<button type="button" class="btn btn-lite btn-sm" data-edit="${o.id}">Edit</button> <button type="button" class="btn btn-ghost btn-sm" data-cancel="${o.id}">Cancel</button>` : ''}${isAdmin && tablesOk ? ` <button type="button" class="btn btn-danger btn-sm" data-del="${o.id}" title="Admin: delete this order and its deliveries">Delete</button>` : ''}`;
     const rs = `rowspan="${n}"`;
-    return `<tr class="first" data-order="${o.id}"><td class="of font-black" ${rs}>${i + 1}</td><td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td><td class="of font-bold" ${rs}>${esc(o.supplier)}</td><td class="of" ${rs}>${esc(o.breed || '—')}</td>${lab('Batch')}${batchRow}<td></td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${x.pct}%</td><td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs} style="min-width:170px">${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
-      <tr>${lab('Delivery date')}${dateRow}<td></td></tr>
-      <tr>${lab('IP')}${ipRow}<td></td></tr>
-      <tr>${lab('Ordered')}${ordRow}<td class="font-black">${fmt(sum(x.ordered))}</td></tr>
-      <tr>${lab('Received')}${gotRow}<td class="font-black">${fmt(sum(x.received))}</td></tr>`;
-  }).join('');
+    const grp = first ? `<td class="of font-black" ${gs}>${gi + 1}</td><td class="of font-bold" ${gs}>${esc(g.supplier)}</td><td class="of" ${gs}>${g.breeds.length ? g.breeds.map(esc).join('<br>') : '—'}</td>` : '';
+    const tot = first ? `<td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right;white-space:nowrap"><div title="Ordered">${fmt(g.ordered)}</div><div class="text-slate-500" title="Received">${fmt(g.received)}</div></td><td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right">${g.pct}%</td>` : '';
+    return `<tr class="${first ? 'first' : 'po'}" data-order="${o.id}">${grp}<td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td>${lab('Batch')}${batchRow}${tot}<td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs} style="min-width:170px">${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
+      <tr>${lab('Delivery date')}${dateRow}</tr>
+      <tr>${lab('IP')}${ipRow}</tr>
+      <tr>${lab('Ordered')}${ordRow}</tr>
+      <tr>${lab('Received')}${gotRow}</tr>`;
+  }).join('')).join('');
   const foot = `<tfoot>
     <tr><td colspan="4"></td><td class="lab">Monthly order</td>${S.months.map(m => `<td>${S.ordered[m] ? fmt(S.ordered[m]) : ''}</td>`).join('')}<td>${fmt(S.totalOrdered)}</td><td colspan="3"></td></tr>
     <tr><td colspan="4"></td><td class="lab">Actual received</td>${S.months.map(m => `<td>${S.received[m] ? fmt(S.received[m]) : ''}</td>`).join('')}<td>${fmt(S.totalReceived)}</td><td colspan="3"></td></tr></tfoot>`;

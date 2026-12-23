@@ -8121,6 +8121,142 @@ knows what to do with it.
 four jobs per plot, the sent ones with their figure and the month, the rest a
 dash saying which door to use. Nothing on it is pressed.
 
+####### AND THEN: 你可以detect是不是真的1000
+
+The office asked the question the paragraph above invites — *"我这个月弄了B9
+三个工作 1000 polybag 下次B9真的transplant了 你可以detect是不是真的1000"* —
+and the answer was yes, and the screen **said nothing at all**.
+
+**THAT SILENCE IS THE FAULT, and it is this file's own recurring shape**: a
+send that matched what went into the ground and one that was 200 out are the
+same number on screen, so a right figure and a wrong one are
+indistinguishable — *"It SUBTRACTED and could not say so"*, one module along.
+The only way to tell them apart was to open the batch report and do the
+arithmetic.
+
+**THE LEDGER WAS ALREADY IN THE PAGE'S HAND.** `_tpLoadLedgerDates` reads
+every `Transplanted` row for the Date column and caches it, so carrying
+`quantity_change` is **one word on a select that already happens** and the
+comparison costs no round trip. Both sides read the one transaction type
+(`TRANSPLANT_TYPES` on the phone is `['Transplanted']`), so they cannot
+disagree about what an arrival is.
+
+**IT SAYS THE TWO FIGURES AND DECIDES NOTHING**, which is the whole of it: a
+gap is two completely different things and only the office knows which —
+200 bags standing empty waiting for the next delivery (their own *两种都有*
+makes that ordinary), or a figure that was wrong. So the row reads
+`1,000` with `Planted 800 · 200 short` under it, and stops.
+
+Six things in it, and four are rules this file already has:
+
+- **IT MUST NEVER FOLLOW THE LEDGER BY ITSELF.** That was the Follow-it
+  button the ledger door took with it, and it is wrong for the reason it was
+  deleted for: it would pay the bag jobs by how many SEEDLINGS arrived, and a
+  filled bag is a filled bag whether or not a seedling went into it.
+- **NOTHING IS SAID WHILE NOTHING HAS ARRIVED.** `null` and nought are
+  opposite answers here, and `tpPlanted` returns `null` for *no arrival yet*:
+  read as 0 a fresh send would read **1,000 short on the day it was made**,
+  which is an alarm about a plot nobody has done anything wrong on — and a
+  section that cries wolf on every send is a section nobody reads on the day
+  it says something.
+- **AN AGREEING JOB SAYS SO.** `Planted 1,000` in grey, amber only on a gap.
+  A comparison that shows itself only when it fails cannot be told from one
+  that was never made, which is the whole reason this exists.
+- **IT RUNS BOTH WAYS.** More went in than was sent across is just as much a
+  figure to look at (`over`), and the direction is not decided here.
+- **FROM THE FIRST DAY OF THE MONTH THE JOB WAS SENT UNDER**, asked PER JOB
+  and not per plot — lining sent in December against a spray sent in January
+  are two questions. `tpSendFloor` goes through `monthLabelToInput` and never
+  a second month parser; a label it cannot read is **no floor**, so every
+  arrival counts, which is the safe direction for something that only ever
+  reports.
+- **AN UNREAD LEDGER SAYS NOTHING** rather than breaking the section: what is
+  new here is the figure beside the sent one, so failing open is drawing the
+  section exactly as it was before.
+
+**WHAT IT STILL DOES NOT DO is correct anything**, which is the paragraph
+above and is still the office's to answer. What changed is that a wrong send
+can now be SEEN; before this it could only be suspected.
+
+**Nothing to run in the database.** Section 6b of
+`tests/three_jobs_go_ahead_of_the_verify.cjs` drives five plots on the real
+page — short, over, agreeing, nothing-arrived and before-the-floor, the last
+three being the controls without which a build that printed *short* on
+everything would pass — and 6c lifts `tpPlanted` and drives it. **7 of its 71
+checks fail on the previous build**, and 6c had to learn the house trap
+TWICE: the lift **took the whole file down** on the previous build
+(`tpPlanted is not defined` — both slice boundaries exist there, so a
+boundary check passes and sections 7, 8 and 8b were never asked), and the
+`SECTION` reader read a cell's `textContent` and globbed `1,000Planted 800`
+into one string. Both read the thing itself now.
+
+####### AND THE OFFICE PAIRS IT BY HAND: 我可以drag过去
+
+The office read the comparison and offered a better rule than the one it
+uses — *"例如B9 做了三个工作并且发出去了 然后下个月B9 transplant进来了 我可以
+drag 过去 你就会知道 原来这两个是一起的"*. The month floor is a GUESS; they
+know which delivery the bags were filled for.
+
+**AND IT IS A CREW'S PAY, not a tidier figure.** A send is made before anybody
+knows which batch will come — *"就算有苗 我们也不知道会出哪一个batch的苗"* — so
+the record the conductor saves against it carries **no batch**, and
+`missingJobs` reads a record with no batch as covering **every batch, for
+ever**. So the SECOND delivery into that plot would never ask for its new
+filling or its new lining: the bags really are filled a second time and nobody
+is ever asked to record it. That hole was named one message earlier and this
+is what shuts it. Section 8c drives it through the shipped `missingJobs`:
+before pairing a second delivery asks for `transplanting` alone, after it asks
+for all four.
+
+**NOTHING TO RUN IN THE DATABASE.** `nops_transplant_sends.batch_name` has
+been a column since the table was created and `tpAddGo` has always written
+`null` into it; the phone already reads it (`transplantSendsBy`), and this
+page already has UPDATE on `nops_transplant_field_records` (the crew
+correction on Worker Record uses it).
+
+Seven things in it, and five are rules this file already has:
+
+- **IT WRITES THE BATCH AND NOTHING ELSE.** *The office writes the TICK and
+  never the crew* still holds: the day, the plot, the job, the month, the
+  quantity and the crew are untouched. **`nops_transplant_clear_check` names
+  those six and not the batch**, which was read out of the shipped trigger
+  rather than assumed — so **a month already agreed stays agreed**, and the
+  test asserts the three `checked_at` are still standing afterwards.
+- **IT NEVER WRITES OVER A FULL CELL.** Only a record carrying NO batch is
+  stamped — a record that names one is the conductor's own answer, saved
+  after the transplant with the card naming it. **`blanket_spray` at batch
+  277 is the test's control** and the section means nothing without it: a
+  build that stamped every record would pass every other check.
+- **A HAND PAIRING WINS over the month floor**, which is the Seed Delivery
+  Schedule's own shape (`nops_seed_delivery_links`): the rule matches, a hand
+  link wins. Once paired, `tpPlanted` reads exactly those arrivals and the
+  floor is not consulted.
+- **A DRAG *AND* A PRESS.** The office asked for a drag and the gesture is
+  there — the chip is dragged onto the plot's own cell, so it reads as
+  putting the delivery onto the plot — but this page is opened on a phone,
+  where there is no drag, so the chip is pressable too.
+- **THE WAY BACK IS A ✕**, and it takes the batch off **exactly the records
+  the pairing wrote** (`.eq('batch_name', <the old list>)`), never a record
+  that named a batch of its own.
+- **THE CHIPS ARE DRAWN ONLY FOR SOMEBODY WHO MAY SEND**, and the paint is
+  not the gate: `tpPairBatch` is in `FN_NEED` and asks again inside itself.
+  Section 6e calls it straight out of the console on a login without the
+  tick. The drag handlers are deliberately NOT in `FN_NEED` — they write
+  nothing, and wrapping a `dragover` would be refusing a mouse move.
+- **THE FLOOR FOR THE CHIPS IS THE EARLIEST MONTH any job of the plot went
+  across**, where the comparison's is each job's own: one plot is one round on
+  the ground, so a per-job floor would hide a candidate arrival from the one
+  chip that could pair it.
+
+**It is 86 checks and 6 fail on the build before the pairing**, each by name.
+The harness stub had to start **applying** an update, with `.eq`, `.in` and
+`.is` as real predicates: one that recorded the write and left the row alone
+would sign off a pairing the database never made, and every check that
+re-reads afterwards — which is all of them — would be asking about nothing.
+One check had to be narrowed from *nothing was written* to *nothing in these
+two tables*, because the page's own schedule sync upserts `nops_maint_records`
+on every load and a failure on that reports the wrong thing.
+
 **Nothing to run in the database** — the table and its rows are unchanged, and
 nothing had been sent on the live database when this landed (`sends` read 0),
 so no row was orphaned. `tests/three_jobs_go_ahead_of_the_verify.cjs` is 49
@@ -17356,6 +17492,8 @@ system knows filled in, what only they know keyed by hand.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
 
+**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
+
 ## Tab 6: a -R row is a Main Culling row with a From Plot column
 
 Transfer data and P-R Culling are one sub-tab: the movements (one card per
@@ -17375,6 +17513,8 @@ row nested inside it. Signing a source plot's movements does not lock the
 `tests/a_verified_row_is_shut.cjs`. Nothing to run in the database.
 
 ### And the movements live in the P-R row, one sign-off each
+
+(The From Plot column came off again: hovering Transferred says where each lot came from, with its date and quantity.)
 
 The office: *"transfer & pr culling 有办法merge吗？图一的133和图二的133是重复
 数据来的"*, *"图一的balance好像也不需要show"*, *"…接下来又同个batch的plot要转入
@@ -17412,3 +17552,46 @@ is one compact row: From, Date, Qty, its Verify, ✕ at the end.
 **A P-R row's own sign-off sits right under the row, above its transfer
 data** (the office chose this over removing it): `decorateRows` inserts the
 strip before `.t6-moves`, so it never reads as signing the transfers.
+
+**A transfer leaves only a plot that still has seedlings** (*"transfer from
+只可以是还有苗的plot-R和main plot"*): `t6SeedlingsLeft` is transplanted less
+sales, returns and every movement already keyed out, plus an approved plot
+loss, and nought once the plot's 3rd culling is recorded (a drone count or a
+cull date). Both From lists show only plots above nought, with what is left;
+the "which plot did it leave" list for an old unplaced movement still offers
+every plot. **An old whole-card signature covers only movements that were in
+the database when the page opened** (`window.t6SavedMoveKeys`,
+`_t6LegacyCovers`): a movement keyed today is verified on its own.
+
+## A Goods Delivery Acknowledgment (GDA) is a record of a shortage supplied
+
+Customer Order Monitoring, tab 5 (`operation/operation_gda.html`). A DO was
+short; the office keys a GDA off it: the DO number finds the customer and
+the DO lines, the plots that were short are ticked (each line links its
+batch) and the quantity keyed, and the remark reads *Shortage balance from
+DO No. ... — Supplied. No additional stock deduction or billing.* One DO,
+one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowledgment.sql`.
+
+- **A RECORD AND NOTHING ELSE.** No stock comes off, it is on no report,
+  batch record, loading gang or payroll, and the DO and the AL are not
+  touched. `shared_gda` keeps only what nothing else holds: the DO line
+  numbers ticked and their quantities, the remark, and the signing. The
+  customer, plots, breeds and batches are read off the DO and the AL.
+- **THE FC PORTAL SIGNS IT** (`FC-Portal src/modules/scan/gda.js`,
+  `GdaModal.jsx`): the order shows again on the scan list with the GDA, its
+  seals are scanned (exactly the GDA quantity, this phone own seals), then a
+  car plate photo and the customer signature, through `gda_sign` only.
+  Signing needs NO line: the phone keeps it and sends it, after its scans, when a line comes back. A signed GDA cannot be edited or deleted (trigger
+  `shared_gda_guard`).
+- **SEALS**: `seal_sync_gda` files the scanned seals under the GDA number,
+  so Seal Manage reads them as used on it, and `fcportal_scan_cap` lets an
+  order take its open GDA quantity on top of its consents.
+- **BOOKING**: `al_booking_availability` (customer booking page and the
+  booking quota trigger) is the AL balance PLUS every open GDA of the AL; a
+  signed GDA dated on a booking day completes that booking. The office
+  collection booking (`_alAddOpenGDA`) and the Admin Portal `Booking.jsx`
+  add it the same way and bring back an AL with nothing left but a GDA.
+- **The DO Manage view names its GDA** (`_appendDOGda`).
+
+`tests/a_gda_records_a_shortage.cjs` here and
+`FC-Portal tests/a_gda_is_signed_after_the_scan.cjs`.

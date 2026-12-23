@@ -69,6 +69,7 @@
                 <button id="tab-ba" onclick="window.location.href='operation_ba.html'" class="tab-btn flex-1 hover:bg-yellow-50 hover:text-yellow-600">Borang Akuan (BA)</button>
                 <button id="tab-al" onclick="window.location.href='operation_booking.html'" class="tab-btn flex-1 hover:bg-blue-50 hover:text-blue-600">Approval Letter (AL)</button>
                 <button id="tab-rn" onclick="window.location.href='operation_return_note.html'" class="tab-btn flex-1 hover:bg-orange-50 hover:text-orange-600">Return Note (RN)</button>
+                <button id="tab-gda" onclick="window.location.href='operation_gda.html'" class="tab-btn flex-1 hover:bg-teal-50 hover:text-teal-700">Goods Delivery Ack (GDA)</button>
             </div>
             <div id="title-animation-zone" class="absolute inset-0 w-full h-full pointer-events-none z-10"></div>
         </div>
@@ -1182,6 +1183,29 @@
                 }
                 box.innerHTML = html;
             } catch (_) { /* no function yet: the box stays empty */ }
+            _appendDOGda(doRec.do_number);
+        }
+        /* THE GDA OF THIS DO, if it has one: the shortage supplied later.
+           A record only, see operation_gda.html. */
+        async function _appendDOGda(doNo) {
+            const box = document.getElementById('mng-do-exchange');
+            if (!box) return;
+            try {
+                const { data, error } = await _supabase.from('shared_gda')
+                    .select('gda_number, total_qty, status, signed_at, created_at').eq('do_number', doNo).maybeSingle();
+                if (error || !data) return;
+                if (document.getElementById('mng-do-num').value !== doNo) return;
+                const st = data.status === 'signed'
+                    ? '<span class="text-emerald-700">Signed ' + _exEsc(String(data.signed_at || '').slice(0, 10)) + '</span>'
+                    : '<span class="text-amber-700">Waiting customer signature</span>';
+                const div = document.createElement('div');
+                div.className = 'mt-4 border-t pt-4';
+                div.innerHTML = '<h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Goods Delivery Acknowledgment</h4>'
+                    + '<div class="p-3 rounded-lg border border-teal-200 bg-teal-50 text-xs font-bold text-slate-700 flex justify-between gap-2">'
+                    + '<a href="operation_gda.html?gda=' + encodeURIComponent(data.gda_number) + '" class="text-teal-800 underline decoration-dotted">' + _exEsc(data.gda_number) + '</a>'
+                    + '<span>' + st + ' · ' + mjmFmtQty(data.total_qty) + '</span></div>';
+                box.appendChild(div);
+            } catch (_) { /* no GDA table yet */ }
         }
         async function openDOByNumber(no) {
             const key = String(no || '').replace(/\s/g, '').toUpperCase();
