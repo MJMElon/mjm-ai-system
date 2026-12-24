@@ -863,10 +863,15 @@
                                          So they are counted where they belong: their own
                                          box, their own figure, inside the total. -->
                                     <div>
-                                        <label class="label-style !text-[#c07820]">Replacement Seeds</label>
+                                        <div class="flex items-center gap-1.5">
+                                            <label class="label-style !text-[#c07820] !mb-0">Replacement Seeds</label>
+                                            <span class="relative inline-flex group">
+                                                <span tabindex="0" aria-label="About replacement seeds" class="w-[15px] h-[15px] rounded-full bg-[#c07820] text-white text-[10px] font-black flex items-center justify-center cursor-help leading-none">!</span>
+                                                <span role="tooltip" class="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-0 bottom-full mb-2 w-[260px] z-50 rounded-lg bg-[#1a150d] text-white text-[10px] font-bold leading-snug normal-case tracking-normal p-2 shadow-lg">Seeds the supplier owed from an earlier batch and sent with this one. Not FOC — leave the FOC percent at what was agreed.</span>
+                                            </span>
+                                        </div>
                                         <input type="text" inputmode="numeric" id="f-replacement-qty" class="input-style font-black text-[#1a150d]" placeholder="0"
                                             oninput="formatNumericInput(this); calculateTotalSeeds(); updateT1Completion()">
-                                        <div class="text-[9px] font-bold text-[#8a7a68] mt-1 leading-tight">Seeds the supplier owed from an earlier batch and sent with this one. Not FOC — leave the FOC percent at what was agreed.</div>
                                     </div>
                                 </div>
 
