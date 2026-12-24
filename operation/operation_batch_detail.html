@@ -905,125 +905,20 @@
                                 <div class="flex items-center gap-3">
                                     <h3 class="font-black text-[#3d2610] uppercase tracking-widest text-lg">Seed Audit Report</h3>
                                 </div>
-                                <div class="p-3.5 px-6 rounded-2xl bg-white flex items-center gap-4 shadow-sm border border-[#e8dcc8] shrink-0">
-                                    <div class="completion-pie-container !w-9 !h-9">
-                                        <div id="t8-pie-analysis" class="completion-pie completion-pie-fill" style="--percentage: 0"></div>
-                                        <div class="completion-pie-cover !w-7 !h-7 flex items-center justify-center font-black text-xs text-[#1a150d]" id="t8-percent-text">0%</div>
-                                    </div>
-                                    <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
-                                    <div>
+                                <div class="rounded-2xl bg-white shadow-sm border border-[#e8dcc8] shrink-0 grid grid-cols-3 overflow-hidden">
+                                    <div class="col-span-2 p-3.5 px-6 flex flex-col gap-2 justify-center">
                                         <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest leading-none">Report Completion</div>
-                                        <div class="text-base font-black uppercase text-[#3d2610] mt-1" id="t8-status-desc">Awaiting Data</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Expected qty. The breed used to share this bar; it is in the
-                                 frozen header now, on every tab. -->
-                            <div class="p-5 bg-white border border-[#e8dcc8] rounded-xl mb-6 shadow-sm">
-                                <span id="t8-breed" class="hidden">—</span>
-                                <label class="label-style">Total Seed Expected (D/O + FOC + Replacement)</label>
-                                <div class="text-base font-black text-[#c07820]" id="t8-expected-qty">0</div>
-                            </div>
-
-                            <!-- ════════════════════════════════════════════ -->
-                            <!-- Receive (D/O + FOC) & Audit Analysis Charts -->
-                            <!-- ════════════════════════════════════════════ -->
-                            <div class="bg-white rounded-2xl border border-[#e8dcc8] shadow-sm mb-6 overflow-hidden">
-                                <div class="flex items-center justify-between px-6 py-4 border-b border-[#e8dcc8] bg-[#fdfaf4]">
-                                    <div class="flex items-center gap-3">
-                                        <h4 class="font-black text-[#3d2610] uppercase tracking-widest text-sm">Receive (D/O + FOC + Replacement) &amp; Audit Analysis</h4>
-                                    </div>
-                                    <div id="t8-followup-warning" class="hidden px-3 py-1 bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] rounded-lg text-[9px] font-black uppercase tracking-widest animate-pulse">⚠️ Shortage: Email supplier</div>
-                                </div>
-                                <div class="p-6">
-                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                                        <!-- Chart 1: Seeds Audited -->
-                                        <div class="flex flex-col gap-3">
-                                            <h5 class="text-[10px] font-bold text-[#c07820] uppercase tracking-widest">1. Seeds Audited</h5>
-                                            <div class="flex gap-3">
-                                                <div class="flex-1 bg-[#fdfaf4] border border-[#e8dcc8] rounded-xl p-4 flex flex-col gap-3">
-                                                    <div class="relative w-full rounded-lg overflow-visible" style="height:56px; background:#e8dcc8;">
-                                                        <div id="t8-audit-bar" class="absolute left-0 top-0 h-full rounded-lg transition-all duration-700 bg-[#3a7ab4]" style="width:0%"></div>
-                                                        <div id="t8-audit-target-line" class="absolute top-0 h-full border-l-2 border-dashed border-[#a83020] z-20 transition-all duration-700" style="left:100%;">
-                                                            <div class="absolute -top-7 -left-14 whitespace-nowrap bg-[#fff5f5] border border-[#f8d7da] rounded px-1.5 py-0.5 text-[9px] font-black text-[#a83020] leading-tight">
-                                                                Target —<br>
-                                                                <span class="font-bold text-[8px]">(<span id="t8-chart-target-text">0</span> seeds)</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="flex items-center justify-between">
-                                                        <div>
-                                                            <div class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">Audited (Total)</div>
-                                                            <div class="text-lg font-black text-[#3d2610]" id="t8-chart-actual-text">0</div>
-                                                        </div>
-                                                        <div class="text-right">
-                                                            <div class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">vs Target</div>
-                                                            <div class="text-2xl font-black text-[#3a7ab4]" id="t8-audit-pct">—</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="text-[9px] font-bold text-[#8a7a68] border-t border-[#e8dcc8] pt-2">
-                                                        Supplier packing list: <span class="text-[#c07820] font-black" id="t8-supplier-note">0</span> seeds
-                                                    </div>
-                                                </div>
-                                                <div id="t8-match-box" class="w-24 shrink-0 rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] flex flex-col justify-center items-center text-center transition-colors p-3">
-                                                    <span class="text-2xl mb-1" id="t8-match-icon">⏳</span>
-                                                    <div class="text-[10px] font-black uppercase tracking-wider text-[#8a7a68] leading-tight" id="t8-match-title">Awaiting</div>
-                                                    <div class="text-[9px] font-bold text-[#8a7a68] uppercase tracking-widest mt-1 leading-tight" id="t8-match-desc">Enter data</div>
-                                                </div>
+                                        <div class="flex items-center gap-4">
+                                            <div class="completion-pie-container !w-9 !h-9">
+                                                <div id="t8-pie-analysis" class="completion-pie completion-pie-fill" style="--percentage: 0"></div>
+                                                <div class="completion-pie-cover !w-7 !h-7 flex items-center justify-center font-black text-xs text-[#1a150d]" id="t8-percent-text">0%</div>
                                             </div>
+                                            <div class="text-base font-black uppercase text-[#3d2610]" id="t8-status-desc">Awaiting Data</div>
                                         </div>
-
-                                        <!-- Chart 2: Shortage Control -->
-                                        <div class="flex flex-col gap-3">
-                                            <h5 class="text-[10px] font-bold text-[#a83020] uppercase tracking-widest">2. Shortage Control</h5>
-                                            <div class="flex gap-3">
-                                                <div class="flex-1 bg-[#fdfaf4] border border-[#e8dcc8] rounded-xl p-4 flex flex-col gap-3">
-                                                    <div class="relative w-full rounded-lg overflow-visible" style="height:56px; background:#e8dcc8;">
-                                                        <div id="t8-shortage-bar" class="absolute left-0 top-0 h-full rounded-lg transition-all duration-700 bg-[#a83020]" style="width:0%"></div>
-                                                        <div id="t8-shortage-line" class="absolute top-0 h-full border-l-2 border-dashed border-[#a83020] z-20 transition-all duration-700" style="left:0%;">
-                                                            <div class="absolute -top-7 left-1 whitespace-nowrap bg-[#fff5f5] border border-[#f8d7da] rounded px-1.5 py-0.5 text-[9px] font-black text-[#a83020] leading-tight">
-                                                                Tolerance 0%<br>
-                                                                <span class="font-bold text-[8px]">(0 seeds)</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="flex items-center justify-between">
-                                                        <div>
-                                                            <div class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">Shortage Seeds</div>
-                                                            <div class="text-lg font-black text-[#a83020]" id="t8-shortage-text">0</div>
-                                                        </div>
-                                                        <div class="text-right">
-                                                            <div class="text-[9px] font-black text-[#8a7a68] uppercase tracking-widest">Shortage Rate</div>
-                                                            <div class="text-2xl font-black text-[#c07820]" id="t8-shortage-pct">—</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="text-[9px] font-bold text-[#8a7a68] border-t border-[#e8dcc8] pt-2">
-                                                        Audited <span class="font-black" id="t8-audited-note">0</span> of <span class="font-black" id="t8-baseline-note">0</span> baseline
-                                                    </div>
-                                                </div>
-                                                <div id="t8-shortage-box" class="w-24 shrink-0 rounded-xl border border-[#e8dcc8] bg-[#fdfaf4] flex flex-col justify-center items-center text-center transition-colors p-3">
-                                                    <span class="text-2xl mb-1" id="t8-shortage-icon">⏳</span>
-                                                    <div class="text-[10px] font-black uppercase tracking-wider text-[#8a7a68] leading-tight" id="t8-shortage-title">Awaiting</div>
-                                                    <div class="text-[9px] font-bold text-[#8a7a68] uppercase tracking-widest mt-1 leading-tight" id="t8-shortage-desc">Enter data</div>
-                                                </div>
-                                            </div>
-                                        </div>
-
                                     </div>
-                                </div>
-                            </div>
-
-                            <!-- Bag-by-Bag Audit Entry -->
-                            <div class="bg-white rounded-2xl border border-[#e8dcc8] shadow-sm mb-6 overflow-hidden">
-                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-4 border-b border-[#e8dcc8] bg-[#fdfaf4]">
-                                    <div>
-                                        <h4 class="font-black text-[#3d2610] uppercase tracking-widest text-sm">Bag-by-Bag Audit Entry</h4>
+                                    <div class="flex items-center justify-center border-l border-[#e8dcc8] bg-[#fdfaf4]">
+                                        <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
                                     </div>
-                                    <button type="button" class="px-4 py-2 bg-white border border-[#e8dcc8] text-[#4a7a2e] text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-[#e8dcc8] shadow-sm flex items-center gap-2 self-start sm:self-auto" onclick="addSeedAuditRow()">
-                                        <span class="text-lg leading-none">+</span> Add Bag
-                                    </button>
                                 </div>
 
                                 <!-- AI Scan dropzone -->
