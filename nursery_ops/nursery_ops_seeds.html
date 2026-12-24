@@ -249,7 +249,8 @@
         <div class="flex flex-wrap gap-2">
           <button type="button" id="po-btn" class="ibtn lg" aria-label="Upload PO" title="Upload PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span class="sr-only">Upload PO</span></button>
           <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
-          <button type="button" id="add-order-btn" class="ibtn lg teal" aria-label="New Order" title="New Order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only">+ New Order</span></button>
+          <button type="button" id="add-batch-btn" class="ibtn lg teal" aria-label="Add batch" title="Add batch: choose the delivery month, then the Seeds In batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only">Add batch</span></button>
+          <button type="button" id="add-order-btn" class="ibtn lg" aria-label="New Order" title="New Order (typed, without a PO file)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6"/></svg><span class="sr-only">+ New Order</span></button>
         </div>
       </div>
       <div class="grid-wrap sched-fit" id="sched-wrap">
@@ -379,6 +380,7 @@
   <div class="p-6 space-y-4">
     <input type="hidden" id="l-target">
     <div id="l-summary" class="text-[13px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></div>
+    <div id="l-dlv-wrap" class="hidden"><label class="lbl" for="l-dlv">Delivery month (which order and month the batch goes into)</label><select id="l-dlv" class="inp"></select></div>
     <div><label class="lbl" for="l-pick" id="l-pick-lbl">Batch</label><select id="l-pick" class="inp"></select></div>
     <div id="l-detail" class="hidden l-grid"></div>
   </div>
@@ -777,7 +779,7 @@ function renderDelivery() {
   const sups = [...new Set(recs.map(r => r.supplier).concat(orders.map(o => o.supplier)).filter(Boolean))].sort();
   $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
   $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
-  $('add-order-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
+  $('add-order-btn').disabled = !tablesOk; $('add-batch-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
   $('sch-year').textContent = YEAR; $('dl-sum-year').textContent = YEAR;
   const S = SP.scheduleYear(YEAR, orders, deliveries, M, recs);
 
@@ -825,7 +827,7 @@ function renderDelivery() {
     const cell = (m, inner) => `<td class="mc${m === thisYM ? ' nowc' : ''}">${inner || ''}</td>`;
     const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).length ? '<span class="bts">' + (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + (r.otherYear ? 'arrived ' : '') + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Remove Batch Number ${esc(r.batch)}" title="Remove Batch Number">${svgIc('x')}</button>` : ''}</span>`).join('') + '</span>' : '')).join('');
     const dateRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => { const st = SP.deliveryState(d, M.byDelivery[d.id], today);
-      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>${open && st !== 'received' ? `${ibtn('plus', 'Add a Seeds In batch to this delivery', `data-linkto="${d.id}" style="margin-top:2px"`, 'sm')}` : ''}`; }).join(''))).join('');
+      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>`; }).join(''))).join('');
     const ipRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => ipCell(d, o)).join(''))).join('');
     const ordRow = S.months.map(m => cell(m, x.ordered[m] ? `<b>${fmt(x.ordered[m])}</b>` : '')).join('');
     const gotRow = S.months.map(m => cell(m, x.received[m] ? fmt(x.received[m]) : '')).join('');
@@ -956,15 +958,15 @@ async function readPO(list) {
   const bad = files.find(f => !/^(application\/pdf|image\/(jpeg|png|webp))$/.test(poMime(f)));
   if (bad) { showToast(bad.name + ' is not a PDF or a photo.', 'err'); return; }
   if (files.reduce((a, f) => a + f.size, 0) > 20 * 1024 * 1024) { showToast('The files come to more than 20 MB. Send fewer pages or smaller photos.', 'err'); return; }
-  poBusy = true; $('po-btn').disabled = true; $('po-btn').textContent = 'Reading PO…';
+  poBusy = true; $('po-btn').disabled = true; $('po-btn').title = 'Reading PO…';
   try {
     const order = await MJMPoOcr.read(files, { suppliers: poHints('supplier-list'), breeds: poHints('breed-list') },
-      step => { $('po-btn').textContent = step; });
+      step => { $('po-btn').title = step; });
     const data = { order };
     poFill(data.order, files.map(f => f.name).join(', '), files);
   } catch (e) {
     showToast('PO not read: ' + (e.message || e), 'err');
-  } finally { poBusy = false; $('po-btn').disabled = false; $('po-btn').innerHTML = '&#128196; Upload PO'; $('po-file').value = ''; }
+  } finally { poBusy = false; $('po-btn').disabled = false; $('po-btn').innerHTML = PO_BTN_HTML; $('po-btn').title = PO_BTN_TITLE; $('po-file').value = ''; }
 }
 
 /* The PO file is KEPT with the order: uploaded to documents/seed_po/ on Save
@@ -1072,10 +1074,31 @@ async function deleteOrder(id) {
 }
 
 // ── Linking a batch by hand ──────────────────────────────────
+const PO_BTN_HTML = document.getElementById('po-btn').innerHTML, PO_BTN_TITLE = document.getElementById('po-btn').title;
+// The + beside Upload PO: the delivery month is chosen first (grouped by order), then the batch.
+function addCands() { const from = SP.linkFrom(orders, deliveries); return recs.filter(r => r.date >= from && M.ofBatch[r.batch] == null).slice().reverse().slice(0, 80); }
+function openAddBatch() {
+  const open = orders.filter(o => !o.cancelled_at).map(o => ({ o, ds: delsOf(o).filter(d => SP.deliveryState(d, M.byDelivery[d.id], today) !== 'received') })).filter(x => x.ds.length)
+    .sort((a, b) => String(a.ds[0].due_date).localeCompare(String(b.ds[0].due_date)));
+  const have = d => (M.byDelivery[d.id] || []).reduce((a, r) => a + r.qty, 0);
+  $('l-dlv').innerHTML = (open.length ? '<option value="">Choose the delivery month</option>' : '<option value="">No delivery is waiting for seeds</option>')
+    + open.map(({ o, ds }) => `<optgroup label="${esc(o.supplier + (o.breed ? ' · ' + o.breed : '') + (o.po_no ? ' · PO ' + o.po_no : ''))}">${ds.map(d => `<option value="${d.id}">${fmtMonth(d.due_date)} · ${esc(o.supplier)}${o.po_no ? ' · ' + esc(o.po_no) : ''} · ${fmt(d.qty)} seeds · ${fmt(have(d))} received</option>`).join('')}</optgroup>`).join('');
+  $('l-dlv-wrap').classList.remove('hidden');
+  $('l-target').value = 'd:';
+  $('l-summary').classList.add('hidden');
+  $('l-title').textContent = 'Add batch'; $('l-save-txt').textContent = 'Add';
+  $('l-pick-lbl').textContent = 'Batch (Seeds In)';
+  const cands = addCands();
+  $('l-pick').innerHTML = cands.length ? '<option value="">Choose a batch</option>' + cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)}${r.breed ? ' · ' + esc(r.breed) : ''}</option>`).join('') : '<option value="">No batch left to add: every Seeds In is already on a delivery</option>';
+  showLinkDetail();
+  $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
+}
+function pickAddDelivery() { $('l-target').value = 'd:' + ($('l-dlv').value || ''); showLinkDetail(); }
 function openLinkToDelivery(did) {
   const d = deliveries.find(x => x.id === Number(did)), o = d && orders.find(x => x.id === d.order_id);
   if (!d || !o) return;
   const from = SP.linkFrom(orders, deliveries), cands = recs.filter(r => r.date >= from && M.ofBatch[r.batch] == null).slice().reverse().slice(0, 80);
+  $('l-dlv-wrap').classList.add('hidden'); $('l-summary').classList.remove('hidden');
   $('l-target').value = 'd:' + d.id;
   $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
   $('l-title').textContent = 'Add batch'; $('l-save-txt').textContent = 'Add';
@@ -1088,6 +1111,7 @@ function openLinkBatch(batch) {
   const r = recs.find(x => x.batch === batch); if (!r) return;
   const live = deliveries.filter(d => { const o = orders.find(x => x.id === d.order_id); return o && !o.cancelled_at; })
     .sort((a, b) => Math.abs(Date.parse(a.due_date) - Date.parse(r.date)) - Math.abs(Date.parse(b.due_date) - Date.parse(r.date)));
+  $('l-dlv-wrap').classList.add('hidden'); $('l-summary').classList.remove('hidden');
   $('l-target').value = 'b:' + batch;
   $('l-summary').innerHTML = `<b>Batch ${esc(batch)}</b> · ${fmtDate(r.date)}<br>${esc(r.supplier || '—')}${r.breed ? ' · ' + esc(r.breed) : ''} · ${fmt(r.qty)} seeds`;
   $('l-title').textContent = 'Link to delivery'; $('l-save-txt').textContent = 'Link';
@@ -1100,10 +1124,13 @@ function openLinkBatch(batch) {
 function showLinkDetail() {
   const box = $('l-detail'), t = $('l-target').value, v = $('l-pick').value;
   const r = t.startsWith('d:') && v ? recs.find(x => x.batch === v) : null;
-  $('l-save').disabled = !v;
-  if (!r) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const did = t.startsWith('d:') ? Number(t.slice(2)) : 0, d = did ? deliveries.find(x => x.id === did) : null, o = d && orders.find(x => x.id === d.order_id);
+  $('l-save').disabled = !v || (t.startsWith('d:') && !d);
   const cell = (k, val) => `<div class="l-dt"><b>${k}</b><span>${val}</span></div>`;
-  box.innerHTML = cell('Seeds In', fmtDate(r.date)) + cell('Supplier', esc(r.supplier || '—')) + cell('Breed', esc(r.breed || '—'))
+  const dl = !$('l-dlv-wrap').classList.contains('hidden') && d && o ? cell('Goes into', esc(fmtMonth(d.due_date)) + ' · ' + esc(o.supplier)) + cell('Ordered that month', fmt(d.qty)) + cell('PO', esc(o.po_no || '—')) : '';
+  if (!r && !dl) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  if (!r) { box.innerHTML = dl; box.classList.remove('hidden'); return; }
+  box.innerHTML = dl + cell('Seeds In', fmtDate(r.date)) + cell('Supplier', esc(r.supplier || '—')) + cell('Breed', esc(r.breed || '—'))
     + cell('Seeds (paid)', fmt(r.qty)) + (r.received !== r.qty ? cell('Received incl. FOC', fmt(r.received)) : '') + (r.doNo ? cell('D/O', esc(r.doNo)) : '');
   box.classList.remove('hidden');
 }
@@ -1187,6 +1214,8 @@ $('o-dls').addEventListener('input', orderTotal);
 $('o-add-dl').addEventListener('click', () => { $('o-dls').insertAdjacentHTML('beforeend', dlRowHtml(null)); });
 $('add-order-btn').addEventListener('click', () => openOrder(null));
 $('po-btn').addEventListener('click', () => $('po-file').click());
+$('add-batch-btn').addEventListener('click', () => openAddBatch());
+$('l-dlv').addEventListener('change', pickAddDelivery);
 $('po-file').addEventListener('change', e => readPO(e.target.files));
 $('o-po-attach').addEventListener('click', () => $('o-po-input').click());
 $('o-po-input').addEventListener('change', e => {

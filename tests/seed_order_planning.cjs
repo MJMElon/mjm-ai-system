@@ -380,24 +380,27 @@ const server = http.createServer((req, res) => {
     ok(/01 Dec → 01 Mar/.test(ipt2.join(' ')), 'and the cell reads applied 1 Dec, good to 1 Mar', ipt2);
     const pend = await page.evaluate(() => ({ cells: document.getElementById('sched').textContent, clear: document.getElementById('ip-clear').textContent.trim() }));
     ok(!/Not applied/.test(pend.cells) && pend.clear === 'Pending', 'an IP with no day reads Pending, never Not applied', pend.clear);
-    const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !!document.querySelector('#sched [data-linkto] svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
+    const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !document.querySelector('#sched [data-linkto]') && !!document.querySelector('#add-batch-btn svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
     ok(icons.bad.length === 0 && icons.link, 'every press on the schedule is a vector icon (the IP cell keeps its words)', icons);
     // A batch number is plain green text with a grey X, no chip.
     const btl = await page.evaluate(() => { const b = document.querySelector('#sched .bt'), x = b && b.querySelector('[data-unlink]'); if (!b || !x) return null; const cs = getComputedStyle(b), xs = getComputedStyle(x); return { bg: cs.backgroundColor, border: cs.borderTopStyle, color: cs.color, weight: cs.fontWeight, x: xs.color, tip: x.title, br: !!b.parentElement.querySelector('br') }; });
     ok(btl && (btl.bg === 'rgba(0, 0, 0, 0)' || btl.bg === 'transparent') && btl.border === 'none' && btl.color === 'rgb(27, 67, 50)' && Number(btl.weight) >= 500 && Number(btl.weight) <= 600, 'a batch number is plain MJM green text, medium weight, no background or border', btl);
     ok(btl && btl.x === 'rgb(203, 213, 225)' && btl.tip === 'Remove Batch Number' && !btl.br, 'its X is light grey with the tooltip Remove Batch Number, and the numbers sit in one wrapping row', btl);
     // The add-batch window: Add batch, batch and breed only in the list, the rest below once picked.
-    await page.click('#sched [data-linkto]').catch(() => {});
+    await page.click('#add-batch-btn').catch(() => {});
     await page.waitForTimeout(200);
-    const lw = await page.evaluate(() => { const o = [...document.querySelectorAll('#l-pick option')].filter(x => x.value).map(x => x.textContent.trim()); const m = document.getElementById('link-modal'); return { title: document.getElementById('l-title').textContent.trim(), opts: o, disabled: document.getElementById('l-save').disabled, detailHidden: document.getElementById('l-detail').classList.contains('hidden'), icons: m.querySelectorAll('.l-btn svg').length, scroll: m.scrollHeight > m.clientHeight + 1, w: m.getBoundingClientRect().width }; });
-    ok(lw.title === 'Add batch', 'the window is called Add batch', lw.title);
+    const lw = await page.evaluate(() => { const o = [...document.querySelectorAll('#l-pick option')].filter(x => x.value).map(x => x.textContent.trim()); const m = document.getElementById('link-modal'); return { title: document.getElementById('l-title').textContent.trim(), opts: o, dlv: [...document.querySelectorAll('#l-dlv optgroup')].map(g => g.label + ': ' + [...g.querySelectorAll('option')].map(x => x.textContent.trim()).join(' | ')), dlvShown: !document.getElementById('l-dlv-wrap').classList.contains('hidden'), disabled: document.getElementById('l-save').disabled, detailHidden: document.getElementById('l-detail').classList.contains('hidden'), icons: m.querySelectorAll('.l-btn svg').length, scroll: m.scrollHeight > m.clientHeight + 1, w: m.getBoundingClientRect().width }; });
+    ok(lw.title === 'Add batch' && lw.dlvShown && lw.dlv.length > 0 && lw.dlv.every(g => /\w{3} \d{4} · .+ · [\d,]+ seeds/.test(g)), 'the + beside Upload PO opens Add batch, asking the delivery month grouped by order first', lw.dlv);
     ok(lw.opts.length > 0 && lw.opts.every(t => /^Batch \S+( · .+)?$/.test(t) && !/\d{2} \w{3} \d{4}/.test(t) && !/·.*·/.test(t)), 'each batch reads only its number and breed', lw.opts.slice(0, 3));
     ok(lw.disabled && lw.detailHidden, 'nothing is picked yet: Add is greyed and no details show', lw);
     ok(lw.icons === 2 && lw.w >= 680 && !lw.scroll, 'Cancel and Add carry vector icons, the window is wide and does not scroll', lw);
     if (lw.opts.length) {
       await page.evaluate(() => { const s = document.getElementById('l-pick'); s.value = [...s.options].find(x => x.value).value; s.dispatchEvent(new Event('change')); });
+      const half = await page.evaluate(() => document.getElementById('l-save').disabled);
+      ok(half, 'a batch with no delivery month chosen cannot be added yet', half);
+      await page.evaluate(() => { const s = document.getElementById('l-dlv'); s.value = [...s.options].find(x => x.value).value; s.dispatchEvent(new Event('change')); });
       const ld = await page.evaluate(() => ({ text: document.getElementById('l-detail').textContent, hidden: document.getElementById('l-detail').classList.contains('hidden'), disabled: document.getElementById('l-save').disabled }));
-      ok(!ld.hidden && !ld.disabled && /Seeds In/.test(ld.text) && /Supplier/.test(ld.text), 'picking one shows its date, supplier and seeds below', ld.text);
+      ok(!ld.hidden && !ld.disabled && /Goes into/.test(ld.text) && /Seeds In/.test(ld.text) && /Supplier/.test(ld.text), 'with both picked, the month it goes into and the batch details show below', ld.text);
       if (SHOT) await page.screenshot({ path: path.join(SHOT, 'seed_add_batch.png') });
     }
     await page.click('#link-modal [data-close]').catch(() => {});
