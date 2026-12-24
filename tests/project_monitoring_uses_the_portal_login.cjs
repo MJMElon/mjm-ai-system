@@ -210,7 +210,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is(d && d.tabs, TABS, 'has every tab');
     is(await page.title(), 'Project Monitoring System', 'the page is called Project Monitoring System');
     await go(page, 'list'); await page.waitForTimeout(200);
-    is(await page.locator('#v-list').innerText().then((t) => t.includes('Batch Report from the portal tables')), true, 'the task list is read from pms_tasks');
+    is(await page.locator('#v-list').innerText().then((t) => t.includes('BATCH REPORT FROM THE PORTAL TABLES')), true, 'the task list is read from pms_tasks, the name in capital letters');
     is(await page.locator('#addBtn').isVisible(), true, 'and may add a task');
     // The task list fits a laptop: the project path and the people wrap, so nothing runs off the right edge.
     await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(150);
@@ -273,6 +273,25 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is(d && d.tabs, TABS.filter((t) => t !== 'settings'), 'views every tab but Settings, which is hidden from a Normal login');
     await go(page, 'list'); await page.waitForTimeout(200);
     is(await page.locator('#addBtn').isVisible(), false, 'and cannot add a task');
+    // ... but may edit one that is already there, from the Task list: the status above all.
+    await page.evaluate(() => [...document.querySelectorAll('#v-list tbody tr')].find((r) => r.textContent.includes('BATCH REPORT FROM THE PORTAL TABLES')).click()); await page.waitForTimeout(200);
+    const sh = () => page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
+      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled), name: !!s.querySelector('#f-name'),
+        save: [...s.querySelectorAll('footer button')].some((x) => /save changes/i.test(x.textContent)),
+        del: [...s.querySelectorAll('footer button')].some((x) => /delete/i.test(x.textContent)) }; });
+    is(await sh(), { status: true, name: true, save: true, del: false }, 'opens a task on the Task list able to edit and save it, with no Delete');
+    await page.evaluate(() => { [...document.querySelectorAll('#sheetRoot .statusbtns button')].find((x) => x.dataset.s === 'Complete').click(); });
+    is(await press(page, '#sheetRoot footer button', 'save changes'), 'pressed', 'Save changes is pressed');
+    await page.waitForTimeout(300);
+    const tw = await page.evaluate(() => window.__WRITES.filter((x) => x.table === 'pms_tasks').map((x) => ({ op: x.op, id: x.eq && x.eq.id, status: x.row.status })));
+    is(tw, [{ op: 'update', id: 't001', status: 'Complete' }], 'the status went in as an UPDATE of that task, and nothing was inserted');
+    // On the other tabs a Normal login is view only, as before.
+    await go(page, 'board'); await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#v-board .card').click()); await page.waitForTimeout(200);
+    is(await page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
+      return { status: [...s.querySelectorAll('.statusbtns button')].some((x) => !x.disabled), name: !!s.querySelector('#f-name') }; }),
+      { status: false, name: false }, 'a task opened from the Board is still view only');
+    await go(page, 'list'); await page.waitForTimeout(200);
     const typed = await page.evaluate(() => { location.hash = '#settings'; return true; });
     await page.reload({ waitUntil: 'domcontentloaded' }); await drawn(page);
     is(await page.evaluate(() => document.querySelector('#v-settings').hidden), true, 'typing the Settings address does not open it either');
@@ -384,7 +403,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
       return { shut, kept, w, closed, plane, planeGone: !document.querySelector('svg.paperplane'), landed: target.classList.contains('landed'),
         badge: (target.querySelector('#reqCount') || {}).textContent, stayed: !document.querySelector('#v-board').hidden };
     });
-    is(sent, { shut: true, kept: 'Stock card for the store', w: [['Stock card for the store', 'Nursery', 'Pending', 'The Boss']], closed: true, plane: true, planeGone: true, landed: true, badge: '1', stayed: true },
+    is(sent, { shut: true, kept: 'Stock card for the store', w: [['STOCK CARD FOR THE STORE', 'Nursery', 'Pending', 'The Boss']], closed: true, plane: true, planeGone: true, landed: true, badge: '1', stayed: true },
       'what was typed survives the window being shut; Submit writes one request, shuts the window and flies a paper aeroplane to Task Request Status');
     await page.waitForTimeout(1000);
     await page.evaluate(() => document.querySelector('#reqBtn').click());
@@ -399,7 +418,7 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     }
     await page.keyboard.press('Escape');
     await go(page, 'requests'); await page.waitForTimeout(150);
-    is(await page.evaluate(() => [document.querySelector('#v-requests h2').textContent, !!document.querySelector('#v-requests .seg'), document.querySelector('#v-requests').innerText.includes('Stock card for the store')]),
+    is(await page.evaluate(() => [document.querySelector('#v-requests h2').textContent, !!document.querySelector('#v-requests .seg'), document.querySelector('#v-requests').innerText.includes('STOCK CARD FOR THE STORE')]),
       ['Task Request Status', true, true], 'Task Request Status is the list of requests, with the one just sent on it');
     if (process.env.SHOT) { await page.setViewportSize({ width: 1400, height: 900 }); await go(page, 'overview'); await page.waitForTimeout(200); await page.screenshot({ path: process.env.SHOT.replace('.png', '_side.png') }); }
     await page.close();
@@ -593,6 +612,31 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is([w.overview.w, w.requests.w], [w.board.w, w.board.w], 'at 1920 the dashboard and the request list are as wide as the board (' + w.board.w + ')');
     is(Object.values(w).every((x) => x.over <= 0), true, 'and no tab runs off the side');
     if (process.env.SHOT) { await go(page, 'overview'); await page.waitForTimeout(250); await page.screenshot({ path: process.env.SHOT.replace('.png', '_dash1920.png') }); }
+    await page.close();
+  }
+
+  console.log('\n7f. Settings uses the same width, and fits every screen');
+  {
+    const page = await open(browser, port, { email: 'boss@mjm.test', name: 'The Boss', pms: 'admin' });
+    await drawn(page);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await go(page, 'board'); await page.waitForTimeout(150);
+    const boardW = await page.evaluate(() => Math.round(document.querySelector('main.wrap').getBoundingClientRect().width));
+    const got = {};
+    for (const vw of [1920, 1280, 900, 390]) {
+      await page.setViewportSize({ width: vw, height: 900 });
+      await go(page, 'settings'); await page.waitForTimeout(250);
+      got[vw] = await page.evaluate(() => { const m = document.querySelector('main.wrap').getBoundingClientRect();
+        const bad = [...document.querySelectorAll('#v-settings .sgrid > *, #v-settings .settings > *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > m.right + 1 || r.left < m.left - 1); }).length;
+        return { w: Math.round(m.width), over: document.documentElement.scrollWidth - window.innerWidth, bad }; });
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '_set' + vw + '.png'), fullPage: true });
+    }
+    is(got[1920].w, boardW, 'at 1920 Settings is as wide as the board (' + boardW + ')');
+    is(Object.values(got).map((x) => x.over <= 0), [true, true, true, true], 'the page does not scroll sideways at 1920, 1280, 900 or 390');
+    is(Object.values(got).map((x) => x.bad), [0, 0, 0, 0], 'and no settings block runs out of the page');
+    await page.setViewportSize({ width: 1920, height: 900 }); await go(page, 'settings'); await page.waitForTimeout(200);
+    const fill = await page.evaluate(() => { const g = document.querySelector('#v-settings .sgrid.lookups'); const r = g.getBoundingClientRect(); const l = g.lastElementChild.getBoundingClientRect(); return Math.round(r.right - l.right); });
+    is(fill <= 1, true, 'the three lists fill the row, with no empty column beside them (gap ' + fill + ')');
     await page.close();
   }
 

@@ -61,8 +61,8 @@
   "shared/shared_bird_eye.js@5": "b23c6467c99e",
   "operation/operation_return_notes.js@10": "e175ad33f3a9",
   "operation/operation_stock_sales.js@35": "97c9e93d8991",
-  "pms/pms_styles.css@20261125a": "178eda04e5bc",
-  "pms/pms_app.js@20261124b": "ebf6d9d0ea32",
+  "pms/pms_styles.css@20261223a": "b0ddec7925cb",
+  "pms/pms_app.js@20261223a": "d0e1b43ed84e",
   "reporting/report_menu.js@2": "d3581b02eb2b",
   "reporting/report_sidebar.js@2": "ec1aa56ffda3"
 }

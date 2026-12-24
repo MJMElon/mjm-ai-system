@@ -4849,6 +4849,27 @@ be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
 That photo counts 222 of 250: the light grey seeds at the far top are still
 missed, and are added by tapping. Nothing to run in the database.
 
+### Seeds laid out at RANDOM are counted: a cluster is split, never dropped
+
+The office laid a bag out at random and the counter read 111 against
+their hand count of 150. Seeds touching made blobs of three or four, and
+step 5 threw any blob over 2,500 px away as "too big to be a seed". Now
+everything is measured off this photo's own typical seed (`med`, the
+median blob, taken again over the blobs near it): a blob is one seed under
+1.45 of it, or up to 2 with no waist (`SEED_WAIST`), or up to 2.6 with
+solidity 0.95 or more (the seeds nearest the camera come out twice the
+size of the far ones). Anything bigger is `round(area / med)` seeds, and
+`_seedSplitBlob` places them: distance-to-edge peaks, then k-means on the
+blob's pixels. Under 2.5 seeds' worth it splits only where there really
+are separate peaks, so a long seed or one touching a printed number stays
+one. Only blobs over 5% of the photo are dropped. Measured: that random
+tray 147 to 151 (hand 150, old 111); six saved grid bags of 250 read
+217 to 250, each as close or closer than before. Light brown seeds on a
+grid are still missed (step 1 takes only dark pixels), unchanged.
+`tests/random_seeds_are_counted.cjs` draws a tray of 101; old 78, now 99.
+Saved counts do not move; only a new count or Recount uses it. Nothing to
+run in the database.
+
 ### Two dots closer than half a seed are ONE seed
 
 A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
@@ -14549,9 +14570,28 @@ So there are two layers, and they are the house pattern:
 
 | Where | Question |
 |---|---|
-| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs, **Settings hidden** |
+| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs (plus editing an existing task on the Task list), **Settings hidden** |
 | the module → Settings → User access | one tab opened or closed differently for one person |
 
+- **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
+  DELETE ONE** (*"the user can edit task in the task list, just cant add
+  new task. As the user might need to change the status of their task"*).
+  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal with the
+  Task list open; the sheet then edits every field, with no Delete, and
+  `+ New task` stays Admin. Every other tab is still view only for Normal
+  (a card on the Board does not drag). The database half is
+  `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
+  (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
+  `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
+  `pms_can_edit_tasks()`. Task list set to None for a person closes it.
+  Change the page rule, change the function.
+- **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
+  task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
+  in `toRow` and `fromRow`, so every screen reads and writes capitals with
+  no screen remembering; the two name boxes only SHOW it (CSS). The
+  database holds the same rule in two triggers
+  (`shared/RUN_ME_pms_task_names_in_capitals.sql`, which also rewrote the
+  names already there). A new version is named `(MODIFY - VER. n.0)`.
 - **THERE IS NO TEAM LIST, and there was one for a day.** It was a list of
   names each linked to a login by hand, and the office asked for it out:
   *"remove the team as the assignee will be the user who get accessed for
@@ -14635,10 +14675,13 @@ So there are two layers, and they are the house pattern:
   42px tall, the approve form one column. **The pieces are the same
   elements either way** (`.r-st`, `.r-main`, `.r-info`, `.r-who`,
   `.r-end`); the stylesheet places them, so there is one renderer.
-- **EVERY WORKING TAB USES THE SAME WIDTH.** The Dashboard and Task Request
-  Status were held to 1240px while the other four ran to 1680px, so on a
-  wide screen they sat in a column with space either side. One rule names
-  all six (`body[data-view=…] .wrap`); Settings keeps 1240px, being forms.
+- **EVERY TAB USES THE SAME WIDTH, SETTINGS INCLUDED.** The Dashboard and
+  Task Request Status were held to 1240px while the other four ran to
+  1680px, so on a wide screen they sat in a column with space either side,
+  and Settings was asked for next. One rule names all seven
+  (`body[data-view=…] .wrap`). On Settings the three lists (Status,
+  Priority, Type) are three equal columns, two under 860px and one under
+  520px; the key dates table scrolls inside its own card on a phone.
 - **THE TASK LIST WAS EMPTIED ON REQUEST**, with
   `shared/RUN_ME_pms_clear_tasks.sql`: every row of `pms_tasks`, nothing
   else. It keeps no copy, so it is not a file to run again by habit.
