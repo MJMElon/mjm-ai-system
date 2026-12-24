@@ -9586,7 +9586,7 @@
                 desc.innerText = `100% Verified · ${missingEvidence.join(', ')} Outstanding`;
                 desc.className = "text-base font-black uppercase text-[#4a7a2e] mt-1";
             }
-            else if(percentage === 100) { desc.innerText = ""; } // the ring already says 100%
+            else if(percentage === 100) { desc.innerText = 'Complete'; desc.className = 'text-base font-black uppercase text-[#4a7a2e]'; }
             else if (percentage > 0) { desc.innerText = `In Progress · Missing ${shortList}`; desc.className = "text-base font-black uppercase text-[#c07820] mt-1"; }
             else { desc.innerText = "Awaiting Data"; desc.className = "text-base font-black uppercase text-[#3d2610] mt-1"; }
         }
@@ -12891,7 +12891,7 @@
             if (window.MJMReview && MJMReview.syncTicks) MJMReview.syncTicks();
             document.getElementById('t8-pie-analysis').style.setProperty('--percentage', pct);
             document.getElementById('t8-percent-text').innerText = pct + '%';
-            if (pct === 100) { desc.innerText = ''; } // the ring already says 100%
+            if (pct === 100) { desc.innerText = 'Complete'; desc.className = 'text-base font-black uppercase text-[#4a7a2e]'; }
             else if (pct > 0) { desc.innerText = 'In Progress'; desc.className = 'text-base font-black uppercase text-[#c07820] mt-1'; }
             else { desc.innerText = 'Awaiting Data'; desc.className = 'text-base font-black uppercase text-[#3d2610] mt-1'; }
             saveBtn.innerText = `Save Seed Audit Report (${pct}% Complete)`;
