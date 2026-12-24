@@ -382,6 +382,21 @@ const server = http.createServer((req, res) => {
     ok(!/Not applied/.test(pend.cells) && pend.clear === 'Pending', 'an IP with no day reads Pending, never Not applied', pend.clear);
     const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !!document.querySelector('#sched [data-linkto] svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
     ok(icons.bad.length === 0 && icons.link, 'every press on the schedule is a vector icon (the IP cell keeps its words)', icons);
+    // The add-batch window: Add batch, batch and breed only in the list, the rest below once picked.
+    await page.click('#sched [data-linkto]').catch(() => {});
+    await page.waitForTimeout(200);
+    const lw = await page.evaluate(() => { const o = [...document.querySelectorAll('#l-pick option')].filter(x => x.value).map(x => x.textContent.trim()); const m = document.getElementById('link-modal'); return { title: document.getElementById('l-title').textContent.trim(), opts: o, disabled: document.getElementById('l-save').disabled, detailHidden: document.getElementById('l-detail').classList.contains('hidden'), icons: m.querySelectorAll('.l-btn svg').length, scroll: m.scrollHeight > m.clientHeight + 1, w: m.getBoundingClientRect().width }; });
+    ok(lw.title === 'Add batch', 'the window is called Add batch', lw.title);
+    ok(lw.opts.length > 0 && lw.opts.every(t => /^Batch \S+( · .+)?$/.test(t) && !/\d{2} \w{3} \d{4}/.test(t) && !/·.*·/.test(t)), 'each batch reads only its number and breed', lw.opts.slice(0, 3));
+    ok(lw.disabled && lw.detailHidden, 'nothing is picked yet: Add is greyed and no details show', lw);
+    ok(lw.icons === 2 && lw.w >= 680 && !lw.scroll, 'Cancel and Add carry vector icons, the window is wide and does not scroll', lw);
+    if (lw.opts.length) {
+      await page.evaluate(() => { const s = document.getElementById('l-pick'); s.value = [...s.options].find(x => x.value).value; s.dispatchEvent(new Event('change')); });
+      const ld = await page.evaluate(() => ({ text: document.getElementById('l-detail').textContent, hidden: document.getElementById('l-detail').classList.contains('hidden'), disabled: document.getElementById('l-save').disabled }));
+      ok(!ld.hidden && !ld.disabled && /Seeds In/.test(ld.text) && /Supplier/.test(ld.text), 'picking one shows its date, supplier and seeds below', ld.text);
+      if (SHOT) await page.screenshot({ path: path.join(SHOT, 'seed_add_batch.png') });
+    }
+    await page.click('#link-modal [data-close]').catch(() => {});
     if (SHOT) { await page.evaluate(() => { document.querySelector('#sched').parentElement.scrollLeft = 0; }); const el = await page.$('#sched'); if (el) await el.screenshot({ path: path.join(SHOT, 'seed_schedule.png') }); }
     const loose = await page.textContent('#loose-list').catch(() => '');
     ok(/282/.test(loose) && !/>281</.test(loose), 'Tunas 282, on no order, is listed as received on no order', loose.slice(0, 200));

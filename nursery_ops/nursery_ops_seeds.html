@@ -120,6 +120,11 @@
   .ibtn.red { color:#be123c; } .ibtn.red:hover { border-color:#fda4af; background:#fff1f2; color:#9f1239; }
   .ibtn.on { background:#f0fdfa; border-color:#14b8a6; color:#0f766e; }
   .ibtn svg { width:62%; height:62%; pointer-events:none; }
+  .l-btn { display:inline-flex; align-items:center; gap:6px; } .l-btn svg { width:16px; height:16px; flex:none; }
+  .l-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } .l-grid.hidden { display:none; } @media (max-width:560px) { .l-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .l-dt { background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:8px 10px; min-width:0; }
+  .l-dt b { display:block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#64748b; }
+  .l-dt span { display:block; font-size:13px; font-weight:700; color:#1e293b; overflow-wrap:break-word; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   /* The Edit, Cancel and Delete icons sit in the bottom right corner of the Remarks cell. */
   .stab td.rmk { position:relative; padding-bottom:32px !important; }
@@ -365,19 +370,20 @@
 
 <!-- ── Link a batch modal ───────────────────────────────────── -->
 <div id="link-back" class="modal-back hidden"></div>
-<div id="link-modal" class="modal hidden" role="dialog" aria-modal="true" style="max-width:460px;">
+<div id="link-modal" class="modal hidden" role="dialog" aria-modal="true" style="max-width:720px; max-height:none; overflow:visible;">
   <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-    <h3 class="font-black text-slate-800 uppercase tracking-widest text-sm">Link a received batch</h3>
+    <h3 id="l-title" class="font-black text-slate-800 uppercase tracking-widest text-sm">Add batch</h3>
     <button type="button" data-close class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
   </div>
   <div class="p-6 space-y-4">
     <input type="hidden" id="l-target">
     <div id="l-summary" class="text-[13px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></div>
     <div><label class="lbl" for="l-pick" id="l-pick-lbl">Batch</label><select id="l-pick" class="inp"></select></div>
+    <div id="l-detail" class="hidden l-grid"></div>
   </div>
   <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-[20px]">
-    <button type="button" data-close class="btn btn-ghost">Cancel</button>
-    <button type="button" id="l-save" class="btn btn-teal">Link</button>
+    <button type="button" data-close class="btn btn-ghost l-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Cancel</span></button>
+    <button type="button" id="l-save" class="btn btn-teal l-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="l-save-txt">Add</span></button>
   </div>
 </div>
 
@@ -818,7 +824,7 @@ function renderDelivery() {
     const cell = (m, inner) => `<td class="mc${m === thisYM ? ' nowc' : ''}">${inner || ''}</td>`;
     const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + (r.otherYear ? 'arrived ' : '') + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery" title="Not this delivery">${svgIc('x')}</button>` : ''}</span>`).join('<br>'))).join('');
     const dateRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => { const st = SP.deliveryState(d, M.byDelivery[d.id], today);
-      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>${open && st !== 'received' ? `${ibtn('link', 'Link a Seeds In batch to this delivery', `data-linkto="${d.id}" style="margin-top:2px"`, 'sm')}` : ''}`; }).join(''))).join('');
+      return `<span class="dd ${st}" title="${esc(STATE_LBL[st] + (d.remark ? ' · ' + d.remark : ''))}">${fmtMonth(d.due_date)}</span>${open && st !== 'received' ? `${ibtn('plus', 'Add a Seeds In batch to this delivery', `data-linkto="${d.id}" style="margin-top:2px"`, 'sm')}` : ''}`; }).join(''))).join('');
     const ipRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => ipCell(d, o)).join(''))).join('');
     const ordRow = S.months.map(m => cell(m, x.ordered[m] ? `<b>${fmt(x.ordered[m])}</b>` : '')).join('');
     const gotRow = S.months.map(m => cell(m, x.received[m] ? fmt(x.received[m]) : '')).join('');
@@ -1071,9 +1077,10 @@ function openLinkToDelivery(did) {
   const from = SP.linkFrom(orders, deliveries), cands = recs.filter(r => r.date >= from && M.ofBatch[r.batch] == null).slice().reverse().slice(0, 80);
   $('l-target').value = 'd:' + d.id;
   $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
+  $('l-title').textContent = 'Add batch'; $('l-save-txt').textContent = 'Add';
   $('l-pick-lbl').textContent = 'Batch (Seeds In)';
-  $('l-pick').innerHTML = cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)} · ${fmtDate(r.date)} · ${esc(r.supplier || '—')} · ${fmt(r.qty)}</option>`).join('') || '<option value="">No batch left to link: every Seeds In is already on a delivery</option>';
-  $('l-save').disabled = !cands.length;
+  $('l-pick').innerHTML = cands.length ? '<option value="">Choose a batch</option>' + cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)}${r.breed ? ' · ' + esc(r.breed) : ''}</option>`).join('') : '<option value="">No batch left to add: every Seeds In is already on a delivery</option>';
+  showLinkDetail();
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
 }
 function openLinkBatch(batch) {
@@ -1082,10 +1089,22 @@ function openLinkBatch(batch) {
     .sort((a, b) => Math.abs(Date.parse(a.due_date) - Date.parse(r.date)) - Math.abs(Date.parse(b.due_date) - Date.parse(r.date)));
   $('l-target').value = 'b:' + batch;
   $('l-summary').innerHTML = `<b>Batch ${esc(batch)}</b> · ${fmtDate(r.date)}<br>${esc(r.supplier || '—')}${r.breed ? ' · ' + esc(r.breed) : ''} · ${fmt(r.qty)} seeds`;
+  $('l-title').textContent = 'Link to delivery'; $('l-save-txt').textContent = 'Link';
   $('l-pick-lbl').textContent = 'Delivery';
-  $('l-save').disabled = false;
   $('l-pick').innerHTML = live.map(d => { const o = orders.find(x => x.id === d.order_id); return `<option value="${d.id}">${fmtMonth(d.due_date)} · ${esc(o.supplier)}${o.breed ? ' · ' + esc(o.breed) : ''} · ${fmt(d.qty)}${o.po_no ? ' · ' + esc(o.po_no) : ''}</option>`; }).join('');
+  showLinkDetail();
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
+}
+// The dropdown names a batch by its number and breed; the rest shows under it once one is chosen.
+function showLinkDetail() {
+  const box = $('l-detail'), t = $('l-target').value, v = $('l-pick').value;
+  const r = t.startsWith('d:') && v ? recs.find(x => x.batch === v) : null;
+  $('l-save').disabled = !v;
+  if (!r) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const cell = (k, val) => `<div class="l-dt"><b>${k}</b><span>${val}</span></div>`;
+  box.innerHTML = cell('Seeds In', fmtDate(r.date)) + cell('Supplier', esc(r.supplier || '—')) + cell('Breed', esc(r.breed || '—'))
+    + cell('Seeds (paid)', fmt(r.qty)) + (r.received !== r.qty ? cell('Received incl. FOC', fmt(r.received)) : '') + (r.doNo ? cell('D/O', esc(r.doNo)) : '');
+  box.classList.remove('hidden');
 }
 async function writeLink(batch, deliveryId) {
   const { error } = await _supabase.from('nops_seed_delivery_links').upsert({ batch_name: String(batch), delivery_id: deliveryId, linked_by: who(), linked_at: new Date().toISOString() }, { onConflict: 'batch_name' });
@@ -1096,7 +1115,7 @@ async function saveLink() {
   const t = $('l-target').value, v = $('l-pick').value;
   if (!v) { closeModals(); return; }
   const ok = t.startsWith('d:') ? await writeLink(v, Number(t.slice(2))) : await writeLink(t.slice(2), Number(v));
-  if (ok) { closeModals(); showToast('Linked.'); }
+  if (ok) { closeModals(); showToast(t.startsWith('d:') ? 'Batch ' + v + ' added.' : 'Linked.'); }
 }
 async function unlinkBatch(batch) {
   if (!confirm('Batch ' + batch + ' is not this delivery? It moves to Received, on no order, where it can be linked to the right one.')) return;
@@ -1183,6 +1202,7 @@ $('o-pofiles').addEventListener('click', e => {
 });
 $('o-save').addEventListener('click', saveOrder);
 $('l-save').addEventListener('click', saveLink);
+$('l-pick').addEventListener('change', showLinkDetail);
 ['order-back','link-back','ip-back'].forEach(id => $(id).addEventListener('click', closeModals));
 $('y-prev').addEventListener('click', () => stepYear(-1));
 $('y-next').addEventListener('click', () => stepYear(1));
