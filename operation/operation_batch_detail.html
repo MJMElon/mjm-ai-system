@@ -312,8 +312,11 @@
         .stacked-segment { transition: width 0.5s ease-in-out; }
 
         /* ── Review banner & per-tab lock (added for review/access feature) ── */
-        .mjm-review-banner { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 18px; border-radius:14px; margin-bottom:16px; font-size:12px; font-weight:700; }
-        .mjm-review-banner .mjm-review-btn { padding:4px 10px; font-size:9px; letter-spacing:.1em; box-shadow:none; }
+        .mjm-review-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 12px; border-radius:10px; margin-bottom:8px; font-size:11px; font-weight:700; }
+        .mjm-review-banner .mjm-review-btn { padding:3px 9px; font-size:8.5px; letter-spacing:.1em; box-shadow:none; }
+        .mjm-review-banner .mjm-review-meta { font-size:9px; }
+        .mjm-review-banner .mt-1 { margin-top:1px; }
+        .mjm-review-banner .mjm-reject-remark { margin-top:4px; padding:6px 10px; }
         .mjm-review-open    { background:#fff8eb; border:1.5px dashed #c07820; color:#7a4a10; }
         .mjm-review-verified{ background:#eff6ff; border:1.5px solid #bfdbfe; color:#1e3a8a; }
         .mjm-review-locked  { background:#ecfdf5; border:1.5px solid #a7f3d0; color:#065f46; }
@@ -501,6 +504,8 @@
   .mjm-row-review .mjm-review-btn,
   .mjm-row-chip,
   .mjm-review-meta,
+  .mjm-review-banner .mjm-review-meta,
+  .mjm-review-banner .mjm-review-btn,
   .mjm-review-btn { font-size:11px; }
 }
 </style>
@@ -20169,10 +20174,11 @@ Thank you.`;
           banner = document.createElement('div');
           banner.className = 'mjm-review-banner mjm-review-open';
           banner.dataset.stage = STAGE_BY_TAB[tabIdx];
-          // The Last Edit line leads the tab (top left, one line); the
-          // verification banner sits under it, not above it.
+          // The verification banner leads the tab, ABOVE the Last Edit line
+          // (the office: "把verify and lock的那个整个框框 搬到last edit上面").
+          // The Last Edit line itself is untouched.
           const meta = document.getElementById('t' + tabIdx + '-edit-meta')?.parentElement;
-          tab.insertBefore(banner, meta ? meta.nextSibling : tab.firstChild);
+          tab.insertBefore(banner, meta && meta.parentElement === tab ? meta : tab.firstChild);
         }
         return banner;
       }
