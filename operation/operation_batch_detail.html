@@ -16967,11 +16967,12 @@ Thank you.`;
         }
 
         /* THE 3RD CULLED CELL SAYS WHAT IT IS. One rule, one place.
-           A row with a drone map AND its count entered has been flown and
-           counted, so the figure is what was culled: red, with its rate and
-           a small "culled" under it. A row with neither is still what is
-           standing on the plot — its Plot Balance — and reads green. The
-           column heading is Plot Balance in green either way.
+           A row whose DRONE COUNT is keyed has been flown and counted, so
+           the figure is what was culled: red, with its rate under it. A row
+           with no count is still what is standing on the plot — its Plot
+           Balance — and reads green. The column heading is Plot Balance in
+           green either way. The map FILE is deliberately not in the test;
+           see the note on `flown` below for why it was and what it cost.
 
            A "-R" row that SENT seedlings on is neither: it has no figure to
            colour, only a dash, and a dash in a figure's colour reads as a
@@ -16984,8 +16985,26 @@ Thank you.`;
         function t6PaintCullTone(rowId) {
             const row = document.getElementById(rowId);
             if (!row) return;
-            const flown = t6DocsOf(rowId).length > 0
-                       && String(row.querySelector('.t6-map-qty')?.value ?? '').trim() !== '';
+            /* THE COUNT IS THE CLAIM; THE PICTURE IS NOT PART OF THE TEST.
+               This asked for a drone map FILE as well as its count, and it
+               was the only thing in the system that did: everywhere else —
+               cull3Done, the movement report, the maintenance link — a 3rd
+               culling is evidenced by `MapQty:` in its remark and by nothing
+               else, which is what "AN UNEVIDENCED 3RD CULLING TAKES NOTHING
+               OFF" has always meant.
+
+               WHAT THE FILE TEST COST, read off the ledger rather than
+               reasoned about: of the 51 rows carrying both a count and a
+               file, NOT ONE is a "-R" plot. A replant is flown with its
+               parent, so the picture lives on the parent's row and the "-R"
+               row carries only the count — so under the old test a "-R" row
+               could never read red at all, whatever was keyed into it. That
+               is the green the office was pointing at.
+
+               WHAT IT MOVES: 101 rows go from green to red, 38 of them "-R".
+               Nothing stored moves — this is the colour of a cell and the
+               save, the ledger and every report read the hidden input. */
+            const flown = String(row.querySelector('.t6-map-qty')?.value ?? '').trim() !== '';
             const noCull = t6RowNoCull(row);
             const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]', MUTED = 'text-[#8a7a68]';
             ['.t6-culled-display', '.t6-rcull-display', '.t6-cull-rate-cell'].forEach(sel => {
