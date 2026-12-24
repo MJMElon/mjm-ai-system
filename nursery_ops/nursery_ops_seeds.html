@@ -205,11 +205,12 @@
         <div class="flex items-center gap-4 text-[11px] font-bold text-slate-500">
           <span class="flex items-center gap-1.5"><i class="lgd" style="background:#99f6e4"></i>Ordered</span>
           <span class="flex items-center gap-1.5"><i class="lgd" style="background:#0d9488"></i>Received</span>
+          <button type="button" id="dl-table-btn" onclick="toggleDlTable()" aria-pressed="false" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-teal-400 hover:text-teal-700 font-bold">Show table</button>
         </div>
       </div>
-      <div class="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5 items-start">
+      <div id="dl-sum-grid" class="grid grid-cols-1 gap-5 items-start">
         <div id="dl-chart" class="min-w-0"></div>
-        <div class="overflow-x-auto"><table class="dtab" id="dl-month"></table></div>
+        <div id="dl-month-wrap" class="overflow-x-auto hidden"><table class="dtab" id="dl-month"></table></div>
       </div>
     </div>
 
@@ -704,6 +705,17 @@ function ipCell(d, o) {
   const can = tablesOk && ipOk && !o.cancelled_at;
   return `<button type="button" class="ipb ${st.state}" data-ip="${d.id}" ${can ? '' : 'disabled'} title="${esc(tip)}">${IP_LBL[st.state]}${dateTxt ? '<br>' + dateTxt : ''}</button>`;
 }
+// The month table under the chart is shown only on request.
+let dlTableOpen = false;
+function toggleDlTable() { dlTableOpen = !dlTableOpen; applyDlTable(); }
+function applyDlTable() {
+  const w = $('dl-month-wrap'), b = $('dl-table-btn'), g = $('dl-sum-grid'); if (!w || !b || !g) return;
+  w.classList.toggle('hidden', !dlTableOpen);
+  g.classList.toggle('xl:grid-cols-[1fr_380px]', dlTableOpen);
+  b.textContent = dlTableOpen ? 'Hide table' : 'Show table';
+  b.setAttribute('aria-pressed', dlTableOpen ? 'true' : 'false');
+  b.classList.toggle('bg-teal-50', dlTableOpen); b.classList.toggle('text-teal-700', dlTableOpen);
+}
 function renderDelivery() {
   const sups = [...new Set(recs.map(r => r.supplier).concat(orders.map(o => o.supplier)).filter(Boolean))].sort();
   $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
@@ -734,9 +746,11 @@ function renderDelivery() {
         ${r ? `<rect x="${x + bw * .14 + w + 2}" y="${y(r)}" width="${w}" height="${H - pb - y(r)}" rx="3" fill="#0d9488"/>` : ''}
         <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="${m === thisYM ? '#0f766e' : '#64748b'}">${MON[i]}</text></g>`; }).join('')}
   </svg>`;
-  $('dl-month').innerHTML = `<thead><tr><th>Month</th><th class="n">Ordered</th><th class="n">Actual received</th><th class="n" title="Every Seeds In of the month, on an order or not">All Seeds In</th></tr></thead><tbody>${S.months.map(m =>
+  $('dl-month').innerHTML = `<thead><tr><th>Month</th><th class="n">Ordered</th><th class="n">Actual received</th><th class="n" title="Every Seeds In keyed on the batch report Tab 1 that month, whether on an order or not">All Seeds In</th></tr></thead><tbody>${S.months.map(m =>
     `<tr${m === thisYM ? ' style="background:#f0fdfa"' : ''}><td class="font-bold">${ymLabel(m)}</td><td class="n">${S.ordered[m] ? fmt(S.ordered[m]) : '—'}</td><td class="n">${S.received[m] ? fmt(S.received[m]) : '—'}</td><td class="n">${S.allSeedsIn[m] ? fmt(S.allSeedsIn[m]) : '—'}</td></tr>`).join('')}
     <tr style="background:#134e4a;color:white"><td class="font-black" style="color:white">Total</td><td class="n font-black" style="color:white">${fmt(S.totalOrdered)}</td><td class="n font-black" style="color:white">${fmt(S.totalReceived)}</td><td class="n font-black" style="color:white">${fmt(S.totalSeedsIn)}</td></tr></tbody>`;
+
+  applyDlTable();
 
   // ── The schedule, as the office sheet ──
   const head = `<thead><tr><th>No</th><th>Supplier</th><th>Breed</th><th>PO</th><th class="lab" style="min-width:110px">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
