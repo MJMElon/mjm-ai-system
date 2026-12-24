@@ -17866,11 +17866,20 @@ second fact being withheld, it is arithmetic over a figure that is not
 being claimed, so it has nothing of its own to dash.
 
 So the **rate cell goes EMPTY** and the figure's dash is the whole answer,
-in **`#8a7a68`** — this page's own muted brown, what its other 238 quiet
-labels and dashes already wear. The office asked for grey; that is the grey
-the page has, and a new one invented here would be a second one.
+in **`#c9bda8`** — **the grey of the other dashes ON ITS OWN ROW**, which is
+what `.t6-nil-dash` gives the Drone Map and Date cells beside it and what
+`.t6-moved-display` gives Transfer Amount at nought.
 
-Three things in it, and two are rules this file already has:
+**IT SHIPPED A SHADE DARKER AND THE OFFICE CAUGHT IT with the three side by
+side** — *"那个灰色-要和隔壁两个的颜色一样"*. `#8a7a68` is this page's muted
+LABEL brown, the right family and the wrong member of it: four dashes in a
+line all saying *nothing here*, in two greys, reads as a distinction
+somebody has to go looking for. **Only looking at the row could have settled
+that**, which is this file's own rule about a layout — so the check reads
+the neighbour's colour rather than pinning a second hex, because two hexes
+are two colours that drift apart the day either one moves.
+
+Four things in it, and two are rules this file already has:
 
 - **THE COLOUR HAS ONE OWNER.** `t6PaintCullTone` already decided red or
   green for these cells and says so in its own comment; the muted branch is
@@ -17885,6 +17894,11 @@ Three things in it, and two are rules this file already has:
   cell has always done on a row with no figure yet, and it is right there:
   that row has a figure coming. Only the sent-on row has nothing to wait
   for.
+- **THE GREY IS THE ROW'S, NOT THE PAGE'S.** A dash is read against the
+  dashes beside it, so what it has to match is its own row — a colour
+  picked for being *the page's grey* is the right answer to the wrong
+  question. The day `.t6-nil-dash` moves, this moves with it, because the
+  check compares the two rather than naming either.
 
 ##### AND THE COUNT IS THE CLAIM: the PICTURE was never part of the test
 
@@ -17925,8 +17939,10 @@ every line of its own code inline.
 
 `tests/a_transferred_plot_shows_no_cull_figure.cjs` is 42 checks and **12
 fail on the build before the rule, 7 on the build that had two green
-dashes, and 2 on the build that wanted a picture** (*keying the count alone
-turns the figure RED*). Section 2b drives the count in with **no file
+dashes, 2 on the build that wanted a picture** (*keying the count alone
+turns the figure RED*) **and 3 on the build whose grey was a shade too
+dark** (*that one dash is the SAME grey as the Drone Map and Date dashes
+beside it*). Section 2b drives the count in with **no file
 attached** and asserts `t6DocsOf` really is empty, because a check that
 keyed a count on a row that happened to have a map would pass on both
 builds and say nothing. Its CONTROL is the same row green a line earlier.
