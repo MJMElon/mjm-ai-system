@@ -356,6 +356,11 @@ const server = http.createServer((req, res) => {
     ok(/96\.7%/.test(card) && /1,000/.test(card), 'the order reads 96.7% delivered, 1,000 outstanding', card.slice(0, 400));
     const ipt = await page.$$eval('#sched .ipb', b => b.map(x => x.className.split(' ').pop())).catch(() => []);
     ok(ipt.join() === 'done,none', 'IP: the Nov delivery arrived, the Dec delivery has none applied', ipt);
+    const hid0 = await page.evaluate(() => { const w = document.getElementById('dl-month-wrap'); return !!w && w.classList.contains('hidden'); });
+    ok(hid0, 'the summary table is hidden until asked for');
+    await page.click('#dl-table-btn').catch(() => {});
+    const tblOpen = await page.evaluate(() => { const w = document.getElementById("dl-month-wrap"); return !!w && !w.classList.contains('hidden') && document.getElementById('dl-table-btn').textContent.trim(); });
+    ok(tblOpen === "Hide table", "Show table opens it, and the button then reads Hide table", tblOpen);
     const dm = await page.textContent('#dl-month').catch(() => '');
     ok(/Dec 2026/.test(dm) && /20,000/.test(dm), 'the summary table shows the December order', dm.slice(0, 200));
     ok(/<rect/.test(await page.innerHTML('#dl-chart').catch(() => '')), 'and the summary chart is drawn');
