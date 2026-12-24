@@ -734,21 +734,28 @@ function renderDelivery() {
     + kpi('% delivered', S.totalOrdered ? pct + '%' : '—', 'received of ordered')
     + kpi('Outstanding', fmt(Math.max(0, S.totalOrdered - S.totalReceived)), 'still to arrive')
     + kpi('IP to apply', fmt(ipDue.length), ipDue.length ? 'deliveries due in 4 months' : 'nothing due without an IP');
-  const max = Math.max(1, ...S.months.map(m => Math.max(S.ordered[m], S.received[m])));
-  const W = 720, H = 220, pl = 46, pb = 26, bw = (W - pl - 8) / 12;
-  const y = v => H - pb - (v / max) * (H - pb - 14);
-  const ticks = [0, .25, .5, .75, 1].map(f => Math.round(max * f));
-  $('dl-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Seeds ordered and received by month">
-    ${ticks.map(t => `<line x1="${pl}" x2="${W - 4}" y1="${y(t)}" y2="${y(t)}" stroke="#eef2f7"/><text x="${pl - 6}" y="${y(t) + 3}" text-anchor="end" font-size="9" fill="#94a3b8">${t >= 1000 ? Math.round(t / 1000) + 'k' : t}</text>`).join('')}
-    ${S.months.map((m, i) => { const x = pl + i * bw, o = S.ordered[m], r = S.received[m], w = bw * .34;
-      return `<g><title>${ymLabel(m)}: ordered ${fmt(o)}, received ${fmt(r)}</title>
-        ${o ? `<rect x="${x + bw * .14}" y="${y(o)}" width="${w}" height="${H - pb - y(o)}" rx="3" fill="#99f6e4"/>` : ''}
-        ${r ? `<rect x="${x + bw * .14 + w + 2}" y="${y(r)}" width="${w}" height="${H - pb - y(r)}" rx="3" fill="#0d9488"/>` : ''}
-        <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="${m === thisYM ? '#0f766e' : '#64748b'}">${MON[i]}</text></g>`; }).join('')}
+  // The chart: every bar carries its own figure in full, both axes are titled,
+  // and the scale reads in whole seeds (40,000), never 40k.
+  const top = Math.max(1, ...S.months.map(m => Math.max(S.ordered[m], S.received[m])));
+  const step = (() => { const raw = top / 4, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw); })();
+  const max = Math.ceil(top / step) * step;
+  const W = 1000, H = 330, pl = 92, pr = 10, pt = 56, pb = 52, bw = (W - pl - pr) / 12;
+  const y = v => H - pb - (v / max) * (H - pb - pt);
+  const ticks = []; for (let t = 0; t <= max + 1e-9; t += step) ticks.push(Math.round(t));
+  const barLbl = (cx, v, fill) => `<text x="${cx}" y="${y(v) - 5}" transform="rotate(-90 ${cx} ${y(v) - 5})" text-anchor="start" dominant-baseline="middle" font-size="11" font-weight="700" fill="${fill}">${fmt(v)}</text>`;
+  $('dl-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Seeds ordered and received by month, ${YEAR}">
+    ${ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t ? '#eef2f7' : '#cbd5e1'}"/><text x="${pl - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#64748b">${fmt(t)}</text>`).join('')}
+    <text x="16" y="${(pt + H - pb) / 2}" transform="rotate(-90 16 ${(pt + H - pb) / 2})" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">Seeds (quantity)</text>
+    <text x="${pl + (W - pl - pr) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">Month (${YEAR})</text>
+    ${S.months.map((m, i) => { const x = pl + i * bw, o = S.ordered[m], r = S.received[m], w = bw * .34, xo = x + bw * .14, xr = xo + w + 2;
+      return `<g class="dl-bar"><title>${ymLabel(m)}: ordered ${fmt(o)}, received ${fmt(r)}</title>
+        ${o ? `<rect x="${xo}" y="${y(o)}" width="${w}" height="${H - pb - y(o)}" rx="3" fill="#99f6e4"/>${barLbl(xo + w / 2, o, '#0f766e')}` : ''}
+        ${r ? `<rect x="${xr}" y="${y(r)}" width="${w}" height="${H - pb - y(r)}" rx="3" fill="#0d9488"/>${barLbl(xr + w / 2, r, '#134e4a')}` : ''}
+        <text x="${x + bw / 2}" y="${H - pb + 17}" text-anchor="middle" font-size="12" font-weight="700" fill="${m === thisYM ? '#0f766e' : '#64748b'}">${MON[i]}</text></g>`; }).join('')}
   </svg>`;
-  $('dl-month').innerHTML = `<thead><tr><th>Month</th><th class="n">Ordered</th><th class="n">Actual received</th><th class="n" title="Every Seeds In keyed on the batch report Tab 1 that month, whether on an order or not">All Seeds In</th></tr></thead><tbody>${S.months.map(m =>
-    `<tr${m === thisYM ? ' style="background:#f0fdfa"' : ''}><td class="font-bold">${ymLabel(m)}</td><td class="n">${S.ordered[m] ? fmt(S.ordered[m]) : '—'}</td><td class="n">${S.received[m] ? fmt(S.received[m]) : '—'}</td><td class="n">${S.allSeedsIn[m] ? fmt(S.allSeedsIn[m]) : '—'}</td></tr>`).join('')}
-    <tr style="background:#134e4a;color:white"><td class="font-black" style="color:white">Total</td><td class="n font-black" style="color:white">${fmt(S.totalOrdered)}</td><td class="n font-black" style="color:white">${fmt(S.totalReceived)}</td><td class="n font-black" style="color:white">${fmt(S.totalSeedsIn)}</td></tr></tbody>`;
+  $('dl-month').innerHTML = `<thead><tr><th>Month</th><th class="n">Ordered</th><th class="n">Actual received</th></tr></thead><tbody>${S.months.map(m =>
+    `<tr${m === thisYM ? ' style="background:#f0fdfa"' : ''}><td class="font-bold">${ymLabel(m)}</td><td class="n">${S.ordered[m] ? fmt(S.ordered[m]) : '—'}</td><td class="n">${S.received[m] ? fmt(S.received[m]) : '—'}</td></tr>`).join('')}
+    <tr style="background:#134e4a;color:white"><td class="font-black" style="color:white">Total</td><td class="n font-black" style="color:white">${fmt(S.totalOrdered)}</td><td class="n font-black" style="color:white">${fmt(S.totalReceived)}</td></tr></tbody>`;
 
   applyDlTable();
 
@@ -1008,11 +1015,12 @@ async function deleteOrder(id) {
 function openLinkToDelivery(did) {
   const d = deliveries.find(x => x.id === Number(did)), o = d && orders.find(x => x.id === d.order_id);
   if (!d || !o) return;
-  const from = SP.linkFrom(orders, deliveries), cands = recs.filter(r => r.date >= from && M.ofBatch[r.batch] !== d.id).slice().reverse().slice(0, 80);
+  const from = SP.linkFrom(orders, deliveries), cands = recs.filter(r => r.date >= from && M.ofBatch[r.batch] == null).slice().reverse().slice(0, 80);
   $('l-target').value = 'd:' + d.id;
   $('l-summary').innerHTML = `<b>${esc(o.supplier)}</b>${o.breed ? ' · ' + esc(o.breed) : ''}<br>Delivery ${fmtMonth(d.due_date)} · ${fmt(d.qty)} seeds`;
   $('l-pick-lbl').textContent = 'Batch (Seeds In)';
-  $('l-pick').innerHTML = cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)} · ${fmtDate(r.date)} · ${esc(r.supplier || '—')} · ${fmt(r.qty)}${M.ofBatch[r.batch] != null ? ' (on another delivery)' : ''}</option>`).join('');
+  $('l-pick').innerHTML = cands.map(r => `<option value="${esc(r.batch)}">Batch ${esc(r.batch)} · ${fmtDate(r.date)} · ${esc(r.supplier || '—')} · ${fmt(r.qty)}</option>`).join('') || '<option value="">No batch left to link: every Seeds In is already on a delivery</option>';
+  $('l-save').disabled = !cands.length;
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
 }
 function openLinkBatch(batch) {
@@ -1022,6 +1030,7 @@ function openLinkBatch(batch) {
   $('l-target').value = 'b:' + batch;
   $('l-summary').innerHTML = `<b>Batch ${esc(batch)}</b> · ${fmtDate(r.date)}<br>${esc(r.supplier || '—')}${r.breed ? ' · ' + esc(r.breed) : ''} · ${fmt(r.qty)} seeds`;
   $('l-pick-lbl').textContent = 'Delivery';
+  $('l-save').disabled = false;
   $('l-pick').innerHTML = live.map(d => { const o = orders.find(x => x.id === d.order_id); return `<option value="${d.id}">${fmtMonth(d.due_date)} · ${esc(o.supplier)}${o.breed ? ' · ' + esc(o.breed) : ''} · ${fmt(d.qty)}${o.po_no ? ' · ' + esc(o.po_no) : ''}</option>`; }).join('');
   $('link-back').classList.remove('hidden'); $('link-modal').classList.remove('hidden');
 }

@@ -364,6 +364,12 @@ const server = http.createServer((req, res) => {
     const dm = await page.textContent('#dl-month').catch(() => '');
     ok(/Dec 2026/.test(dm) && /20,000/.test(dm), 'the summary table shows the December order', dm.slice(0, 200));
     ok(/<rect/.test(await page.innerHTML('#dl-chart').catch(() => '')), 'and the summary chart is drawn');
+    if (process.env.SHOT) { const el = await page.$('#dl-chart'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'dl_chart.png') }); }
+    const ch = await page.evaluate(() => { const c = document.getElementById('dl-chart'); return c ? { txt: [...c.querySelectorAll('text')].map(t => t.textContent), bars: c.querySelectorAll('rect').length } : null; });
+    ok(ch && ch.txt.includes('Seeds (quantity)') && ch.txt.some(t => /^Month \(\d{4}\)$/.test(t)), 'both chart axes are titled', ch && ch.txt.slice(0, 8));
+    ok(ch && !ch.txt.some(t => /^\d+(\.\d+)?[kK]$/.test(t)), 'no figure on the chart is shortened to a k', ch && ch.txt.filter(t => /k$/i.test(t)));
+    ok(ch && ch.txt.filter(t => /^\d{1,3}(,\d{3})+$/.test(t)).length >= ch.bars, 'every bar carries its figure in full', ch && ch.bars);
+    ok(!/All Seeds In/.test(dm), 'the month table has no All Seeds In column');
     await page.click('#sched .ipb.none').catch(() => {});
     await page.fill('#ip-date', '2026-12-01').catch(() => {});
     await page.click('#ip-save').catch(() => {});
