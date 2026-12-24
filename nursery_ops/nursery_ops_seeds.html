@@ -92,6 +92,10 @@
   /* One breed is one block: alternate blocks wear a faint tint, and a breed opens on a darker rule. */
   .stab tr.bk1 td, .stab tr.bk1 td.of { background:#f6f8fb; }
   .stab tr.bk1 td.nowc { background:#e9f7f4; }
+  /* Text that must read on the white AND on the grey tint: darker slate, never slate-400. */
+  .stab td.rl { color:#475569; }
+  .stab tr.bk1 td.rl { background:#edf1f6; }
+  .stab .po-day { font-size:11px; font-weight:700; color:#475569; }
   .stab tr.bfirst td { border-top:2px solid #94a3b8; }
   .stab td.mc { vertical-align:top; min-width:84px; }
   .stab .bt { display:inline-flex; align-items:center; gap:2px; font-size:11px; font-weight:800; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:999px; padding:1px 3px 1px 7px; margin:1px 0; }
@@ -117,6 +121,9 @@
   .ibtn.on { background:#f0fdfa; border-color:#14b8a6; color:#0f766e; }
   .ibtn svg { width:62%; height:62%; pointer-events:none; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  /* The Edit, Cancel and Delete icons sit in the bottom right corner of the Remarks cell. */
+  .stab td.rmk { position:relative; padding-bottom:32px !important; }
+  .stab .rmk-acts { position:absolute; right:5px; bottom:5px; display:flex; gap:4px; }
   .stab tfoot td { background:#134e4a; color:white; font-weight:900; }
   .stab tfoot td.lab { background:#134e4a; color:white; }
   /* The schedule fits the page: on a desk every column shares the width and nothing scrolls,
@@ -125,7 +132,9 @@
   @media (min-width:1024px) {
     .sched-fit { overflow:visible; max-height:none; }
     .sched-fit .stab { table-layout:fixed; width:100%; min-width:0; font-size:11.5px; }
-    .sched-fit .stab th, .sched-fit .stab td { padding:4px 4px; white-space:normal; overflow-wrap:anywhere; }
+    .sched-fit .stab th, .sched-fit .stab td { padding:4px 4px; white-space:normal; overflow-wrap:break-word; }
+    .sched-fit .stab .bt, .sched-fit .stab .dd, .sched-fit .stab .ipb { white-space:nowrap; overflow-wrap:normal; }
+    .sched-fit .stab .ipb { padding:2px 3px; font-size:10px; }
     .sched-fit .stab thead th { font-size:9.5px; letter-spacing:.03em; }
     .sched-fit .stab .lab, .sched-fit .stab td.of, .sched-fit .stab td.mc { min-width:0; }
     .sched-fit .stab td.rl { font-size:9px; letter-spacing:.02em; }
@@ -801,7 +810,7 @@ function renderDelivery() {
   applyDlTable();
 
   // ── The schedule, as the office sheet ──
-  const head = `<thead><tr><th>No</th><th>Breed</th><th>Supplier</th><th>PO</th><th class="lab">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
+  const head = `<thead><tr><th style="white-space:nowrap">No</th><th>Breed</th><th>Supplier</th><th>PO</th><th class="lab">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
   const body = SP.scheduleBreeds(S.orders).map((b, bi) => b.groups.map((g, gj) => g.rows.map((x, ri) => {
     const o = x.o, open = !o.cancelled_at && tablesOk, n = 5, first = ri === 0, gs = `rowspan="${n * g.rows.length}"`;
     const bfirst = first && gj === 0, bs = `rowspan="${n * b.rows}"`, tone = 'bk' + (bi % 2);
@@ -818,7 +827,7 @@ function renderDelivery() {
     const grp = (bfirst ? `<td class="of font-black" ${bs}>${bi + 1}</td><td class="of font-bold" ${bs}>${b.breeds.length ? b.breeds.map(esc).join('<br>') : '—'}</td>` : '')
       + (first ? `<td class="of font-bold" ${gs}>${esc(g.supplier)}</td>` : '');
     const tot = first ? `<td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right;white-space:nowrap"><div title="Ordered">${fmt(g.ordered)}</div><div class="text-slate-500" title="Received">${fmt(g.received)}</div></td><td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right">${g.pct}%</td>` : '';
-    return `<tr class="${bfirst ? 'first bfirst' : first ? 'first' : 'po'} ${tone}" data-order="${o.id}">${grp}<td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td>${lab('Batch')}${batchRow}${tot}<td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs}>${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
+    return `<tr class="${bfirst ? 'first bfirst' : first ? 'first' : 'po'} ${tone}" data-order="${o.id}">${grp}<td class="of" ${rs}>${esc(o.po_no || '—')}<div class="po-day">${fmtDate(o.order_date)}</div>${poLinks(o)}</td>${lab('Batch')}${batchRow}${tot}<td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of rmk" ${rs}>${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="rmk-acts">${acts}</div></td></tr>
       <tr class="${tone}">${lab('Delivery date')}${dateRow}</tr>
       <tr class="${tone}">${lab('IP')}${ipRow}</tr>
       <tr class="${tone}">${lab('Ordered')}${ordRow}</tr>
@@ -827,7 +836,7 @@ function renderDelivery() {
   const foot = `<tfoot>
     <tr><td colspan="4"></td><td class="lab">Monthly order</td>${S.months.map(m => `<td>${S.ordered[m] ? fmt(S.ordered[m]) : ''}</td>`).join('')}<td>${fmt(S.totalOrdered)}</td><td colspan="3"></td></tr>
     <tr><td colspan="4"></td><td class="lab">Actual received</td>${S.months.map(m => `<td>${S.received[m] ? fmt(S.received[m]) : ''}</td>`).join('')}<td>${fmt(S.totalReceived)}</td><td colspan="3"></td></tr></tfoot>`;
-  const cols = `<colgroup><col style="width:1.3%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:5.8%">${S.months.map(() => '<col>').join('')}<col style="width:5.6%"><col style="width:4.2%"><col style="width:5.4%"><col style="width:8.8%"></colgroup>`;
+  const cols = `<colgroup><col style="width:2.8%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:5.8%">${S.months.map(() => '<col>').join('')}<col style="width:5.6%"><col style="width:4.2%"><col style="width:5.4%"><col style="width:8.8%"></colgroup>`;
   $('sched').innerHTML = cols + head + `<tbody>${body || `<tr><td colspan="${21}" class="text-center text-slate-400 py-10" style="text-align:center">${tablesOk ? 'No seed order for ' + YEAR + ' yet. Press + New Order to key one.' : 'Run ' + SQL_FILE + ' first.'}</td></tr>`}</tbody>` + (body ? foot : '');
   const canc = orders.filter(o => o.cancelled_at && delsOf(o).some(d => String(d.due_date).slice(0, 4) === String(YEAR)));
   $('cancelled-list').innerHTML = canc.length ? 'Cancelled: ' + canc.map(o => `<span class="mr-3">${esc(o.supplier)}${o.po_no ? ' · ' + esc(o.po_no) : ''} (${fmtDate(o.cancelled_at)}${o.cancelled_by ? ' by ' + esc(o.cancelled_by) : ''})${tablesOk ? ` ${ibtn('reopen', 'Reopen', `data-reopen="${o.id}"`, 'sm')}` : ''}${isAdmin && tablesOk ? ibtn('del', 'Delete (admin)', `data-del="${o.id}"`, 'sm red') : ''}</span>`).join('') : '';
