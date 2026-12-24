@@ -108,6 +108,19 @@
   .ipb:disabled { cursor:default; }
   .stab tfoot td { background:#134e4a; color:white; font-weight:900; }
   .stab tfoot td.lab { background:#134e4a; color:white; }
+  /* The schedule fits the page: on a desk every column shares the width and nothing scrolls,
+     the month cells wrap rather than widen. A phone still scrolls sideways. */
+  #main.wide { max-width:none; }
+  @media (min-width:1024px) {
+    .sched-fit { overflow:visible; max-height:none; }
+    .sched-fit .stab { table-layout:fixed; width:100%; min-width:0; font-size:11.5px; }
+    .sched-fit .stab th, .sched-fit .stab td { padding:4px 4px; white-space:normal; overflow-wrap:anywhere; }
+    .sched-fit .stab thead th { font-size:9.5px; letter-spacing:.03em; }
+    .sched-fit .stab .lab, .sched-fit .stab td.of, .sched-fit .stab td.mc { min-width:0; }
+    .sched-fit .stab td.rl { font-size:9px; letter-spacing:.02em; }
+    .sched-fit .stab .bt { font-size:10.5px; padding:1px 2px 1px 5px; }
+    .sched-fit .stab .btn-sm { padding:2px 6px; font-size:10px; }
+  }
 
   .dtab { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
   .dtab th { font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; color:#64748b; text-align:left; padding:7px 8px; border-bottom:1px solid #e2e8f0; }
@@ -201,6 +214,24 @@
 
   <!-- ── Seed Delivery Schedule ──────────────────────────────── -->
   <section id="view-delivery" class="hidden space-y-4">
+    <div class="card overflow-hidden">
+      <div class="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
+        <div>
+          <div class="text-[11px] font-black tracking-widest text-slate-400 uppercase">Mega Jutamas Sdn Bhd</div>
+          <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Oil Palm Seeds Delivery Schedule Year <span id="sch-year"></span></h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
+          <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
+          <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
+        </div>
+      </div>
+      <div class="grid-wrap sched-fit" id="sched-wrap">
+        <table class="gtab stab" id="sched"></table>
+      </div>
+      <div id="cancelled-list" class="px-5 py-3 text-[12px] font-semibold text-slate-500"></div>
+    </div>
+
     <div id="dl-kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></div>
 
     <div class="card p-5">
@@ -216,24 +247,6 @@
         <div id="dl-chart" class="min-w-0"></div>
         <div id="dl-month-wrap" class="overflow-x-auto hidden"><table class="dtab" id="dl-month"></table></div>
       </div>
-    </div>
-
-    <div class="card overflow-hidden">
-      <div class="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
-        <div>
-          <div class="text-[11px] font-black tracking-widest text-slate-400 uppercase">Mega Jutamas Sdn Bhd</div>
-          <h2 class="font-black text-slate-800 uppercase tracking-widest text-sm">Oil Palm Seeds Delivery Schedule Year <span id="sch-year"></span></h2>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" id="po-btn" class="btn btn-lite" title="Upload the PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save.">&#128196; Upload PO</button>
-          <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
-          <button type="button" id="add-order-btn" class="btn btn-teal">+ New Order</button>
-        </div>
-      </div>
-      <div class="grid-wrap">
-        <table class="gtab stab" id="sched"></table>
-      </div>
-      <div id="cancelled-list" class="px-5 py-3 text-[12px] font-semibold text-slate-500"></div>
     </div>
 
     <div class="card p-5">
@@ -605,6 +618,7 @@ function setTab(t) {
   document.querySelectorAll('.seg button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   ['plan', 'delivery', 'tools'].forEach(k => $('view-' + k).classList.toggle('hidden', k !== t));
   $('year-step').classList.toggle('hidden', t === 'tools');
+  $('main').classList.toggle('wide', t === 'delivery');
 }
 function renderAll() { renderPlan(); renderDelivery(); }
 function stepYear(by) { YEAR += by; ensureYears(YEAR); renderAll(); }
@@ -764,11 +778,11 @@ function renderDelivery() {
   applyDlTable();
 
   // ── The schedule, as the office sheet ──
-  const head = `<thead><tr><th>No</th><th>Breed</th><th>Supplier</th><th>PO</th><th class="lab" style="min-width:110px">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
+  const head = `<thead><tr><th>No</th><th>Breed</th><th>Supplier</th><th>PO</th><th class="lab">Month</th>${S.months.map(m => `<th class="${m === thisYM ? 'nowc' : ''}">${MON[+m.slice(5, 7) - 1]}</th>`).join('')}<th>Total</th><th>% delivered</th><th>Outstanding</th><th>Remarks</th></tr></thead>`;
   const body = SP.scheduleBreeds(S.orders).map((b, bi) => b.groups.map((g, gj) => g.rows.map((x, ri) => {
     const o = x.o, open = !o.cancelled_at && tablesOk, n = 5, first = ri === 0, gs = `rowspan="${n * g.rows.length}"`;
     const bfirst = first && gj === 0, bs = `rowspan="${n * b.rows}"`, tone = 'bk' + (bi % 2);
-    const lab = t => `<td class="rl lab" style="min-width:110px">${t}</td>`;
+    const lab = t => `<td class="rl lab">${t}</td>`;
     const cell = (m, inner) => `<td class="mc${m === thisYM ? ' nowc' : ''}">${inner || ''}</td>`;
     const batchRow = S.months.map(m => cell(m, (x.recs[m] || []).map(r => `<span class="bt${r.byHand ? ' hand' : ''}" title="${esc((r.byHand ? 'Linked by hand' : 'Matched by itself') + ' · ' + (r.otherYear ? 'arrived ' : '') + fmtDate(r.date) + ' · ' + r.supplier + (r.doNo ? ' · D/O ' + r.doNo : '') + ' · ' + fmt(r.qty))}">${esc(r.batch)}${open ? `<button type="button" data-unlink="${esc(r.batch)}" aria-label="Not this delivery">×</button>` : ''}</span>`).join('<br>'))).join('');
     const dateRow = S.months.map(m => cell(m, (x.dels[m] || []).map(d => { const st = SP.deliveryState(d, M.byDelivery[d.id], today);
@@ -781,7 +795,7 @@ function renderDelivery() {
     const grp = (bfirst ? `<td class="of font-black" ${bs}>${bi + 1}</td><td class="of font-bold" ${bs}>${b.breeds.length ? b.breeds.map(esc).join('<br>') : '—'}</td>` : '')
       + (first ? `<td class="of font-bold" ${gs}>${esc(g.supplier)}</td>` : '');
     const tot = first ? `<td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right;white-space:nowrap"><div title="Ordered">${fmt(g.ordered)}</div><div class="text-slate-500" title="Received">${fmt(g.received)}</div></td><td class="of n font-black" ${gs} style="vertical-align:middle;text-align:right">${g.pct}%</td>` : '';
-    return `<tr class="${bfirst ? 'first bfirst' : first ? 'first' : 'po'} ${tone}" data-order="${o.id}">${grp}<td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td>${lab('Batch')}${batchRow}${tot}<td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs} style="min-width:170px">${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
+    return `<tr class="${bfirst ? 'first bfirst' : first ? 'first' : 'po'} ${tone}" data-order="${o.id}">${grp}<td class="of" ${rs}>${esc(o.po_no || '—')}<div class="text-[11px] text-slate-400">${fmtDate(o.order_date)}</div>${poLinks(o)}</td>${lab('Batch')}${batchRow}${tot}<td class="of n font-black" ${rs} style="vertical-align:middle;text-align:right">${fmt(x.outstanding)}</td><td class="of" ${rs}>${o.remark ? `<div class="text-[12px] mb-1">${esc(o.remark)}</div>` : ''}<div class="flex flex-wrap gap-1">${acts}</div></td></tr>
       <tr class="${tone}">${lab('Delivery date')}${dateRow}</tr>
       <tr class="${tone}">${lab('IP')}${ipRow}</tr>
       <tr class="${tone}">${lab('Ordered')}${ordRow}</tr>
@@ -790,7 +804,8 @@ function renderDelivery() {
   const foot = `<tfoot>
     <tr><td colspan="4"></td><td class="lab">Monthly order</td>${S.months.map(m => `<td>${S.ordered[m] ? fmt(S.ordered[m]) : ''}</td>`).join('')}<td>${fmt(S.totalOrdered)}</td><td colspan="3"></td></tr>
     <tr><td colspan="4"></td><td class="lab">Actual received</td>${S.months.map(m => `<td>${S.received[m] ? fmt(S.received[m]) : ''}</td>`).join('')}<td>${fmt(S.totalReceived)}</td><td colspan="3"></td></tr></tfoot>`;
-  $('sched').innerHTML = head + `<tbody>${body || `<tr><td colspan="${21}" class="text-center text-slate-400 py-10" style="text-align:center">${tablesOk ? 'No seed order for ' + YEAR + ' yet. Press + New Order to key one.' : 'Run ' + SQL_FILE + ' first.'}</td></tr>`}</tbody>` + (body ? foot : '');
+  const cols = `<colgroup><col style="width:2.2%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:5.8%">${S.months.map(() => '<col>').join('')}<col style="width:5.6%"><col style="width:4.2%"><col style="width:5.4%"><col style="width:8.8%"></colgroup>`;
+  $('sched').innerHTML = cols + head + `<tbody>${body || `<tr><td colspan="${21}" class="text-center text-slate-400 py-10" style="text-align:center">${tablesOk ? 'No seed order for ' + YEAR + ' yet. Press + New Order to key one.' : 'Run ' + SQL_FILE + ' first.'}</td></tr>`}</tbody>` + (body ? foot : '');
   const canc = orders.filter(o => o.cancelled_at && delsOf(o).some(d => String(d.due_date).slice(0, 4) === String(YEAR)));
   $('cancelled-list').innerHTML = canc.length ? 'Cancelled: ' + canc.map(o => `<span class="mr-3">${esc(o.supplier)}${o.po_no ? ' · ' + esc(o.po_no) : ''} (${fmtDate(o.cancelled_at)}${o.cancelled_by ? ' by ' + esc(o.cancelled_by) : ''})${tablesOk ? ` <button type="button" class="btn btn-ghost btn-sm" data-reopen="${o.id}">Reopen</button>` : ''}${isAdmin && tablesOk ? ` <button type="button" class="btn btn-danger btn-sm" data-del="${o.id}">Delete</button>` : ''}</span>`).join('') : '';
 
