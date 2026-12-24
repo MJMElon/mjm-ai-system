@@ -285,12 +285,15 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     await page.waitForTimeout(300);
     const tw = await page.evaluate(() => window.__WRITES.filter((x) => x.table === 'pms_tasks').map((x) => ({ op: x.op, id: x.eq && x.eq.id, status: x.row.status })));
     is(tw, [{ op: 'update', id: 't001', status: 'Complete' }], 'the status went in as an UPDATE of that task, and nothing was inserted');
-    // On the other tabs a Normal login is view only, as before.
+    // The same on the Board, where a status is most often changed: it was view only there and the office
+    // reported that a Normal user still could not change a status.
     await go(page, 'board'); await page.waitForTimeout(200);
     await page.evaluate(() => document.querySelector('#v-board .card').click()); await page.waitForTimeout(200);
     is(await page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
-      return { status: [...s.querySelectorAll('.statusbtns button')].some((x) => !x.disabled), name: !!s.querySelector('#f-name') }; }),
-      { status: false, name: false }, 'a task opened from the Board is still view only');
+      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled),
+        del: [...s.querySelectorAll('footer button')].some((x) => /delete/i.test(x.textContent)) }; }),
+      { status: true, del: false }, 'a task opened from the Board can have its status changed too, with no Delete');
+    is(await page.evaluate(() => { const c = document.querySelector('#v-board .card'); return !!c && c.draggable; }), true, 'and its card can be dragged to another column');
     await go(page, 'list'); await page.waitForTimeout(200);
     const typed = await page.evaluate(() => { location.hash = '#settings'; return true; });
     await page.reload({ waitUntil: 'domcontentloaded' }); await drawn(page);

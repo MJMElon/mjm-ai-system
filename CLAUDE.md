@@ -14736,10 +14736,11 @@ So there are two layers, and they are the house pattern:
 - **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
   DELETE ONE** (*"the user can edit task in the task list, just cant add
   new task. As the user might need to change the status of their task"*).
-  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal with the
-  Task list open; the sheet then edits every field, with no Delete, and
-  `+ New task` stays Admin. Every other tab is still view only for Normal
-  (a card on the Board does not drag). The database half is
+  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal on the
+  Task list, **wherever the task is opened** (Dashboard, Board drag,
+  Timeline, Task list; it was the Task list tab alone for a day and the
+  office reported a Normal user still could not change a status); the sheet then edits every field, with no Delete, and
+  `+ New task` stays Admin. Value analysis is still view only for Normal. The database half is
   `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
   (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
   `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask

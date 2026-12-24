@@ -160,9 +160,10 @@ const taskTab = () => TASK_VIEWS.includes(view) ? view : "list";
 function syncPerms(){
   canManage = tabAdmin(view === "value" ? "value" : taskTab());
   // Normal on the Task list may change a task that is already there (its status above all), and nothing more: adding
-  // and deleting stay with Admin. Only on the Task list, so the other tabs are view only for Normal as before.
+  // and deleting stay with Admin. It holds wherever a task is opened (Dashboard, Board, Timeline, Task list): it was
+  // the Task list alone at first, and a Normal user dragging a card on the Board was still refused.
   // The database says the same (pms_can_update_tasks in shared/RUN_ME_pms_normal_can_edit_tasks.sql).
-  canEditTasks = canManage || (hostManage && view === "list" && access.list === "Normal");
+  canEditTasks = canManage || (hostManage && access.list === "Normal" && view !== "value" && view !== "settings");
   canAdmin = tabAdmin("settings");
   canApprove = tabAdmin("requests");
   canRequest = canWrite && access.requests !== "None";
@@ -770,7 +771,7 @@ function renderBoard(){
     board.append(col);
   });
   $("#v-board").replaceChildren(board,
-    el("p",{class:"note", style:"margin-top:10px", text: canManage ? "High-priority open tasks appear under Urgent. Drag a card to another column to change its status (or onto Urgent to make it High priority), or click it for details." : "Click a card for details."}));
+    el("p",{class:"note", style:"margin-top:10px", text: (canEditTasks && canWrite) ? "High-priority open tasks appear under Urgent. Drag a card to another column to change its status (or onto Urgent to make it High priority), or click it for details." : "Click a card for details."}));
 }
 
 function renderList(){
