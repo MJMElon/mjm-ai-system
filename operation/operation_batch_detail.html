@@ -2322,7 +2322,7 @@
                                         <span>Main Plot</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent to another plot, added up from its lines on the Transfer Data tab. Keyed there, shown here.">Transfer Amount</span>
-                                        <span class="text-[#4a7a2e]" title="Plot Balance: what is still standing on the plot, with its rate below it. Red and marked culled once a drone map and its count are in.">Plot Balance</span>
+                                        <span title="Plot Balance: what is still standing on the plot, with its rate below it. Once a drone map and its count are in, the figure is what was 3rd culled, in red."><span class="text-[#4a7a2e]">Plot Balance</span> <span class="text-[#a83020]">/ 3rd Culled</span></span>
                                         <span>Drone Map</span>
                                         <span>Date</span>
                                     </div>
@@ -2437,7 +2437,7 @@
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
-                                        <span class="text-[#4a7a2e]" title="Plot Balance: what is still standing on the plot, with its rate below it. Red and marked culled once a drone map and its count are in.">Plot Balance</span>
+                                        <span title="Plot Balance: what is still standing on the plot, with its rate below it. Once a drone map and its count are in, the figure is what was 3rd culled, in red."><span class="text-[#4a7a2e]">Plot Balance</span> <span class="text-[#a83020]">/ 3rd Culled</span></span>
                                         <span>Drone Map</span>
                                         <span>Date</span>
                                     </div>
@@ -16320,15 +16320,11 @@ Thank you.`;
                                  in the column before. -->
                             ${`
                             <div>
-                                <div class="text-[9px] font-black text-[#4a7a2e] uppercase lg:hidden mb-0.5">Plot Balance</div>
+                                <div class="text-[9px] font-black uppercase lg:hidden mb-0.5"><span class="text-[#4a7a2e]">Plot Balance</span> <span class="text-[#a83020]">/ 3rd Culled</span></div>
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
                                 <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
                                      title="Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
                                 <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
-                                <!-- Smaller than the rate above it, and the smallest tag on the
-                                     page: it names the figure, it is not one. The office asked for
-                                     it smaller twice ("culled 再小一点", then "再小"). -->
-                                <div class="t6-culled-tag hidden text-[7px] font-black text-[#a83020] uppercase tracking-widest leading-none">culled</div>
                             </div>`}
 
                             <!-- DRONE MAP — the quantity and the file, side by side on the row.
@@ -16910,7 +16906,6 @@ Thank you.`;
                     el.classList.add(flown ? RED : GREEN);
                 });
             });
-            row.querySelectorAll('.t6-culled-tag').forEach(el => el.classList.toggle('hidden', !flown));
         }
         function _t6PaintOneChip(chip, docs, isDay) {
             const doc = docs[0];
