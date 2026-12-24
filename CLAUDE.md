@@ -16306,6 +16306,30 @@ for a local `node_modules`. It kills its function by PROCESS GROUP — the npm
 wrapper starts the real binary as a child, and killing the wrapper alone left a
 stale function answering on port 8000 for the next run.
 
+### OJI is a SECOND link: it reads stock and sales, adds a draft quotation, and expires
+
+`supabase/functions/oji-mcp` is the boss's AI assistant OJI, apart from
+`mjm-mcp` and with its own key (`OJI_MCP_SECRET`). The boss: read only, no
+edit, no delete; stock and sales, the Sales Web orders and their attached
+files; make a quotation; and the link must expire.
+
+- **`guardedFetch` is the gate**: the database client is built on a fetch
+  that passes GET and HEAD, passes a POST to `/rest/v1/shared_quotations`
+  only (a new draft), and refuses everything else, so no update, delete or
+  rpc can leave the function. `confirm_order` is not offered: it is an edit.
+- **`GROUPS` is the list of what may be read** (stock and sales tables,
+  `operation_*`, the Sales Web orders and `salesweb_order_attachments`).
+  Payroll, profiles, NELOS, audit, seal and the rest are not on it. `HIDDEN`
+  columns come off every row.
+- **`OJI_MCP_EXPIRES` (YYYY-MM-DD, Malaysian day) ends the link**; with no
+  day set it refuses everything, so it is never open by forgetting. It is not
+  an account, so it is on no User Access screen.
+- `check_stock`, `list_products`, `find_quotations` and `create_quotation`
+  are mjm-mcp's own functions, imported. `find_order_files` finds a
+  customer's orders and the files attached.
+
+`node tests/oji_reads_and_only_adds_a_quotation.mjs`.
+
 ## A scan point is a phone, and a reset clears only its own seals
 
 The FC Portal lets two places scan one order at once and reset their own
