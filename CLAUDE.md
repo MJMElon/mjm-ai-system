@@ -14733,19 +14733,19 @@ So there are two layers, and they are the house pattern:
 | hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs (plus editing an existing task on the Task list), **Settings hidden** |
 | the module → Settings → User access | one tab opened or closed differently for one person |
 
-- **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
-  DELETE ONE** (*"the user can edit task in the task list, just cant add
-  new task. As the user might need to change the status of their task"*).
-  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal on the
-  Task list, **wherever the task is opened** (Dashboard, Board drag,
-  Timeline, Task list; it was the Task list tab alone for a day and the
-  office reported a Normal user still could not change a status); the sheet then edits every field, with no Delete, and
-  `+ New task` stays Admin. Value analysis is still view only for Normal. The database half is
-  `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
-  (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
-  `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
-  `pms_can_edit_tasks()`. Task list set to None for a person closes it.
-  Change the page rule, change the function.
+- **A NORMAL LOGIN CHANGES A TASK STATUS ON THE TASK LIST, AND NOTHING
+  ELSE** (*"non-admin only ca change task list's task status, other things
+  remain noneditable"*). `canStatus` in `pms_app.js` is Admin on the tab, or
+  Normal on the Task list while the Task list tab is open: the sheet shows
+  every field read only with the status buttons live (a press saves at
+  once, with the start / completed / cancelled day the status sets), no
+  Save, no Delete. Every other tab is view only, the Board drag included;
+  `+ New task` stays Admin. It was every field for a day and every tab for
+  an hour, and the office took both back. The database half is the trigger
+  `pms_task_status_only` (`shared/RUN_ME_pms_normal_changes_status_only.sql`)
+  on top of `pms_can_update_tasks()`: a login that is not Admin on a task
+  tab may move status, the three dates and the updated stamp only. Change
+  the page rule, change the trigger.
 - **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
   task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
   in `toRow` and `fromRow`, so every screen reads and writes capitals with

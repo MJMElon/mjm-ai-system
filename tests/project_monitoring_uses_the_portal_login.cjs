@@ -273,27 +273,28 @@ const go = (page, view) => page.evaluate((v) => document.querySelector('nav.tabs
     is(d && d.tabs, TABS.filter((t) => t !== 'settings'), 'views every tab but Settings, which is hidden from a Normal login');
     await go(page, 'list'); await page.waitForTimeout(200);
     is(await page.locator('#addBtn').isVisible(), false, 'and cannot add a task');
-    // ... but may edit one that is already there, from the Task list: the status above all.
+    // ... but may change the STATUS of one that is already there, on the Task list, and nothing else
+    // (the office: "non-admin only can change task list's task status, other things remain noneditable").
     await page.evaluate(() => [...document.querySelectorAll('#v-list tbody tr')].find((r) => r.textContent.includes('BATCH REPORT FROM THE PORTAL TABLES')).click()); await page.waitForTimeout(200);
     const sh = () => page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
-      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled), name: !!s.querySelector('#f-name'),
+      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled),
+        boxes: s.querySelectorAll('.fields input, .fields select, .fields textarea').length,
         save: [...s.querySelectorAll('footer button')].some((x) => /save changes/i.test(x.textContent)),
         del: [...s.querySelectorAll('footer button')].some((x) => /delete/i.test(x.textContent)) }; });
-    is(await sh(), { status: true, name: true, save: true, del: false }, 'opens a task on the Task list able to edit and save it, with no Delete');
+    is(await sh(), { status: true, boxes: 0, save: false, del: false }, 'opens a task on the Task list with the status buttons live and every other field read only, no Save and no Delete');
     await page.evaluate(() => { [...document.querySelectorAll('#sheetRoot .statusbtns button')].find((x) => x.dataset.s === 'Complete').click(); });
-    is(await press(page, '#sheetRoot footer button', 'save changes'), 'pressed', 'Save changes is pressed');
     await page.waitForTimeout(300);
-    const tw = await page.evaluate(() => window.__WRITES.filter((x) => x.table === 'pms_tasks').map((x) => ({ op: x.op, id: x.eq && x.eq.id, status: x.row.status })));
-    is(tw, [{ op: 'update', id: 't001', status: 'Complete' }], 'the status went in as an UPDATE of that task, and nothing was inserted');
-    // The same on the Board, where a status is most often changed: it was view only there and the office
-    // reported that a Normal user still could not change a status.
+    const tw = await page.evaluate(() => window.__WRITES.filter((x) => x.table === 'pms_tasks').map((x) => ({ op: x.op, id: x.eq && x.eq.id, status: x.row.status, cols: Object.keys(x.row).sort() })));
+    is(tw.map((x) => ({ op: x.op, id: x.id, status: x.status })), [{ op: 'update', id: 't001', status: 'Complete' }], 'pressing a status is an UPDATE of that task, and nothing was inserted');
+    is((tw[0] || {}).cols.filter((c) => !['status', 'start_date', 'end_date', 'cancelled_date', 'updated_at', 'updated_by'].includes(c)), [], 'and it sends the status and its own dates, no other field');
+    // Every other tab is view only for a Normal login: the Board card opens read only and cannot be dragged.
     await go(page, 'board'); await page.waitForTimeout(200);
     await page.evaluate(() => document.querySelector('#v-board .card').click()); await page.waitForTimeout(200);
     is(await page.evaluate(() => { const s = document.querySelector('#sheetRoot .sheet'); if (!s) return 'no sheet';
-      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => !x.disabled),
-        del: [...s.querySelectorAll('footer button')].some((x) => /delete/i.test(x.textContent)) }; }),
-      { status: true, del: false }, 'a task opened from the Board can have its status changed too, with no Delete');
-    is(await page.evaluate(() => { const c = document.querySelector('#v-board .card'); return !!c && c.draggable; }), true, 'and its card can be dragged to another column');
+      return { status: [...s.querySelectorAll('.statusbtns button')].every((x) => x.disabled),
+        boxes: s.querySelectorAll('.fields input, .fields select, .fields textarea').length }; }),
+      { status: true, boxes: 0 }, 'a task opened from the Board is view only, status included');
+    is(await page.evaluate(() => { const c = document.querySelector('#v-board .card'); return !!c && c.draggable; }), false, 'and its card cannot be dragged');
     await go(page, 'list'); await page.waitForTimeout(200);
     const typed = await page.evaluate(() => { location.hash = '#settings'; return true; });
     await page.reload({ waitUntil: 'domcontentloaded' }); await drawn(page);

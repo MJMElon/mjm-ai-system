@@ -120,7 +120,7 @@ $("#asof").textContent = "Today " + fmtY(TODAY);
 
 // ---------- state ----------
 let tasks = [];
-let loaded = false, dbRef = null, canManage = false, canEditTasks = false, canWrite = true;
+let loaded = false, dbRef = null, canManage = false, canStatus = false, canWrite = true;
 // hostManage: the storage allows full editing; the user's role then narrows it down (applyAccess).
 let hostManage = false, canAdmin = false, canApprove = false, canRequest = false, access = allAccess("Admin");
 let requests = [], requestsErr = "";
@@ -153,17 +153,17 @@ function estEnd(p){
   const d = parse(p.start); d.setDate(d.getDate() + Number(p.duration)); return iso(d);
 }
 function mine(t){ return me && (t.assignees||[]).includes(me); }
-function canEditStatus(t){ return canWrite && canEditTasks; }
+function canEditStatus(t){ return canWrite && canStatus; }
 const tabAdmin = v => hostManage && access[v] === "Admin";
 // Task editing follows the tab it's opened from; from elsewhere (e.g. a request) it follows the Tasks tab.
 const taskTab = () => TASK_VIEWS.includes(view) ? view : "list";
 function syncPerms(){
   canManage = tabAdmin(view === "value" ? "value" : taskTab());
-  // Normal on the Task list may change a task that is already there (its status above all), and nothing more: adding
-  // and deleting stay with Admin. It holds wherever a task is opened (Dashboard, Board, Timeline, Task list): it was
-  // the Task list alone at first, and a Normal user dragging a card on the Board was still refused.
-  // The database says the same (pms_can_update_tasks in shared/RUN_ME_pms_normal_can_edit_tasks.sql).
-  canEditTasks = canManage || (hostManage && access.list === "Normal" && view !== "value" && view !== "settings");
+  // A Normal login may change the STATUS of a task, on the Task list tab, and nothing else (the office, Dec 2026:
+  // "non-admin only can change task list's task status, other things remain noneditable"). Every other field, every
+  // other tab, adding and deleting stay with Admin. It was every field for a day, and every task tab for an hour.
+  // The database says the same (pms_task_status_only in shared/RUN_ME_pms_normal_changes_status_only.sql).
+  canStatus = canManage || (hostManage && view === "list" && access.list === "Normal");
   canAdmin = tabAdmin("settings");
   canApprove = tabAdmin("requests");
   canRequest = canWrite && access.requests !== "None";
@@ -771,7 +771,7 @@ function renderBoard(){
     board.append(col);
   });
   $("#v-board").replaceChildren(board,
-    el("p",{class:"note", style:"margin-top:10px", text: (canEditTasks && canWrite) ? "High-priority open tasks appear under Urgent. Drag a card to another column to change its status (or onto Urgent to make it High priority), or click it for details." : "Click a card for details."}));
+    el("p",{class:"note", style:"margin-top:10px", text: (canManage && canWrite) ? "High-priority open tasks appear under Urgent. Drag a card to another column to change its status (or onto Urgent to make it High priority), or click it for details." : "Click a card for details."}));
 }
 
 function renderList(){
@@ -1179,13 +1179,13 @@ function openSheet(id, prefill){
   if (!t) return closeSheet();
   openId = id;
   if (isNew && !canManage) return closeSheet();
-  const full = (isNew ? canManage : canEditTasks) && canWrite;
+  const full = canManage && canWrite;
   const statusOk = isNew || canEditStatus(t);
   const draft = {...t, assignees:[...(t.assignees||[])]};
 
   const field = (label, key, kind="text", opts={}) => {
     const wrap = el("div",{class:"f"+(opts.full?" full":"")}, el("label",{for:"f-"+key, text:label}));
-    if (!full && !(opts.statusEditable && statusOk)){
+    if (!full){
       let v = draft[key]; if (key==="assignees") v = v.join(", ");
       if (kind==="date") v = v ? fmtY(v) : "—";
       if (key==="link" && v){ const href = v.split(/\s/).find(s=>s.startsWith("http")) || v;
@@ -1237,17 +1237,17 @@ function openSheet(id, prefill){
     field("Type","type","select",{items:TYPES}),
     field("Priority","priority","select",{items:PRIS}),
     field("Assigned to","assignees","text",{full:true}),
-    field("Start date","start","date",{statusEditable:true}),
+    field("Start date","start","date"),
     field("Due date","due","date"),
-    field("Completed on","end","date",{statusEditable:true}),
-    t.status==="Cancelled" ? field("Cancelled on","cancelled","date",{statusEditable:true}) : null,
+    field("Completed on","end","date"),
+    t.status==="Cancelled" ? field("Cancelled on","cancelled","date") : null,
     el("div",{class:"f"}, el("label",{text:"Days taken"}), el("div",{class:"ro num", text: t.start&&t.end ? `${diffDays(t.end,t.start)+1} days` + (t.due ? (t.end<=t.due?" · on time":` · ${diffDays(t.end,t.due)}d late`) : "") : "—"})),
     field("App link","link","text",{full:true, ph:"https://"}),
-    field("Notes","notes","textarea",{full:true, statusEditable:true}));
+    field("Notes","notes","textarea",{full:true}));
 
   const footer = el("footer",{});
   const toastNote = t.updatedBy ? el("span",{class:"note", text:`Last update by ${t.updatedBy}${t.updatedAt?" · "+fmtY(t.updatedAt.slice(0,10)):""}`}) : null;
-  if (full || (statusOk && !isNew)){
+  if (full){
     footer.append(el("button",{class:"btn primary", onclick:()=>save()}, isNew?"Add task":"Save changes"));
     if (full && canManage && !isNew) footer.append(el("button",{class:"btn danger", onclick:()=>{
       footer.replaceChildren(el("div",{class:"confirm"}, `Delete “${t.name}”?`, el("span",{class:"spacer"}),
@@ -1265,7 +1265,7 @@ function openSheet(id, prefill){
     const by = editor || (canManage ? "Manager" : "Someone");
     const body = full ? {project:draft.project, module:draft.module||"", sub:draft.sub||"", type:draft.type, name:draft.name.trim(), priority:draft.priority, status:draft.status,
       assignees:draft.assignees, start:draft.start||"", due:draft.due||"", end:draft.end||"", cancelled:draft.cancelled||"", link:draft.link||"", notes:draft.notes||""}
-      : {status:draft.status, start:draft.start||"", end:draft.end||"", cancelled:draft.cancelled||"", notes:draft.notes||""};
+      : {status:draft.status, start:draft.start||"", end:draft.end||"", cancelled:draft.cancelled||""};
     body.updatedAt = new Date().toISOString(); body.updatedBy = by;
     try {
       if (isNew){
@@ -1335,7 +1335,7 @@ function openSheet(id, prefill){
 $("#addBtn").addEventListener("click", () => openSheet("new"));
 
 async function setPriority(t, p){
-  if (!canEditStatus(t)){ toast("You have view-only access here"); return; }
+  if (!(canManage && canWrite)){ toast("You have view-only access here"); return; }
   try { await dbRef.doc("tasks/"+t.id).update({priority:p, updatedAt:new Date().toISOString(), updatedBy: editor || "Manager"}); toast(`Marked ${p} priority`); }
   catch(e){ toast("Could not update: " + (e.message||e.code)); }
 }
