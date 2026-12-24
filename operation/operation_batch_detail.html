@@ -311,6 +311,7 @@
 
         /* ── Review banner & per-tab lock (added for review/access feature) ── */
         .mjm-review-banner { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 18px; border-radius:14px; margin-bottom:16px; font-size:12px; font-weight:700; }
+        .mjm-review-banner .mjm-review-btn { padding:4px 10px; font-size:9px; letter-spacing:.1em; box-shadow:none; }
         .mjm-review-open    { background:#fff8eb; border:1.5px dashed #c07820; color:#7a4a10; }
         .mjm-review-verified{ background:#eff6ff; border:1.5px solid #bfdbfe; color:#1e3a8a; }
         .mjm-review-locked  { background:#ecfdf5; border:1.5px solid #a7f3d0; color:#065f46; }
@@ -417,6 +418,7 @@
         .mjm-review-btn-unmark:hover { background:#ecfdf5; }
         .mjm-review-btn:disabled { opacity:.5; cursor:wait; }
         .mjm-review-btn-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .mjm-review-btn-icon { padding:6px 10px; font-size:13px; line-height:1; letter-spacing:0; }
 
         .mjm-locked input, .mjm-locked select, .mjm-locked textarea,
         .mjm-locked button:not(.mjm-review-allow) {
@@ -862,10 +864,15 @@
                                          So they are counted where they belong: their own
                                          box, their own figure, inside the total. -->
                                     <div>
-                                        <label class="label-style !text-[#c07820]">Replacement Seeds</label>
+                                        <div class="flex items-center gap-1.5">
+                                            <label class="label-style !text-[#c07820] !mb-0">Replacement Seeds</label>
+                                            <span class="relative inline-flex group">
+                                                <span tabindex="0" aria-label="About replacement seeds" class="w-[13px] h-[13px] rounded-full border border-[#c07820]/60 text-[#c07820]/80 text-[9px] font-bold flex items-center justify-center cursor-help leading-none">i</span>
+                                                <span role="tooltip" class="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-0 bottom-full mb-2 w-[260px] z-50 rounded-lg bg-[#1a150d] text-white text-[10px] font-bold leading-snug normal-case tracking-normal p-2 shadow-lg">Seeds the supplier owed from an earlier batch and sent with this one. Not FOC — leave the FOC percent at what was agreed.</span>
+                                            </span>
+                                        </div>
                                         <input type="text" inputmode="numeric" id="f-replacement-qty" class="input-style font-black text-[#1a150d]" placeholder="0"
                                             oninput="formatNumericInput(this); calculateTotalSeeds(); updateT1Completion()">
-                                        <div class="text-[9px] font-bold text-[#8a7a68] mt-1 leading-tight">Seeds the supplier owed from an earlier batch and sent with this one. Not FOC — leave the FOC percent at what was agreed.</div>
                                     </div>
                                 </div>
 
@@ -897,16 +904,20 @@
                             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b-2 border-amber-100 pb-5">
                                 <div class="flex items-center gap-3">
                                     <h3 class="font-black text-[#3d2610] uppercase tracking-widest text-lg">Seed Audit Report</h3>
-                                    <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
                                 </div>
-                                <div class="p-3.5 px-6 rounded-2xl bg-white flex items-center gap-4 shadow-sm border border-[#e8dcc8] shrink-0">
-                                    <div class="completion-pie-container !w-9 !h-9">
-                                        <div id="t8-pie-analysis" class="completion-pie completion-pie-fill" style="--percentage: 0"></div>
-                                        <div class="completion-pie-cover !w-7 !h-7 flex items-center justify-center font-black text-xs text-[#1a150d]" id="t8-percent-text">0%</div>
-                                    </div>
-                                    <div>
+                                <div class="rounded-2xl bg-white shadow-sm border border-[#e8dcc8] shrink-0 grid grid-cols-3 overflow-hidden">
+                                    <div class="col-span-2 p-3.5 px-6 flex flex-col gap-2 justify-center">
                                         <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest leading-none">Report Completion</div>
-                                        <div class="text-base font-black uppercase text-[#3d2610] mt-1" id="t8-status-desc">Awaiting Data</div>
+                                        <div class="flex items-center gap-4">
+                                            <div class="completion-pie-container !w-9 !h-9">
+                                                <div id="t8-pie-analysis" class="completion-pie completion-pie-fill" style="--percentage: 0"></div>
+                                                <div class="completion-pie-cover !w-7 !h-7 flex items-center justify-center font-black text-xs text-[#1a150d]" id="t8-percent-text">0%</div>
+                                            </div>
+                                            <div class="text-base font-black uppercase text-[#3d2610]" id="t8-status-desc">Awaiting Data</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-center border-l border-[#e8dcc8] bg-[#fdfaf4]">
+                                        <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
                                     </div>
                                 </div>
                             </div>
@@ -9577,7 +9588,7 @@
                 desc.innerText = `100% Verified · ${missingEvidence.join(', ')} Outstanding`;
                 desc.className = "text-base font-black uppercase text-[#4a7a2e] mt-1";
             }
-            else if(percentage === 100) { desc.innerText = "Report 100% Filled"; desc.className = "text-base font-black uppercase text-[#4a7a2e] mt-1"; }
+            else if(percentage === 100) { desc.innerText = ""; } // the ring already says 100%
             else if (percentage > 0) { desc.innerText = `In Progress · Missing ${shortList}`; desc.className = "text-base font-black uppercase text-[#c07820] mt-1"; }
             else { desc.innerText = "Awaiting Data"; desc.className = "text-base font-black uppercase text-[#3d2610] mt-1"; }
         }
@@ -12882,7 +12893,7 @@
             if (window.MJMReview && MJMReview.syncTicks) MJMReview.syncTicks();
             document.getElementById('t8-pie-analysis').style.setProperty('--percentage', pct);
             document.getElementById('t8-percent-text').innerText = pct + '%';
-            if (pct === 100) { desc.innerText = 'Report 100% Filled'; desc.className = 'text-base font-black uppercase text-[#4a7a2e] mt-1'; }
+            if (pct === 100) { desc.innerText = ''; } // the ring already says 100%
             else if (pct > 0) { desc.innerText = 'In Progress'; desc.className = 'text-base font-black uppercase text-[#c07820] mt-1'; }
             else { desc.innerText = 'Awaiting Data'; desc.className = 'text-base font-black uppercase text-[#3d2610] mt-1'; }
             saveBtn.innerText = `Save Seed Audit Report (${pct}% Complete)`;
@@ -20140,7 +20151,10 @@ Thank you.`;
           banner = document.createElement('div');
           banner.className = 'mjm-review-banner mjm-review-open';
           banner.dataset.stage = STAGE_BY_TAB[tabIdx];
-          tab.insertBefore(banner, tab.firstChild);
+          // The Last Edit line leads the tab (top left, one line); the
+          // verification banner sits under it, not above it.
+          const meta = document.getElementById('t' + tabIdx + '-edit-meta')?.parentElement;
+          tab.insertBefore(banner, meta ? meta.nextSibling : tab.firstChild);
         }
         return banner;
       }
@@ -20438,7 +20452,7 @@ Thank you.`;
           const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
           if (rej) {
             const verifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')">Verify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')" title="Verify" aria-label="Verify">✓</button>` : '';
             const editBtn = isAdmin
               ? `<button class="mjm-review-btn mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')">Edit Remark</button>` : '';
             const clearBtn = isAdmin
@@ -20448,14 +20462,14 @@ Thank you.`;
               <span class="mjm-row-chip mjm-row-chip-rej">Amendment Required</span>${verifyBtn}${editBtn}${clearBtn}`;
           } else if (ver) {
             const unverifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-unverify mjm-review-allow" onclick="MJMReview.rowUnverify(${tabIdx}, '${k}')">Unverify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-unverify mjm-review-allow" onclick="MJMReview.rowUnverify(${tabIdx}, '${k}')" title="Unverify" aria-label="Unverify">↺</button>` : '';
             box.innerHTML = `
               <span class="mjm-row-chip mjm-row-chip-ok">✓ Verified by ${esc(who(ver.last_edited_by) || 'verifier')} · ${fmtDate(ver.last_edited_at || ver.created_at)}</span>${unverifyBtn}`;
           } else {
             const verifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')">✓ Verify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')" title="Verify" aria-label="Verify">✓</button>` : '';
             const rejectBtn = isAdmin
-              ? `<button class="mjm-review-btn mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')">✗ Reject</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')" title="Reject" aria-label="Reject"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="display:block"><path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : '';
             box.innerHTML = (verifyBtn || rejectBtn)
               ? `${verifyBtn}${rejectBtn}`
               : `<span class="mjm-review-meta">Awaiting verification</span>`;
