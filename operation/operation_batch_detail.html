@@ -417,6 +417,7 @@
         .mjm-review-btn-unmark:hover { background:#ecfdf5; }
         .mjm-review-btn:disabled { opacity:.5; cursor:wait; }
         .mjm-review-btn-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .mjm-review-btn-icon { padding:6px 10px; font-size:13px; line-height:1; letter-spacing:0; }
 
         .mjm-locked input, .mjm-locked select, .mjm-locked textarea,
         .mjm-locked button:not(.mjm-review-allow) {
@@ -20357,7 +20358,7 @@ Thank you.`;
           const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
           if (rej) {
             const verifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')">Verify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')" title="Verify" aria-label="Verify">✓</button>` : '';
             const editBtn = isAdmin
               ? `<button class="mjm-review-btn mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')">Edit Remark</button>` : '';
             const clearBtn = isAdmin
@@ -20367,12 +20368,12 @@ Thank you.`;
               <span class="mjm-row-chip mjm-row-chip-rej">Amendment Required</span>${verifyBtn}${editBtn}${clearBtn}`;
           } else if (ver) {
             const unverifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-unverify mjm-review-allow" onclick="MJMReview.rowUnverify(${tabIdx}, '${k}')">Unverify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-unverify mjm-review-allow" onclick="MJMReview.rowUnverify(${tabIdx}, '${k}')" title="Unverify" aria-label="Unverify">↺</button>` : '';
             box.innerHTML = `
               <span class="mjm-row-chip mjm-row-chip-ok">✓ Verified by ${esc(who(ver.last_edited_by) || 'verifier')} · ${fmtDate(ver.last_edited_at || ver.created_at)}</span>${unverifyBtn}`;
           } else {
             const verifyBtn = (isVerifier || isAdmin)
-              ? `<button class="mjm-review-btn mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')">✓ Verify</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')" title="Verify" aria-label="Verify">✓</button>` : '';
             const rejectBtn = isAdmin
               ? `<button class="mjm-review-btn mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')">✗ Reject</button>` : '';
             box.innerHTML = (verifyBtn || rejectBtn)
