@@ -28,8 +28,9 @@
      5  the list page: Site Task lists the batch, the chip is the plain
         stage chip (the office took the figure off), the HOVER carries the
         figures, and it opens Tab 3
-     6  while the gap is open the batch is NOT also on HQ Task — the two
-        lists never ask for the same thing twice
+     6  while the gap is open the batch is ALSO on HQ Task, because HQ has
+        not checked it yet (the office, over batch 278 B6). Only a real
+        rejection takes a stage off HQ Task
      7  a read that FAILED raises nothing: a dropped connection must not
         invent work
 
@@ -232,7 +233,7 @@ const gapsOf = out => (((out || {}).txMismatch || {})['278'] || [])
           /openBatchDetail\('278',\s*'transplanting'\)/.test(row.onclick || ''),
           'onclick read ' + JSON.stringify(row.onclick));
 
-    console.log('\n6  while the gap is open it is not ALSO on HQ Task');
+    console.log('\n6  while the gap is open it is ALSO on HQ Task, HQ has not checked it');
     const onHq = await safe(() => page.evaluate(async () => {
       switchListTab('tocheck');
       await new Promise(r => setTimeout(r, 1200));
@@ -240,7 +241,7 @@ const gapsOf = out => (((out || {}).txMismatch || {})['278'] || [])
         .find(t => /\b278\b/.test(t.textContent || ''));
       return tr ? /transplant/i.test(tr.textContent || '') : false;
     }), null);
-    check('transplanting is not waiting to be checked as well', onHq === false,
+    check('transplanting is waiting to be checked as well', onHq === true,
           'got ' + JSON.stringify(onHq));
     await ctx.close();
   }

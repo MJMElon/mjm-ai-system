@@ -17789,6 +17789,80 @@ every plot. **An old whole-card signature covers only movements that were in
 the database when the page opened** (`window.t6SavedMoveKeys`,
 `_t6LegacyCovers`): a movement keyed today is verified on its own.
 
+### AND A P-R ROW THAT SENT SEEDLINGS ON HAS NO 3RD CULL FIGURE
+
+The office, over two P-R rows: *"for pr culling，if transfer column amount is
+0 & got sales, 3rd culling column show number. if transfer column with value,
+3rd culling column is '-'"*, and the reason in their own words — *"因为只有卖
+完出去的 %才是属实的 如果有transfer出去导致变0，那这个0就不是3rd cull"*.
+
+**THEY ARE RIGHT ABOUT WHAT THE FIGURE MEANS, and the live ledger says how
+common it is.** Read before anything was changed: of the **48** batch-and-plot
+pairs where a `-R` plot sent seedlings on, **39 carry a 3rd culling saved at
+NOUGHT**. Off that column the nought reads *we culled none of them*, when what
+happened is that the crop left for another plot and there was nothing here to
+cull. **THE RATE IS WORSE THAN THE FIGURE**: it is balance over transplanted,
+so once seedlings have left, the denominator counts ground the plot no longer
+holds and the percentage is not a cull rate at all.
+
+**IT IS THE DISPLAY AND NEVER THE SAVE, and that is the one thing to know
+before changing anything here.** The hidden `.t6-culled-input` keeps its
+value, `saveTab6` writes exactly the row it always wrote, and the Summary
+Report, Life of Seedlings, the maintenance link and the Completed rule do not
+move. **They cannot**: a `3rd_Culling` row at nought is what tells the batch
+report that plot is finished, and 39 of them are already in the ledger, nine
+of those carrying a drone map — refusing to write one would stop those batches
+ever reaching Completed. What the dash takes away is a CLAIM, not a figure,
+and the row still says in full what came in, what was sold and what was sent
+on, so the arithmetic is on screen either way.
+
+Five things in it, and three are rules this file already has:
+
+- **MAIN ROWS ARE NOT IN IT.** A main plot sending its good seedlings to a
+  `-R` plot and culling the rest is what a 3rd culling IS, so there the
+  balance is genuinely what was culled — and a main row's Transfer Amount
+  having a value is the ordinary case, so dashing those would empty the tab.
+  The office said *"for pr culling"* and meant it. Section 4 of the test is
+  that, and it is the CONTROL the rest rests on.
+- **NO SALES IS NOT THE SAME QUESTION AS A TRANSFER.** Their sentence names
+  sales (*"& got sales"*), but a `-R` plot with neither a sale nor a movement
+  out has everything that arrived still standing, so all of it is to be
+  culled — a true figure and a true 100.00%. Their own U7-R is that row and it
+  does not move. The condition is the TRANSFER and nothing else.
+- **WHAT IT COSTS, named rather than buried: 9 pairs carry a REAL culled
+  figure beside a transfer out** — 1,126 seedlings, most of them flown and
+  drone-counted — and those read a dash here now. The figure is still saved
+  and still on every report, and on those rows the Drone Map column carries
+  the count. The office's own reason is about the rate, which is wrong on
+  those nine as surely as on the other 39; the day they want it narrowed to
+  *only when the balance comes to nought*, that is one clause in
+  `t6NoCullFigure`.
+- **THE FACTS RIDE ON THE ROW AND THE RULE IS ONE FUNCTION.** `data-pr` and
+  `data-moved` are written by the render and by `recalcT6Transfer`, which is
+  the one place the figure changes; `t6NoCullFigure` / `t6RowNoCull` is the
+  test. **The figure is painted from three places and the rate from one**, so
+  a second copy of the rule is how two of them come to disagree —
+  `t6PaintPlotRow` owns the figure, `calcT6Row` owns the rate, and each asks.
+- **THE HOVER SAYS WHY.** A dash with no explanation in a column somebody
+  reconciles against is the fault this file keeps finding; resting on it says
+  the plot sent seedlings on and points at the Transfer Amount beside it.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline.
+
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 30 checks and **12 fail
+on the previous build**, the two headline ones in the office's own shapes —
+*so the balance came to nought and the cell does NOT say 0*, and *the 40 left
+is not a cull figure*. **The 18 that pass on both are the controls** and the
+file means nothing without them: U1-R's own 315 · 82.89%, U7-R's 240 · 100%,
+B4's 700 with a rate, and the hidden inputs. Its fixture had to learn one
+thing: the type after the pipe in `From: [B4-R|main]` is **always `main`**,
+even out of a `-R` plot — the loader matches
+`/From:\s*\[([^\]|]+)\|(main|premium|doubletone)\]/`, so a fixture written
+`|transfer]` leaves `source` null, the movement lands in
+`t6_unplacedTransfers`, and it reads as the page ignoring a `-R` plot's own
+movements. All 50 such rows in the live ledger are written `|main]`.
+
 ## A Goods Delivery Acknowledgment (GDA) is a record of a shortage supplied
 
 Customer Order Monitoring, tab 5 (`operation/operation_gda.html`). A DO was

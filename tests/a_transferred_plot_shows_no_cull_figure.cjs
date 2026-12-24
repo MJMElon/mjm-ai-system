@@ -1,0 +1,385 @@
+/* A "-R" PLOT THAT SENT SEEDLINGS ON HAS NO 3RD CULL FIGURE
+
+   The office, over two P-R Culling rows:
+
+     "for pr culling，if transfer column amount is 0 & got sales, 3rd
+      culling column show number. if transfer column with value, 3rd
+      culling column is '-'."
+
+   and the reason, in their own words:
+
+     "因为只有卖完出去的 %才是属实的 如果有transfer出去导致变0，那这个0就
+      不是3rd cull"
+
+   THE LIVE LEDGER SAYS HOW COMMON IT IS: of the 48 batch-and-plot pairs
+   where a "-R" plot sent seedlings on, 39 carry a 3rd culling saved at
+   NOUGHT. Read off that column the nought says "we culled none of them",
+   when what happened is that the crop left for another plot and there was
+   nothing here to cull. The RATE is worse than the figure — balance over
+   transplanted — so once seedlings have left, the denominator counts
+   ground the plot no longer holds.
+
+   IT IS THE DISPLAY AND NEVER THE SAVE, which section 3 is entirely
+   about: the hidden .t6-culled-input keeps its value, so saveTab6, the
+   Summary Report, Life of Seedlings and the Completed rule do not move.
+
+   WHAT THIS FILE HOLDS, and sections 1 and 4 are what make the rest mean
+   anything — without them a build that simply dashed every row, or drew
+   no rows at all, would pass every check below:
+
+     1  CONTROL — a "-R" row that sent nothing shows its figure and rate,
+        on the office's own U1-R (380 in, 65 sold → 315 · 82.89%) and on
+        U7-R, which has no sales at all (240 · 100.00%)
+     2  a "-R" row that SENT reads a dash, both where the balance came to
+        nought (N2-R) and where a real figure is hidden (B4-R, 40)
+     3  the hidden input still carries the figure — the save is untouched
+     4  CONTROL — a MAIN row that sent is not in it. B4 moved 100 and
+        still reads 700: a main plot sending its good seedlings on and
+        culling the rest is what a 3rd culling IS
+     5  the rule is LIVE — keying a movement out of U1-R turns 315 into a
+        dash with no reload, and removing it puts 315 back
+
+   Run: NODE_PATH=/opt/node-tools/node_modules node tests/a_transferred_plot_shows_no_cull_figure.cjs
+   It serves the repository itself, so nothing has to be started first.   */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require(process.env.NODE_PATH + '/playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split('?')[0]);
+  const f = path.join(ROOT, url === '/' ? 'index.html' : url);
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end('no'); return; }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  res.end(fs.readFileSync(f));
+});
+
+const UID = '00000000-0000-0000-0000-000000000001';
+
+const FAKE_SUPABASE = `
+window.__WROTE = [];
+window.supabase = { createClient: function () {
+  function builder(table) {
+    var b = { _t: table, _eq: {}, _in: null, _like: null, _one: false };
+    ['neq','is','or','not','gt','gte','lt','lte','ilike','order','limit','filter','match','contains','overlaps','select','range']
+      .forEach(function (m) { b[m] = function () { return b; }; });
+    b.eq = function (c, v) { b._eq[c] = v; return b; };
+    b.in = function (c, v) { b._in = { col: c, vals: v.map(String) }; return b; };
+    b.like = function (c, p) { b._like = { col: c, pat: p }; return b; };
+    b.single = function () { b._one = true; return b; };
+    b.maybeSingle = b.single;
+    b._rows = function () {
+      if (table === 'shared_profiles' && window.__FAKE_PROFILE) return [window.__FAKE_PROFILE];
+      var rows = (window.__ROWS && window.__ROWS[table]) || [];
+      var eq = b._eq, lk = b._like;
+      return rows.filter(function (r) {
+        for (var k in eq) { if (String(r[k]) !== String(eq[k])) return false; }
+        if (b._in && b._in.vals.indexOf(String(r[b._in.col])) < 0) return false;
+        if (lk) { var pre = String(lk.pat).replace(/%$/, '');
+                  if (String(r[lk.col] || '').indexOf(pre) !== 0) return false; }
+        return true;
+      });
+    };
+    b._settle = function () {
+      var rows = b._rows();
+      return Promise.resolve({ data: b._one ? (rows[0] || null) : rows, error: null, count: rows.length });
+    };
+    b.then = function (r, j) { return b._settle().then(r, j); };
+    b.catch = function (f) { return b._settle().catch(f); };
+    b.finally = function (f) { return b._settle().finally(f); };
+    b.insert = function (rows) { (rows || []).forEach(function (r) { window.__WROTE.push(r); });
+                                 return Promise.resolve({ data: null, error: null }); };
+    b.update = function () { return b; };
+    b.delete = function () { return b; };
+    b.upsert = function () { return Promise.resolve({ data: null, error: null }); };
+    return b;
+  }
+  return {
+    from: builder,
+    rpc: function () { return Promise.resolve({ data: null, error: null }); },
+    channel: function () { var c = { on: function(){return c;}, subscribe: function(){return c;} }; return c; },
+    removeChannel: function () {},
+    storage: { from: function () { return {
+      upload: function () { return Promise.resolve({ data: null, error: null }); },
+      getPublicUrl: function () { return { data: { publicUrl: '' } }; } }; } },
+    auth: {
+      getSession: function () { return Promise.resolve({ data: { session: window.__FAKE_SESSION }, error: null }); },
+      getUser: function () { return Promise.resolve({ data: { user: window.__FAKE_SESSION.user }, error: null }); },
+      onAuthStateChange: function (cb) {
+        setTimeout(function () { try { cb('SIGNED_IN', window.__FAKE_SESSION); } catch (e) {} }, 0);
+        return { data: { subscription: { unsubscribe: function () {} } } };
+      },
+      signOut: function () { return Promise.resolve({ error: null }); }
+    }
+  };
+} };`;
+
+/* SIX "-R" ROWS AND FOUR MAIN ONES, because this rule is three states and
+   a fixture of one shape cannot see any of them:
+
+     U1-R   380 in, 65 sold, sent NOTHING  → 315 · 82.89%   the office's own
+     U7-R   240 in,  0 sold, sent NOTHING  → 240 · 100.00%  no sales at all
+     B4-R   100 in,  0 sold, SENT 60       → dash (hides a real 40)
+     N2-R   200 in,  0 sold, SENT 200      → dash (the balance came to 0)
+     B11-R   60 in, sent nothing           → 60   the 60 B4-R sent, standing
+     N5-R   200 in, sent nothing           → 200  the 200 N2-R sent
+
+   and on Main Culling, B4 — 800 transplanted, 100 sent on — which must
+   STILL read 700, because a main plot is not in this rule at all.       */
+const ROWS = {
+  shared_inventory_logs: [
+    { id: 1, batch_name: '300', transaction_type: 'Seeds_Received', quantity_change: 12000,
+      breed_name: 'IOI DxP HYBRID', transaction_date: '2026-01-05', created_at: '2026-01-05T00:00:00Z',
+      plot_name: null, remark: 'Seeds received. Supplier: IOI. DO_Qty: 12000. Incl. 0% FOC.' },
+    { id: 2, batch_name: '300', transaction_type: 'Planted', quantity_change: 3000, plot_name: 'P41',
+      transaction_date: '2026-01-10', created_at: '2026-01-10T00:00:00Z', remark: 'Planted into tray [P41]. Date: 2026-01-10' },
+
+    { id: 10, batch_name: '300', transaction_type: 'Transplanted', quantity_change: 1000, plot_name: 'U1',
+      transaction_date: '2026-03-20', created_at: '2026-03-20T00:00:00Z',
+      remark: 'Transplanted from tray [P41] to Main Plot [U1]. Date: 2026-03-20' },
+    { id: 11, batch_name: '300', transaction_type: 'Transplanted', quantity_change: 500, plot_name: 'U7',
+      transaction_date: '2026-03-20', created_at: '2026-03-20T00:00:00Z',
+      remark: 'Transplanted from tray [P41] to Main Plot [U7]. Date: 2026-03-20' },
+    { id: 12, batch_name: '300', transaction_type: 'Transplanted', quantity_change: 800, plot_name: 'B4',
+      transaction_date: '2026-03-20', created_at: '2026-03-20T00:00:00Z',
+      remark: 'Transplanted from tray [P41] to Main Plot [B4]. Date: 2026-03-20' },
+    { id: 13, batch_name: '300', transaction_type: 'Transplanted', quantity_change: 600, plot_name: 'N2',
+      transaction_date: '2026-03-20', created_at: '2026-03-20T00:00:00Z',
+      remark: 'Transplanted from tray [P41] to Main Plot [N2]. Date: 2026-03-20' },
+
+    /* A transfer is filed under the plot it went TO, with the source in
+       its remark — see CLAUDE.md. Four out of main plots, two out of
+       "-R" plots, which is the shape this whole file is about.
+
+       THE TYPE AFTER THE PIPE IS ALWAYS "main", EVEN OUT OF A "-R" PLOT.
+       The loader's own match is /From:\s*\[([^\]|]+)\|(main|premium|
+       doubletone)\]/, so anything else leaves source null and the
+       movement goes to t6_unplacedTransfers — which is what the first
+       run of this file did with "|transfer]", and it read as the page
+       ignoring a "-R" plot's own movements. All 50 such rows in the
+       live ledger are written "|main]". */
+    { id: 20, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 380, plot_name: 'U1-R',
+      transaction_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z',
+      remark: '3rd Culling transfer. From: [U1|main] To: [U1-R] Qty: 380.' },
+    { id: 21, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 240, plot_name: 'U7-R',
+      transaction_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z',
+      remark: '3rd Culling transfer. From: [U7|main] To: [U7-R] Qty: 240.' },
+    { id: 22, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 100, plot_name: 'B4-R',
+      transaction_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z',
+      remark: '3rd Culling transfer. From: [B4|main] To: [B4-R] Qty: 100.' },
+    { id: 23, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 200, plot_name: 'N2-R',
+      transaction_date: '2026-12-12', created_at: '2026-12-12T00:00:00Z',
+      remark: '3rd Culling transfer. From: [N2|main] To: [N2-R] Qty: 200.' },
+    { id: 24, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 60, plot_name: 'B11-R',
+      transaction_date: '2026-12-13', created_at: '2026-12-13T00:00:00Z',
+      remark: '3rd Culling transfer. From: [B4-R|main] To: [B11-R] Qty: 60.' },
+    { id: 25, batch_name: '300', transaction_type: 'Cull3_Transfer', quantity_change: 200, plot_name: 'N5-R',
+      transaction_date: '2026-12-13', created_at: '2026-12-13T00:00:00Z',
+      remark: '3rd Culling transfer. From: [N2-R|main] To: [N5-R] Qty: 200.' }
+  ],
+  /* The office's own 65 off U1-R, so the row that keeps its figure is the
+     row they photographed — "transfer is 0 & got sales" is their literal
+     condition and a fixture with no sales anywhere could not ask it. */
+  shared_do_records: [
+    { id: 1, do_number: 'DO-TEST01', al_number: 'AL1', delivery_date: '2026-12-15',
+      total_qty: 65, status: 'Delivered', remark: '',
+      plot_1: 'U1-R', qty_1: 65, batch_1: '300',
+      plot_2: null, qty_2: null, batch_2: null, plot_3: null, qty_3: null, batch_3: null,
+      plot_4: null, qty_4: null, batch_4: null, plot_5: null, qty_5: null, batch_5: null }
+  ],
+  shared_al_orders: [{ al_number: 'AL1', customer_name: 'A Customer' }],
+  operation_trays: [], operation_batch_verifications: [], nelos_cases: []
+};
+
+let pass = 0, fail = 0;
+function check(name, ok) {
+  if (ok) { pass++; console.log('  ok   ' + name); }
+  else { fail++; console.log('  FAIL ' + name); }
+}
+function eq(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) { pass++; console.log('  ok   ' + name); }
+  else { fail++; console.log('  FAIL ' + name + '\n         got  ' + JSON.stringify(got) + '\n         want ' + JSON.stringify(want)); }
+}
+/* Every reader is guarded. A check that dies takes the whole file with it
+   and leaves everything under it unasked, which is how a previous build
+   gets reported as green. */
+const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d; } };
+
+(async () => {
+  await new Promise(r => server.listen(0, r));
+  const port = server.address().port;
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 1100 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(String(e)));
+
+  await page.route('**supabase.co/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**cdn.tailwindcss.com/**', r => r.fulfill({
+    status: 200, contentType: 'text/javascript',
+    body: 'document.addEventListener("DOMContentLoaded", function () {' +
+          '  document.head.insertAdjacentHTML("beforeend", ' +
+          JSON.stringify('<style>.hidden{display:none}</style>') + '); });' }));
+  await page.route('**cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SUPABASE }));
+  await page.route('**cdnjs.cloudflare.com/**', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await page.route('**fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+
+  await page.addInitScript(({ uid, rows }) => {
+    const user = { id: uid, email: 'esther@mjmnursery.com', user_metadata: { full_name: 'Esther Wong Sze Qi' } };
+    window.__FAKE_SESSION = { access_token: 'x', user };
+    window.__FAKE_PROFILE = { id: uid, email: user.email, full_name: 'Esther Wong Sze Qi', user_type: 'staff',
+      permissions: { modules: { operation: 'admin' }, manage_users: true } };
+    window.__ROWS = rows;
+    try { localStorage.clear(); } catch (e) {}
+  }, { uid: UID, rows: ROWS });
+
+  await page.goto(`http://localhost:${port}/operation/operation_batch_detail.html?id=300`,
+                  { waitUntil: 'domcontentloaded' });
+  await safe(() => page.waitForFunction(() => typeof window.saveCullingTab === 'function', { timeout: 20000 }));
+  await page.waitForTimeout(4500);
+
+  await safe(() => page.evaluate(async () => {
+    switchTab(6);
+    await new Promise(r => setTimeout(r, 2500));
+  }));
+
+  check('no page error', errs.filter(e => !/MJMReview/.test(e)).length === 0);
+
+  /* A ROW IS FOUND BY ITS PLOT, never by position: both lists sort
+     themselves and a positional read is a check about whatever happened
+     to sort first. The figure and the rate are read as the office reads
+     them — the TEXT in the cell — and the hidden input beside them is
+     read separately, because the whole point of this change is that the
+     two no longer say the same thing. */
+  const rowOf = (plot) => page.evaluate((want) => {
+    const all = Array.from(document.querySelectorAll('#t6-plot-rows-main .t6-plot-row, #t6-plot-rows-transferplot .t6-plot-row'));
+    const row = all.find(r => {
+      const n = r.querySelector('.text-lg');
+      return n && n.textContent.trim().toUpperCase() === want;
+    });
+    if (!row) return { missing: true };
+    const fig  = row.querySelector('.t6-culled-display');
+    const rate = row.querySelector('.t6-cull-rate-cell');
+    const inp  = row.querySelector('.t6-culled-input');
+    const mv   = row.querySelector('.t6-moved-display');
+    return {
+      pr:      row.dataset.pr,
+      moved:   row.dataset.moved,
+      figure:  fig ? fig.textContent.trim() : null,
+      rate:    rate ? rate.textContent.trim() : null,
+      saved:   inp ? String(inp.value) : null,
+      shownMoved: mv ? mv.textContent.trim() : null,
+      inPr:    !!row.closest('#t6-plot-rows-transferplot')
+    };
+  }, plot);
+
+  const names = await safe(() => page.evaluate(() =>
+    Array.from(document.querySelectorAll('#t6-plot-rows-transferplot .t6-plot-row'))
+      .map(r => (r.querySelector('.text-lg') || {}).textContent.trim()).sort()), []);
+  eq('the six "-R" rows are drawn', names,
+     ['B11-R', 'B4-R', 'N2-R', 'N5-R', 'U1-R', 'U7-R']);
+
+  /* ---- 1  CONTROL: a "-R" row that sent NOTHING keeps its figure ---- */
+  console.log('\n1  CONTROL — sent nothing, so the figure stands');
+  const u1r = await safe(() => rowOf('U1-R'), { missing: true });
+  eq('U1-R is a "-R" row that sent nothing', [u1r.pr, u1r.moved], ['1', '0']);
+  eq('…and its Transfer Amount reads a dash', u1r.shownMoved, '—');
+  eq('…so Plot Balance / 3rd Culled is the office\u2019s own 315', u1r.figure, '315');
+  eq('…with its rate', u1r.rate, '82.89%');
+
+  const u7r = await safe(() => rowOf('U7-R'), { missing: true });
+  eq('U7-R sold nothing and sent nothing, and still reads 240', u7r.figure, '240');
+  eq('…at 100.00% \u2014 no sales is not the same question as a transfer', u7r.rate, '100.00%');
+
+  const b11r = await safe(() => rowOf('B11-R'), { missing: true });
+  eq('B11-R, which only RECEIVED, reads its 60', b11r.figure, '60');
+  const n5r = await safe(() => rowOf('N5-R'), { missing: true });
+  eq('N5-R, which only RECEIVED, reads its 200', n5r.figure, '200');
+
+  /* ---- 2  a row that SENT reads a dash ---- */
+  console.log('\n2  a "-R" row that sent seedlings on');
+  const n2r = await safe(() => rowOf('N2-R'), { missing: true });
+  eq('N2-R sent all 200 on', [n2r.pr, n2r.moved], ['1', '200']);
+  eq('…so the balance came to nought and the cell does NOT say 0', n2r.figure, '—');
+  eq('…and its rate is not 0.00% either', n2r.rate, '—');
+
+  const b4r = await safe(() => rowOf('B4-R'), { missing: true });
+  eq('B4-R sent 60 of its 100 on', [b4r.pr, b4r.moved], ['1', '60']);
+  eq('…and the 40 left is not a cull figure', b4r.figure, '—');
+  eq('…nor its 40.00% a cull rate', b4r.rate, '—');
+
+  /* ---- 3  the SAVE is untouched ---- */
+  console.log('\n3  the figure is still there to be saved');
+  eq('B4-R still carries its 40 on the hidden input', b4r.saved, '40');
+  eq('N2-R still carries its 0', n2r.saved, '0');
+  check('so a dashed row is a dashed CELL, not a dropped figure',
+        b4r.saved === '40' && b4r.figure === '—');
+
+  /* ---- 4  CONTROL: a MAIN row that sent is not in it ---- */
+  console.log('\n4  CONTROL — a main plot is not in this rule');
+  const b4 = await safe(() => rowOf('B4'), { missing: true });
+  eq('B4 is a main row that sent 100', [b4.pr, b4.moved, b4.inPr], ['0', '100', false]);
+  eq('…and still reads its 700', b4.figure, '700');
+  check('…with a rate, not a dash', /%$/.test(String(b4.rate)));
+  const n2 = await safe(() => rowOf('N2'), { missing: true });
+  eq('N2 sent 200 and still reads 400', n2.figure, '400');
+
+  /* ---- 5  the rule is LIVE ---- */
+  console.log('\n5  keying a movement turns the figure into a dash');
+  /* t6_plotData is a script-scope `let`, so it is NOT on window — the trap
+     CLAUDE.md names, and reading window.t6_plotData answers undefined,
+     which a findIndex turns into a clean -1 rather than an error. Named
+     bare, it resolves against the global declarative record. */
+  const idxOf = (plot) => page.evaluate((want) =>
+    (typeof t6_plotData === 'undefined' ? [] : t6_plotData)
+      .findIndex(p => String(p.plot).toUpperCase() === want), plot);
+  const i = await safe(() => idxOf('U1-R'), -1);
+  check('U1-R has a row index to key against', i >= 0);
+
+  await safe(() => page.evaluate(async (idx) => {
+    /* The office's own gesture: open the row's transfer list and key a
+       movement out of it. t6AddMoveTo is what "+ Transfer in from" calls. */
+    t6AddMoveTo(idx, 'B11-R', { date: '2026-12-20', qty: 100 });
+    await new Promise(r => setTimeout(r, 900));
+    recalcT6Transfer(idx);
+    await new Promise(r => setTimeout(r, 400));
+  }, i));
+
+  const u1rAfter = await safe(() => rowOf('U1-R'), { missing: true });
+  eq('U1-R now says it sent 100', u1rAfter.moved, '100');
+  eq('…and 315 has become a dash with no reload', u1rAfter.figure, '—');
+  eq('…and so has 82.89%', u1rAfter.rate, '—');
+  eq('…while the figure it would save moved to 215', u1rAfter.saved, '215');
+
+  await safe(() => page.evaluate(async (idx) => {
+    const host = document.getElementById(`t6-row-${idx}-transfers`);
+    const rec  = host && host.querySelector('.t6-transfer-rec');
+    const btn  = rec && rec.querySelector('button[onclick*="removeT6TransferRecord"]');
+    if (btn) btn.click(); else if (rec) { rec.remove(); recalcT6Transfer(idx); }
+    await new Promise(r => setTimeout(r, 700));
+    recalcT6Transfer(idx);
+    await new Promise(r => setTimeout(r, 400));
+  }, i));
+
+  const u1rBack = await safe(() => rowOf('U1-R'), { missing: true });
+  eq('taking the movement off puts the figure back', u1rBack.figure, '315');
+  eq('…and the rate with it', u1rBack.rate, '82.89%');
+
+  if (process.env.SHOT) {
+    await safe(async () => {
+      await page.evaluate(() => switchT6SubTab('transferplot'));
+      await page.waitForTimeout(400);
+      const el = await page.$('#t6-plot-rows-transferplot');
+      if (el) await el.screenshot({ path: process.env.SHOT, scale: 'device' });
+      console.log('  shot ' + process.env.SHOT);
+    });
+  }
+
+  console.log(`\n${pass} ok, ${fail} FAIL`);
+  await browser.close();
+  server.close();
+  process.exit(fail ? 1 : 0);
+})();

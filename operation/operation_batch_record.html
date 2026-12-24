@@ -702,6 +702,14 @@
                    live, so a gap settled by an approved adjustment — or by
                    the trays being keyed right — comes off this list on the
                    next load with nothing to press and nothing to clear. */
+                /* The stages HQ really SENT BACK, kept apart before the gap
+                   below joins the same map. A gap is a question about the
+                   figures, not a sign-off: the tab is still unchecked, so it
+                   stays on HQ Task as well (the office, over batch 278 B6:
+                   HQ has not checked it yet). Only a real rejection takes a
+                   stage off HQ Task. */
+                const sentBack = {};
+                Object.keys(rejectedStages).forEach(k => { sentBack[k] = new Set(rejectedStages[k]); });
                 const txMismatch = _finished.txMismatch || {};
                 Object.keys(txMismatch).forEach(batch => {
                     (rejectedStages[batch] = rejectedStages[batch] || new Set()).add('transplanting');
@@ -912,7 +920,7 @@
                        back — so it stays on the To Do List and out of here,
                        and the two lists never ask for the same thing twice. */
                     const signed   = stageSigned[b.batch_name] || EMPTY_SET;
-                    const rejected = rejectedStages[b.batch_name] || EMPTY_SET;
+                    const rejected = sentBack[b.batch_name] || EMPTY_SET;
                     b.toCheck = TOCHECK_STAGES
                         .filter(s => filledStages[s].has(b.batch_name))
                         .filter(s => !signed.has(s)
