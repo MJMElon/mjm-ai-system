@@ -250,7 +250,6 @@
           <button type="button" id="po-btn" class="ibtn lg" aria-label="Upload PO" title="Upload PO (PDF or photos). It is read here by free OCR and the order form opens filled in, for you to check and Save."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span class="sr-only">Upload PO</span></button>
           <input type="file" id="po-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden">
           <button type="button" id="add-batch-btn" class="ibtn lg teal" aria-label="Add batch" title="Add batch: choose the delivery month, then the Seeds In batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only">Add batch</span></button>
-          <button type="button" id="add-order-btn" class="ibtn lg" aria-label="New Order" title="New Order (typed, without a PO file)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6"/></svg><span class="sr-only">+ New Order</span></button>
         </div>
       </div>
       <div class="grid-wrap sched-fit" id="sched-wrap">
@@ -779,7 +778,7 @@ function renderDelivery() {
   const sups = [...new Set(recs.map(r => r.supplier).concat(orders.map(o => o.supplier)).filter(Boolean))].sort();
   $('supplier-list').innerHTML = sups.map(s => `<option value="${esc(s)}">`).join('');
   $('breed-list').innerHTML = breeds.map(b => `<option value="${esc(b)}">`).join('');
-  $('add-order-btn').disabled = !tablesOk; $('add-batch-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
+  $('add-batch-btn').disabled = !tablesOk; $('po-btn').disabled = !tablesOk || poBusy;
   $('sch-year').textContent = YEAR; $('dl-sum-year').textContent = YEAR;
   const S = SP.scheduleYear(YEAR, orders, deliveries, M, recs);
 
@@ -1212,7 +1211,6 @@ document.addEventListener('keydown', e => {
 });
 $('o-dls').addEventListener('input', orderTotal);
 $('o-add-dl').addEventListener('click', () => { $('o-dls').insertAdjacentHTML('beforeend', dlRowHtml(null)); });
-$('add-order-btn').addEventListener('click', () => openOrder(null));
 $('po-btn').addEventListener('click', () => $('po-file').click());
 $('add-batch-btn').addEventListener('click', () => openAddBatch());
 $('l-dlv').addEventListener('change', pickAddDelivery);

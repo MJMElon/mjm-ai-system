@@ -326,7 +326,8 @@ const server = http.createServer((req, res) => {
     await page.click('.seg button[data-tab="delivery"]').catch(() => {});
     ok(await shown('#view-delivery') && (await shown('#year-step')), 'Seed Delivery Schedule opens, with the year stepper');
     const setMY = (n, ym) => page.evaluate(([n, ym]) => { const r = document.querySelectorAll('#o-dls .dl-row')[n - 1]; r.querySelector('.dl-mon').value = ym.slice(5, 7); r.querySelector('.dl-yr').value = ym.slice(0, 4); }, [n, ym]).catch(() => {});
-    await page.click('#add-order-btn').catch(() => {});
+    ok(!(await page.$('#add-order-btn')), 'there is no New Order button: an order comes in through Upload PO');
+    await page.evaluate(() => openOrder(null)).catch(() => {});
     const boxes = await page.$$eval('#o-dls .dl-row:first-child input:not([type=hidden]), #o-dls .dl-row:first-child select', e => e.map(x => x.className)).catch(() => []);
     ok(boxes.length === 3 && /dl-mon/.test(boxes[0]) && /dl-yr/.test(boxes[1]) && /dl-qty/.test(boxes[2]), 'a delivery row is Month, Year and Seeds, nothing else', boxes);
     await page.fill('#o-po', 'PO-31').catch(() => {});
@@ -483,8 +484,8 @@ const server = http.createServer((req, res) => {
     const no2 = await page.evaluate(id => window.__DB.nops_seed_orders.find(o => o.id === id), no.id);
     ok(no2.po_files.length === 1 && no2.po_files[0].name === 'page2.jpg', 'Save keeps exactly what is listed: the new photo, the removed PDF off the order', no2.po_files);
     ok((await page.evaluate(() => window.__UPLOADS.length)) === 2, 'only the new file is uploaded; nothing is deleted from storage');
-    await page.click('#add-order-btn').catch(() => {});
-    ok(!(await shown('#o-read')), '+ New Order opens with no PO banner');
+    await page.evaluate(() => openOrder(null)).catch(() => {});
+    ok(!(await shown('#o-read')), 'a blank order form opens with no PO banner');
     await page.click('#order-modal [data-close]').catch(() => {});
     // A PHOTO of a PO: read by Tesseract, in the browser.
     const shotPage = await browser.newPage({ viewport: { width: 900, height: 420 } });
