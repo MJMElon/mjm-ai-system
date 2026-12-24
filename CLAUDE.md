@@ -3023,8 +3023,9 @@ too.
 **Nothing to run in the database.** Both dates have been in the ledger all
 along; only which one the column reads has changed. `operation_batch_record
 .html` carries every line of its own code inline, so the PAGE is the deploy
-and there is no `?v=` to bump — and it still has no no-cache metas, which is
-the exposure that section already names.
+and there is no `?v=` to bump. **It CARRIES the three no-cache metas now**,
+so a change to it arrives; the paragraph further down that says it has none
+is history, corrected where it stands.
 
 `tests/the_planted_date_is_the_one_keyed.cjs` is 16 checks over six batches,
 each a shape the real ledger has, and **7 fail on the previous build** — the
@@ -4480,7 +4481,64 @@ sign", which is a question only somebody who may sign has; for everybody else
 it is a list of other people's work with nothing on it they can do. Gated on
 `batch` / `review`, the same tick as Approve and Edit on Adjustments, hidden
 rather than disabled, and a session left on the tab is moved off it. Access
-fails OPEN as everywhere else, so an unconfigured login still sees it.
+fails OPEN as everywhere else, so an unconfigured login still sees it. **A
+login without the tick that asks for it anyway lands on SITE TASK**, not
+Active — that was the answer while HQ Task was a tab of its own, and
+`applyListTabAccess` sends it to `amendment` now that the three lists live
+under To Audit. Which is right: somebody who may not CHECK can still do the
+work on the list beside it, so the nearest open door is the better place to
+be put.
+
+### AND ITS CHIPS ARE A WAY IN TOO, which took a year to say out loud
+
+The office, in one line: *"HQ task的waiting to be checked也是可以直接去到那个
+tab"*.
+
+**IT IS THE SENTENCE TWO PARAGRAPHS UP, ASKED OF THE OTHER LIST.** The To Do
+List's chips have opened the report they name since the day that rule was
+written — *"a list that names the report and does not open it has told
+somebody where to go without taking them"* — and `toCheckCell` was a `<span>`
+the whole time. So the one tab whose entire job is *go and check this* named
+the report and dropped the checker on Tab 1.
+
+**THE DEEP LINK NEEDED NOTHING BUILT, which was CHECKED rather than
+assumed:** every key in `TOCHECK_STAGES` is already in the detail page's
+`TAB_OF_STAGE`, so the chip only ever had to become a button.
+
+Three things in it, and two are rules this file already has:
+
+- **THE COLOUR DOES NOT MOVE.** Amber is this tab saying nobody has done
+  anything wrong — *"a different thing from the To Do List, and has to look
+  like a different thing"*, which is `toCheckCell`'s own comment. Borrowing
+  the red list's GESTURE must not borrow its RED, or every unsigned report
+  reads as sent back. The hover is amber too, and the test asserts the red is
+  absent as hard as it asserts the chip is a button.
+- **THE ROW JOINED IT THE SAME DAY, and it is the pair of the change rather
+  than a second one.** The argument for a To Do row going to the first thing
+  outstanding is that the cell is otherwise a run of small targets on a
+  phone, and that became true of this tab the moment the chips were
+  pressable. Left on Tab 1 the row would also be the very complaint the
+  office had just made.
+- **A chip is still the stage and an arrow and nothing else** — the figure
+  came off the Site Task chip three days earlier (*"+468 不需要"*) and this
+  one never had one.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline.
+
+`tests/tocheck_list.cjs` is 44 checks and **6 fail on the previous page**.
+**IT HAD BEEN DYING, and that is the find worth more than the change**: it
+asked for `tab-tocheck`, which has not existed since the three lists moved
+under To Audit, so it threw on the line under the first reader and **every
+check in the file went unasked**. Two neighbours were stale the same way and
+are repaired with it — `todo_list_takes_you_there` (two reds, one of which
+was *passing* for the wrong reason, a `getElementById` that answers null
+reading as "hidden") and `search_finds_a_batch_in_either_tab`, whose
+lit-tab reader asked the TOP bar, so all three sub-tabs answered
+`amendment` and *"To Check does not move either"* was red over a page that
+had moved nobody. **A stale red is worse than no check**, because nobody can
+tell it from a real one; all three had been reported as "pre-existing" for
+weeks.
 
 **One step failing must not take the ones after it down.** The bootstrap runs
 `initDetail` → `syncBatchHeader` → `MJMReview.boot` → `openRequestedStage`
@@ -4511,6 +4569,105 @@ it**, whatever the figures say.
 `tests/todo_list_takes_you_there.cjs` and `tests/tocheck_list.cjs` hold both
 halves, including a stage nobody recognises changing nothing, an adjustment
 nobody has approved settling nothing, and the stale flag.
+
+### AND HQ AND THE SITE DISAGREEING ABOUT A TRANSPLANT IS A SITE TASK TOO
+
+The office, over batch 278's N20 card — trays 2,100 against a drone count of
+2,568, the badge reading **+468 VS THE TRAYS**: *"audit queue-site task 也要
+包括 hq and site record对不到 transplant"*.
+
+**THE DRONE COUNT IS HQ'S FIGURE AND THE TRAYS ARE THE SITE'S.** A
+`Transplant_Card` carries `DroneQty:` in its remark, keyed by whoever read
+the drone map; the `Transplanted` rows under it are what the nursery
+recorded. A gap between them is work to be done on the batch, which is
+exactly what Site Task is — and **nothing raised it anywhere.** The badge sat
+on the card, and a card is only seen by somebody who has already opened that
+batch on that tab, which is the silence this whole screen exists to end.
+
+**WHAT THE LEDGER HELD, read before anything was built:** 23 cards carry a
+drone count, **22 tally, ONE does not** — the office's own — and 3 are not
+counted yet. So this is not a wall anybody has to work down; it is the card
+they were pointing at.
+
+**IT IS COMPUTED LIVE AND WRITES NO FLAG ROW, which is the whole of why this
+is smaller than the 3rd Culling one above it.** That gap is a stored
+`Review_Rejection` that `saveTab6` writes and clears, and `staleMapFlag`
+exists only because an approval that settles it leaves the row behind until
+somebody opens that tab and presses Save. A figure both lists can simply work
+out needs none of that: it cannot go stale, it cannot be missed on a batch
+nobody re-saves, there is no third writer to wire (`approveCalibration` would
+have been one), and **nothing to run in the database.**
+
+**HOW IT IS ANSWERED IS THE OFFICE'S OWN SENTENCE** — *"只要把号码调整到一样
+就好了 然后因为还没verify 所以HQ task会出现"*. So the only test is whether the
+two figures agree, and **BOTH routes count**: the trays keyed right, or a
+Transplanting adjustment raised and APPROVED. The approved adjustment is in
+the comparison for exactly that reason — without it a gap settled the proper
+way (*a gap is settled by an adjustment, never by a re-key*, which this file
+already says one tab along) could never leave the list. An UNAPPROVED one
+settles nothing, here as everywhere.
+
+**AND THE SECOND HALF OF THEIR SENTENCE NEEDED NOTHING BUILT.** Adding
+`transplanting` to `rejectedStages` is what puts the batch on Site Task AND
+what keeps it off HQ Task while the gap is open — `b.toCheck` already drops a
+stage that is on the other list, because *the two lists never ask for the
+same thing twice*. The moment the figures agree it falls out of Site Task and,
+being unverified, appears on HQ Task by itself.
+
+Five things in it, and three are rules this file already has:
+
+- **THE CHIP CARRIES NO FIGURE.** It read *Transplanting +468* for a day
+  and the office took the number off in three words — *"+468 不需要"*. They
+  are right about what that column is read for: WHICH report to open, one
+  word a chip, a row at a glance — the figure is on the card, one press
+  away, where it can be acted on. **It is still in the HOVER**, which costs
+  no room and is the one thing a chip reading *Transplanting* cannot say;
+  the test asserts the absence on the face as hard as it asserts the hover.
+- **KEYED ON (batch, PLOT), never on the card's own day.** A card is one plot
+  on one day and an adjustment names a PLOT, so on a plot transplanted twice
+  there would be no saying which card an adjustment belongs to. Every plot in
+  the ledger carries exactly one card today (26 of 26, checked rather than
+  assumed), so the two readings agree; the plot one is the one that still
+  answers when they stop agreeing.
+- **A CARD WITH NO DRONE COUNT IS NOT A GAP.** Nought and *nobody has counted
+  it* are opposite answers and only one of them is work — the same rule the
+  send comparison follows one module along. B6 on that very batch is the
+  control.
+- **THE CARD BADGE COUNTS THE ADJUSTMENT TOO**, which it did not before and
+  is the half that would have come back as a complaint: the badge compared
+  the drone count against the RAW tray total, so a gap settled the proper way
+  would go on shouting +468 in red while Site Task had already let the batch
+  go. Two readers of one fact, and the louder of the two the wrong one.
+  `_t3PaintDroneVerdict` is repainted by `paintT3Adjustments`, which already
+  runs whenever an adjustment lands, and it reads the same plot key the list
+  does so the two cannot drift.
+- **A READ THAT FAILED RAISES NOTHING.** The card read is `.catch(() => ({
+  data: [] }))` and the rule answers an empty map with no cards passed, so a
+  dropped connection leaves the list exactly as it was. **A gate that cannot
+  run must not invent work** is the same sentence as fail-open, read from the
+  other end.
+- **IT DOES NOT HOLD A BATCH OUT OF COMPLETED**, which an ordinary rejection
+  does. Completed wants every plot 3rd culled and signed, which is months
+  after a transplant, so the case cannot arise yet — and holding it would need
+  Life of Seedlings to read the cards too, where it passes none and would
+  answer differently. Named rather than buried: the day a batch reaches
+  Completed with a transplant gap still open, that is the line to change.
+
+**Nothing to run in the database.** `tests/hq_and_site_disagree_on_a_transplant
+.cjs` is 21 checks and **12 fail on the previous build**, each by NAME — its
+first run DIED there on an unguarded `txMismatch['278']`, the house trap met
+inside the file whose own header warns about it, and every reader is guarded
+now. **Section 0 and the first check of section 8 are the CONTROLS** and the
+rest means nothing without them: a card that tallies must raise nothing, and
+the badge must still read +468 while no adjustment exists, or a rule that was
+simply always on would pass the whole file.
+
+**AND IT COST A NEIGHBOUR ITS LUCK, which is the trap this file already
+names.** `batch_completed_one_rule.cjs` asserted the two pages load the shared
+rule by matching `shared_batch_completed.js"></script>` **letter for letter**,
+so adding the `?v=` that makes a changed shared file reach a browser at all
+turned two correct checks red over a deploy they were never about. They ask
+the RULE now — does the page load the file, `?v=` or not.
 
 ## A plot has as many drone maps as it took to fly it
 
@@ -4848,6 +5005,27 @@ from the border and the hole fill made the whole sheet one blob, too big to
 be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
 That photo counts 222 of 250: the light grey seeds at the far top are still
 missed, and are added by tapping. Nothing to run in the database.
+
+### Seeds laid out at RANDOM are counted: a cluster is split, never dropped
+
+The office laid a bag out at random and the counter read 111 against
+their hand count of 150. Seeds touching made blobs of three or four, and
+step 5 threw any blob over 2,500 px away as "too big to be a seed". Now
+everything is measured off this photo's own typical seed (`med`, the
+median blob, taken again over the blobs near it): a blob is one seed under
+1.45 of it, or up to 2 with no waist (`SEED_WAIST`), or up to 2.6 with
+solidity 0.95 or more (the seeds nearest the camera come out twice the
+size of the far ones). Anything bigger is `round(area / med)` seeds, and
+`_seedSplitBlob` places them: distance-to-edge peaks, then k-means on the
+blob's pixels. Under 2.5 seeds' worth it splits only where there really
+are separate peaks, so a long seed or one touching a printed number stays
+one. Only blobs over 5% of the photo are dropped. Measured: that random
+tray 147 to 151 (hand 150, old 111); six saved grid bags of 250 read
+217 to 250, each as close or closer than before. Light brown seeds on a
+grid are still missed (step 1 takes only dark pixels), unchanged.
+`tests/random_seeds_are_counted.cjs` draws a tray of 101; old 78, now 99.
+Saved counts do not move; only a new count or Recount uses it. Nothing to
+run in the database.
 
 ### Two dots closer than half a seed are ONE seed
 
@@ -9558,7 +9736,9 @@ Two things that will cost an hour each if nobody tells you:
   `python3 -m http.server 8777` from the repository root, and
   `maintenance_access_has_four_sections.cjs` and
   `module_assess_control_layout.cjs` reach a User Access page on **8779** as
-  well — both say so in their own headers. Their `goto` carries a
+  well, and `both_lists_agree_on_completed.cjs` and
+  `los_only_verified_links.cjs` reach `127.0.0.1:`**8812** — all of them say
+  so in their own headers. Their `goto` carries a
   `.catch(() => {})`, so a refused navigation is SWALLOWED: the page is
   blank, the first click waits the full 30 seconds and the run dies with a
   `TimeoutError` naming a selector that is perfectly present in the shipped
@@ -10085,10 +10265,11 @@ nowhere in the git log — and it was not: the branch simply had not been
 merged yet. Worth remembering before reaching for the cache explanation
 again. A name that is not in YOUR history may just be in somebody else.
 
-The page still has no no-cache metas, and it carries every line of its own
-code inline, so the PAGE is the deploy. That is a real exposure, and it is
-not an emergency: deploys to it demonstrably arrive. Add the three the day
-somebody needs a fix there in a hurry.
+**The page HAS the three no-cache metas now** — it did not when this was
+written, and the day somebody needed a fix there in a hurry they were added.
+It still carries every line of its own code inline, so the PAGE is the
+deploy; what the metas buy is that the page itself is re-read, which is what
+lets a bumped `?v=` on a shared file beside it arrive at all.
 
 ### ‹ BATCH: 283 › — and STEPPING IS LEAVING
 
@@ -14549,9 +14730,28 @@ So there are two layers, and they are the house pattern:
 
 | Where | Question |
 |---|---|
-| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs, **Settings hidden** |
+| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs (plus editing an existing task on the Task list), **Settings hidden** |
 | the module → Settings → User access | one tab opened or closed differently for one person |
 
+- **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
+  DELETE ONE** (*"the user can edit task in the task list, just cant add
+  new task. As the user might need to change the status of their task"*).
+  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal with the
+  Task list open; the sheet then edits every field, with no Delete, and
+  `+ New task` stays Admin. Every other tab is still view only for Normal
+  (a card on the Board does not drag). The database half is
+  `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
+  (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
+  `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
+  `pms_can_edit_tasks()`. Task list set to None for a person closes it.
+  Change the page rule, change the function.
+- **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
+  task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
+  in `toRow` and `fromRow`, so every screen reads and writes capitals with
+  no screen remembering; the two name boxes only SHOW it (CSS). The
+  database holds the same rule in two triggers
+  (`shared/RUN_ME_pms_task_names_in_capitals.sql`, which also rewrote the
+  names already there). A new version is named `(MODIFY - VER. n.0)`.
 - **THERE IS NO TEAM LIST, and there was one for a day.** It was a list of
   names each linked to a login by hand, and the office asked for it out:
   *"remove the team as the assignee will be the user who get accessed for
@@ -14635,10 +14835,13 @@ So there are two layers, and they are the house pattern:
   42px tall, the approve form one column. **The pieces are the same
   elements either way** (`.r-st`, `.r-main`, `.r-info`, `.r-who`,
   `.r-end`); the stylesheet places them, so there is one renderer.
-- **EVERY WORKING TAB USES THE SAME WIDTH.** The Dashboard and Task Request
-  Status were held to 1240px while the other four ran to 1680px, so on a
-  wide screen they sat in a column with space either side. One rule names
-  all six (`body[data-view=…] .wrap`); Settings keeps 1240px, being forms.
+- **EVERY TAB USES THE SAME WIDTH, SETTINGS INCLUDED.** The Dashboard and
+  Task Request Status were held to 1240px while the other four ran to
+  1680px, so on a wide screen they sat in a column with space either side,
+  and Settings was asked for next. One rule names all seven
+  (`body[data-view=…] .wrap`). On Settings the three lists (Status,
+  Priority, Type) are three equal columns, two under 860px and one under
+  520px; the key dates table scrolls inside its own card on a phone.
 - **THE TASK LIST WAS EMPTIED ON REQUEST**, with
   `shared/RUN_ME_pms_clear_tasks.sql`: every row of `pms_tasks`, nothing
   else. It keeps no copy, so it is not a file to run again by habit.
@@ -17496,6 +17699,29 @@ system knows filled in, what only they know keyed by hand.
 
 **The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
 
+## Tab 6: the CULLED tag is GONE, and the HEADING says it instead
+
+**Do not put it back.** The office asked for that word smaller three times in
+one afternoon — *"culled 再小一点"*, then *"再小"*, then *"再小"* — and the
+third one is what showed that shrinking it was never the answer: **9px, 8px
+and 7px are three sizes of a word that does not belong in the cell at all.**
+The column heading reads **Plot Balance /** in green over **3rd Culled** in
+red, so the two states are named once, at the top, in the colours the figure
+itself wears — and the cell is the figure and its rate, which is what the
+column is read for.
+
+**THAT IS THE LESSON RATHER THAN THE PIXELS, and this file has it twice over
+one tab along**: *a sentence explaining a figure that should not be there is
+the screen arguing for it*. Three answers in a row that were each a true
+response to the question asked, and none of them the thing to do.
+
+**IT WAS BUILT TWICE, IN TWO SESSIONS, ON THE SAME AFTERNOON** — one shrank
+it to 7px and wrote up why that was below the page's own floor, the other
+removed it and moved the word into the heading. The removal is what shipped,
+and the 7px half was dropped rather than merged beside it: two answers to one
+sentence from the office is the fault this file has a heading about. **Check
+`origin/main` before answering a 再小 of your own.**
+
 ## Tab 6: a -R row is a Main Culling row with a From Plot column
 
 Transfer data and P-R Culling are one sub-tab: the movements (one card per
@@ -17564,3 +17790,127 @@ the "which plot did it leave" list for an old unplaced movement still offers
 every plot. **An old whole-card signature covers only movements that were in
 the database when the page opened** (`window.t6SavedMoveKeys`,
 `_t6LegacyCovers`): a movement keyed today is verified on its own.
+
+### AND A P-R ROW THAT SENT SEEDLINGS ON HAS NO 3RD CULL FIGURE
+
+The office, over two P-R rows: *"for pr culling，if transfer column amount is
+0 & got sales, 3rd culling column show number. if transfer column with value,
+3rd culling column is '-'"*, and the reason in their own words — *"因为只有卖
+完出去的 %才是属实的 如果有transfer出去导致变0，那这个0就不是3rd cull"*.
+
+**THEY ARE RIGHT ABOUT WHAT THE FIGURE MEANS, and the live ledger says how
+common it is.** Read before anything was changed: of the **48** batch-and-plot
+pairs where a `-R` plot sent seedlings on, **39 carry a 3rd culling saved at
+NOUGHT**. Off that column the nought reads *we culled none of them*, when what
+happened is that the crop left for another plot and there was nothing here to
+cull. **THE RATE IS WORSE THAN THE FIGURE**: it is balance over transplanted,
+so once seedlings have left, the denominator counts ground the plot no longer
+holds and the percentage is not a cull rate at all.
+
+**IT IS THE DISPLAY AND NEVER THE SAVE, and that is the one thing to know
+before changing anything here.** The hidden `.t6-culled-input` keeps its
+value, `saveTab6` writes exactly the row it always wrote, and the Summary
+Report, Life of Seedlings, the maintenance link and the Completed rule do not
+move. **They cannot**: a `3rd_Culling` row at nought is what tells the batch
+report that plot is finished, and 39 of them are already in the ledger, nine
+of those carrying a drone map — refusing to write one would stop those batches
+ever reaching Completed. What the dash takes away is a CLAIM, not a figure,
+and the row still says in full what came in, what was sold and what was sent
+on, so the arithmetic is on screen either way.
+
+Five things in it, and three are rules this file already has:
+
+- **MAIN ROWS ARE NOT IN IT.** A main plot sending its good seedlings to a
+  `-R` plot and culling the rest is what a 3rd culling IS, so there the
+  balance is genuinely what was culled — and a main row's Transfer Amount
+  having a value is the ordinary case, so dashing those would empty the tab.
+  The office said *"for pr culling"* and meant it. Section 4 of the test is
+  that, and it is the CONTROL the rest rests on.
+- **NO SALES IS NOT THE SAME QUESTION AS A TRANSFER.** Their sentence names
+  sales (*"& got sales"*), but a `-R` plot with neither a sale nor a movement
+  out has everything that arrived still standing, so all of it is to be
+  culled — a true figure and a true 100.00%. Their own U7-R is that row and it
+  does not move. The condition is the TRANSFER and nothing else.
+- **WHAT IT COSTS, named rather than buried: 9 pairs carry a REAL culled
+  figure beside a transfer out** — 1,126 seedlings, most of them flown and
+  drone-counted — and those read a dash here now. The figure is still saved
+  and still on every report, and on those rows the Drone Map column carries
+  the count. The office's own reason is about the rate, which is wrong on
+  those nine as surely as on the other 39; the day they want it narrowed to
+  *only when the balance comes to nought*, that is one clause in
+  `t6NoCullFigure`.
+- **THE FACTS RIDE ON THE ROW AND THE RULE IS ONE FUNCTION.** `data-pr` and
+  `data-moved` are written by the render and by `recalcT6Transfer`, which is
+  the one place the figure changes; `t6NoCullFigure` / `t6RowNoCull` is the
+  test. **The figure is painted from three places and the rate from one**, so
+  a second copy of the rule is how two of them come to disagree —
+  `t6PaintPlotRow` owns the figure, `calcT6Row` owns the rate, and each asks.
+- **THE HOVER SAYS WHY.** A dash with no explanation in a column somebody
+  reconciles against is the fault this file keeps finding; resting on it says
+  the plot sent seedlings on and points at the Transfer Amount beside it.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline.
+
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 31 checks and **12 fail
+on the previous build**, the two headline ones in the office's own shapes —
+*so the balance came to nought and the cell does NOT say 0*, and *the 40 left
+is not a cull figure*. **The 19 that pass on both are the controls** and the
+file means nothing without them: U1-R's own 315 · 82.89%, U7-R's 240 · 100%,
+B4's 700 with a rate, and the hidden inputs.
+
+**THE ONE THAT MATTERS MOST IS THE SAVE, and it is green on both builds.**
+The office asked twice whether the reports move, and the honest answer to
+that is a DIFF rather than a second assertion: section 3 drives the real
+`saveTab6` and reads back every `3rd_Culling` row it wrote, and the nine are
+identical with the dash and without it — `B11-R:60, B4-R:40, B4:700, N2-R:0,
+N2:400, N5-R:200, U1-R:315, U1:620, U7-R:240, U7:260`. It is what the code
+already says if you grep it: every READER of the figure — the save, the
+mismatch check, the totals — asks `.t6-culled-input`, and
+`.t6-culled-display` / `.t6-cull-rate-cell` are only ever WRITTEN, never read
+for a value. **Running that diff is the way to answer this question again**,
+and the trap met doing it the first time is that `git stash push <path>` on a
+file with no uncommitted changes stashes NOTHING and the "previous build" run
+is the current one, reporting 31 green and proving the opposite of what it
+looks like. Take the old file with `git show <commit>^:<path>` instead.
+
+Its fixture had to learn one
+thing: the type after the pipe in `From: [B4-R|main]` is **always `main`**,
+even out of a `-R` plot — the loader matches
+`/From:\s*\[([^\]|]+)\|(main|premium|doubletone)\]/`, so a fixture written
+`|transfer]` leaves `source` null, the movement lands in
+`t6_unplacedTransfers`, and it reads as the page ignoring a `-R` plot's own
+movements. All 50 such rows in the live ledger are written `|main]`.
+
+## A Goods Delivery Acknowledgment (GDA) is a record of a shortage supplied
+
+Customer Order Monitoring, tab 5 (`operation/operation_gda.html`). A DO was
+short; the office keys a GDA off it: the DO number finds the customer and
+the DO lines, the plots that were short are ticked (each line links its
+batch) and the quantity keyed, and the remark reads *Shortage balance from
+DO No. ... — Supplied. No additional stock deduction or billing.* One DO,
+one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowledgment.sql`.
+
+- **A RECORD AND NOTHING ELSE.** No stock comes off, it is on no report,
+  batch record, loading gang or payroll, and the DO and the AL are not
+  touched. `shared_gda` keeps only what nothing else holds: the DO line
+  numbers ticked and their quantities, the remark, and the signing. The
+  customer, plots, breeds and batches are read off the DO and the AL.
+- **THE FC PORTAL SIGNS IT** (`FC-Portal src/modules/scan/gda.js`,
+  `GdaModal.jsx`): the order shows again on the scan list with the GDA, its
+  seals are scanned (exactly the GDA quantity, this phone own seals), then a
+  car plate photo and the customer signature, through `gda_sign` only.
+  Signing needs NO line: the phone keeps it and sends it, after its scans, when a line comes back. A signed GDA cannot be edited or deleted (trigger
+  `shared_gda_guard`).
+- **SEALS**: `seal_sync_gda` files the scanned seals under the GDA number,
+  so Seal Manage reads them as used on it, and `fcportal_scan_cap` lets an
+  order take its open GDA quantity on top of its consents.
+- **BOOKING**: `al_booking_availability` (customer booking page and the
+  booking quota trigger) is the AL balance PLUS every open GDA of the AL; a
+  signed GDA dated on a booking day completes that booking. The office
+  collection booking (`_alAddOpenGDA`) and the Admin Portal `Booking.jsx`
+  add it the same way and bring back an AL with nothing left but a GDA.
+- **The DO Manage view names its GDA** (`_appendDOGda`).
+
+`tests/a_gda_records_a_shortage.cjs` here and
+`FC-Portal tests/a_gda_is_signed_after_the_scan.cjs`.

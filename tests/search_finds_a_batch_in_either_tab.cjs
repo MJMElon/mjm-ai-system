@@ -124,8 +124,21 @@ const ROWS = {
     filterLedger();
     await new Promise(r => setTimeout(r, 250));
     const note = document.getElementById('list-search-note');
-    const lit  = ['active', 'completed', 'amendment', 'tocheck']
-      .find(n => document.getElementById('tab-' + n) && document.getElementById('tab-' + n).className.includes('list-tab-active'));
+    /* THE SUB-TAB IS WHAT SOMEBODY WOULD SAY THEY ARE ON. Site Task, HQ Task
+       and 2nd Cull all live under To Audit and all three light `tab-amendment`
+       above them, so reading the top bar alone answered 'amendment' for every
+       one of them — which is why "To Check does not move either" was red over
+       a page that had not moved anybody anywhere. Ask the sub-bar first. */
+    const SUB = { 'sub-amendment': 'amendment', 'sub-batches': 'tocheck', 'sub-cull2': 'cull2' };
+    const subBar = document.getElementById('toaudit-sub');
+    const litSub = subBar && !subBar.classList.contains('hidden')
+      ? Object.keys(SUB).find(id => {
+          const el = document.getElementById(id);
+          return el && el.className.includes('list-tab-active');
+        }) : null;
+    const lit  = litSub ? SUB[litSub]
+      : ['active', 'completed', 'amendment', 'tocheck']
+          .find(n => document.getElementById('tab-' + n) && document.getElementById('tab-' + n).className.includes('list-tab-active'));
     return {
       /* The tab that is LIT, not the one asked for -- a search may have moved
          the page, and the lit chip is what somebody looking at it would say

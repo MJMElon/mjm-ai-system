@@ -16,7 +16,7 @@
     <script src="../shared/shared_tray_stock.js?v=2"></script>
     <!-- Is this batch finished? ONE rule, shared with Life of Seedlings, so
          the two lists cannot disagree about which batches are Completed. -->
-    <script src="../shared/shared_batch_completed.js"></script>
+    <script src="../shared/shared_batch_completed.js?v=2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <style>
@@ -360,7 +360,7 @@
         async function initLedger() {
             try {
                 // Fetch reception logs + every culling-related log type + transplant logs in parallel.
-                const [recRes, plantedRes, damagedRes, cull1Res, cull2Res, cull3Res, transplantRes, rejectRes, transferRes, rowVerifRes, stageVerifRes, trayRes, seedAuditRes, calRes, doRes, dtRes] = await Promise.all([
+                const [recRes, plantedRes, damagedRes, cull1Res, cull2Res, cull3Res, transplantRes, rejectRes, transferRes, rowVerifRes, stageVerifRes, trayRes, seedAuditRes, calRes, doRes, dtRes, txCardRes] = await Promise.all([
                     fetchAllRows(() => _supabase.from('shared_inventory_logs')
                         .select('*')
                         .eq('transaction_type', 'Seeds_Received')
@@ -451,6 +451,18 @@
                     fetchAllRows(() => _supabase.from('shared_inventory_logs')
                         .select('batch_name, quantity_change, created_at')
                         .eq('transaction_type', 'DTone_Nursery_Qty')
+                        .order('id', { ascending: true })).catch(() => ({ data: [] })),
+                    /* THE TRANSPLANT CARDS, for one thing only: the `DroneQty:`
+                       in the remark, which is HQ's own count of what went into
+                       the plot. Site Task raises a card whose drone count and
+                       tray total disagree — see shared_batch_completed.js,
+                       which holds the rule. A refusal leaves it out and the
+                       list behaves exactly as it did before, which is the
+                       fail-open every read on this page follows: a dropped
+                       connection must not invent work. */
+                    fetchAllRows(() => _supabase.from('shared_inventory_logs')
+                        .select('batch_name, plot_name, remark')
+                        .eq('transaction_type', 'Transplant_Card')
                         .order('id', { ascending: true })).catch(() => ({ data: [] }))
                 ]);
                 if (recRes.error) throw recRes.error;
@@ -548,7 +560,8 @@
                     rowVerifications:   rowVerifRes.data || [],
                     stageVerifications: stageVerifRes.data || [],
                     rejections:         rejectRes.data || [],
-                    calibrations:       calRes.data || []
+                    calibrations:       calRes.data || [],
+                    transplantCards:    (txCardRes && txCardRes.data) || []
                 });
                 const completedBatchNames = _finished.completed;
                 /* The rejections still outstanding — the automatic drone-map
@@ -669,6 +682,38 @@
                     const stage = String(r.plot_name || '').split('::')[0];
                     if (!stage) return;
                     (rejectedStages[r.batch_name] = rejectedStages[r.batch_name] || new Set()).add(stage);
+                });
+
+                /* ── HQ AND THE SITE DISAGREE ABOUT A TRANSPLANT ────────────
+
+                   The office: "audit queue-site task 也要包括 hq and site
+                   record对不到 transplant". A transplant card carries HQ's
+                   drone count and the tray rows under it carry what the
+                   nursery recorded; a gap between them is work to be done on
+                   the batch, and nothing raised it anywhere.
+
+                   IT JOINS THE SAME TWO MAPS everything else on Site Task
+                   goes through, rather than growing a list of its own — so
+                   the filter, the cell, the badge and the deep link into Tab
+                   3 all work with nothing else changed. A batch HQ sent back
+                   AND whose figures disagree is one row naming both.
+
+                   The rule is in shared_batch_completed.js; it is worked out
+                   live, so a gap settled by an approved adjustment — or by
+                   the trays being keyed right — comes off this list on the
+                   next load with nothing to press and nothing to clear. */
+                /* The stages HQ really SENT BACK, kept apart before the gap
+                   below joins the same map. A gap is a question about the
+                   figures, not a sign-off: the tab is still unchecked, so it
+                   stays on HQ Task as well (the office, over batch 278 B6:
+                   HQ has not checked it yet). Only a real rejection takes a
+                   stage off HQ Task. */
+                const sentBack = {};
+                Object.keys(rejectedStages).forEach(k => { sentBack[k] = new Set(rejectedStages[k]); });
+                const txMismatch = _finished.txMismatch || {};
+                Object.keys(txMismatch).forEach(batch => {
+                    (rejectedStages[batch] = rejectedStages[batch] || new Set()).add('transplanting');
+                    rejectedBatchNames.add(batch);
                 });
 
                 /* ── Tray Status ────────────────────────────────────────────
@@ -852,6 +897,11 @@
                     b.hasTransplant = transplantedBatchNames.has(b.batch_name);
                     b.hasRejection = rejectedBatchNames.has(b.batch_name);
                     b.rejectedStages = [...(rejectedStages[b.batch_name] || [])];
+                    /* The gap itself, so the chip can SAY it. A row reading
+                       "Transplanting →" and one reading "Transplanting +468"
+                       are the same row to the filter and two different rows
+                       to somebody deciding what to open first. */
+                    b.txGap = txMismatch[b.batch_name] || null;
                     /* WHAT IS FILLED IN AND STILL WAITING FOR SOMEBODY.
 
                        A report that has been keyed and not checked is invisible
@@ -870,7 +920,7 @@
                        back — so it stays on the To Do List and out of here,
                        and the two lists never ask for the same thing twice. */
                     const signed   = stageSigned[b.batch_name] || EMPTY_SET;
-                    const rejected = rejectedStages[b.batch_name] || EMPTY_SET;
+                    const rejected = sentBack[b.batch_name] || EMPTY_SET;
                     b.toCheck = TOCHECK_STAGES
                         .filter(s => filledStages[s].has(b.batch_name))
                         .filter(s => !signed.has(s)
@@ -2106,10 +2156,21 @@
                 // and stops the row's own click from also firing on the
                 // same tap (event.stopPropagation()).
                 const batchNameEsc = (b.batch_name || '').replace(/'/g, "\\'");
-                /* On the To Do List the row goes where the work is: the first
-                   report outstanding on it. Everywhere else a row opens the
-                   batch, which is what it has always done. */
-                const _firstStage = currentListTab === 'amendment' ? (b.rejectedStages || [])[0] : '';
+                /* On the To Do List and on HQ Task the row goes where the work
+                   is: the first report outstanding on it. Everywhere else a row
+                   opens the batch, which is what it has always done.
+
+                   HQ TASK JOINED IT THE DAY ITS CHIPS DID, and it is the pair
+                   of that change rather than a second one: the argument for the
+                   row going to the first outstanding report is that the cell is
+                   otherwise a run of small targets on a phone, and that became
+                   true of this tab the moment the chips were pressable. Left on
+                   Tab 1 it would also be the very complaint the office had just
+                   made — the row naming the report and not taking them to it. */
+                const _stageList = currentListTab === 'amendment' ? (b.rejectedStages || [])
+                                 : currentListTab === 'tocheck'   ? (b.toCheck || [])
+                                 : [];
+                const _firstStage = _stageList[0] || '';
                 const rowStage = _firstStage ? `, '${_firstStage}'` : '';
                 body.insertAdjacentHTML('beforeend', `
                     <tr class="hover:bg-[#f8f4ec] transition-colors batch-row cursor-pointer" onclick="openBatchDetail('${batchNameEsc}'${rowStage})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){openBatchDetail('${batchNameEsc}'${rowStage})}">
@@ -2158,13 +2219,32 @@
         /* The reports on this batch that are keyed and not yet signed off.
            Amber, not red: nothing is wrong with them, they are simply waiting
            for somebody — which is a different thing from the To Do List, and
-           has to look like a different thing. */
+           has to look like a different thing.
+
+           EACH CHIP IS THE WAY IN, exactly as on the To Do List beside it —
+           the office asked for it in one line, "HQ task的waiting to be
+           checked也是可以直接去到那个tab". It was a SPAN: the cell named the
+           report HQ is waiting on and then dropped them on Tab 1, which is
+           the whole of the sentence under amendmentCell, one tab along. The
+           deep link needed nothing built — every stage in TOCHECK_STAGES is
+           already in the detail page's TAB_OF_STAGE, which was checked rather
+           than assumed, so the chip only ever had to become a button.
+
+           WHAT MUST NOT MOVE IS THE COLOUR. Amber is this tab saying nobody
+           has done anything wrong; borrowing the To Do List's red along with
+           its gesture would make every unsigned report read as sent back. So
+           the hover is amber too. */
         function toCheckCell(b) {
             const stages = b.toCheck || [];
+            const batch = (b.batch_name || '').replace(/'/g, "\\'");
             if (!stages.length) return '<span class="text-[10px] font-black uppercase tracking-widest text-[#8a7a68]">—</span>';
-            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey =>
-                `<span class="inline-block px-2 py-1 rounded-lg bg-[#fffaf0] border border-[#e8b84b] text-[#a8742a] text-[10px] font-black uppercase tracking-widest">${
-                    AMEND_STAGE_LABEL[sKey] || sKey}</span>`).join('') + '</div>';
+            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey => {
+                const label = AMEND_STAGE_LABEL[sKey] || sKey;
+                return `<button type="button"
+                    onclick="event.stopPropagation();openBatchDetail('${batch}', '${sKey}')"
+                    title="Open this batch on the ${label} report"
+                    class="inline-block px-2 py-1 rounded-lg bg-[#fffaf0] border border-[#e8b84b] text-[#a8742a] text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-[#a8742a] hover:text-white hover:border-[#a8742a] transition-colors">${
+                    label} →</button>`; }).join('') + '</div>';
         }
 
         /* EACH CHIP IS THE WAY IN. A list that names the report and then
@@ -2185,12 +2265,32 @@
                 // admit that than to print nothing and look like a clean batch.
                 return '<span class="text-[10px] font-black uppercase tracking-widest text-[#a83020]">Sent back — open to see where</span>';
             }
-            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey =>
-                `<button type="button"
+            /* THE CHIP CARRIES NO FIGURE. It read "Transplanting +468" for a
+               day and the office took the number off in three words — "+468
+               不需要" — so a transplant gap is the same chip as every other
+               stage, down to the arrow. They are right about what this column
+               is read for: WHICH report to go and open, one word per chip, a
+               row at a glance. The figure is on the card, which is one press
+               away and is where it can be acted on.
+
+               IT IS STILL IN THE HOVER, which costs no room and is the one
+               thing a chip reading "Transplanting" cannot say: the plot, HQ's
+               drone count and the site's trays. A removal that took the
+               sentence with it would leave the office opening the batch to
+               find out what the chip is about. */
+            const gaps = b.txGap || [];
+            const gapTitle = gaps.map(g =>
+                `${g.plot}: drone ${g.drone.toLocaleString()}, trays ${g.trays.toLocaleString()}`
+                + (g.adj ? ` + adjustment ${g.adj > 0 ? '+' : ''}${g.adj.toLocaleString()}` : '')
+                + ` — ${g.gap > 0 ? '+' : ''}${g.gap.toLocaleString()} out`).join(' | ');
+            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey => {
+                const isGap = sKey === 'transplanting' && gaps.length;
+                const label = AMEND_STAGE_LABEL[sKey] || sKey;
+                return `<button type="button"
                     onclick="event.stopPropagation();openBatchDetail('${batch}', '${sKey}')"
-                    title="Open this batch on the ${(AMEND_STAGE_LABEL[sKey] || sKey)} report"
+                    title="${isGap ? `HQ and the site do not agree — ${gapTitle.replace(/"/g, '&quot;')}` : `Open this batch on the ${label} report`}"
                     class="inline-block px-2 py-1 rounded-lg bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-[#a83020] hover:text-white hover:border-[#a83020] transition-colors">${
-                    AMEND_STAGE_LABEL[sKey] || sKey} →</button>`).join('') + '</div>';
+                    label} →</button>`; }).join('') + '</div>';
         }
 
         // Search now drives a re-render (so the filtered results paginate correctly).

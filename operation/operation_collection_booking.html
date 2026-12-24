@@ -1031,6 +1031,36 @@ function _alLiveBalances(als, dos) {
     return (Number(a.balance_quantity) || 0) > 0;
   });
 }
+/* AN OPEN GDA CAN BE BOOKED. A Goods Delivery Acknowledgment is a
+   shortage the customer is still owed, so the bookable figure of its AL is
+   the AL balance plus every GDA not yet signed (al_booking_availability in
+   shared/RUN_ME_goods_delivery_acknowledgment.sql says the same). An AL with
+   nothing left but a GDA is brought back onto the list, Collected included.
+   No GDA table yet answers nothing. */
+async function _alAddOpenGDA(loaded) {
+  try {
+    var r = await _supabase.from('shared_gda').select('al_number, total_qty').eq('status', 'open');
+    if (r.error || !(r.data || []).length) return;
+    var add = {};
+    r.data.forEach(function (g) { if (g.al_number) add[g.al_number] = (add[g.al_number] || 0) + (Number(g.total_qty) || 0); });
+    alData.forEach(function (a) { if (add[a.al_number]) { a.balance_quantity = (Number(a.balance_quantity) || 0) + add[a.al_number]; a._gdaQty = add[a.al_number]; delete add[a.al_number]; } });
+    var missing = Object.keys(add);
+    if (!missing.length) return;
+    var byNo = {};
+    (loaded || []).forEach(function (a) { byNo[a.al_number] = a; });
+    var need = missing.filter(function (n) { return !byNo[n]; });
+    if (need.length) {
+      var q = await _supabase.from('shared_al_orders').select('*').in('al_number', need);
+      (q.data || []).forEach(function (a) { byNo[a.al_number] = a; });
+    }
+    missing.forEach(function (n) {
+      var a = byNo[n];
+      if (!a || a.status === 'Cancelled' || a.status === 'Closed') return;
+      a.balance_quantity = add[n]; a._gdaQty = add[n];
+      alData.push(a);
+    });
+  } catch (_) { /* no GDA table yet */ }
+}
 async function loadALData() {
   try {
     var results = await Promise.all([
@@ -1050,6 +1080,7 @@ async function loadALData() {
       alData = als.filter(function (a) { return (Number(a.balance_quantity) || 0) > 0; });
     }
     plotsData = (results[1] && results[1].data) || [];
+    await _alAddOpenGDA(als);
   } catch(e) {
     console.error('loadALData error:', e);
     alData = [];

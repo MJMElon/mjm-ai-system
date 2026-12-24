@@ -54,15 +54,15 @@
   "shared/shared_tray_stock.js@2": "2223e399a567",
   "shared/shared_month_lock.js@1": "9e3840e2e7dd",
   "shared/shared_return_notes.js@4": "85d9631b56a3",
-  "shared/shared_batch_completed.js@1": "6ac4523c69b4",
+  "shared/shared_batch_completed.js@2": "f7239c890f45",
   "shared/shared_stock_analysis.js@3": "36ec80ad6679",
   "shared/shared_cf_select.js@3": "9c056b80d21e",
   "shared/shared_collection_slots.js@20261119b": "5f0b36574f7c",
   "shared/shared_bird_eye.js@5": "b23c6467c99e",
   "operation/operation_return_notes.js@10": "e175ad33f3a9",
   "operation/operation_stock_sales.js@35": "97c9e93d8991",
-  "pms/pms_styles.css@20261125a": "178eda04e5bc",
-  "pms/pms_app.js@20261124b": "ebf6d9d0ea32",
+  "pms/pms_styles.css@20261223a": "b0ddec7925cb",
+  "pms/pms_app.js@20261223a": "d0e1b43ed84e",
   "reporting/report_menu.js@2": "d3581b02eb2b",
   "reporting/report_sidebar.js@2": "ec1aa56ffda3"
 }
