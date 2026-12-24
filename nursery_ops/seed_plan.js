@@ -346,6 +346,22 @@
     out.forEach(g => { g.pct = g.total > 0 ? Math.round(g.have / g.total * 1000) / 10 : 0; });
     return out;
   }
+  // Breed first: the supplier groups gathered under their breed family, so one
+  // breed bought from two suppliers is one block. Blocks keep the order of
+  // their earliest group, suppliers inside keep theirs.
+  function scheduleBreeds(rows) {
+    const k = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const by = new Map(), out = [];
+    scheduleGroups(rows).forEach(g => {
+      const fam = breedGroup(g.breed, '');
+      const key = fam !== 'OTHER' ? fam : k(g.breed);
+      let b = by.get(key);
+      if (!b) { b = { key, fam, breeds: [], groups: [], rows: 0 }; by.set(key, b); out.push(b); }
+      g.breeds.forEach(x => { if (!b.breeds.some(y => k(y) === k(x))) b.breeds.push(x); });
+      b.groups.push(g); b.rows += g.rows.length;
+    });
+    return out;
+  }
 
   /* ── The PLANNING GRID, as the office Seeds Order Planning sheet ────
      Columns are months. Everything the system already knows is worked out;
@@ -455,6 +471,6 @@
 
   global.MJMSeedPlan = { key, ymOf, shiftYM, supplierOf, receptions, sameSupplier, match, MATCH_DAYS, LINK_FROM, linkFrom,
     deliveryState, orderState, DEFAULTS, settingsOf, seedsFor, monthRows,
-    BREEDS, breedGroup, addMonths, ipState, scheduleYear, scheduleGroups, GRID_ROWS, planGrid, yearly };
+    BREEDS, breedGroup, addMonths, ipState, scheduleYear, scheduleGroups, scheduleBreeds, GRID_ROWS, planGrid, yearly };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.MJMSeedPlan;
 })(typeof window !== 'undefined' ? window : globalThis);
