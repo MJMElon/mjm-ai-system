@@ -16165,6 +16165,10 @@ Thank you.`;
                 const nilCull = (_n.culled || 0) === 0;
                 const autoCulled = _n.culled;
                 const cullVal  = autoCulled;
+                /* A "-R" plot that sent seedlings on shows no 3rd Culled
+                   figure and no rate — see t6NoCullFigure, which the two
+                   live painters ask off the row's own data-pr/data-moved. */
+                const noCull   = t6NoCullFigure(p.isTransferRow, moved);
 
                 // A plain "🌿 Main" is the default for almost every row and adds
                 // nothing next to the plot name — only show the type label when
@@ -16214,7 +16218,8 @@ Thank you.`;
                    and the date is a date box. With nothing left that only the
                    open half could do, the open half has nothing left to be. */
                 rowContainer.insertAdjacentHTML('beforeend', `
-                    <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden">
+                    <div id="${rowId}" class="t6-plot-row${rowLocked ? ' mjm-locked' : ''} border ${rowBg} rounded-xl overflow-hidden"
+                         data-pr="${p.isTransferRow ? 1 : 0}" data-moved="${moved}">
                         <div class="t6-pr-view grid grid-cols-2 ${rowGrid} gap-3 px-4 py-3 items-center t-tidy">
                             <!-- No From Plot column on a -R row any more: hovering the
                                  Transferred figure says where each lot came from, with
@@ -16316,14 +16321,16 @@ Thank you.`;
                                  it. The value lives on a hidden input because every calc, the
                                  mismatch check and the save read .t6-culled-input by class;
                                  the visible cell shows it thousands-formatted, which a number
-                                 input cannot do. A "-R" row has no cell here — its figure is
-                                 in the column before. -->
+                                 input cannot do. Both kinds of row draw this cell — a "-R"
+                                 row kept its figure in the column before until the two grids
+                                 were made one — and a "-R" row that SENT seedlings on draws
+                                 a dash here instead. See t6NoCullFigure. -->
                             ${`
                             <div>
                                 <div class="text-[9px] font-black uppercase lg:hidden mb-0.5"><span class="text-[#4a7a2e]">Plot Balance</span> <span class="text-[#a83020]">/ 3rd Culled</span></div>
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
                                 <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
-                                     title="Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
+                                     title="${noCull ? 'This plot sent seedlings on, so what is left here is not a 3rd cull figure and the rate would not be a cull rate. See Transfer Amount beside it.' : 'Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.'}">${noCull || cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
                                 <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
                             </div>`}
 
@@ -16631,6 +16638,58 @@ Thank you.`;
             return { dead2, sales, bal, lost, retOut, culled: dead2 + bal };
         }
 
+        /* A "-R" PLOT THAT SENT SEEDLINGS ON HAS NO 3RD CULL FIGURE TO SHOW.
+
+           The office, over two P-R rows: "if transfer column amount is 0 &
+           got sales, 3rd culling column show number. if transfer column with
+           value, 3rd culling column is '-'", and the reason in their own
+           words — "因为只有卖完出去的 %才是属实的 如果有transfer出去导致变0，
+           那这个0就不是3rd cull".
+
+           THEY ARE RIGHT ABOUT WHAT THE FIGURE MEANS, and the live ledger
+           says how common it is: of the 48 batch-and-plot pairs where a "-R"
+           plot sent seedlings on, 39 carry a 3rd culling saved at NOUGHT.
+           Read off that column the nought says "we culled none of them",
+           when what happened is that the crop left for another plot and
+           there was nothing here to cull. THE RATE IS WORSE THAN THE FIGURE:
+           it is balance over transplanted, so once seedlings have left, the
+           denominator counts ground the plot no longer holds and the
+           percentage is not a cull rate at all.
+
+           IT IS THE DISPLAY AND NEVER THE SAVE, which is the one thing to
+           know before changing anything here. The hidden .t6-culled-input
+           keeps its value, saveTab6 writes exactly the row it always wrote,
+           and the Summary Report, Life of Seedlings, the maintenance link
+           and the Completed rule do not move. They cannot: a 3rd culling row
+           at nought is what tells the batch report that plot is finished,
+           and 39 of them are already in the ledger — refusing to write one
+           would stop those batches ever reaching Completed. What the dash
+           takes away is a CLAIM, not a figure, and the row still says in
+           full what came in, what was sold and what was sent on, so the
+           arithmetic is all on screen either way.
+
+           WHAT IT COSTS, named rather than buried: 9 pairs carry a real
+           culled figure beside a transfer out — 1,126 seedlings, most of
+           them flown and drone-counted — and those read a dash here now.
+           The figure is still saved, still on every report, and on those
+           rows the Drone Map column carries the count.
+
+           MAIN ROWS ARE NOT IN IT. A main plot sending its good seedlings to
+           a "-R" plot and culling the rest is what a 3rd culling IS, so
+           there the balance is genuinely what was culled. The office said
+           "for pr culling" and meant it.
+
+           The two FACTS ride on the row (data-pr, data-moved) and the RULE
+           is this one function, because the figure is painted from three
+           places and a second copy of the test is how two of them come to
+           disagree. */
+        function t6NoCullFigure(isPr, moved) {
+            return !!isPr && (parseInt(moved) || 0) > 0;
+        }
+        function t6RowNoCull(row) {
+            return !!row && t6NoCullFigure(row.dataset.pr === '1', row.dataset.moved);
+        }
+
         /* What a plot has left to MOVE, as opposed to what it has left to cull.
            Transplanted less Sales, and deliberately not less the 2nd cull: the
            seedlings that can still be sent somewhere are the ones standing in
@@ -16834,10 +16893,20 @@ Thank you.`;
 
             // 3rd Culled: the hidden input is the value every calc and the
             // save read; these two cells are the same number made readable.
+            //
+            // A "-R" row that sent seedlings on reads a dash instead — the
+            // INPUT is untouched and still saves, it is the claim that goes.
+            // See t6NoCullFigure for why, and for what it costs.
             const culled = val('.t6-culled-input');
-            const shown  = culled === '' ? '—' : t6Fmt(parseInt(culled) || 0);
+            const noCull = t6RowNoCull(row);
+            const shown  = (noCull || culled === '') ? '—' : t6Fmt(parseInt(culled) || 0);
             const cd = row.querySelector('.t6-culled-display');
-            if (cd) cd.innerText = shown;
+            if (cd) {
+                cd.innerText = shown;
+                cd.title = noCull
+                    ? 'This plot sent seedlings on, so what is left here is not a 3rd cull figure and the rate would not be a cull rate. See Transfer Amount beside it.'
+                    : 'Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.';
+            }
             // A "-R" row carries its 3rd Culled figure in the third cell.
             const rd = row.querySelector('.t6-rcull-display');
             if (rd) rd.innerText = shown;
@@ -18117,15 +18186,23 @@ Thank you.`;
             });
             const n = t6AutoNumbers(p, moved);
 
+            /* What this row has SENT, on the row itself, so the two painters
+               below can ask t6NoCullFigure without walking the transfer list
+               a second time. Written here because this is the one place the
+               figure changes — a second writer of it is a second answer. */
+            rowEl.dataset.moved = moved;
+
             const balEl = rowEl.querySelector('.t6-balance');
             if (balEl) balEl.value = n.bal;
             // The visible cell is the transfer amount now; Balance is still
             // computed and still drives the culled qty, it just no longer
             // takes up a column to repeat what the next column says.
-            // A "-R" plot shows its 3rd Culled figure in the column a main plot
-            // uses for Transfer Amount, so it follows the same recalculation.
+            // .t6-rcull-display is the cell a "-R" row kept its 3rd Culled
+            // figure in while P-R had a grid of its own. No markup draws it
+            // now; it asks t6NoCullFigure all the same, so reviving the cell
+            // cannot revive it saying the wrong thing.
             const rcull = rowEl.querySelector('.t6-rcull-display');
-            if (rcull) rcull.innerText = n.culled === '' ? '—' : t6Fmt(n.culled);
+            if (rcull) rcull.innerText = (t6RowNoCull(rowEl) || n.culled === '') ? '—' : t6Fmt(n.culled);
 
             const movedDisp = rowEl.querySelector('.t6-moved-display');
             if (movedDisp) {
@@ -18155,15 +18232,19 @@ Thank you.`;
             const cullVal      = row.querySelector('.t6-culled-input').value;
             const culled       = parseInt(cullVal) || 0;
             const cullCell     = document.getElementById(`${rowId}-cullrate`);
+            /* A "-R" row that sent seedlings on shows neither the figure nor
+               the rate — see t6NoCullFigure. Asked here as well as in
+               t6PaintPlotRow because this function owns the RATE cell and
+               that one owns the figure; one cell, one owner, one rule. */
+            const noCull       = t6RowNoCull(row);
             // Mirror the raw hidden value into the formatted display cell.
             const cullDisp     = row.querySelector('.t6-culled-display');
-            if (cullDisp) cullDisp.innerText = (cullVal === '' || isNaN(culled)) ? '—' : culled.toLocaleString();
+            if (cullDisp) cullDisp.innerText = (noCull || cullVal === '' || isNaN(culled)) ? '—' : culled.toLocaleString();
 
-            /* A "-R" row has no rate cell — its column asks "Culled?" instead —
-               so this is written only where there is somewhere to write it.
+            /* The rate is written only where there is somewhere to write it.
                The arithmetic above is unchanged and still feeds the save. */
             if (cullCell) {
-                if (cullVal !== '' && transplanted > 0) {
+                if (!noCull && cullVal !== '' && transplanted > 0) {
                     const cullPct = ((culled / transplanted) * 100).toFixed(2);
                     cullCell.innerText = cullPct + '%';
                     // Always red to match 2nd culling style
