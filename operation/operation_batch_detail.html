@@ -2322,7 +2322,7 @@
                                         <span>Main Plot</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent to another plot, added up from its lines on the Transfer Data tab. Keyed there, shown here.">Transfer Amount</span>
-                                        <span class="text-[#a83020]" title="Auto: 2nd Culled + Balance, with the rate below it">3rd Culled</span>
+                                        <span class="text-[#4a7a2e]" title="Plot Balance: what is still standing on the plot, with its rate below it. Red and marked culled once a drone map and its count are in.">Plot Balance</span>
                                         <span>Drone Map</span>
                                         <span>Date</span>
                                     </div>
@@ -2437,7 +2437,7 @@
                                         <span>Plot Reserved</span>
                                         <span class="text-[#3a7ab4]" title="Sold qty from Customer Order Monitoring - Delivery Note (DO) collection details, matched by plot + batch. CAL-… calibration DOs are included; only cancelled DOs are excluded. Click a figure to see the DOs behind it.">Sales</span>
                                         <span class="text-[#0891b2]" title="How many seedlings this plot sent on to another plot, from its lines on the Transfer Data list.">Transfer Amount</span>
-                                        <span class="text-[#a83020]" title="Auto: what is standing after sales and transfers, with the rate below it">3rd Culled</span>
+                                        <span class="text-[#4a7a2e]" title="Plot Balance: what is still standing on the plot, with its rate below it. Red and marked culled once a drone map and its count are in.">Plot Balance</span>
                                         <span>Drone Map</span>
                                         <span>Date</span>
                                     </div>
@@ -16271,11 +16271,12 @@ Thank you.`;
                                  in the column before. -->
                             ${`
                             <div>
-                                <div class="text-[9px] font-black text-[#a83020] uppercase lg:hidden mb-0.5">3rd Culled</div>
+                                <div class="text-[9px] font-black text-[#4a7a2e] uppercase lg:hidden mb-0.5">Plot Balance</div>
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
-                                <div class="text-base font-black text-[#a83020] tabular-nums t6-culled-display t6-v-culled"
-                                     title="Auto-calculated: 2nd Culled + Balance">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
-                                <div class="text-[11px] font-black text-[#8a7a68] tabular-nums t6-cull-rate-cell t6-v-rate" id="${rowId}-cullrate">—</div>
+                                <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
+                                     title="Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
+                                <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
+                                <div class="t6-culled-tag hidden text-[9px] font-black text-[#a83020] uppercase tracking-widest">culled</div>
                             </div>`}
 
                             <!-- DRONE MAP — the quantity and the file, side by side on the row.
@@ -16833,8 +16834,31 @@ Thank you.`;
                 if (c) _t6PaintOneChip(c, t6DocsForDay(rowId, day), true);
             }
             const chip = document.getElementById(`${rowId}-doc-chip`);
-            if (!chip) return;
-            _t6PaintOneChip(chip, t6DocsForDay(rowId, 0), false);
+            if (chip) _t6PaintOneChip(chip, t6DocsForDay(rowId, 0), false);
+            // Every route that attaches, replaces or removes a map ends here,
+            // so the 3rd Culled colour follows the map without its own hook.
+            t6PaintCullTone(rowId);
+        }
+
+        /* THE 3RD CULLED CELL SAYS WHAT IT IS. One rule, one place.
+           A row with a drone map AND its count entered has been flown and
+           counted, so the figure is what was culled: red, with its rate and
+           a small "culled" under it. A row with neither is still what is
+           standing on the plot — its Plot Balance — and reads green. The
+           column heading is Plot Balance in green either way. */
+        function t6PaintCullTone(rowId) {
+            const row = document.getElementById(rowId);
+            if (!row) return;
+            const flown = t6DocsOf(rowId).length > 0
+                       && String(row.querySelector('.t6-map-qty')?.value ?? '').trim() !== '';
+            const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]';
+            ['.t6-culled-display', '.t6-rcull-display', '.t6-cull-rate-cell'].forEach(sel => {
+                row.querySelectorAll(sel).forEach(el => {
+                    el.classList.remove(RED, GREEN);
+                    el.classList.add(flown ? RED : GREEN);
+                });
+            });
+            row.querySelectorAll('.t6-culled-tag').forEach(el => el.classList.toggle('hidden', !flown));
         }
         function _t6PaintOneChip(chip, docs, isDay) {
             const doc = docs[0];
@@ -18096,10 +18120,11 @@ Thank you.`;
                     const cullPct = ((culled / transplanted) * 100).toFixed(2);
                     cullCell.innerText = cullPct + '%';
                     // Always red to match 2nd culling style
-                    cullCell.className = 'text-[11px] font-black text-[#a83020] whitespace-nowrap t6-cull-rate-cell';
+                    // Colour is t6PaintCullTone's job, not this one's.
+                    cullCell.className = 'text-[11px] font-black whitespace-nowrap t6-cull-rate-cell';
                 } else {
                     cullCell.innerText   = '—';
-                    cullCell.className   = 'text-[11px] font-black text-[#8a7a68] whitespace-nowrap t6-cull-rate-cell';
+                    cullCell.className   = 'text-[11px] font-black whitespace-nowrap t6-cull-rate-cell';
                 }
             }
 
