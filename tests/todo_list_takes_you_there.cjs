@@ -146,12 +146,20 @@ async function open(browser, url, review) {
       const el = document.getElementById(i);
       return !!el && el.style.display !== 'none';
     }, id);
-    check('without the tick the chip is hidden', await shown('tab-tocheck'), false);
-    check('and the To Do List is not', await shown('tab-amendment'), true);
+    /* HQ TASK IS A SUB-TAB NOW. The three lists moved under To Audit, so the
+       chip is `sub-batches` and `tab-tocheck` is null — which `shown()` reads
+       as hidden, so this check was passing for the wrong reason and its pair
+       below was failing. Read what the page has. */
+    check('without the tick the chip is hidden', await shown('sub-batches'), false);
+    check('and Site Task is not', await shown('sub-amendment'), true);
     /* However somebody gets there — a restored session, the address bar, a
-       button drawn before the permissions were read. */
+       button drawn before the permissions were read. It lands on SITE TASK,
+       not Active: that was the answer while HQ Task was a tab of its own, and
+       applyListTabAccess sends it to `amendment` now. Which is right —
+       somebody who may not CHECK can still do the work on the list beside
+       it, so the nearest open door is the better place to be put. */
     const landed = await page.evaluate(() => { switchListTab('tocheck'); return currentListTab; });
-    check('asking for it anyway lands on Active', landed, 'active');
+    check('asking for it anyway lands on Site Task', landed, 'amendment');
     await page.close();
   }
   {
@@ -159,7 +167,7 @@ async function open(browser, url, review) {
     await page.waitForTimeout(4000);
     check('with the tick it is there',
           await page.evaluate(() => {
-            const el = document.getElementById('tab-tocheck');
+            const el = document.getElementById('sub-batches');
             return !!el && el.style.display !== 'none';
           }), true);
     check('and it opens', await page.evaluate(() => { switchListTab('tocheck'); return currentListTab; }), 'tocheck');

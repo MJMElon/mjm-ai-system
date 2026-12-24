@@ -4481,7 +4481,64 @@ sign", which is a question only somebody who may sign has; for everybody else
 it is a list of other people's work with nothing on it they can do. Gated on
 `batch` / `review`, the same tick as Approve and Edit on Adjustments, hidden
 rather than disabled, and a session left on the tab is moved off it. Access
-fails OPEN as everywhere else, so an unconfigured login still sees it.
+fails OPEN as everywhere else, so an unconfigured login still sees it. **A
+login without the tick that asks for it anyway lands on SITE TASK**, not
+Active — that was the answer while HQ Task was a tab of its own, and
+`applyListTabAccess` sends it to `amendment` now that the three lists live
+under To Audit. Which is right: somebody who may not CHECK can still do the
+work on the list beside it, so the nearest open door is the better place to
+be put.
+
+### AND ITS CHIPS ARE A WAY IN TOO, which took a year to say out loud
+
+The office, in one line: *"HQ task的waiting to be checked也是可以直接去到那个
+tab"*.
+
+**IT IS THE SENTENCE TWO PARAGRAPHS UP, ASKED OF THE OTHER LIST.** The To Do
+List's chips have opened the report they name since the day that rule was
+written — *"a list that names the report and does not open it has told
+somebody where to go without taking them"* — and `toCheckCell` was a `<span>`
+the whole time. So the one tab whose entire job is *go and check this* named
+the report and dropped the checker on Tab 1.
+
+**THE DEEP LINK NEEDED NOTHING BUILT, which was CHECKED rather than
+assumed:** every key in `TOCHECK_STAGES` is already in the detail page's
+`TAB_OF_STAGE`, so the chip only ever had to become a button.
+
+Three things in it, and two are rules this file already has:
+
+- **THE COLOUR DOES NOT MOVE.** Amber is this tab saying nobody has done
+  anything wrong — *"a different thing from the To Do List, and has to look
+  like a different thing"*, which is `toCheckCell`'s own comment. Borrowing
+  the red list's GESTURE must not borrow its RED, or every unsigned report
+  reads as sent back. The hover is amber too, and the test asserts the red is
+  absent as hard as it asserts the chip is a button.
+- **THE ROW JOINED IT THE SAME DAY, and it is the pair of the change rather
+  than a second one.** The argument for a To Do row going to the first thing
+  outstanding is that the cell is otherwise a run of small targets on a
+  phone, and that became true of this tab the moment the chips were
+  pressable. Left on Tab 1 the row would also be the very complaint the
+  office had just made.
+- **A chip is still the stage and an arrow and nothing else** — the figure
+  came off the Site Task chip three days earlier (*"+468 不需要"*) and this
+  one never had one.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline.
+
+`tests/tocheck_list.cjs` is 44 checks and **6 fail on the previous page**.
+**IT HAD BEEN DYING, and that is the find worth more than the change**: it
+asked for `tab-tocheck`, which has not existed since the three lists moved
+under To Audit, so it threw on the line under the first reader and **every
+check in the file went unasked**. Two neighbours were stale the same way and
+are repaired with it — `todo_list_takes_you_there` (two reds, one of which
+was *passing* for the wrong reason, a `getElementById` that answers null
+reading as "hidden") and `search_finds_a_batch_in_either_tab`, whose
+lit-tab reader asked the TOP bar, so all three sub-tabs answered
+`amendment` and *"To Check does not move either"* was red over a page that
+had moved nobody. **A stale red is worse than no check**, because nobody can
+tell it from a real one; all three had been reported as "pre-existing" for
+weeks.
 
 **One step failing must not take the ones after it down.** The bootstrap runs
 `initDetail` → `syncBatchHeader` → `MJMReview.boot` → `openRequestedStage`
@@ -17639,6 +17696,29 @@ system knows filled in, what only they know keyed by hand.
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
 
 **The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
+
+## Tab 6: the CULLED tag is GONE, and the HEADING says it instead
+
+**Do not put it back.** The office asked for that word smaller three times in
+one afternoon — *"culled 再小一点"*, then *"再小"*, then *"再小"* — and the
+third one is what showed that shrinking it was never the answer: **9px, 8px
+and 7px are three sizes of a word that does not belong in the cell at all.**
+The column heading reads **Plot Balance /** in green over **3rd Culled** in
+red, so the two states are named once, at the top, in the colours the figure
+itself wears — and the cell is the figure and its rate, which is what the
+column is read for.
+
+**THAT IS THE LESSON RATHER THAN THE PIXELS, and this file has it twice over
+one tab along**: *a sentence explaining a figure that should not be there is
+the screen arguing for it*. Three answers in a row that were each a true
+response to the question asked, and none of them the thing to do.
+
+**IT WAS BUILT TWICE, IN TWO SESSIONS, ON THE SAME AFTERNOON** — one shrank
+it to 7px and wrote up why that was below the page's own floor, the other
+removed it and moved the word into the heading. The removal is what shipped,
+and the 7px half was dropped rather than merged beside it: two answers to one
+sentence from the office is the fault this file has a heading about. **Check
+`origin/main` before answering a 再小 of your own.**
 
 ## Tab 6: a -R row is a Main Culling row with a From Plot column
 

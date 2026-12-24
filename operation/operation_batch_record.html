@@ -2148,10 +2148,21 @@
                 // and stops the row's own click from also firing on the
                 // same tap (event.stopPropagation()).
                 const batchNameEsc = (b.batch_name || '').replace(/'/g, "\\'");
-                /* On the To Do List the row goes where the work is: the first
-                   report outstanding on it. Everywhere else a row opens the
-                   batch, which is what it has always done. */
-                const _firstStage = currentListTab === 'amendment' ? (b.rejectedStages || [])[0] : '';
+                /* On the To Do List and on HQ Task the row goes where the work
+                   is: the first report outstanding on it. Everywhere else a row
+                   opens the batch, which is what it has always done.
+
+                   HQ TASK JOINED IT THE DAY ITS CHIPS DID, and it is the pair
+                   of that change rather than a second one: the argument for the
+                   row going to the first outstanding report is that the cell is
+                   otherwise a run of small targets on a phone, and that became
+                   true of this tab the moment the chips were pressable. Left on
+                   Tab 1 it would also be the very complaint the office had just
+                   made — the row naming the report and not taking them to it. */
+                const _stageList = currentListTab === 'amendment' ? (b.rejectedStages || [])
+                                 : currentListTab === 'tocheck'   ? (b.toCheck || [])
+                                 : [];
+                const _firstStage = _stageList[0] || '';
                 const rowStage = _firstStage ? `, '${_firstStage}'` : '';
                 body.insertAdjacentHTML('beforeend', `
                     <tr class="hover:bg-[#f8f4ec] transition-colors batch-row cursor-pointer" onclick="openBatchDetail('${batchNameEsc}'${rowStage})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){openBatchDetail('${batchNameEsc}'${rowStage})}">
@@ -2200,13 +2211,32 @@
         /* The reports on this batch that are keyed and not yet signed off.
            Amber, not red: nothing is wrong with them, they are simply waiting
            for somebody — which is a different thing from the To Do List, and
-           has to look like a different thing. */
+           has to look like a different thing.
+
+           EACH CHIP IS THE WAY IN, exactly as on the To Do List beside it —
+           the office asked for it in one line, "HQ task的waiting to be
+           checked也是可以直接去到那个tab". It was a SPAN: the cell named the
+           report HQ is waiting on and then dropped them on Tab 1, which is
+           the whole of the sentence under amendmentCell, one tab along. The
+           deep link needed nothing built — every stage in TOCHECK_STAGES is
+           already in the detail page's TAB_OF_STAGE, which was checked rather
+           than assumed, so the chip only ever had to become a button.
+
+           WHAT MUST NOT MOVE IS THE COLOUR. Amber is this tab saying nobody
+           has done anything wrong; borrowing the To Do List's red along with
+           its gesture would make every unsigned report read as sent back. So
+           the hover is amber too. */
         function toCheckCell(b) {
             const stages = b.toCheck || [];
+            const batch = (b.batch_name || '').replace(/'/g, "\\'");
             if (!stages.length) return '<span class="text-[10px] font-black uppercase tracking-widest text-[#8a7a68]">—</span>';
-            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey =>
-                `<span class="inline-block px-2 py-1 rounded-lg bg-[#fffaf0] border border-[#e8b84b] text-[#a8742a] text-[10px] font-black uppercase tracking-widest">${
-                    AMEND_STAGE_LABEL[sKey] || sKey}</span>`).join('') + '</div>';
+            return '<div class="flex flex-wrap gap-1">' + stages.map(sKey => {
+                const label = AMEND_STAGE_LABEL[sKey] || sKey;
+                return `<button type="button"
+                    onclick="event.stopPropagation();openBatchDetail('${batch}', '${sKey}')"
+                    title="Open this batch on the ${label} report"
+                    class="inline-block px-2 py-1 rounded-lg bg-[#fffaf0] border border-[#e8b84b] text-[#a8742a] text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-[#a8742a] hover:text-white hover:border-[#a8742a] transition-colors">${
+                    label} →</button>`; }).join('') + '</div>';
         }
 
         /* EACH CHIP IS THE WAY IN. A list that names the report and then

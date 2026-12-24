@@ -299,12 +299,16 @@ const ROWS = {
   await page.goto(`http://localhost:${port}/operation/operation_batch_record.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(5000);
 
+  /* THIS LIST IS A SUB-TAB NOW, not a tab of its own. It moved under To Audit
+     with Site Task and 2nd Cull beside it, and this reader was still asking
+     for `tab-tocheck` — which is null, so the whole file DIED on the line
+     under it and every check below went unasked. Read what the page has. */
   const chip = await page.evaluate(() => {
-    const el = document.getElementById('tab-tocheck');
+    const el = document.getElementById('sub-batches');
     const bar = el && el.parentElement;
     const order = bar ? [...bar.children].map(b => b.id) : [];
     return { there: !!el, label: el ? el.innerText.replace(/\s+/g, ' ').trim() : '',
-             afterAmendment: order.indexOf('tab-tocheck') === order.indexOf('tab-amendment') + 1 };
+             afterAmendment: order.indexOf('sub-batches') === order.indexOf('sub-amendment') + 1 };
   });
 
   const computed = await page.evaluate(() =>
@@ -316,7 +320,28 @@ const ROWS = {
     const head = [...document.querySelectorAll('#ledger-head-row th')].map(t => t.innerText.trim());
     const rows = [...document.querySelectorAll('#ledger-body tr')].map(r =>
       [...r.children].map(c => (c.textContent || '').replace(/\s+/g, ' ').trim()));
-    return { head, rows, lit: document.getElementById('tab-tocheck').className.includes('list-tab-active') };
+    /* THE SAME GESTURE AS THE TO DO LIST — the office asked for it in one
+       line, "HQ task的waiting to be checked也是可以直接去到那个tab". What is
+       read is the CALL each chip makes and the class it wears, not the
+       navigation, which would take the page away from under the test. The
+       third column is the cell; the row's own delete button is elsewhere. */
+    const chips = [...document.querySelectorAll('#ledger-body td:nth-child(3) button')];
+    const lit = document.getElementById('sub-batches');
+    return {
+      head, rows,
+      lit: !!lit && lit.className.includes('list-tab-active'),
+      chips: chips.map(b => b.getAttribute('onclick') || ''),
+      chipCls: chips.map(b => b.getAttribute('class') || ''),
+      /* Keyed by BATCH, never by position: the list sorts itself, so a row
+         read as `tr[0]` is a check about whatever happened to sort first. */
+      rowClick: Object.fromEntries([...document.querySelectorAll('#ledger-body tr')]
+        .map(r => [(r.children[0] || {}).textContent ? r.children[0].textContent.trim() : '',
+                   r.getAttribute('onclick') || ''])),
+      cellChips: Object.fromEntries([...document.querySelectorAll('#ledger-body tr')]
+        .map(r => [(r.children[0] || {}).textContent ? r.children[0].textContent.trim() : '',
+                   [...(r.children[2] || { querySelectorAll: () => [] }).querySelectorAll('button')]
+                     .map(b => b.getAttribute('onclick') || '')]))
+    };
   });
 
   // Switching away and back must leave the other tabs as they were.
@@ -325,7 +350,10 @@ const ROWS = {
     await new Promise(r => setTimeout(r, 250));
     const amend = [...document.querySelectorAll('#ledger-body tr')].map(r => (r.children[0]?.textContent || '').trim());
     window.__TODO = {
-      chip:  (document.getElementById('tab-amendment') || {}).innerText || '',
+      /* The red list is a SUB-tab too, and `tab-amendment` is the To Audit
+         tab above it — which reads "AUDIT QUEUE", so this check had been
+         asking the wrong button since the three lists moved under one tab. */
+      chip:  (document.getElementById('sub-amendment') || {}).innerText || '',
       head:  [...document.querySelectorAll('#ledger-head-row th')].map(t => t.innerText.trim()),
       /* The chips in the cell are the way IN: each one opens the batch on
          the report it names. What is checked is the call they make, not the
@@ -347,6 +375,16 @@ const ROWS = {
 
   console.log('chip        :', JSON.stringify(chip));
   console.log('computed    :', JSON.stringify(computed));
+  /* A check cannot read a layout. SHOT=/path.png draws the tab the way the
+     office sees it, which is how the amber chip and its arrow were judged. */
+  if (process.env.SHOT) {
+    await page.evaluate(async () => { switchListTab('tocheck'); await new Promise(r => setTimeout(r, 300)); });
+    const frame = await page.$('#ledger-frame') || await page.$('#ledger-body');
+    if (frame) await frame.screenshot({ path: process.env.SHOT });
+    else await page.screenshot({ path: process.env.SHOT, fullPage: true });
+    console.log('shot        :', process.env.SHOT);
+  }
+
   console.log('head        :', JSON.stringify(listed.head));
   console.log('rows        :', JSON.stringify(listed.rows.map(r => r.slice(0, 3))));
   console.log('other tabs  :', JSON.stringify(others));
@@ -361,11 +399,35 @@ const ROWS = {
   const checks = [
     // ── the chip
     ['the chip is there', chip.there === true],
-    ['called To Check List', /to check list/i.test(chip.label)],
-    ['sitting beside the To Do List', chip.afterAmendment === true],
+    ['called HQ Task', /hq task/i.test(chip.label)],
+    ['sitting beside Site Task under To Audit', chip.afterAmendment === true],
     ['and lights up when chosen', listed.lit === true],
     ['with a column saying which report is waiting',
       listed.head.some(h => /waiting to be checked/i.test(h))],
+
+    /* ── EACH REPORT NAMED IS A WAY IN, the office's own line about this
+       tab. A chip that names the report and leaves somebody on Tab 1 is
+       the fault amendmentCell was written to fix, and this cell still had
+       it. The CONTROL is the colour: borrowing the To Do List's gesture
+       must not borrow its red, or every unsigned report reads as sent
+       back. */
+    ['every report named is a way in to that report',
+      listed.chips.length > 0
+      && listed.chips.every(c => /openBatchDetail\('\d+', '[a-z_0-9]+'\)/.test(c))],
+    ['\u2026and does not also fire the row underneath it',
+      listed.chips.length > 0 && listed.chips.every(c => /stopPropagation/.test(c))],
+    ['the chip opens the report it NAMES',
+      JSON.stringify((listed.cellChips['403'] || []).map(c => (c.match(/'([a-z_0-9]+)'\)/) || [])[1]))
+        === JSON.stringify(['seeds_in'])],
+    ['a batch with five waiting has five ways in',
+      (listed.cellChips['401'] || []).length === 5],
+    ['the row itself goes to the first thing outstanding',
+      /openBatchDetail\('401', 'seeds_in'\)/.test(listed.rowClick['401'] || '')],
+    ['a row with nothing waiting is not on this tab at all',
+      !batchesListed.includes('402')],
+    ['the chips are still AMBER, not the To Do List\u2019s red',
+      listed.chipCls.length > 0
+      && listed.chipCls.every(c => /#e8b84b/.test(c) && !/#f8d7da|#a83020/.test(c))],
 
     // ── who is on it
     ['a batch with everything keyed and nothing signed is on it', batchesListed.includes('401')],
@@ -432,7 +494,7 @@ const ROWS = {
       !others.amend.includes('414')],
 
     // ── the To Do List says what it is, and takes you to the work
-    ['the red list is called the To Do List', /to do list/i.test(todo.chip)],
+    ['the red list is called Site Task', /site task/i.test(todo.chip)],
     // innerText comes back CSS-transformed, so the heading reads TO DO.
     ['its column is headed To Do', todo.head.includes('TO DO')],
     ['each report named is a way in to that report',
