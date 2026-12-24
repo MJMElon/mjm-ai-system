@@ -382,6 +382,10 @@ const server = http.createServer((req, res) => {
     ok(!/Not applied/.test(pend.cells) && pend.clear === 'Pending', 'an IP with no day reads Pending, never Not applied', pend.clear);
     const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !!document.querySelector('#sched [data-linkto] svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
     ok(icons.bad.length === 0 && icons.link, 'every press on the schedule is a vector icon (the IP cell keeps its words)', icons);
+    // A batch number is plain green text with a grey X, no chip.
+    const btl = await page.evaluate(() => { const b = document.querySelector('#sched .bt'), x = b && b.querySelector('[data-unlink]'); if (!b || !x) return null; const cs = getComputedStyle(b), xs = getComputedStyle(x); return { bg: cs.backgroundColor, border: cs.borderTopStyle, color: cs.color, weight: cs.fontWeight, x: xs.color, tip: x.title, br: !!b.parentElement.querySelector('br') }; });
+    ok(btl && (btl.bg === 'rgba(0, 0, 0, 0)' || btl.bg === 'transparent') && btl.border === 'none' && btl.color === 'rgb(27, 67, 50)' && Number(btl.weight) >= 500 && Number(btl.weight) <= 600, 'a batch number is plain MJM green text, medium weight, no background or border', btl);
+    ok(btl && btl.x === 'rgb(203, 213, 225)' && btl.tip === 'Remove Batch Number' && !btl.br, 'its X is light grey with the tooltip Remove Batch Number, and the numbers sit in one wrapping row', btl);
     // The add-batch window: Add batch, batch and breed only in the list, the rest below once picked.
     await page.click('#sched [data-linkto]').catch(() => {});
     await page.waitForTimeout(200);
