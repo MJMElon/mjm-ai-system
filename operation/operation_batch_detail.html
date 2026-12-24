@@ -904,13 +904,13 @@
                             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b-2 border-amber-100 pb-5">
                                 <div class="flex items-center gap-3">
                                     <h3 class="font-black text-[#3d2610] uppercase tracking-widest text-lg">Seed Audit Report</h3>
-                                    <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
                                 </div>
                                 <div class="p-3.5 px-6 rounded-2xl bg-white flex items-center gap-4 shadow-sm border border-[#e8dcc8] shrink-0">
                                     <div class="completion-pie-container !w-9 !h-9">
                                         <div id="t8-pie-analysis" class="completion-pie completion-pie-fill" style="--percentage: 0"></div>
                                         <div class="completion-pie-cover !w-7 !h-7 flex items-center justify-center font-black text-xs text-[#1a150d]" id="t8-percent-text">0%</div>
                                     </div>
+                                    <button type="button" onclick="printSeedAuditPdf()" title="Print Seed Audit Report" aria-label="Print Seed Audit Report" class="mjm-review-allow w-9 h-9 rounded-lg bg-white border-2 border-[#3d2610] text-[#3d2610] flex items-center justify-center hover:bg-[#fdfaf4] shadow-sm">🖨</button>
                                     <div>
                                         <div class="text-[10px] font-bold text-[#8a7a68] uppercase tracking-widest leading-none">Report Completion</div>
                                         <div class="text-base font-black uppercase text-[#3d2610] mt-1" id="t8-status-desc">Awaiting Data</div>
@@ -9584,7 +9584,7 @@
                 desc.innerText = `100% Verified · ${missingEvidence.join(', ')} Outstanding`;
                 desc.className = "text-base font-black uppercase text-[#4a7a2e] mt-1";
             }
-            else if(percentage === 100) { desc.innerText = "Report 100% Filled"; desc.className = "text-base font-black uppercase text-[#4a7a2e] mt-1"; }
+            else if(percentage === 100) { desc.innerText = ""; } // the ring already says 100%
             else if (percentage > 0) { desc.innerText = `In Progress · Missing ${shortList}`; desc.className = "text-base font-black uppercase text-[#c07820] mt-1"; }
             else { desc.innerText = "Awaiting Data"; desc.className = "text-base font-black uppercase text-[#3d2610] mt-1"; }
         }
@@ -12889,7 +12889,7 @@
             if (window.MJMReview && MJMReview.syncTicks) MJMReview.syncTicks();
             document.getElementById('t8-pie-analysis').style.setProperty('--percentage', pct);
             document.getElementById('t8-percent-text').innerText = pct + '%';
-            if (pct === 100) { desc.innerText = 'Report 100% Filled'; desc.className = 'text-base font-black uppercase text-[#4a7a2e] mt-1'; }
+            if (pct === 100) { desc.innerText = ''; } // the ring already says 100%
             else if (pct > 0) { desc.innerText = 'In Progress'; desc.className = 'text-base font-black uppercase text-[#c07820] mt-1'; }
             else { desc.innerText = 'Awaiting Data'; desc.className = 'text-base font-black uppercase text-[#3d2610] mt-1'; }
             saveBtn.innerText = `Save Seed Audit Report (${pct}% Complete)`;
@@ -20066,7 +20066,10 @@ Thank you.`;
           banner = document.createElement('div');
           banner.className = 'mjm-review-banner mjm-review-open';
           banner.dataset.stage = STAGE_BY_TAB[tabIdx];
-          tab.insertBefore(banner, tab.firstChild);
+          // The Last Edit line leads the tab (top left, one line); the
+          // verification banner sits under it, not above it.
+          const meta = document.getElementById('t' + tabIdx + '-edit-meta')?.parentElement;
+          tab.insertBefore(banner, meta ? meta.nextSibling : tab.firstChild);
         }
         return banner;
       }
@@ -20381,7 +20384,7 @@ Thank you.`;
             const verifyBtn = (isVerifier || isAdmin)
               ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-verify mjm-review-allow" onclick="MJMReview.rowVerify(${tabIdx}, '${k}')" title="Verify" aria-label="Verify">✓</button>` : '';
             const rejectBtn = isAdmin
-              ? `<button class="mjm-review-btn mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')">✗ Reject</button>` : '';
+              ? `<button class="mjm-review-btn mjm-review-btn-icon mjm-review-btn-reject mjm-review-allow" onclick="MJMReview.rowReject(${tabIdx}, '${k}')" title="Reject" aria-label="Reject"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="display:block"><path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : '';
             box.innerHTML = (verifyBtn || rejectBtn)
               ? `${verifyBtn}${rejectBtn}`
               : `<span class="mjm-review-meta">Awaiting verification</span>`;
