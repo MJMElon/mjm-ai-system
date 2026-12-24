@@ -3023,8 +3023,9 @@ too.
 **Nothing to run in the database.** Both dates have been in the ledger all
 along; only which one the column reads has changed. `operation_batch_record
 .html` carries every line of its own code inline, so the PAGE is the deploy
-and there is no `?v=` to bump — and it still has no no-cache metas, which is
-the exposure that section already names.
+and there is no `?v=` to bump. **It CARRIES the three no-cache metas now**,
+so a change to it arrives; the paragraph further down that says it has none
+is history, corrected where it stands.
 
 `tests/the_planted_date_is_the_one_keyed.cjs` is 16 checks over six batches,
 each a shape the real ledger has, and **7 fail on the previous build** — the
@@ -4511,6 +4512,105 @@ it**, whatever the figures say.
 `tests/todo_list_takes_you_there.cjs` and `tests/tocheck_list.cjs` hold both
 halves, including a stage nobody recognises changing nothing, an adjustment
 nobody has approved settling nothing, and the stale flag.
+
+### AND HQ AND THE SITE DISAGREEING ABOUT A TRANSPLANT IS A SITE TASK TOO
+
+The office, over batch 278's N20 card — trays 2,100 against a drone count of
+2,568, the badge reading **+468 VS THE TRAYS**: *"audit queue-site task 也要
+包括 hq and site record对不到 transplant"*.
+
+**THE DRONE COUNT IS HQ'S FIGURE AND THE TRAYS ARE THE SITE'S.** A
+`Transplant_Card` carries `DroneQty:` in its remark, keyed by whoever read
+the drone map; the `Transplanted` rows under it are what the nursery
+recorded. A gap between them is work to be done on the batch, which is
+exactly what Site Task is — and **nothing raised it anywhere.** The badge sat
+on the card, and a card is only seen by somebody who has already opened that
+batch on that tab, which is the silence this whole screen exists to end.
+
+**WHAT THE LEDGER HELD, read before anything was built:** 23 cards carry a
+drone count, **22 tally, ONE does not** — the office's own — and 3 are not
+counted yet. So this is not a wall anybody has to work down; it is the card
+they were pointing at.
+
+**IT IS COMPUTED LIVE AND WRITES NO FLAG ROW, which is the whole of why this
+is smaller than the 3rd Culling one above it.** That gap is a stored
+`Review_Rejection` that `saveTab6` writes and clears, and `staleMapFlag`
+exists only because an approval that settles it leaves the row behind until
+somebody opens that tab and presses Save. A figure both lists can simply work
+out needs none of that: it cannot go stale, it cannot be missed on a batch
+nobody re-saves, there is no third writer to wire (`approveCalibration` would
+have been one), and **nothing to run in the database.**
+
+**HOW IT IS ANSWERED IS THE OFFICE'S OWN SENTENCE** — *"只要把号码调整到一样
+就好了 然后因为还没verify 所以HQ task会出现"*. So the only test is whether the
+two figures agree, and **BOTH routes count**: the trays keyed right, or a
+Transplanting adjustment raised and APPROVED. The approved adjustment is in
+the comparison for exactly that reason — without it a gap settled the proper
+way (*a gap is settled by an adjustment, never by a re-key*, which this file
+already says one tab along) could never leave the list. An UNAPPROVED one
+settles nothing, here as everywhere.
+
+**AND THE SECOND HALF OF THEIR SENTENCE NEEDED NOTHING BUILT.** Adding
+`transplanting` to `rejectedStages` is what puts the batch on Site Task AND
+what keeps it off HQ Task while the gap is open — `b.toCheck` already drops a
+stage that is on the other list, because *the two lists never ask for the
+same thing twice*. The moment the figures agree it falls out of Site Task and,
+being unverified, appears on HQ Task by itself.
+
+Five things in it, and three are rules this file already has:
+
+- **THE CHIP CARRIES NO FIGURE.** It read *Transplanting +468* for a day
+  and the office took the number off in three words — *"+468 不需要"*. They
+  are right about what that column is read for: WHICH report to open, one
+  word a chip, a row at a glance — the figure is on the card, one press
+  away, where it can be acted on. **It is still in the HOVER**, which costs
+  no room and is the one thing a chip reading *Transplanting* cannot say;
+  the test asserts the absence on the face as hard as it asserts the hover.
+- **KEYED ON (batch, PLOT), never on the card's own day.** A card is one plot
+  on one day and an adjustment names a PLOT, so on a plot transplanted twice
+  there would be no saying which card an adjustment belongs to. Every plot in
+  the ledger carries exactly one card today (26 of 26, checked rather than
+  assumed), so the two readings agree; the plot one is the one that still
+  answers when they stop agreeing.
+- **A CARD WITH NO DRONE COUNT IS NOT A GAP.** Nought and *nobody has counted
+  it* are opposite answers and only one of them is work — the same rule the
+  send comparison follows one module along. B6 on that very batch is the
+  control.
+- **THE CARD BADGE COUNTS THE ADJUSTMENT TOO**, which it did not before and
+  is the half that would have come back as a complaint: the badge compared
+  the drone count against the RAW tray total, so a gap settled the proper way
+  would go on shouting +468 in red while Site Task had already let the batch
+  go. Two readers of one fact, and the louder of the two the wrong one.
+  `_t3PaintDroneVerdict` is repainted by `paintT3Adjustments`, which already
+  runs whenever an adjustment lands, and it reads the same plot key the list
+  does so the two cannot drift.
+- **A READ THAT FAILED RAISES NOTHING.** The card read is `.catch(() => ({
+  data: [] }))` and the rule answers an empty map with no cards passed, so a
+  dropped connection leaves the list exactly as it was. **A gate that cannot
+  run must not invent work** is the same sentence as fail-open, read from the
+  other end.
+- **IT DOES NOT HOLD A BATCH OUT OF COMPLETED**, which an ordinary rejection
+  does. Completed wants every plot 3rd culled and signed, which is months
+  after a transplant, so the case cannot arise yet — and holding it would need
+  Life of Seedlings to read the cards too, where it passes none and would
+  answer differently. Named rather than buried: the day a batch reaches
+  Completed with a transplant gap still open, that is the line to change.
+
+**Nothing to run in the database.** `tests/hq_and_site_disagree_on_a_transplant
+.cjs` is 21 checks and **12 fail on the previous build**, each by NAME — its
+first run DIED there on an unguarded `txMismatch['278']`, the house trap met
+inside the file whose own header warns about it, and every reader is guarded
+now. **Section 0 and the first check of section 8 are the CONTROLS** and the
+rest means nothing without them: a card that tallies must raise nothing, and
+the badge must still read +468 while no adjustment exists, or a rule that was
+simply always on would pass the whole file.
+
+**AND IT COST A NEIGHBOUR ITS LUCK, which is the trap this file already
+names.** `batch_completed_one_rule.cjs` asserted the two pages load the shared
+rule by matching `shared_batch_completed.js"></script>` **letter for letter**,
+so adding the `?v=` that makes a changed shared file reach a browser at all
+turned two correct checks red over a deploy they were never about. They ask
+the RULE now — does the page load the file, `?v=` or not.
 
 ## A plot has as many drone maps as it took to fly it
 
@@ -9579,7 +9679,9 @@ Two things that will cost an hour each if nobody tells you:
   `python3 -m http.server 8777` from the repository root, and
   `maintenance_access_has_four_sections.cjs` and
   `module_assess_control_layout.cjs` reach a User Access page on **8779** as
-  well — both say so in their own headers. Their `goto` carries a
+  well, and `both_lists_agree_on_completed.cjs` and
+  `los_only_verified_links.cjs` reach `127.0.0.1:`**8812** — all of them say
+  so in their own headers. Their `goto` carries a
   `.catch(() => {})`, so a refused navigation is SWALLOWED: the page is
   blank, the first click waits the full 30 seconds and the run dies with a
   `TimeoutError` naming a selector that is perfectly present in the shipped
@@ -10106,10 +10208,11 @@ nowhere in the git log — and it was not: the branch simply had not been
 merged yet. Worth remembering before reaching for the cache explanation
 again. A name that is not in YOUR history may just be in somebody else.
 
-The page still has no no-cache metas, and it carries every line of its own
-code inline, so the PAGE is the deploy. That is a real exposure, and it is
-not an emergency: deploys to it demonstrably arrive. Add the three the day
-somebody needs a fix there in a hurry.
+**The page HAS the three no-cache metas now** — it did not when this was
+written, and the day somebody needed a fix there in a hurry they were added.
+It still carries every line of its own code inline, so the PAGE is the
+deploy; what the metas buy is that the page itself is re-read, which is what
+lets a bumped `?v=` on a shared file beside it arrive at all.
 
 ### ‹ BATCH: 283 › — and STEPPING IS LEAVING
 

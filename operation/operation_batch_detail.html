@@ -95,7 +95,7 @@
     <!-- Month Lock Calendar — same lock DO/AL use, keyed to each row's own date. -->
     <script src="../shared/shared_month_lock.js?v=1"></script>
     <script src="../shared/shared_return_notes.js?v=4"></script>
-    <script src="../shared/shared_batch_completed.js?v=1"></script>
+    <script src="../shared/shared_batch_completed.js?v=2"></script>
     <!-- The one rule for "ready to sell" — 10 months or 1.5 m — shared with the
          Stock Analysis Dashboard and the AI agent. Lights the lifecycle ring. -->
     <script src="../shared/shared_stock_analysis.js?v=3"></script>
@@ -3386,6 +3386,46 @@
            in amber, which is the right place for "somebody has claimed this".  */
         function _t3TrayKey(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
 
+        /* ── THE CARD BADGE COUNTS THE APPROVED ADJUSTMENT ────────────────
+
+           The office, on how a transplant gap is answered: "只要把号码调整到
+           一样就好了". There are two ways to make the two figures agree —
+           key the trays right, or raise a Transplanting adjustment and have
+           it APPROVED — and the second is the one this file already calls
+           the proper repair (a gap is settled by an adjustment, never by a
+           re-key: see ADJUST_APPLIES_TO).
+
+           So the badge has to count it, or a gap settled the proper way goes
+           on reading +468 in red for ever while Site Task, which does count
+           it, has already let the batch go. Two readers of one fact, and the
+           louder of the two would be the wrong one.
+
+           Keyed on the PLOT, which is what an adjustment names — the same
+           key shared_batch_completed.js uses for the list, so the card and
+           the Audit Queue cannot come to disagree. The ORPHANS are in it
+           too: an adjustment no row matched still comes off the plot, which
+           is what the total underneath already says of it. */
+        function _t3PaintDroneVerdict(adjByPlot) {
+            const cells = document.querySelectorAll('#t3-saved-rows-list .t3-drone-verdict');
+            if (!cells.length) return;
+            cells.forEach(cell => {
+                const drone = cell.getAttribute('data-drone');
+                if (drone === '' || drone === null) return;   // nobody has counted it
+                const qty = Number(cell.getAttribute('data-qty')) || 0;
+                const adj = adjByPlot[_t6PlotKey(cell.getAttribute('data-plot'))] || 0;
+                const gap = Number(drone) - (qty + adj);
+                cell.innerHTML = gap === 0
+                    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-[9px] font-black text-[#4a7a2e] uppercase tracking-widest">\u2713 Tallies</span>'
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-[9px] font-black text-[#a83020] uppercase tracking-widest">${gap > 0 ? '+' : ''}${gap.toLocaleString()} vs the trays</span>`;
+                const pane = cell.closest('.t3-drone-pane');
+                if (pane) {
+                    pane.classList.remove('bg-[#eef5e8]', 'border-[#c3d9c0]', 'bg-[#fbeae7]', 'border-[#ecc7c0]');
+                    pane.classList.add(...(gap === 0 ? ['bg-[#eef5e8]', 'border-[#c3d9c0]']
+                                                     : ['bg-[#fbeae7]', 'border-[#ecc7c0]']));
+                }
+            });
+        }
+
         function paintT3Adjustments() {
             const cells = document.querySelectorAll('#t3-saved-rows-list .t3-adj-cell');
             if (!cells.length) return;
@@ -3438,6 +3478,15 @@
                tray split existed, or on a pairing no longer in the list. They
                still come off the plot, so they are added to the total and named
                underneath rather than leaving it short by an unexplained amount. */
+            /* The plot totals the card badge reads — every pair, matched or
+               orphan, because all of them come off the plot. */
+            const adjByPlot = {};
+            Object.keys(byPair).forEach(k => {
+                const plot = k.split('|')[0];
+                adjByPlot[plot] = (adjByPlot[plot] || 0) + byPair[k];
+            });
+            try { _t3PaintDroneVerdict(adjByPlot); } catch (e) { console.warn('[tab3] drone verdict:', e); }
+
             let orphan = 0;
             const orphanNames = [];
             /* …and the ones that CAN be put right on the spot. An adjustment
@@ -5977,7 +6026,7 @@
                                             ${censusPop}
                                             <input type="file" id="t3-cardcensus-${c.i}" class="hidden" multiple accept="image/*,.pdf" onchange="uploadT3CardCensus(${c.i}, this)">
                                         </div>
-                                        <div class="flex flex-col gap-1.5 px-3 py-2 border rounded-xl ${paneTone}">
+                                        <div class="flex flex-col gap-1.5 px-3 py-2 border rounded-xl t3-drone-pane ${paneTone}">
                                             <span class="text-[8px] font-black text-[#3a7ab4] uppercase tracking-widest">Drone Check</span>
                                             <div class="flex items-center gap-2">
                                                 <label class="text-[8px] font-black text-[#8a7a68] uppercase tracking-widest" for="t3-droneqty-${c.i}">Drone Count</label>
@@ -5986,7 +6035,7 @@
                                                        onchange="saveT3DroneQty(${c.i})">
                                                 ${mapCell}
                                             </div>
-                                            <div>${verdict}</div>
+                                            <div class="t3-drone-verdict" data-plot="${String(c.plot || '').replace(/"/g, '&quot;')}" data-qty="${c.qty}" data-drone="${counted ? dq : ''}">${verdict}</div>
                                             <input type="file" id="t3-cardmap-${c.i}" class="hidden" multiple accept="image/*,.pdf" onchange="uploadT3CardMap(${c.i}, this)">
                                         </div>
                                     </div>
@@ -16276,7 +16325,10 @@ Thank you.`;
                                 <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
                                      title="Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
                                 <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
-                                <div class="t6-culled-tag hidden text-[7px] font-black text-[#a83020] uppercase tracking-widest">culled</div>
+                                <!-- Smaller than the rate above it, and the smallest tag on the
+                                     page: it names the figure, it is not one. The office asked for
+                                     it smaller twice ("culled 再小一点", then "再小"). -->
+                                <div class="t6-culled-tag hidden text-[7px] font-black text-[#a83020] uppercase tracking-widest leading-none">culled</div>
                             </div>`}
 
                             <!-- DRONE MAP — the quantity and the file, side by side on the row.

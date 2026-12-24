@@ -126,19 +126,22 @@
   var RE_CULL3_KEY = /^cull_3::(.+)$/;
   var RE_REPORT     = /Report:\s*([^.]+?)\s*\./i;
   var RE_PLOT_NAMED = /Plot:\s*([^.]+?)\s*\./i;
+  var RE_DRONE_QTY  = /DroneQty:\s*(\d+)/;
 
   /* input = {
-       transplants:        [{ batch_name, plot_name, transaction_type }]
+       transplants:        [{ batch_name, plot_name, transaction_type, quantity_change }]
        transfers:          [{ batch_name, plot_name }]
        cull3:              [{ batch_name, plot_name, quantity_change, remark }]
        rowVerifications:   [{ batch_name, plot_name }]   plot_name = '<stage>::<key>'
        stageVerifications: [{ batch_name, stage }]
        rejections:         [{ batch_name, plot_name, remark }]
        calibrations:       [{ batch_name, plot_name, quantity_change, remark }]
+       transplantCards:    [{ batch_name, plot_name, remark }]   optional
      }
      → { completed: Set(batch), heldByIssue: { batch: reason },
          expected: { batch: Set(PLOT) },
-         openRejections: [ the rejection rows that are still open ] } */
+         openRejections: [ the rejection rows that are still open ],
+         txMismatch: { batch: [{ plot, drone, trays, adj, gap }] } } */
   function compute(input) {
     var inp = input || {};
     var expected = {};
@@ -224,6 +227,92 @@
         && String(r.remark || '').indexOf('3rd Culling map qty') === 0
         && !stillMismatched.has(r.batch_name);
     };
+    /* ── HQ AND THE SITE DISAGREE ABOUT A TRANSPLANT ──────────────────────
+
+       The office, over batch 278's N20 card — trays 2,100, drone 2,568:
+
+           "audit queue-site task 也要包括 hq and site record对不到 transplant"
+
+       THE DRONE COUNT IS HQ'S FIGURE AND THE TRAYS ARE THE SITE'S. A card
+       carries `DroneQty:` in its remark, keyed by whoever read the drone
+       map; the tray rows under it are what the nursery recorded. A gap
+       between them is work to be done on the batch, which is what Site Task
+       is, and nothing raised it anywhere.
+
+       IT IS COMPUTED LIVE AND WRITES NO FLAG ROW. The 3rd Culling gap above
+       is a stored Review_Rejection that saveTab6 writes and clears, which is
+       why `staleMapFlag` has to exist at all: an approval that settles the
+       gap leaves the row behind until somebody opens that tab and saves. A
+       figure both lists can simply work out needs none of that — it cannot
+       go stale, it cannot be missed on a batch nobody re-saves, and there is
+       nothing to run in the database for it.
+
+       HOW IT IS ANSWERED is the office's own sentence: "只要把号码调整到一样
+       就好了 然后因为还没verify 所以HQ task会出现". So the only test is
+       whether the two figures agree, and BOTH routes to that count — keying
+       the trays right, or raising a Transplanting adjustment and having it
+       approved. The approved adjustment is counted here for exactly that
+       reason: without it a gap settled the proper way (an adjustment, never
+       a re-key — see ADJUST_APPLIES_TO) could never leave the list.
+
+       KEYED ON (batch, PLOT) rather than on the card's own day. A card is
+       one plot on one day and an adjustment names a plot, so on a plot
+       transplanted twice there would be no saying which card an adjustment
+       belongs to. Every plot in the ledger carries exactly one card today,
+       so the two readings agree; the plot one is the one that still answers
+       when they stop agreeing. The badge on the card reads the same way.
+
+       IT DOES NOT HOLD A BATCH OUT OF COMPLETED, which an ordinary rejection
+       does. Completed wants every plot 3rd culled and signed, which is
+       months after a transplant, so the case cannot arise yet — and holding
+       it would need Life of Seedlings to read the cards too, where it passes
+       none and would answer differently. Named rather than buried: the day a
+       batch reaches Completed with a transplant gap still open, that is the
+       line to change. */
+    var txAdj = {};
+    (inp.calibrations || []).forEach(function (r) {
+      var remark = (r && r.remark) || '';
+      if (remark.indexOf('[APPROVED by') < 0) return;
+      var rep = String((remark.match(RE_REPORT) || [])[1] || '').trim().toLowerCase();
+      if (rep !== 'transplanting') return;
+      var named = String((remark.match(RE_PLOT_NAMED) || [])[1] || '').trim();
+      var plot = named || r.plot_name || '';
+      if (!plot) return;
+      var k = adjKey(r.batch_name, plot);
+      txAdj[k] = (txAdj[k] || 0) + (Number(r.quantity_change) || 0);
+    });
+
+    var txTrays = {};
+    (inp.transplants || []).forEach(function (r) {
+      if (!r || !r.batch_name || !r.plot_name) return;
+      var k = adjKey(r.batch_name, r.plot_name);
+      txTrays[k] = (txTrays[k] || 0) + Math.abs(Number(r.quantity_change) || 0);
+    });
+
+    /* A card with NO DroneQty has not been counted, so there is nothing to
+       disagree with — not a gap of the whole figure. nought and "not keyed"
+       are opposite answers and only one of them is work. */
+    var txDrone = {};
+    (inp.transplantCards || []).forEach(function (r) {
+      if (!r || !r.batch_name || !r.plot_name) return;
+      var m = String(r.remark || '').match(RE_DRONE_QTY);
+      if (!m) return;
+      var k = adjKey(r.batch_name, r.plot_name);
+      txDrone[k] = (txDrone[k] || 0) + parseInt(m[1], 10);
+    });
+
+    var txMismatch = {};
+    Object.keys(txDrone).forEach(function (k) {
+      var trays = txTrays[k] || 0;
+      var adj   = txAdj[k] || 0;
+      var gap   = txDrone[k] - (trays + adj);
+      if (!gap) return;
+      var batch = k.split('\u0001')[0];
+      (txMismatch[batch] = txMismatch[batch] || []).push({
+        plot: k.split('\u0001')[1], drone: txDrone[k], trays: trays, adj: adj, gap: gap
+      });
+    });
+
     var openRejections = (inp.rejections || []).filter(function (r) {
       return r && !staleMapFlag(r);
     });
@@ -264,7 +353,8 @@
        list the same way it leaves the To Do List, once the adjustment that
        settles it is approved. One test, both lists. */
     return { completed: completed, heldByIssue: heldByIssue, expected: expected,
-             openRejections: openRejections, cull3Tallies: tallies };
+             openRejections: openRejections, cull3Tallies: tallies,
+             txMismatch: txMismatch };
   }
 
   var api = { compute: compute, plotKey: PLOT };

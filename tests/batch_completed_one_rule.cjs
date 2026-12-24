@@ -190,11 +190,14 @@ is('" u1 " and "U1" are the same plot',
 /* ── AND BOTH PAGES ACTUALLY ASK IT ──────────────────────────────────────
    A shared rule one page has stopped calling is two rules again. */
 console.log('\n── Both lists read the one file ──');
-is('the Batch Record list loads it',
-  /<script src="\.\.\/shared\/shared_batch_completed\.js"><\/script>/.test(rec), true);
+/* ASKED AS "does the page load the file", never as its exact spelling. A
+   `?v=` is how a changed shared file reaches a browser at all, so pinning
+   the bare name is a check that goes red over a deploy it was never
+   about — which is what it did the day the file first carried one. */
+const LOADS = /<script src="\.\.\/shared\/shared_batch_completed\.js(\?[^"]*)?"><\/script>/;
+is('the Batch Record list loads it', LOADS.test(rec), true);
 is('and calls it',  /MJMBatchCompleted\.compute\(\{/.test(rec), true);
-is('Life of Seedlings loads it',
-  /<script src="\.\.\/shared\/shared_batch_completed\.js"><\/script>/.test(los), true);
+is('Life of Seedlings loads it', LOADS.test(los), true);
 is('and calls it',  /MJMBatchCompleted\.compute\(\{/.test(los), true);
 is('neither keeps a second copy of the drone-map test',
   /culled\s*-\s*mapQty\s*!==\s*0/.test(rec) || /culled\s*-\s*mapQty\s*!==\s*0/.test(los), false);
