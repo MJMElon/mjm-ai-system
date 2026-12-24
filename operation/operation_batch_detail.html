@@ -16979,9 +16979,19 @@ Thank you.`;
 
            A "-R" row that SENT seedlings on is neither: it has no figure to
            colour, only a dash, and a dash in a figure's colour reads as a
-           figure that failed to arrive. It takes this page's own muted brown
-           (#8a7a68, what every other dash and quiet label here wears) — the
-           office asked for it grey, and this is the grey the page has.
+           figure that failed to arrive.
+
+           IT IS THE SAME GREY AS THE OTHER DASHES ON ITS OWN ROW — #c9bda8,
+           what .t6-nil-dash gives the Drone Map and the Date cells beside it
+           and what .t6-moved-display gives Transfer Amount at nought. The
+           office put it plainly, with the three side by side: "那个灰色-要和
+           隔壁两个的颜色一样". They are right about what a row is: four dashes
+           in a line, all saying "nothing here", in two different greys reads
+           as a distinction somebody has to go looking for. It shipped a shade
+           darker (#8a7a68, the page's muted LABEL brown) — the right family
+           and the wrong member of it, which is exactly the kind of thing only
+           looking at the row can settle.
+
            Said here, because this function is the ONE owner of the colour of
            these cells; a second place that painted it would be a second
            answer. See t6NoCullFigure. */
@@ -17009,7 +17019,7 @@ Thank you.`;
                save, the ledger and every report read the hidden input. */
             const flown = String(row.querySelector('.t6-map-qty')?.value ?? '').trim() !== '';
             const noCull = t6RowNoCull(row);
-            const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]', MUTED = 'text-[#8a7a68]';
+            const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]', MUTED = 'text-[#c9bda8]';
             ['.t6-culled-display', '.t6-rcull-display', '.t6-cull-rate-cell'].forEach(sel => {
                 row.querySelectorAll(sel).forEach(el => {
                     el.classList.remove(RED, GREEN, MUTED);

@@ -276,6 +276,14 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
       rate:    rate ? rate.textContent.trim() : null,
       figCls:  fig ? fig.className : null,
       rateCls: rate ? rate.className : null,
+      /* The dash the Drone Map and Date cells show when there is nothing
+         to fly, on THIS row. The office asked for the balance dash to be
+         the same grey as the ones beside it, so the check reads the
+         neighbour rather than pinning a second hex — two hexes are two
+         colours that drift apart the day either one moves. It carries
+         `hidden` unless the row is at nought; the class is on it either
+         way, which is all this reads. */
+      nilCls:  (row.querySelector('.t6-nil-dash') || {}).className || null,
       saved:   inp ? String(inp.value) : null,
       shownMoved: mv ? mv.textContent.trim() : null,
       inPr:    !!row.closest('#t6-plot-rows-transferplot')
@@ -289,12 +297,11 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
      ['B11-R', 'B4-R', 'N2-R', 'N5-R', 'U1-R', 'U7-R']);
 
   /* ---- 1  CONTROL: a "-R" row that sent NOTHING keeps its figure ---- */
-  /* The page's own muted brown, which every other dash and quiet label on
-     this screen wears. The office asked for the dash grey; this is the grey
-     the page has, so a new colour invented here would be a second one. */
-  const GREY  = 'text-[#8a7a68]';
   const GREEN = 'text-[#4a7a2e]';
   const RED   = 'text-[#a83020]';
+  /* The one colour token out of a class list, so a dash can be held to the
+     dash beside it rather than to a hex typed in here. */
+  const tone = (cls) => (String(cls).match(/text-\[#[0-9a-fA-F]{6}\]/) || [null])[0];
 
   console.log('\n1  CONTROL — sent nothing, so the figure stands');
   const u1r = await safe(() => rowOf('U1-R'), { missing: true });
@@ -322,12 +329,16 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   const n2r = await safe(() => rowOf('N2-R'), { missing: true });
   eq('N2-R sent all 200 on', [n2r.pr, n2r.moved], ['1', '200']);
   eq('…so the balance came to nought and the cell does NOT say 0', n2r.figure, '—');
-  /* ONE DASH, NEVER TWO, and GREY — the office, over a crop of two dashes
-     stacked: "灰色的 一条就好". A dash in the figure's own green reads as a
-     figure that failed to arrive, and a second dash under it reads as two
-     things missing rather than one cell with nothing to say. */
+  /* ONE DASH, NEVER TWO, and the row's own grey — the office, over a crop
+     of two dashes stacked: "灰色的 一条就好", and then, with the three side
+     by side: "那个灰色-要和隔壁两个的颜色一样". A dash in the figure's own
+     green reads as a figure that failed to arrive; a second dash under it
+     reads as two things missing rather than one cell with nothing to say;
+     and a dash in a different grey from the ones beside it reads as a
+     distinction somebody has to go looking for. */
   eq('…and the rate cell is EMPTY, so the row shows ONE dash and not two', n2r.rate, '');
-  check('…and that one dash is grey', String(n2r.figCls).includes(GREY));
+  check('…and that one dash is the SAME grey as the Drone Map and Date dashes beside it',
+        tone(n2r.figCls) !== null && tone(n2r.figCls) === tone(n2r.nilCls));
   check('…not the column\u2019s green or red', !String(n2r.figCls).includes(GREEN) &&
                                                 !String(n2r.figCls).includes(RED));
 
@@ -335,7 +346,8 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   eq('B4-R sent 60 of its 100 on', [b4r.pr, b4r.moved], ['1', '60']);
   eq('…and the 40 left is not a cull figure', b4r.figure, '—');
   eq('…nor is there a second dash under it where 40.00% was', b4r.rate, '');
-  check('…and its dash is grey too', String(b4r.figCls).includes(GREY));
+  check('…and its dash wears that same grey too',
+        tone(b4r.figCls) !== null && tone(b4r.figCls) === tone(b4r.nilCls));
 
   /* ---- 2b  the drone COUNT alone turns it red ---- */
   /* The office, over a U7-R that had sent nothing on, carried a drone count
@@ -434,7 +446,8 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
      has to turn grey in the same breath, with nobody reloading. A build
      that only got it right at render would pass section 2 and fail here. */
   eq('…and 82.89% is gone, not replaced by a second dash', u1rAfter.rate, '');
-  check('…and the dash left behind went grey', String(u1rAfter.figCls).includes(GREY));
+  check('…and the dash left behind took the row’s own grey',
+        tone(u1rAfter.figCls) !== null && tone(u1rAfter.figCls) === tone(u1rAfter.nilCls));
   eq('…while the figure it would save moved to 215', u1rAfter.saved, '215');
 
   await safe(() => page.evaluate(async (idx) => {
@@ -450,7 +463,8 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   const u1rBack = await safe(() => rowOf('U1-R'), { missing: true });
   eq('taking the movement off puts the figure back', u1rBack.figure, '315');
   eq('…and the rate with it', u1rBack.rate, '82.89%');
-  check('…and the colour comes back off the grey', !String(u1rBack.figCls).includes(GREY));
+  check('…and the colour comes back off the grey',
+        tone(u1rBack.figCls) !== tone(u1rBack.nilCls));
 
   if (process.env.SHOT) {
     await safe(async () => {
