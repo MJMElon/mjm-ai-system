@@ -4559,6 +4559,13 @@ being unverified, appears on HQ Task by itself.
 
 Five things in it, and three are rules this file already has:
 
+- **THE CHIP CARRIES NO FIGURE.** It read *Transplanting +468* for a day
+  and the office took the number off in three words — *"+468 不需要"*. They
+  are right about what that column is read for: WHICH report to open, one
+  word a chip, a row at a glance — the figure is on the card, one press
+  away, where it can be acted on. **It is still in the HOVER**, which costs
+  no room and is the one thing a chip reading *Transplanting* cannot say;
+  the test asserts the absence on the face as hard as it asserts the hover.
 - **KEYED ON (batch, PLOT), never on the card's own day.** A card is one plot
   on one day and an adjustment names a PLOT, so on a plot transplanted twice
   there would be no saying which card an adjustment belongs to. Every plot in

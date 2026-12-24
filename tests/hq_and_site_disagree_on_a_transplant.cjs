@@ -25,8 +25,9 @@
      3  it clears when the figures agree — by the trays, or by an APPROVED
         adjustment. An unapproved one settles nothing, here as everywhere
      4  Life of Seedlings passes no cards, so nothing there moves
-     5  the list page: Site Task lists the batch, the chip names the gap,
-        and it opens Tab 3
+     5  the list page: Site Task lists the batch, the chip is the plain
+        stage chip (the office took the figure off), the HOVER carries the
+        figures, and it opens Tab 3
      6  while the gap is open the batch is NOT also on HQ Task — the two
         lists never ask for the same thing twice
      7  a read that FAILED raises nothing: a dropped connection must not
@@ -197,7 +198,7 @@ const gapsOf = out => (((out || {}).txMismatch || {})['278'] || [])
     operation_batch_verifications: []
   });
 
-  console.log('\n5  the real list page — Site Task lists it and the chip says the gap');
+  console.log('\n5  the real list page — Site Task lists it, the figure is in the hover');
   {
     const { page, ctx, errs } = await open(LEDGER(TRAYS.concat([
       Object.assign({ transaction_type: 'Transplant_Card', quantity_change: 0 }, CARD_N20),
@@ -217,8 +218,13 @@ const gapsOf = out => (((out || {}).txMismatch || {})['278'] || [])
                onclick: chip ? chip.getAttribute('onclick') : null };
     }), { found: false });
     check('batch 278 is ON Site Task', row.found === true, JSON.stringify(row));
-    check('the chip names the gap rather than an arrow',
-          /\+468/.test(row.chip || ''), 'chip read ' + JSON.stringify(row.chip));
+    /* THE FIGURE IS NOT ON THE CHIP. It was for a day and the office took it
+       off — "+468 不需要" — so this is asserted as an ABSENCE, as hard as the
+       hover below is asserted present: a later hand putting the number back
+       is how a removal comes round again. */
+    check('the chip carries NO figure, just the stage and an arrow',
+          /\+?468/.test(row.chip || '') === false && /→/.test(row.chip || ''),
+          'chip read ' + JSON.stringify(row.chip));
     check('its hover names the drone count and the trays',
           /2,568/.test(row.title || '') && /2,100/.test(row.title || ''),
           'title read ' + JSON.stringify(row.title));

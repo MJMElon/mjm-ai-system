@@ -2227,15 +2227,20 @@
                 // admit that than to print nothing and look like a clean batch.
                 return '<span class="text-[10px] font-black uppercase tracking-widest text-[#a83020]">Sent back — open to see where</span>';
             }
-            /* A transplant gap is not a report somebody SENT BACK — it is
-               the figures disagreeing with themselves — so the chip names
-               the gap rather than saying "→", and its hover names the plot,
-               HQ's drone count and the site's trays. Everything else about
-               it is the same chip: same tone, same deep link into the tab.  */
+            /* THE CHIP CARRIES NO FIGURE. It read "Transplanting +468" for a
+               day and the office took the number off in three words — "+468
+               不需要" — so a transplant gap is the same chip as every other
+               stage, down to the arrow. They are right about what this column
+               is read for: WHICH report to go and open, one word per chip, a
+               row at a glance. The figure is on the card, which is one press
+               away and is where it can be acted on.
+
+               IT IS STILL IN THE HOVER, which costs no room and is the one
+               thing a chip reading "Transplanting" cannot say: the plot, HQ's
+               drone count and the site's trays. A removal that took the
+               sentence with it would leave the office opening the batch to
+               find out what the chip is about. */
             const gaps = b.txGap || [];
-            const gapLabel = gaps.length
-                ? gaps.map(g => `${g.gap > 0 ? '+' : ''}${g.gap.toLocaleString()}`).join(' ')
-                : '';
             const gapTitle = gaps.map(g =>
                 `${g.plot}: drone ${g.drone.toLocaleString()}, trays ${g.trays.toLocaleString()}`
                 + (g.adj ? ` + adjustment ${g.adj > 0 ? '+' : ''}${g.adj.toLocaleString()}` : '')
@@ -2247,7 +2252,7 @@
                     onclick="event.stopPropagation();openBatchDetail('${batch}', '${sKey}')"
                     title="${isGap ? `HQ and the site do not agree — ${gapTitle.replace(/"/g, '&quot;')}` : `Open this batch on the ${label} report`}"
                     class="inline-block px-2 py-1 rounded-lg bg-[#fff5f5] border border-[#f8d7da] text-[#a83020] text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-[#a83020] hover:text-white hover:border-[#a83020] transition-colors">${
-                    label}${isGap ? ` ${gapLabel}` : ' →'}</button>`; }).join('') + '</div>';
+                    label} →</button>`; }).join('') + '</div>';
         }
 
         // Search now drives a re-render (so the filtered results paginate correctly).
