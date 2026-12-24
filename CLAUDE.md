@@ -17884,12 +17884,55 @@ Three things in it, and two are rules this file already has:
   that row has a figure coming. Only the sent-on row has nothing to wait
   for.
 
+##### AND THE COUNT IS THE CLAIM: the PICTURE was never part of the test
+
+The office, over a U7-R that had sent nothing on, carried a drone count and
+still read green: *"没有转出+drone 有amount了 那就要变红"*.
+
+**`t6PaintCullTone` ASKED FOR THE MAP FILE AS WELL AS THE COUNT, and it was
+the only thing in the system that did.** Everywhere else — `cull3Done`, the
+movement report, the maintenance capacity link — a 3rd culling is evidenced
+by **`MapQty:` in its remark and by nothing else**, which is the whole of
+what *"AN UNEVIDENCED 3RD CULLING TAKES NOTHING OFF"* has always meant. So
+one cell on one screen was holding a stricter test than the ledger it is
+drawn from.
+
+**WHAT THAT COST WAS INVISIBLE AND IS WORSE THAN A WRONG COLOUR, and it was
+read off the real ledger rather than reasoned about:** of the **51** rows
+carrying both a count and a map file, **NOT ONE is a `-R` plot**. A replant
+is flown WITH ITS PARENT, so the picture lives on the parent's row and the
+`-R` row carries only the count — **so a `-R` row could never read red at
+all**, whatever anybody keyed into it. That is the green the office was
+pointing at, and no amount of filling the box would ever have moved it.
+
+**WHAT IT MOVES: 101 rows go from green to red, 38 of them `-R`.** The other
+63 are main rows the office did not ask about, and they are not collateral:
+each has a drone count keyed and was reading *still standing* while the
+count says it was culled. The screen now says what the ledger already said.
+
+**Nothing stored moves.** It is the colour of a cell; the save, the ledger
+and every report read `.t6-culled-input`.
+
+**AND THE HEADER COMMENT WENT WITH IT.** It read *"A row with a drone map
+AND its count entered"* — a comment asserting a rule the code no longer has,
+which is the trap this file keeps meeting, met in the very function being
+changed.
+
 **Nothing to run in the database**, and no `?v=` to bump: the page carries
 every line of its own code inline.
 
-`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 37 checks and **12
-fail on the build before the rule and 7 on the build that had two green
-dashes**, the headline ones in the office's own shapes — *so the balance
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 42 checks and **12
+fail on the build before the rule, 7 on the build that had two green
+dashes, and 2 on the build that wanted a picture** (*keying the count alone
+turns the figure RED*). Section 2b drives the count in with **no file
+attached** and asserts `t6DocsOf` really is empty, because a check that
+keyed a count on a row that happened to have a map would pass on both
+builds and say nothing. Its CONTROL is the same row green a line earlier.
+**The `git stash` trap named below was met again here**: both the page and
+the suite were modified, so a stash ran the OLD test against the OLD page
+and reported 37 green — take the page alone with `git show HEAD:<path>`.
+
+The headline failures are in the office's own shapes — *so the balance
 came to nought and the cell does NOT say 0*, *the 40 left is not a cull
 figure*, and *82.89% is gone, not replaced by a second dash*. **The
 controls are what the file rests on**: U1-R's own 315 · 82.89% must keep

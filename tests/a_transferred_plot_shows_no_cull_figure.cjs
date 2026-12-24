@@ -337,6 +337,37 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   eq('…nor is there a second dash under it where 40.00% was', b4r.rate, '');
   check('…and its dash is grey too', String(b4r.figCls).includes(GREY));
 
+  /* ---- 2b  the drone COUNT alone turns it red ---- */
+  /* The office, over a U7-R that had sent nothing on, carried a drone count
+     and still read green: "没有转出+drone 有amount了 那就要变红".
+     The colour test asked for a map FILE as well as the count, and it was
+     the only thing in the system that did. It had one consequence nobody
+     could see: of the 51 rows in the live ledger carrying both, NOT ONE is
+     a "-R" plot — a replant is flown with its parent, so the picture sits
+     on the parent's row. So a "-R" row could never read red at all.
+     U1-R is the row to drive it on: it sent nothing, so it HAS a figure. */
+  console.log('\n2b  a keyed drone count turns the figure red, with no picture');
+  check('CONTROL — U1-R has no drone count yet, so it is green',
+        String(u1r.figCls).includes(GREEN));
+  const noPic = await safe(() => page.evaluate((plot) => {
+    const row = Array.from(document.querySelectorAll('.t6-plot-row'))
+      .find(r => (r.querySelector('.text-lg') || {}).textContent.trim().toUpperCase() === plot);
+    if (!row) return { missing: true };
+    const q = row.querySelector('.t6-map-qty');
+    q.value = '315';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    const fig = row.querySelector('.t6-culled-display');
+    return {
+      docs: (typeof t6DocsOf === 'function') ? t6DocsOf(row.id).length : -1,
+      figCls: fig ? fig.className : null,
+      figure: fig ? fig.textContent.trim() : null
+    };
+  }, 'U1-R'), { missing: true });
+  eq('…and no drone map FILE is attached to it', noPic.docs, 0);
+  check('keying the count alone turns the figure RED', String(noPic.figCls).includes(RED));
+  check('…and it is not left green', !String(noPic.figCls).includes(GREEN));
+  eq('…while the figure itself has not moved', noPic.figure, '315');
+
   /* ---- 3  the SAVE is untouched ---- */
   console.log('\n3  the figure is still there to be saved');
   eq('B4-R still carries its 40 on the hidden input', b4r.saved, '40');
