@@ -13,7 +13,7 @@
 // Changing OJI_MCP_SECRET switches the old link off at once.
 //
 // Deploy (CLI), from the repository root:
-//   supabase secrets set OJI_MCP_SECRET=<a long random string> OJI_MCP_EXPIRES=<YYYY-MM-DD>
+//   supabase secrets set OJI_MCP_SECRET=<a long random string> OJI_MCP_EXPIRES=<YYYY-MM-DD, or never>
 //   supabase functions deploy oji-mcp --no-verify-jwt
 // --no-verify-jwt is required: Claude sends no Supabase login, and the key
 // in the path is what is checked instead. SUPABASE_URL and
@@ -44,6 +44,9 @@ const db = createClient(Deno.env.get("SUPABASE_URL") || "", secretKey(), {
 // forgetting. To lend it again, set a new day (and a new secret).
 const EXPIRES = (Deno.env.get("OJI_MCP_EXPIRES") || "").trim();
 function expired(now: Date) {
+  // "never" has to be WRITTEN: an empty or unreadable setting is still expired,
+  // so the link is never open for ever by somebody forgetting to set it.
+  if (EXPIRES.toLowerCase() === "never") return false;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(EXPIRES);
   if (!m) return true;
   const end = Date.UTC(+m[1], +m[2] - 1, +m[3] + 1) - 8 * 3600 * 1000;   // midnight after, MYT

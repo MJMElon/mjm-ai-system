@@ -114,6 +114,7 @@ const at = (day, iso) => { try { return expired(day)(new Date(iso)); } catch (e)
 ok("good on its last day (23:59 MYT)", at("2026-12-31", "2026-12-31T15:59:00Z") === false, at("2026-12-31", "2026-12-31T15:59:00Z"));
 ok("gone at midnight MYT after it", at("2026-12-31", "2026-12-31T16:00:00Z") === true);
 ok("no end day set is expired, never open for ever", at("", "2026-01-01T00:00:00Z") === true);
+ok("never, written out, does not expire", at("never", "2099-01-01T00:00:00Z") === false && at("NEVER", "2030-01-01T00:00:00Z") === false);
 ok("a day that cannot be read is expired", at("next week", "2026-01-01T00:00:00Z") === true);
 
 console.log("\n" + pass + " passed, " + fail + " failed");
