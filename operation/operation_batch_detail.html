@@ -16325,7 +16325,15 @@ Thank you.`;
                                 <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
                                      title="Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.">${cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
                                 <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
-                                <div class="t6-culled-tag hidden text-[9px] font-black text-[#a83020] uppercase tracking-widest">culled</div>
+                                <!-- SMALLER THAN THE RATE ABOVE IT, and smaller again
+                                     since the office asked ("culled 再小一点"). It is a
+                                     TAG and not a figure: the two numbers over it are
+                                     what the column is read for, and a word set as
+                                     loudly as they are competes with them. 8px is this
+                                     page's own smallest label, so it is the size every
+                                     other tag here already uses rather than a number
+                                     picked for this one cell. -->
+                                <div class="t6-culled-tag hidden text-[8px] font-black text-[#a83020] uppercase tracking-widest leading-none">culled</div>
                             </div>`}
 
                             <!-- DRONE MAP — the quantity and the file, side by side on the row.
