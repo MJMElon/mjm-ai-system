@@ -10702,7 +10702,7 @@
                                 if (y > 0) nb.push(i - w); if (y < h - 1) nb.push(i + w);
                                 for (const j of nb) if (!op[j] && !outside[j] && !hole[j]) { hole[j] = 1; st.push(j); pix.push(j); }
                             }
-                            if (pix.length <= 2500) for (const i of pix) op[i] = 1;
+                            if (pix.length <= Math.max(2500, N * 0.0006)) for (const i of pix) op[i] = 1;
                         }
 
                         // 4. connected blobs (4-connected)
@@ -10722,98 +10722,51 @@
                             }
                             blobs.push(pix);
                         }
-                        // 5. keep seed-sized blobs; median is taken over those
-                        const objs = blobs.filter(p => p.length >= 60 && p.length <= 2500);
-                        const sizes = objs.map(p => p.length).sort((a, b) => a - b);
-                        const mid = sizes.length >> 1;
-                        const med = sizes.length ? (sizes.length % 2 ? sizes[mid] : (sizes[mid - 1] + sizes[mid]) / 2) : 0;
+                        /* 5. THE TYPICAL SEED, measured on this photo. Everything is
+                           relative to it, so a photo taken closer or further, or
+                           saved at another size, counts the same. Seeds laid out at
+                           random touch each other, so a cluster of three or four is
+                           one big blob: it used to be thrown away as "too big to be
+                           a seed" (over 2,500 px), which is how a random tray lost a
+                           third of its count. A cluster is now split, never dropped. */
+                        const median = arr => {
+                            const v = arr.slice().sort((a, b) => a - b), k = v.length >> 1;
+                            return v.length ? (v.length % 2 ? v[k] : (v[k - 1] + v[k]) / 2) : 0;
+                        };
+                        const minPx = Math.max(20, N * 0.00001);
+                        const sized = blobs.map(p => p.length).filter(n => n >= minPx && n <= N * 0.05);
+                        const med0 = median(sized);
+                        const med = median(sized.filter(n => n >= 0.4 * med0 && n <= 1.6 * med0)) || med0;
+                        const objs = blobs.filter(p => p.length >= Math.max(minPx, 0.3 * med) && p.length <= N * 0.05);
+                        const rSeed = Math.sqrt(med / Math.PI);
 
                         const poly = _seedQuadPx(quad, w, h);
                         const pxPts = [];
                         const toPt = (x, y) => [Math.round((y / h) * 1000), Math.round((x / w) * 1000)];
                         for (const pix of objs) {
-                            {
-                                let cx = 0, cy = 0;
-                                for (const i of pix) { cx += i % w; cy += (i - (i % w)) / w; }
-                                cx /= pix.length; cy /= pix.length;
-                                if (!_seedInsidePoly(poly, cx, cy)) continue;
-                            }
-                            // bounding box of this blob
-                            let x0 = w, y0 = h, x1 = 0, y1 = 0;
-                            for (const i of pix) {
-                                const x = i % w, y = (i - x) / w;
-                                if (x < x0) x0 = x; if (x > x1) x1 = x;
-                                if (y < y0) y0 = y; if (y > y1) y1 = y;
-                            }
-                            const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-                            /* Too big for one seed, or big with a waist: both are
-                               candidates for two touching seeds. Only the distance
-                               peaks below decide whether it really splits. */
-                            const solid = pix.length > 1.45 * med ? _seedSolidity(pix, w) : 1;
-                            if (pix.length <= 1.45 * med || (pix.length <= 2 * med && solid >= SEED_WAIST)) {
-                                let sx = 0, sy = 0;
-                                for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                pxPts.push([sx / pix.length, sy / pix.length]);
+                            let cx = 0, cy = 0;
+                            for (const i of pix) { cx += i % w; cy += (i - (i % w)) / w; }
+                            cx /= pix.length; cy /= pix.length;
+                            const est = pix.length / med;
+                            /* One seed: not much bigger than the typical one, or a bit
+                               bigger and still round (no waist). */
+                            const solid = est < 1.45 ? 1 : _seedSolidity(pix, w);
+                            /* A blob with no waist at all is one seed however big:
+                               the seeds nearest the camera come out twice the size of
+                               the far ones. Two seeds touching always leave a waist. */
+                            if (est < 1.45 || (est <= 2 && solid >= SEED_WAIST) || (est < 2.6 && solid >= 0.95)) {
+                                if (_seedInsidePoly(poly, cx, cy)) pxPts.push([cx, cy]);
                                 continue;
                             }
-                            // 6. big blob: split only where distance-transform peaks say two centres
-                            const mask = new Uint8Array(bw * bh);
-                            for (const i of pix) {
-                                const x = i % w, y = (i - x) / w;
-                                mask[(y - y0) * bw + (x - x0)] = 1;
-                            }
-                            const bg = [];
-                            for (let k = 0; k < bw * bh; k++) if (!mask[k]) bg.push(k);
-                            const d = new Float64Array(bw * bh);
-                            let dmax = 0;
-                            for (let k = 0; k < bw * bh; k++) {
-                                if (!mask[k]) continue;
-                                const kx = k % bw, ky = (k - kx) / bw;
-                                let best = Infinity;
-                                for (const b of bg) {
-                                    const bx = b % bw, by = (b - bx) / bw;
-                                    const dd = (kx - bx) * (kx - bx) + (ky - by) * (ky - by);
-                                    if (dd < best) best = dd;
-                                }
-                                d[k] = Math.sqrt(best);
-                                if (d[k] > dmax) dmax = d[k];
-                            }
-                            const S = Math.max(5, Math.floor(Math.min(bh, bw) * 0.6));
-                            const back = Math.floor(S / 2), fwd = S - 1 - back;
-                            const pk = new Uint8Array(bw * bh);
-                            for (let ky = 0; ky < bh; ky++) for (let kx = 0; kx < bw; kx++) {
-                                const k = ky * bw + kx;
-                                if (!mask[k] || d[k] <= 0.35 * dmax) continue;
-                                let isMax = true;
-                                for (let yy = Math.max(0, ky - back); yy <= Math.min(bh - 1, ky + fwd) && isMax; yy++)
-                                    for (let xx = Math.max(0, kx - back); xx <= Math.min(bw - 1, kx + fwd); xx++)
-                                        if (d[yy * bw + xx] > d[k]) { isMax = false; break; }
-                                if (isMax) pk[k] = 1;
-                            }
-                            // label the peaks; more than one centre means touching seeds
-                            const plab = new Int32Array(bw * bh), cents = [];
-                            for (let k = 0; k < bw * bh; k++) {
-                                if (!pk[k] || plab[k]) continue;
-                                const id = cents.length + 1, st = [k];
-                                plab[k] = id;
-                                let sx = 0, sy = 0, n = 0;
-                                while (st.length) {
-                                    const j = st.pop(), jx = j % bw, jy = (j - jx) / bw;
-                                    sx += jx; sy += jy; n++;
-                                    const nb = [];
-                                    if (jx > 0) nb.push(j - 1); if (jx < bw - 1) nb.push(j + 1);
-                                    if (jy > 0) nb.push(j - bw); if (jy < bh - 1) nb.push(j + bw);
-                                    for (const q of nb) if (pk[q] && !plab[q]) { plab[q] = id; st.push(q); }
-                                }
-                                cents.push([x0 + sx / n, y0 + sy / n]);
-                            }
-                            if (cents.length > 1) {
-                                for (const c of cents) pxPts.push([c[0], c[1]]);
-                            } else {
-                                let sx = 0, sy = 0;
-                                for (const i of pix) { sx += i % w; sy += (i - (i % w)) / w; }
-                                pxPts.push([sx / pix.length, sy / pix.length]);
-                            }
+                            /* 6. a cluster: how many seeds is its area, then where each one
+                               sits. Near two seeds' worth the area alone is not proof (a
+                               long seed, or one touching a printed number), so there it
+                               splits only where the blob really has separate centres. */
+                            let n = Math.max(2, Math.round(est));
+                            if (est < 2.5) n = Math.min(n, _seedSplitBlob(pix, w, n, rSeed, true));
+                            if (n < 2) { if (_seedInsidePoly(poly, cx, cy)) pxPts.push([cx, cy]); continue; }
+                            for (const c of _seedSplitBlob(pix, w, n, rSeed))
+                                if (_seedInsidePoly(poly, c[0], c[1])) pxPts.push(c);
                         }
                         /* Two dots closer than half a seed are one seed. The split
                            in step 6 can find two peaks a pixel or two apart on one
@@ -11050,6 +11003,64 @@
                 };
                 img.src = dataUrl;
             });
+        }
+
+        /* Splits a cluster of touching seeds into n centres. The seeds are
+           first found as the peaks of the distance to the edge (the middle of
+           each seed is the point furthest from the background), and k-means on
+           the blob's own pixels then moves each centre to the middle of its
+           seed. Where the peaks are fewer than n, the pixel furthest from the
+           centres so far starts the next one. Returns [x, y] in pixels. */
+        function _seedSplitBlob(pix, w, n, rSeed, peaksOnly = false) {
+            const P = pix.length, xs = new Float64Array(P), ys = new Float64Array(P);
+            let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+            for (let k = 0; k < P; k++) {
+                const x = pix[k] % w, y = (pix[k] - x) / w;
+                xs[k] = x; ys[k] = y;
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+            const bw = x1 - x0 + 3, bh = y1 - y0 + 3, BIG = 1e9;
+            const d = new Float64Array(bw * bh);
+            for (let k = 0; k < P; k++) d[(ys[k] - y0 + 1) * bw + (xs[k] - x0 + 1)] = BIG;
+            // chamfer distance (3-4), two passes
+            for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) {
+                const i = y * bw + x; if (!d[i]) continue;
+                d[i] = Math.min(d[i], d[i - 1] + 3, d[i - bw] + 3, d[i - bw - 1] + 4, d[i - bw + 1] + 4);
+            }
+            for (let y = bh - 2; y > 0; y--) for (let x = bw - 2; x > 0; x--) {
+                const i = y * bw + x; if (!d[i]) continue;
+                d[i] = Math.min(d[i], d[i + 1] + 3, d[i + bw] + 3, d[i + bw + 1] + 4, d[i + bw - 1] + 4);
+            }
+            const dk = k => d[(ys[k] - y0 + 1) * bw + (xs[k] - x0 + 1)] / 3;
+            // peaks, strongest first, never two within half a seed of each other
+            const order = Array.from({ length: P }, (_, k) => k).sort((a, b) => dk(b) - dk(a));
+            const cents = [], gap = 0.9 * rSeed;
+            for (const k of order) {
+                if (cents.length >= n || dk(k) < 0.35 * rSeed) break;
+                if (cents.every(c => Math.hypot(c[0] - xs[k], c[1] - ys[k]) >= gap)) cents.push([xs[k], ys[k]]);
+            }
+            if (peaksOnly) return cents.length;
+            while (cents.length < n) {
+                let best = 0, bd = -1;
+                for (let k = 0; k < P; k++) {
+                    let m = Infinity;
+                    for (const c of cents) { const q = (c[0] - xs[k]) ** 2 + (c[1] - ys[k]) ** 2; if (q < m) m = q; }
+                    if (!cents.length) m = dk(k);
+                    if (m > bd) { bd = m; best = k; }
+                }
+                cents.push([xs[best], ys[best]]);
+            }
+            const asg = new Int32Array(P);
+            for (let it = 0; it < 12; it++) {
+                const sx = new Float64Array(n), sy = new Float64Array(n), cnt = new Float64Array(n);
+                for (let k = 0; k < P; k++) {
+                    let m = Infinity, a = 0;
+                    for (let c = 0; c < n; c++) { const q = (cents[c][0] - xs[k]) ** 2 + (cents[c][1] - ys[k]) ** 2; if (q < m) { m = q; a = c; } }
+                    asg[k] = a; sx[a] += xs[k]; sy[a] += ys[k]; cnt[a]++;
+                }
+                for (let c = 0; c < n; c++) if (cnt[c]) cents[c] = [sx[c] / cnt[c], sy[c] / cnt[c]];
+            }
+            return cents;
         }
 
         /* How round a blob is: its pixels over the area of its convex hull.
@@ -11871,7 +11882,7 @@
 
         function _seedEditDown(e) {
             const lb = _seedLightboxEl, ed = lb && lb._edit;
-            if (!ed || lb._clean) return;
+            if (!ed || lb._clean || _t8Locked()) return;
             const p = _seedEditXY(e);
             if (!p) return;
             e.stopPropagation();
@@ -11956,6 +11967,7 @@
            goes back to the dots this bag was opened on. Taps made before
            the recount are replaced, so it asks first where there are any. */
         async function _seedEditRecount() {
+            if (_t8Locked()) return;
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed || !ed.quad || !ed.clean) return;
             const tapped = ed.pts.length !== ed.was.pts.length
@@ -11981,6 +11993,7 @@
         }
 
         function _seedEditUndo() {
+            if (_t8Locked()) return;
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             if (!ed) return;
             ed.pts = ed.was.pts.map(p => [p[0], p[1]]);
@@ -11995,6 +12008,7 @@
            that disagrees with itself. The stored URL goes with it and is
            uploaded again, the same way a recount's does. */
         async function _seedEditSave(opts) {
+            if (_t8Locked()) return;
             const stay = !!(opts && opts.stay);
             const lb = _seedLightboxEl, ed = lb && lb._edit;
             const rowId = lb && lb._rowId;
@@ -12059,6 +12073,7 @@
         }
 
         function deleteBagPhoto(rowId) {
+            if (_t8Locked()) return;
             const st = seedAuditPhotoState[rowId];
             if (!st) return;
             if (!confirm('Remove the AI seed count and photo for this bag?')) return;
@@ -12104,6 +12119,7 @@
            own marks. The untouched frame is kept beside it (`sourceBase64`,
            uploaded as SrcUrl) and that is what a recount is given. */
         function onBagCountBtn(rowId) {
+            if (_t8Locked()) return;
             _openRecountChooser(rowId);
         }
 
@@ -12274,6 +12290,7 @@
            so a second pass on a photo it misread is a real answer and not a
            cached one — which is the whole reason this is offered. */
         async function recountBagPhoto(rowId) {
+            if (_t8Locked()) return;
             const row = document.getElementById(rowId);
             const st = seedAuditPhotoState[rowId];
             if (!row || !st) return;
@@ -12362,7 +12379,7 @@
 
         async function handleBagPhoto(input, rowId) {
             const file = input && input.files && input.files[0];
-            if (!file) return;
+            if (!file || _t8Locked()) return;
             const row = document.getElementById(rowId);
             const el = row ? row.querySelector('.t8-verify-result') : null;
             if (el) { el.className = 't8-verify-result mt-1 text-[10px] font-black text-[#c07820]'; el.innerHTML = '⏳ Counting seeds…'; }
@@ -16223,7 +16240,7 @@ Thank you.`;
                                              was TRANSPLANTED — anything moved into it later is its
                                              own figure beside this one, not folded into this word. -->
                                         <div class="text-sm font-black ${p.isTransferRow ? 'text-[#a83020] cursor-help t6-src-figure' : 'text-[#8a7a68] t6-transplanted-figure'} tabular-nums leading-tight"
-                                             ${p.isTransferRow ? `onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()" title="Where these came from"` : ''}>${t6Fmt(p.isTransferRow ? p.qty : p.qty - transferredIn)}</div>
+                                             ${p.isTransferRow ? `onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}>${t6Fmt(p.isTransferRow ? p.qty : p.qty - transferredIn)}</div>
                                     </div>
                                     <!-- Always drawn, hidden while nought: a movement keyed now can
                                          turn this on without rebuilding the row and taking the
@@ -16238,8 +16255,7 @@ Thank you.`;
                                     <div class="t6-movedin-cell ${transferredIn ? '' : 'hidden'}">
                                         <div class="text-[8px] font-black text-[#0891b2] uppercase tracking-widest leading-none whitespace-nowrap">Moved In</div>
                                         <div class="t6-movedin-figure text-sm font-black text-[#0891b2] cursor-help tabular-nums leading-tight"
-                                             onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()"
-                                             title="Where these came from">${t6Fmt(transferredIn)}</div>
+                                             onmouseenter="showT6SourceTip(this, ${i})" onmouseleave="hideT6SalesTip()">${t6Fmt(transferredIn)}</div>
                                     </div>`}
                                     <!-- A "-R" PLOT SENDS SEEDLINGS ON TOO.
 
@@ -16292,7 +16308,7 @@ Thank you.`;
                                 <div class="text-[9px] font-black text-[#0891b2] uppercase lg:hidden mb-0.5">Transfer Amount</div>
                                 <div class="text-base font-black ${moved ? 'text-[#0891b2] cursor-help' : 'text-[#c9bda8]'} t6-moved-display t6-v-moved tabular-nums"
                                      ${p.isTransferRow ? `onmouseenter="showT6TransferTip(this, ${i})" onmouseleave="hideT6SalesTip()"` : ''}
-                                     title="Sent to other plots, from this plot's lines on the Transfer Data tab.">${moved ? t6Fmt(moved) : '—'}</div>
+                                     >${moved ? t6Fmt(moved) : '—'}</div>
                                 <input type="hidden" class="t6-balance" data-transplanted="${p.qty}" value="${autoBal}">
                             </div>
 
@@ -18422,10 +18438,15 @@ Thank you.`;
             dateHost.innerHTML = `
                 <div class="mt-1 flex flex-col items-center gap-1">
                     ${extra.map((r, n) => `
-                        <input type="date" id="t6-s-${idx}-${n + 1}-d" value="${r.date || ''}"
-                            onchange="updateCullSession(${idx}, ${n + 1}, 'date', this.value)"
-                            class="input-style t6-cull-part-date !text-[11px] !py-1 !px-1.5 !rounded-lg !text-left w-full max-w-[112px]"
-                            title="Another day this plot was culled">`).join('')}
+                        <div class="flex items-center justify-center gap-1.5 w-full">
+                            <input type="date" id="t6-s-${idx}-${n + 1}-d" value="${r.date || ''}"
+                                onchange="updateCullSession(${idx}, ${n + 1}, 'date', this.value)"
+                                class="input-style t6-cull-part-date !text-[11px] !py-1 !px-1.5 !rounded-lg !text-left w-full max-w-[112px] min-w-0"
+                                title="Another day this plot was culled">
+                            <button type="button" onclick="removeCullSession(${idx}, ${n + 1})"
+                                class="shrink-0 w-7 h-7 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] text-xs font-black flex items-center justify-center hover:bg-[#fff5f5]"
+                                title="Remove this day">✕</button>
+                        </div>`).join('')}
                     <button type="button" onclick="addCullSession(${idx})"
                         class="text-[9px] font-black text-[#3a7ab4] uppercase tracking-widest hover:underline bg-transparent border-0 p-0 cursor-pointer">＋ Add date</button>
                 </div>`;
@@ -18443,9 +18464,6 @@ Thank you.`;
                                 onclick="onT6DocChip('t6-row-${idx}', ${n + 1})"
                                 class="t6-doc-chip mjm-always-open shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center bg-white border-[#c07820] text-[#c07820] text-sm bg-cover bg-center hover:bg-[#fdfaf4]"
                                 title="Attach the drone map of this day">＋</button>
-                            <button type="button" onclick="removeCullSession(${idx}, ${n + 1})"
-                                class="shrink-0 w-7 h-7 rounded-lg border border-[#f8d7da] bg-white text-[#a83020] text-xs font-black flex items-center justify-center hover:bg-[#fff5f5]"
-                                title="Remove this day">✕</button>
                         </div>`).join('')}
                     <!-- Bigger than the boxes above it and in the plot's own
                          colour, so the figure that MATTERS on this column

@@ -4942,6 +4942,27 @@ be a seed. Only a hole of up to 2,500 px (the largest seed) is filled now.
 That photo counts 222 of 250: the light grey seeds at the far top are still
 missed, and are added by tapping. Nothing to run in the database.
 
+### Seeds laid out at RANDOM are counted: a cluster is split, never dropped
+
+The office laid a bag out at random and the counter read 111 against
+their hand count of 150. Seeds touching made blobs of three or four, and
+step 5 threw any blob over 2,500 px away as "too big to be a seed". Now
+everything is measured off this photo's own typical seed (`med`, the
+median blob, taken again over the blobs near it): a blob is one seed under
+1.45 of it, or up to 2 with no waist (`SEED_WAIST`), or up to 2.6 with
+solidity 0.95 or more (the seeds nearest the camera come out twice the
+size of the far ones). Anything bigger is `round(area / med)` seeds, and
+`_seedSplitBlob` places them: distance-to-edge peaks, then k-means on the
+blob's pixels. Under 2.5 seeds' worth it splits only where there really
+are separate peaks, so a long seed or one touching a printed number stays
+one. Only blobs over 5% of the photo are dropped. Measured: that random
+tray 147 to 151 (hand 150, old 111); six saved grid bags of 250 read
+217 to 250, each as close or closer than before. Light brown seeds on a
+grid are still missed (step 1 takes only dark pixels), unchanged.
+`tests/random_seeds_are_counted.cjs` draws a tray of 101; old 78, now 99.
+Saved counts do not move; only a new count or Recount uses it. Nothing to
+run in the database.
+
 ### Two dots closer than half a seed are ONE seed
 
 A tray of 250 read **251 SEEDS** with only 250 dots to see. Step 6 of
@@ -14645,9 +14666,28 @@ So there are two layers, and they are the house pattern:
 
 | Where | Question |
 |---|---|
-| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs, **Settings hidden** |
+| hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs (plus editing an existing task on the Task list), **Settings hidden** |
 | the module → Settings → User access | one tab opened or closed differently for one person |
 
+- **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
+  DELETE ONE** (*"the user can edit task in the task list, just cant add
+  new task. As the user might need to change the status of their task"*).
+  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal with the
+  Task list open; the sheet then edits every field, with no Delete, and
+  `+ New task` stays Admin. Every other tab is still view only for Normal
+  (a card on the Board does not drag). The database half is
+  `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
+  (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
+  `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
+  `pms_can_edit_tasks()`. Task list set to None for a person closes it.
+  Change the page rule, change the function.
+- **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
+  task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
+  in `toRow` and `fromRow`, so every screen reads and writes capitals with
+  no screen remembering; the two name boxes only SHOW it (CSS). The
+  database holds the same rule in two triggers
+  (`shared/RUN_ME_pms_task_names_in_capitals.sql`, which also rewrote the
+  names already there). A new version is named `(MODIFY - VER. n.0)`.
 - **THERE IS NO TEAM LIST, and there was one for a day.** It was a list of
   names each linked to a login by hand, and the office asked for it out:
   *"remove the team as the assignee will be the user who get accessed for
@@ -14731,10 +14771,13 @@ So there are two layers, and they are the house pattern:
   42px tall, the approve form one column. **The pieces are the same
   elements either way** (`.r-st`, `.r-main`, `.r-info`, `.r-who`,
   `.r-end`); the stylesheet places them, so there is one renderer.
-- **EVERY WORKING TAB USES THE SAME WIDTH.** The Dashboard and Task Request
-  Status were held to 1240px while the other four ran to 1680px, so on a
-  wide screen they sat in a column with space either side. One rule names
-  all six (`body[data-view=…] .wrap`); Settings keeps 1240px, being forms.
+- **EVERY TAB USES THE SAME WIDTH, SETTINGS INCLUDED.** The Dashboard and
+  Task Request Status were held to 1240px while the other four ran to
+  1680px, so on a wide screen they sat in a column with space either side,
+  and Settings was asked for next. One rule names all seven
+  (`body[data-view=…] .wrap`). On Settings the three lists (Status,
+  Priority, Type) are three equal columns, two under 860px and one under
+  520px; the key dates table scrolls inside its own card on a phone.
 - **THE TASK LIST WAS EMPTIED ON REQUEST**, with
   `shared/RUN_ME_pms_clear_tasks.sql`: every row of `pms_tasks`, nothing
   else. It keeps no copy, so it is not a file to run again by habit.
@@ -17588,7 +17631,7 @@ system knows filled in, what only they know keyed by hand.
 
 **The 2026 orders are ONE ROW PER PO, read off the POs** (*"我想不同的PO就不同的Row"*): `shared/RUN_ME_seed_orders_one_row_per_po.sql` replaces the four combined sheet rows with ten PO rows (021830, 022217, 022475 Kimia; 021831 Pamol; 021832, 023114 IOI; 021833, 022196, 022452, 023113 Tunas), one delivery per MONTH OF DELIVERY due the last day of the month, FOC named in the remark; 023115 is untouched. It does nothing if a delivery of the old rows carries a link or an IP date. The Dec 2025 line of 022196 is left out. Two rules in `seed_plan.js` came with it: **a hand link counts whatever the date** (batch 251 arrived 29 Dec 2025 against the Pamol Jan 2026 line, linked by the SQL), and **a delivery remarked `Not supplied ...` takes no batch by the rule** (Kimia 022475 Aug and Sep), or a later batch was pulled onto it.
 
-**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database.
+**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
 
 ## Tab 6: a -R row is a Main Culling row with a From Plot column
 
@@ -17658,3 +17701,36 @@ the "which plot did it leave" list for an old unplaced movement still offers
 every plot. **An old whole-card signature covers only movements that were in
 the database when the page opened** (`window.t6SavedMoveKeys`,
 `_t6LegacyCovers`): a movement keyed today is verified on its own.
+
+## A Goods Delivery Acknowledgment (GDA) is a record of a shortage supplied
+
+Customer Order Monitoring, tab 5 (`operation/operation_gda.html`). A DO was
+short; the office keys a GDA off it: the DO number finds the customer and
+the DO lines, the plots that were short are ticked (each line links its
+batch) and the quantity keyed, and the remark reads *Shortage balance from
+DO No. ... — Supplied. No additional stock deduction or billing.* One DO,
+one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowledgment.sql`.
+
+- **A RECORD AND NOTHING ELSE.** No stock comes off, it is on no report,
+  batch record, loading gang or payroll, and the DO and the AL are not
+  touched. `shared_gda` keeps only what nothing else holds: the DO line
+  numbers ticked and their quantities, the remark, and the signing. The
+  customer, plots, breeds and batches are read off the DO and the AL.
+- **THE FC PORTAL SIGNS IT** (`FC-Portal src/modules/scan/gda.js`,
+  `GdaModal.jsx`): the order shows again on the scan list with the GDA, its
+  seals are scanned (exactly the GDA quantity, this phone own seals), then a
+  car plate photo and the customer signature, through `gda_sign` only.
+  Signing needs NO line: the phone keeps it and sends it, after its scans, when a line comes back. A signed GDA cannot be edited or deleted (trigger
+  `shared_gda_guard`).
+- **SEALS**: `seal_sync_gda` files the scanned seals under the GDA number,
+  so Seal Manage reads them as used on it, and `fcportal_scan_cap` lets an
+  order take its open GDA quantity on top of its consents.
+- **BOOKING**: `al_booking_availability` (customer booking page and the
+  booking quota trigger) is the AL balance PLUS every open GDA of the AL; a
+  signed GDA dated on a booking day completes that booking. The office
+  collection booking (`_alAddOpenGDA`) and the Admin Portal `Booking.jsx`
+  add it the same way and bring back an AL with nothing left but a GDA.
+- **The DO Manage view names its GDA** (`_appendDOGda`).
+
+`tests/a_gda_records_a_shortage.cjs` here and
+`FC-Portal tests/a_gda_is_signed_after_the_scan.cjs`.

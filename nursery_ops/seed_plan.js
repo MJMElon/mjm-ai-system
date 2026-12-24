@@ -300,8 +300,16 @@
         const q = Number(d.qty) || 0, r = (M && M.byDelivery && M.byDelivery[d.id]) || [];
         total += q; have += r.reduce((a, x) => a + x.qty, 0);
         const ym = ymOf(d.due_date);
-        if (ord[ym] != null) { ord[ym] += q; (dl[ym] = dl[ym] || []).push(d); any = true; }
-        r.forEach(x => { const m = ymOf(x.date); if (got[m] != null) { got[m] += x.qty; (rc[m] = rc[m] || []).push(x); any = true; } });
+        if (ord[ym] == null) return;
+        ord[ym] += q; (dl[ym] = dl[ym] || []).push(d); any = true;
+        /* What arrived belongs to the YEAR of its delivery: in the month it
+           arrived, or, where that month is in another year (Pamol Jan 2026,
+           batch 251 arrived 29 Dec 2025), in the month the delivery was due.
+           Otherwise it is on no year's sheet and the cell reads empty. */
+        r.forEach(x => {
+          const at = ymOf(x.date), m = got[at] != null ? at : ym;
+          got[m] += x.qty; (rc[m] = rc[m] || []).push(m === at ? x : Object.assign({}, x, { otherYear: true }));
+        });
       });
       if (!any) return;
       months.forEach(m => { ordered[m] += ord[m]; received[m] += got[m]; });

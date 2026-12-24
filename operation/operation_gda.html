@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
+    <title>Goods Delivery Acknowledgment - MJM Nursery AI</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%234a7a2e%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27system-ui,sans-serif%27 font-size=%2715%27 font-weight=%27900%27 fill=%27%23fff%27 text-anchor=%27middle%27%3EAI%3C/text%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../shared/shared_staff_gate.js"></script>
+    <script src="../shared/shared_access.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
+<style>
+        body { background-color: #f8fafc; margin: 0; font-family: 'Outfit', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+        .bg-pattern { position: fixed; inset: 0; background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 24px 24px; z-index: -2; opacity: 0.5; }
+        .glass-panel { background-color: rgba(255, 255, 255, 0.85); backdrop-filter: blur(24px); border: 1px solid #ffffff; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15); }
+        .tab-btn { padding: 12px 16px; font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; border-radius: 16px; transition: all 0.3s; color: #64748b; background: transparent; text-align: center; display: flex; align-items: center; justify-content: center; white-space: nowrap;}
+        .tab-btn.active-gda { background: #0f766e; color: white; box-shadow: 0 4px 10px -2px rgba(15, 118, 110, 0.4); }
+        .g-search { padding: 10px 14px; border-radius: 12px; border: 1px solid #cbd5e1; font-size: 13px; background: #fff; font-weight: 600; outline: none; }
+        .g-search:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,.1); }
+        .g-btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;font-size:11px;font-weight:800;letter-spacing:.03em;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;}
+        .g-btn:disabled{opacity:.5;cursor:default;}
+        .g-btn-go{background:#0f766e;border-color:#0f766e;color:#fff;}
+        .g-btn-del{color:#b91c1c;border-color:#fecaca;}
+        .g-table-wrap{border:1px solid #e2e8f0;border-radius:14px;background:#fff;overflow-x:auto;}
+        .g-table{width:100%;border-collapse:collapse;font-size:12px;min-width:860px;}
+        .g-table thead th{background:#f8fafc;color:#64748b;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;}
+        .g-table tbody td{padding:10px 12px;border-bottom:1px solid #f1f5f9;color:#1e293b;font-weight:600;vertical-align:middle;}
+        .g-table td.r,.g-table th.r{text-align:right;}
+        .g-table td.c,.g-table th.c{text-align:center;}
+        .g-badge{display:inline-block;font-size:10px;font-weight:900;padding:3px 10px;border-radius:999px;white-space:nowrap;}
+        .g-open{background:#fef3c7;color:#92400e;} .g-signed{background:#dcfce7;color:#166534;}
+        .g-lbl{display:block;font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+        .g-in{font-size:13px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;outline:none;width:100%;}
+        .g-err{font-size:12px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;}
+        .g-modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;overflow-y:auto;padding:24px 12px;}
+        .g-modal.open{display:flex;}
+        @media (max-width:767.98px){ .g-lbl,.g-badge,.g-table thead th{font-size:11px;} }
+        .nature-critter { position: absolute; font-size: 1.5rem; pointer-events: none; opacity: 0; z-index: 50; animation: floatSlow 8s ease-in-out forwards; }
+        @keyframes floatSlow { 0% { transform: translate(0, 0) scale(0.6) rotate(-10deg); opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { transform: translate(var(--tx), var(--ty)) scale(1.2) rotate(10deg); opacity: 0; } }
+    </style>
+<script src="../shared/shared_page_memory.js?v=2"></script>
+</head>
+<body class="min-h-screen p-4 md:p-8 relative">
+    <div class="bg-pattern"></div>
+    <div class="w-full max-w-[1400px] mx-auto z-10 space-y-6 py-4">
+
+        <div class="glass-panel p-6 rounded-[2rem] flex flex-col items-center gap-4 relative overflow-hidden border-l-4 border-teal-300">
+            <div class="flex flex-col md:flex-row w-full items-center justify-between z-30 relative gap-4">
+                <button onclick="window.location.href='operation_dashboard.html'" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 uppercase tracking-widest bg-slate-100 hover:bg-slate-200 px-5 py-3 rounded-xl transition-colors flex items-center gap-2 self-start md:self-auto shadow-sm">
+                    <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg> Back
+                </button>
+                <h1 class="text-2xl md:text-3xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-teal-800 via-teal-600 to-emerald-500 drop-shadow-sm pb-1 text-center" style="word-spacing: 0.2em;">Customer Order Monitoring</h1>
+                <div class="hidden md:block w-[130px]"></div>
+            </div>
+            <div class="bg-slate-100/80 p-2 rounded-[20px] flex gap-2 shadow-inner w-full max-w-5xl flex-wrap border border-slate-200">
+                <button id="tab-do" onclick="window.location.href='operation_delivery.html'" class="tab-btn flex-1 hover:bg-emerald-50 hover:text-emerald-600">Delivery Note (DO)</button>
+                <button id="tab-ba" onclick="window.location.href='operation_ba.html'" class="tab-btn flex-1 hover:bg-yellow-50 hover:text-yellow-600">Borang Akuan (BA)</button>
+                <button id="tab-al" onclick="window.location.href='operation_booking.html'" class="tab-btn flex-1 hover:bg-blue-50 hover:text-blue-600">Approval Letter (AL)</button>
+                <button id="tab-rn" onclick="window.location.href='operation_return_note.html'" class="tab-btn flex-1 hover:bg-orange-50 hover:text-orange-600">Return Note (RN)</button>
+                <button id="tab-gda" class="tab-btn flex-1 active-gda cursor-default">Goods Delivery Ack (GDA)</button>
+            </div>
+            <div id="title-animation-zone" class="absolute inset-0 w-full h-full pointer-events-none z-10"></div>
+        </div>
+
+        <div class="p-6 md:p-8 rounded-[1.75rem] min-h-[500px] bg-white border border-slate-200 border-l-4 border-l-teal-300 shadow-sm">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-5 gap-4 border-b-2 border-slate-100 pb-5">
+                <h2 class="font-black text-slate-800 uppercase tracking-widest text-lg w-full md:w-auto">Goods Delivery Acknowledgment (GDA)</h2>
+                <div class="flex gap-3 w-full md:w-auto">
+                    <input id="g-search" type="text" class="g-search flex-1 md:w-72" placeholder="Search GDA, DO, AL or customer..." oninput="renderList()">
+                    <button id="g-new" class="g-btn g-btn-go" onclick="openNew()">+ New GDA</button>
+                </div>
+            </div>
+            <div id="g-setup" class="g-err mb-4" style="display:none"></div>
+            <div class="g-table-wrap">
+                <table class="g-table">
+                    <thead><tr>
+                        <th>GDA No.</th><th>Original DO</th><th>AL</th><th>Customer</th><th>Created</th>
+                        <th class="r">Qty</th><th class="c">Status</th><th class="r">Action</th>
+                    </tr></thead>
+                    <tbody id="g-body"><tr><td colspan="8" class="text-center text-slate-400 py-8">Loading…</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- New / Edit GDA. A GDA is a record: it takes nothing off stock, is on
+         no report and no payroll. Lines are the DO lines ticked, with the
+         quantity keyed against each. -->
+    <div id="g-modal" class="g-modal" onclick="if(event.target===this)closeModal()">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-3xl shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="g-m-title" class="font-black text-slate-800 uppercase tracking-widest">New GDA</h3>
+                <button class="g-btn" onclick="closeModal()">Close</button>
+            </div>
+            <label class="g-lbl" for="g-do">Original DO Number</label>
+            <div class="flex gap-2 mb-3">
+                <input id="g-do" class="g-in" placeholder="e.g. DO-47935901" onkeydown="if(event.key==='Enter')findDO()">
+                <button id="g-find" class="g-btn g-btn-go" onclick="findDO()">Find</button>
+            </div>
+            <div id="g-m-err" class="g-err mb-3" style="display:none"></div>
+            <div id="g-m-body"></div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    </script>
+<script>
+/* GOODS DELIVERY ACKNOWLEDGMENT. One per DO, numbered GDA- plus the DO
+   number. Everything about the customer, the plots, the breeds and the
+   batches is read off the DO and the AL; the table holds only the lines
+   ticked (DO line number and quantity), the remark, and the signing.
+   shared/RUN_ME_goods_delivery_acknowledgment.sql is the table. */
+const GDA_REMARK = (doNo) => 'Shortage balance from DO No. ' + doNo + ' \u2014 Supplied. No additional stock deduction or billing.';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-MY');
+const dayOf = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const gdaNumberOf = (doNo) => 'GDA-' + String(doNo || '').trim();
+
+let GDAS = [], DOS = {}, ALS = {}, TABLE_OK = true, EDIT = null, CUR = null, MAY_WRITE = true;
+
+function doLines(d) {
+    const out = [];
+    for (let i = 1; i <= 5; i++) {
+        const q = Number(d['qty_' + i]) || 0;
+        if (!d['plot_' + i] && !d['breed_' + i] && !q) continue;
+        out.push({ line: i, plot: d['plot_' + i] || '', breed: d['breed_' + i] || '', batch: d['batch_' + i] || '', qty: q });
+    }
+    return out;
+}
+function customerOf(doNo, alNo) {
+    const al = ALS[alNo]; const d = DOS[doNo];
+    return (al && al.customer_name) || (d && d.remark) || alNo || '—';
+}
+
+async function loadAll() {
+    const r = await _supabase.from('shared_gda').select('*').order('created_at', { ascending: false });
+    if (r.error) {
+        TABLE_OK = false; GDAS = [];
+        const box = document.getElementById('g-setup');
+        box.style.display = '';
+        box.textContent = 'The GDA table is not in the database yet. Run shared/RUN_ME_goods_delivery_acknowledgment.sql in the Supabase SQL Editor. (' + (r.error.message || r.error) + ')';
+        renderList(); return;
+    }
+    GDAS = r.data || [];
+    const doNos = [...new Set(GDAS.map(g => g.do_number))];
+    const alNos = [...new Set(GDAS.map(g => g.al_number).filter(Boolean))];
+    if (doNos.length) {
+        const d = await _supabase.from('shared_do_records').select('*').in('do_number', doNos);
+        (d.data || []).forEach(x => { DOS[x.do_number] = x; });
+    }
+    if (alNos.length) {
+        const a = await _supabase.from('shared_al_orders').select('al_number, order_number, customer_name, quantity_ordered, balance_quantity').in('al_number', alNos);
+        (a.data || []).forEach(x => { ALS[x.al_number] = x; });
+    }
+    renderList();
+    const want = new URLSearchParams(location.search).get('gda');
+    if (want) { const g = GDAS.find(x => x.gda_number === want); if (g) printGDA(g.id); }
+}
+
+function renderList() {
+    const body = document.getElementById('g-body');
+    const q = (document.getElementById('g-search').value || '').trim().toLowerCase();
+    const rows = GDAS.filter(g => !q || [g.gda_number, g.do_number, g.al_number, customerOf(g.do_number, g.al_number)].join(' ').toLowerCase().includes(q));
+    if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="8" class="text-center text-slate-400 py-8">' + (GDAS.length ? 'No GDA matches.' : 'No GDA yet.') + '</td></tr>';
+        return;
+    }
+    body.innerHTML = rows.map(g => {
+        const open = g.status !== 'signed';
+        const st = open ? '<span class="g-badge g-open">Waiting signature</span>'
+            : '<span class="g-badge g-signed">Signed ' + esc(dayOf(g.signed_at)) + '</span>';
+        const acts = '<button class="g-btn" onclick="printGDA(' + g.id + ')" title="Print">Print</button>'
+            + (open && MAY_WRITE ? ' <button class="g-btn" onclick="openEdit(' + g.id + ')">Edit</button> <button class="g-btn g-btn-del" onclick="delGDA(' + g.id + ')">Delete</button>' : '');
+        return '<tr><td class="font-black text-teal-800">' + esc(g.gda_number) + '</td>'
+            + '<td><a class="underline decoration-dotted" href="operation_delivery.html">' + esc(g.do_number) + '</a></td>'
+            + '<td>' + esc(g.al_number || '—') + '</td>'
+            + '<td>' + esc(customerOf(g.do_number, g.al_number)) + '</td>'
+            + '<td>' + esc(dayOf(g.created_at)) + '</td>'
+            + '<td class="r font-black">' + fmt(g.total_qty) + '</td>'
+            + '<td class="c">' + st + '</td>'
+            + '<td class="r whitespace-nowrap">' + acts + '</td></tr>';
+    }).join('');
+}
+
+function modalErr(m) { const b = document.getElementById('g-m-err'); b.style.display = m ? '' : 'none'; b.textContent = m || ''; }
+function openNew() {
+    if (!TABLE_OK) { alert('Run shared/RUN_ME_goods_delivery_acknowledgment.sql first.'); return; }
+    if (!MAY_WRITE) { alert('You do not have access to create a GDA.'); return; }
+    EDIT = null; CUR = null;
+    document.getElementById('g-m-title').textContent = 'New GDA';
+    const inp = document.getElementById('g-do'); inp.value = ''; inp.disabled = false;
+    document.getElementById('g-find').style.display = '';
+    document.getElementById('g-m-body').innerHTML = '';
+    modalErr('');
+    document.getElementById('g-modal').classList.add('open');
+    inp.focus();
+}
+function openEdit(id) {
+    const g = GDAS.find(x => x.id === id); if (!g || g.status === 'signed') return;
+    EDIT = g;
+    document.getElementById('g-m-title').textContent = 'Edit ' + g.gda_number;
+    const inp = document.getElementById('g-do'); inp.value = g.do_number; inp.disabled = true;
+    document.getElementById('g-find').style.display = 'none';
+    modalErr('');
+    document.getElementById('g-modal').classList.add('open');
+    findDO();
+}
+function closeModal() { document.getElementById('g-modal').classList.remove('open'); }
+
+async function findDO() {
+    modalErr('');
+    const no = (document.getElementById('g-do').value || '').trim();
+    const box = document.getElementById('g-m-body');
+    if (!no) { modalErr('Key the DO number.'); return; }
+    box.innerHTML = '<div class="text-xs text-slate-400 py-4">Looking for ' + esc(no) + '…</div>';
+    const r = await _supabase.from('shared_do_records').select('*').ilike('do_number', no).limit(1);
+    const d = (r.data || [])[0];
+    if (!d) { box.innerHTML = ''; modalErr('DO ' + no + ' was not found.'); return; }
+    if (/cancel/i.test(d.status || '') || /\[CANCELLED\]/i.test(d.remark || '')) { box.innerHTML = ''; modalErr(d.do_number + ' is cancelled.'); return; }
+    if (!EDIT) {
+        const has = GDAS.find(g => String(g.do_number).toUpperCase() === String(d.do_number).toUpperCase());
+        if (has) { box.innerHTML = ''; modalErr(d.do_number + ' already has ' + has.gda_number + '. One DO has one GDA.'); return; }
+    }
+    DOS[d.do_number] = d;
+    if (d.al_number && !ALS[d.al_number]) {
+        const a = await _supabase.from('shared_al_orders').select('al_number, order_number, customer_name, quantity_ordered, balance_quantity').eq('al_number', d.al_number).maybeSingle();
+        if (a.data) ALS[d.al_number] = a.data;
+    }
+    CUR = d;
+    const al = ALS[d.al_number] || {};
+    const prev = {};
+    (EDIT ? EDIT.lines : []).forEach(l => { prev[l.line] = l.qty; });
+    const lines = doLines(d);
+    box.innerHTML = '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 text-xs">'
+        + '<div><span class="g-lbl">Customer</span><b>' + esc(customerOf(d.do_number, d.al_number)) + '</b></div>'
+        + '<div><span class="g-lbl">AL / Order</span><b>' + esc(d.al_number || '—') + '</b>' + (al.order_number ? ' · ' + esc(al.order_number) : '') + '</div>'
+        + '<div><span class="g-lbl">DO Date</span><b>' + esc(dayOf(d.delivery_date || d.created_at)) + '</b></div>'
+        + '<div><span class="g-lbl">DO Qty</span><b>' + fmt(d.total_qty) + '</b></div></div>'
+        + '<span class="g-lbl">Tick the plot (it links its batch) and key the quantity supplied</span>'
+        + '<div class="g-table-wrap mb-4"><table class="g-table" style="min-width:0"><thead><tr><th class="c">Tick</th><th>Plot</th><th>Breed</th><th>Batch</th><th class="r">On DO</th><th class="r">GDA Qty</th></tr></thead><tbody>'
+        + (lines.length ? lines.map(l => {
+            const on = prev[l.line] != null;
+            return '<tr><td class="c"><input type="checkbox" class="g-tick" data-line="' + l.line + '" ' + (on ? 'checked' : '') + ' onchange="lineToggle(this)"></td>'
+                + '<td>' + esc(l.plot || '—') + '</td><td>' + esc(l.breed || '—') + '</td><td>' + esc(l.batch || '—') + '</td>'
+                + '<td class="r">' + fmt(l.qty) + '</td>'
+                + '<td class="r"><input type="number" min="1" step="1" class="g-in g-qty" data-line="' + l.line + '" style="width:110px;text-align:right" value="' + (on ? prev[l.line] : '') + '" ' + (on ? '' : 'disabled') + ' oninput="sumQty()"></td></tr>';
+        }).join('') : '<tr><td colspan="6" class="text-slate-400">This DO has no lines.</td></tr>')
+        + '</tbody></table></div>'
+        + '<div class="flex justify-between items-center mb-3"><span class="g-lbl" style="margin:0">Total GDA Qty</span><b id="g-total" class="text-lg text-teal-800">0</b></div>'
+        + '<label class="g-lbl" for="g-remark">Remarks</label>'
+        + '<textarea id="g-remark" class="g-in mb-4" rows="2">' + esc(EDIT ? (EDIT.remark || '') : GDA_REMARK(d.do_number)) + '</textarea>'
+        + '<div class="text-[11px] text-slate-500 mb-4">This is a record only. It takes nothing off stock and is on no report, batch record or payroll. The FC Portal scans the seals and the customer signs it there.</div>'
+        + '<div class="flex justify-end gap-2"><button class="g-btn" onclick="closeModal()">Cancel</button><button id="g-save" class="g-btn g-btn-go" onclick="saveGDA()">' + (EDIT ? 'Save' : 'Create GDA') + '</button></div>';
+    sumQty();
+}
+function lineToggle(cb) {
+    const q = document.querySelector('.g-qty[data-line="' + cb.dataset.line + '"]');
+    q.disabled = !cb.checked;
+    if (!cb.checked) q.value = ''; else q.focus();
+    sumQty();
+}
+function pickedLines() {
+    return [...document.querySelectorAll('.g-tick:checked')].map(cb => ({
+        line: Number(cb.dataset.line),
+        qty: Math.round(Number(document.querySelector('.g-qty[data-line="' + cb.dataset.line + '"]').value) || 0),
+    }));
+}
+function sumQty() {
+    const t = pickedLines().reduce((a, l) => a + (l.qty > 0 ? l.qty : 0), 0);
+    const el = document.getElementById('g-total'); if (el) el.textContent = fmt(t);
+}
+async function saveGDA() {
+    modalErr('');
+    if (!CUR) return;
+    const lines = pickedLines();
+    if (!lines.length) { modalErr('Tick at least one plot.'); return; }
+    const bad = lines.find(l => !(l.qty > 0));
+    if (bad) { modalErr('Key the quantity for every plot ticked.'); return; }
+    const total = lines.reduce((a, l) => a + l.qty, 0);
+    const remark = (document.getElementById('g-remark').value || '').trim();
+    const btn = document.getElementById('g-save'); btn.disabled = true;
+    let r;
+    if (EDIT) {
+        r = await _supabase.from('shared_gda').update({ lines, total_qty: total, remark }).eq('id', EDIT.id).eq('status', 'open').select();
+        if (!r.error && !(r.data || []).length) r = { error: { message: 'It was signed meanwhile, so it cannot be changed.' } };
+    } else {
+        let who = '';
+        try { const s = await _supabase.auth.getUser(); who = (s.data && s.data.user && s.data.user.email) || ''; } catch (_) {}
+        r = await _supabase.from('shared_gda').insert({
+            gda_number: gdaNumberOf(CUR.do_number), do_number: CUR.do_number, al_number: CUR.al_number || null,
+            lines, total_qty: total, remark, created_by: who || null,
+        }).select();
+    }
+    btn.disabled = false;
+    if (r.error) {
+        modalErr(r.error.code === '23505' ? CUR.do_number + ' already has a GDA.' : 'Not saved: ' + (r.error.message || r.error));
+        return;
+    }
+    closeModal();
+    await loadAll();
+}
+async function delGDA(id) {
+    const g = GDAS.find(x => x.id === id); if (!g) return;
+    if (!confirm('Delete ' + g.gda_number + '? It has not been signed yet.')) return;
+    const r = await _supabase.from('shared_gda').delete().eq('id', id).eq('status', 'open').select();
+    if (r.error) { alert('Not deleted: ' + (r.error.message || r.error)); return; }
+    if (!(r.data || []).length) { alert(g.gda_number + ' was signed meanwhile and cannot be deleted.'); }
+    await loadAll();
+}
+
+/* THE COPY. Built off the saved GDA, the DO lines it names and the AL. */
+function printGDA(id) {
+    const g = GDAS.find(x => x.id === id); if (!g) return;
+    const d = DOS[g.do_number] || {};
+    const al = ALS[g.al_number] || {};
+    const byLine = {}; doLines(d).forEach(l => { byLine[l.line] = l; });
+    const seals = Array.isArray(g.seal_ranges) ? g.seal_ranges.map(s => s.end && s.end !== s.start ? s.start + ' – ' + s.end : s.start).join(', ') : '';
+    const rows = (g.lines || []).map((l, i) => {
+        const x = byLine[l.line] || {};
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(x.plot || '—') + '</td><td>' + esc(x.breed || '—') + '</td><td>' + esc(x.batch || '—') + '</td><td class="r">' + fmt(l.qty) + '</td></tr>';
+    }).join('');
+    const w = window.open('', '_blank');
+    if (!w) { alert('Allow pop-ups to print.'); return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(g.gda_number) + '</title><style>'
+        + 'body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:18px;margin:0 0 2px}h2{font-size:13px;margin:0 0 16px;font-weight:normal;color:#444}'
+        + 'table{width:100%;border-collapse:collapse;margin:10px 0}td,th{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.r{text-align:right}'
+        + '.meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:10px}.meta b{display:inline-block;min-width:120px}'
+        + '.rem{border:1px solid #999;padding:8px;margin:10px 0;background:#fafafa}.sig{display:flex;gap:24px;margin-top:18px}.sig div{flex:1}.sig img{max-height:110px;max-width:100%;border:1px solid #ccc}'
+        + '.line{border-top:1px solid #333;margin-top:60px;padding-top:4px;font-size:11px}@media print{button{display:none}}</style></head><body>'
+        + '<button onclick="window.print()" style="float:right;padding:6px 14px">Print</button>'
+        + '<h1>MJM NURSERY — GOODS DELIVERY ACKNOWLEDGMENT</h1><h2>' + esc(g.gda_number) + '</h2>'
+        + '<div class="meta"><div><b>Customer</b>' + esc(customerOf(g.do_number, g.al_number)) + '</div><div><b>GDA No.</b>' + esc(g.gda_number) + '</div>'
+        + '<div><b>AL No.</b>' + esc(g.al_number || '—') + '</div><div><b>Original DO No.</b>' + esc(g.do_number) + '</div>'
+        + '<div><b>Order No.</b>' + esc(al.order_number || '—') + '</div><div><b>Date</b>' + esc(dayOf(g.signed_at || g.created_at)) + '</div></div>'
+        + '<table><thead><tr><th>No.</th><th>Plot</th><th>Breed</th><th>Batch</th><th class="r">Qty (Seedlings)</th></tr></thead><tbody>' + rows
+        + '<tr><th colspan="4" class="r">TOTAL</th><th class="r">' + fmt(g.total_qty) + '</th></tr></tbody></table>'
+        + (seals ? '<div><b>Seal No.:</b> ' + esc(seals) + ' (' + fmt(g.seal_qty) + ')</div>' : '')
+        + '<div class="rem"><b>Remarks:</b> ' + esc(g.remark || GDA_REMARK(g.do_number)) + '</div>'
+        + '<div class="sig"><div>' + (g.car_photo_url ? '<div>Car plate</div><img src="' + esc(g.car_photo_url) + '">' : '') + '</div>'
+        + '<div>' + (g.signature_url ? '<div>Customer signature</div><img src="' + esc(g.signature_url) + '">' : '<div class="line">Customer signature</div>') + '</div>'
+        + '<div><div class="line">Issued by ' + esc(g.signed_by || '') + '</div></div></div>'
+        + '</body></html>');
+    w.document.close();
+}
+
+(async () => {
+  try {
+    await MJMAccess.load(_supabase);
+    if (MJMAccess.user() && !MJMAccess.canOpenOperationPage('orders')) {
+      alert('You do not have access to Customer Order Documentation.');
+      location.replace('operation_dashboard.html');
+      return;
+    }
+  } catch (e) { console.warn('[page-guard] skipped:', e && e.message); }
+  loadAll();
+})();
+</script>
+<script>
+        function spawnHealingEmoji() { const zone = document.getElementById('title-animation-zone'); if (!zone || document.hidden) return; const el = document.createElement('div'); el.className = 'nature-critter'; const emojis = ["🌿", "🍃", "🌱", "🪴", "🌳", "🌤️", "⛅️", "🦋", "🐌", "🐞", "🐢"]; el.innerText = emojis[Math.floor(Math.random() * emojis.length)]; el.style.left = (35 + Math.random() * 30) + '%'; el.style.top = (35 + Math.random() * 30) + '%'; el.style.setProperty('--tx', (Math.random() - 0.5) * 300 + 'px'); el.style.setProperty('--ty', (Math.random() - 0.5) * 150 - 50 + 'px'); zone.appendChild(el); setTimeout(() => { if(zone.contains(el)) zone.removeChild(el); }, 8500); }
+        setInterval(spawnHealingEmoji, 1200);
+</script>
+<script src="../shared/shared_nelos_dock.js"></script>
+</body>
+</html>

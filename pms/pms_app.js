@@ -13,7 +13,8 @@ const MVAR = {"Upcoming":"--s-ns","In Progress":"--s-ip","Complete":"--s-ok"};
 // the level a person holds for this module on the hub's User Access page is their level on every tab here. Settings →
 // User access only records where one tab is opened or closed differently for one person, keyed by their e-mail.
 // The database asks the same question (pms_tab_level in shared/RUN_ME_project_monitoring.sql). Change one, change the other.
-// Each person gets a level per tab: Admin = add, edit and delete anything there; Normal = view only; None = tab hidden.
+// Each person gets a level per tab: Admin = add, edit and delete anything there; Normal = view only (on the Task list,
+// Normal may also edit a task that is already there, but not add or delete one); None = tab hidden.
 // (On Task requests, Normal can also submit and withdraw their own requests; Admin approves or rejects.)
 const LEVELS = ["None","Normal","Admin"];
 const ACCESS_TABS = [
@@ -119,7 +120,7 @@ $("#asof").textContent = "Today " + fmtY(TODAY);
 
 // ---------- state ----------
 let tasks = [];
-let loaded = false, dbRef = null, canManage = false, canWrite = true;
+let loaded = false, dbRef = null, canManage = false, canEditTasks = false, canWrite = true;
 // hostManage: the storage allows full editing; the user's role then narrows it down (applyAccess).
 let hostManage = false, canAdmin = false, canApprove = false, canRequest = false, access = allAccess("Admin");
 let requests = [], requestsErr = "";
@@ -152,12 +153,16 @@ function estEnd(p){
   const d = parse(p.start); d.setDate(d.getDate() + Number(p.duration)); return iso(d);
 }
 function mine(t){ return me && (t.assignees||[]).includes(me); }
-function canEditStatus(t){ return canWrite && canManage; }
+function canEditStatus(t){ return canWrite && canEditTasks; }
 const tabAdmin = v => hostManage && access[v] === "Admin";
 // Task editing follows the tab it's opened from; from elsewhere (e.g. a request) it follows the Tasks tab.
 const taskTab = () => TASK_VIEWS.includes(view) ? view : "list";
 function syncPerms(){
   canManage = tabAdmin(view === "value" ? "value" : taskTab());
+  // Normal on the Task list may change a task that is already there (its status above all), and nothing more: adding
+  // and deleting stay with Admin. Only on the Task list, so the other tabs are view only for Normal as before.
+  // The database says the same (pms_can_update_tasks in shared/RUN_ME_pms_normal_can_edit_tasks.sql).
+  canEditTasks = canManage || (hostManage && view === "list" && access.list === "Normal");
   canAdmin = tabAdmin("settings");
   canApprove = tabAdmin("requests");
   canRequest = canWrite && access.requests !== "None";
@@ -1012,7 +1017,7 @@ function renderSettings(){
       return el("button",{class:"pa-row", type:"button", onclick:() => openAccessSheet(m, ro, () => { paint(); touch(); })},
         el("span",{class:"avatar", text:initials(m.name)}), el("span",{class:"pa-name"}, m.name, el("br"), tag), sum, el("span",{class:"chev", "aria-hidden":"true", text:"›"}));
     })) : el("p",{class:"note", text:"Nobody holds this module yet."}),
-    el("p",{class:"note", text:"The people here are everyone given Project Monitoring System on the portal's User Access page, and they are who a task can be assigned to. What they hold there is their level here: Admin is Admin on every tab, and Normal can view every tab except Settings, which is hidden from them. Open a person to open or close one tab for them. Admin: add, edit and delete anything on that tab. Normal: view only. None: the tab is hidden. To add or remove a person, change their module level on User Access."}));
+    el("p",{class:"note", text:"The people here are everyone given Project Monitoring System on the portal's User Access page, and they are who a task can be assigned to. What they hold there is their level here: Admin is Admin on every tab, and Normal can view every tab except Settings, which is hidden from them. Open a person to open or close one tab for them. Admin: add, edit and delete anything on that tab. Normal: view only, except on the Task list, where Normal can edit a task that is already there but cannot add or delete one. None: the tab is hidden. To add or remove a person, change their module level on User Access."}));
 
   // Master project → projects → sub-projects, each with a status
   const statusSel = (o, label) => { const sel = el("select",{class:"si mstat", "data-s":o.status, "aria-label":`${label} status`, disabled: ro||null},
@@ -1138,7 +1143,7 @@ function modifyDraft(src){
   const fam = family(src), latest = fam[fam.length-1] || src;
   const original = fam.find(x => stripVersion(x.name) === x.name.trim()) || latest;
   const n = nextVersion(fam);
-  return {name:`${stripVersion(original.name)} (Modify - ver. ${n}.0)`, project:latest.project, module:latest.module||"", sub:latest.sub||"", type:latest.type,
+  return {name:`${stripVersion(original.name)} (MODIFY - VER. ${n}.0)`, project:latest.project, module:latest.module||"", sub:latest.sub||"", type:latest.type,
     priority:latest.priority, assignees:[...(latest.assignees||[])], link:latest.link||"", modifies:latest.id,
     _ver:{n, base:stripVersion(original.name), count:fam.length}};
 }
@@ -1172,7 +1177,8 @@ function openSheet(id, prefill){
       assignees: me ? [me] : [], start:"", due:"", end:"", link:"", notes:"", ...(prefill||{})} : tasks.find(x=>x.id===id);
   if (!t) return closeSheet();
   openId = id;
-  const full = canManage && canWrite;
+  if (isNew && !canManage) return closeSheet();
+  const full = (isNew ? canManage : canEditTasks) && canWrite;
   const statusOk = isNew || canEditStatus(t);
   const draft = {...t, assignees:[...(t.assignees||[])]};
 
@@ -1242,7 +1248,7 @@ function openSheet(id, prefill){
   const toastNote = t.updatedBy ? el("span",{class:"note", text:`Last update by ${t.updatedBy}${t.updatedAt?" · "+fmtY(t.updatedAt.slice(0,10)):""}`}) : null;
   if (full || (statusOk && !isNew)){
     footer.append(el("button",{class:"btn primary", onclick:()=>save()}, isNew?"Add task":"Save changes"));
-    if (full && !isNew) footer.append(el("button",{class:"btn danger", onclick:()=>{
+    if (full && canManage && !isNew) footer.append(el("button",{class:"btn danger", onclick:()=>{
       footer.replaceChildren(el("div",{class:"confirm"}, `Delete “${t.name}”?`, el("span",{class:"spacer"}),
         el("button",{class:"btn danger", onclick:async()=>{ try { await dbRef.doc("tasks/"+t.id).delete(); toast("Task deleted"); closeSheet(); } catch(e){ toast("Could not delete: "+(e.message||e.code)); } }}, "Delete"),
         el("button",{class:"btn", onclick:()=>openSheet(id)}, "Keep it")));
@@ -1589,7 +1595,14 @@ const COLS = {
 };
 const DATE_COLS = new Set(["start_date","due_date","end_date","cancelled_date"]);
 const mapFor = table => table === "tasks" ? TASK_MAP : SET_MAP;
+// A TASK NAME IS ALWAYS IN CAPITAL LETTERS (the office, Dec 2026). It is made so on the way OUT (toRow) and on
+// the way IN (fromRow), for a task and for a request alike, so no screen has to remember; the two name boxes only
+// SHOW capitals (CSS). The database holds the same rule in a trigger, shared/RUN_ME_pms_task_names_in_capitals.sql,
+// because this page is not the only thing that can write the table.
+const capName = s => String(s == null ? "" : s).trim().toUpperCase();
+const capsOn = (table, o) => (table === "tasks" || table === "task_requests") && o && typeof o.name === "string" ? {...o, name: capName(o.name)} : o;
 function toRow(table, obj){
+  obj = capsOn(table, obj);
   if (table === "task_requests"){ const {id, ...data} = obj || {}; return {data}; }
   const map = mapFor(table), r = {};
   for (const [k,v] of Object.entries(obj||{})){
@@ -1602,7 +1615,7 @@ function toRow(table, obj){
   return r;
 }
 function fromRow(table, row){
-  if (table === "task_requests") return {...(row && row.data || {}), id: row && row.id};
+  if (table === "task_requests") return capsOn(table, {...(row && row.data || {}), id: row && row.id});
   const inv = Object.fromEntries(Object.entries(mapFor(table)).map(([a,b]) => [b,a])), o = {};
   for (const [c,v] of Object.entries(row||{})){
     const k = inv[c] || c;
@@ -1611,7 +1624,7 @@ function fromRow(table, row){
     else if (v == null && (k === "modifies" || k === "valueRate")) { if (k === "valueRate") o[k] = ""; }
     else o[k] = v;
   }
-  return o;
+  return capsOn(table, o);
 }
 function makeSupabaseDb(sb){
   const reloads = {};
