@@ -17850,12 +17850,29 @@ Five things in it, and three are rules this file already has:
 **Nothing to run in the database**, and no `?v=` to bump: the page carries
 every line of its own code inline.
 
-`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 30 checks and **12 fail
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 31 checks and **12 fail
 on the previous build**, the two headline ones in the office's own shapes —
 *so the balance came to nought and the cell does NOT say 0*, and *the 40 left
-is not a cull figure*. **The 18 that pass on both are the controls** and the
+is not a cull figure*. **The 19 that pass on both are the controls** and the
 file means nothing without them: U1-R's own 315 · 82.89%, U7-R's 240 · 100%,
-B4's 700 with a rate, and the hidden inputs. Its fixture had to learn one
+B4's 700 with a rate, and the hidden inputs.
+
+**THE ONE THAT MATTERS MOST IS THE SAVE, and it is green on both builds.**
+The office asked twice whether the reports move, and the honest answer to
+that is a DIFF rather than a second assertion: section 3 drives the real
+`saveTab6` and reads back every `3rd_Culling` row it wrote, and the nine are
+identical with the dash and without it — `B11-R:60, B4-R:40, B4:700, N2-R:0,
+N2:400, N5-R:200, U1-R:315, U1:620, U7-R:240, U7:260`. It is what the code
+already says if you grep it: every READER of the figure — the save, the
+mismatch check, the totals — asks `.t6-culled-input`, and
+`.t6-culled-display` / `.t6-cull-rate-cell` are only ever WRITTEN, never read
+for a value. **Running that diff is the way to answer this question again**,
+and the trap met doing it the first time is that `git stash push <path>` on a
+file with no uncommitted changes stashes NOTHING and the "previous build" run
+is the current one, reporting 31 green and proving the opposite of what it
+looks like. Take the old file with `git show <commit>^:<path>` instead.
+
+Its fixture had to learn one
 thing: the type after the pipe in `From: [B4-R|main]` is **always `main`**,
 even out of a `-R` plot — the loader matches
 `/From:\s*\[([^\]|]+)\|(main|premium|doubletone)\]/`, so a fixture written

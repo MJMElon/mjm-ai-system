@@ -318,6 +318,28 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   check('so a dashed row is a dashed CELL, not a dropped figure',
         b4r.saved === '40' && b4r.figure === '—');
 
+  /* THE SAVE ITSELF, because the office asked twice whether the reports
+     move and the honest answer is a diff rather than a second assertion.
+     saveTab6 is driven for real and every 3rd_Culling row it writes is
+     read back; this list is IDENTICAL on the previous build, which is the
+     whole claim. Nothing downstream reads .t6-culled-display — the figure
+     every reader takes is .t6-culled-input, and section 3 above is that
+     input. */
+  const wrote = await safe(() => page.evaluate(async () => {
+    window.__WROTE = [];
+    window.confirm = () => true;
+    window.alert = () => {};
+    await saveTab6();
+    await new Promise(r => setTimeout(r, 900));
+    return (window.__WROTE || [])
+      .filter(r => r && r.transaction_type === '3rd_Culling')
+      .map(r => String(r.plot_name) + ':' + String(r.quantity_change))
+      .sort();
+  }), ['save did not run']);
+  eq('the save writes the same 3rd culling rows a dash or no dash', wrote,
+     ['B11-R:60', 'B4-R:40', 'B4:700', 'N2-R:0', 'N2:400',
+      'N5-R:200', 'U1-R:315', 'U1:620', 'U7-R:240', 'U7:260']);
+
   /* ---- 4  CONTROL: a MAIN row that sent is not in it ---- */
   console.log('\n4  CONTROL — a main plot is not in this rule');
   const b4 = await safe(() => rowOf('B4'), { missing: true });
