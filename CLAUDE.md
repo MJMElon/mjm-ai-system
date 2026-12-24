@@ -17847,15 +17847,55 @@ Five things in it, and three are rules this file already has:
   reconciles against is the fault this file keeps finding; resting on it says
   the plot sent seedlings on and points at the Transfer Amount beside it.
 
+#### AND ONE DASH, GREY: 灰色的 一条就好
+
+It shipped as TWO dashes — the figure dashed and the rate dashed under it —
+in the column's own green, and the office answered it in five words over a
+crop of the pair.
+
+**THEY ARE RIGHT TWICE, and the two halves are different mistakes.** A dash
+in a FIGURE'S colour reads as a figure that failed to arrive, which is the
+one thing this cell must not suggest when the real figure is sitting in the
+hidden input and on every report. And two dashes stacked read as two things
+missing, where there is one cell with nothing to say: the rate is not a
+second fact being withheld, it is arithmetic over a figure that is not
+being claimed, so it has nothing of its own to dash.
+
+So the **rate cell goes EMPTY** and the figure's dash is the whole answer,
+in **`#8a7a68`** — this page's own muted brown, what its other 238 quiet
+labels and dashes already wear. The office asked for grey; that is the grey
+the page has, and a new one invented here would be a second one.
+
+Three things in it, and two are rules this file already has:
+
+- **THE COLOUR HAS ONE OWNER.** `t6PaintCullTone` already decided red or
+  green for these cells and says so in its own comment; the muted branch is
+  a third answer in that one function. A second place that painted it would
+  be a second answer, which is exactly how the figure and the rate came to
+  disagree in the first place.
+- **EMPTY, NEVER A HIDDEN CELL.** The rate keeps its box and its class, so
+  nothing on the row moves when a movement is keyed or taken off — only
+  what is written in it. `display:none` there would make the row jump under
+  somebody's hand.
+- **ELSEWHERE A MISSING RATE STILL DRAWS ITS OWN DASH.** That is what the
+  cell has always done on a row with no figure yet, and it is right there:
+  that row has a figure coming. Only the sent-on row has nothing to wait
+  for.
+
 **Nothing to run in the database**, and no `?v=` to bump: the page carries
 every line of its own code inline.
 
-`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 31 checks and **12 fail
-on the previous build**, the two headline ones in the office's own shapes —
-*so the balance came to nought and the cell does NOT say 0*, and *the 40 left
-is not a cull figure*. **The 19 that pass on both are the controls** and the
-file means nothing without them: U1-R's own 315 · 82.89%, U7-R's 240 · 100%,
-B4's 700 with a rate, and the hidden inputs.
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 37 checks and **12
+fail on the build before the rule and 7 on the build that had two green
+dashes**, the headline ones in the office's own shapes — *so the balance
+came to nought and the cell does NOT say 0*, *the 40 left is not a cull
+figure*, and *82.89% is gone, not replaced by a second dash*. **The
+controls are what the file rests on**: U1-R's own 315 · 82.89% must keep
+the column's green, U7-R's 240 · 100% must not move, B4 is a main row and
+is not in this rule at all, and the hidden inputs still carry 40 and 0.
+**The colour is read off the CLASS and never off the computed style** —
+Tailwind is unreachable from the harness, so every colour computes to the
+same black and a computed read would pass whatever the painter did.
 
 **THE ONE THAT MATTERS MOST IS THE SAVE, and it is green on both builds.**
 The office asked twice whether the reports move, and the honest answer to

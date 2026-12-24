@@ -16340,7 +16340,7 @@ Thank you.`;
                                 <input type="hidden" class="t6-culled-input" data-transplanted="${p.qty}" value="${cullVal}">
                                 <div class="text-base font-black tabular-nums t6-culled-display t6-v-culled text-[#4a7a2e]"
                                      title="${noCull ? 'This plot sent seedlings on, so what is left here is not a 3rd cull figure and the rate would not be a cull rate. See Transfer Amount beside it.' : 'Plot balance (2nd Culled + Balance). Red once a drone map and its count are in — then it is what was culled.'}">${noCull || cullVal === '' ? '—' : t6Fmt(cullVal)}</div>
-                                <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">—</div>
+                                <div class="text-[11px] font-black tabular-nums t6-cull-rate-cell t6-v-rate text-[#4a7a2e]" id="${rowId}-cullrate">${noCull ? '' : '—'}</div>
                             </div>`}
 
                             <!-- DRONE MAP — the quantity and the file, side by side on the row.
@@ -16971,17 +16971,27 @@ Thank you.`;
            counted, so the figure is what was culled: red, with its rate and
            a small "culled" under it. A row with neither is still what is
            standing on the plot — its Plot Balance — and reads green. The
-           column heading is Plot Balance in green either way. */
+           column heading is Plot Balance in green either way.
+
+           A "-R" row that SENT seedlings on is neither: it has no figure to
+           colour, only a dash, and a dash in a figure's colour reads as a
+           figure that failed to arrive. It takes this page's own muted brown
+           (#8a7a68, what every other dash and quiet label here wears) — the
+           office asked for it grey, and this is the grey the page has.
+           Said here, because this function is the ONE owner of the colour of
+           these cells; a second place that painted it would be a second
+           answer. See t6NoCullFigure. */
         function t6PaintCullTone(rowId) {
             const row = document.getElementById(rowId);
             if (!row) return;
             const flown = t6DocsOf(rowId).length > 0
                        && String(row.querySelector('.t6-map-qty')?.value ?? '').trim() !== '';
-            const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]';
+            const noCull = t6RowNoCull(row);
+            const RED = 'text-[#a83020]', GREEN = 'text-[#4a7a2e]', MUTED = 'text-[#8a7a68]';
             ['.t6-culled-display', '.t6-rcull-display', '.t6-cull-rate-cell'].forEach(sel => {
                 row.querySelectorAll(sel).forEach(el => {
-                    el.classList.remove(RED, GREEN);
-                    el.classList.add(flown ? RED : GREEN);
+                    el.classList.remove(RED, GREEN, MUTED);
+                    el.classList.add(noCull ? MUTED : (flown ? RED : GREEN));
                 });
             });
         }
@@ -18251,7 +18261,15 @@ Thank you.`;
             if (cullDisp) cullDisp.innerText = (noCull || cullVal === '' || isNaN(culled)) ? '—' : culled.toLocaleString();
 
             /* The rate is written only where there is somewhere to write it.
-               The arithmetic above is unchanged and still feeds the save. */
+               The arithmetic above is unchanged and still feeds the save.
+
+               ONE DASH, NEVER TWO. A "-R" row that sent seedlings on has no
+               figure and no rate, and two dashes stacked read as two things
+               missing rather than one cell with nothing to say — the office
+               asked for it in three words, "一条就好". So the rate goes EMPTY
+               there and the figure's dash above is the whole of the answer;
+               elsewhere a cell with no rate yet still draws its own dash,
+               which is what it has always done. */
             if (cullCell) {
                 if (!noCull && cullVal !== '' && transplanted > 0) {
                     const cullPct = ((culled / transplanted) * 100).toFixed(2);
@@ -18260,7 +18278,7 @@ Thank you.`;
                     // Colour is t6PaintCullTone's job, not this one's.
                     cullCell.className = 'text-[11px] font-black whitespace-nowrap t6-cull-rate-cell';
                 } else {
-                    cullCell.innerText   = '—';
+                    cullCell.innerText   = noCull ? '' : '—';
                     cullCell.className   = 'text-[11px] font-black whitespace-nowrap t6-cull-rate-cell';
                 }
             }
