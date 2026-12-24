@@ -128,7 +128,7 @@ const Mk = safe(() => SP.match([{ id: 9, supplier: 'KIMIA UTAMA SDN BHD', breed:
 ok(Mk && (Mk.byDelivery[91] || []).map(r => r.batch).join() === '281', 'an order through an agent matches on the breed: Kimia AAR takes 281', Mk && Mk.byDelivery[91]);
 ok(safe(() => SP.addMonths('2026-11-30', 3)) === '2027-02-28' && safe(() => SP.addMonths('2026-12-01', 3)) === '2027-03-01', 'an IP is good for 3 calendar months, 30 Nov runs to 28 Feb', [safe(() => SP.addMonths('2026-11-30', 3))]);
 const ipS = (d, r) => safe(() => SP.ipState(d, r || [], today, 3).state);
-ok(ipS({ qty: 10, due_date: '2027-01-10' }) === 'none', 'no IP date: Not applied');
+ok(ipS({ qty: 10, due_date: '2027-01-10' }) === 'none', 'no IP date: Pending');
 ok(ipS({ qty: 10, due_date: '2027-02-10', ip_applied_on: '2026-12-01' }) === 'valid', 'applied 1 Dec for a 10 Feb delivery: valid');
 ok(ipS({ qty: 10, due_date: '2027-04-10', ip_applied_on: '2026-12-01' }) === 'short', 'applied 1 Dec for a 10 Apr delivery: it runs out first');
 ok(ipS({ qty: 10, due_date: '2026-12-10', ip_applied_on: '2026-08-01' }) === 'expired', 'run out on 1 Nov with the delivery not in: Expired');
@@ -378,6 +378,10 @@ const server = http.createServer((req, res) => {
     ok(dDec && dDec.ip_applied_on === '2026-12-01', 'pressing the IP cell stores the day it was applied', dDec);
     const ipt2 = await page.$$eval('#sched .ipb', b => b.map(x => x.textContent.trim())).catch(() => []);
     ok(/01 Dec → 01 Mar/.test(ipt2.join(' ')), 'and the cell reads applied 1 Dec, good to 1 Mar', ipt2);
+    const pend = await page.evaluate(() => ({ cells: document.getElementById('sched').textContent, clear: document.getElementById('ip-clear').textContent.trim() }));
+    ok(!/Not applied/.test(pend.cells) && pend.clear === 'Pending', 'an IP with no day reads Pending, never Not applied', pend.clear);
+    const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !!document.querySelector('#sched [data-linkto] svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
+    ok(icons.bad.length === 0 && icons.link, 'every press on the schedule is a vector icon (the IP cell keeps its words)', icons);
     if (SHOT) { await page.evaluate(() => { document.querySelector('#sched').parentElement.scrollLeft = 0; }); const el = await page.$('#sched'); if (el) await el.screenshot({ path: path.join(SHOT, 'seed_schedule.png') }); }
     const loose = await page.textContent('#loose-list').catch(() => '');
     ok(/282/.test(loose) && !/>281</.test(loose), 'Tunas 282, on no order, is listed as received on no order', loose.slice(0, 200));
