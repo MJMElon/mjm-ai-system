@@ -265,11 +265,17 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
     const rate = row.querySelector('.t6-cull-rate-cell');
     const inp  = row.querySelector('.t6-culled-input');
     const mv   = row.querySelector('.t6-moved-display');
+    /* The COLOUR is read off the class attribute and never off the computed
+       style: Tailwind is unreachable from the harness, so every colour
+       computes to the same black and a computed read would pass whatever
+       the painter did. */
     return {
       pr:      row.dataset.pr,
       moved:   row.dataset.moved,
       figure:  fig ? fig.textContent.trim() : null,
       rate:    rate ? rate.textContent.trim() : null,
+      figCls:  fig ? fig.className : null,
+      rateCls: rate ? rate.className : null,
       saved:   inp ? String(inp.value) : null,
       shownMoved: mv ? mv.textContent.trim() : null,
       inPr:    !!row.closest('#t6-plot-rows-transferplot')
@@ -283,12 +289,24 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
      ['B11-R', 'B4-R', 'N2-R', 'N5-R', 'U1-R', 'U7-R']);
 
   /* ---- 1  CONTROL: a "-R" row that sent NOTHING keeps its figure ---- */
+  /* The page's own muted brown, which every other dash and quiet label on
+     this screen wears. The office asked for the dash grey; this is the grey
+     the page has, so a new colour invented here would be a second one. */
+  const GREY  = 'text-[#8a7a68]';
+  const GREEN = 'text-[#4a7a2e]';
+  const RED   = 'text-[#a83020]';
+
   console.log('\n1  CONTROL — sent nothing, so the figure stands');
   const u1r = await safe(() => rowOf('U1-R'), { missing: true });
   eq('U1-R is a "-R" row that sent nothing', [u1r.pr, u1r.moved], ['1', '0']);
   eq('…and its Transfer Amount reads a dash', u1r.shownMoved, '—');
   eq('…so Plot Balance / 3rd Culled is the office\u2019s own 315', u1r.figure, '315');
   eq('…with its rate', u1r.rate, '82.89%');
+  /* The CONTROL for the colour, and the file means nothing without it: a
+     figure that is really there keeps the column's own green or red, so a
+     painter that simply greyed everything would fail here. */
+  check('…and a real figure is NOT grey', String(u1r.figCls).includes(GREEN) ||
+                                          String(u1r.figCls).includes(RED));
 
   const u7r = await safe(() => rowOf('U7-R'), { missing: true });
   eq('U7-R sold nothing and sent nothing, and still reads 240', u7r.figure, '240');
@@ -304,12 +322,20 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   const n2r = await safe(() => rowOf('N2-R'), { missing: true });
   eq('N2-R sent all 200 on', [n2r.pr, n2r.moved], ['1', '200']);
   eq('…so the balance came to nought and the cell does NOT say 0', n2r.figure, '—');
-  eq('…and its rate is not 0.00% either', n2r.rate, '—');
+  /* ONE DASH, NEVER TWO, and GREY — the office, over a crop of two dashes
+     stacked: "灰色的 一条就好". A dash in the figure's own green reads as a
+     figure that failed to arrive, and a second dash under it reads as two
+     things missing rather than one cell with nothing to say. */
+  eq('…and the rate cell is EMPTY, so the row shows ONE dash and not two', n2r.rate, '');
+  check('…and that one dash is grey', String(n2r.figCls).includes(GREY));
+  check('…not the column\u2019s green or red', !String(n2r.figCls).includes(GREEN) &&
+                                                !String(n2r.figCls).includes(RED));
 
   const b4r = await safe(() => rowOf('B4-R'), { missing: true });
   eq('B4-R sent 60 of its 100 on', [b4r.pr, b4r.moved], ['1', '60']);
   eq('…and the 40 left is not a cull figure', b4r.figure, '—');
-  eq('…nor its 40.00% a cull rate', b4r.rate, '—');
+  eq('…nor is there a second dash under it where 40.00% was', b4r.rate, '');
+  check('…and its dash is grey too', String(b4r.figCls).includes(GREY));
 
   /* ---- 3  the SAVE is untouched ---- */
   console.log('\n3  the figure is still there to be saved');
@@ -373,7 +399,11 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   const u1rAfter = await safe(() => rowOf('U1-R'), { missing: true });
   eq('U1-R now says it sent 100', u1rAfter.moved, '100');
   eq('…and 315 has become a dash with no reload', u1rAfter.figure, '—');
-  eq('…and so has 82.89%', u1rAfter.rate, '—');
+  /* The whole point of keying it live: the rate has to EMPTY and the dash
+     has to turn grey in the same breath, with nobody reloading. A build
+     that only got it right at render would pass section 2 and fail here. */
+  eq('…and 82.89% is gone, not replaced by a second dash', u1rAfter.rate, '');
+  check('…and the dash left behind went grey', String(u1rAfter.figCls).includes(GREY));
   eq('…while the figure it would save moved to 215', u1rAfter.saved, '215');
 
   await safe(() => page.evaluate(async (idx) => {
@@ -389,6 +419,7 @@ const safe = async (fn, d) => { try { return await fn(); } catch (e) { return d;
   const u1rBack = await safe(() => rowOf('U1-R'), { missing: true });
   eq('taking the movement off puts the figure back', u1rBack.figure, '315');
   eq('…and the rate with it', u1rBack.rate, '82.89%');
+  check('…and the colour comes back off the grey', !String(u1rBack.figCls).includes(GREY));
 
   if (process.env.SHOT) {
     await safe(async () => {
