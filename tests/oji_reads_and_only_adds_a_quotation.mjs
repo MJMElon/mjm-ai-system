@@ -16,14 +16,18 @@ const B = "https://x.supabase.co";
 ok("a GET goes through", await f(B + "/rest/v1/shared_al_orders?select=*") === "sent");
 ok("a HEAD goes through", await f(B + "/rest/v1/shared_al_orders", { method: "HEAD" }) === "sent");
 ok("a new quotation (POST shared_quotations) goes through", await f(B + "/rest/v1/shared_quotations?select=id", { method: "POST" }) === "sent");
-ok("an edit of a quotation (PATCH) is refused", await refused(f(B + "/rest/v1/shared_quotations?id=eq.1", { method: "PATCH" })));
+ok("an edit of ONE quotation (PATCH with its id) goes through", await f(B + "/rest/v1/shared_quotations?id=eq.11111111-2222-3333-4444-555555555555&select=id", { method: "PATCH" }) === "sent");
+ok("an edit naming no quotation is refused", await refused(f(B + "/rest/v1/shared_quotations", { method: "PATCH" })));
+ok("an edit sweeping by another column is refused", await refused(f(B + "/rest/v1/shared_quotations?status=eq.draft", { method: "PATCH" })));
+ok("an edit of many ids is refused", await refused(f(B + "/rest/v1/shared_quotations?id=in.(1,2)", { method: "PATCH" })));
+ok("an edit of any other table is refused", await refused(f(B + "/rest/v1/shared_al_orders?id=eq.11111111-2222-3333-4444-555555555555", { method: "PATCH" })));
 ok("a delete of a quotation is refused", await refused(f(B + "/rest/v1/shared_quotations?id=eq.1", { method: "DELETE" })));
 ok("an insert into any other table is refused", await refused(f(B + "/rest/v1/shared_al_orders", { method: "POST" })));
 ok("an rpc is refused", await refused(f(B + "/rest/v1/rpc/seal_settle_scan", { method: "POST" })));
 ok("a storage upload is refused", await refused(f(B + "/storage/v1/object/documents/x.pdf", { method: "POST" })));
 ok("a PUT is refused", await refused(f(B + "/rest/v1/shared_plots", { method: "PUT" })));
 ok("a Request object carrying DELETE is refused", await refused(f({ url: B + "/rest/v1/shared_plots", method: "DELETE" })));
-ok("nothing refused ever reached the network", seen.length === 3, seen);
+ok("nothing refused ever reached the network", seen.length === 4, seen);
 
 // 2. what may be read
 const yes = ["shared_inventory_logs", "shared_al_orders", "shared_do_records", "shared_plot_batch_balance",
@@ -66,9 +70,38 @@ ok("find_order_files needs a number or a name", await refused(T.findOrderFiles(o
 
 // 4. the tools, and nothing that edits
 const names = T.TOOLS.map((t) => t.name);
-ok("the seven tools", names.join() === "list_data,read_data,find_order_files,check_stock,list_products,find_quotations,create_quotation", names);
+ok("the eight tools", names.join() === "list_data,read_data,find_order_files,check_stock,list_products,find_quotations,create_quotation,edit_quotation", names);
 ok("confirm_order (an edit) is not offered", !names.includes("confirm_order"));
-ok("only create_quotation is not read-only", T.TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).join() === "create_quotation");
+ok("only the two quotation tools are not read-only", T.TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).join() === "create_quotation,edit_quotation");
+ok("no tool deletes", !names.some((n) => /delete|remove/.test(n)));
+
+// 4b. edit_quotation, against a fake of the one table
+{
+  const calls = [];
+  const row = { id: "11111111-2222-3333-4444-555555555555", quote_number: "QOPS007/12/26", status: "draft", total: 100 };
+  const db = { from(t) {
+    const c = { t, eqs: {} };
+    const api = {
+      select() { return api; },
+      eq(k, v) { c.eqs[k] = v; return api; },
+      in() { return api; },
+      update(p) { c.patch = p; return api; },
+      range() { return Promise.resolve({ data: c.eqs.quote_number === row.quote_number ? [row] : [], error: null }); },
+      then(res) { calls.push(c); return Promise.resolve({ data: [Object.assign({}, row, c.patch)], error: null }).then(res); },
+    };
+    return api;
+  } };
+  const r = await T.editQuotation(db, { quote_number: "QOPS007/12/26", status: "sent", notes: "ok" });
+  const w = calls.find((c) => c.patch);
+  ok("edit_quotation writes only the fields given", w && Object.keys(w.patch).join() === "notes,status", w && w.patch);
+  ok("and writes them to that quotation's own id", w && w.t === "shared_quotations" && w.eqs.id === row.id);
+  ok("and says what it saved", /QOPS007\/12\/26 saved/.test(r.text) && r.data.status === "sent");
+  ok("a status the system has not got is refused", await refused(T.editQuotation(db, { quote_number: "QOPS007/12/26", status: "deleted" })));
+  ok("an unknown quotation is refused", await refused(T.editQuotation(db, { quote_number: "QOPS999/12/26", status: "sent" })));
+  ok("an edit with nothing in it is refused", await refused(T.editQuotation(db, { quote_number: "QOPS007/12/26" })));
+  ok("an empty customer name is refused", await refused(T.editQuotation(db, { quote_number: "QOPS007/12/26", customer_name: "" })));
+  ok("a field off the list is not written", await refused(T.editQuotation(db, { quote_number: "QOPS007/12/26", created_by_name: "x", quote_number_new: "y" })));
+}
 
 // 5. the link: its own secret, the guard wired in, an end day
 const src = readFileSync(new URL("../supabase/functions/oji-mcp/index.ts", import.meta.url), "utf8");

@@ -16306,7 +16306,7 @@ for a local `node_modules`. It kills its function by PROCESS GROUP — the npm
 wrapper starts the real binary as a child, and killing the wrapper alone left a
 stale function answering on port 8000 for the next run.
 
-### OJI is a SECOND link: it reads stock and sales, adds a draft quotation, and expires
+### OJI is a SECOND link: it reads stock and sales, adds and edits quotations, and expires
 
 `supabase/functions/oji-mcp` is the boss's AI assistant OJI, apart from
 `mjm-mcp` and with its own key (`OJI_MCP_SECRET`). The boss: read only, no
@@ -16315,8 +16315,13 @@ files; make a quotation; and the link must expire.
 
 - **`guardedFetch` is the gate**: the database client is built on a fetch
   that passes GET and HEAD, passes a POST to `/rest/v1/shared_quotations`
-  only (a new draft), and refuses everything else, so no update, delete or
-  rpc can leave the function. `confirm_order` is not offered: it is an edit.
+  (a new draft) and a PATCH to it that names ONE row (`id=eq.<id>`), and
+  refuses everything else, so no delete, no rpc and no write to another table
+  can leave the function. The boss then asked for quotations to be editable
+  (*"只有 quotation 这一 part， OG 是可以edit"*): `edit_quotation` changes one
+  quotation by number (customer details, valid_until, notes, status, items,
+  priced by mjm-mcp's own `quoteItems`). A quotation is never deleted; it is
+  set to rejected. `confirm_order` is not offered.
 - **`GROUPS` is the list of what may be read** (stock and sales tables,
   `operation_*`, the Sales Web orders and `salesweb_order_attachments`).
   Payroll, profiles, NELOS, audit, seal and the rest are not on it. `HIDDEN`

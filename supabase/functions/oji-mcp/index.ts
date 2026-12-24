@@ -1,8 +1,9 @@
-// supabase/functions/mjm-mcp/index.ts
+// supabase/functions/oji-mcp/index.ts
 //
 // OJI, the boss's AI assistant, as an MCP server of its own. It reads
 // seedling stock and sales and the Sales Web orders with their files, and it
-// may add a draft quotation. It edits nothing and deletes nothing: the tools
+// may add a quotation and edit a quotation. It edits nothing else and deletes
+// nothing: the tools
 // and the fetch guard are in tools.mjs. This file speaks the protocol
 // (MCP, Streamable HTTP, JSON responses, no session), checks the key and
 // checks that the link has not expired.
@@ -75,9 +76,10 @@ function keyOf(url: URL) {
 const INSTRUCTIONS =
   "OJI's view of MJM Nursery's AI System. check_stock answers whether there are seedlings to sell; " +
   "list_products gives prices; find_order_files finds a customer's order documents; read_data reads " +
-  "stock and sales records; create_quotation saves a DRAFT quotation and is the only thing that adds " +
-  "anything. Nothing can be edited or deleted. Always read the details back to the user and get a yes " +
-  "before create_quotation. Quantities are seedlings; money is Malaysian ringgit.";
+  "stock and sales records; create_quotation saves a DRAFT quotation and edit_quotation changes one " +
+  "(its details, its items or its status). Quotations are the only thing that can be added or edited, " +
+  "and nothing can be deleted. Always read the details back to the user and get a yes " +
+  "before create_quotation or edit_quotation. Quantities are seedlings; money is Malaysian ringgit.";
 
 async function handle(msg: any): Promise<any | null> {
   const id = msg && msg.id;

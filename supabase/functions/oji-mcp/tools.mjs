@@ -2,20 +2,22 @@
 //
 // OJI is the boss's AI assistant. It may LOOK at seedling stock and sales
 // and at the Sales Web customer orders and their attached files, and it may
-// ADD a draft quotation. It can change nothing and delete nothing.
+// ADD a quotation and EDIT a quotation. It can change nothing else and
+// delete nothing.
 // index.ts speaks MCP; this file is what OJI may do.
 //
 // THREE THINGS HOLD THAT, each on its own:
 //   1. guardedFetch: the database client is built on a fetch that lets a
-//      GET or HEAD through, lets a POST through to ONE table
-//      (shared_quotations, which is how a new draft is added), and refuses
-//      everything else. An update, a delete or an rpc cannot leave this
-//      function whatever code asks for it.
-//   2. No tool here edits or deletes.
+//      GET or HEAD through, lets a POST or a PATCH through to ONE table
+//      (shared_quotations: a new quotation, or an edit of ONE quotation
+//      named by its id), and refuses everything else. A delete, an rpc or a
+//      write to any other table cannot leave this function whatever code
+//      asks for it.
+//   2. No tool here deletes, and the only edit is edit_quotation.
 //   3. ALLOWED is a list: a table not on it cannot be read, and the columns
 //      in HIDDEN are taken off every row.
 
-import { checkStock, listProducts, findQuotations, createQuotation } from "../mjm-mcp/tools.mjs";
+import { checkStock, listProducts, findQuotations, createQuotation, quoteItems } from "../mjm-mcp/tools.mjs";
 
 // ── 1. the fetch that cannot edit or delete ──────────────────────────────
 export const WRITE_PATH = "/rest/v1/shared_quotations";
@@ -24,9 +26,15 @@ export function guardedFetch(inner) {
   return (input, init) => {
     const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
     if (method === "GET" || method === "HEAD") return go(input, init);
-    let path = "";
-    try { path = new URL(typeof input === "string" ? input : input.url).pathname; } catch (_) { /* refused below */ }
+    let path = "", byId = false;
+    try {
+      const u = new URL(typeof input === "string" ? input : input.url);
+      path = u.pathname;
+      byId = /^eq\.[0-9a-f-]+$/i.test(u.searchParams.get("id") || "");
+    } catch (_) { /* refused below */ }
     if (method === "POST" && path === WRITE_PATH) return go(input, init);
+    // An edit must name ONE quotation by its id: never a sweep of the table.
+    if (method === "PATCH" && path === WRITE_PATH && byId) return go(input, init);
     return Promise.reject(new Error("OJI may not do that: a " + method + " to " + (path || "?") + " was refused."));
   };
 }
@@ -171,6 +179,45 @@ export async function findOrderFiles(db, args = {}) {
   return { text: lines.join("\n"), data: { orders: out } };
 }
 
+// ── edit_quotation ───────────────────────────────────────────────────────
+// Change ONE quotation, named by its number. Only the fields given move.
+// Nothing is deleted: a quotation no longer wanted is set to rejected.
+const Q_STATUS = ["draft", "sent", "accepted", "rejected", "expired"];
+const Q_TEXT = ["customer_name", "customer_company", "customer_contact", "customer_email", "customer_address", "valid_until", "notes"];
+export async function editQuotation(db, args = {}) {
+  const num = String(args.quote_number || "").trim();
+  if (!num) throw new Error("quote_number is required.");
+  const found = await db.from("shared_quotations").select("id,quote_number,status,total").eq("quote_number", num).range(0, 1);
+  if (found.error) throw new Error("Could not read the quotation: " + (found.error.message || found.error));
+  const q = (found.data || [])[0];
+  if (!q) throw new Error("No quotation numbered " + num + ".");
+
+  const patch = {};
+  for (const k of Q_TEXT) if (args[k] !== undefined) patch[k] = args[k] === "" ? null : args[k];
+  if (patch.customer_name === null) throw new Error("customer_name cannot be empty.");
+  if (args.status !== undefined) {
+    const st = String(args.status).trim().toLowerCase();
+    if (!Q_STATUS.includes(st)) throw new Error("status must be one of " + Q_STATUS.join(", ") + ".");
+    patch.status = st;
+  }
+  if (args.items !== undefined) {
+    if (!Array.isArray(args.items) || !args.items.length) throw new Error("items must have at least one line.");
+    const items = await quoteItems(db, args.items);
+    const subtotal = items.reduce((s, it) => s + it.line_total, 0);
+    Object.assign(patch, { items, subtotal, discount: 0, tax_rate: 0, tax_amount: 0, total: subtotal });
+  }
+  if (!Object.keys(patch).length) throw new Error("Nothing to change: give at least one field.");
+
+  const up = await db.from("shared_quotations").update(patch).eq("id", q.id).select("id,quote_number,status,total");
+  if (up.error) throw new Error("Could not save the quotation: " + (up.error.message || up.error));
+  const saved = (up.data || [])[0];
+  if (!saved) throw new Error("The quotation was not changed.");
+  return {
+    text: saved.quote_number + " saved. Changed: " + Object.keys(patch).join(", ") + ". Status " + saved.status + ", total RM " + Number(saved.total || 0).toFixed(2) + ".",
+    data: { quote_number: saved.quote_number, status: saved.status, total: saved.total, changed: Object.keys(patch) },
+  };
+}
+
 const P = "additionalProperties";
 // The quotation form is mjm-mcp's own, so the two cannot drift.
 import { TOOLS as MJM_TOOLS } from "../mjm-mcp/tools.mjs";
@@ -249,9 +296,28 @@ export const TOOLS = [
   {
     name: "create_quotation",
     title: "Create a quotation",
-    description: "Save a new DRAFT quotation in the MJM AI System (numbered QOPS…). Each item takes a product_id (price from the Sales Web) or a description and unit_price. Read the details back to the user and get a yes before calling. This is the only thing OJI can add; it cannot edit or delete anything.",
+    description: "Save a new DRAFT quotation in the MJM AI System (numbered QOPS…). Each item takes a product_id (price from the Sales Web) or a description and unit_price. Read the details back to the user and get a yes before calling. It is saved as a draft; use edit_quotation to set it to sent.",
     inputSchema: QUOTE_SCHEMA,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     run: createQuotation,
+  },
+  {
+    name: "edit_quotation",
+    title: "Edit a quotation",
+    description: "Change one quotation, named by its quote_number: the customer details, valid_until, notes, status (draft, sent, accepted, rejected, expired) or its items. Only the fields given are changed; items, when given, replace every line. Nothing can be deleted: set status to rejected instead. Read the change back to the user and get a yes before calling. Quotations are the only thing OJI can edit.",
+    inputSchema: {
+      type: "object", required: ["quote_number"],
+      properties: {
+        quote_number: { type: "string" },
+        customer_name: { type: "string" }, customer_company: { type: "string" }, customer_contact: { type: "string" },
+        customer_email: { type: "string" }, customer_address: { type: "string" },
+        valid_until: { type: "string", description: "YYYY-MM-DD" }, notes: { type: "string" },
+        status: { type: "string", enum: Q_STATUS },
+        items: QUOTE_SCHEMA.properties.items,
+      },
+      [P]: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    run: editQuotation,
   },
 ];

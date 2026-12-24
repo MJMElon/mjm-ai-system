@@ -187,12 +187,9 @@ async function nextQuoteNumber(db, now) {
   return { n: max + 1, mm, yy, text: (n) => "QOPS" + String(n).padStart(3, "0") + "/" + mm + "/" + yy };
 }
 
-export async function createQuotation(db, args = {}, now = new Date()) {
-  const name = String(args.customer_name || "").trim();
-  if (!name) throw new Error("customer_name is required.");
-  const reqItems = Array.isArray(args.items) ? args.items : [];
-  if (!reqItems.length) throw new Error("At least one item is required.");
-
+// The lines of a quotation, priced. Shared with oji-mcp's edit_quotation, so a
+// line is priced one way whether it is being made or changed.
+export async function quoteItems(db, reqItems) {
   const ids = reqItems.map((i) => i.product_id).filter((x) => x != null && x !== "");
   let products = {};
   if (ids.length) {
@@ -213,6 +210,16 @@ export async function createQuotation(db, args = {}, now = new Date()) {
     return { product_id: p ? p.id : null, description, details: String(it.details || ""),
       qty, unit: String(it.unit || "Palm"), unit_price: price, line_total: qty * price };
   });
+  return items;
+}
+
+export async function createQuotation(db, args = {}, now = new Date()) {
+  const name = String(args.customer_name || "").trim();
+  if (!name) throw new Error("customer_name is required.");
+  const reqItems = Array.isArray(args.items) ? args.items : [];
+  if (!reqItems.length) throw new Error("At least one item is required.");
+
+  const items = await quoteItems(db, reqItems);
   const subtotal = items.reduce((s, it) => s + it.line_total, 0);
   const row = {
     quote_date: myDateIso(now),
