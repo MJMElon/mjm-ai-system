@@ -2997,8 +2997,6 @@ function renderTransplantSend() {
     <div style="padding:12px 14px 0;display:flex;align-items:flex-start;gap:10px;">
       <div style="flex:1;min-width:0;">
         <div class="sec-label">${esc(t('pay.tpSendTitle'))}</div>
-        <div style="font-size:11.5px;color:var(--text-faint);font-weight:600;margin-top:2px;">
-          ${esc(t('pay.tpSendLead', { n: NURSERY_NAMES[n] || n, m }))}</div>
       </div>
       ${may ? `<button id="tp-add-open" class="btn btn-sm"
         onclick="tpAddToggle()">${esc(t(_tpAdd.open ? 'pay.tpAddClose' : 'pay.tpAddOpen'))}</button>` : ''}
@@ -3092,8 +3090,6 @@ function tpAddPanelHtml(data, n, m) {
           <th>${esc(t('pay.tpSendTick'))}</th>
         </tr></thead><tbody>${jobs}</tbody>
       </table></div>
-      <div style="margin-top:8px;font-size:11px;color:var(--text-faint);font-weight:600;">
-        ${esc(t('pay.tpAddNote'))}</div>
       <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
         <button class="btn btn-sm" onclick="tpAddToggle()">${esc(t('btn.cancel'))}</button>
         <button id="tp-add-go" class="btn btn-primary btn-sm"
@@ -7321,7 +7317,6 @@ const I18N = {
        office picks the plot and types the figure: there is ONE door in, and
        the section head says why the ledger one was cancelled. */
     'pay.tpSendTitle':'Send to FC Portal',
-    'pay.tpSendLead':'What has been sent to the FC Portal — {n}, {m}. Add a plot to send a job; the conductor then records who did it.',
     'pay.tpSendQty':'Polybag quantity',
     'pay.tpSentGot':'Planted {q}',
     'pay.tpSentShort':'{q} short',
@@ -7348,7 +7343,6 @@ const I18N = {
     'pay.tpAddPick':'Choose a plot…',
     'pay.tpAddLead':'Choose the plot and tick which of the four jobs were done, with the quantity for each. The bags are filled and lined before the seedlings arrive, so nothing on the batch report can say this for you.',
     'pay.tpAddQty':'Polybag quantity',
-    'pay.tpAddNote':'No batch is recorded, because nobody knows yet which batch will go in. If a transplant lands on this plot later, the FC Portal will ask only for the job that was not sent.',
     'pay.tpAddUse':'Not sent. Use + Add plot to send this one.',
     'pay.tpAddNoPlot':'Choose a plot first.',
     'pay.tpAddNoQty':'Key a quantity for: {j}',
@@ -7581,7 +7575,6 @@ const I18N = {
     'pay.tpNotDoneWhy':'Field Conductor merekodkan kerja ini sebagai tidak dibuat — tiada sesiapa melakukannya, jadi tiada apa untuk disemak dan tiada apa untuk dibayar. Jika ia ada dibuat, beliau membuka kerja itu semula di FC Portal dan menanda pekerjanya.',
     'pay.tpNotDoneLabel':'Tidak dibuat',
     'pay.tpSendTitle':'Hantar ke FC Portal',
-    'pay.tpSendLead':'Apa yang sudah dihantar ke FC Portal — {n}, {m}. Tambah plot untuk menghantar satu kerja; conductor kemudian merekod siapa yang membuatnya.',
     'pay.tpSendQty':'Kuantiti polibeg',
     'pay.tpSentGot':'Ditanam {q}',
     'pay.tpSentShort':'kurang {q}',
@@ -7608,7 +7601,6 @@ const I18N = {
     'pay.tpAddPick':'Pilih plot…',
     'pay.tpAddLead':'Pilih plot dan tanda kerja mana antara empat yang sudah dibuat, dengan kuantiti bagi setiap satu. Polibeg diisi dan dibaris sebelum anak benih sampai, jadi tiada apa-apa pada laporan batch yang boleh menyatakannya untuk anda.',
     'pay.tpAddQty':'Kuantiti polibeg',
-    'pay.tpAddNote':'Tiada batch direkod, kerana belum ada sesiapa tahu batch mana akan ditanam. Jika transplant berlaku di plot ini kemudian, FC Portal hanya akan meminta kerja yang belum dihantar.',
     'pay.tpAddUse':'Belum dihantar. Guna + Tambah plot untuk menghantarnya.',
     'pay.tpAddNoPlot':'Pilih plot dahulu.',
     'pay.tpAddNoQty':'Kunci masuk kuantiti untuk: {j}',
