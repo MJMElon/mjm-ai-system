@@ -2994,7 +2994,7 @@ function renderTransplantSend() {
   });
 
   draw(`<div class="card" style="margin-top:14px;">
-    <div style="padding:12px 14px 0;display:flex;align-items:flex-start;gap:10px;">
+    <div style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;">
       <div style="flex:1;min-width:0;">
         <div class="sec-label">${esc(t('pay.tpSendTitle'))}</div>
       </div>
