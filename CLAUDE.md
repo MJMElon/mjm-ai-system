@@ -10271,6 +10271,57 @@ It still carries every line of its own code inline, so the PAGE is the
 deploy; what the metas buy is that the page itself is re-read, which is what
 lets a bumped `?v=` on a shared file beside it arrive at all.
 
+### The View button is a MAGNIFYING GLASS, and the word it lost is still findable
+
+*"把view button里的view换成放大镜"*. The green pill in the Actions column of
+the Batch Record list keeps its colour, its height, its hover and its
+handler; only the word inside it moved. It became a 36px SQUARE at the same
+time, because **a wide pill with a lone 17px glyph floating in it reads as a
+button that lost its label**, and because that is what this office has asked
+for every other time a word became an icon on these screens — the Report
+page's three, Seeds Control's vector sweep, the Work Records icons.
+
+Four things in it, and three are rules this file already has:
+
+- **IT IS A LINE DRAWING AND NOT THE 🔍 EMOJI.** An emoji draws in its own
+  colours whatever the button says, which is exactly why the 🗑️ beside it
+  comes out grey on a rose button — the trash is untouched, the office did
+  not ask, and it is the live example of why the glass is not one. The lens
+  and handle are `NelosIcons.view`'s own geometry, **without that set's
+  duotone fill**: a thin white shape inside a white circle on green reads as
+  a smudge, and the illustrated layer is a thing the office asked for in
+  NELOS specifically.
+- **AN ICON IS NEVER THE ONLY NAME A BUTTON HAS.** The word rides on the
+  `title` — which now carries it, being the only place a sighted person can
+  still read it — on an `aria-label`, and as `.sr-only` text, so a screen
+  reader, a test or anybody reading the DOM still finds it.
+- **`.sr-only` IS WRITTEN INTO THE PAGE AND NOT TAKEN FROM TAILWIND.** That
+  CDN can fail to answer, and a visible *View* inside a 36px square is worse
+  than a page with no styling at all. The `button:has(> .sr-only){position:
+  relative}` guard goes with it, because this table sits in an
+  `overflow-x-auto` frame and an absolutely positioned child with no
+  positioned ancestor escapes one — which cost the Nursery Maintenance page
+  **1,118px of width on a phone** once already, with nothing visible
+  overflowing.
+- **THE TEST ASKS THE CLASS FOR THE SQUARE AND THE BOX FOR THE WORD**, and
+  the split is the whole of why it means anything. Tailwind is unreachable
+  from the harness, so `w-9 h-9` draw nothing there and a geometry check
+  would be measuring the CDN — the trap this file already names. The hidden
+  span's own BOX is asked instead, because **`innerText` does NOT drop text
+  clipped to a pixel** and answers *View* whether `.sr-only` is working or
+  not; measuring it is also what proves the page's own copy works with no
+  CDN. The old label's padding and tracking are asserted GONE in the same
+  breath, a half-change being a square with 20px of padding in it.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and has the three no-cache metas.
+
+Seven checks at the foot of `tests/search_finds_a_batch_in_either_tab.cjs`
+(27 ok), and **5 of them fail by name on the previous build**. The two that
+pass on BOTH are the controls the rest rests on — *the word is still in the
+DOM* and *it still opens the batch* — or a build that simply emptied the
+button would pass every check above them.
+
 ### ‹ BATCH: 283 › — and STEPPING IS LEAVING
 
 The office, on the report's own title: *"在batch: xxx 的左右两边加上 < batch:
