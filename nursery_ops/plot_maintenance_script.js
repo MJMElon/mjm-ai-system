@@ -3060,7 +3060,7 @@ function tpAddPanelHtml(data, n, m) {
         ? `<span style="font-weight:700;color:#64748b;">${Number(s.qty).toLocaleString()}</span>`
         : `<input type="number" min="0" step="1" class="tp-add-qty" data-key="${esc(key)}"
              value="${esc(d.qty || '')}" oninput="tpAddQty('${esc(key)}', this.value)"
-             style="width:110px;padding:4px 6px;text-align:right;">`}</td>
+             style="width:96px;padding:3px 6px;text-align:right;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">`}</td>
       <td style="text-align:center;">${s
         ? `<input type="checkbox" checked disabled
              title="${esc(t('pay.tpSendPaid', { m: s.month || '—' }))}"
@@ -3071,8 +3071,7 @@ function tpAddPanelHtml(data, n, m) {
     </tr>`;
   }).join('') : '';
 
-  return `<div id="tp-add-panel" style="margin:10px 14px 0;padding:10px 12px;border-radius:10px;
-      border:1.5px dashed var(--line,#dce3e8);background:#fbfdfc;">
+  return `<div id="tp-add-panel" style="margin:10px 14px 0;">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <span style="font-size:11.5px;font-weight:800;">${esc(t('pay.plot'))}</span>
       <select id="tp-add-plot" onchange="tpAddPlot(this.value)" style="min-width:150px;">
