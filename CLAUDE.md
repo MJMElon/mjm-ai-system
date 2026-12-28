@@ -11973,6 +11973,53 @@ their consent range: on no tab, and no search found them.
   *Not on consent*. `seal_segments` is still word for word in
   `RUN_ME_seal_management.sql` and `RUN_ME_seal_missed_scan.sql`.
 
+### DELETING A DO DOES NOT TELL SEAL MANAGE, because the trigger skips DELETE
+
+The office, over two SOLD cards on the Main Nursery Movement Report: *"把这两个
+record删了 只是testing而已"*. They were the two LINES of one order —
+**DO-2FD8C501**, 15 Dec 2026, Testing 123, AL 2FD8C5, B1/252 for 2 and B1/253
+for 1 — and it was the ONLY live testing sale in the database, every other one
+being already Cancelled.
+
+**THE TRAP IS WHICH TRIGGERS FIRE.** On `shared_do_records`,
+`al_balance_follow_do` fires on INSERT, UPDATE **and DELETE**, so deleting an
+order puts its AL balance back by itself (2FD8C5, 6 of 9 back to 9 of 9) —
+through `al_balance_from_dos`, which recomputes from the DOs and ignores
+whatever balance a screen sent. **`seal_sync_do` and `seal_sync_do_missed`
+fire on INSERT and UPDATE ONLY.** So a DO deleted on its own leaves its
+`fcportal_scan_records` rows naming an order that no longer exists, and
+`seal_segments` reads a scan carrying a DO as **collected** — three seals
+marked used on nothing. **The scans go with the order**, which is what
+`shared/RUN_ME_delete_the_testing_do.sql` does.
+
+Four things it leaves alone, each on purpose:
+
+- **THE PHOTO AND THE SIGNATURE STAY IN STORAGE.** The same rule the drone
+  maps and the census follow: this takes a row off the record, and a blob
+  costs nothing where it sits once nothing names it.
+- **THE CONSENT AND ITS ALLOCATION STAY.** 2FD8C5 still allocates 004187 to
+  004195, so the three seals read as *Seal with Customer* again rather than
+  disappearing — which is the truth, nothing left the nursery.
+- **A CANCELLED TESTING DO IS NOT TOUCHED.** It is already off every figure
+  (`al_delivered_qty` and the Movement Report both skip it) and a
+  cancellation is a record somebody made.
+- **CANCELLING IS THE REVERSIBLE ALTERNATIVE** and does the same thing to
+  every figure. It was offered and the office asked for the delete: a test
+  order records nothing about any seedling, so there is nothing to keep a
+  record OF — the one place in this system where a delete is right, as the
+  PALMS sample log already is.
+
+**WHAT IT MOVES, read off the live ledger before anything was run:** B1/252
+155 → 157 and B1/253 68 → 69 on the Summary Report, Stock & Sales and the
+maintenance capacity link. **Pusingan Jualan and the Site Audit do not move**
+— `lpIsTestDO` already leaves it out by its remark — and **no payroll moves**,
+`worked_by_by_nursery` being NULL, so that order paid nobody.
+
+Tested on the scratch Postgres against the state production is actually in —
+the stub builds 9 ordered / 6 balance from its own triggers, as the live row
+reads — with a real sale, a cancelled testing DO and an unscanned allocated
+seal as the controls, and run twice.
+
 ## The seal case title is Check Seal
 
 The office asked for it on Case Automate: the title reads **Check Seal**, not
