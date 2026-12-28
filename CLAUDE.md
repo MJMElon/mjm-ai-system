@@ -10271,6 +10271,57 @@ It still carries every line of its own code inline, so the PAGE is the
 deploy; what the metas buy is that the page itself is re-read, which is what
 lets a bumped `?v=` on a shared file beside it arrive at all.
 
+### The View button is a MAGNIFYING GLASS, and the word it lost is still findable
+
+*"把view button里的view换成放大镜"*. The green pill in the Actions column of
+the Batch Record list keeps its colour, its height, its hover and its
+handler; only the word inside it moved. It became a 36px SQUARE at the same
+time, because **a wide pill with a lone 17px glyph floating in it reads as a
+button that lost its label**, and because that is what this office has asked
+for every other time a word became an icon on these screens — the Report
+page's three, Seeds Control's vector sweep, the Work Records icons.
+
+Four things in it, and three are rules this file already has:
+
+- **IT IS A LINE DRAWING AND NOT THE 🔍 EMOJI.** An emoji draws in its own
+  colours whatever the button says, which is exactly why the 🗑️ beside it
+  comes out grey on a rose button — the trash is untouched, the office did
+  not ask, and it is the live example of why the glass is not one. The lens
+  and handle are `NelosIcons.view`'s own geometry, **without that set's
+  duotone fill**: a thin white shape inside a white circle on green reads as
+  a smudge, and the illustrated layer is a thing the office asked for in
+  NELOS specifically.
+- **AN ICON IS NEVER THE ONLY NAME A BUTTON HAS.** The word rides on the
+  `title` — which now carries it, being the only place a sighted person can
+  still read it — on an `aria-label`, and as `.sr-only` text, so a screen
+  reader, a test or anybody reading the DOM still finds it.
+- **`.sr-only` IS WRITTEN INTO THE PAGE AND NOT TAKEN FROM TAILWIND.** That
+  CDN can fail to answer, and a visible *View* inside a 36px square is worse
+  than a page with no styling at all. The `button:has(> .sr-only){position:
+  relative}` guard goes with it, because this table sits in an
+  `overflow-x-auto` frame and an absolutely positioned child with no
+  positioned ancestor escapes one — which cost the Nursery Maintenance page
+  **1,118px of width on a phone** once already, with nothing visible
+  overflowing.
+- **THE TEST ASKS THE CLASS FOR THE SQUARE AND THE BOX FOR THE WORD**, and
+  the split is the whole of why it means anything. Tailwind is unreachable
+  from the harness, so `w-9 h-9` draw nothing there and a geometry check
+  would be measuring the CDN — the trap this file already names. The hidden
+  span's own BOX is asked instead, because **`innerText` does NOT drop text
+  clipped to a pixel** and answers *View* whether `.sr-only` is working or
+  not; measuring it is also what proves the page's own copy works with no
+  CDN. The old label's padding and tracking are asserted GONE in the same
+  breath, a half-change being a square with 20px of padding in it.
+
+**Nothing to run in the database**, and no `?v=` to bump: the page carries
+every line of its own code inline and has the three no-cache metas.
+
+Seven checks at the foot of `tests/search_finds_a_batch_in_either_tab.cjs`
+(27 ok), and **5 of them fail by name on the previous build**. The two that
+pass on BOTH are the controls the rest rests on — *the word is still in the
+DOM* and *it still opens the batch* — or a build that simply emptied the
+button would pass every check above them.
+
 ### ‹ BATCH: 283 › — and STEPPING IS LEAVING
 
 The office, on the report's own title: *"在batch: xxx 的左右两边加上 < batch:
@@ -11921,6 +11972,53 @@ their consent range: on no tab, and no search found them.
   `allocation_id === null`), because those work through the consent; it reads
   *Not on consent*. `seal_segments` is still word for word in
   `RUN_ME_seal_management.sql` and `RUN_ME_seal_missed_scan.sql`.
+
+### DELETING A DO DOES NOT TELL SEAL MANAGE, because the trigger skips DELETE
+
+The office, over two SOLD cards on the Main Nursery Movement Report: *"把这两个
+record删了 只是testing而已"*. They were the two LINES of one order —
+**DO-2FD8C501**, 15 Dec 2026, Testing 123, AL 2FD8C5, B1/252 for 2 and B1/253
+for 1 — and it was the ONLY live testing sale in the database, every other one
+being already Cancelled.
+
+**THE TRAP IS WHICH TRIGGERS FIRE.** On `shared_do_records`,
+`al_balance_follow_do` fires on INSERT, UPDATE **and DELETE**, so deleting an
+order puts its AL balance back by itself (2FD8C5, 6 of 9 back to 9 of 9) —
+through `al_balance_from_dos`, which recomputes from the DOs and ignores
+whatever balance a screen sent. **`seal_sync_do` and `seal_sync_do_missed`
+fire on INSERT and UPDATE ONLY.** So a DO deleted on its own leaves its
+`fcportal_scan_records` rows naming an order that no longer exists, and
+`seal_segments` reads a scan carrying a DO as **collected** — three seals
+marked used on nothing. **The scans go with the order**, which is what
+`shared/RUN_ME_delete_the_testing_do.sql` does.
+
+Four things it leaves alone, each on purpose:
+
+- **THE PHOTO AND THE SIGNATURE STAY IN STORAGE.** The same rule the drone
+  maps and the census follow: this takes a row off the record, and a blob
+  costs nothing where it sits once nothing names it.
+- **THE CONSENT AND ITS ALLOCATION STAY.** 2FD8C5 still allocates 004187 to
+  004195, so the three seals read as *Seal with Customer* again rather than
+  disappearing — which is the truth, nothing left the nursery.
+- **A CANCELLED TESTING DO IS NOT TOUCHED.** It is already off every figure
+  (`al_delivered_qty` and the Movement Report both skip it) and a
+  cancellation is a record somebody made.
+- **CANCELLING IS THE REVERSIBLE ALTERNATIVE** and does the same thing to
+  every figure. It was offered and the office asked for the delete: a test
+  order records nothing about any seedling, so there is nothing to keep a
+  record OF — the one place in this system where a delete is right, as the
+  PALMS sample log already is.
+
+**WHAT IT MOVES, read off the live ledger before anything was run:** B1/252
+155 → 157 and B1/253 68 → 69 on the Summary Report, Stock & Sales and the
+maintenance capacity link. **Pusingan Jualan and the Site Audit do not move**
+— `lpIsTestDO` already leaves it out by its remark — and **no payroll moves**,
+`worked_by_by_nursery` being NULL, so that order paid nobody.
+
+Tested on the scratch Postgres against the state production is actually in —
+the stub builds 9 ordered / 6 balance from its own triggers, as the live row
+reads — with a real sale, a cancelled testing DO and an unscanned allocated
+seal as the controls, and run twice.
 
 ## The seal case title is Check Seal
 
@@ -14733,18 +14831,19 @@ So there are two layers, and they are the house pattern:
 | hub → User Access → Project Monitoring System (`modules.pms`) | may this person open it at all, and their level: Admin on every tab, or Normal — view only on the six working tabs (plus editing an existing task on the Task list), **Settings hidden** |
 | the module → Settings → User access | one tab opened or closed differently for one person |
 
-- **A NORMAL LOGIN MAY EDIT A TASK ON THE TASK LIST, AND MAY NOT ADD OR
-  DELETE ONE** (*"the user can edit task in the task list, just cant add
-  new task. As the user might need to change the status of their task"*).
-  `canEditTasks` in `pms_app.js` is Admin on the tab, or Normal with the
-  Task list open; the sheet then edits every field, with no Delete, and
-  `+ New task` stays Admin. Every other tab is still view only for Normal
-  (a card on the Board does not drag). The database half is
-  `pms_can_update_tasks()` on the UPDATE policy of `pms_tasks`
-  (`shared/RUN_ME_pms_normal_can_edit_tasks.sql`, and the same in
-  `RUN_ME_project_monitoring.sql`); INSERT and DELETE still ask
-  `pms_can_edit_tasks()`. Task list set to None for a person closes it.
-  Change the page rule, change the function.
+- **A NORMAL LOGIN CHANGES A TASK STATUS ON THE TASK LIST, AND NOTHING
+  ELSE** (*"non-admin only ca change task list's task status, other things
+  remain noneditable"*). `canStatus` in `pms_app.js` is Admin on the tab, or
+  Normal on the Task list while the Task list tab is open: the sheet shows
+  every field read only with the status buttons live (a press saves at
+  once, with the start / completed / cancelled day the status sets), no
+  Save, no Delete. Every other tab is view only, the Board drag included;
+  `+ New task` stays Admin. It was every field for a day and every tab for
+  an hour, and the office took both back. The database half is the trigger
+  `pms_task_status_only` (`shared/RUN_ME_pms_normal_changes_status_only.sql`)
+  on top of `pms_can_update_tasks()`: a login that is not Admin on a task
+  tab may move status, the three dates and the updated stamp only. Change
+  the page rule, change the trigger.
 - **A TASK NAME IS ALWAYS IN CAPITAL LETTERS** (the office, Dec 2026), a
   task and a task request alike. `capName` / `capsOn` in `pms_app.js` do it
   in `toRow` and `fromRow`, so every screen reads and writes capitals with
@@ -17699,7 +17798,7 @@ system knows filled in, what only they know keyed by hand.
 
 **The summary chart carries its own figures** (*"chart does not show the number ... do not use 13K"*): every bar has its quantity in full above it (rotated, `fmt`, never 13k), the y axis reads Seeds (quantity) in whole numbers on a rounded step, the x axis Month (<year>). The month table lost its All Seeds In column (*"不需要"*); `scheduleYear` still works it out. **+ Link on a delivery offers only Seeds In batches on no delivery yet** (*"if being linked, do not show at the selection again"*); with none left it says so and Link is greyed. A batch set aside (on no order) is still offered. Nothing to run in the database.
 
-**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
+**The schedule is grouped by Supplier and Breed** (*"一样的Supplier，就merge在一起。所以no - Supplier - Breed - 过后才是PO才分开"*, and *"total & % delivery也是Merge起来"*). Columns are No, Supplier, Breed, PO, Month. `SP.scheduleGroups` puts the POs of one supplier and one breed FAMILY (`breedGroup`, so Kimia "AA Hybrida 1S" and "AAR HYBRIDA 1S" are one group, every spelling listed) together, in order of earliest delivery. No, Supplier, Breed, Total (ordered over received) and % delivered are ONE cell for the group, worked out on the group sums; PO, its five rows, Outstanding and Remarks stay per PO. Nothing to run in the database. **And BREED comes first** (*"Change the column breed first, then supplier ... if the breed have different supplier, it must be group together"*): columns are No, Breed, Supplier, PO. `SP.scheduleBreeds` gathers the supplier groups under their breed family, so AAR bought from two suppliers is one block: No and Breed are one cell over the block, Supplier, Total and % delivered one cell per supplier. Alternate breeds wear a faint tint (`tr.bk1`, #f6f8fb) and a breed opens on a darker rule (`tr.bfirst`). **The schedule fits the page and comes first** (*"I do not want to scroll, Make it full page"*, *"schedule first only summary"*): on a desk (1024px and up, `.sched-fit`) the schedule table is `table-layout:fixed` at 100% with a colgroup, cells wrap and nothing scrolls inside it; the Seed Delivery Schedule tab drops the 1800px cap (`#main.wide`). The schedule card is first on the tab, the KPIs and summary chart under it. A phone still scrolls sideways. Nothing to run in the database. **Every press on the Seed Delivery Schedule is a vector icon** (*"all click function change to vector icon"*): Show / Hide table (expand / collapse), Upload PO, New Order, Link, the batch ×, Edit, Cancel, Delete, Reopen, View PO, Undo and Link to delivery. `ibtn(icon, word, attrs, cls)` and `svgIc` draw them, inline SVG paths in `ICON`, the word kept as the tooltip, `aria-label` and hidden text (`.sr-only`), so a reader or a test still finds it. The IP cell keeps its words, and an IP with no day reads **Pending** (it read Not applied), the IP window button too. Nothing to run in the database. **Edit, Cancel and Delete sit in the bottom right of the Remarks cell** (`.rmk`, `.rmk-acts`, absolute in a padded cell). On the grey-tinted breed blocks the row labels and the PO date are a darker slate (`.po-day`, `td.rl` #475569, the label cell #edf1f6), never slate-400, which vanished there. The No column is 2.8% and its heading never wraps; batch chips, dates and the IP button do not break inside a word (`overflow-wrap:break-word`, nowrap on `.bt` `.dd` `.ipb`). **Adding a batch to a delivery is a + icon and an Add batch window** (*"Link button change to add icon button ... Selection just show batch number & Breed. Other data if selected only show below"*): the dropdown reads `Batch 282 · UP` and nothing else; once a batch is chosen its Seeds In date, supplier, breed, seeds paid, received incl. FOC and D/O show below it (`showLinkDetail`, `#l-detail`), and Add stays greyed until one is chosen. Cancel and Add carry vector icons; the window is 720px wide and does not scroll (`overflow:visible`). Opened from a loose batch it reads Link to delivery. Nothing to run in the database. **A batch number on the schedule is plain text**: MJM green (#1b4332), weight 600, no background, border or pill (`.stab .bt`), with a small light grey × after it (#cbd5e1, red on hover, tooltip *Remove Batch Number*). The numbers of one month sit in one row (`.bts`, flex, wrapping, right aligned like the cell) instead of one per line. The × removes only that batch from that delivery (`unlinkBatch`, one link row) after a confirm saying it is linked to this delivery and its Seeds In record, which is kept and moves to Received, on no order. A hand-linked batch reads the same; the tooltip says Linked by hand. Nothing to run in the database. **Add batch is the + beside Upload PO, not a + in each month** (*"function在外面，要想要怎样知道是加进那个月里面"*): the table carries no + any more. The window asks the DELIVERY MONTH first (`#l-dlv`, every delivery of a live order still short, earliest first, each option naming the month, supplier, PO, seeds ordered and received; the order is written in the option because the skinned select draws no optgroup), then the batch; Add is greyed until both are chosen, and the details below say which month it goes into. There is no New Order button (the office took it off): an order comes in through Upload PO, which opens the same order form filled in. The Upload PO icon now keeps its icon while reading (the step shows in its tooltip). Nothing to run in the database. **The three tabs are underline tabs** (`.seg`, the office chose this over a segmented control or a side bar): plain text on a full-width hairline (`.seg-row`), the open tab MJM green, bold, with a 2px green line under it, the others slate, green on hover. The class and `data-tab` did not move, so `setTab` is untouched. Nothing to run in the database. **What arrived belongs to the YEAR of its delivery** (*"why Jan pamol no qty received?"*): a batch shows in the month it arrived, or, where that month is in another year, in the month its delivery was due. Pamol 021831 Jan 2026 was received as batch 251 on 29 Dec 2025 and read empty on the 2026 sheet while % delivered counted it; it now reads 10,000 in Jan (its hover says when it arrived) and is not on the 2025 sheet.
 
 ## Tab 6: the CULLED tag is GONE, and the HEADING says it instead
 
@@ -17833,14 +17932,12 @@ Five things in it, and three are rules this file already has:
   out has everything that arrived still standing, so all of it is to be
   culled — a true figure and a true 100.00%. Their own U7-R is that row and it
   does not move. The condition is the TRANSFER and nothing else.
-- **WHAT IT COSTS, named rather than buried: 9 pairs carry a REAL culled
-  figure beside a transfer out** — 1,126 seedlings, most of them flown and
-  drone-counted — and those read a dash here now. The figure is still saved
-  and still on every report, and on those rows the Drone Map column carries
-  the count. The office's own reason is about the rate, which is wrong on
-  those nine as surely as on the other 39; the day they want it narrowed to
-  *only when the balance comes to nought*, that is one clause in
-  `t6NoCullFigure`.
+- **WHAT IT COST FOR A DAY, and the day it was narrowed is the day after:**
+  the pairs that carry a REAL culled figure beside a transfer out read a dash
+  too. That was named here as owed, *the day they want it narrowed to only
+  when the balance comes to nought, that is one clause in `t6NoCullFigure`* —
+  and the office met it on their own U7-R and asked for exactly that. The
+  sub-section below is it, and the rest of this section is unchanged.
 - **THE FACTS RIDE ON THE ROW AND THE RULE IS ONE FUNCTION.** `data-pr` and
   `data-moved` are written by the render and by `recalcT6Transfer`, which is
   the one place the figure changes; `t6NoCullFigure` / `t6RowNoCull` is the
@@ -17850,6 +17947,53 @@ Five things in it, and three are rules this file already has:
 - **THE HOVER SAYS WHY.** A dash with no explanation in a column somebody
   reconciles against is the fault this file keeps finding; resting on it says
   the plot sent seedlings on and points at the Transfer Amount beside it.
+
+#### AND THE DASH IS ABOUT THE NOUGHT, not about the transfer
+
+The office, over a U7-R carrying 48 in, 2 sent on and a dash: *"这种情况u7-R
+有48 转出去2颗 还剩下46的话 后面应该也还要show 46 balance in green"*.
+
+**THE FIRST SENTENCE WAS WIDER THAN THE REASON BEHIND IT, and the reason is
+the half that was always right.** Their literal rule — *if transfer column
+with value, 3rd culling column is '-'* — is what shipped; their reason names
+the NOUGHT — *如果有transfer出去导致变0，那这个0就不是3rd cull*. A plot that
+sent 2 of its 48 on still has 46 standing, and **46 is not a claim about a
+cull, it is Plot Balance, which is what the green half of that column IS**.
+So the dash now means ONE thing: the plot was EMPTIED by a transfer.
+
+**WHAT IT MOVES, read off the ledger before anything was changed:** of the
+**49** batch-and-plot pairs where a `-R` plot sent seedlings on, **39 are at
+nought and go on dashing**, and **10 carry a figure and get it back** —
+1,172 seedlings, U7-R's own 46 among them (U12-R 315, B11-R 274 and 198,
+N18-R 131 and 64, B4-R 70, 54 and 15, B6-R 5).
+
+Five things in it, and three are rules this file already has:
+
+- **A NOUGHT A SALE LEFT IS NOT THIS**, which the office settled in its own
+  right the day before, over a B1-R reading 0 · 0.00% in green: *"0是对的"*.
+  Nothing was culled and nothing was sent on, so the nought and the rate are
+  a true answer about the plot. The transfer is the whole of the condition,
+  and **section 2b of the test is that row and nothing else** — without it
+  the narrowed rule cannot be told apart from *any nought dashes*, which is
+  a different rule entirely.
+- **AN EMPTY CELL IS NOT A NOUGHT.** A row nobody has answered yet already
+  draws its own dash, so `t6NoCullFigure` asks for a figure that really is
+  nought and leaves `''` alone — otherwise an unanswered row would lose its
+  RATE dash as well and read as one cell with nothing to say.
+- **THE FIGURE IS WRITTEN BEFORE ANYTHING PAINTS OFF IT.** The rule now
+  reads `.t6-culled-input`, and `recalcT6Transfer` was writing that input at
+  its FOOT, below two painters that ask it — so each would have decided off
+  the figure the row had a moment ago, which is the one case the rule is
+  about. The write moved to the top, beside `data-moved`.
+- **IT IS STILL THE DISPLAY AND NEVER THE SAVE.** Section 3 drives the real
+  `saveTab6` and reads back every `3rd_Culling` row: identical with the dash
+  and without it, as it was for the wider rule.
+- **THE HOVER SAYS THE NEW THING**, and it is ONE constant
+  (`T6_NO_CULL_TIP`) rather than the two copies it had been: *this plot sent
+  its seedlings on, so there is nothing left here and that nought is not a
+  3rd cull figure.*
+
+**Nothing to run in the database.**
 
 #### AND ONE DASH, GREY: 灰色的 一条就好
 
@@ -17866,11 +18010,20 @@ second fact being withheld, it is arithmetic over a figure that is not
 being claimed, so it has nothing of its own to dash.
 
 So the **rate cell goes EMPTY** and the figure's dash is the whole answer,
-in **`#8a7a68`** — this page's own muted brown, what its other 238 quiet
-labels and dashes already wear. The office asked for grey; that is the grey
-the page has, and a new one invented here would be a second one.
+in **`#c9bda8`** — **the grey of the other dashes ON ITS OWN ROW**, which is
+what `.t6-nil-dash` gives the Drone Map and Date cells beside it and what
+`.t6-moved-display` gives Transfer Amount at nought.
 
-Three things in it, and two are rules this file already has:
+**IT SHIPPED A SHADE DARKER AND THE OFFICE CAUGHT IT with the three side by
+side** — *"那个灰色-要和隔壁两个的颜色一样"*. `#8a7a68` is this page's muted
+LABEL brown, the right family and the wrong member of it: four dashes in a
+line all saying *nothing here*, in two greys, reads as a distinction
+somebody has to go looking for. **Only looking at the row could have settled
+that**, which is this file's own rule about a layout — so the check reads
+the neighbour's colour rather than pinning a second hex, because two hexes
+are two colours that drift apart the day either one moves.
+
+Four things in it, and two are rules this file already has:
 
 - **THE COLOUR HAS ONE OWNER.** `t6PaintCullTone` already decided red or
   green for these cells and says so in its own comment; the muted branch is
@@ -17885,6 +18038,11 @@ Three things in it, and two are rules this file already has:
   cell has always done on a row with no figure yet, and it is right there:
   that row has a figure coming. Only the sent-on row has nothing to wait
   for.
+- **THE GREY IS THE ROW'S, NOT THE PAGE'S.** A dash is read against the
+  dashes beside it, so what it has to match is its own row — a colour
+  picked for being *the page's grey* is the right answer to the wrong
+  question. The day `.t6-nil-dash` moves, this moves with it, because the
+  check compares the two rather than naming either.
 
 ##### AND THE COUNT IS THE CLAIM: the PICTURE was never part of the test
 
@@ -17923,10 +18081,13 @@ changed.
 **Nothing to run in the database**, and no `?v=` to bump: the page carries
 every line of its own code inline.
 
-`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 42 checks and **12
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 52 checks and **12
 fail on the build before the rule, 7 on the build that had two green
-dashes, and 2 on the build that wanted a picture** (*keying the count alone
-turns the figure RED*). Section 2b drives the count in with **no file
+dashes, 2 on the build that wanted a picture** (*keying the count alone
+turns the figure RED*), **3 on the build whose grey was a shade too dark**
+(*that one dash is the SAME grey as the Drone Map and Date dashes beside
+it*) **and 7 on the build that dashed any transfer out** (*and the 40
+still standing is SHOWN*). Section 2c drives the count in with **no file
 attached** and asserts `t6DocsOf` really is empty, because a check that
 keyed a count on a row that happened to have a map would pass on both
 builds and say nothing. Its CONTROL is the same row green a line earlier.
@@ -17934,12 +18095,23 @@ builds and say nothing. Its CONTROL is the same row green a line earlier.
 the suite were modified, so a stash ran the OLD test against the OLD page
 and reported 37 green — take the page alone with `git show HEAD:<path>`.
 
+**THE FIXTURE IS FOUR STATES AND A FIXTURE OF ONE SHAPE SEES NONE OF
+THEM**: B4-R sent 60 of 100 and keeps 40 · 40.00%, N2-R sent all 200 and
+dashes, U4-R was emptied by SALES and keeps 0 · 0.00%, U1-R and U7-R sent
+nothing. **Section 5 drives BOTH halves live** — 100 out of U1-R leaves
+215 on screen, the remaining 215 turns it into a dash, removing the
+movement puts 315 back — because a build that only got it right at render
+would pass section 2 and fail there. Its *keeps a figure's colour* check
+asks **not the dash grey** rather than *green*, since 2c keyed a count
+into that very row and it is correctly RED by then.
+
 The headline failures are in the office's own shapes — *so the balance
-came to nought and the cell does NOT say 0*, *the 40 left is not a cull
-figure*, and *82.89% is gone, not replaced by a second dash*. **The
+came to nought and the cell does NOT say 0*, *and the 40 still standing is
+SHOWN*, and *82.89% is gone, not replaced by a second dash*. **The
 controls are what the file rests on**: U1-R's own 315 · 82.89% must keep
-the column's green, U7-R's 240 · 100% must not move, B4 is a main row and
-is not in this rule at all, and the hidden inputs still carry 40 and 0.
+the column's green, U7-R's 240 · 100% must not move, U4-R's sales-left
+nought must stay green, B4 is a main row and is not in this rule at all,
+and the hidden inputs still carry 40 and 0.
 **The colour is read off the CLASS and never off the computed style** —
 Tailwind is unreachable from the harness, so every colour computes to the
 same black and a computed read would pass whatever the painter did.
@@ -17947,9 +18119,10 @@ same black and a computed read would pass whatever the painter did.
 **THE ONE THAT MATTERS MOST IS THE SAVE, and it is green on both builds.**
 The office asked twice whether the reports move, and the honest answer to
 that is a DIFF rather than a second assertion: section 3 drives the real
-`saveTab6` and reads back every `3rd_Culling` row it wrote, and the nine are
-identical with the dash and without it — `B11-R:60, B4-R:40, B4:700, N2-R:0,
-N2:400, N5-R:200, U1-R:315, U1:620, U7-R:240, U7:260`. It is what the code
+`saveTab6` and reads back every `3rd_Culling` row it wrote, and the twelve
+are identical with the dash and without it — `B11-R:60, B4-R:40, B4:700,
+N2-R:0, N2:400, N5-R:200, U1-R:315, U1:620, U4-R:0, U4:0, U7-R:240,
+U7:260`. It is what the code
 already says if you grep it: every READER of the figure — the save, the
 mismatch check, the totals — asks `.t6-culled-input`, and
 `.t6-culled-display` / `.t6-cull-rate-cell` are only ever WRITTEN, never read

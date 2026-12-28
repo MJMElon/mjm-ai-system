@@ -167,6 +167,39 @@ const ROWS = {
   const check236   = await look('tocheck', '236');
   const noTrayTab  = await page.evaluate(() => !document.getElementById('tab-tray'));
 
+  /* THE VIEW BUTTON IS A MAGNIFYING GLASS (the office: "把view button里的view
+     换成放大镜"). The word is asserted ABSENT FROM THE FACE as hard as it is
+     asserted still present in the DOM — a later hand drawing it back is how
+     this comes round again, and an icon is never the only name a button has.
+
+     The face is measured and never read off innerText: Chrome's innerText
+     does NOT drop text that is clipped to a pixel, so it answers "View"
+     whether .sr-only is working or not. The span's own BOX is the honest
+     question, and it is also what catches the Tailwind CDN failing to
+     answer — the case this page defines .sr-only itself for. */
+  await look('active', '');
+  const viewBtn = await page.evaluate(() => {
+    const b = document.querySelector('#ledger-body tr button[onclick*="openBatchDetail"]');
+    if (!b) return null;
+    const sr  = b.querySelector('.sr-only');
+    const svg = b.querySelector('svg');
+    const bb  = b.getBoundingClientRect();
+    const sb  = sr ? sr.getBoundingClientRect() : null;
+    return {
+      dom:     (b.textContent || '').trim(),
+      title:   b.getAttribute('title') || '',
+      onclick: b.getAttribute('onclick') || '',
+      svg:     !!svg,
+      /* a lens and a handle — a glass, not the eye the Report page draws */
+      lens:    !!(svg && svg.querySelector('circle')),
+      handle:  !!(svg && svg.querySelector('path')),
+      srBox:   sb ? [Math.round(sb.width), Math.round(sb.height)] : null,
+      cls:     b.className,
+      box:     [Math.round(bb.width), Math.round(bb.height)]
+    };
+  });
+  console.log('view button  :', JSON.stringify(viewBtn));
+
   const names = (r) => r.rows.map(x => x[0]);
   const first = (r) => (r.rows[0] || []);
 
@@ -214,6 +247,27 @@ const ROWS = {
     ['it still answers its own question', names(amend237).includes('237')],
     ['To Check does not move either', check236.tab === 'tocheck' && !names(check236).includes('236')],
     ['there is no Tray Status tab (the office took it off)', noTrayTab],
+
+    /* ── The View button is a magnifying glass ─────────────────── */
+    ['the View button draws an SVG', !!viewBtn && viewBtn.svg],
+    ['…a lens and a handle, so it reads as a glass',
+      !!viewBtn && viewBtn.lens && viewBtn.handle],
+    ['…and the word is NOT on its face — the hidden span is a pixel',
+      !!viewBtn && !!viewBtn.srBox && viewBtn.srBox[0] <= 1 && viewBtn.srBox[1] <= 1],
+    /* The SQUARE is asked of the CLASS and never of the measured box:
+       Tailwind comes from a CDN this harness refuses, so w-9/h-9 draw
+       nothing here and a geometry check would be measuring the CDN. The
+       old label's own styling is asserted GONE in the same breath — a
+       half-change that leaves the word's padding and tracking behind is
+       a 36px square with 20px of padding in it. */
+    ['…sized as a square, and the label styling it lost is gone',
+      !!viewBtn && /\bw-9\b/.test(viewBtn.cls) && /\bh-9\b/.test(viewBtn.cls)
+        && !/\bpx-5\b|\buppercase\b|\btracking-widest\b/.test(viewBtn.cls)],
+    ['…but the word is still in the DOM for a reader or a test',
+      !!viewBtn && /View/.test(viewBtn.dom)],
+    ['…and on the title, the one place a person can still read it',
+      !!viewBtn && /View/.test(viewBtn.title)],
+    ['…and it still opens the batch', !!viewBtn && /openBatchDetail/.test(viewBtn.onclick)],
 
     ['no page errors', errs.length === 0]
   ];

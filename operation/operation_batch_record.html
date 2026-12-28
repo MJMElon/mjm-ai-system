@@ -51,7 +51,31 @@
         #tab-amendment.list-tab-active { color: #b42318; border-bottom-color: #d92d20;}
         .list-tab-inactive { color: #a39483;}
         .list-tab-inactive:hover { color: #3d2610;}
-    
+
+        /* THE VIEW BUTTON IS A MAGNIFYING GLASS (the office: "把view button
+           里的view换成放大镜"). It keeps its green, its height and its
+           handler; only the word inside it moved. The word is not lost —
+           it rides on the title and as hidden text, because an icon is
+           never the only name a button has, and the two tests that reach
+           this row read the onclick rather than the label.
+
+           It is a LINE DRAWING and not the 🔍 emoji: that one draws in its
+           own colours whatever the button says, which is why the 🗑️ beside
+           it comes out grey on a rose button. Same lens and handle as
+           NelosIcons.view, without that set's duotone fill — a thin white
+           shape inside a white circle on green reads as a smudge.
+
+           .sr-only is written HERE rather than taken from Tailwind, whose
+           CDN can fail to answer: a visible "View" inside a 36px square is
+           worse than a page with no styling. And the button is made
+           position:relative because this table sits in an overflow-x frame
+           — an absolutely positioned child with no positioned ancestor
+           escapes it, which cost the Nursery Maintenance page 1,118px of
+           width on a phone once already. */
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+                   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+        button:has(> .sr-only) { position: relative; }
+
 /* PHONE TYPE FLOOR — below 768px the small labels on this page are raised to
    11px so they read on a phone. Written out per rule, because these sizes
    live in this page and not in a Tailwind class shared_responsive.css can
@@ -2196,7 +2220,7 @@
                         <td class="text-[#c07820] font-black text-sm">${cullDisplay}%</td>
                         <td>
                             <div class="flex items-center justify-end gap-2">
-                                <button onclick="event.stopPropagation();openBatchDetail('${batchNameEsc}')" title="Open this batch" class="px-5 py-2.5 rounded-xl bg-[#4a7a2e] text-white font-black text-xs uppercase tracking-widest hover:bg-[#3a6a1e] transition-colors shadow-md">View</button>
+                                <button onclick="event.stopPropagation();openBatchDetail('${batchNameEsc}')" title="View — open this batch" aria-label="View" class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-[#4a7a2e] text-white hover:bg-[#3a6a1e] transition-colors shadow-md"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L20.5 20.5"/></svg><span class="sr-only">View</span></button>
                                 ${isAdmin ? `<button onclick="event.stopPropagation();deleteBatchRecord('${batchNameEsc}')" title="Admin only — permanently delete this batch" class="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 font-bold text-[10px] uppercase tracking-widest hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors shadow-sm">🗑️</button>` : ''}
                             </div>
                         </td>
