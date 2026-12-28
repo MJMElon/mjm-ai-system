@@ -17833,14 +17833,12 @@ Five things in it, and three are rules this file already has:
   out has everything that arrived still standing, so all of it is to be
   culled — a true figure and a true 100.00%. Their own U7-R is that row and it
   does not move. The condition is the TRANSFER and nothing else.
-- **WHAT IT COSTS, named rather than buried: 9 pairs carry a REAL culled
-  figure beside a transfer out** — 1,126 seedlings, most of them flown and
-  drone-counted — and those read a dash here now. The figure is still saved
-  and still on every report, and on those rows the Drone Map column carries
-  the count. The office's own reason is about the rate, which is wrong on
-  those nine as surely as on the other 39; the day they want it narrowed to
-  *only when the balance comes to nought*, that is one clause in
-  `t6NoCullFigure`.
+- **WHAT IT COST FOR A DAY, and the day it was narrowed is the day after:**
+  the pairs that carry a REAL culled figure beside a transfer out read a dash
+  too. That was named here as owed, *the day they want it narrowed to only
+  when the balance comes to nought, that is one clause in `t6NoCullFigure`* —
+  and the office met it on their own U7-R and asked for exactly that. The
+  sub-section below is it, and the rest of this section is unchanged.
 - **THE FACTS RIDE ON THE ROW AND THE RULE IS ONE FUNCTION.** `data-pr` and
   `data-moved` are written by the render and by `recalcT6Transfer`, which is
   the one place the figure changes; `t6NoCullFigure` / `t6RowNoCull` is the
@@ -17850,6 +17848,53 @@ Five things in it, and three are rules this file already has:
 - **THE HOVER SAYS WHY.** A dash with no explanation in a column somebody
   reconciles against is the fault this file keeps finding; resting on it says
   the plot sent seedlings on and points at the Transfer Amount beside it.
+
+#### AND THE DASH IS ABOUT THE NOUGHT, not about the transfer
+
+The office, over a U7-R carrying 48 in, 2 sent on and a dash: *"这种情况u7-R
+有48 转出去2颗 还剩下46的话 后面应该也还要show 46 balance in green"*.
+
+**THE FIRST SENTENCE WAS WIDER THAN THE REASON BEHIND IT, and the reason is
+the half that was always right.** Their literal rule — *if transfer column
+with value, 3rd culling column is '-'* — is what shipped; their reason names
+the NOUGHT — *如果有transfer出去导致变0，那这个0就不是3rd cull*. A plot that
+sent 2 of its 48 on still has 46 standing, and **46 is not a claim about a
+cull, it is Plot Balance, which is what the green half of that column IS**.
+So the dash now means ONE thing: the plot was EMPTIED by a transfer.
+
+**WHAT IT MOVES, read off the ledger before anything was changed:** of the
+**49** batch-and-plot pairs where a `-R` plot sent seedlings on, **39 are at
+nought and go on dashing**, and **10 carry a figure and get it back** —
+1,172 seedlings, U7-R's own 46 among them (U12-R 315, B11-R 274 and 198,
+N18-R 131 and 64, B4-R 70, 54 and 15, B6-R 5).
+
+Five things in it, and three are rules this file already has:
+
+- **A NOUGHT A SALE LEFT IS NOT THIS**, which the office settled in its own
+  right the day before, over a B1-R reading 0 · 0.00% in green: *"0是对的"*.
+  Nothing was culled and nothing was sent on, so the nought and the rate are
+  a true answer about the plot. The transfer is the whole of the condition,
+  and **section 2b of the test is that row and nothing else** — without it
+  the narrowed rule cannot be told apart from *any nought dashes*, which is
+  a different rule entirely.
+- **AN EMPTY CELL IS NOT A NOUGHT.** A row nobody has answered yet already
+  draws its own dash, so `t6NoCullFigure` asks for a figure that really is
+  nought and leaves `''` alone — otherwise an unanswered row would lose its
+  RATE dash as well and read as one cell with nothing to say.
+- **THE FIGURE IS WRITTEN BEFORE ANYTHING PAINTS OFF IT.** The rule now
+  reads `.t6-culled-input`, and `recalcT6Transfer` was writing that input at
+  its FOOT, below two painters that ask it — so each would have decided off
+  the figure the row had a moment ago, which is the one case the rule is
+  about. The write moved to the top, beside `data-moved`.
+- **IT IS STILL THE DISPLAY AND NEVER THE SAVE.** Section 3 drives the real
+  `saveTab6` and reads back every `3rd_Culling` row: identical with the dash
+  and without it, as it was for the wider rule.
+- **THE HOVER SAYS THE NEW THING**, and it is ONE constant
+  (`T6_NO_CULL_TIP`) rather than the two copies it had been: *this plot sent
+  its seedlings on, so there is nothing left here and that nought is not a
+  3rd cull figure.*
+
+**Nothing to run in the database.**
 
 #### AND ONE DASH, GREY: 灰色的 一条就好
 
@@ -17937,12 +17982,13 @@ changed.
 **Nothing to run in the database**, and no `?v=` to bump: the page carries
 every line of its own code inline.
 
-`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 42 checks and **12
+`tests/a_transferred_plot_shows_no_cull_figure.cjs` is 52 checks and **12
 fail on the build before the rule, 7 on the build that had two green
 dashes, 2 on the build that wanted a picture** (*keying the count alone
-turns the figure RED*) **and 3 on the build whose grey was a shade too
-dark** (*that one dash is the SAME grey as the Drone Map and Date dashes
-beside it*). Section 2b drives the count in with **no file
+turns the figure RED*), **3 on the build whose grey was a shade too dark**
+(*that one dash is the SAME grey as the Drone Map and Date dashes beside
+it*) **and 7 on the build that dashed any transfer out** (*and the 40
+still standing is SHOWN*). Section 2c drives the count in with **no file
 attached** and asserts `t6DocsOf` really is empty, because a check that
 keyed a count on a row that happened to have a map would pass on both
 builds and say nothing. Its CONTROL is the same row green a line earlier.
@@ -17950,12 +17996,23 @@ builds and say nothing. Its CONTROL is the same row green a line earlier.
 the suite were modified, so a stash ran the OLD test against the OLD page
 and reported 37 green — take the page alone with `git show HEAD:<path>`.
 
+**THE FIXTURE IS FOUR STATES AND A FIXTURE OF ONE SHAPE SEES NONE OF
+THEM**: B4-R sent 60 of 100 and keeps 40 · 40.00%, N2-R sent all 200 and
+dashes, U4-R was emptied by SALES and keeps 0 · 0.00%, U1-R and U7-R sent
+nothing. **Section 5 drives BOTH halves live** — 100 out of U1-R leaves
+215 on screen, the remaining 215 turns it into a dash, removing the
+movement puts 315 back — because a build that only got it right at render
+would pass section 2 and fail there. Its *keeps a figure's colour* check
+asks **not the dash grey** rather than *green*, since 2c keyed a count
+into that very row and it is correctly RED by then.
+
 The headline failures are in the office's own shapes — *so the balance
-came to nought and the cell does NOT say 0*, *the 40 left is not a cull
-figure*, and *82.89% is gone, not replaced by a second dash*. **The
+came to nought and the cell does NOT say 0*, *and the 40 still standing is
+SHOWN*, and *82.89% is gone, not replaced by a second dash*. **The
 controls are what the file rests on**: U1-R's own 315 · 82.89% must keep
-the column's green, U7-R's 240 · 100% must not move, B4 is a main row and
-is not in this rule at all, and the hidden inputs still carry 40 and 0.
+the column's green, U7-R's 240 · 100% must not move, U4-R's sales-left
+nought must stay green, B4 is a main row and is not in this rule at all,
+and the hidden inputs still carry 40 and 0.
 **The colour is read off the CLASS and never off the computed style** —
 Tailwind is unreachable from the harness, so every colour computes to the
 same black and a computed read would pass whatever the painter did.
@@ -17963,9 +18020,10 @@ same black and a computed read would pass whatever the painter did.
 **THE ONE THAT MATTERS MOST IS THE SAVE, and it is green on both builds.**
 The office asked twice whether the reports move, and the honest answer to
 that is a DIFF rather than a second assertion: section 3 drives the real
-`saveTab6` and reads back every `3rd_Culling` row it wrote, and the nine are
-identical with the dash and without it — `B11-R:60, B4-R:40, B4:700, N2-R:0,
-N2:400, N5-R:200, U1-R:315, U1:620, U7-R:240, U7:260`. It is what the code
+`saveTab6` and reads back every `3rd_Culling` row it wrote, and the twelve
+are identical with the dash and without it — `B11-R:60, B4-R:40, B4:700,
+N2-R:0, N2:400, N5-R:200, U1-R:315, U1:620, U4-R:0, U4:0, U7-R:240,
+U7:260`. It is what the code
 already says if you grep it: every READER of the figure — the save, the
 mismatch check, the totals — asks `.t6-culled-input`, and
 `.t6-culled-display` / `.t6-cull-rate-cell` are only ever WRITTEN, never read
