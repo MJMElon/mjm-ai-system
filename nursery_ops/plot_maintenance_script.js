@@ -7316,7 +7316,7 @@ const I18N = {
        counts anything, so the office sends them across on their own. The
        office picks the plot and types the figure: there is ONE door in, and
        the section head says why the ledger one was cancelled. */
-    'pay.tpSendTitle':'Pre-Transplanting Jobs',
+    'pay.tpSendTitle':'Claimable Pre-Transplanting Jobs',
     'pay.tpSendQty':'Polybag quantity',
     'pay.tpSentGot':'Planted {q}',
     'pay.tpSentShort':'{q} short',
@@ -7574,7 +7574,7 @@ const I18N = {
     'pay.tpNotDoneCell':'Tiada sesiapa buat',
     'pay.tpNotDoneWhy':'Field Conductor merekodkan kerja ini sebagai tidak dibuat — tiada sesiapa melakukannya, jadi tiada apa untuk disemak dan tiada apa untuk dibayar. Jika ia ada dibuat, beliau membuka kerja itu semula di FC Portal dan menanda pekerjanya.',
     'pay.tpNotDoneLabel':'Tidak dibuat',
-    'pay.tpSendTitle':'Kerja Sebelum Pindah Anak Benih',
+    'pay.tpSendTitle':'Kerja Sebelum Pindah Anak Benih Boleh Dituntut',
     'pay.tpSendQty':'Kuantiti polibeg',
     'pay.tpSentGot':'Ditanam {q}',
     'pay.tpSentShort':'kurang {q}',
