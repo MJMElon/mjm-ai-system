@@ -128,7 +128,7 @@ const Mk = safe(() => SP.match([{ id: 9, supplier: 'KIMIA UTAMA SDN BHD', breed:
 ok(Mk && (Mk.byDelivery[91] || []).map(r => r.batch).join() === '281', 'an order through an agent matches on the breed: Kimia AAR takes 281', Mk && Mk.byDelivery[91]);
 ok(safe(() => SP.addMonths('2026-11-30', 3)) === '2027-02-28' && safe(() => SP.addMonths('2026-12-01', 3)) === '2027-03-01', 'an IP is good for 3 calendar months, 30 Nov runs to 28 Feb', [safe(() => SP.addMonths('2026-11-30', 3))]);
 const ipS = (d, r) => safe(() => SP.ipState(d, r || [], today, 3).state);
-ok(ipS({ qty: 10, due_date: '2027-01-10' }) === 'none', 'no IP date: Not applied');
+ok(ipS({ qty: 10, due_date: '2027-01-10' }) === 'none', 'no IP date: Pending');
 ok(ipS({ qty: 10, due_date: '2027-02-10', ip_applied_on: '2026-12-01' }) === 'valid', 'applied 1 Dec for a 10 Feb delivery: valid');
 ok(ipS({ qty: 10, due_date: '2027-04-10', ip_applied_on: '2026-12-01' }) === 'short', 'applied 1 Dec for a 10 Apr delivery: it runs out first');
 ok(ipS({ qty: 10, due_date: '2026-12-10', ip_applied_on: '2026-08-01' }) === 'expired', 'run out on 1 Nov with the delivery not in: Expired');
@@ -326,7 +326,8 @@ const server = http.createServer((req, res) => {
     await page.click('.seg button[data-tab="delivery"]').catch(() => {});
     ok(await shown('#view-delivery') && (await shown('#year-step')), 'Seed Delivery Schedule opens, with the year stepper');
     const setMY = (n, ym) => page.evaluate(([n, ym]) => { const r = document.querySelectorAll('#o-dls .dl-row')[n - 1]; r.querySelector('.dl-mon').value = ym.slice(5, 7); r.querySelector('.dl-yr').value = ym.slice(0, 4); }, [n, ym]).catch(() => {});
-    await page.click('#add-order-btn').catch(() => {});
+    ok(!(await page.$('#add-order-btn')), 'there is no New Order button: an order comes in through Upload PO');
+    await page.evaluate(() => openOrder(null)).catch(() => {});
     const boxes = await page.$$eval('#o-dls .dl-row:first-child input:not([type=hidden]), #o-dls .dl-row:first-child select', e => e.map(x => x.className)).catch(() => []);
     ok(boxes.length === 3 && /dl-mon/.test(boxes[0]) && /dl-yr/.test(boxes[1]) && /dl-qty/.test(boxes[2]), 'a delivery row is Month, Year and Seeds, nothing else', boxes);
     await page.fill('#o-po', 'PO-31').catch(() => {});
@@ -348,9 +349,9 @@ const server = http.createServer((req, res) => {
     const card = await page.textContent('#sched').catch(() => '');
     const rl = await page.$$eval('#sched td.rl', t => t.map(x => x.textContent.trim())).catch(() => []);
     const hd = await page.$$eval('#sched thead th', t => t.slice(0, 5).map(x => x.textContent.trim())).catch(() => []);
-    ok(hd.join('|') === 'No|Supplier|Breed|PO|Month', 'the schedule reads No, Supplier, Breed, then PO', hd);
+    ok(hd.join('|') === 'No|Breed|Supplier|PO|Month', 'the schedule reads No, Breed, Supplier, then PO', hd);
     const spans = await page.$$eval('#sched tbody tr.first td.of', t => t.map(x => x.getAttribute('rowspan'))).catch(() => []);
-    ok(spans.length === 8 && spans.every(x => x === '5'), 'one PO: No, Supplier, Breed, PO, Total, % delivered, Outstanding and Remarks span its five rows', spans);
+    ok(spans.length === 8 && spans.every(x => x === '5'), 'one PO: No, Breed, Supplier, PO, Total, % delivered, Outstanding and Remarks span its five rows', spans);
     ok(rl.join('|') === 'Batch|Delivery date|IP|Ordered|Received', 'each order is the sheet five rows: Batch, Delivery date, IP, Ordered, Received', rl);
     ok(/281/.test(card) && /283/.test(card) && /284/.test(card), 'what arrived is matched by itself off Seeds In: 281, 283 and 284', card.slice(0, 300));
     ok(/96\.7%/.test(card) && /1,000/.test(card), 'the order reads 96.7% delivered, 1,000 outstanding', card.slice(0, 400));
@@ -378,6 +379,32 @@ const server = http.createServer((req, res) => {
     ok(dDec && dDec.ip_applied_on === '2026-12-01', 'pressing the IP cell stores the day it was applied', dDec);
     const ipt2 = await page.$$eval('#sched .ipb', b => b.map(x => x.textContent.trim())).catch(() => []);
     ok(/01 Dec → 01 Mar/.test(ipt2.join(' ')), 'and the cell reads applied 1 Dec, good to 1 Mar', ipt2);
+    const pend = await page.evaluate(() => ({ cells: document.getElementById('sched').textContent, clear: document.getElementById('ip-clear').textContent.trim() }));
+    ok(!/Not applied/.test(pend.cells) && pend.clear === 'Pending', 'an IP with no day reads Pending, never Not applied', pend.clear);
+    const icons = await page.evaluate(() => { const bad = [...document.querySelectorAll('#view-delivery button, #view-delivery a.po-view')].filter(b => !b.classList.contains('ipb') && b.offsetParent && !b.querySelector('svg')).map(b => b.textContent.trim()); return { bad, link: !document.querySelector('#sched [data-linkto]') && !!document.querySelector('#add-batch-btn svg'), noPlus: !/\+ Link/.test(document.getElementById('sched').textContent.replace(/Link a Seeds In/g, '')) }; });
+    ok(icons.bad.length === 0 && icons.link, 'every press on the schedule is a vector icon (the IP cell keeps its words)', icons);
+    // A batch number is plain green text with a grey X, no chip.
+    const btl = await page.evaluate(() => { const b = document.querySelector('#sched .bt'), x = b && b.querySelector('[data-unlink]'); if (!b || !x) return null; const cs = getComputedStyle(b), xs = getComputedStyle(x); return { bg: cs.backgroundColor, border: cs.borderTopStyle, color: cs.color, weight: cs.fontWeight, x: xs.color, tip: x.title, br: !!b.parentElement.querySelector('br') }; });
+    ok(btl && (btl.bg === 'rgba(0, 0, 0, 0)' || btl.bg === 'transparent') && btl.border === 'none' && btl.color === 'rgb(27, 67, 50)' && Number(btl.weight) >= 500 && Number(btl.weight) <= 600, 'a batch number is plain MJM green text, medium weight, no background or border', btl);
+    ok(btl && btl.x === 'rgb(203, 213, 225)' && btl.tip === 'Remove Batch Number' && !btl.br, 'its X is light grey with the tooltip Remove Batch Number, and the numbers sit in one wrapping row', btl);
+    // The add-batch window: Add batch, batch and breed only in the list, the rest below once picked.
+    await page.click('#add-batch-btn').catch(() => {});
+    await page.waitForTimeout(200);
+    const lw = await page.evaluate(() => { const o = [...document.querySelectorAll('#l-pick option')].filter(x => x.value).map(x => x.textContent.trim()); const m = document.getElementById('link-modal'); return { title: document.getElementById('l-title').textContent.trim(), opts: o, dlv: [...document.querySelectorAll('#l-dlv optgroup')].map(g => g.label + ': ' + [...g.querySelectorAll('option')].map(x => x.textContent.trim()).join(' | ')), dlvShown: !document.getElementById('l-dlv-wrap').classList.contains('hidden'), disabled: document.getElementById('l-save').disabled, detailHidden: document.getElementById('l-detail').classList.contains('hidden'), icons: m.querySelectorAll('.l-btn svg').length, scroll: m.scrollHeight > m.clientHeight + 1, w: m.getBoundingClientRect().width }; });
+    ok(lw.title === 'Add batch' && lw.dlvShown && lw.dlv.length > 0 && lw.dlv.every(g => /\w{3} \d{4} · .+ · [\d,]+ seeds/.test(g)), 'the + beside Upload PO opens Add batch, asking the delivery month grouped by order first', lw.dlv);
+    ok(lw.opts.length > 0 && lw.opts.every(t => /^Batch \S+( · .+)?$/.test(t) && !/\d{2} \w{3} \d{4}/.test(t) && !/·.*·/.test(t)), 'each batch reads only its number and breed', lw.opts.slice(0, 3));
+    ok(lw.disabled && lw.detailHidden, 'nothing is picked yet: Add is greyed and no details show', lw);
+    ok(lw.icons === 2 && lw.w >= 680 && !lw.scroll, 'Cancel and Add carry vector icons, the window is wide and does not scroll', lw);
+    if (lw.opts.length) {
+      await page.evaluate(() => { const s = document.getElementById('l-pick'); s.value = [...s.options].find(x => x.value).value; s.dispatchEvent(new Event('change')); });
+      const half = await page.evaluate(() => document.getElementById('l-save').disabled);
+      ok(half, 'a batch with no delivery month chosen cannot be added yet', half);
+      await page.evaluate(() => { const s = document.getElementById('l-dlv'); s.value = [...s.options].find(x => x.value).value; s.dispatchEvent(new Event('change')); });
+      const ld = await page.evaluate(() => ({ text: document.getElementById('l-detail').textContent, hidden: document.getElementById('l-detail').classList.contains('hidden'), disabled: document.getElementById('l-save').disabled }));
+      ok(!ld.hidden && !ld.disabled && /Goes into/.test(ld.text) && /Seeds In/.test(ld.text) && /Supplier/.test(ld.text), 'with both picked, the month it goes into and the batch details show below', ld.text);
+      if (SHOT) await page.screenshot({ path: path.join(SHOT, 'seed_add_batch.png') });
+    }
+    await page.click('#link-modal [data-close]').catch(() => {});
     if (SHOT) { await page.evaluate(() => { document.querySelector('#sched').parentElement.scrollLeft = 0; }); const el = await page.$('#sched'); if (el) await el.screenshot({ path: path.join(SHOT, 'seed_schedule.png') }); }
     const loose = await page.textContent('#loose-list').catch(() => '');
     ok(/282/.test(loose) && !/>281</.test(loose), 'Tunas 282, on no order, is listed as received on no order', loose.slice(0, 200));
@@ -457,8 +484,8 @@ const server = http.createServer((req, res) => {
     const no2 = await page.evaluate(id => window.__DB.nops_seed_orders.find(o => o.id === id), no.id);
     ok(no2.po_files.length === 1 && no2.po_files[0].name === 'page2.jpg', 'Save keeps exactly what is listed: the new photo, the removed PDF off the order', no2.po_files);
     ok((await page.evaluate(() => window.__UPLOADS.length)) === 2, 'only the new file is uploaded; nothing is deleted from storage');
-    await page.click('#add-order-btn').catch(() => {});
-    ok(!(await shown('#o-read')), '+ New Order opens with no PO banner');
+    await page.evaluate(() => openOrder(null)).catch(() => {});
+    ok(!(await shown('#o-read')), 'a blank order form opens with no PO banner');
     await page.click('#order-modal [data-close]').catch(() => {});
     // A PHOTO of a PO: read by Tesseract, in the browser.
     const shotPage = await browser.newPage({ viewport: { width: 900, height: 420 } });
@@ -506,14 +533,25 @@ const server = http.createServer((req, res) => {
       nops_seed_deliveries: [Dl(11, 1, '2026-02-28', 10000), Dl(12, 2, '2026-03-31', 10000), Dl(13, 3, '2026-04-30', 10000), Dl(14, 4, '2026-09-30', 10000), Dl(15, 5, '2026-10-31', 10000)] }));
     await g.page.click('.seg button[data-tab="delivery"]').catch(() => {});
     await g.page.waitForTimeout(300);
-    const grid = await g.page.evaluate(() => [...document.querySelectorAll('#sched tbody tr.first')].map(tr => ({
-      no: tr.cells[0].textContent.trim(), sup: tr.cells[1].textContent.trim(), span: tr.cells[0].getAttribute('rowspan'),
+    const grid = await g.page.evaluate(() => [...document.querySelectorAll('#sched tbody tr.bfirst')].map(tr => ({
+      no: tr.cells[0].textContent.trim(), sup: tr.cells[2].textContent.trim(), span: tr.cells[0].getAttribute('rowspan'),
       pos: (() => { const out = []; let r = tr; const n = +tr.cells[0].getAttribute('rowspan'); for (let i = 0; i < n; i++, r = r.nextElementSibling) if (r.dataset.order) out.push([...r.querySelectorAll('td.of')].find(c => c.getAttribute('rowspan') === '5').textContent.trim().slice(0, 6)); return out; })(),
     })));
-    ok(grid.length === 2 && grid[0].sup.startsWith('KIMIA') && grid[0].span === '15' && grid[0].pos.join() === '021830,022217,023115', 'Kimia: one No, Supplier and Breed cell over its three POs (15 rows)', grid);
+    ok(grid.length === 2 && grid[0].sup.startsWith('KIMIA') && grid[0].span === '15' && grid[0].pos.join() === '021830,022217,023115', 'Kimia: one No, Breed and Supplier cell over its three POs (15 rows)', grid);
     ok(grid[1] && grid[1].sup.startsWith('TUNAS') && grid[1].span === '10' && grid[1].pos.join() === '021833,022196', 'Tunas: one cell over its two POs', grid[1]);
     const tot = await g.page.evaluate(() => { const tr = document.querySelector('#sched tbody tr.first'); return [...tr.cells].filter(c => c.getAttribute('rowspan') === '15').map(c => c.textContent.trim()); });
     ok(tot.length === 5 && /30,000/.test(tot[3]), 'Total and % delivered are merged over the group too, 30,000 ordered', tot);
+    // One breed from two suppliers is one breed block, the supplier cell per supplier.
+    const g2 = await open({ modules: { nursery_ops: 'admin' } }, Object.assign({}, DB, {
+      nops_seed_orders: [O(1, 'P1', 'KIMIA UTAMA SDN BHD', 'AAR HYBRIDA 1S'), O(2, 'P2', 'TUNAS SERVICES ENTERPRISE', 'UP PREMIER HYBRID'), O(3, 'P3', 'APPLIED AGRICULTURAL RESOURCES', 'AA Hybrida 1S')],
+      nops_seed_deliveries: [Dl(21, 1, '2026-02-28', 10000), Dl(22, 2, '2026-03-31', 10000), Dl(23, 3, '2026-04-30', 10000)] }));
+    await g2.page.click('.seg button[data-tab="delivery"]').catch(() => {});
+    await g2.page.waitForTimeout(300);
+    const bl = await g2.page.evaluate(() => [...document.querySelectorAll('#sched tbody tr[data-order]')].map(tr => ({ o: tr.dataset.order, bf: tr.classList.contains('bfirst'), tone: tr.classList.contains('bk1') ? 1 : 0, span: tr.classList.contains('bfirst') ? tr.cells[1].getAttribute('rowspan') : null, bg: getComputedStyle(tr.cells[tr.cells.length - 1]).backgroundColor })));
+    ok(bl.map(x => x.o).join() === '1,3,2', 'the AAR orders of two suppliers sit together, before UP', bl);
+    ok(bl[0] && bl[0].bf && bl[0].span === '10' && !bl[1].bf && bl[2].bf, 'one Breed cell over both AAR suppliers (10 rows), a new block for UP', bl);
+    ok(bl[0] && bl[0].tone === 0 && bl[1].tone === 0 && bl[2].tone === 1 && bl[0].bg !== bl[2].bg, 'alternate breeds wear a faint different tint', bl);
+    await g2.page.close();
     if (process.env.SHOT) { const el = await g.page.$('#sched'); if (el) await el.screenshot({ path: path.join(process.env.SHOT, 'seed_schedule_groups.png') }); }
     await g.page.close();
   } catch (e) { ok(false, 'section 4 ran', e.message); }
