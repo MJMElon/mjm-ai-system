@@ -13161,6 +13161,27 @@ What the rule asks, and must keep asking:
   back  B11 · Put back"*. That line is the house rule's last foothold here
   — the rows are gone because the office asked twice, but a mis-press must
   not need the Supabase dashboard to undo.
+- **AN OLD PALMS RUN IS NOT THIS TRANSPLANT'S RUN** (*"我叫你拿12月transplant
+  的plot来做筛选 你怎么会筛选到transplanted end是9月"*). The plots are right
+  (B6 was transplanted 10 Dec); the RUN was wrong: PALMS has no Saringan for
+  B6's December round, so "the latest run whose Saringan began by the end of
+  the month" reached back to 06 Aug to 01 Sep. `runOf` takes `notBefore`
+  (`notBeforeOf(win)`: the window's first day less `STALE_DAYS`, 30), and a
+  run whose Transplanting closed before it reads `stale`: no dates, no days,
+  *No PALMS run for this transplant (the last one ended 01 Sep 2026)*, earns
+  nothing. Swept off the live data Jul to Dec 2026: 3 rows move (Nov N7, Nov
+  N14, Dec B6), all three were already Over 15 days, so no money moves.
+  The Add record dialog does not prefill a stale run either.
+  `tests/an_old_palms_run_is_not_this_transplant.cjs`. Nothing to run.
+- **THE OFFICE MAY REWRITE THE REASON** (*"我要改 over 15 days 这个词"*):
+  clicking the reason (Over 15 days, not closed, no Saringan) turns it into a
+  box holding those words; what is saved REPLACES them on the row and on the
+  paper. Emptying it, or keying the system's words back, deletes it and the
+  system's reason returns (its hover still says what the system says). ONE
+  `nops_maint_config` row per month, `cull_remark:<YYYY-MM>`, JSON
+  `{PLOTKEY:{text,by,at}}`, read again before each write. It moves no money
+  and no list. Same tick as Remove (`cull_edit`); others see it read only.
+  Nothing to run in the database.
 - **ADD RECORD SUPPLIES THE RUN; IT DOES NOT WAIVE THE RULE**, and that is
   the whole of what keeps it from being the Count it button the office took
   off a day earlier. PALMS is where a run is timed and a plot can be missing

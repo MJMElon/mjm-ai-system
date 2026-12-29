@@ -3500,6 +3500,7 @@ function _cullWhy(r) {
   if (r.state === 'slow') return `Over ${T} days`;
   if (r.state === 'open') return 'Transplanting not closed in PALMS';
   if (r.state === 'unread') return 'PALMS not read';
+  if (r.state === 'stale') return `No PALMS run for this transplant (the last one ended ${_cullPd(r.lastEnd)})`;
   return 'No Saringan in PALMS';
 }
 
@@ -3541,7 +3542,8 @@ async function loadCullIncentiveForPayroll(ym) {
   const rl = CI.loadRule(_supabase, ym).then(r => { st.ruleReady = !!(r && r.ready); },
                                         () => { st.ruleReady = false; });
   const fl = CI.loadFlowRule ? CI.loadFlowRule(_supabase) : null;
-  await Promise.all([ledger, palms, ov, ck, rl, fl]);
+  const rm = _cullReadRemarks(ym).then(v => { st.remarks = v; });
+  await Promise.all([ledger, palms, ov, ck, rl, fl, rm]);
   _cullCache[ym] = st;
   _cullLoading[ym] = false;
   renderPayroll();
@@ -3693,7 +3695,22 @@ function renderCullIncentivePayroll() {
         <td>${_cullPd(r.start)}</td>
         <td>${_cullPd(r.end)}</td>
         <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-        <td colspan="${Math.max(1, who.length)}" style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
+        <td colspan="${Math.max(1, who.length)}" style="text-align:left;">
+          ${(() => {
+            /* THE WORDS ARE THE OFFICE'S TO CHANGE: *"我要改 over 15 days 这个
+               词"*. The cell shows the system's reason until somebody writes
+               their own, which then REPLACES it; emptying it, or keying the
+               system's words back, puts the system's reason back. */
+            const rk = _cullRemarkOf(st, r.plot);
+            const shown = rk ? rk.text : why(r);
+            const tip = rk ? `Written by ${esc(_maintWho(rk.by))}${rk.at ? ' · ' + esc(new Date(rk.at).toLocaleString('en-MY')) : ''} — the system says: ${esc(why(r))}. Empty it to go back.` : 'Click to change these words';
+            return _cullMayHand()
+              ? `<div class="cull-reason" title="${tip}" onclick="cullEditReason(this, '${q(r.plot)}')"
+                   data-why="${esc(why(r))}" data-text="${esc(shown)}"
+                   style="color:#b45309;font-weight:700;cursor:text;display:inline-block;min-width:80px;border-bottom:1px dashed #e5c9a8;">${esc(shown)} <span style="font-size:11px;opacity:.6;">✎</span></div>`
+              : `<div class="cull-remark-ro" title="${tip}" style="color:#b45309;font-weight:700;">${esc(shown)}</div>`;
+          })()}
+        </td>
         <td style="white-space:nowrap;">${handBtn(r)}</td>
         <td></td>
       </tr>`;
@@ -3779,6 +3796,78 @@ async function toggleCullChecked(plot) {
 
    It is still a RECORD and never a deletion — one `remove` row per plot per
    month, carrying who and when. That record IS the Put back. */
+/* A REMARK ON A PLOT THAT IS NOT EARNING IT. The office, over a row
+   reading "Over 15 days": *"这里的over15days 我要我自己可以写remark"*.
+   It says WHY the plot was slow, which PALMS cannot. It moves no money and
+   changes no list: the reason the system gives stays, and the remark sits
+   under it. ONE nops_maint_config row per month, `cull_remark:<YYYY-MM>`,
+   txt_value JSON { PLOTKEY: { text, by, at } }, read again before each
+   write so two people keying on two plots cannot overwrite each other.
+   An unreadable row reads as no remarks. */
+const CULL_REMARK_PREFIX = 'cull_remark:';
+async function _cullReadRemarks(ym) {
+  if (!_supabase) return {};
+  try {
+    const { data, error } = await _supabase.from('nops_maint_config')
+      .select('txt_value').eq('key', CULL_REMARK_PREFIX + ym).maybeSingle();
+    if (error || !data || !data.txt_value) return {};
+    const v = JSON.parse(data.txt_value);
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  } catch (e) { return {}; }
+}
+function _cullRemarkOf(st, plot) {
+  const k = MJMCullIncentive.key(plot);
+  const r = st && st.remarks && st.remarks[k];
+  return r && r.text ? r : null;
+}
+/* Click the words, and they become a box holding them. */
+function cullEditReason(div, plot) {
+  if (!div || div.querySelector('input')) return;
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'cull-remark'; inp.maxLength = 300;
+  inp.value = div.dataset.text || ''; inp.dataset.why = div.dataset.why || '';
+  inp.style.cssText = 'width:100%;max-width:420px;color:#b45309;font-weight:700;font-size:inherit;padding:2px 6px;border:1px solid #d1d5db;border-radius:6px;';
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = div.dataset.text || ''; inp.blur(); } };
+  inp.onblur = () => saveCullRemark(plot, inp).then(() => { if (inp.isConnected) renderPayroll(); });
+  div.replaceWith(inp);
+  inp.focus(); inp.select();
+}
+async function saveCullRemark(plot, el) {
+  if (!wrAllows('cull_incentive')) return;
+  const ym = _cullYm(), st = _cullCache[ym];
+  if (!st || !_supabase) return;
+  const k = MJMCullIncentive.key(plot);
+  let text = String((el && el.value) || '').trim();
+  if (el && el.dataset.why && text === el.dataset.why) text = '';
+  const was = _cullRemarkOf(st, plot);
+  if ((was ? was.text : '') === text) return;
+  if (!_cullMayHand()) {
+    alert('Writing a remark needs Adjust Pay on Transplanting, or admin of this module. Ask an admin in Module Assess Control.');
+    if (el) el.value = was ? was.text : (el.dataset.why || '');
+    return;
+  }
+  if (el) el.disabled = true;
+  const now = await _cullReadRemarks(ym);
+  if (text) now[k] = { text, by: window.currentUserEmail || _signingAs() || null, at: new Date().toISOString() };
+  else delete now[k];
+  const { error } = await _supabase.from('nops_maint_config').upsert({
+    key: CULL_REMARK_PREFIX + ym,
+    txt_value: JSON.stringify(now),
+    note: 'Remarks on Culling Monitoring plots that are NOT earning it, for one month. Work Maintenance, Worker Activity.',
+    updated_by: window.currentUserEmail || _signingAs() || null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
+  if (el) el.disabled = false;
+  if (error) {
+    alert('The remark did not save:\n\n' + (error.message || 'try again')
+      + (/txt_value/i.test(error.message || '') ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
+    if (el) el.value = was ? was.text : (el.dataset.why || '');
+    return;
+  }
+  st.remarks = now;
+  renderPayroll();
+}
+
 async function cullRemovePlot(plot) {
   if (!wrAllows('cull_incentive')) return;
   if (!_cullMayHand()) { alert('Removing a plot needs Adjust Pay on Transplanting, or admin of this module. Ask an admin in Module Assess Control.'); return; }
@@ -3921,8 +4010,14 @@ function openCullAdd() {
       const sec = CI.sectionOfPlot(plot);
       if (sec) el.querySelector('#ca-sec').value = sec;
       const st = _cullCache[_cullYm()];
-      const run = st ? CI.runOf(st.palms, plot, _cullYm() + '-31') : null;
+      const nb = CI.notBeforeOf ? CI.notBeforeOf(CI.flowWindow(CI.flowRule(), _cullYm())) : null;
+      const run = st ? CI.runOf(st.palms, plot, _cullYm() + '-31', nb) : null;
       if (!run || run.state === 'unread') return;
+      if (run.state === 'stale') {
+        note.textContent = `PALMS has no run for this transplant of ${plot} (the last one ended ${_cullPd(run.lastEnd)}) — key both days off the paper`;
+        show();
+        return;
+      }
       if (run.start && !sI.value) { sI.value = run.start; sI.dataset.auto = '1'; }
       if (run.end && !eI.value) { eI.value = run.end; eI.dataset.auto = '1'; }
       note.textContent = !run.start
@@ -6245,7 +6340,8 @@ function downloadPayrollPDF(opts) {
         cell(xs[2], y, W[2], ROW_H, _cullPd(r.start), { size: 8, nowrap: true, fill: z });
         cell(xs[3], y, W[3], ROW_H, _cullPd(r.end), { size: 8, nowrap: true, fill: z });
         cell(xs[4], y, W[4], ROW_H, r.days == null ? '—' : String(r.days), { size: 8.5, fill: z });
-        cell(xs[5], y, W[5] + W[6], ROW_H, _cullWhy(r), { size: 7.5, fill: z, align: 'left' });
+        const rk = _cullRemarkOf(_cullCache[ym], r.plot);
+        cell(xs[5], y, W[5] + W[6], ROW_H, rk ? rk.text : _cullWhy(r), { size: 7.5, fill: z, align: 'left' });
         y += ROW_H;
       });
     }
