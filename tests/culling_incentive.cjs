@@ -289,6 +289,25 @@ const payOf = (page, sec) => page.evaluate((s) =>
     [/NOT earning it/.test(txt), /B2.*Over 15 days/.test(txt), /B4.*Transplanting not closed/.test(txt),
      /B5.*No Saringan in PALMS/.test(txt)], [true, true, true, true]);
   check('no -R plot, and no tray', [/B3-R/.test(txt), /B8/.test(txt)], [false, false]);
+  /* THE OFFICE WRITES ITS OWN REMARK on a plot NOT earning it:
+     *"这里的over15days 我要我自己可以写remark"*. */
+  const rmBox = await mp.evaluate(() => {
+    const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => /B2/.test(x.textContent) && /Over 15 days/.test(x.textContent));
+    return !!(tr && tr.querySelector('input.cull-remark'));
+  });
+  check('a NOT-earning row carries a remark box', rmBox, true);
+  const rmW = await mp.evaluate(async () => {
+    const before = (window.__WRITES || []).length;
+    const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => /B2/.test(x.textContent) && /Over 15 days/.test(x.textContent));
+    const el = tr && tr.querySelector('input.cull-remark');
+    if (!el) return 'no box';
+    el.value = 'Rain for a week';
+    await saveCullRemark('B2', el);
+    const w = (window.__WRITES || []).slice(before).find(x => x[1] === 'nops_maint_config');
+    window.__WRITES.splice(before);
+    return w ? [w[2].key.startsWith('cull_remark:'), JSON.parse(w[2].txt_value).B2.text] : 'nothing written';
+  });
+  check('the remark is saved under cull_remark:<month>, by plot', rmW, [true, 'Rain for a week']);
   check('0 of 3 checked, and it says so', /0 of 3 plots checked/.test(txt) && /3 not checked yet — not paid/.test(txt), true);
 
   await mp.evaluate(() => pickNursery('UNN2'));

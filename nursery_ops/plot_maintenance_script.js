@@ -3541,7 +3541,8 @@ async function loadCullIncentiveForPayroll(ym) {
   const rl = CI.loadRule(_supabase, ym).then(r => { st.ruleReady = !!(r && r.ready); },
                                         () => { st.ruleReady = false; });
   const fl = CI.loadFlowRule ? CI.loadFlowRule(_supabase) : null;
-  await Promise.all([ledger, palms, ov, ck, rl, fl]);
+  const rm = _cullReadRemarks(ym).then(v => { st.remarks = v; });
+  await Promise.all([ledger, palms, ov, ck, rl, fl, rm]);
   _cullCache[ym] = st;
   _cullLoading[ym] = false;
   renderPayroll();
@@ -3693,7 +3694,20 @@ function renderCullIncentivePayroll() {
         <td>${_cullPd(r.start)}</td>
         <td>${_cullPd(r.end)}</td>
         <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
-        <td colspan="${Math.max(1, who.length)}" style="text-align:left;color:#b45309;font-weight:700;">${esc(why(r))}</td>
+        <td colspan="${Math.max(1, who.length)}" style="text-align:left;">
+          <div style="color:#b45309;font-weight:700;">${esc(why(r))}</div>
+          ${(() => {
+            const rk = _cullRemarkOf(st, r.plot);
+            const tip = rk ? `Remark by ${esc(_maintWho(rk.by))}${rk.at ? ' · ' + esc(new Date(rk.at).toLocaleString('en-MY')) : ''}` : 'Write why this plot is not earning it';
+            return _cullMayHand()
+              ? `<input type="text" class="cull-remark" maxlength="300" placeholder="Remark…"
+                   value="${esc(rk ? rk.text : '')}" title="${tip}"
+                   onchange="saveCullRemark('${q(r.plot)}', this)"
+                   onkeydown="if(event.key==='Enter'){this.blur();}"
+                   style="margin-top:4px;width:100%;max-width:420px;font-size:12px;padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;opacity:1;">`
+              : (rk ? `<div class="cull-remark-ro" title="${tip}" style="margin-top:3px;font-size:12px;color:#374151;">${esc(rk.text)}</div>` : '');
+          })()}
+        </td>
         <td style="white-space:nowrap;">${handBtn(r)}</td>
         <td></td>
       </tr>`;
@@ -3779,6 +3793,65 @@ async function toggleCullChecked(plot) {
 
    It is still a RECORD and never a deletion — one `remove` row per plot per
    month, carrying who and when. That record IS the Put back. */
+/* A REMARK ON A PLOT THAT IS NOT EARNING IT. The office, over a row
+   reading "Over 15 days": *"这里的over15days 我要我自己可以写remark"*.
+   It says WHY the plot was slow, which PALMS cannot. It moves no money and
+   changes no list: the reason the system gives stays, and the remark sits
+   under it. ONE nops_maint_config row per month, `cull_remark:<YYYY-MM>`,
+   txt_value JSON { PLOTKEY: { text, by, at } }, read again before each
+   write so two people keying on two plots cannot overwrite each other.
+   An unreadable row reads as no remarks. */
+const CULL_REMARK_PREFIX = 'cull_remark:';
+async function _cullReadRemarks(ym) {
+  if (!_supabase) return {};
+  try {
+    const { data, error } = await _supabase.from('nops_maint_config')
+      .select('txt_value').eq('key', CULL_REMARK_PREFIX + ym).maybeSingle();
+    if (error || !data || !data.txt_value) return {};
+    const v = JSON.parse(data.txt_value);
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  } catch (e) { return {}; }
+}
+function _cullRemarkOf(st, plot) {
+  const k = MJMCullIncentive.key(plot);
+  const r = st && st.remarks && st.remarks[k];
+  return r && r.text ? r : null;
+}
+async function saveCullRemark(plot, el) {
+  if (!wrAllows('cull_incentive')) return;
+  const ym = _cullYm(), st = _cullCache[ym];
+  if (!st || !_supabase) return;
+  const k = MJMCullIncentive.key(plot);
+  const text = String((el && el.value) || '').trim();
+  const was = _cullRemarkOf(st, plot);
+  if ((was ? was.text : '') === text) return;
+  if (!_cullMayHand()) {
+    alert('Writing a remark needs Adjust Pay on Transplanting, or admin of this module. Ask an admin in Module Assess Control.');
+    if (el) el.value = was ? was.text : '';
+    return;
+  }
+  if (el) el.disabled = true;
+  const now = await _cullReadRemarks(ym);
+  if (text) now[k] = { text, by: window.currentUserEmail || _signingAs() || null, at: new Date().toISOString() };
+  else delete now[k];
+  const { error } = await _supabase.from('nops_maint_config').upsert({
+    key: CULL_REMARK_PREFIX + ym,
+    txt_value: JSON.stringify(now),
+    note: 'Remarks on Culling Monitoring plots that are NOT earning it, for one month. Work Maintenance, Worker Activity.',
+    updated_by: window.currentUserEmail || _signingAs() || null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'key' }).then(r => r, e => ({ error: e }));
+  if (el) el.disabled = false;
+  if (error) {
+    alert('The remark did not save:\n\n' + (error.message || 'try again')
+      + (/txt_value/i.test(error.message || '') ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
+    if (el) el.value = was ? was.text : '';
+    return;
+  }
+  st.remarks = now;
+  if (el) el.title = text ? 'Saved' : '';
+}
+
 async function cullRemovePlot(plot) {
   if (!wrAllows('cull_incentive')) return;
   if (!_cullMayHand()) { alert('Removing a plot needs Adjust Pay on Transplanting, or admin of this module. Ask an admin in Module Assess Control.'); return; }
@@ -6245,7 +6318,8 @@ function downloadPayrollPDF(opts) {
         cell(xs[2], y, W[2], ROW_H, _cullPd(r.start), { size: 8, nowrap: true, fill: z });
         cell(xs[3], y, W[3], ROW_H, _cullPd(r.end), { size: 8, nowrap: true, fill: z });
         cell(xs[4], y, W[4], ROW_H, r.days == null ? '—' : String(r.days), { size: 8.5, fill: z });
-        cell(xs[5], y, W[5] + W[6], ROW_H, _cullWhy(r), { size: 7.5, fill: z, align: 'left' });
+        const rk = _cullRemarkOf(_cullCache[ym], r.plot);
+        cell(xs[5], y, W[5] + W[6], ROW_H, _cullWhy(r) + (rk ? ' — ' + rk.text : ''), { size: 7.5, fill: z, align: 'left' });
         y += ROW_H;
       });
     }
