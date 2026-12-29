@@ -3678,7 +3678,7 @@ function renderCullIncentivePayroll() {
   });
   const held = qualify.filter(r => !r.check).length;
   h += `</tbody><tfoot><tr class="jumlah-tr">
-      <td class="th-left" colspan="5">${qualify.length - held} of ${qualify.length} plot${qualify.length === 1 ? '' : 's'} checked — sent to the payroll</td>
+      <td class="th-left" colspan="5"></td>
       <td colspan="${who.length + 2}" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
     </tr></tfoot>`;
   if (other.length) {
