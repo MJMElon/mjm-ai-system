@@ -11362,6 +11362,12 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
   Both are loaded only when a PDF is made.
+- **Clause 6 changed on 29 Dec 2026, 11:14 MYT** (the deploy): until then the
+  form prevailed over a website policy, from then the website policy
+  prevails. `consentTermsFor(rec)` gives a record the clause 6 it signed, by
+  its `created_at` (`CLAUSE6_WEBSITE_PREVAILS_FROM`), and the PDF prints that;
+  `CONSENT_TERMS` is always the current form. The Google Sheet manual (v5)
+  carries the new wording. `Mobile/tests/a_consent_keeps_the_clause_6_it_signed.cjs`.
 - **A record signed before 12 Dec 2026 MYT still prints the old five terms**
   (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
   terms were shown, so the day decides. Nothing is stored per tick.
