@@ -11362,6 +11362,12 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
   Both are loaded only when a PDF is made.
+- **Clause 6 changed on 29 Dec 2026, 11:14 MYT** (the deploy): until then the
+  form prevailed over a website policy, from then the website policy
+  prevails. `consentTermsFor(rec)` gives a record the clause 6 it signed, by
+  its `created_at` (`CLAUSE6_WEBSITE_PREVAILS_FROM`), and the PDF prints that;
+  `CONSENT_TERMS` is always the current form. The Google Sheet manual (v5)
+  carries the new wording. `Mobile/tests/a_consent_keeps_the_clause_6_it_signed.cjs`.
 - **A record signed before 12 Dec 2026 MYT still prints the old five terms**
   (`CONSENT_V2_FROM`, `consentUsesNewTerms`): the row does not store which
   terms were shown, so the day decides. Nothing is stored per tick.
@@ -14835,6 +14841,93 @@ the grand total, and the em dash is drawn ten times where it was four,
 which is the shared columns filling the Hyplug band in. `SHOT=/path.png`
 draws the tab as the office sees it, which is how every one of these
 layouts was judged — a check cannot read a layout.
+
+##### AND THE TWO BANDS DID NOT LINE UP, because they are two TABLES
+
+The office, over the two cards: *"对齐"*.
+
+**NO COLUMN WIDTH WAS EVER SET.** `payTh` writes a `min-width` and nothing
+else, and `#tab-payroll .tbl-wrap .sched-table` is `width:max-content;
+min-width:100%` — so each table takes its card's width and shares the spare
+out among its own columns, **by its own content**. Two tables, two contents,
+two geometries. Measured on the office's own shape: both bands the same
+total width (1,303) and agreeing on nothing inside it — **Batch 34px adrift,
+Qty 65, Keyed by workers 47, Checked 23**. Equal totals are why this reads
+as a wobble rather than as one table being wider than the other, and why
+nobody had reported it before the second job was added.
+
+**WHAT DIFFERS IS THE FOOT LABEL AND THE QTY HEADING**, which is worth
+knowing before anybody tries to fix this by tidying either. The total row is
+`<td class="th-left" colspan="2">` with `white-space:nowrap`, so *SOIL
+FILLING TO HYPLUG — TOTAL (CAPACITY)* claims more of the spare than *SEED
+PLANTING — TOTAL (CAPACITY)* does and takes the Hyplug band's first two
+columns out to 319 and 292 against the Seed band's 285 and 260. Both are the
+office's own wording and **neither is shortened**. A band whose CREW differs
+does it too, and harder: a worker column the other band has not got is 282px
+the other band has to share out instead.
+
+**UNSTRETCHED, THE COLUMNS THE TWO BANDS SHARE ARE ALREADY IDENTICAL** —
+251, 228, 147 for the three on the left in both. So `_spAlignColumns` decides
+no width at all: it takes the stretch out of the measurement and gives both
+bands the same colgroup.
+
+Five things in it, and three are rules this file already has:
+
+- **IT IS MEASURED, NEVER WRITTEN DOWN.** A number typed in here goes stale
+  the day a heading, a locale or a name changes — the same trap as *a column
+  list typed out in a row*, one module along. **The first version measured
+  the STRETCHED table** and maxed that: both bands were 1,303 wide and the
+  answer came to **1,587**, which is 284px of nothing and a sideways
+  scrollbar under a band that had none. `min-width` comes off for the
+  measurement and goes back on for the draw.
+- **THE FILLER MOVED TO WHERE THE MISSING COLUMNS ARE**, between this band's
+  own crew and the Keyed / Checked pair, where it used to sit at the end of
+  the row. A colgroup can only align by column INDEX, so a filler parked at
+  the right puts one band's **Keyed by workers** in the same slot as the
+  other band's **first worker**: aligned, and saying two different things.
+  Now every index means one thing in both bands and a slot this band has
+  nobody for is simply blank. **It is the only visible change to a band's own
+  layout**, and only on a sheet whose two jobs have different crews.
+- **A SPANNING CELL IS A WEAK ANSWER, NEVER A STRONG ONE.** The filler, the
+  title row and the foot label cover several columns at once and say nothing
+  about any one of them, so they are read only where no single cell measured
+  that slot — and then as an even share. Without that, a sheet where BOTH
+  bands are short of the same crew slot has an index nobody measured, and the
+  whole alignment stands down (which it also does, deliberately, rather than
+  guessing).
+- **MIN-WIDTH IS LEFT ALONE.** `min-width:100%` still stretches a short table
+  to its card, and under `table-layout:fixed` that spare is shared out in
+  proportion — the same proportion in both tables, off the same colgroup, so
+  they stay aligned either way. Pinning the width outright would leave the
+  table narrower than the card it sits in.
+- **ONE BAND ON ITS OWN IS PINNED TO NOTHING.** A job switched off leaves one
+  table, which sizes itself exactly as it always did; switching it back on
+  re-measures both. The widths are given back before every measurement, so a
+  month stepped or a name added is measured afresh rather than held at what
+  the sheet read a minute ago.
+
+**THE ANSWER WAS NOT TO PUT THE TWO BANDS BACK IN ONE TABLE.** They were one
+table once and the office asked for two cards (*"分上下两部分"*), so one
+geometry had to be got without one table. That is the whole of what this is.
+
+**Nothing to run in the database**, and no `?v=` to bump:
+`nursery_ops_maintenance.html` carries every line of its own code inline and
+already has the three no-cache metas.
+
+`tests/the_two_bands_line_up.cjs` is 24 checks and **8 fail on the previous
+build**, the headline one in the office's own shape — *Batch at 544 vs Batch
+at 578, Qty planted at 804 vs Qty to fill at 869*. **IT IS GEOMETRY, SO IT IS
+MEASURED AND NOT READ**: a class, a style or a colgroup in the source says
+nothing about where a column actually lands, which is what the office is
+looking at, so every check reads `getBoundingClientRect` off the real page.
+**Section 1 is the CONTROL and the rest means nothing without it** — the
+sheet must still draw its rows, its figures and its two totals, or a build
+that drew nothing, or one table, would pass every alignment check below it;
+those six pass on both builds. Its section 3 gives the two bands **different
+crews**, which is the only shape that can see where the filler sits, and its
+section 4 switches a job off **through the real button** rather than a config
+fixture — the stored shape of `sp_job_off` is the page's own business and a
+fixture that guessed it wrong is a section testing nothing.
 
 ## Project Monitoring System signs nobody in: it reads the portal's login
 
