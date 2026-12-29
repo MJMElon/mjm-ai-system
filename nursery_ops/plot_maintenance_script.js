@@ -3656,7 +3656,7 @@ function renderCullIncentivePayroll() {
   const span = 5 + who.length + 2;
 
   let h = `<thead>
-    <tr><th class="wk-th" colspan="${span}">${t('tab.cullIncentive')} — Saringan to Transplanting within ${T} days</th></tr>
+    <tr><th class="wk-th" colspan="${span}">${t('tab.cullIncentive')}</th></tr>
     <tr>${head}${payTh('', 90)}${payTh(t('pay.checked'), 132)}</tr></thead><tbody>`;
   if (!qualify.length) {
     h += `<tr><td colspan="${span}" style="padding:1.4rem;text-align:center;color:var(--text-faint);">
@@ -6197,7 +6197,7 @@ function downloadPayrollPDF(opts) {
     const qualify = rows.filter(r => r.counts);
     const other = rows.filter(r => !r.counts && !(r.override && r.override.action === 'remove'));
     const who = MJMCullIncentive.whoEarns(n).join(', ');
-    const label = t('tab.cullIncentive') + ' — Saringan to Transplanting within ' + MJMCullIncentive.TARGET_DAYS + ' days';
+    const label = t('tab.cullIncentive');
     const W = [10, 16, 28, 28, 18, 0, 22];
     W[5] = CONTENT_W - W.reduce((a, b) => a + b, 0);
     const xs = []; let x = MARGIN; W.forEach(w => { xs.push(x); x += w; });
