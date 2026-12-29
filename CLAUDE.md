@@ -11395,6 +11395,13 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
   Both are loaded only when a PDF is made.
+- **Clauses 3 and 8 changed on 29 Dec 2026, 16:15 MYT** (`CLAUSE3_8_CHANGED_FROM`):
+  clause 3 is *Loading & Breed Verification* (breed checked only where the
+  order names one, no age), clause 8 is full payment confirmed before
+  release, no credit terms. Same rule as clause 6: an earlier consent prints
+  the old clauses (`TERM_CHANGES` in `consentTermsFor`). The old wording's
+  Chinese is still in the font subset (`consentChineseText`). The Sales Web
+  Non Refund Policy was rewritten the same day (full payment, no deposit).
 - **Clause 6 changed on 29 Dec 2026, 11:14 MYT** (the deploy): until then the
   form prevailed over a website policy, from then the website policy
   prevails. `consentTermsFor(rec)` gives a record the clause 6 it signed, by
