@@ -8458,6 +8458,39 @@ for the worst possible reason), and asks for `function tpSendConfirm` rather
 than the bare word, because `pay.tpSendConfirm` is the LABEL on the Add
 panel own Confirm button and is perfectly live.
 
+######## AND THE SHEET READ A DASH, because the phone took a record off itself
+
+The office, over this very sheet — B6 reading 9,054 on all four jobs, B9
+reading 2,592 on polybag filling and a **dash** on lining:
+*"B9 lining 也要和B6一样 要有quantity"*.
+
+**NOTHING ON THIS SCREEN WAS WRONG.** The Qty cell is `tpRowCap`, which is
+the record own `source_qty` on the three equal jobs and the sum of the keyed
+figures on polybag filling, and **the stored row really did carry nought**.
+The fault is on the phone and is written up in `Barcode_Counter/CLAUDE.md`:
+`owedForJob` answers a SENT job with `sent − what is already recorded`, so
+re-opening one to put a name right subtracted that record from itself and
+stored 2,592 − 2,592. B9 lining is the one record on that plot that was saved
+twice, which the timestamps say by themselves.
+
+**THE REPAIR IS `shared/RUN_ME_transplant_qty_taken_off_itself.sql`** and it
+sweeps every plot and job rather than naming B9: a record carrying nought on
+a job with exactly one live send and exactly one record is set to what was
+sent, and anything less clear — several live sends, several records, a figure
+that disagrees without being nought — is **NAMED in the result and left
+alone**, because which of them is right is a question about that plot. A job
+sent and NOT YET RECORDED is not named at all: that is work waiting for the
+conductor, not a fault. Its proof is read AFTER the write and inside the
+block, for the reason this file already gives, and row 2 and row 3 are the
+same set asked two ways — a count that does not add up and the names behind
+it. On the live database it is **1 row**, 0 → 2,592.
+
+Tested on the scratch Postgres against the state production is actually in,
+then against two live sends on one job, two records on one job, a figure that
+disagrees without being nought, a send that was taken back, a send of nought,
+a job sent with nothing recorded yet, a database where nothing has been sent
+at all, and twice in a row.
+
 ## User Access is one block per PORTAL, and two of them were on no screen
 
 The screen was five flat doors in no particular order — the back office, the
