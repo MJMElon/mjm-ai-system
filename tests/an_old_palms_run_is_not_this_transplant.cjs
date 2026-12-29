@@ -26,13 +26,28 @@ const rows = B6.map(([a, s, e], i) => ({ id: i + 1, nursery_name: 'BNN', plot_na
 const palms = P.logsFromRows(rows);
 const tp = { B6: { plot: 'B6', dates: ['2026-08-01', '2026-12-10'] } };
 const row = ym => (CI.plots({ transplanted: tp, palms, overrides: [], checks: [], ym }) || []).find(r => r.plot === 'B6');
+/* B6 HAS STEPS AFTER THE OLD ROUND CLOSED (Pemotongan 17 Oct, 21 Oct, then
+   Membesar) and no Saringan: the office, "有可能真的没有saringan 那就从下一个
+   step开始计算". So December is timed from 17 Oct, and Transplanting is not
+   closed in PALMS for it. */
 const dec = row('2026-12');
 ok(!!dec, 'B6 is on December: it was transplanted on 10 Dec', dec);
-ok(dec && dec.state === 'stale', 'and it is NOT timed on the August run', dec && dec.state);
-ok(dec && !dec.start && !dec.end && dec.days == null, 'so no Sep end and no 26 days on the row', dec && [dec.start, dec.end, dec.days]);
-ok(dec && dec.lastEnd === '2026-09-01', 'it remembers when the old run ended, to say so', dec && dec.lastEnd);
-ok(dec && !dec.counts, 'and it earns nothing', dec && dec.counts);
+ok(dec && dec.start === '2026-10-17', 'with no Saringan, the round starts at its first step, 17 Oct', dec && dec.start);
+ok(dec && dec.state === 'open' && !dec.end, 'and its Transplanting is not closed, so it reads open', dec && [dec.state, dec.end]);
+ok(dec && !dec.counts, 'and it earns nothing yet', dec && dec.counts);
 const aug = row('2026-08');
-ok(aug && aug.state !== 'stale' && aug.end === '2026-09-01', 'August still reads its own run, which it IS', aug && [aug.state, aug.end]);
+ok(aug && aug.end === '2026-09-01' && aug.start === '2026-08-06', 'August still reads its own run, which it IS', aug && [aug.start, aug.end]);
+
+/* A plot with NOTHING after its old round closed is stale: no dates. */
+const rows2 = B6.filter(([, s]) => s < '2026-09-02').map(([a, s, e], i) => ({ id: i + 1, nursery_name: 'BNN', plot_name: 'B7', act_n: a, start_date: s, end_date: e, seq_no: i + 1 }));
+const palms2 = P.logsFromRows(rows2);
+const st = (CI.plots({ transplanted: { B7: { plot: 'B7', dates: ['2026-12-10'] } }, palms: palms2, overrides: [], checks: [], ym: '2026-12' }) || [])[0];
+ok(st && st.state === 'stale' && !st.start && !st.end && st.days == null, 'nothing since the old round: stale, no Sep end, no 26 days', st && [st.state, st.start, st.end, st.days]);
+ok(st && st.lastEnd === '2026-09-01', 'it remembers when the old run ended, to say so', st && st.lastEnd);
+
+/* A HEADLESS round that DID close is timed from its first step. */
+const rows3 = rows2.concat([[2,'2026-11-28','2026-11-30'],[9,'2026-12-01','2026-12-06']].map(([a, s, e], i) => ({ id: 900 + i, nursery_name: 'BNN', plot_name: 'B7', act_n: a, start_date: s, end_date: e, seq_no: 900 + i })));
+const h = (CI.plots({ transplanted: { B7: { plot: 'B7', dates: ['2026-12-06'] } }, palms: P.logsFromRows(rows3), overrides: [], checks: [], ym: '2026-12' }) || [])[0];
+ok(h && h.start === '2026-11-28' && h.end === '2026-12-06' && h.state === 'ok', 'no Saringan, closed: 28 Nov to 06 Dec, within the target', h && [h.start, h.end, h.days, h.state]);
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

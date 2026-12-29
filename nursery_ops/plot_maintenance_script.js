@@ -1300,6 +1300,11 @@ function _renderPayrollBody() {
      empty. */
   const namesBar = document.getElementById('payroll-names');
   if (namesBar) namesBar.innerHTML = '';
+  /* The Claimable Pre-Transplanting Jobs section belongs to Transplanting
+     ONLY. It is drawn by that sheet and nothing else cleared it, so it stayed
+     under every sheet opened after it (Culling Monitoring, P & D ...). */
+  { const ts = document.getElementById('tp-send-section');
+    if (ts && _payrollView !== 'transplanting') ts.innerHTML = ''; }
   /* The strip and the paint, BEFORE the four early returns below — every one
      of the eight sheets carries them, and a strip on one sheet is a strip
      that lies about the other seven.
