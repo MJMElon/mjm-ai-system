@@ -4841,7 +4841,16 @@ function renderSeedPlantingPayroll() {
        columns, so the two sections can differ in width. */
     const bspan = 3 + ownCols.length + 2;
     /* Each band fills the full width of the sheet: the cells past its own columns
-       are an empty filler, so the Seed and the Hyplug bands are the same width. */
+       are an empty filler, so the Seed and the Hyplug bands are the same width.
+
+       THE FILLER SITS WHERE THE MISSING COLUMNS ARE, which is between this
+       band's own crew and the Keyed / Checked pair -- never at the end. The
+       two bands are two TABLES and `_spAlignColumns` lines them up by column
+       INDEX, so a filler parked at the right would put one band's Keyed
+       column in the same slot as the other band's first worker: aligned and
+       saying two different things. Here every index means one thing in both
+       bands -- the three on the left, the shared crew slots, the two on the
+       right -- and a slot this band has nobody for is simply blank. */
     const fill = span > bspan ? `<td class="sp-fill" colspan="${span - bspan}"></td>` : '';
     const totals = {}; ownCols.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
@@ -4883,8 +4892,9 @@ function renderSeedPlantingPayroll() {
               id="sp-${j.job}-${ri}-${wi}" value="${v != null && v !== '' ? esc(String(v)) : ''}"${shut || locked ? ' disabled' : ''}
               onchange="setSeedPlantingQty('${j.job}', ${ri}, ${wi}, this.value)" aria-label="${esc(w)}"></td>`;
           }).join('')}
+          ${fill}
           <td style="white-space:nowrap;">${state}</td>
-          <td style="white-space:nowrap;">${_spCheckCell(j.job, ri, s, keyed, shut)}</td>${fill}
+          <td style="white-space:nowrap;">${_spCheckCell(j.job, ri, s, keyed, shut)}</td>
         </tr>`;
       });
     }
@@ -4912,8 +4922,9 @@ function renderSeedPlantingPayroll() {
         ${payTh(t('pay.batch'), 96)}
         ${payTh(t(j.job === 'hyplug' ? 'pay.qtyHoles' : 'pay.qtyPlanted'), 100)}
         ${ownCols.map(w => payTh(esc(w) + (extra.includes(w) ? ' ⚠' : ''), 96)).join('')}
+        ${fill}
         ${payTh(t('pay.spKeyed'), 120)}
-        ${payTh(t('pay.checked'), 132)}${fill}
+        ${payTh(t('pay.checked'), 132)}
       </tr></thead><tbody>
       ${editing && _spShowNames(j.job) ? `<tr class="sp-names-row"><td colspan="${span}">${_spNamesBox(m, st, j.job)}</td></tr>` : ''}
       ${body}</tbody>
@@ -4921,7 +4932,7 @@ function renderSeedPlantingPayroll() {
         <td class="th-left" colspan="2">${esc(t(j.label))} — ${t('pay.totalCap')}</td>
         <td>${fig(qtyTotal)}</td>
         ${ownCols.map(w => `<td>${fig(totals[w])}</td>`).join('')}
-        <td>${fig(grand)}</td><td></td>${fill}</tr></tfoot>`;
+        ${fill}<td>${fig(grand)}</td><td></td></tr></tfoot>`;
   };
 
   /* The Seed Planting band is the sheet table, with the Pre Nursery bar and its
@@ -4941,7 +4952,121 @@ function renderSeedPlantingPayroll() {
     wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table">${hy}</table></div>`;
     seedCard.insertAdjacentElement('afterend', wrap);
   }
+  _spAlignColumns();
 }
+
+/* ═══ THE TWO BANDS LINE UP, BECAUSE THEY ARE TWO TABLES ═══════════════
+   The office, over the two cards: *"对齐"*.
+
+   NO COLUMN WIDTH WAS EVER SET. `payTh` writes a `min-width` and nothing
+   else, and `#tab-payroll .tbl-wrap .sched-table` is `width:max-content;
+   min-width:100%` -- so each table takes its card's width and shares the
+   spare out among its own columns, by its OWN content. The two bands were
+   the same total width (1,303) and agreed on nothing inside it: measured on
+   the office's own shape, Batch was 34px adrift, Qty 65, Keyed by workers
+   47, Checked 23. Equal totals are why this reads as a wobble rather than
+   as one table being wider than the other.
+
+   THE CONTENT THAT DIFFERS IS THE FOOT LABEL AND THE QTY HEADING, which is
+   worth knowing before anybody tries to fix this by tidying either. The
+   total row is `<td class="th-left" colspan="2">` with `white-space:nowrap`,
+   so *SOIL FILLING TO HYPLUG — TOTAL (CAPACITY)* claims more of the spare
+   than *SEED PLANTING — TOTAL (CAPACITY)* does and takes the Hyplug band's
+   first two columns out to 319 and 292 against the Seed band's 285 and 260.
+   Both are the office's own wording and neither is shortened here. A band
+   whose CREW differs does it too, and harder: a worker column the other
+   band has not got is 282px the other band has to share out instead.
+
+   UNSTRETCHED, THE COLUMNS THE TWO BANDS SHARE ARE ALREADY IDENTICAL --
+   251, 228, 147 for the three on the left in both. So nothing here is
+   deciding a width; it is taking the stretch out of the measurement, and
+   then giving both bands the same one.
+
+   SO BOTH TABLES ARE GIVEN ONE COLGROUP, and four things in it:
+
+   - IT IS MEASURED FIRST AND NEVER WRITTEN DOWN. The widths are each
+     column's own natural width, the WIDER of the two bands, so nothing is
+     squeezed and nothing wraps that did not wrap before -- including that
+     foot label, whose own band is what sets the width both bands then take.
+     A number typed in here is a number that goes stale the day a heading,
+     a locale or a name changes. The first version measured the STRETCHED
+     table and maxed that: both bands were 1,303 wide and the answer came to
+     1,587, which is 284px of nothing and a sideways scrollbar under a band
+     that had none. `min-width` comes off for the measurement.
+   - A SPANNING CELL IS A WEAK ANSWER, NEVER A STRONG ONE. The filler, the
+     title row and the foot label cover several columns at once and say
+     nothing about any one of them, so they are read only where no single
+     cell ever measured that slot -- and then as an even share, which is
+     the honest guess. Without that a sheet where BOTH bands are short of
+     the same crew slot has an index nobody measured, and the whole
+     alignment would stand down.
+   - IT GIVES THE WIDTHS BACK before measuring, and it is re-run on every
+     draw and on a resize, so a name added or a month stepped is measured
+     afresh rather than pinned to what the sheet held a minute ago.
+   - MIN-WIDTH IS LEFT ALONE. `min-width:100%` still stretches a short
+     table to its card, and under `table-layout:fixed` that spare width is
+     shared out in proportion -- the same proportion in both tables, off
+     the same colgroup, so they stay aligned either way. Pinning the width
+     outright would leave the table narrower than the card it sits in.    */
+function _spUnpinColumns(tb) {
+  const cg = tb.querySelector('colgroup[data-sp-align]');
+  if (cg) cg.remove();
+  tb.style.tableLayout = '';
+  tb.style.width = '';
+  tb.style.minWidth = '';
+}
+function _spAlignColumns() {
+  const tables = ['payroll-table', 'sp-hy-table']
+    .map(id => document.getElementById(id))
+    .filter(tb => tb && tb.querySelector('tr.sp-head'));
+  tables.forEach(_spUnpinColumns);
+  if (tables.length < 2) return;      // one band draws itself, as it always did
+  /* MEASURE UNSTRETCHED. `min-width:100%` makes a short table fill its card,
+     and each table shares that spare width out its OWN way -- so the figures
+     read off a stretched table are not natural widths at all, and the max of
+     two differently stretched tables comes to more than either. Both bands
+     were 1,303 wide and maxing their stretched columns gave 1,587, which is
+     284px of nothing and a sideways scrollbar under a band that had none.
+     Taken off, each column reports what its content really needs. */
+  tables.forEach(tb => { tb.style.minWidth = '0'; });
+  const strong = [], weak = [];
+  tables.forEach(tb => {
+    let i = 0;
+    [...tb.querySelector('tr.sp-head').children].forEach(c => {
+      const w = c.getBoundingClientRect().width;
+      const n = c.colSpan || 1;
+      if (n === 1) strong[i] = Math.max(strong[i] || 0, Math.ceil(w));
+      else for (let k = 0; k < n; k++) weak[i + k] = Math.max(weak[i + k] || 0, Math.ceil(w / n));
+      i += n;
+    });
+  });
+  const cols = Math.max(strong.length, weak.length);
+  if (!cols) return;
+  const per = [];
+  for (let i = 0; i < cols; i++) per[i] = strong[i] || weak[i] || 0;
+  if (per.some(w => !w)) {            // a slot nothing measured: leave the sheet alone
+    tables.forEach(tb => { tb.style.minWidth = ''; });
+    return;
+  }
+  const total = per.reduce((a, b) => a + b, 0);
+  tables.forEach(tb => {
+    tb.style.minWidth = '';
+    const cg = document.createElement('colgroup');
+    cg.setAttribute('data-sp-align', '1');
+    per.forEach(w => {
+      const c = document.createElement('col');
+      c.style.width = w + 'px';
+      cg.appendChild(c);
+    });
+    tb.insertBefore(cg, tb.firstChild);
+    tb.style.tableLayout = 'fixed';
+    tb.style.width = total + 'px';
+  });
+}
+window.addEventListener('resize', () => {
+  clearTimeout(window._spAlignTimer);
+  window._spAlignTimer = setTimeout(_spAlignColumns, 120);
+});
 
 /* CHECKED IS WHAT SENDS A ROW TO THE PAYROLL. The figures here are
    quantities only; the Seed Planting tab on the Nursery Payroll prices the
