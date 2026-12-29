@@ -13161,12 +13161,15 @@ What the rule asks, and must keep asking:
   back  B11 · Put back"*. That line is the house rule's last foothold here
   — the rows are gone because the office asked twice, but a mis-press must
   not need the Supabase dashboard to undo.
-- **A PLOT NOT EARNING IT TAKES A REMARK** (*"这里的over15days 我要我自己可以写remark"*):
-  a box under the reason (Over 15 days, not closed, no Saringan), saved on
-  change to ONE `nops_maint_config` row per month, `cull_remark:<YYYY-MM>`,
-  JSON `{PLOTKEY:{text,by,at}}`, read again before each write. It moves no
-  money and no list; it is printed after the reason on the paper. Same tick
-  as Remove (`cull_edit`); others see it read only. Nothing to run.
+- **THE OFFICE MAY REWRITE THE REASON** (*"我要改 over 15 days 这个词"*):
+  clicking the reason (Over 15 days, not closed, no Saringan) turns it into a
+  box holding those words; what is saved REPLACES them on the row and on the
+  paper. Emptying it, or keying the system's words back, deletes it and the
+  system's reason returns (its hover still says what the system says). ONE
+  `nops_maint_config` row per month, `cull_remark:<YYYY-MM>`, JSON
+  `{PLOTKEY:{text,by,at}}`, read again before each write. It moves no money
+  and no list. Same tick as Remove (`cull_edit`); others see it read only.
+  Nothing to run in the database.
 - **ADD RECORD SUPPLIES THE RUN; IT DOES NOT WAIVE THE RULE**, and that is
   the whole of what keeps it from being the Count it button the office took
   off a day earlier. PALMS is where a run is timed and a plot can be missing

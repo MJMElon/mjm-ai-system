@@ -3695,17 +3695,19 @@ function renderCullIncentivePayroll() {
         <td>${_cullPd(r.end)}</td>
         <td style="font-weight:800;">${r.days == null ? '—' : r.days}</td>
         <td colspan="${Math.max(1, who.length)}" style="text-align:left;">
-          <div style="color:#b45309;font-weight:700;">${esc(why(r))}</div>
           ${(() => {
+            /* THE WORDS ARE THE OFFICE'S TO CHANGE: *"我要改 over 15 days 这个
+               词"*. The cell shows the system's reason until somebody writes
+               their own, which then REPLACES it; emptying it, or keying the
+               system's words back, puts the system's reason back. */
             const rk = _cullRemarkOf(st, r.plot);
-            const tip = rk ? `Remark by ${esc(_maintWho(rk.by))}${rk.at ? ' · ' + esc(new Date(rk.at).toLocaleString('en-MY')) : ''}` : 'Write why this plot is not earning it';
+            const shown = rk ? rk.text : why(r);
+            const tip = rk ? `Written by ${esc(_maintWho(rk.by))}${rk.at ? ' · ' + esc(new Date(rk.at).toLocaleString('en-MY')) : ''} — the system says: ${esc(why(r))}. Empty it to go back.` : 'Click to change these words';
             return _cullMayHand()
-              ? `<input type="text" class="cull-remark" maxlength="300" placeholder="Remark…"
-                   value="${esc(rk ? rk.text : '')}" title="${tip}"
-                   onchange="saveCullRemark('${q(r.plot)}', this)"
-                   onkeydown="if(event.key==='Enter'){this.blur();}"
-                   style="margin-top:4px;width:100%;max-width:420px;font-size:12px;padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;opacity:1;">`
-              : (rk ? `<div class="cull-remark-ro" title="${tip}" style="margin-top:3px;font-size:12px;color:#374151;">${esc(rk.text)}</div>` : '');
+              ? `<div class="cull-reason" title="${tip}" onclick="cullEditReason(this, '${q(r.plot)}')"
+                   data-why="${esc(why(r))}" data-text="${esc(shown)}"
+                   style="color:#b45309;font-weight:700;cursor:text;display:inline-block;min-width:80px;border-bottom:1px dashed #e5c9a8;">${esc(shown)} <span style="font-size:11px;opacity:.6;">✎</span></div>`
+              : `<div class="cull-remark-ro" title="${tip}" style="color:#b45309;font-weight:700;">${esc(shown)}</div>`;
           })()}
         </td>
         <td style="white-space:nowrap;">${handBtn(r)}</td>
@@ -3817,17 +3819,30 @@ function _cullRemarkOf(st, plot) {
   const r = st && st.remarks && st.remarks[k];
   return r && r.text ? r : null;
 }
+/* Click the words, and they become a box holding them. */
+function cullEditReason(div, plot) {
+  if (!div || div.querySelector('input')) return;
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'cull-remark'; inp.maxLength = 300;
+  inp.value = div.dataset.text || ''; inp.dataset.why = div.dataset.why || '';
+  inp.style.cssText = 'width:100%;max-width:420px;color:#b45309;font-weight:700;font-size:inherit;padding:2px 6px;border:1px solid #d1d5db;border-radius:6px;';
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = div.dataset.text || ''; inp.blur(); } };
+  inp.onblur = () => saveCullRemark(plot, inp).then(() => { if (inp.isConnected) renderPayroll(); });
+  div.replaceWith(inp);
+  inp.focus(); inp.select();
+}
 async function saveCullRemark(plot, el) {
   if (!wrAllows('cull_incentive')) return;
   const ym = _cullYm(), st = _cullCache[ym];
   if (!st || !_supabase) return;
   const k = MJMCullIncentive.key(plot);
-  const text = String((el && el.value) || '').trim();
+  let text = String((el && el.value) || '').trim();
+  if (el && el.dataset.why && text === el.dataset.why) text = '';
   const was = _cullRemarkOf(st, plot);
   if ((was ? was.text : '') === text) return;
   if (!_cullMayHand()) {
     alert('Writing a remark needs Adjust Pay on Transplanting, or admin of this module. Ask an admin in Module Assess Control.');
-    if (el) el.value = was ? was.text : '';
+    if (el) el.value = was ? was.text : (el.dataset.why || '');
     return;
   }
   if (el) el.disabled = true;
@@ -3845,11 +3860,11 @@ async function saveCullRemark(plot, el) {
   if (error) {
     alert('The remark did not save:\n\n' + (error.message || 'try again')
       + (/txt_value/i.test(error.message || '') ? '\n\nRun shared/RUN_ME_nops_maint_config.sql in the Supabase SQL Editor once, then try again.' : ''));
-    if (el) el.value = was ? was.text : '';
+    if (el) el.value = was ? was.text : (el.dataset.why || '');
     return;
   }
   st.remarks = now;
-  if (el) el.title = text ? 'Saved' : '';
+  renderPayroll();
 }
 
 async function cullRemovePlot(plot) {
@@ -6319,7 +6334,7 @@ function downloadPayrollPDF(opts) {
         cell(xs[3], y, W[3], ROW_H, _cullPd(r.end), { size: 8, nowrap: true, fill: z });
         cell(xs[4], y, W[4], ROW_H, r.days == null ? '—' : String(r.days), { size: 8.5, fill: z });
         const rk = _cullRemarkOf(_cullCache[ym], r.plot);
-        cell(xs[5], y, W[5] + W[6], ROW_H, _cullWhy(r) + (rk ? ' — ' + rk.text : ''), { size: 7.5, fill: z, align: 'left' });
+        cell(xs[5], y, W[5] + W[6], ROW_H, rk ? rk.text : _cullWhy(r), { size: 7.5, fill: z, align: 'left' });
         y += ROW_H;
       });
     }

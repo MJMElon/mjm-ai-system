@@ -293,21 +293,40 @@ const payOf = (page, sec) => page.evaluate((s) =>
      *"这里的over15days 我要我自己可以写remark"*. */
   const rmBox = await mp.evaluate(() => {
     const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => /B2/.test(x.textContent) && /Over 15 days/.test(x.textContent));
-    return !!(tr && tr.querySelector('input.cull-remark'));
+    return !!(tr && tr.querySelector('.cull-reason'));
   });
-  check('a NOT-earning row carries a remark box', rmBox, true);
+  check('the NOT-earning reason is a box the office can rewrite', rmBox, true);
   const rmW = await mp.evaluate(async () => {
     const before = (window.__WRITES || []).length;
     const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => /B2/.test(x.textContent) && /Over 15 days/.test(x.textContent));
-    const el = tr && tr.querySelector('input.cull-remark');
-    if (!el) return 'no box';
+    const dv = tr && tr.querySelector('.cull-reason');
+    if (!dv) return 'no box';
+    dv.click();
+    const el = tr.querySelector('input.cull-remark');
+    if (!el) return 'no box after the click';
     el.value = 'Rain for a week';
     await saveCullRemark('B2', el);
     const w = (window.__WRITES || []).slice(before).find(x => x[1] === 'nops_maint_config');
     window.__WRITES.splice(before);
     return w ? [w[2].key.startsWith('cull_remark:'), JSON.parse(w[2].txt_value).B2.text] : 'nothing written';
   });
-  check('the remark is saved under cull_remark:<month>, by plot', rmW, [true, 'Rain for a week']);
+  check('the words are saved under cull_remark:<month>, by plot', rmW, [true, 'Rain for a week']);
+  const rmShown = await mp.evaluate(() => {
+    const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => x.querySelector('.cull-reason') && /B2/.test(x.textContent));
+    return tr ? [/Over 15 days/.test(tr.textContent), /Rain for a week/.test(tr.textContent)] : 'no row';
+  });
+  check('and they REPLACE "Over 15 days" on the row', rmShown, [false, true]);
+  /* Emptying it puts the system's words back — and leaves the fixture as
+     the checks below expect it. */
+  const rmBack = await mp.evaluate(async () => {
+    const before = (window.__WRITES || []).length;
+    const el = document.createElement('input'); el.value = ''; el.dataset.why = 'Over 15 days';
+    await saveCullRemark('B2', el);
+    window.__WRITES.splice(before);
+    const tr = [...document.querySelectorAll('#payroll-table tr')].find(x => x.querySelector('.cull-reason') && /B2/.test(x.textContent));
+    return tr ? /Over 15 days/.test(tr.textContent) : 'no row';
+  });
+  check('emptying it puts "Over 15 days" back', rmBack, true);
   check('0 of 3 checked, and it says so', /0 of 3 plots checked/.test(txt) && /3 not checked yet — not paid/.test(txt), true);
 
   await mp.evaluate(() => pickNursery('UNN2'));
