@@ -3682,7 +3682,7 @@ function renderCullIncentivePayroll() {
       <td colspan="${who.length + 2}" style="text-align:left;">${held ? `<span style="color:#92400e;font-weight:600;">${held} not checked yet — not paid</span>` : ''}</td>
     </tr></tfoot>`;
   if (other.length) {
-    h += `<tbody><tr><th class="wk-th" colspan="${span}" style="background:#f3f4f6;color:#6b7280;">Transplanted this month and NOT earning it</th></tr>`;
+    h += `<tbody><tr><th class="wk-th" colspan="${span}" style="background:#f3f4f6;color:#6b7280;">Disqualified transplanted plot</th></tr>`;
     /* A row somebody has taken out by hand SINKS to the foot of this list.
        It is still on the screen — nothing here vanishes with nothing saying
        where it went — but the plots still to be looked at are the ones at
@@ -6329,7 +6329,7 @@ function downloadPayrollPDF(opts) {
       y += 6;
       const H2 = ['No.', t('pay.plot'), 'Saringan started', 'Transplanting ended', 'Days', 'Why not', ''];
       if (y + HEAD_H + ROW_H > floor) { newPage(); y = titleBlock(label, ''); }
-      cell(MARGIN, y, CONTENT_W, 8, 'Transplanted this month and NOT earning it', { bold: true, size: 8.5, fill: [243, 244, 246] });
+      cell(MARGIN, y, CONTENT_W, 8, 'Disqualified transplanted plot', { bold: true, size: 8.5, fill: [243, 244, 246] });
       y += 8;
       head(H2);
       other.forEach((r, i) => {
