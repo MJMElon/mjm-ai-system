@@ -123,7 +123,21 @@
   }
 
   /* The latest Saringan → Transplanting run of one plot, as at the month. */
-  function runOf(palms, plot, monthEnd) {
+  /* A RUN THAT ENDED LONG BEFORE THIS MONTH'S TRANSPLANT IS NOT ITS RUN.
+     B6 was transplanted on 10 Dec 2026 and PALMS holds no Saringan for that
+     round, so "the latest run whose Saringan began by the end of the month"
+     reached back to August (06 Aug to 01 Sep) and timed December against
+     it. The office: *"我叫你拿12月transplant的plot来做筛选 你怎么会筛选到
+     transplanted end是9月"*. So a run whose Transplanting closed more than
+     STALE_DAYS before the window opens belongs to an older transplant, and
+     the plot reads 'stale' -- PALMS has no run for this one. */
+  const STALE_DAYS = 30;
+  function notBeforeOf(win) {
+    const d = new Date(String(win.from) + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - STALE_DAYS);
+    return d.toISOString().slice(0, 10);
+  }
+  function runOf(palms, plot, monthEnd, notBefore) {
     const p = P();
     if (!palms || !p) return { state: 'unread' };
     const want = key(plot);
@@ -155,6 +169,7 @@
     const start = runs.map(r => r.start).sort()[0];
     if (runs.some(r => !r.end)) return { state: 'open', start };
     const end = runs.map(r => r.end).sort().pop();
+    if (notBefore && end < notBefore) return { state: 'stale', lastStart: start, lastEnd: end };
     const days = p.diffDays(start, end);
     return { state: days <= _target() ? 'ok' : 'slow', start, end, days };
   }
@@ -226,7 +241,7 @@
       .map(p => ({ plot: p.plot, dates: [...new Set(p.dates.filter(d => d >= win.from && d <= win.to))].sort(),
                    section: sectionOfPlot(p.plot) }))
       .filter(p => p.dates.length && !isReplant(p.plot))
-      .map(p => Object.assign(p, runOf(o.palms, p.plot, monthEnd)));
+      .map(p => Object.assign(p, runOf(o.palms, p.plot, monthEnd, notBeforeOf(win))));
 
     (o.overrides || []).filter(x => x.month === ym).forEach(x => {
       if (isReplant(x.plot)) return;       // a -R plot is never on it, by hand or not
@@ -465,7 +480,7 @@
     RULE, NURSERIES, key, sectionOf, sectionOfPlot, logDate, isReplant,
     /* PALMS owns it; this is the same number, not a second one. */
     get TARGET_DAYS() { return _target(); },
-    indexTransplanted, runOf, plots, whoEarns, loadOverrides, loadChecks,
+    indexTransplanted, runOf, notBeforeOf, STALE_DAYS, plots, whoEarns, loadOverrides, loadChecks,
     loadRule, ruleSource, ruleError, resolveName, resolvePerson,
     flowParse, flowWindow, setFlowRule, loadFlowRule, flowRule: () => _flowRule,
     ruleMonth: () => _ruleMonth, ruleRows: () => _ruleRows, ruleRates: () => _ruleRates,

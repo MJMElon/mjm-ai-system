@@ -3500,6 +3500,7 @@ function _cullWhy(r) {
   if (r.state === 'slow') return `Over ${T} days`;
   if (r.state === 'open') return 'Transplanting not closed in PALMS';
   if (r.state === 'unread') return 'PALMS not read';
+  if (r.state === 'stale') return `No PALMS run for this transplant (the last one ended ${_cullPd(r.lastEnd)})`;
   return 'No Saringan in PALMS';
 }
 
@@ -4009,8 +4010,14 @@ function openCullAdd() {
       const sec = CI.sectionOfPlot(plot);
       if (sec) el.querySelector('#ca-sec').value = sec;
       const st = _cullCache[_cullYm()];
-      const run = st ? CI.runOf(st.palms, plot, _cullYm() + '-31') : null;
+      const nb = CI.notBeforeOf ? CI.notBeforeOf(CI.flowWindow(CI.flowRule(), _cullYm())) : null;
+      const run = st ? CI.runOf(st.palms, plot, _cullYm() + '-31', nb) : null;
       if (!run || run.state === 'unread') return;
+      if (run.state === 'stale') {
+        note.textContent = `PALMS has no run for this transplant of ${plot} (the last one ended ${_cullPd(run.lastEnd)}) — key both days off the paper`;
+        show();
+        return;
+      }
       if (run.start && !sI.value) { sI.value = run.start; sI.dataset.auto = '1'; }
       if (run.end && !eI.value) { eI.value = run.end; eI.dataset.auto = '1'; }
       note.textContent = !run.start
