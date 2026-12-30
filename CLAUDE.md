@@ -16864,6 +16864,25 @@ as Pending.
 - **Under a sheet it is drawn into `#cj-sections`** after the sheet's own
   render (`renderPayroll` wraps `_renderPayrollBody`); its own entry draws a
   side bar button (`syncCustomSubnav`) and the page is the job.
+- **IT FOLLOWS THE SIGNATURE OF THE PAGE IT IS DRAWN ON, never its own key**
+  (`cjLockKey`), which the office asked for in one line over a SEEDLING
+  INCENTIVE whose ✓ Check still pressed under a strip reading *✔ Verified —
+  Transplanting · Batu Niah Nursery · Dec 2026*: *"seedling incentive 的
+  check也要锁"*, then *"transplanting和seeding incentive都是被这个按钮
+  control"*. A section is drawn by `cjUnder(_payrollView)` and the Verify &
+  lock strip at the top of that page signs the HOST — so asking
+  `workRecLocked(job.key)` asked a signature nothing on that page writes and
+  nothing on it can Unlock. One rule, both shapes: with `under` it is the
+  host's, with its own side bar entry the job IS the page and it is its own —
+  which is what the strip signs there. **A stale signature under the job's
+  own key is deliberately IGNORED on a section**, because there is no strip
+  on that page that could lift it and reading it would be a lock with no way
+  out. Three readers ask it — the paint, `_cjAllowed` and
+  `toggleCustomJobCheck` — and **+ Add row is disabled with the rest**, which
+  is the paint catching up with a gate `addCustomJobRow` has always had
+  through `_cjAllowed`. Section 6 of
+  `tests/an_added_job_is_a_section_of_its_own.cjs`, 11 checks, **5 fail on
+  the previous build**.
 - **The claim pays CHECKED rows** (`customJobLines` in
   `npayroll_script.js`), priced off the Piece Rate whose Used For is the job.
   With no rate the job is still listed on its sheet, the money blank and a
