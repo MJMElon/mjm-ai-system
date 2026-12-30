@@ -20330,6 +20330,28 @@ function cjOwnKeys() { return customJobs.filter(j => j.sidebar !== false).map(j 
 function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(['mata_malam'], cjOwnKeys()); }
 function cjUnder(host) { return customJobs.filter(j => j.sidebar === false && j.under === host); }
 
+/* ── WHICH SIGNATURE AN ADDED JOB FOLLOWS ────────────────────────────────
+   The office, over a SEEDLING INCENTIVE section whose ✓ Check still pressed
+   on a sheet they had just verified: *"seedling incentive 的 check也要锁"*.
+
+   IT IS THE PAGE'S SIGNATURE, NEVER THE JOB'S OWN KEY, and that is the whole
+   fault. An added job drawn as a SECTION is drawn under a host sheet
+   (`cjUnder(_payrollView)`), and the Verify & lock strip at the top of that
+   page signs the HOST — `workrec:transplanting`, say. The section asked
+   `workRecLocked(job.key)`, which is a signature nothing on that page writes
+   and nothing on it can Unlock, so it was never set and the row stayed open
+   under a strip reading ✔ Verified.
+
+   A job with its own side bar entry IS the page, so `under` is absent and
+   this answers its own key — which is what the strip signs there. One rule,
+   both shapes, and the strip on screen is always the one that governs.
+
+   A STALE SIGNATURE UNDER THE JOB'S OWN KEY IS DELIBERATELY IGNORED. A job
+   that had its own entry, was verified, and was then moved under a host
+   carries one — and there is no strip on that page that could lift it, so
+   reading it would be a lock with no way out. */
+const cjLockKey = (job) => (job && job.sidebar === false && job.under) || (job && job.key) || '';
+
 /* The side bar carries an entry for every job that asked for its own. */
 function syncCustomSubnav() {
   const first = document.getElementById('pn-subtab-' + PAYROLL_VIEW_KEYS[0]);
@@ -20433,7 +20455,7 @@ function cjSectionHtml(job, n, m) {
   if (!st || base === null) {
     return { head, body: `<tr><td colspan="${span}" class="cj-empty">${t('pay.loading')}</td></tr>`, foot: '', job, span };
   }
-  const shut = !!st.noTable || workRecLocked(job.key);
+  const shut = !!st.noTable || workRecLocked(cjLockKey(job));
   const saved = st.rows[job.key] || {};
   const totals = {}; wk.forEach(w => { totals[w] = 0; });
   let qtyTotal = 0;
@@ -20488,13 +20510,17 @@ function cjSectionHtml(job, n, m) {
   const foot = `<tr class="jumlah-tr"><td class="th-left" colspan="${lead || 1}">${esc(job.label)} — ${t('pay.totalCap')}</td>
       ${lead ? `<td>${qtyTotal ? qtyTotal.toLocaleString(USAGE_LOCALE) : '—'}</td>` : ''}
       ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}${perCol ? '<td></td>' : ''}${showRemark ? '<td></td>' : ''}<td></td></tr>`;
-  return { head, body, foot, job, span, noTable: st.noTable, err: st.err };
+  return { head, body, foot, job, span, noTable: st.noTable, err: st.err, shut };
 }
 
 function cjBlockHtml(job, n, m) {
   const s = cjSectionHtml(job, n, m);
+  /* + ADD ROW IS SHUT WITH THE REST. `addCustomJobRow` has always refused on a
+     verified sheet (through `_cjAllowed`), so this is the paint catching up
+     with its own gate — a live button over a refusal reads as a broken one. */
   const add = job.rows === 'manual' && !s.noTable
-    ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '';
+    ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')"${
+        s.shut ? ' disabled' : ''}>+ Add row</button>` : '';
   const warn = s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>`
     : s.err ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(s.err)}</div>` : '';
   return `<div class="cj-block" data-cj="${esc(job.key)}">${warn}
@@ -20526,7 +20552,8 @@ function renderCustomJobPage(job) {
   const extra = document.getElementById('payroll-extra');
   if (extra) {
     extra.innerHTML = (s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>` : '')
-      + (job.rows === 'manual' && !s.noTable ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '');
+      + (job.rows === 'manual' && !s.noTable ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')"${
+          s.shut ? ' disabled' : ''}>+ Add row</button>` : '');
   }
 }
 
@@ -20555,7 +20582,8 @@ async function _cjPersist(row) {
 }
 function _cjAllowed(job, st, row) {
   if (!job || !st || st.noTable) return false;
-  if (!wrAllows(job.key)) return false;
+  /* THE PAGE'S SIGNATURE, not the job's own key — see cjLockKey. */
+  if (!wrAllows(cjLockKey(job))) return false;
   if (row && row.checked_at) { alert(`${job.label}: this row is Checked. Uncheck it first to change it.`); renderPayroll(); return false; }
   return true;
 }
@@ -20604,7 +20632,7 @@ async function removeCustomJobRow(jobKey, rowKey) {
    formula once somebody has agreed it; Uncheck lets it go again. */
 async function toggleCustomJobCheck(jobKey, rowKey) {
   const { job, n, m, st } = _cjState(jobKey);
-  if (!job || !st || st.noTable || !wrAllows(job.key)) return;
+  if (!job || !st || st.noTable || !wrAllows(cjLockKey(job))) return;
   const row = _cjRowOf(st, jobKey, rowKey, n, m);
   const base = (cjBaseRows(job, n, m) || []).find(r => r.key === rowKey);
   const was = { at: row.checked_at, by: row.checked_by, qty: row.qty };
