@@ -85,7 +85,11 @@ const RECORDS = [
   R(907, { plot: 'B7', checked: 1, batchFrozen: '243', qtyFrozen: 500 }),  // frozen at Check
   /* CHECKED, and the batch they typed WAS the report's own answer:
      *"人为打的=link的batch的话,checked了也要长这样图一"*. */
-  R(908, { batch: '240, 241', checked: 1, batchFrozen: '240, 241', qtyFrozen: 1800 })
+  R(908, { batch: '240, 241', checked: 1, batchFrozen: '240, 241', qtyFrozen: 1800 }),
+  /* CHECKED, and the batch typed is NOT the report's (999 is on no plot).
+     The orange batch keeps its colour and gets a dashed line under it once
+     the row is checked, so it reads as the one thing left to look at. */
+  R(909, { batch: '999', checked: 1, qtyFrozen: 555 })
 ];
 async function boot(browser) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
@@ -272,7 +276,7 @@ async function boot(browser) {
   const HELD_KEYED    = (r) => r.plot === 'B5' && r.checked && r.qtyText === '1,800';
 
   console.log('\n2  the batch report own answer explains itself and draws no line');
-  check('all eight states are on the screen', rows.length, 8);
+  check('all nine states are on the screen', rows.length, 9);
   /* THE MARK ON A BATCH CELL IS GONE, and this section used to assert it as
      `qty-linked` / `qty-frozen`. What replaced it is the plain cell with its
      hover: the report's own answer is the one to LEAVE ALONE, so it is the
@@ -293,9 +297,17 @@ async function boot(browser) {
         ['batch-differs', 'none']);
   check('…and it still says why on hover',
         /check it/.test(at(DISAGREES, 'batch').tip), true);
-  check('…and nor does it once the row is checked',
+  const DIFFERS_CHECKED = (r) => r.plot === 'B5' && r.checked && r.qtyText === '555';
+  check('a checked row whose batch disagrees keeps its orange AND gets a dashed line',
+        [at(DIFFERS_CHECKED, 'batch').mark, at(DIFFERS_CHECKED, 'batch').line],
+        ['batch-differs', '1px dashed']);
+  check('…and its figure still wears no line',
+        at(DIFFERS_CHECKED, 'qty').line, 'none');
+  /* KEYED_CHECKED typed 241 where the report has 240 and 241 standing, so
+     it does NOT agree — it is the orange row, and the dashed line says so. */
+  check('…and a checked row whose typed batch differs from the report keeps its orange and dashed line',
         [at(KEYED_CHECKED, 'batch').mark, at(KEYED_CHECKED, 'batch').line],
-        ['no mark at all', 'none']);
+        ['batch-differs', '1px dashed']);
   check('a keyed QUANTITY wears nothing either — it is an override by design',
         [at(KEYED_QTY, 'qty').mark, at(BOTH_KEYED, 'qty').mark],
         ['no mark at all', 'no mark at all']);
@@ -308,9 +320,12 @@ async function boot(browser) {
      (`batch-gone`) is the one exception and keeps its dots — it is not a
      number, and without them a deliberate empty cannot be told from a blank
      one — so it is named here rather than quietly skipped. */
-  check('NOT ONE figure in either column draws a line, in any of the eight states',
+  /* The ONE exception is the orange batch on a checked row, which is asked
+     for by the office on purpose and is the only dashed line in the column. */
+  check('NOT ONE figure draws a line — only a checked orange batch does',
         rows.flatMap((r) => [r.batch, r.qty])
-            .filter((c) => c.line !== 'none' && c.mark !== 'batch-gone')
+            .filter((c) => c.line !== 'none' && c.mark !== 'batch-gone'
+                        && !(c.mark === 'batch-differs' && c.line === '1px dashed'))
             .map((c) => c.mark + ' ' + c.line), []);
   check('…and no bare cell carries a hover nobody can reach',
         rows.filter((r) => (r.batch.mark === 'no mark at all' && r.batch.tip)

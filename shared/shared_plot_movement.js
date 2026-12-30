@@ -700,6 +700,11 @@
     const lk = linkedQty(r.plot, '', r.tarikh, qtyOpts(r));
     const shown = lk ? (lk.batches || []).filter(b => b && b !== '—').join(', ') : '';
     if (shown && (!keyedB || batchesAgree(keyedB, shown))) out.batchFrozen = shown;
+    /* A KEYED batch that does NOT agree is remembered as disagreeing, so a
+       checked row keeps its orange and its dashed line instead of going
+       plain. Only the fact is written — the typed batch stays what it was.
+       Uncheck removes it, and a checked row is repaired on the next load. */
+    else if (keyedB && shown) out.batchDiffers = true;
     return out;
   }
 
@@ -751,7 +756,9 @@
        for a mark. Checked is what stops a figure being a formula, and a row
        that went green today and grew a 🔗 next week because a batch moved
        would be exactly the thing that rule exists to stop. */
-    if (keyed && r && r.checked) return { value: keyed, linked: false };
+    if (keyed && r && r.checked) return r.batchDiffers
+      ? { value: keyed, linked: false, differs: true }
+      : { value: keyed, linked: false };
     /* Asked with NO batch, so the answer is every batch the ledger has
        standing on that plot — which is the list a keyed one is compared
        against. Passing the keyed value in would only ever hand it back. */

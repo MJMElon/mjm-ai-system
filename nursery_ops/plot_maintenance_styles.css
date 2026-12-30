@@ -872,6 +872,11 @@ tr.sp-sub-row td.th-left{text-align:left;text-transform:uppercase;}
 /* A batch typed by hand that the batch report does not have: the row to
    check. It says so on hover; it no longer underlines itself. */
 .batch-differs{color:#b45309;}
+/* Once the row is CHECKED, the one batch cell that still disagrees with the
+   report gets a dashed line under it, so the checked orange row reads as a
+   finished row with one thing to look at. Figures never get a line — only
+   this batch cell, and only on a checked row. */
+.rec-row-checked .batch-differs{border-bottom:1px dashed #b45309;}
 /* A settled row, tinted. Very light on purpose: it has to mark the row at a
    glance while leaving the figures on it the most legible thing in the cell,
    and the table is read down the middle where the Checked badge, out at the

@@ -14431,6 +14431,7 @@ function toggleChecked(id){
     /* Unchecking gives the row back to the ledger. */
     delete r.qtyFrozen;
     delete r.batchFrozen;
+    delete r.batchDiffers;
     r.checked = 0;
   } else {
     /* CHECKED STOPS THE FIGURE BEING A FORMULA.
@@ -14530,6 +14531,7 @@ function freezeCheckedRows() {
        either way, and it is idempotent. */
     if (r.qtyFrozen   != null) delete f.qtyFrozen;
     if (r.batchFrozen != null) delete f.batchFrozen;
+    if (r.batchDiffers) delete f.batchDiffers;
     if (!Object.keys(f).length) return;
     Object.assign(r, f);
     n++;
