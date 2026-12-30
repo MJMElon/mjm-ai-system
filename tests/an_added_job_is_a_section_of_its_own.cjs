@@ -128,8 +128,12 @@ const JOB = { key: 'cj_si1', label: 'Seedlings Incentive', desc: 'Transfer seedl
   sidebar: false, under: 'transplanting', attach: 'separate', rows: 'tp_nursery', cols: {}, split: 'equal' };
 const TP = [
   { id: 1, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'lining', source_qty: 2000, workers: [], work_date: '2026-11-03' },
-  { id: 2, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'spray', source_qty: 2000, workers: [], work_date: '2026-11-04' },
-  { id: 3, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B2', work_type: 'lining', source_qty: 450, workers: [], work_date: '2026-11-05' },
+  { id: 2, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'transplanting', source_qty: 2000, workers: [], work_date: '2026-11-04' },
+  { id: 3, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B2', work_type: 'transplanting', source_qty: 450, workers: [], work_date: '2026-11-05' },
+  /* B9: lining and polybag filling went ahead of the seedlings, NO transplant
+     yet, so it is not a seedling figure and must not be counted. */
+  { id: 4, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B9', work_type: 'lining', source_qty: 2592, workers: [], work_date: '2026-11-06' },
+  { id: 5, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B9', work_type: 'polybag_fill', source_qty: 2592, workers: [], work_date: '2026-11-06' },
 ];
 async function open(browser, db) {
   const b = await boot(browser, db, 'payroll');
@@ -138,6 +142,7 @@ async function open(browser, db) {
     _localWorkers.BNN = ['Andi', 'Ayub']; workers.BNN = ['Andi', 'Ayub'];
     if (!NURSERY_PLOTS.BNN.includes('B1')) NURSERY_PLOTS.BNN.push('B1');
     if (!NURSERY_PLOTS.BNN.includes('B2')) NURSERY_PLOTS.BNN.push('B2');
+    if (!NURSERY_PLOTS.BNN.includes('B9')) NURSERY_PLOTS.BNN.push('B9');
     switchPayrollView('transplanting');
   }).catch(() => {});
   await b.page.waitForTimeout(800);
@@ -191,7 +196,7 @@ async function open(browser, db) {
     check('the section is under the sheet, not in its table, named with its description', sec && sec.head,
       ['Seedlings Incentive', 'Transfer seedling to big polybag']);
     check('…and is not part of the Transplanting table', sec && sec.inSheet, false);
-    check('one row for the nursery: every plot on the Transplanting sheet added up, each plot once', sec && sec.row,
+    check('one row for the nursery: the Transplanting job of every plot added up, each plot once, B9 (lining only) left out', sec && sec.row,
       [['Batu Niah Nursery', '2,450']]);
     check('no page errors', errs, []);
     await page.close();

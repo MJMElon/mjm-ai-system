@@ -20386,7 +20386,13 @@ function cjBaseRows(job, n, m) {
   const tkey = _tpPayrollKey(n, m);
   if (_tpRecordsCache[tkey] === undefined) { if (!_tpRecordsLoading[tkey]) loadTransplantRecordsForPayroll(n, m); return null; }
   const byPlot = {};
+  /* ONLY THE TRANSPLANTING JOB ITSELF (Hy Plug to big polybag). A plot whose
+     lining or polybag filling went ahead of the seedlings (B9) has no
+     transplant yet, so it is not a seedling figure ("seedling incentive其实是
+     算Transplanting ... 不可以算b9的号码"). A job answered "nobody did it" is
+     not counted either. */
   transplantingRows(n, m).forEach(r => {
+    if (r.work_type !== 'transplanting' || tpNotDone(r)) return;
     const p = r.plot_name; if (!p) return;
     const b = (byPlot[p] ||= { key: p, plot: p, qty: 0, date: '', batches: new Set() });
     b.qty = Math.max(b.qty, Number(r.source_qty) || 0);
