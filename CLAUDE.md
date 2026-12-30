@@ -13509,6 +13509,63 @@ What the rule asks, and must keep asking:
 - It goes into the Monthly Payroll's Transplanting column, under each
   person's register section, and onto the claim PDF — Checked plots only.
 
+#### THE HEADING IS THE JOB, THE NURSERY AND THE MONTH, and nothing else
+
+The office, over the two section headings on the Transplanting claim, with
+the wording they wanted written underneath each crop:
+
+    Culling Monitoring — Checked plots — BNN — Batu Niah · December 2026
+    Seedling incentive — Checked — BNN — Batu Niah · December 2026
+    →
+    Culling Monitoring — BNN — Batu Niah · December 2026
+    Seedling incentive — BNN — Batu Niah · December 2026
+
+**THE WORDS WERE SAYING WHAT THE TABLE ALREADY IS, which is why this is a
+removal rather than a rewording.** `cullIncentivePlots` filters on `paid`
+and `customJobLines` keeps only a row carrying `checked_at` — so every row
+under either heading is Checked **by construction** and the label names a
+state that has no opposite in that section. It was sitting in the one line
+that has to say WHICH nursery and WHICH month, which is what somebody reads
+a heading for, and on a claim read nursery by nursery that is the whole job
+of it.
+
+**IT IS THE SAME JUDGEMENT THE COLUMN ALREADY LOST.** The office struck
+*Rule*, *Checked plots*, *Checked* and *Nursery* off this very table a
+month earlier — *"我只要看到 CULLING INCENTIVE 其他废话都不用"* — and this is
+that sentence asked of the line above it. Who checked each plot is on
+Worker Activity, one button away at the top of the section, which is where
+the deciding happens; the claim form's own `pdfCheckedNote` still SIGNS
+with the checker, because paper read by somebody adding up and signing is a
+different question.
+
+Four things in it, and two are rules this file already has:
+
+- **BOTH HEADINGS MOVED TOGETHER, and the test asks them together.** One
+  office reads both in one scroll, and the same sentence spelled two ways
+  is two sentences — which is how they came to differ in the first place
+  (*— Checked plots —* against *— Checked —*, two wordings for one fact).
+- **IT IS EVERY ADDED JOB, not Seedling incentive.** That half of the
+  heading is `job.label`, the office's own added-job name, so the rule is
+  the heading and the job is only the example. One batch is the example,
+  never the scope.
+- **THE EMPTY CARD KEEPS THE WORD.** *Nothing of Seedling incentive has
+  been Checked for December 2026 yet* is the one place in the section where
+  Checked IS the answer — there are no rows, so it cannot be read off the
+  table — and it is left exactly as it was.
+- **NO MALAY COPY EXISTS, which was checked rather than assumed.** The
+  Nursery Payroll module has no dictionary at all (0 `data-i18n`, 0
+  `applyI18n` in `npayroll_script.js`), where Work Maintenance one door
+  along has one — so these two are plain English literals and there is no
+  second copy to keep in step. **The day this module grows an i18n layer,
+  these headings are two of the strings it has to take.**
+
+**Nothing to run in the database.** `?v=173` on the one page that loads the
+script. The two new checks in
+`tests/an_added_job_waits_for_its_price.cjs` fail on the previous build by
+NAME, printing the office's own two headings — and the WORD is asserted
+ABSENT as hard as the heading is asserted present, or a later hand draws it
+back and the check stays green.
+
 ### The rule is the OFFICE'S, and it is DATED
 
 Who is paid and how much moved out of the code into two tables keyed on
