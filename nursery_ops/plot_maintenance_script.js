@@ -4757,6 +4757,19 @@ function _spShowNames(job) {
 function _spNamesOf(st, job) {
   return job === 'hyplug' ? _spHyNames(st) : (st.names || []);
 }
+/* The list a press of Confirm or Remove may CHANGE. Read through
+   _spNamesOf, the hyplug list is a fresh copy whenever the month has no
+   names picked yet (it falls back to the crew), so a name pushed onto it
+   went nowhere and the save wrote the crew back: Confirm did nothing.
+   This makes the month's own array first, starting from what is shown. */
+function _spEditNames(st, job) {
+  if (job === 'hyplug') {
+    if (!st.hyNames || !st.hyNames.length) st.hyNames = _spHyNames(st).slice();
+    return st.hyNames;
+  }
+  if (!Array.isArray(st.names)) st.names = [];
+  return st.names;
+}
 function spOwnColumns(st, job) {
   const own = _spNamesOf(st, job).slice();
   (st.rows || []).forEach(r => {
@@ -4825,7 +4838,7 @@ function renderSeedPlantingPayroll() {
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
     if (_spJobOff(st, j.job)) {
-      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
+      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="5"><span class="sp-job-name">${esc(t(j.label))}</span>
         <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
         <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
           onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></th></tr></thead><tbody></tbody>`;
@@ -4840,6 +4853,7 @@ function renderSeedPlantingPayroll() {
     /* This section's own width. Each job is drawn with only its own worker
        columns, so the two sections can differ in width. */
     const bspan = 3 + ownCols.length + 2;
+    const span = bspan;
     /* Each band fills the full width of the sheet: the cells past its own columns
        are an empty filler, so the Seed and the Hyplug bands are the same width.
 
@@ -4851,7 +4865,8 @@ function renderSeedPlantingPayroll() {
        saying two different things. Here every index means one thing in both
        bands -- the three on the left, the shared crew slots, the two on the
        right -- and a slot this band has nobody for is simply blank. */
-    const fill = span > bspan ? `<td class="sp-fill" colspan="${span - bspan}"></td>` : '';
+    /* Each section is its OWN width now (the office: *根据内容调整大小 不需要跟着上面的section*), so there is no filler. */
+    const fill = '';
     const totals = {}; ownCols.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
     let body = '';
@@ -5020,7 +5035,8 @@ function _spAlignColumns() {
     .map(id => document.getElementById(id))
     .filter(tb => tb && tb.querySelector('tr.sp-head'));
   tables.forEach(_spUnpinColumns);
-  if (tables.length < 2) return;      // one band draws itself, as it always did
+  /* Not lined up any more: each section is sized to its own content. */
+  return;      // one band draws itself, as it always did
   /* MEASURE UNSTRETCHED. `min-width:100%` makes a short table fill its card,
      and each table shares that spare width out its OWN way -- so the figures
      read off a stretched table are not natural widths at all, and the max of
@@ -5423,7 +5439,7 @@ function addSeedPlantingWorker(job) {
   const m = getMonth(), st = _spCache[m];
   const el = document.getElementById('sp-new-name-' + job);
   if (!st || st.noTable || !el) return;
-  const list = _spNamesOf(st, job);
+  const list = _spEditNames(st, job);
   const p = _spPk(job);
   const other = document.getElementById('sp-new-name-other-' + job);
   /* EVERY NAME TICKED, in every open group, goes on in one save. Other
@@ -5466,7 +5482,7 @@ function removeSeedPlantingWorker(i, job) {
   /* The list on the box, which is one job's own. A name is only in use on
      that job's figures: the other job keeps its own list and its own
      figures, so it does not stop this name coming off. */
-  const list = _spNamesOf(st, job);
+  const list = _spEditNames(st, job);
   const w = list[i];
   if (w == null) return;
   const used = st.rows.filter(r => {
