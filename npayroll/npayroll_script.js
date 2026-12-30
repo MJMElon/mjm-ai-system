@@ -2950,10 +2950,15 @@ function renderTransplantByPlot(secFilter) {
   if (!table) return;
   const secName = s => s === NO_SECTION ? 'No section' : (SECTION_NAME[s] || s);
   const rows = transplantPlotRows(secFilter);
-  const head = $('transpl-plots-head');
-  if (head) {
-    head.textContent = `Transplanting by plot — ${secName(secFilter)} · ${monthLabelFull(monthValue())}`;
-  }
+  /* THE HEADING IS THE NAME, AND THE MARKUP SAYS IT. It read "Transplanting
+     by plot — BNN — Batu Niah · December 2026" and the office took the
+     nursery and the month off -- the sheet's own bar (`transpl-sub`) says
+     them already, so this and the two headings under it were one line said
+     four times. Nothing writes the heading now; a write put back here is a
+     second copy of words the markup carries. The TOTAL row below DOES still
+     name them, which is deliberate: it is a figure's label, and with the
+     heading silent it is the only thing in the section that says which
+     nursery and which month once the table is printed on its own. */
 
   if (!rows.length) {
     /* A MONTH ENTIRELY HELD IS NOT AN EMPTY MONTH. Same reason as the claim's
@@ -3251,21 +3256,17 @@ function renderCullIncentive(secFilter) {
   if (!table) return;
   const secName = s => s === NO_SECTION ? 'No section' : (SECTION_NAME[s] || s);
   const monthTxt = monthLabelFull(monthValue());
-  const head = $('cull-inc-head');
-  /* THE HEADING IS THE JOB, THE NURSERY AND THE MONTH, AND NOTHING ELSE.
-     The office, over this line and the added-job one below it: "Culling
-     Monitoring — BNN — Batu Niah · December 2026". They are right, and the
-     words were saying what the table already IS -- cullIncentivePlots
-     filters on `paid`, so every row under this heading is Checked by
-     construction and a section with nothing Checked draws no rows at all.
-     So "— Checked plots —" was a label for a state that has no opposite
-     here, sitting in the one line that has to say WHICH nursery and WHICH
-     month, which is what somebody reads a heading for. Who checked each
-     plot is on Worker Activity, one button away at the top of this
-     section -- the same answer this table already gave when the office
-     struck the Checked COLUMN off it. */
-  if (head) head.textContent = `Culling Monitoring — `
-    + `${secFilter ? secName(secFilter) : 'All Sections'} · ${monthTxt}`;
+  /* THE HEADING IS THE NAME OF THE JOB AND NOTHING ELSE, and the markup is
+     where it is written. It went in two steps and the office asked for
+     both: "— Checked plots —" came off because every row under this heading
+     is Checked by construction (cullIncentivePlots filters on `paid`), so
+     the word named a state with no opposite here; then the nursery and the
+     month came off because the sheet's own bar says them at the top of the
+     page. Nothing writes this heading now. The two empty-state sentences
+     below still name the nursery and the month, which is right: those are
+     sentences saying what could NOT be found, not a heading. Who checked
+     each plot is on Worker Activity, one button away beside this heading,
+     and the claim form on paper still signs with the checker. */
   const pd = d => (d && window.MJMPalms) ? MJMPalms.prettyD(d) : (d || '—');
 
   const rows = cullIncentivePlots(secFilter);
@@ -9149,14 +9150,19 @@ function renderCustomJobClaims(sheet, keep, scopeTxt) {
       const rate = customJobRate(job);
       const { rows, totQ, totA } = customJobTotals(ls);
       const view = job.sidebar === false ? job.under : job.key;
-      /* The job, the nursery and the month, worded exactly as the Culling
+      /* THE NAME OF THE JOB AND NOTHING ELSE, worded exactly as the Culling
          Monitoring heading above it -- one office reads both, and the same
-         sentence spelled two ways is two sentences. `customJobLines` keeps
-         only a row carrying `checked_at`, so the word said what the table
-         already is; a job with nothing Checked says so in its own empty
-         card, where the word IS the answer and stays. */
+         sentence spelled two ways is two sentences. "— Checked —" went
+         because `customJobLines` keeps only a row carrying `checked_at`, so
+         the word said what the table already is; the nursery and the month
+         went because the sheet's own bar says them at the top of the page.
+         The empty card below KEEPS both: there are no rows to read it off
+         there, so the month is the answer rather than a repetition.
+         `scopeTxt` is unused here now and stays in the signature so this
+         and its PDF twin `drawCustomJobClaims`, which still needs it for the
+         paper title, go on taking the same arguments. */
       const head = `<div class="cj-claim-bar">
-          <div class="sec-label cj-claim-head">${esc(job.label)} — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
+          <div class="sec-label cj-claim-head">${esc(job.label)}</div>
           <a class="btn btn-sm" href="../nursery_ops/nursery_ops_maintenance.html?view=${encodeURIComponent(view || '')}">Check on Worker Activity &rarr;</a>
         </div>`;
       const table = rows.length ? `<div class="card"><div class="tbl-wrap"><table>

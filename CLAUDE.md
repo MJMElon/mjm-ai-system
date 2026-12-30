@@ -13509,10 +13509,13 @@ What the rule asks, and must keep asking:
 - It goes into the Monthly Payroll's Transplanting column, under each
   person's register section, and onto the claim PDF — Checked plots only.
 
-#### THE HEADING IS THE JOB, THE NURSERY AND THE MONTH, and nothing else
+#### A SECTION HEADING ON THIS SHEET IS THE NAME, and nothing else
 
-The office, over the two section headings on the Transplanting claim, with
-the wording they wanted written underneath each crop:
+It came off in two steps, a day apart, and the second is the one to read
+first — but the first is why the second was possible to see.
+
+**STEP ONE: the word.** The office, over two of the headings, with the
+wording they wanted written under each crop:
 
     Culling Monitoring — Checked plots — BNN — Batu Niah · December 2026
     Seedling incentive — Checked — BNN — Batu Niah · December 2026
@@ -13520,51 +13523,70 @@ the wording they wanted written underneath each crop:
     Culling Monitoring — BNN — Batu Niah · December 2026
     Seedling incentive — BNN — Batu Niah · December 2026
 
-**THE WORDS WERE SAYING WHAT THE TABLE ALREADY IS, which is why this is a
+**THE WORDS WERE SAYING WHAT THE TABLE ALREADY IS, which is why that was a
 removal rather than a rewording.** `cullIncentivePlots` filters on `paid`
 and `customJobLines` keeps only a row carrying `checked_at` — so every row
-under either heading is Checked **by construction** and the label names a
-state that has no opposite in that section. It was sitting in the one line
-that has to say WHICH nursery and WHICH month, which is what somebody reads
-a heading for, and on a claim read nursery by nursery that is the whole job
-of it.
+under either heading is Checked **by construction** and the label named a
+state that has no opposite in that section. **It is the same judgement the
+COLUMN already lost**: the office struck *Rule*, *Checked plots*, *Checked*
+and *Nursery* off this very table a month earlier — *"我只要看到 CULLING
+INCENTIVE 其他废话都不用"* — and this was that sentence asked of the line
+above it.
 
-**IT IS THE SAME JUDGEMENT THE COLUMN ALREADY LOST.** The office struck
-*Rule*, *Checked plots*, *Checked* and *Nursery* off this very table a
-month earlier — *"我只要看到 CULLING INCENTIVE 其他废话都不用"* — and this is
-that sentence asked of the line above it. Who checked each plot is on
-Worker Activity, one button away at the top of the section, which is where
-the deciding happens; the claim form's own `pdfCheckedNote` still SIGNS
-with the checker, because paper read by somebody adding up and signing is a
-different question.
+**STEP TWO, THE NEXT DAY: the nursery and the month, off all three** —
+*"把 — BNN — Batu Niah · December 2026 也删掉 包括 Transplanting by plot 的"*.
 
-Four things in it, and two are rules this file already has:
+**THE SHEET'S OWN BAR ALREADY SAYS THEM, and that is the whole of it.**
+`#transpl-sub` sits directly under *Transplanting — Salary Claim* at the top
+of the page and reads `BNN — Batu Niah · December 2026`; under it were
+**Transplanting by plot**, **Salary claim**, **Culling Monitoring** and the
+added-job heading — and three of those four repeated the bar's own line.
+**`Salary claim` has been the name alone since it was written**, so the
+three that carried a suffix were the odd ones out rather than the rule.
 
-- **BOTH HEADINGS MOVED TOGETHER, and the test asks them together.** One
-  office reads both in one scroll, and the same sentence spelled two ways
-  is two sentences — which is how they came to differ in the first place
-  (*— Checked plots —* against *— Checked —*, two wordings for one fact).
+Six things in it, and three are rules this file already has:
+
+- **THE MARKUP IS WHERE THE NAME LIVES NOW.** `renderTransplantByPlot` and
+  `renderCullIncentive` wrote their headings and the markup carried the same
+  words as a default — two copies of one heading. Neither writes it any
+  more; a write put back there is the second copy again. The added-job
+  heading is still built, because it IS `job.label`.
 - **IT IS EVERY ADDED JOB, not Seedling incentive.** That half of the
-  heading is `job.label`, the office's own added-job name, so the rule is
-  the heading and the job is only the example. One batch is the example,
-  never the scope.
-- **THE EMPTY CARD KEEPS THE WORD.** *Nothing of Seedling incentive has
-  been Checked for December 2026 yet* is the one place in the section where
-  Checked IS the answer — there are no rows, so it cannot be read off the
-  table — and it is left exactly as it was.
+  heading is the office's own added-job name, so the rule is the heading and
+  the job is only the example. One batch is the example, never the scope.
+- **THE TOTAL ROW OF THE BY-PLOT TABLE STILL NAMES THEM**, deliberately and
+  named rather than buried: `TOTAL — BNN — Batu Niah · December 2026`. It is
+  a figure's LABEL and not a heading, and with the heading silent it is the
+  only thing inside that section saying which nursery and which month once
+  the table is printed or cropped on its own.
+- **THE EMPTY STATES KEEP THEM TOO, for the same reason.** *No plot in BNN —
+  Batu Niah qualifies for Culling Monitoring in December 2026* and *Nothing
+  of Seedling incentive has been Checked for December 2026 yet* are
+  sentences saying what could NOT be found — there are no rows to read it
+  off — so there the words are the answer, not a repetition.
+- **THE PAPER DID NOT MOVE.** `drawCustomJobClaims` still titles each job
+  `<JOB> — <nursery> · <month>` and the claim form's `pdfCheckedNote` still
+  SIGNS with the checker. A printout is read away from the screen that
+  framed it, so it has to carry both; the office was pointing at the screen.
 - **NO MALAY COPY EXISTS, which was checked rather than assumed.** The
   Nursery Payroll module has no dictionary at all (0 `data-i18n`, 0
   `applyI18n` in `npayroll_script.js`), where Work Maintenance one door
-  along has one — so these two are plain English literals and there is no
-  second copy to keep in step. **The day this module grows an i18n layer,
-  these headings are two of the strings it has to take.**
+  along has one — so these are plain English literals with no second copy to
+  keep in step. **The day this module grows an i18n layer, these are strings
+  it has to take.**
 
-**Nothing to run in the database.** `?v=173` on the one page that loads the
-script. The two new checks in
-`tests/an_added_job_waits_for_its_price.cjs` fail on the previous build by
-NAME, printing the office's own two headings — and the WORD is asserted
-ABSENT as hard as the heading is asserted present, or a later hand draws it
-back and the check stays green.
+**Nothing to run in the database.** `?v=174` on the one page that loads the
+script. `tests/an_added_job_waits_for_its_price.cjs` asks all three headings
+TOGETHER — one office reads all three, and the same sentence spelled three
+ways is three sentences — and **its CONTROL is that the sheet's own bar
+still says the nursery and the month**, without which a build that stripped
+them everywhere passes every check above it. The nursery, the month and the
+word are asserted ABSENT as hard as the names are asserted present, or a
+later hand draws them back and the checks stay green; 2 of its 16 fail on
+the previous build, printing the office's own three strings.
+`tests/transplant_by_plot.cjs` had **2 checks pinned to the old heading**
+and asks the new rule instead — its *did this section follow the nursery
+picker* moved from the heading to the TOTAL row, which still answers it.
 
 ### The rule is the OFFICE'S, and it is DATED
 

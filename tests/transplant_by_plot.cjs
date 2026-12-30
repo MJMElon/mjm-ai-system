@@ -245,8 +245,18 @@ const read = (page) => page.evaluate(() => {
     await pick(page, 'UNN2');
     const t = await read(page);
 
-    checkTrue('the section is headed with the nursery and the month',
-              t.head.includes('UNN2') && t.head.includes(MONTH_LABEL));
+    /* THE HEADING IS THE NAME ALONE. It read "Transplanting by plot — UNN2
+       — ... · December 2026" and the office took the nursery and the month
+       off every section heading on this sheet: the bar at the top of the
+       page says them, so three headings under it were one line said four
+       times. The absence is asserted as hard as the name, or a later hand
+       puts the suffix back and this stays green. What still follows the
+       nursery picker is the TOTAL row and the rows themselves, which is
+       what the checks below and at the foot of this block ask. */
+    check('the section is headed with its name and nothing else',
+          t.head, 'Transplanting by plot');
+    checkFalse('…not the nursery and not the month',
+               t.head.includes('UNN2') || t.head.includes(MONTH_LABEL));
     check('the columns — the plot, its maps and the amount. No Batch column: '
         + 'the label under each thumbnail already says which batch that map is',
           t.cols, ['No.', 'Plot', 'Drone Map', 'Transplanted']);
@@ -282,7 +292,11 @@ const read = (page) => page.evaluate(() => {
     const b = await read(page);
     check('one plot', b.body.map((r) => r[1]), ['B3']);
     check('…and its own total', b.foot[0][1], '800');
-    checkTrue('…headed with its own name', b.head.includes('BNN'));
+    /* The heading no longer names the nursery, so the question "did this
+       section follow the picker" is asked of the TOTAL row, which still
+       does — and which is now the only thing inside the section that says
+       which nursery and which month once the table is printed on its own. */
+    checkTrue('…and its total row names that nursery', b.foot[0][0].includes('BNN'));
 
     console.log('\nA nursery with nothing in it');
     await pick(page, 'UNN1');
