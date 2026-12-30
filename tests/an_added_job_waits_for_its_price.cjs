@@ -186,8 +186,12 @@ async function boot(browser, db) {
       const c = document.querySelector('#sub-transpl .cj-claim');
       if (!c) return 'no section';
       const ch = document.getElementById('cull-inc-head');
+      const ph = document.getElementById('transpl-plots-head');
+      const sb = document.getElementById('transpl-sub');
       return { head: c.querySelector('.cj-claim-head').textContent.replace(/\s+/g, ' ').trim(),
                cullHead: ch ? ch.textContent.replace(/\s+/g, ' ').trim() : 'no cull-inc-head',
+               plotHead: ph ? ph.textContent.replace(/\s+/g, ' ').trim() : 'no transpl-plots-head',
+               sheetSub: sb ? sb.textContent.replace(/\s+/g, ' ').trim() : 'no transpl-sub',
                underCull: (() => { const w = document.getElementById('cull-inc-wrap'); return !!w && w.nextElementSibling === c.parentNode; })(),
                rows: [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].slice(1).map(td => td.textContent.trim())),
                norate: !!c.querySelector('.cj-norate'),
@@ -198,18 +202,27 @@ async function boot(browser, db) {
     const ga = await read(a.page);
     check('the checked row is on the Transplanting claim, the unchecked one is not', ga.rows,
       [['Andi', '1,225', '—', '—'], ['Ayub', '1,225', '—', '—']]);
-    /* THE JOB, THE NURSERY AND THE MONTH, AND NOTHING ELSE. The office took
-       "— Checked —" off this heading and "— Checked plots —" off Culling
-       Monitoring in one breath, so the two are asked TOGETHER: one office
-       reads both, and the same sentence spelled two ways is two sentences.
-       The word is asserted ABSENT as hard as the heading is asserted
-       present, or a later hand draws it back and this check stays green. */
-    check('…headed like Culling Monitoring — the job, the nursery and the month',
-      [ga.head, ga.cullHead],
-      [`Seedlings Incentive — BNN — Batu Niah · ${MFULL}`,
-       `Culling Monitoring — BNN — Batu Niah · ${MFULL}`]);
-    check('…and neither heading says Checked any more',
-      [/Checked/.test(ga.head), /Checked/.test(ga.cullHead)], [false, false]);
+    /* A SECTION HEADING ON THIS SHEET IS THE NAME AND NOTHING ELSE, and the
+       three are asked TOGETHER: one office reads all three, and the same
+       sentence spelled three ways is three sentences. It went in two steps,
+       both the office's: "— Checked —" / "— Checked plots —" first (every
+       row under either heading is Checked by construction), then the nursery
+       and the month, which the sheet's own bar already says at the top.
+       The words are asserted ABSENT as hard as the names are asserted
+       present, or a later hand draws them back and these stay green. */
+    check('…every section heading on the sheet is the name alone',
+      [ga.head, ga.cullHead, ga.plotHead],
+      ['Seedlings Incentive', 'Culling Monitoring', 'Transplanting by plot']);
+    check('…no heading says Checked, the nursery or the month any more',
+      [ga.head, ga.cullHead, ga.plotHead].map(h =>
+        /Checked/.test(h) || /BNN|Batu Niah/.test(h) || h.includes(MFULL)),
+      [false, false, false]);
+    /* THE CONTROL, and the rest means nothing without it: the nursery and
+       the month have to go on being said SOMEWHERE on the sheet, which is
+       the whole argument for taking them off the headings. A build that
+       stripped them everywhere passes every check above this one. */
+    check('…because the sheet\u2019s own bar still says them', ga.sheetSub,
+      `BNN \u2014 Batu Niah \u00b7 ${MFULL}`);
     check('…in a section of its own directly under Culling Monitoring', ga.underCull, true);
     check('…and with no piece rate it says so and pays nothing', [ga.norate, ga.monthly], [true, []]);
     check('no page errors', a.errs, []);

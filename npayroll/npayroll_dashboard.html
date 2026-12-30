@@ -332,8 +332,15 @@
            credited on it: a record with no crew produces no claim line, and
            the plot would otherwise vanish from the month. -->
       <div id="transpl-plots-wrap" style="margin-bottom:1.1rem;">
-        <div class="sec-label" id="transpl-plots-head">
-          Transplanting by plot</div>
+        <!-- THE NAME AND NOTHING ELSE. It read "Transplanting by plot — BNN
+             — Batu Niah · December 2026" and the office took the nursery and
+             the month off: the bar at the top of this sheet already says
+             them, in `transpl-sub`, so three section headings below it were
+             repeating one line three times. "Salary claim" a few lines down
+             has always been the name alone, so these were the odd ones out.
+             The words are HERE and the renderer no longer writes them --
+             putting the write back is two copies of one heading. -->
+        <div class="sec-label" id="transpl-plots-head">Transplanting by plot</div>
         <div class="card"><div class="tbl-wrap"><table id="transpl-plots-table"></table></div></div>
         <div id="transpl-plots-note" class="bar-sub"
              style="padding:.5rem .2rem 0;white-space:normal;"></div>
@@ -352,6 +359,9 @@
            and who that pays. -->
       <div id="cull-inc-wrap" style="margin-top:1.1rem;">
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:.6rem;padding:0 .2rem .4rem;">
+          <!-- The name alone, like the by-plot heading above: the nursery and
+               the month are on this sheet's own bar. Written here and not by
+               the renderer. -->
           <div class="sec-label" id="cull-inc-head">Culling Monitoring</div>
           <a class="btn btn-sm" id="cull-inc-link" href="../nursery_ops/nursery_ops_maintenance.html?view=cull_incentive">Check plots on Worker Activity &rarr;</a>
         </div>
@@ -669,7 +679,7 @@
   </div>
 </div>
 
-<script src="npayroll_script.js?v=173"></script>
+<script src="npayroll_script.js?v=174"></script>
 
 <!-- Nelos floating To-Do dock — the round button in the corner.
      See shared/shared_nelos_dock.js -->
