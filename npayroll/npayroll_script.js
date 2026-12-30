@@ -3252,7 +3252,19 @@ function renderCullIncentive(secFilter) {
   const secName = s => s === NO_SECTION ? 'No section' : (SECTION_NAME[s] || s);
   const monthTxt = monthLabelFull(monthValue());
   const head = $('cull-inc-head');
-  if (head) head.textContent = `Culling Monitoring — Checked plots — `
+  /* THE HEADING IS THE JOB, THE NURSERY AND THE MONTH, AND NOTHING ELSE.
+     The office, over this line and the added-job one below it: "Culling
+     Monitoring — BNN — Batu Niah · December 2026". They are right, and the
+     words were saying what the table already IS -- cullIncentivePlots
+     filters on `paid`, so every row under this heading is Checked by
+     construction and a section with nothing Checked draws no rows at all.
+     So "— Checked plots —" was a label for a state that has no opposite
+     here, sitting in the one line that has to say WHICH nursery and WHICH
+     month, which is what somebody reads a heading for. Who checked each
+     plot is on Worker Activity, one button away at the top of this
+     section -- the same answer this table already gave when the office
+     struck the Checked COLUMN off it. */
+  if (head) head.textContent = `Culling Monitoring — `
     + `${secFilter ? secName(secFilter) : 'All Sections'} · ${monthTxt}`;
   const pd = d => (d && window.MJMPalms) ? MJMPalms.prettyD(d) : (d || '—');
 
@@ -9137,8 +9149,14 @@ function renderCustomJobClaims(sheet, keep, scopeTxt) {
       const rate = customJobRate(job);
       const { rows, totQ, totA } = customJobTotals(ls);
       const view = job.sidebar === false ? job.under : job.key;
+      /* The job, the nursery and the month, worded exactly as the Culling
+         Monitoring heading above it -- one office reads both, and the same
+         sentence spelled two ways is two sentences. `customJobLines` keeps
+         only a row carrying `checked_at`, so the word said what the table
+         already is; a job with nothing Checked says so in its own empty
+         card, where the word IS the answer and stays. */
       const head = `<div class="cj-claim-bar">
-          <div class="sec-label cj-claim-head">${esc(job.label)} — Checked — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
+          <div class="sec-label cj-claim-head">${esc(job.label)} — ${esc(scopeTxt || 'All Sections')} · ${esc(monthTxt)}</div>
           <a class="btn btn-sm" href="../nursery_ops/nursery_ops_maintenance.html?view=${encodeURIComponent(view || '')}">Check on Worker Activity &rarr;</a>
         </div>`;
       const table = rows.length ? `<div class="card"><div class="tbl-wrap"><table>

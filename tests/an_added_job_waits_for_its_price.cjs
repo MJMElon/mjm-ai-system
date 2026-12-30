@@ -185,7 +185,9 @@ async function boot(browser, db) {
       try { switchSub('transpl'); } catch (_) {}
       const c = document.querySelector('#sub-transpl .cj-claim');
       if (!c) return 'no section';
+      const ch = document.getElementById('cull-inc-head');
       return { head: c.querySelector('.cj-claim-head').textContent.replace(/\s+/g, ' ').trim(),
+               cullHead: ch ? ch.textContent.replace(/\s+/g, ' ').trim() : 'no cull-inc-head',
                underCull: (() => { const w = document.getElementById('cull-inc-wrap'); return !!w && w.nextElementSibling === c.parentNode; })(),
                rows: [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].slice(1).map(td => td.textContent.trim())),
                norate: !!c.querySelector('.cj-norate'),
@@ -196,7 +198,18 @@ async function boot(browser, db) {
     const ga = await read(a.page);
     check('the checked row is on the Transplanting claim, the unchecked one is not', ga.rows,
       [['Andi', '1,225', '—', '—'], ['Ayub', '1,225', '—', '—']]);
-    check('…headed like Culling Monitoring', ga.head, `Seedlings Incentive — Checked — BNN — Batu Niah · ${MFULL}`);
+    /* THE JOB, THE NURSERY AND THE MONTH, AND NOTHING ELSE. The office took
+       "— Checked —" off this heading and "— Checked plots —" off Culling
+       Monitoring in one breath, so the two are asked TOGETHER: one office
+       reads both, and the same sentence spelled two ways is two sentences.
+       The word is asserted ABSENT as hard as the heading is asserted
+       present, or a later hand draws it back and this check stays green. */
+    check('…headed like Culling Monitoring — the job, the nursery and the month',
+      [ga.head, ga.cullHead],
+      [`Seedlings Incentive — BNN — Batu Niah · ${MFULL}`,
+       `Culling Monitoring — BNN — Batu Niah · ${MFULL}`]);
+    check('…and neither heading says Checked any more',
+      [/Checked/.test(ga.head), /Checked/.test(ga.cullHead)], [false, false]);
     check('…in a section of its own directly under Culling Monitoring', ga.underCull, true);
     check('…and with no piece rate it says so and pays nothing', [ga.norate, ga.monthly], [true, []]);
     check('no page errors', a.errs, []);

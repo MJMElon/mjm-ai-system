@@ -4949,6 +4949,42 @@ function renderSeedPlantingPayroll() {
   }
 
   const { rows, saved } = st;
+  /* ═══ THE SIGNATURE IS READ ONCE, AND IT REACHES BOTH BANDS ═══════════
+     The office, over a verified Pre Nursery sheet: *"底下的soil filling to
+     hyplug的remove from this month 和 edit worker也要灰色掉不能按after
+     verify"*.
+
+     THE PAINT COULD NOT REACH THE HYPLUG CARD, which is a fact about the
+     MARKUP and not about the rule. `_renderPayrollBody` toggles `.wr-shut`
+     on `#payroll-table`, `#payroll-extra` and `#payroll-names`; the Hyplug
+     band is a CARD OF ITS OWN (`#sp-hy-wrap`), built by this function and
+     inserted after the Seed Planting card — so the Seed band's own Edit
+     workers went grey and the identical pair under it stayed bright. Same
+     shape as `#tp-send-section` and `#cj-sections` one screen along, and
+     the paint block cannot do it either: it runs BEFORE this function, so
+     the card does not exist yet. It is toggled where the card is BUILT.
+
+     THE GATE WAS ALREADY WHOLE, which is why this is a paint and nothing
+     else: `setSeedPlantingJobOff`, `addSeedPlantingWorker`,
+     `removeSeedPlantingWorker`, the batch pair and `toggleSeedPlantingCheck`
+     all ask `wrAllows('seed_planting')` already. What the office met was a
+     live-looking button over a gate that refuses — which reads as a broken
+     app, the fault this file has a heading about pointing the other way.
+
+     `toggleSeedPlantingNames` IS DELIBERATELY NOT GATED. It writes nothing
+     — it opens and closes the chips box, and every writer inside it is
+     gated — and it is also what CLOSES the box, so a refusal living in it
+     would trap somebody inside a panel they may not use. Same reasoning as
+     `tpAddToggle`. Greyed, the button simply cannot be pressed.
+
+     THE CHECKED CHIP IS LEFT ALONE, and that is a decision rather than an
+     oversight. It is not in `.wr-shut`'s selector list, so it reads the
+     same on BOTH bands and on every other sheet in the module — and the
+     one thing that chip carries is its hover (who checked the row and
+     when), which `pointer-events:none` would take away. A chip keeps its
+     fact and loses its gesture, which is the rule the transplant pair
+     chips already follow. */
+  const vShut = workRecLocked('seed_planting');
   const { wk, extra } = spWorkerColumns(rows, saved, st.names, _spHyNames(st));
   _spDrawNames(m, st);
   const payTh = (txt, w) =>
@@ -5004,7 +5040,7 @@ function renderSeedPlantingPayroll() {
            on it. The paint and the gate have to agree — wrAllows() is
            what actually refuses, and a box left live over it would be the
            lock-in-the-stylesheet fault pointing the other way. */
-        const locked = !!(s && s.checked_at) || workRecLocked('seed_planting');
+        const locked = !!(s && s.checked_at) || vShut;
         qtyTotal += r.qty;
         const keyed = _spKeyed(s);
         ownCols.forEach(w => { totals[w] += Number(cells[w]) || 0; });
@@ -5088,6 +5124,9 @@ function renderSeedPlantingPayroll() {
     const wrap = document.createElement('div');
     wrap.id = 'sp-hy-wrap';
     wrap.className = 'card';
+    /* The card gets the sheet's own paint, because the paint block above
+       cannot reach it — see the head of this function. */
+    wrap.classList.toggle('wr-shut', vShut);
     wrap.innerHTML = `<div class="tbl-wrap"><table class="sched-table" id="sp-hy-table">${hy}</table></div>`;
     seedCard.insertAdjacentElement('afterend', wrap);
   }
@@ -6109,8 +6148,10 @@ function downloadPayrollPDF(opts) {
     const rows = st.rows, saved = st.saved;
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
+    /* EVERY WORKER ON ONE PAGE -- *"print的时候 全部worker要在同一页"*. The
+       workers are never split across pages any more; with many of them the
+       fixed columns give back room first, then the figures shrink to fit. */
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
-    const FIX = W_DATE + W_BATCH + W_QTY + W_SUM;
 
     let started = false;
     SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
@@ -6120,18 +6161,17 @@ function downloadPayrollPDF(opts) {
          paper must do the same -- the union of both lists here put the
          sowing's names over the soil filling and the other way round. */
       const cols = spOwnColumns(st, job);
-      const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
-      const chunks = [];
-      for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
-      chunks.forEach((chunk, ci) => {
+      const chunks = [cols];
+      chunks.forEach((chunk) => {
         if (started) newPage();
         started = true;
-        const part = chunks.length > 1
-          ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${cols.length}`
-          : '';
+        const part = '';
         let y = titleBlock(label, part);
-        const wkW = (CONTENT_W - FIX) / chunk.length;
-        const widths = [W_DATE, W_BATCH, W_QTY, ...chunk.map(() => wkW), W_SUM];
+        const tight = chunk.length && (CONTENT_W - (W_DATE + W_BATCH + W_QTY + W_SUM)) / chunk.length < 12;
+        const fw = tight ? [19, 13, 19, 21] : [W_DATE, W_BATCH, W_QTY, W_SUM];
+        const FIX = fw[0] + fw[1] + fw[2] + fw[3];
+        const wkW = chunk.length ? (CONTENT_W - FIX) / chunk.length : 0;
+        const widths = [fw[0], fw[1], fw[2], ...chunk.map(() => wkW), fw[3]];
         const xs = []; let x = MARGIN;
         widths.forEach(w => { xs.push(x); x += w; });
         const iSum = widths.length - 1;
