@@ -8458,6 +8458,79 @@ for the worst possible reason), and asks for `function tpSendConfirm` rather
 than the bare word, because `pay.tpSendConfirm` is the LABEL on the Add
 panel own Confirm button and is perfectly live.
 
+####### AND THE SECTION IS THE MONTH ON SCREEN: 那是12月的事情
+
+The office, over their **November** Transplanting sheet with B9 sitting under
+it at 2,592 and a MONTH column reading **Dec 2026**: *"11月的画面就不要显示b9
+那是12月的事情"*.
+
+**THE TWO HALVES OF ONE PAGE WERE DISAGREEING, which is what made this worth
+seeing rather than merely untidy.** The Transplanting sheet directly above it
+read *"No transplanting job has been recorded for this nursery this month
+yet"* — correctly scoped to November — over a Claimable section listing
+December figures. `tpSendRows` filtered on the NURSERY and nothing else, so
+every send the office had ever made was on every month's screen for ever.
+
+**A SEND BELONGS TO A MONTH AND ALWAYS HAS.** `schedule_month` is what the
+claim pays it under, what the unique index is keyed on, and what `tpAddGo`
+writes off `getMonth()`. So the scoping is reading the column that was
+already there, not a new fact about a send.
+
+Six things in it, and four are rules this file already has:
+
+- **IT IS ASKED PER JOB, never per plot.** The bags are filled and lined
+  before the seedlings come, so a plot really can have its lining sent across
+  in one month and its blanket spray the next, and each is claimable in its
+  own. A rule that merely dropped a plot whose FIRST job is another month
+  answers B9 correctly and files that plot wrong — which is why **B5 is the
+  fixture that earns its place** in the test and nothing else in the section
+  could tell the two rules apart.
+- **A PLOT WITH NOTHING IN THIS MONTH IS NOT A ROW**, which is the whole of
+  what was asked: four dashes under a plot name says nothing about this
+  month.
+- **A JOB SENT UNDER ANOTHER MONTH IS A DASH THAT SAYS SO**
+  (`j.elsewhere`, `pay.tpSendOther`). The ordinary dash's hover invites
+  somebody to use + Add plot, and the Add panel then refuses that job as
+  already sent — a screen pointing at a door that says no. The hover names
+  the month it went under instead.
+- **THE ADD PANEL IS DELIBERATELY NOT SCOPED, and it is the CONTROL the test
+  rests on.** The unique index is `(plot_name, work_type, schedule_month)`,
+  so the database would accept B9 lining a second time under November
+  perfectly happily — one lot of bags sent twice and paid to two crews — and
+  that greying is the only thing stopping it. `tpAddPanelHtml` and `tpAddGo`
+  go on reading `data.live` straight, for every month.
+- **A SEND NAMING NO MONTH AT ALL SHOWS IN EVERY MONTH**, the fail-open this
+  file follows everywhere: an absent answer is nobody having been asked, and
+  a row on no screen is one nobody can ever act on. `tpAddGo` always writes
+  the month, so that is a row keyed by hand.
+- **A JOB REMEMBERS EVERY MONTH ITS ROWS CARRY** (`months`), not only the
+  last. `tpSendLoad` SUMS a job's rows and kept the LATEST month, so on a job
+  with rows in two months the last one would take it off the screen the first
+  one belongs to. One row per job per month today; the day it is not, the
+  figure standing is the sum and both months are where it is read from.
+- **THE PAIRING CHIPS KEEP THE WIDEST FLOOR**, over every job of the plot
+  whatever month is on screen. Pairing writes the batch onto every live send
+  row of the plot, so it is a fact about the plot and not about one month —
+  narrowed, the same plot would offer different chips on two screens.
+
+**WHAT IT COSTS, named rather than buried: a plot is paired from the month
+its send is in.** The row is only on that screen, so the drag and the ✕ are
+reached from there. That is the same month the office made the send in and
+the same month the claim pays it under, so it is where they are already
+standing.
+
+**Nothing to run in the database.** The column has been there since the table
+was made; only which rows are drawn changed.
+
+Section 6f of `tests/three_jobs_go_ahead_of_the_verify.cjs` is 9 checks and
+**5 fail on the previous build**, the headline one in the office's own terms.
+**AND THE WHOLE OF SECTION 6 HAD BEEN PASSING BY LUCK**: `boot` never set
+`#global-month`, so the page opened on whatever the real clock said, and
+every fixture is sent under `Dec 2026` — green through December and red on
+the 1st of January over a change it was never about, the clock trap this file
+already names one screen along. The month is pinned (`BOOT_YM`, an `opts
+.month`) and `THIS_MONTH` is read off it rather than off `new Date()`.
+
 ######## AND THE SHEET READ A DASH, because the phone took a record off itself
 
 The office, over this very sheet — B6 reading 9,054 on all four jobs, B9
