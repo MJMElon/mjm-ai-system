@@ -14675,6 +14675,69 @@ Named now, with its neighbour. The Used For dropdown offers `hyplug_soil`,
 or the RM 0.027 could not be set anywhere and the claim would be stuck on
 the figure in the code.
 
+#### AND A VERIFIED SHEET SHUTS THE HYPLUG BAND TOO
+
+The office, over a verified Pre Nursery sheet whose Seed Planting band was
+greyed and whose Soil Filling band was not: *"底下的soil filling to hyplug的
+remove from this month 和 edit worker也要灰色掉不能按after verify"*.
+
+**THE PAINT COULD NOT REACH THE CARD, which is a fact about the MARKUP and
+not about the rule** — the same shape as `#tp-send-section` and
+`#cj-sections` one screen along. `_renderPayrollBody` toggles `.wr-shut` on
+`#payroll-table`, `#payroll-extra` and `#payroll-names`; the Hyplug band is
+a **card of its own** (`#sp-hy-wrap`), built by `renderSeedPlanting` and
+inserted after the Seed Planting card, so the class never landed on it.
+**The paint block cannot do it either**: it runs BEFORE that function, so
+the card does not exist yet — which is why it is toggled where the card is
+BUILT.
+
+**THE GATE WAS ALREADY WHOLE, and that is the whole of why this is a
+paint.** `setSeedPlantingJobOff`, `addSeedPlantingWorker`,
+`removeSeedPlantingWorker`, the batch pair and `toggleSeedPlantingCheck`
+every one ask `wrAllows('seed_planting')` already, and the row boxes have
+read `workRecLocked('seed_planting')` since the lock was written. What the
+office met is the fault this file has a heading about read the other way
+round: **a live-looking button over a gate that refuses reads as a broken
+button**, and a press answered with an alert is a press somebody tries
+twice.
+
+Four things in it, and three are rules this file already has:
+
+- **THE SIGNATURE IS READ ONCE** (`vShut`), and the rows and the card take
+  it from there. It was asked per row and the card asked nothing; two
+  readers of one fact is how a band comes to be greyed with its own card
+  open.
+- **`toggleSeedPlantingNames` IS DELIBERATELY NOT GATED.** It writes
+  nothing — every writer inside the box it opens is gated — and it is also
+  what CLOSES the box, so a refusal living in it would trap somebody inside
+  a panel they may not use. Same reasoning as `tpAddToggle`. Greyed, the
+  button simply cannot be pressed.
+- **THE CHECKED CHIP IS LEFT ALONE.** It is not in `.wr-shut`'s selector
+  list, so it reads the same on BOTH bands and on every other sheet in the
+  module — and the one thing that chip carries is its hover, who checked
+  the row and when, which `pointer-events:none` would take away. **A chip
+  keeps its fact and loses its gesture**, which is the rule the transplant
+  pair chips already follow. The unchecked **Check** button beside it IS a
+  `.btn` and does grey, which is right: it is a gesture with nothing to
+  say.
+- **The band is still every row and every figure.** A lock takes the
+  gestures, never the figures — the office has to go on reading the sheet
+  they signed.
+
+**Nothing to run in the database**, and the whole of it is on the screen.
+
+Section 10 of `tests/seed_planting_is_pre_nursery.cjs` is 13 checks and
+**2 fail on the previous build**, the headline one in the office's own
+picture: `remove "live"`, `editHy "live"`, `editSeed "dead"`. **It is
+MEASURED** — `pointer-events` and `opacity` off the real page — because a
+class says what somebody meant and the pointer is what the finger meets,
+and this page's stylesheet is its own and served locally. **Section 10a is
+the CONTROL and the rest means nothing without it**: an unverified sheet
+must still carry pressable buttons on BOTH bands and a press must still
+open the names box, or a build that greyed everything — or drew nothing at
+all — would pass every check below. Its stub had to learn
+`mjmnpayroll_verifications`, a `delete` included, because Unlock is one.
+
 #### THE LABEL IS ENGLISH BECAUSE THE PAGE IS
 
 The job shipped under the office's own Malay — *Mengisi Tanah ke Hyplug* —
