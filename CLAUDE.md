@@ -8458,6 +8458,183 @@ for the worst possible reason), and asks for `function tpSendConfirm` rather
 than the bare word, because `pay.tpSendConfirm` is the LABEL on the Add
 panel own Confirm button and is perfectly live.
 
+####### AND THE SECTION IS THE MONTH ON SCREEN: 那是12月的事情
+
+The office, over their **November** Transplanting sheet with B9 sitting under
+it at 2,592 and a MONTH column reading **Dec 2026**: *"11月的画面就不要显示b9
+那是12月的事情"*.
+
+**THE TWO HALVES OF ONE PAGE WERE DISAGREEING, which is what made this worth
+seeing rather than merely untidy.** The Transplanting sheet directly above it
+read *"No transplanting job has been recorded for this nursery this month
+yet"* — correctly scoped to November — over a Claimable section listing
+December figures. `tpSendRows` filtered on the NURSERY and nothing else, so
+every send the office had ever made was on every month's screen for ever.
+
+**A SEND BELONGS TO A MONTH AND ALWAYS HAS.** `schedule_month` is what the
+claim pays it under, what the unique index is keyed on, and what `tpAddGo`
+writes off `getMonth()`. So the scoping is reading the column that was
+already there, not a new fact about a send.
+
+Six things in it, and four are rules this file already has:
+
+- **IT IS ASKED PER JOB, never per plot.** The bags are filled and lined
+  before the seedlings come, so a plot really can have its lining sent across
+  in one month and its blanket spray the next, and each is claimable in its
+  own. A rule that merely dropped a plot whose FIRST job is another month
+  answers B9 correctly and files that plot wrong — which is why **B5 is the
+  fixture that earns its place** in the test and nothing else in the section
+  could tell the two rules apart.
+- **A PLOT WITH NOTHING IN THIS MONTH IS NOT A ROW**, which is the whole of
+  what was asked: four dashes under a plot name says nothing about this
+  month.
+- **A JOB SENT UNDER ANOTHER MONTH IS A DASH THAT SAYS SO**
+  (`j.elsewhere`, `pay.tpSendOther`). The ordinary dash's hover invites
+  somebody to use + Add plot, and the Add panel then refuses that job as
+  already sent — a screen pointing at a door that says no. The hover names
+  the month it went under instead.
+- **THE ADD PANEL IS DELIBERATELY NOT SCOPED, and it is the CONTROL the test
+  rests on.** The unique index is `(plot_name, work_type, schedule_month)`,
+  so the database would accept B9 lining a second time under November
+  perfectly happily — one lot of bags sent twice and paid to two crews — and
+  that greying is the only thing stopping it. `tpAddPanelHtml` and `tpAddGo`
+  go on reading `data.live` straight, for every month.
+- **A SEND NAMING NO MONTH AT ALL SHOWS IN EVERY MONTH**, the fail-open this
+  file follows everywhere: an absent answer is nobody having been asked, and
+  a row on no screen is one nobody can ever act on. `tpAddGo` always writes
+  the month, so that is a row keyed by hand.
+- **A JOB REMEMBERS EVERY MONTH ITS ROWS CARRY** (`months`), not only the
+  last. `tpSendLoad` SUMS a job's rows and kept the LATEST month, so on a job
+  with rows in two months the last one would take it off the screen the first
+  one belongs to. One row per job per month today; the day it is not, the
+  figure standing is the sum and both months are where it is read from.
+- **THE PAIRING CHIPS KEEP THE WIDEST FLOOR**, over every job of the plot
+  whatever month is on screen. Pairing writes the batch onto every live send
+  row of the plot, so it is a fact about the plot and not about one month —
+  narrowed, the same plot would offer different chips on two screens.
+
+**WHAT IT COSTS, named rather than buried: a plot is paired from the month
+its send is in.** The row is only on that screen, so the drag and the ✕ are
+reached from there. That is the same month the office made the send in and
+the same month the claim pays it under, so it is where they are already
+standing.
+
+**Nothing to run in the database.** The column has been there since the table
+was made; only which rows are drawn changed.
+
+Section 6f of `tests/three_jobs_go_ahead_of_the_verify.cjs` is 9 checks and
+**5 fail on the previous build**, the headline one in the office's own terms.
+**AND THE WHOLE OF SECTION 6 HAD BEEN PASSING BY LUCK**: `boot` never set
+`#global-month`, so the page opened on whatever the real clock said, and
+every fixture is sent under `Dec 2026` — green through December and red on
+the 1st of January over a change it was never about, the clock trap this file
+already names one screen along. The month is pinned (`BOOT_YM`, an `opts
+.month`) and `THIS_MONTH` is read off it rather than off `new Date()`.
+
+####### AND A VERIFIED SHEET SHUTS IT: 我evrify了就不能add plot 除非unverify
+
+**THE VERIFY STRIP WAS BUILT FOR THE EIGHT SHEETS AND THIS SECTION NEVER
+JOINED IT.** Every writer on those sheets asks `wrAllows()` — the crew
+correction (`tpEditStart`, `tpEditSave`), the Checked tick, every tick on
+every tab — and this section was built afterwards, so it asked only the
+PERMISSION (`tp_crew`, through `FN_NEED` and its own `needDo`) and went on
+taking sends and pairings under a signature.
+
+**AND NOTHING PAINTED IT EITHER, which is a fact about the MARKUP rather than
+about the renderer:** `#tp-send-section` is a SIBLING of `#payroll-table` in
+`nursery_ops_maintenance.html`, and the paint toggles `.wr-shut` on the
+table, `#payroll-extra` and `#payroll-names` — so the class never reached it
+and the Add button looked live, because it was.
+
+**THE PAINT IS TOGGLED IN `renderTransplantSend` rather than beside the other
+three**, and that is the decision rather than a detail of it: this section is
+drawn by FOUR paths — the full render, the Add toggle, the plot pick and the
+async load — and only one of them goes past the paint block. Toggled where the
+contents are drawn, the look and the gate cannot come apart.
+
+Six things in it, and four are rules this file already has:
+
+- **THE PANEL IS NOT DRAWN AT ALL when shut, never merely greyed.** Cancel is
+  a `.btn` and `.wr-shut` takes the pointer off it, so a greyed panel is a
+  form somebody is trapped inside — which is the very reason `tpAddToggle` is
+  not in `FN_NEED`.
+- **THE CHIPS KEEP THEIR FACT AND LOSE THEIR GESTURE**, and `shut` is
+  therefore not `may` read a second time. `tpPairChips`' own rule is *a chip
+  that cannot be acted on is a fact already in the hover under the figure* —
+  true for a login with no tick and NOT true here: a paired ✓ chip says which
+  delivery the bags were filled for and nothing else on the row says it. So
+  the chip stays and the drag, the press and the ✕ go. `.wr-shut .tp-chip`
+  dims it **without taking the pointer off**, so the hover still answers; the
+  plot cell drops its `ondrop` with the rest.
+- **THE PAIRING IS GATED THOUGH THE OFFICE NAMED ONLY ADD.** It writes to
+  `nops_transplant_field_records`, which is this sheet's own table, and the
+  signature means the sheet is closed — so leaving the one writer out would be
+  a verified sheet with a live drag that changes stored rows, the fault being
+  reported one gesture along. **This does not overrule the Checked rule**
+  (*"这边lock的只有capacity 但是是哪一个工人做的 还是可以改"*): that is a
+  per-ROW tick and this is the SHEET's own signature, which has shut the crew
+  correction since the day the strip was built.
+- **IT FAILS OPEN.** `workRecLockRow` answers null where the lock module could
+  not read its tables, so a dropped read leaves the section exactly as it was.
+- **IT IS THIS SHEET AND THIS NURSERY.** The key is `(ym, workrec:
+  transplanting, nursery)`, so a verified P & D leaves this open and so does
+  another nursery's Transplanting — the three CONTROLS at the foot of the
+  test.
+- **THE CARD STILL SHOWS for somebody who may send, even with nothing sent.**
+  The door greyed says it is shut; no door at all says there was never one.
+
+**Nothing to run in the database.** The whole of it is on the screen.
+
+`tests/three_jobs_go_ahead_of_the_verify.cjs` section 6g is 17 checks and
+**8 fail on the previous build**, each by NAME. **EVERY CHECK IS A PAIR AND
+THE CONTROL COMES FIRST**: an open sheet must still carry a pressable door
+and the press must still SEND — the first version of that one ticked nothing,
+so `tpAddGo` refused it for having nothing ticked and it passed on both
+builds saying nothing. **It is MEASURED and never read off the class**
+(`getComputedStyle(...).pointerEvents`), because `plot_maintenance_styles
+.css` is the page's own and is served locally: a class says what somebody
+meant, a dead pointer is what the office's finger meets. Two of its readers
+had to be narrowed so a CONTROL could not fail on a cascade — the table check
+is scoped BY PLOT and skips `#tp-add-panel`, and the Unlock half runs on a
+page of its own, because on a build with no gate the console presses above it
+land. **And the harness stub had to learn `delete`**, Unlock being one: a stub
+that recorded it and kept the row re-reads the same verification and reports a
+sheet still shut, which reads as the unlock being broken rather than the stub
+being blunt.
+
+######## AND THE SHEET READ A DASH, because the phone took a record off itself
+
+The office, over this very sheet — B6 reading 9,054 on all four jobs, B9
+reading 2,592 on polybag filling and a **dash** on lining:
+*"B9 lining 也要和B6一样 要有quantity"*.
+
+**NOTHING ON THIS SCREEN WAS WRONG.** The Qty cell is `tpRowCap`, which is
+the record own `source_qty` on the three equal jobs and the sum of the keyed
+figures on polybag filling, and **the stored row really did carry nought**.
+The fault is on the phone and is written up in `Barcode_Counter/CLAUDE.md`:
+`owedForJob` answers a SENT job with `sent − what is already recorded`, so
+re-opening one to put a name right subtracted that record from itself and
+stored 2,592 − 2,592. B9 lining is the one record on that plot that was saved
+twice, which the timestamps say by themselves.
+
+**THE REPAIR IS `shared/RUN_ME_transplant_qty_taken_off_itself.sql`** and it
+sweeps every plot and job rather than naming B9: a record carrying nought on
+a job with exactly one live send and exactly one record is set to what was
+sent, and anything less clear — several live sends, several records, a figure
+that disagrees without being nought — is **NAMED in the result and left
+alone**, because which of them is right is a question about that plot. A job
+sent and NOT YET RECORDED is not named at all: that is work waiting for the
+conductor, not a fault. Its proof is read AFTER the write and inside the
+block, for the reason this file already gives, and row 2 and row 3 are the
+same set asked two ways — a count that does not add up and the names behind
+it. On the live database it is **1 row**, 0 → 2,592.
+
+Tested on the scratch Postgres against the state production is actually in,
+then against two live sends on one job, two records on one job, a figure that
+disagrees without being nought, a send that was taken back, a send of nought,
+a job sent with nothing recorded yet, a database where nothing has been sent
+at all, and twice in a row.
+
 ## User Access is one block per PORTAL, and two of them were on no screen
 
 The screen was five flat doors in no particular order — the back office, the
@@ -11362,6 +11539,13 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
   Both are loaded only when a PDF is made.
+- **Clauses 3 and 8 changed on 29 Dec 2026, 16:15 MYT** (`CLAUSE3_8_CHANGED_FROM`):
+  clause 3 is *Loading & Breed Verification* (breed checked only where the
+  order names one, no age), clause 8 is full payment confirmed before
+  release, no credit terms. Same rule as clause 6: an earlier consent prints
+  the old clauses (`TERM_CHANGES` in `consentTermsFor`). The old wording's
+  Chinese is still in the font subset (`consentChineseText`). The Sales Web
+  Non Refund Policy was rewritten the same day (full payment, no deposit).
 - **Clause 6 changed on 29 Dec 2026, 11:14 MYT** (the deploy): until then the
   form prevailed over a website policy, from then the website policy
   prevails. `consentTermsFor(rec)` gives a record the clause 6 it signed, by
@@ -16680,6 +16864,25 @@ as Pending.
 - **Under a sheet it is drawn into `#cj-sections`** after the sheet's own
   render (`renderPayroll` wraps `_renderPayrollBody`); its own entry draws a
   side bar button (`syncCustomSubnav`) and the page is the job.
+- **IT FOLLOWS THE SIGNATURE OF THE PAGE IT IS DRAWN ON, never its own key**
+  (`cjLockKey`), which the office asked for in one line over a SEEDLING
+  INCENTIVE whose ✓ Check still pressed under a strip reading *✔ Verified —
+  Transplanting · Batu Niah Nursery · Dec 2026*: *"seedling incentive 的
+  check也要锁"*, then *"transplanting和seeding incentive都是被这个按钮
+  control"*. A section is drawn by `cjUnder(_payrollView)` and the Verify &
+  lock strip at the top of that page signs the HOST — so asking
+  `workRecLocked(job.key)` asked a signature nothing on that page writes and
+  nothing on it can Unlock. One rule, both shapes: with `under` it is the
+  host's, with its own side bar entry the job IS the page and it is its own —
+  which is what the strip signs there. **A stale signature under the job's
+  own key is deliberately IGNORED on a section**, because there is no strip
+  on that page that could lift it and reading it would be a lock with no way
+  out. Three readers ask it — the paint, `_cjAllowed` and
+  `toggleCustomJobCheck` — and **+ Add row is disabled with the rest**, which
+  is the paint catching up with a gate `addCustomJobRow` has always had
+  through `_cjAllowed`. Section 6 of
+  `tests/an_added_job_is_a_section_of_its_own.cjs`, 11 checks, **5 fail on
+  the previous build**.
 - **The claim pays CHECKED rows** (`customJobLines` in
   `npayroll_script.js`), priced off the Piece Rate whose Used For is the job.
   With no rate the job is still listed on its sheet, the money blank and a

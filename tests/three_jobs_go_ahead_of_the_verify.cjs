@@ -58,7 +58,13 @@ const ev = async (page, fn, arg) => {
 
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const monthLabel = (d) => `${MONTH_ABBR[d.getMonth()]} ${d.getFullYear()}`;
-const THIS_MONTH = monthLabel(new Date());
+/* THE MONTH THE PAGE IS PINNED TO, not the clock own. `boot` writes this into
+   #global-month, every fixture here is sent under it, and the section is
+   scoped to it -- so a run in January asks exactly what a run in December
+   asks. Read off the real clock this file passed by luck while the two
+   happened to agree. */
+const BOOT_YM    = '2026-12';
+const THIS_MONTH = monthLabel(new Date(BOOT_YM + '-15T00:00:00'));
 
 /* THE LEDGER IS ENTIRELY A CONTROL NOW. Not one of these plots may reach the
    section on its own: that is what cancelling entry A means, and a fixture
@@ -120,6 +126,11 @@ async function boot(browser, db, opts) {
            database never made, and every check that re-reads afterwards --
            which is all of them -- would be asking about nothing. */
         if (st.op === 'update') { o.forEach(r => Object.assign(r, st.patch)); return { data: o, error: null }; }
+        /* AND SO DOES THE DELETE, for the same reason: Unlock IS a delete, and
+           a stub that recorded one and kept the row would re-read the same
+           verification and report a sheet still shut -- which reads as the
+           unlock being broken rather than the stub being blunt. */
+        if (st.op === 'delete') { window.__DB[table] = tbl().filter(r => !match(r)); return { data: o, error: null }; }
         return st.single ? { data: o[0] || null, error: null } : { data: o, error: null };
       };
       const q = new Proxy({}, { get(_, p) {
@@ -149,6 +160,11 @@ async function boot(browser, db, opts) {
         if (p === 'update' || p === 'upsert') return (patch) => {
           (window.__WRITES = window.__WRITES || []).push([p, table, patch]);
           st.op = 'update'; st.patch = patch;
+          return q;
+        };
+        if (p === 'delete') return () => {
+          (window.__WRITES = window.__WRITES || []).push(['delete', table, null]);
+          st.op = 'delete';
           return q;
         };
         return () => q;
@@ -186,6 +202,16 @@ async function boot(browser, db, opts) {
   }
   await page.goto('http://localhost:8777/nursery_ops/nursery_ops_maintenance.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof _dbReady !== 'undefined' && _dbReady, { timeout: 25000 }).catch(() => {});
+  /* THE MONTH IS PINNED, because the section is scoped to it. Every fixture
+     here is sent under 'Dec 2026', and until this was set the page opened on
+     whatever month the real clock said -- so the whole of section 6 passed by
+     LUCK while it happened to be December and would have gone red on the 1st
+     of January over a change it was never about. The trap this file own
+     neighbour already names. */
+  await ev(page, (ym) => {
+    const el = document.getElementById('global-month');
+    if (el) { el.value = ym; _syncMonthButtons(); }
+  }, opts.month || BOOT_YM);
   /* Worker Activity -> Transplanting. */
   await ev(page, () => { switchTab(3); });
   await ev(page, () => { switchPayrollView('transplanting'); });
@@ -687,6 +713,252 @@ const ADD = () => {
           await ev(b6.page, () => (window.__WRITES || [])
             .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1])), []);
     await b6.page.close();
+
+    /* ── 6f · THE SECTION IS THE MONTH ON SCREEN ─────────────────────
+       The office, over a NOVEMBER sheet carrying a December send:
+       *"11月的画面就不要显示b9 那是12月的事情"*.
+
+       FOUR SHAPES AND A FIXTURE OF ONE SEES NONE OF THEM:
+         B9  both jobs sent under Dec   -> no row at all in Nov
+         B5  lining Nov, blanket Dec    -> on BOTH screens, one job each
+         B4  sent with NO month keyed   -> fail open, on both screens
+         the ADD PANEL                  -> still refuses B9 lining in Nov
+
+       B5 IS THE ONE THAT EARNS ITS PLACE. A rule that merely dropped the
+       whole plot where its FIRST job is another month answers B9 correctly
+       and files B5 wrong, and nothing else in this section could tell them
+       apart. THE ADD PANEL IS THE CONTROL: the unique index is per month, so
+       a panel scoped with the table would let one lot of bags be sent twice
+       and paid to two crews, and every check above would stay green. */
+    console.log('\n-- 6f - THE SECTION IS THE MONTH ON SCREEN --');
+    {
+      const ADDROWS = () => {
+        const h = document.getElementById('tp-add-panel');
+        if (!h) return 'no #tp-add-panel on the page';
+        return [...h.querySelectorAll('tbody tr')].map(tr => {
+          const td = [...tr.children];
+          const box = tr.querySelector('input[type=checkbox]');
+          return { work: ((td[0] || {}).textContent || '').trim(),
+                   qty: ((td[1] || {}).textContent || '').trim(),
+                   shut: !!(box && box.disabled) };
+        });
+      };
+      const MONTHS = {
+        nops_transplant_sends: [
+          ...THREE('B9'),                                        // all Dec 2026
+          Object.assign(SENT('B5', 'lining', 1000),        { schedule_month: 'Nov 2026' }),
+          Object.assign(SENT('B5', 'blanket_spray', 1000), { schedule_month: 'Dec 2026' }),
+          Object.assign(SENT('B4', 'lining', 1000),        { schedule_month: null }),
+        ],
+      };
+      const plotsOn = (sec) => Array.isArray(sec)
+        ? [...new Set(sec.map(r => r.plot))].sort() : sec;
+      const jobsOn = (sec, plot) => Array.isArray(sec)
+        ? sec.filter(r => r.plot === plot && r.qty !== '—').map(r => r.work).sort() : sec;
+
+      const nov = await boot(browser, freshDb(MONTHS), { month: '2026-11' });
+      const sNov = await ev(nov.page, SECTION);
+      check('B9 is a December send, so the November sheet does NOT list it',
+            plotsOn(sNov), ['B4', 'B5']);
+      check('and B5, sent in two months, shows only the job sent in November',
+            jobsOn(sNov, 'B5'), ['Lining & Arranging Polybag 15" x 18"']);
+      yes('a job sent in another month reads as a dash, and its hover says where',
+          await ev(nov.page, () => {
+            const h = document.getElementById('tp-send-section');
+            return [...h.querySelectorAll('tbody td')]
+              .some(td => /Dec 2026/.test(td.querySelector('span[title]')
+                ? td.querySelector('span[title]').getAttribute('title') : ''));
+          }));
+      /* THE CONTROL. Not scoped, on purpose: the index is per month. */
+      await ev(nov.page, () => { tpAddToggle(); tpAddPlot('B9'); });
+      await nov.page.waitForTimeout(400);
+      check('and the Add panel in November still refuses every B9 job that went in December',
+            (await ev(nov.page, ADDROWS) || [])
+              .filter(r => r.shut).map(r => r.work).sort(),
+            ['Blanket Spray', 'Lining & Arranging Polybag 15" x 18"',
+             'Polybag Filling 15" x 18"']);
+      await nov.page.close();
+
+      const dec = await boot(browser, freshDb(MONTHS), { month: '2026-12' });
+      const sDec = await ev(dec.page, SECTION);
+      check('and the December sheet is where B9 is',
+            plotsOn(sDec), ['B4', 'B5', 'B9']);
+      check('with B5 showing the job sent in December and not the one sent in November',
+            jobsOn(sDec, 'B5'), ['Blanket Spray']);
+      check('a send naming no month at all is on EVERY month rather than none',
+            jobsOn(sDec, 'B4'), ['Lining & Arranging Polybag 15" x 18"']);
+      await dec.page.close();
+
+      /* A MONTH WITH NOTHING SENT IS STILL THE MONTH THE ADD PANEL HAS TO BE
+         REACHABLE IN -- the bend this section own rule already took. */
+      const jan = await boot(browser, freshDb({ nops_transplant_sends: THREE('B9') }),
+                             { month: '2027-01' });
+      const aJan = await ev(jan.page, ADD);
+      check('a month with nothing sent in it draws no rows', (aJan || {}).rows, 0);
+      yes('and the card and its one door are still there', (aJan || {}).card && (aJan || {}).open);
+      await jan.page.close();
+    }
+
+    /* ── 6g · A VERIFIED SHEET SHUTS IT ──────────────────────────────────
+       The office, in one line: *"我evrify了就不能add plot 除非unverify"*.
+
+       THE VERIFY STRIP WAS BUILT FOR THE EIGHT SHEETS AND THIS SECTION NEVER
+       JOINED IT. Every other writer on them asks `wrAllows()`; this one asked
+       only the permission, and nothing painted it either -- `#tp-send-section`
+       is a SIBLING of the table in the markup, so `.wr-shut` never reached it
+       and the Add button looked live because it was.
+
+       EVERY CHECK HERE IS A PAIR, AND THE CONTROL COMES FIRST. An unverified
+       sheet must still send, still pair, still carry a pressable door -- or a
+       build that simply refused everything, or one that drew nothing at all,
+       passes the whole section. The four that pass on BOTH builds are those
+       controls; that is what they are for.
+
+       MEASURED, NEVER READ OFF THE CLASS. `plot_maintenance_styles.css` is
+       the page own stylesheet and is served from localhost, so the computed
+       `pointer-events` is the honest question: a class says what somebody
+       meant, a dead pointer is what the office finger meets. */
+    console.log('\n-- 6g - A VERIFIED SHEET SHUTS IT: 我evrify了就不能add plot --');
+    {
+      const VER = (sheet, scope) => ({ month: BOOT_YM, sheet, scope,
+        verified_by: 'esther@mjmnursery.com', verified_at: '2026-12-20T02:00:00Z' });
+      /* B9 sent, plus an arrival, so the pairing chips are on the row as well
+         as the Add door -- both are writes and both have to be asked. */
+      const SENT9 = () => freshDb({
+        nops_transplant_sends: THREE('B9'),
+        shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+          { plot_name: 'B9', batch_name: '280', quantity_change: -800,
+            transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+      });
+      const SHUT9 = (sheet, scope) => Object.assign(SENT9(),
+        { mjmnpayroll_verifications: [VER(sheet || 'workrec:transplanting', scope || 'BNN')] });
+      /* The door as a finger meets it: drawn, and can it be pressed. */
+      const DOOR = () => {
+        const b = document.querySelector('#tp-send-section #tp-add-open');
+        if (!b) return 'no Add button on the section';
+        const cs = getComputedStyle(b);
+        return { dead: cs.pointerEvents === 'none', dim: Number(cs.opacity) < 0.9 };
+      };
+      const WROTE = () => (window.__WRITES || [])
+        .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1]);
+      /* THE SECTION OWN TABLE, with the Add panel left out. `SECTION` reads
+         every tbody row of the section, and the panel is a table too -- so on
+         a build that still draws it this check would report eight rows and
+         read as the TABLE having changed, which is a control failing for a
+         reason it is not about. */
+      const TABLE = (want) => {
+        const h = document.getElementById('tp-send-section');
+        if (!h) return 'no #tp-send-section on the page';
+        const first = (el) => { const n = el && el.childNodes[0];
+          return ((n && n.nodeType === 3 ? n.textContent : (el || {}).textContent) || '').trim(); };
+        let plot = '';
+        return [...h.querySelectorAll('tbody tr')]
+          .filter(tr => !tr.closest('#tp-add-panel'))
+          .map(tr => { const c = [...tr.children];
+            if (c[0] && c[0].hasAttribute('rowspan')) plot = first(c[0]);
+            return { plot, line: first(c[c.length - 3]) + ' ' + first(c[c.length - 2]) }; })
+          /* NAMED BY PLOT, because the console press above LANDS on a build
+             with no gate: B7 then has rows of its own and this control would
+             fail for that rather than for the table having changed. */
+          .filter(r => r.plot === want).map(r => r.line);
+      };
+
+      /* A REAL PRESS, with a job ticked and a figure on it. Asked of a plot
+         with nothing sent, because `tpAddGo` skips a job that has gone -- so
+         the first version of this, which ticked nothing, was refused for
+         having nothing ticked and passed on BOTH builds saying nothing. */
+      const TRY = () => { _tpAdd = { open: true, plot: 'B7',
+        jobs: { blanket_spray: { on: true, qty: '500' } } }; tpAddGo(); };
+      const WENT = () => (window.__DB.nops_transplant_sends || [])
+        .filter(r => r.plot_name === 'B7').map(r => r.work_type + ':' + r.qty);
+
+      /* ── the door ─────────────────────────────────────────────────── */
+      const open = await boot(browser, SENT9());
+      check('CONTROL - an open sheet carries a door that can be pressed',
+            await ev(open.page, DOOR), { dead: false, dim: false });
+      await ev(open.page, TRY);
+      await open.page.waitForTimeout(700);
+      check('CONTROL - and the send goes in', await ev(open.page, WENT), ['blanket_spray:500']);
+      await open.page.close();
+
+      const shut = await boot(browser, SHUT9());
+      check('a verified sheet carries the same door, greyed and dead',
+            await ev(shut.page, DOOR), { dead: true, dim: true });
+
+      /* ── the gate, called straight out of the console ──────────────── */
+      await ev(shut.page, TRY);
+      await shut.page.waitForTimeout(700);
+      check('and the same press from the console sends nothing', await ev(shut.page, WENT), []);
+      check('nothing whatever was written', await ev(shut.page, WROTE), []);
+      yes('the refusal names the sheet and the way back',
+          (shut.dialogs || []).some(d => /Transplanting/i.test(d) && /Unlock/i.test(d)));
+
+      /* NOT DRAWN, never merely greyed: `.wr-shut` takes the pointer off
+         Cancel, so a greyed panel is a form nobody can leave. */
+      await ev(shut.page, () => { _tpAdd = { open: true, plot: 'B9', jobs: {} };
+                                  renderTransplantSend(); });
+      await shut.page.waitForTimeout(400);
+      yes('the Add panel is not drawn at all on a verified sheet',
+          !(await ev(shut.page, ADD) || {}).panel);
+
+      /* ── the pairing ──────────────────────────────────────────────── */
+      check('the chip is still DRAWN -- it says which delivery, and the row does not',
+            await ev(shut.page, CHIPS), [{ text: '280 · 800', on: false, drag: false }]);
+      yes('and the plot cell is no longer a drop target',
+          await ev(shut.page, () =>
+            !document.querySelector('#tp-send-section td[ondrop^="tpPairDrop"]')));
+      await ev(shut.page, () => { tpPairBatch('B9', '280'); });
+      await shut.page.waitForTimeout(700);
+      check('pairing from the console writes nothing either', await ev(shut.page, WROTE), []);
+
+      /* ── what must NOT change ──────────────────────────────────────── */
+      /* ALL FOUR ROWS, the dash on transplanting included: a signed-off month
+         is a thing people go on reading, so only the controls are dimmed. */
+      check('CONTROL - the table is still every row and every figure',
+            await ev(shut.page, TABLE, 'B9'),
+            ['Blanket Spray 1,000', 'Lining & Arranging Polybag 15" x 18" 1,000',
+             'Polybag Filling 15" x 18" 1,000',
+             'Transplanting (Hy Plug to big polybag) —']);
+
+      check('no page error', shut.errs, []);
+      await shut.page.close();
+
+      /* ── 除非unverify ──────────────────────────────────────────────────
+         ON A PAGE OF ITS OWN, because the console presses above LAND on a
+         build with no gate: the chip comes back paired there and this check
+         would fail for that rather than for the unlock. A cascade is honest
+         and it is not what this one is about. */
+      const back = await boot(browser, SHUT9());
+      await ev(back.page, () => unverifyWorkRec());
+      await back.page.waitForFunction(
+        () => !(window.__DB.mjmnpayroll_verifications || []).length, { timeout: 8000 }).catch(() => {});
+      await back.page.waitForTimeout(500);
+      check('Unlock puts the door back', await ev(back.page, DOOR), { dead: false, dim: false });
+      check('and the gesture with it',
+            await ev(back.page, CHIPS), [{ text: '280 · 800', on: false, drag: true }]);
+      check('no page error on the unlock', back.errs, []);
+      await back.page.close();
+
+      /* ── IT IS THIS SHEET AND THIS NURSERY, and nothing wider ──────── */
+      const other = await boot(browser, SHUT9('workrec:pd', 'BNN'));
+      check('CONTROL - another SHEET verified leaves this one open',
+            await ev(other.page, DOOR), { dead: false, dim: false });
+      await other.page.close();
+
+      const away = await boot(browser, SHUT9('workrec:transplanting', 'UNN1'));
+      check('CONTROL - and another NURSERY verified leaves this one open',
+            await ev(away.page, DOOR), { dead: false, dim: false });
+      await away.page.close();
+
+      /* FAIL OPEN. A lock module that could not read its tables answers no
+         verification, so the section is exactly what it was. */
+      const blind = await boot(browser, Object.assign(SHUT9(),
+        { __MISSING: ['mjmnpayroll_month_locks', 'mjmnpayroll_lock_days',
+                      'mjmnpayroll_verifications'] }));
+      check('a lock that cannot be read shuts nothing',
+            await ev(blind.page, DOOR), { dead: false, dim: false });
+      await blind.page.close();
+    }
 
     /* ── 7 · THE SOURCE ──────────────────────────────────────────────── */
     console.log('\n-- 7 - THE RULES THAT MUST NOT DRIFT --');

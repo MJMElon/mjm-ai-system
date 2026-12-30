@@ -288,10 +288,11 @@ const RECS = [
   /* A page with no sections at all must FAIL these by name and not take the
      harness down on `secs[0]` being undefined. */
   const sec = (i) => s3.secs[i] || { band: '', head: [], body: [], foot: [] };
-  check('…and each half carries its OWN worker columns, padded to one width',
+  /* Not padded: each section is its own width now. */
+  check('…and each half carries its OWN worker columns, each at its own width',
     [sec(0).head.slice(3, 5), sec(1).head.slice(3, 4),
      await page.evaluate(() => !!document.querySelector('#sp-hy-table .sp-fill'))],
-    [['Siti', 'Ani'], ['Siti'], true]);
+    [['Siti', 'Ani'], ['Siti'], false]);
   check('…while the quantity heading says what each job is counting',
     [sec(0).head[2], sec(1).head[2]], ['Qty planted', 'Qty to fill']);
   check('…and each closes with its OWN total, naming the job',

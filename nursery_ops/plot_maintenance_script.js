@@ -2751,8 +2751,36 @@ function tpArrivals(ledger, plotName, fromDate, paired) {
 /* The batches a send names, as the office paired them. */
 const tpPairedOf = (s) => String((s && s.batch) || '').split(',').map(x => x.trim()).filter(Boolean);
 
-function tpSendRows(sends, nurseryOf, nursery, ledger) {
+/* THE SECTION IS THE MONTH ON SCREEN, which the office asked for over a
+   November sheet carrying B9: *"11月的画面就不要显示b9 那是12月的事情"*.
+
+   A SEND BELONGS TO A MONTH and always has: `schedule_month` is what the
+   claim pays it under and what the Transplanting sheet directly above this
+   one is scoped by -- so a December send listed on the November screen had
+   the two halves of one page disagreeing, with the sheet reading *nothing
+   recorded this month* over a row of December figures.
+
+   IT IS ASKED PER JOB, never per plot. The bags are filled and lined before
+   the seedlings come, so a plot really can have its lining sent across in one
+   month and its blanket spray the next -- and each is claimable in its own.
+   A job sent under another month reads as a DASH and says so on its hover
+   rather than reading as a job nobody has sent: the Add panel refuses it, so
+   a dash inviting somebody to add it would be a screen pointing at a door
+   that says no.
+
+   A PLOT WITH NOTHING IN THIS MONTH IS NOT A ROW, which is the whole of what
+   was asked: four dashes under a plot name says nothing about this month.
+
+   A SEND NAMING NO MONTH AT ALL SHOWS IN EVERY MONTH, the fail-open this file
+   follows everywhere: an absent answer is nobody having been asked, and a row
+   that is on no screen is one nobody can ever act on. `tpAddGo` always writes
+   the month, so this is a row keyed by hand.
+
+   NO MONTH GIVEN IS EVERY MONTH, so a caller from before this behaves exactly
+   as it did. */
+function tpSendRows(sends, nurseryOf, nursery, ledger, month) {
   const live = sends || {};
+  const want = tpSendKey(month || '');
   return Object.keys(live)
     .filter(k => k && !TP_HOLDING.has(k))
     .map(k => {
@@ -2775,6 +2803,9 @@ function tpSendRows(sends, nurseryOf, nursery, ledger) {
         nursery: s.nursery || (nurseryOf && nurseryOf(s.plot)) || '',
         jobs: TP_ADD_JOBS.map(key => {
           const j = s.jobs[key] || null;
+          /* IS THIS JOB CLAIMABLE IN THE MONTH ON SCREEN -- see the head. */
+          const mine = !!j && (!want || !j.months.length
+            || j.months.some(x => tpSendKey(x) === want));
           /* WHAT THE LEDGER SAYS WENT IN, asked PER JOB and not per plot:
              the floor is that job own sent month, and lining sent in December
              against a blanket spray sent in January are two questions. An
@@ -2787,8 +2818,11 @@ function tpSendRows(sends, nurseryOf, nursery, ledger) {
             label: (TP_JOB[key] && TP_JOB[key].label) || key,
             /* THE OFFICE OWN FIGURE, summed over its rows, because a
                correction is a row of its own carrying a negative. */
-            sent: j ? j.qty : null,
+            sent: mine ? j.qty : null,
             sentMonth: j ? j.month : '',
+            /* SENT, BUT NOT IN THIS MONTH. What the dash says on its hover,
+               so a job that has gone is never mistaken for one nobody sent. */
+            elsewhere: (j && !mine) ? j.month : '',
             planted: got ? got.qty : null,
             plantedRows: got ? got.rows : null,
             /* POSITIVE IS BAGS NOBODY PLANTED INTO, negative is seedlings
@@ -2800,6 +2834,8 @@ function tpSendRows(sends, nurseryOf, nursery, ledger) {
       };
     })
     .filter(p => !nursery || !p.nursery || tpSendKey(p.nursery) === tpSendKey(nursery))
+    /* A plot with nothing claimable in this month is not a row -- see head. */
+    .filter(p => !want || p.jobs.some(j => j.sent != null))
     .sort((a, b) => a.plot.localeCompare(b.plot, undefined, { numeric: true }));
 }
 
@@ -2872,10 +2908,22 @@ async function tpSendLoad(force) {
          naming it is enough; change one, change the other. */
       if (!cur.batch && r.batch_name) cur.batch = String(r.batch_name).trim();
       /* SUMMED, because a correction is a row of its own carrying a negative:
-         1,000 in November and -200 in December is a job standing at 800. */
+         1,000 in November and -200 in December is a job standing at 800.
+
+         AND IT REMEMBERS EVERY MONTH ITS ROWS CARRY, not only the last one.
+         The section is scoped to the month on screen (see tpSendRows), and
+         `month` is the LATEST row -- so on a job with rows in two months the
+         last one would take the job off the screen the first one belongs to.
+         Today the unique index makes that one row per job per month and the
+         Add panel refuses a second, so `months` is a list of one; the day it
+         is not, the figure standing is the sum and both months are where it
+         is read from. */
+      const mo = String(r.schedule_month || '').trim();
       cur.jobs[j] = cur.jobs[j]
-        ? { qty: cur.jobs[j].qty + Number(r.qty || 0), month: String(r.schedule_month || '') }
-        : { qty: Number(r.qty || 0), month: String(r.schedule_month || '') };
+        ? { qty: cur.jobs[j].qty + Number(r.qty || 0), month: String(r.schedule_month || ''),
+            months: cur.jobs[j].months.concat(mo ? [mo] : []) }
+        : { qty: Number(r.qty || 0), month: String(r.schedule_month || ''),
+            months: mo ? [mo] : [] };
     });
     _tpSendCache = {
       live,
@@ -2920,8 +2968,15 @@ function tpGotLine(j) {
 /* THE ARRIVALS, under the plot name, one chip each.
    AN UNPAIRED ONE IS THE GESTURE and a paired one is the way back. Both are
    drawn for somebody who may send and NEITHER for anybody else: a chip that
-   cannot be acted on is a fact already in the hover under the figure. */
-function tpPairChips(p, may) {
+   cannot be acted on is a fact already in the hover under the figure.
+
+   A VERIFIED SHEET IS THE ONE CASE WHERE THAT LAST SENTENCE DOES NOT HOLD, so
+   `shut` is not simply `may` read again: a paired ✓ chip says which delivery
+   the bags were filled for and the hover under the figure does NOT say it, so
+   the chip stays and only the gesture goes. An unpaired one keeps its figure
+   and its date the same way. Dimmed by `.wr-shut` on the section, which does
+   not take the pointer off a chip, so the hover still answers. */
+function tpPairChips(p, may, shut) {
   const list = (p && p.arrivals) || [];
   if (!may || !list.length) return '';
   const day = d => { try { return new Date(String(d).slice(0, 10)).toLocaleDateString('en-MY'); }
@@ -2929,6 +2984,9 @@ function tpPairChips(p, may) {
   return `<div class="tp-pair-chips">` + list.map(a => {
     const lbl = esc((a.name || '—') + ' · ' + Number(a.qty).toLocaleString());
     const q = (s) => String(s).replace(/'/g, '&#39;');
+    if (shut) return `<span class="tp-chip${a.on ? ' on' : ''}" title="${esc(t(a.on
+        ? 'pay.tpPairedTip' : 'pay.tpPairTip', { b: a.name || '—', d: day(a.date) }))}">${
+        a.on ? '✓ ' : ''}${lbl}</span>`;
     return a.on
       ? `<span class="tp-chip on" title="${esc(t('pay.tpPairedTip',
            { b: a.name || '—', d: day(a.date) }))}">✓ ${lbl}<button type="button"
@@ -2941,12 +2999,52 @@ function tpPairChips(p, may) {
   }).join('') + `</div>`;
 }
 
+/* A VERIFIED SHEET SHUTS THIS SECTION TOO, which the office asked for in one
+   line: *"我evrify了就不能add plot 除非unverify"*.
+
+   THEY ARE RIGHT, AND IT IS THE DRIFT THIS FILE KEEPS FINDING. The Verify &
+   lock strip was built for the eight sheets and every writer on them asks
+   `wrAllows()`; this section was built afterwards and never joined it, so it
+   asked only the PERMISSION (`tp_crew`) and went on taking sends under a
+   signature. Nothing was painted either: the paint toggles `.wr-shut` on the
+   table, the Culling Monitoring buttons and the Seed Planting names bar, and
+   `#tp-send-section` is in none of those -- so the Add button looked live,
+   because it was.
+
+   THE PAINT IS TOGGLED HERE rather than beside the other three, and that is
+   on purpose: this section is drawn by four paths (the full render, the Add
+   toggle, the plot pick and the async load), only one of which goes past the
+   paint block. Toggled where the contents are drawn, the look and the gate
+   cannot come apart.
+
+   THREE THINGS FOLLOW, each a way this half-done would be worse than it was:
+
+   - THE PANEL IS NOT DRAWN AT ALL when shut, never merely greyed. Cancel is
+     a `.btn` and `.wr-shut` takes the pointer off it, so a greyed panel is a
+     form somebody is trapped inside -- which is the very reason `tpAddToggle`
+     is not in FN_NEED.
+   - THE CHIPS KEEP THEIR FACT AND LOSE THEIR GESTURE. A paired ✓ chip says
+     which delivery a send was filled for and nothing else on the row says it,
+     so hiding it loses something a signed month is still read for; the drag,
+     the press and the ✕ go. `.wr-shut` dims it without taking the pointer
+     off, so the hover still answers.
+   - THE CARD STILL SHOWS for somebody who may send, even with nothing sent.
+     The door greyed says it is shut; no door at all says there was never
+     one. */
 function renderTransplantSend() {
   const host = document.getElementById('tp-send-section');
   if (!host) return;
-  if (_payrollView !== 'transplanting') { host.innerHTML = ''; return; }
+  if (_payrollView !== 'transplanting') {
+    host.innerHTML = ''; host.classList.remove('wr-shut'); return;
+  }
   const n = getNursery(), m = getMonth();
   const may = mayDo('tp_crew');
+  /* Its own signature, per nursery and per month, and it FAILS OPEN: a lock
+     module that could not be read answers no verification, so the section is
+     exactly what it was. */
+  const shut = workRecLocked('transplanting');
+  const canSend = may && !shut;
+  host.classList.toggle('wr-shut', shut);
 
   const draw = (body) => { host.innerHTML = body; };
   const data = _tpSendCache;
@@ -2959,7 +3057,7 @@ function renderTransplantSend() {
     return;
   }
 
-  const rows = tpSendRows(data.live, data.nurseryOf, n, data.ledger);
+  const rows = tpSendRows(data.live, data.nurseryOf, n, data.ledger, m);
   /* HIDDEN WHEN NOTHING HAS BEEN SENT, which is right for a section that is
      now a RECORD rather than a prompt: a card reading "nothing sent" every day
      is a card nobody reads on the day it says something else. The same choice
@@ -2983,14 +3081,16 @@ function renderTransplantSend() {
          that plot, which is the other half of what this row says. */
       cells.push(`<tr${sent ? ' style="background:#f8fafc;"' : ''}>
         ${i === 0 ? `<td rowspan="${p.jobs.length}" style="font-weight:800;vertical-align:middle;"
-            ${may ? `ondragover="tpPairDragOver(event,'${esc(p.key)}')"
+            ${canSend ? `ondragover="tpPairDragOver(event,'${esc(p.key)}')"
                     ondragleave="tpPairDragLeave(event)"
                     ondrop="tpPairDrop(event,'${esc(p.key)}')"` : ''}>
-            ${esc(p.plot)}${tpPairChips(p, may)}</td>` : ''}
+            ${esc(p.plot)}${tpPairChips(p, may, shut)}</td>` : ''}
         <td style="text-align:left;${sent ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
         <td style="${sent ? 'color:#64748b;' : ''}">${sent
           ? Number(j.sent).toLocaleString() + tpGotLine(j)
-          : `<span title="${esc(t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`}</td>
+          : `<span title="${esc(j.elsewhere
+              ? t('pay.tpSendOther', { m: j.elsewhere })
+              : t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`}</td>
         <td style="${sent ? 'color:#64748b;' : 'color:var(--text-faint);'}"
             ${sent ? `title="${esc(t('pay.tpSendPaid', { m: j.sentMonth || '—' }))}"` : ''}>${
           sent ? esc(j.sentMonth || '—') : '—'}</td>
@@ -3009,7 +3109,7 @@ function renderTransplantSend() {
     ${data.installed ? '' : `<div style="margin:10px 14px 0;padding:8px 10px;border-radius:8px;
       background:var(--gold-bg);border:1.5px solid var(--gold-border);color:#92400e;
       font-size:11.5px;font-weight:700;">${esc(t('pay.tpSendSetup'))}</div>`}
-    ${_tpAdd.open && may ? tpAddPanelHtml(data, n, m) : ''}
+    ${_tpAdd.open && canSend ? tpAddPanelHtml(data, n, m) : ''}
     ${rows.length ? `<div class="tbl-wrap" style="margin-top:10px;"><table class="sched-table">
       <thead><tr>
         <th style="text-align:left;">${esc(t('pay.plot'))}</th>
@@ -3048,6 +3148,13 @@ function tpAddPlot(v) { _tpAdd.plot = String(v || ''); renderTransplantSend(); }
 function tpAddTick(key, on) { (_tpAdd.jobs[key] || (_tpAdd.jobs[key] = {})).on = !!on; }
 function tpAddQty(key, v)   { (_tpAdd.jobs[key] || (_tpAdd.jobs[key] = {})).qty = String(v || ''); }
 
+/* THIS PANEL IS DELIBERATELY NOT SCOPED TO THE MONTH, where the table above
+   it is. It reads `data.live` straight, so a job sent in ANY month shows here
+   as already sent and cannot be ticked again -- and that greying is the only
+   thing stopping a second send: the unique index is
+   (plot_name, work_type, schedule_month), so the database would accept B9
+   lining a second time under November perfectly happily, and that is one lot
+   of bags paid to two crews. The hover names the month it went under. */
 function tpAddPanelHtml(data, n, m) {
   /* THE PLOTS ARE SEEDLING STOCK OWN LIST, narrowed to this nursery -- the one
      door a plot is added by. Holding trays are out, the rule the ledger half
@@ -3119,6 +3226,11 @@ function tpAddPanelHtml(data, n, m) {
 async function tpAddGo() {
   if (_tpSendBusy) return;
   if (!needDo('tp_crew')) return;
+  /* A VERIFIED SHEET REFUSES -- see the head of renderTransplantSend. The
+     permission first (who you are), then the signature (what state the sheet
+     is in), which is the order every other writer on the eight sheets asks
+     them in. */
+  if (!wrAllows('transplanting')) return;
   const data = _tpSendCache;
   if (!data) return;
   const plot = String(_tpAdd.plot || '').trim();
@@ -3128,7 +3240,9 @@ async function tpAddGo() {
   const n = getNursery(), m = getMonth();
   const out = [], bad = [];
   TP_ADD_JOBS.forEach(key => {
-    if (live && live.jobs[key]) return;          // already sent: never twice
+    /* ALREADY SENT IN ANY MONTH: never twice. Unscoped on purpose -- see the
+       head of tpAddPanelHtml for what a month-scoped test would let through. */
+    if (live && live.jobs[key]) return;
     const d = _tpAdd.jobs[key] || {};
     if (!d.on) return;
     const q = Number(d.qty);
@@ -3191,6 +3305,14 @@ async function tpAddGo() {
 async function tpPairBatch(plotKey, batch, undo) {
   if (_tpSendBusy) return;
   if (!needDo('tp_crew')) return;
+  /* AND SO DOES THIS ONE, though the office named only Add plot. It writes to
+     `nops_transplant_field_records`, which is this sheet's own table, and the
+     sheet's signature means the sheet is closed -- so leaving the one writer
+     out would be a verified sheet with a live drag that changes stored rows,
+     which is the fault being reported, one gesture along. The crew-correction
+     handlers beside it (tpEditStart, tpEditSave) have refused on a verified
+     sheet since the day the strip was built. */
+  if (!wrAllows('transplanting')) return;
   const data = _tpSendCache; if (!data) return;
   const s = data.live[plotKey]; if (!s) return;
   const b = String(batch || '').trim(); if (!b) return;
@@ -4757,6 +4879,19 @@ function _spShowNames(job) {
 function _spNamesOf(st, job) {
   return job === 'hyplug' ? _spHyNames(st) : (st.names || []);
 }
+/* The list a press of Confirm or Remove may CHANGE. Read through
+   _spNamesOf, the hyplug list is a fresh copy whenever the month has no
+   names picked yet (it falls back to the crew), so a name pushed onto it
+   went nowhere and the save wrote the crew back: Confirm did nothing.
+   This makes the month's own array first, starting from what is shown. */
+function _spEditNames(st, job) {
+  if (job === 'hyplug') {
+    if (!st.hyNames || !st.hyNames.length) st.hyNames = _spHyNames(st).slice();
+    return st.hyNames;
+  }
+  if (!Array.isArray(st.names)) st.names = [];
+  return st.names;
+}
 function spOwnColumns(st, job) {
   const own = _spNamesOf(st, job).slice();
   (st.rows || []).forEach(r => {
@@ -4825,7 +4960,7 @@ function renderSeedPlantingPayroll() {
      out, so the screen and the paper read the same way round. */
   const section = (j) => {
     if (_spJobOff(st, j.job)) {
-      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="${span}"><span class="sp-job-name">${esc(t(j.label))}</span>
+      return `<thead><tr><th class="wk-th sp-title sp-title-${j.job}" colspan="5"><span class="sp-job-name">${esc(t(j.label))}</span>
         <span class="sp-off-note">${esc(t('pay.spOffNote', { m }))}</span>
         <button type="button" class="btn btn-sm sp-job-btn" data-sp-add="${j.job}"
           onclick="setSeedPlantingJobOff('${j.job}', false)">${esc(t('pay.spOffAdd'))}</button></th></tr></thead><tbody></tbody>`;
@@ -4840,6 +4975,7 @@ function renderSeedPlantingPayroll() {
     /* This section's own width. Each job is drawn with only its own worker
        columns, so the two sections can differ in width. */
     const bspan = 3 + ownCols.length + 2;
+    const span = bspan;
     /* Each band fills the full width of the sheet: the cells past its own columns
        are an empty filler, so the Seed and the Hyplug bands are the same width.
 
@@ -4851,7 +4987,8 @@ function renderSeedPlantingPayroll() {
        saying two different things. Here every index means one thing in both
        bands -- the three on the left, the shared crew slots, the two on the
        right -- and a slot this band has nobody for is simply blank. */
-    const fill = span > bspan ? `<td class="sp-fill" colspan="${span - bspan}"></td>` : '';
+    /* Each section is its OWN width now (the office: *根据内容调整大小 不需要跟着上面的section*), so there is no filler. */
+    const fill = '';
     const totals = {}; ownCols.forEach(w => totals[w] = 0);
     let qtyTotal = 0;
     let body = '';
@@ -5020,7 +5157,8 @@ function _spAlignColumns() {
     .map(id => document.getElementById(id))
     .filter(tb => tb && tb.querySelector('tr.sp-head'));
   tables.forEach(_spUnpinColumns);
-  if (tables.length < 2) return;      // one band draws itself, as it always did
+  /* Not lined up any more: each section is sized to its own content. */
+  return;      // one band draws itself, as it always did
   /* MEASURE UNSTRETCHED. `min-width:100%` makes a short table fill its card,
      and each table shares that spare width out its OWN way -- so the figures
      read off a stretched table are not natural widths at all, and the max of
@@ -5423,7 +5561,7 @@ function addSeedPlantingWorker(job) {
   const m = getMonth(), st = _spCache[m];
   const el = document.getElementById('sp-new-name-' + job);
   if (!st || st.noTable || !el) return;
-  const list = _spNamesOf(st, job);
+  const list = _spEditNames(st, job);
   const p = _spPk(job);
   const other = document.getElementById('sp-new-name-other-' + job);
   /* EVERY NAME TICKED, in every open group, goes on in one save. Other
@@ -5466,7 +5604,7 @@ function removeSeedPlantingWorker(i, job) {
   /* The list on the box, which is one job's own. A name is only in use on
      that job's figures: the other job keeps its own list and its own
      figures, so it does not stop this name coming off. */
-  const list = _spNamesOf(st, job);
+  const list = _spEditNames(st, job);
   const w = list[i];
   if (w == null) return;
   const used = st.rows.filter(r => {
@@ -7563,6 +7701,7 @@ const I18N = {
     'pay.tpSendErr':'This section could not be read:',
     'pay.tpSendSetup':'Nothing can be sent yet — run shared/RUN_ME_transplant_sends.sql in the Supabase SQL Editor.',
     'pay.tpSendPaid':'Sent under {m}. The figure is locked; the crew can still be corrected on the sheet above.',
+    'pay.tpSendOther':'Already sent, under {m} — open that month to see it.',
     'pay.tpAddOpen':'+ Add plot',
     'pay.tpAddClose':'Close',
     'pay.tpAddPick':'Choose a plot…',
@@ -7821,6 +7960,7 @@ const I18N = {
     'pay.tpSendErr':'Bahagian ini tidak dapat dibaca:',
     'pay.tpSendSetup':'Belum boleh hantar — jalankan shared/RUN_ME_transplant_sends.sql di Supabase SQL Editor.',
     'pay.tpSendPaid':'Dihantar di bawah {m}. Angka dikunci; pekerja masih boleh dibetulkan di helaian di atas.',
+    'pay.tpSendOther':'Sudah dihantar, di bawah {m} — buka bulan itu untuk melihatnya.',
     'pay.tpAddOpen':'+ Tambah plot',
     'pay.tpAddClose':'Tutup',
     'pay.tpAddPick':'Pilih plot…',
@@ -20190,6 +20330,28 @@ function cjOwnKeys() { return customJobs.filter(j => j.sidebar !== false).map(j 
 function payrollViewKeys() { return PAYROLL_VIEW_KEYS.concat(['mata_malam'], cjOwnKeys()); }
 function cjUnder(host) { return customJobs.filter(j => j.sidebar === false && j.under === host); }
 
+/* ── WHICH SIGNATURE AN ADDED JOB FOLLOWS ────────────────────────────────
+   The office, over a SEEDLING INCENTIVE section whose ✓ Check still pressed
+   on a sheet they had just verified: *"seedling incentive 的 check也要锁"*.
+
+   IT IS THE PAGE'S SIGNATURE, NEVER THE JOB'S OWN KEY, and that is the whole
+   fault. An added job drawn as a SECTION is drawn under a host sheet
+   (`cjUnder(_payrollView)`), and the Verify & lock strip at the top of that
+   page signs the HOST — `workrec:transplanting`, say. The section asked
+   `workRecLocked(job.key)`, which is a signature nothing on that page writes
+   and nothing on it can Unlock, so it was never set and the row stayed open
+   under a strip reading ✔ Verified.
+
+   A job with its own side bar entry IS the page, so `under` is absent and
+   this answers its own key — which is what the strip signs there. One rule,
+   both shapes, and the strip on screen is always the one that governs.
+
+   A STALE SIGNATURE UNDER THE JOB'S OWN KEY IS DELIBERATELY IGNORED. A job
+   that had its own entry, was verified, and was then moved under a host
+   carries one — and there is no strip on that page that could lift it, so
+   reading it would be a lock with no way out. */
+const cjLockKey = (job) => (job && job.sidebar === false && job.under) || (job && job.key) || '';
+
 /* The side bar carries an entry for every job that asked for its own. */
 function syncCustomSubnav() {
   const first = document.getElementById('pn-subtab-' + PAYROLL_VIEW_KEYS[0]);
@@ -20246,7 +20408,13 @@ function cjBaseRows(job, n, m) {
   const tkey = _tpPayrollKey(n, m);
   if (_tpRecordsCache[tkey] === undefined) { if (!_tpRecordsLoading[tkey]) loadTransplantRecordsForPayroll(n, m); return null; }
   const byPlot = {};
+  /* ONLY THE TRANSPLANTING JOB ITSELF (Hy Plug to big polybag). A plot whose
+     lining or polybag filling went ahead of the seedlings (B9) has no
+     transplant yet, so it is not a seedling figure ("seedling incentive其实是
+     算Transplanting ... 不可以算b9的号码"). A job answered "nobody did it" is
+     not counted either. */
   transplantingRows(n, m).forEach(r => {
+    if (r.work_type !== 'transplanting' || tpNotDone(r)) return;
     const p = r.plot_name; if (!p) return;
     const b = (byPlot[p] ||= { key: p, plot: p, qty: 0, date: '', batches: new Set() });
     b.qty = Math.max(b.qty, Number(r.source_qty) || 0);
@@ -20293,7 +20461,7 @@ function cjSectionHtml(job, n, m) {
   if (!st || base === null) {
     return { head, body: `<tr><td colspan="${span}" class="cj-empty">${t('pay.loading')}</td></tr>`, foot: '', job, span };
   }
-  const shut = !!st.noTable || workRecLocked(job.key);
+  const shut = !!st.noTable || workRecLocked(cjLockKey(job));
   const saved = st.rows[job.key] || {};
   const totals = {}; wk.forEach(w => { totals[w] = 0; });
   let qtyTotal = 0;
@@ -20348,13 +20516,17 @@ function cjSectionHtml(job, n, m) {
   const foot = `<tr class="jumlah-tr"><td class="th-left" colspan="${lead || 1}">${esc(job.label)} — ${t('pay.totalCap')}</td>
       ${lead ? `<td>${qtyTotal ? qtyTotal.toLocaleString(USAGE_LOCALE) : '—'}</td>` : ''}
       ${wk.map(w => `<td>${capFmt(totals[w])}</td>`).join('')}${perCol ? '<td></td>' : ''}${showRemark ? '<td></td>' : ''}<td></td></tr>`;
-  return { head, body, foot, job, span, noTable: st.noTable, err: st.err };
+  return { head, body, foot, job, span, noTable: st.noTable, err: st.err, shut };
 }
 
 function cjBlockHtml(job, n, m) {
   const s = cjSectionHtml(job, n, m);
+  /* + ADD ROW IS SHUT WITH THE REST. `addCustomJobRow` has always refused on a
+     verified sheet (through `_cjAllowed`), so this is the paint catching up
+     with its own gate — a live button over a refusal reads as a broken one. */
   const add = job.rows === 'manual' && !s.noTable
-    ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '';
+    ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')"${
+        s.shut ? ' disabled' : ''}>+ Add row</button>` : '';
   const warn = s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>`
     : s.err ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(s.err)}</div>` : '';
   return `<div class="cj-block" data-cj="${esc(job.key)}">${warn}
@@ -20386,7 +20558,8 @@ function renderCustomJobPage(job) {
   const extra = document.getElementById('payroll-extra');
   if (extra) {
     extra.innerHTML = (s.noTable ? `<div class="pay-hint pay-hint-warn cj-warn">${esc(job.label)} cannot save yet: run shared/RUN_ME_custom_jobs.sql in Supabase.</div>` : '')
-      + (job.rows === 'manual' && !s.noTable ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')">+ Add row</button>` : '');
+      + (job.rows === 'manual' && !s.noTable ? `<button class="btn btn-sm cj-add" onclick="addCustomJobRow('${esc(job.key)}')"${
+          s.shut ? ' disabled' : ''}>+ Add row</button>` : '');
   }
 }
 
@@ -20415,7 +20588,8 @@ async function _cjPersist(row) {
 }
 function _cjAllowed(job, st, row) {
   if (!job || !st || st.noTable) return false;
-  if (!wrAllows(job.key)) return false;
+  /* THE PAGE'S SIGNATURE, not the job's own key — see cjLockKey. */
+  if (!wrAllows(cjLockKey(job))) return false;
   if (row && row.checked_at) { alert(`${job.label}: this row is Checked. Uncheck it first to change it.`); renderPayroll(); return false; }
   return true;
 }
@@ -20464,7 +20638,7 @@ async function removeCustomJobRow(jobKey, rowKey) {
    formula once somebody has agreed it; Uncheck lets it go again. */
 async function toggleCustomJobCheck(jobKey, rowKey) {
   const { job, n, m, st } = _cjState(jobKey);
-  if (!job || !st || st.noTable || !wrAllows(job.key)) return;
+  if (!job || !st || st.noTable || !wrAllows(cjLockKey(job))) return;
   const row = _cjRowOf(st, jobKey, rowKey, n, m);
   const base = (cjBaseRows(job, n, m) || []).find(r => r.key === rowKey);
   const was = { at: row.checked_at, by: row.checked_by, qty: row.qty };

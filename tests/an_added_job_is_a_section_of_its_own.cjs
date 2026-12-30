@@ -128,8 +128,12 @@ const JOB = { key: 'cj_si1', label: 'Seedlings Incentive', desc: 'Transfer seedl
   sidebar: false, under: 'transplanting', attach: 'separate', rows: 'tp_nursery', cols: {}, split: 'equal' };
 const TP = [
   { id: 1, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'lining', source_qty: 2000, workers: [], work_date: '2026-11-03' },
-  { id: 2, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'spray', source_qty: 2000, workers: [], work_date: '2026-11-04' },
-  { id: 3, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B2', work_type: 'lining', source_qty: 450, workers: [], work_date: '2026-11-05' },
+  { id: 2, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B1', work_type: 'transplanting', source_qty: 2000, workers: [], work_date: '2026-11-04' },
+  { id: 3, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B2', work_type: 'transplanting', source_qty: 450, workers: [], work_date: '2026-11-05' },
+  /* B9: lining and polybag filling went ahead of the seedlings, NO transplant
+     yet, so it is not a seedling figure and must not be counted. */
+  { id: 4, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B9', work_type: 'lining', source_qty: 2592, workers: [], work_date: '2026-11-06' },
+  { id: 5, schedule_month: 'Nov 2026', nursery_name: 'BNN', plot_name: 'B9', work_type: 'polybag_fill', source_qty: 2592, workers: [], work_date: '2026-11-06' },
 ];
 async function open(browser, db) {
   const b = await boot(browser, db, 'payroll');
@@ -138,6 +142,7 @@ async function open(browser, db) {
     _localWorkers.BNN = ['Andi', 'Ayub']; workers.BNN = ['Andi', 'Ayub'];
     if (!NURSERY_PLOTS.BNN.includes('B1')) NURSERY_PLOTS.BNN.push('B1');
     if (!NURSERY_PLOTS.BNN.includes('B2')) NURSERY_PLOTS.BNN.push('B2');
+    if (!NURSERY_PLOTS.BNN.includes('B9')) NURSERY_PLOTS.BNN.push('B9');
     switchPayrollView('transplanting');
   }).catch(() => {});
   await b.page.waitForTimeout(800);
@@ -191,7 +196,7 @@ async function open(browser, db) {
     check('the section is under the sheet, not in its table, named with its description', sec && sec.head,
       ['Seedlings Incentive', 'Transfer seedling to big polybag']);
     check('…and is not part of the Transplanting table', sec && sec.inSheet, false);
-    check('one row for the nursery: every plot on the Transplanting sheet added up, each plot once', sec && sec.row,
+    check('one row for the nursery: the Transplanting job of every plot added up, each plot once, B9 (lining only) left out', sec && sec.row,
       [['Batu Niah Nursery', '2,450']]);
     check('no page errors', errs, []);
     await page.close();
@@ -255,6 +260,116 @@ async function open(browser, db) {
         [...document.querySelectorAll('#cj-sections input')].every(i => i.disabled)]), [true, true, true]);
     check('no page errors', errs, []);
     await page.close();
+  }
+
+  /* ── 6 · A VERIFIED SHEET SHUTS THE SECTION UNDER IT ──────────────────
+     The office, over a SEEDLING INCENTIVE section whose ✓ Check still
+     pressed on a sheet they had just verified: *"seedling incentive 的 check
+     也要锁"*.
+
+     THE SECTION ASKED THE WRONG SIGNATURE. A job drawn under a host sheet
+     is drawn by `cjUnder(_payrollView)`, and the Verify & lock strip at the
+     top of that page signs the HOST — `workrec:transplanting`. The section
+     asked `workRecLocked(job.key)`, a signature nothing on that page writes
+     and nothing on it can Unlock, so it was never set.
+
+     EVERY CHECK IS A PAIR AND THE CONTROL COMES FIRST: an unverified sheet
+     must still press and still write, and the table must still be readable
+     once shut — without those a build that disabled everything, or one that
+     drew nothing, passes the lot. */
+  console.log('— 6. a verified sheet shuts the section under it');
+  {
+    const VER = (sheet, scope) => ({ month: '2026-11', sheet, scope,
+      verified_by: 'esther@mjmnursery.com', verified_at: '2026-11-28T02:00:00Z' });
+    const withVer = (vers, job) => {
+      const d = db();
+      if (job) d.nops_maint_config[0].txt_value = JSON.stringify([Object.assign({}, JOB, job)]);
+      d.mjmnpayroll_verifications = vers;
+      return d;
+    };
+    /* The section as a finger meets it: can the Check be pressed, and is
+       every box on the row still keyable. */
+    const SHUT = () => {
+      const b = document.querySelector('#cj-sections .cj-block');
+      if (!b) return 'no section drawn';
+      const chk = b.querySelector('button.btn-check');
+      return { check: chk ? !!chk.disabled : 'no Check button',
+               boxes: [...b.querySelectorAll('tbody input')].every(i => i.disabled) };
+    };
+    const WROTE = () => (window.__WRITES || []).filter(x => x[0] === 'nops_custom_job_rows').length;
+
+    /* ── CONTROL ───────────────────────────────────────────────────── */
+    const a = await open(browser, withVer([]));
+    check('CONTROL - an open sheet leaves the section pressable',
+      await ev(a.page, SHUT), { check: false, boxes: false });
+    await ev(a.page, () => toggleCustomJobCheck('cj_si1', 'nursery'));
+    await a.page.waitForTimeout(300);
+    check('CONTROL - and the Check writes', await ev(a.page, WROTE), 1);
+    await a.page.close();
+
+    /* ── 我evrify了 ────────────────────────────────────────────────── */
+    const b = await open(browser, withVer([VER('workrec:transplanting', 'BNN')]));
+    check('verifying Transplanting shuts the Seedlings Incentive under it',
+      await ev(b.page, SHUT), { check: true, boxes: true });
+    await ev(b.page, () => { toggleCustomJobCheck('cj_si1', 'nursery');
+                             setCustomJobWorker('cj_si1', 'nursery', 'Andi', 1); });
+    await b.page.waitForTimeout(500);
+    check('and neither the Check nor a tick writes from the console',
+      await ev(b.page, WROTE), 0);
+    check('the refusal names the sheet that is signed, not the added job',
+      (b.errs || []).some(e => /Transplanting/.test(e) && /Unlock/.test(e)
+                            && !/Seedlings Incentive/.test(e)), true);
+    /* A signed-off month is a thing people go on reading. */
+    check('CONTROL - the row and its figure are still drawn',
+      await ev(b.page, () => [...document.querySelectorAll('#cj-sections tbody tr')]
+        .map(tr => [...tr.children].slice(0, 2).map(td => td.firstChild.textContent.trim()))),
+      [['Batu Niah Nursery', '2,450']]);
+    await b.page.close();
+
+    /* ── 除非unverify ──────────────────────────────────────────────── */
+    const c = await open(browser, withVer([VER('workrec:transplanting', 'BNN')]));
+    await ev(c.page, () => unverifyWorkRec());
+    await c.page.waitForFunction(() => !(window.__DB.mjmnpayroll_verifications || []).length,
+      { timeout: 8000 }).catch(() => {});
+    await c.page.waitForTimeout(400);
+    check('Unlock opens it again', await ev(c.page, SHUT), { check: false, boxes: false });
+    await c.page.close();
+
+    /* ── IT IS THAT SHEET, AND NOTHING WIDER ───────────────────────── */
+    const d = await open(browser, withVer([VER('workrec:seed_planting', 'BNN')]));
+    check('CONTROL - another sheet verified leaves it open',
+      await ev(d.page, SHUT), { check: false, boxes: false });
+    await d.page.close();
+
+    /* A STALE SIGNATURE UNDER THE JOB'S OWN KEY IS IGNORED, deliberately:
+       there is no strip on this page that could lift it, so reading it
+       would be a lock with no way out. */
+    const e = await open(browser, withVer([VER('workrec:cj_si1', 'BNN')]));
+    check('and a signature under the job own key does NOT shut a section',
+      await ev(e.page, SHUT), { check: false, boxes: false });
+    await e.page.close();
+
+    /* ── WITH ITS OWN ENTRY THE JOB *IS* THE PAGE ──────────────────── */
+    const own = { sidebar: true, under: null, rows: 'manual', cols: { plot: true }, split: 'each' };
+    const f = await open(browser, withVer([VER('workrec:cj_si1', 'BNN')], own));
+    await ev(f.page, () => switchPayrollView('cj_si1'));
+    await f.page.waitForTimeout(400);
+    check('a job with its own side bar entry follows its OWN key',
+      await ev(f.page, () => {
+        const add = document.querySelector('#payroll-extra .cj-add');
+        return { addShut: add ? !!add.disabled : 'no + Add row' };
+      }), { addShut: true });
+    await f.page.close();
+
+    const g = await open(browser, withVer([VER('workrec:transplanting', 'BNN')], own));
+    await ev(g.page, () => switchPayrollView('cj_si1'));
+    await g.page.waitForTimeout(400);
+    check('CONTROL - and the HOST key does not reach it there',
+      await ev(g.page, () => {
+        const add = document.querySelector('#payroll-extra .cj-add');
+        return { addShut: add ? !!add.disabled : 'no + Add row' };
+      }), { addShut: false });
+    await g.page.close();
   }
 
   await browser.close();

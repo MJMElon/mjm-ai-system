@@ -164,6 +164,13 @@ async function boot(browser, db) {
   {
     const MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const now = new Date(); const M = `${MS[now.getMonth()]} ${now.getFullYear()}`;
+    /* THE HEADING FOLLOWS THE SAME CLOCK THE ROWS ARE FILED UNDER. It was
+       written out as "November 2026" against rows filed under whatever month
+       the run happens in, so this went red on the 1st of December over a
+       change it was never about -- the clock trap this repository already
+       names one suite along. The month is still asserted; it is simply
+       derived from the fixture rather than typed beside it. */
+    const MFULL = `${now.toLocaleString('en-GB', { month: 'long' })} ${now.getFullYear()}`;
     const SI = { key: 'cj_si1', label: 'Seedlings Incentive', desc: 'Transfer seedling to big polybag',
       sidebar: false, under: 'transplanting', attach: 'separate', rows: 'tp_nursery', cols: {}, split: 'equal' };
     const base = (rates) => ({
@@ -189,7 +196,7 @@ async function boot(browser, db) {
     const ga = await read(a.page);
     check('the checked row is on the Transplanting claim, the unchecked one is not', ga.rows,
       [['Andi', '1,225', '—', '—'], ['Ayub', '1,225', '—', '—']]);
-    check('…headed like Culling Monitoring', ga.head, 'Seedlings Incentive — Checked — BNN — Batu Niah · November 2026');
+    check('…headed like Culling Monitoring', ga.head, `Seedlings Incentive — Checked — BNN — Batu Niah · ${MFULL}`);
     check('…in a section of its own directly under Culling Monitoring', ga.underCull, true);
     check('…and with no piece rate it says so and pays nothing', [ga.norate, ga.monthly], [true, []]);
     check('no page errors', a.errs, []);
