@@ -14668,7 +14668,7 @@ function _rfPlotBatches(plot, tarikh, jenis) {
     if (!(p.qty > 0)) return;
     const k = PlotMovement.batchKey(p.batch);
     if (!label[k]) label[k] = p.batch;
-    if (net[k] === undefined) net[k] = p.qty;
+    if (!(net[k] > 0)) net[k] = p.qty;   // all-time net nought, standing on the date
   });
   return Object.keys(net).filter((k) => net[k] > 0).sort()
     .map((k) => ({ key: k, label: label[k] }));
