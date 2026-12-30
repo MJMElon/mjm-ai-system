@@ -126,6 +126,11 @@ async function boot(browser, db, opts) {
            database never made, and every check that re-reads afterwards --
            which is all of them -- would be asking about nothing. */
         if (st.op === 'update') { o.forEach(r => Object.assign(r, st.patch)); return { data: o, error: null }; }
+        /* AND SO DOES THE DELETE, for the same reason: Unlock IS a delete, and
+           a stub that recorded one and kept the row would re-read the same
+           verification and report a sheet still shut -- which reads as the
+           unlock being broken rather than the stub being blunt. */
+        if (st.op === 'delete') { window.__DB[table] = tbl().filter(r => !match(r)); return { data: o, error: null }; }
         return st.single ? { data: o[0] || null, error: null } : { data: o, error: null };
       };
       const q = new Proxy({}, { get(_, p) {
@@ -155,6 +160,11 @@ async function boot(browser, db, opts) {
         if (p === 'update' || p === 'upsert') return (patch) => {
           (window.__WRITES = window.__WRITES || []).push([p, table, patch]);
           st.op = 'update'; st.patch = patch;
+          return q;
+        };
+        if (p === 'delete') return () => {
+          (window.__WRITES = window.__WRITES || []).push(['delete', table, null]);
+          st.op = 'delete';
           return q;
         };
         return () => q;
@@ -787,6 +797,167 @@ const ADD = () => {
       check('a month with nothing sent in it draws no rows', (aJan || {}).rows, 0);
       yes('and the card and its one door are still there', (aJan || {}).card && (aJan || {}).open);
       await jan.page.close();
+    }
+
+    /* ── 6g · A VERIFIED SHEET SHUTS IT ──────────────────────────────────
+       The office, in one line: *"我evrify了就不能add plot 除非unverify"*.
+
+       THE VERIFY STRIP WAS BUILT FOR THE EIGHT SHEETS AND THIS SECTION NEVER
+       JOINED IT. Every other writer on them asks `wrAllows()`; this one asked
+       only the permission, and nothing painted it either -- `#tp-send-section`
+       is a SIBLING of the table in the markup, so `.wr-shut` never reached it
+       and the Add button looked live because it was.
+
+       EVERY CHECK HERE IS A PAIR, AND THE CONTROL COMES FIRST. An unverified
+       sheet must still send, still pair, still carry a pressable door -- or a
+       build that simply refused everything, or one that drew nothing at all,
+       passes the whole section. The four that pass on BOTH builds are those
+       controls; that is what they are for.
+
+       MEASURED, NEVER READ OFF THE CLASS. `plot_maintenance_styles.css` is
+       the page own stylesheet and is served from localhost, so the computed
+       `pointer-events` is the honest question: a class says what somebody
+       meant, a dead pointer is what the office finger meets. */
+    console.log('\n-- 6g - A VERIFIED SHEET SHUTS IT: 我evrify了就不能add plot --');
+    {
+      const VER = (sheet, scope) => ({ month: BOOT_YM, sheet, scope,
+        verified_by: 'esther@mjmnursery.com', verified_at: '2026-12-20T02:00:00Z' });
+      /* B9 sent, plus an arrival, so the pairing chips are on the row as well
+         as the Add door -- both are writes and both have to be asked. */
+      const SENT9 = () => freshDb({
+        nops_transplant_sends: THREE('B9'),
+        shared_inventory_logs: [...LEDGER.map(r => Object.assign({}, r)),
+          { plot_name: 'B9', batch_name: '280', quantity_change: -800,
+            transaction_type: 'Transplanted', transaction_date: '2027-01-15' }],
+      });
+      const SHUT9 = (sheet, scope) => Object.assign(SENT9(),
+        { mjmnpayroll_verifications: [VER(sheet || 'workrec:transplanting', scope || 'BNN')] });
+      /* The door as a finger meets it: drawn, and can it be pressed. */
+      const DOOR = () => {
+        const b = document.querySelector('#tp-send-section #tp-add-open');
+        if (!b) return 'no Add button on the section';
+        const cs = getComputedStyle(b);
+        return { dead: cs.pointerEvents === 'none', dim: Number(cs.opacity) < 0.9 };
+      };
+      const WROTE = () => (window.__WRITES || [])
+        .filter(w => /nops_transplant/.test(w[1])).map(w => w[0] + ' ' + w[1]);
+      /* THE SECTION OWN TABLE, with the Add panel left out. `SECTION` reads
+         every tbody row of the section, and the panel is a table too -- so on
+         a build that still draws it this check would report eight rows and
+         read as the TABLE having changed, which is a control failing for a
+         reason it is not about. */
+      const TABLE = (want) => {
+        const h = document.getElementById('tp-send-section');
+        if (!h) return 'no #tp-send-section on the page';
+        const first = (el) => { const n = el && el.childNodes[0];
+          return ((n && n.nodeType === 3 ? n.textContent : (el || {}).textContent) || '').trim(); };
+        let plot = '';
+        return [...h.querySelectorAll('tbody tr')]
+          .filter(tr => !tr.closest('#tp-add-panel'))
+          .map(tr => { const c = [...tr.children];
+            if (c[0] && c[0].hasAttribute('rowspan')) plot = first(c[0]);
+            return { plot, line: first(c[c.length - 3]) + ' ' + first(c[c.length - 2]) }; })
+          /* NAMED BY PLOT, because the console press above LANDS on a build
+             with no gate: B7 then has rows of its own and this control would
+             fail for that rather than for the table having changed. */
+          .filter(r => r.plot === want).map(r => r.line);
+      };
+
+      /* A REAL PRESS, with a job ticked and a figure on it. Asked of a plot
+         with nothing sent, because `tpAddGo` skips a job that has gone -- so
+         the first version of this, which ticked nothing, was refused for
+         having nothing ticked and passed on BOTH builds saying nothing. */
+      const TRY = () => { _tpAdd = { open: true, plot: 'B7',
+        jobs: { blanket_spray: { on: true, qty: '500' } } }; tpAddGo(); };
+      const WENT = () => (window.__DB.nops_transplant_sends || [])
+        .filter(r => r.plot_name === 'B7').map(r => r.work_type + ':' + r.qty);
+
+      /* ── the door ─────────────────────────────────────────────────── */
+      const open = await boot(browser, SENT9());
+      check('CONTROL - an open sheet carries a door that can be pressed',
+            await ev(open.page, DOOR), { dead: false, dim: false });
+      await ev(open.page, TRY);
+      await open.page.waitForTimeout(700);
+      check('CONTROL - and the send goes in', await ev(open.page, WENT), ['blanket_spray:500']);
+      await open.page.close();
+
+      const shut = await boot(browser, SHUT9());
+      check('a verified sheet carries the same door, greyed and dead',
+            await ev(shut.page, DOOR), { dead: true, dim: true });
+
+      /* ── the gate, called straight out of the console ──────────────── */
+      await ev(shut.page, TRY);
+      await shut.page.waitForTimeout(700);
+      check('and the same press from the console sends nothing', await ev(shut.page, WENT), []);
+      check('nothing whatever was written', await ev(shut.page, WROTE), []);
+      yes('the refusal names the sheet and the way back',
+          (shut.dialogs || []).some(d => /Transplanting/i.test(d) && /Unlock/i.test(d)));
+
+      /* NOT DRAWN, never merely greyed: `.wr-shut` takes the pointer off
+         Cancel, so a greyed panel is a form nobody can leave. */
+      await ev(shut.page, () => { _tpAdd = { open: true, plot: 'B9', jobs: {} };
+                                  renderTransplantSend(); });
+      await shut.page.waitForTimeout(400);
+      yes('the Add panel is not drawn at all on a verified sheet',
+          !(await ev(shut.page, ADD) || {}).panel);
+
+      /* ── the pairing ──────────────────────────────────────────────── */
+      check('the chip is still DRAWN -- it says which delivery, and the row does not',
+            await ev(shut.page, CHIPS), [{ text: '280 · 800', on: false, drag: false }]);
+      yes('and the plot cell is no longer a drop target',
+          await ev(shut.page, () =>
+            !document.querySelector('#tp-send-section td[ondrop^="tpPairDrop"]')));
+      await ev(shut.page, () => { tpPairBatch('B9', '280'); });
+      await shut.page.waitForTimeout(700);
+      check('pairing from the console writes nothing either', await ev(shut.page, WROTE), []);
+
+      /* ── what must NOT change ──────────────────────────────────────── */
+      /* ALL FOUR ROWS, the dash on transplanting included: a signed-off month
+         is a thing people go on reading, so only the controls are dimmed. */
+      check('CONTROL - the table is still every row and every figure',
+            await ev(shut.page, TABLE, 'B9'),
+            ['Blanket Spray 1,000', 'Lining & Arranging Polybag 15" x 18" 1,000',
+             'Polybag Filling 15" x 18" 1,000',
+             'Transplanting (Hy Plug to big polybag) —']);
+
+      check('no page error', shut.errs, []);
+      await shut.page.close();
+
+      /* ── 除非unverify ──────────────────────────────────────────────────
+         ON A PAGE OF ITS OWN, because the console presses above LAND on a
+         build with no gate: the chip comes back paired there and this check
+         would fail for that rather than for the unlock. A cascade is honest
+         and it is not what this one is about. */
+      const back = await boot(browser, SHUT9());
+      await ev(back.page, () => unverifyWorkRec());
+      await back.page.waitForFunction(
+        () => !(window.__DB.mjmnpayroll_verifications || []).length, { timeout: 8000 }).catch(() => {});
+      await back.page.waitForTimeout(500);
+      check('Unlock puts the door back', await ev(back.page, DOOR), { dead: false, dim: false });
+      check('and the gesture with it',
+            await ev(back.page, CHIPS), [{ text: '280 · 800', on: false, drag: true }]);
+      check('no page error on the unlock', back.errs, []);
+      await back.page.close();
+
+      /* ── IT IS THIS SHEET AND THIS NURSERY, and nothing wider ──────── */
+      const other = await boot(browser, SHUT9('workrec:pd', 'BNN'));
+      check('CONTROL - another SHEET verified leaves this one open',
+            await ev(other.page, DOOR), { dead: false, dim: false });
+      await other.page.close();
+
+      const away = await boot(browser, SHUT9('workrec:transplanting', 'UNN1'));
+      check('CONTROL - and another NURSERY verified leaves this one open',
+            await ev(away.page, DOOR), { dead: false, dim: false });
+      await away.page.close();
+
+      /* FAIL OPEN. A lock module that could not read its tables answers no
+         verification, so the section is exactly what it was. */
+      const blind = await boot(browser, Object.assign(SHUT9(),
+        { __MISSING: ['mjmnpayroll_month_locks', 'mjmnpayroll_lock_days',
+                      'mjmnpayroll_verifications'] }));
+      check('a lock that cannot be read shuts nothing',
+            await ev(blind.page, DOOR), { dead: false, dim: false });
+      await blind.page.close();
     }
 
     /* ── 7 · THE SOURCE ──────────────────────────────────────────────── */

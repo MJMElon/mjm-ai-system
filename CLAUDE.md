@@ -8531,6 +8531,77 @@ the 1st of January over a change it was never about, the clock trap this file
 already names one screen along. The month is pinned (`BOOT_YM`, an `opts
 .month`) and `THIS_MONTH` is read off it rather than off `new Date()`.
 
+####### AND A VERIFIED SHEET SHUTS IT: 我evrify了就不能add plot 除非unverify
+
+**THE VERIFY STRIP WAS BUILT FOR THE EIGHT SHEETS AND THIS SECTION NEVER
+JOINED IT.** Every writer on those sheets asks `wrAllows()` — the crew
+correction (`tpEditStart`, `tpEditSave`), the Checked tick, every tick on
+every tab — and this section was built afterwards, so it asked only the
+PERMISSION (`tp_crew`, through `FN_NEED` and its own `needDo`) and went on
+taking sends and pairings under a signature.
+
+**AND NOTHING PAINTED IT EITHER, which is a fact about the MARKUP rather than
+about the renderer:** `#tp-send-section` is a SIBLING of `#payroll-table` in
+`nursery_ops_maintenance.html`, and the paint toggles `.wr-shut` on the
+table, `#payroll-extra` and `#payroll-names` — so the class never reached it
+and the Add button looked live, because it was.
+
+**THE PAINT IS TOGGLED IN `renderTransplantSend` rather than beside the other
+three**, and that is the decision rather than a detail of it: this section is
+drawn by FOUR paths — the full render, the Add toggle, the plot pick and the
+async load — and only one of them goes past the paint block. Toggled where the
+contents are drawn, the look and the gate cannot come apart.
+
+Six things in it, and four are rules this file already has:
+
+- **THE PANEL IS NOT DRAWN AT ALL when shut, never merely greyed.** Cancel is
+  a `.btn` and `.wr-shut` takes the pointer off it, so a greyed panel is a
+  form somebody is trapped inside — which is the very reason `tpAddToggle` is
+  not in `FN_NEED`.
+- **THE CHIPS KEEP THEIR FACT AND LOSE THEIR GESTURE**, and `shut` is
+  therefore not `may` read a second time. `tpPairChips`' own rule is *a chip
+  that cannot be acted on is a fact already in the hover under the figure* —
+  true for a login with no tick and NOT true here: a paired ✓ chip says which
+  delivery the bags were filled for and nothing else on the row says it. So
+  the chip stays and the drag, the press and the ✕ go. `.wr-shut .tp-chip`
+  dims it **without taking the pointer off**, so the hover still answers; the
+  plot cell drops its `ondrop` with the rest.
+- **THE PAIRING IS GATED THOUGH THE OFFICE NAMED ONLY ADD.** It writes to
+  `nops_transplant_field_records`, which is this sheet's own table, and the
+  signature means the sheet is closed — so leaving the one writer out would be
+  a verified sheet with a live drag that changes stored rows, the fault being
+  reported one gesture along. **This does not overrule the Checked rule**
+  (*"这边lock的只有capacity 但是是哪一个工人做的 还是可以改"*): that is a
+  per-ROW tick and this is the SHEET's own signature, which has shut the crew
+  correction since the day the strip was built.
+- **IT FAILS OPEN.** `workRecLockRow` answers null where the lock module could
+  not read its tables, so a dropped read leaves the section exactly as it was.
+- **IT IS THIS SHEET AND THIS NURSERY.** The key is `(ym, workrec:
+  transplanting, nursery)`, so a verified P & D leaves this open and so does
+  another nursery's Transplanting — the three CONTROLS at the foot of the
+  test.
+- **THE CARD STILL SHOWS for somebody who may send, even with nothing sent.**
+  The door greyed says it is shut; no door at all says there was never one.
+
+**Nothing to run in the database.** The whole of it is on the screen.
+
+`tests/three_jobs_go_ahead_of_the_verify.cjs` section 6g is 17 checks and
+**8 fail on the previous build**, each by NAME. **EVERY CHECK IS A PAIR AND
+THE CONTROL COMES FIRST**: an open sheet must still carry a pressable door
+and the press must still SEND — the first version of that one ticked nothing,
+so `tpAddGo` refused it for having nothing ticked and it passed on both
+builds saying nothing. **It is MEASURED and never read off the class**
+(`getComputedStyle(...).pointerEvents`), because `plot_maintenance_styles
+.css` is the page's own and is served locally: a class says what somebody
+meant, a dead pointer is what the office's finger meets. Two of its readers
+had to be narrowed so a CONTROL could not fail on a cascade — the table check
+is scoped BY PLOT and skips `#tp-add-panel`, and the Unlock half runs on a
+page of its own, because on a build with no gate the console presses above it
+land. **And the harness stub had to learn `delete`**, Unlock being one: a stub
+that recorded it and kept the row re-reads the same verification and reports a
+sheet still shut, which reads as the unlock being broken rather than the stub
+being blunt.
+
 ######## AND THE SHEET READ A DASH, because the phone took a record off itself
 
 The office, over this very sheet — B6 reading 9,054 on all four jobs, B9

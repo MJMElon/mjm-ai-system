@@ -2968,8 +2968,15 @@ function tpGotLine(j) {
 /* THE ARRIVALS, under the plot name, one chip each.
    AN UNPAIRED ONE IS THE GESTURE and a paired one is the way back. Both are
    drawn for somebody who may send and NEITHER for anybody else: a chip that
-   cannot be acted on is a fact already in the hover under the figure. */
-function tpPairChips(p, may) {
+   cannot be acted on is a fact already in the hover under the figure.
+
+   A VERIFIED SHEET IS THE ONE CASE WHERE THAT LAST SENTENCE DOES NOT HOLD, so
+   `shut` is not simply `may` read again: a paired ✓ chip says which delivery
+   the bags were filled for and the hover under the figure does NOT say it, so
+   the chip stays and only the gesture goes. An unpaired one keeps its figure
+   and its date the same way. Dimmed by `.wr-shut` on the section, which does
+   not take the pointer off a chip, so the hover still answers. */
+function tpPairChips(p, may, shut) {
   const list = (p && p.arrivals) || [];
   if (!may || !list.length) return '';
   const day = d => { try { return new Date(String(d).slice(0, 10)).toLocaleDateString('en-MY'); }
@@ -2977,6 +2984,9 @@ function tpPairChips(p, may) {
   return `<div class="tp-pair-chips">` + list.map(a => {
     const lbl = esc((a.name || '—') + ' · ' + Number(a.qty).toLocaleString());
     const q = (s) => String(s).replace(/'/g, '&#39;');
+    if (shut) return `<span class="tp-chip${a.on ? ' on' : ''}" title="${esc(t(a.on
+        ? 'pay.tpPairedTip' : 'pay.tpPairTip', { b: a.name || '—', d: day(a.date) }))}">${
+        a.on ? '✓ ' : ''}${lbl}</span>`;
     return a.on
       ? `<span class="tp-chip on" title="${esc(t('pay.tpPairedTip',
            { b: a.name || '—', d: day(a.date) }))}">✓ ${lbl}<button type="button"
@@ -2989,12 +2999,52 @@ function tpPairChips(p, may) {
   }).join('') + `</div>`;
 }
 
+/* A VERIFIED SHEET SHUTS THIS SECTION TOO, which the office asked for in one
+   line: *"我evrify了就不能add plot 除非unverify"*.
+
+   THEY ARE RIGHT, AND IT IS THE DRIFT THIS FILE KEEPS FINDING. The Verify &
+   lock strip was built for the eight sheets and every writer on them asks
+   `wrAllows()`; this section was built afterwards and never joined it, so it
+   asked only the PERMISSION (`tp_crew`) and went on taking sends under a
+   signature. Nothing was painted either: the paint toggles `.wr-shut` on the
+   table, the Culling Monitoring buttons and the Seed Planting names bar, and
+   `#tp-send-section` is in none of those -- so the Add button looked live,
+   because it was.
+
+   THE PAINT IS TOGGLED HERE rather than beside the other three, and that is
+   on purpose: this section is drawn by four paths (the full render, the Add
+   toggle, the plot pick and the async load), only one of which goes past the
+   paint block. Toggled where the contents are drawn, the look and the gate
+   cannot come apart.
+
+   THREE THINGS FOLLOW, each a way this half-done would be worse than it was:
+
+   - THE PANEL IS NOT DRAWN AT ALL when shut, never merely greyed. Cancel is
+     a `.btn` and `.wr-shut` takes the pointer off it, so a greyed panel is a
+     form somebody is trapped inside -- which is the very reason `tpAddToggle`
+     is not in FN_NEED.
+   - THE CHIPS KEEP THEIR FACT AND LOSE THEIR GESTURE. A paired ✓ chip says
+     which delivery a send was filled for and nothing else on the row says it,
+     so hiding it loses something a signed month is still read for; the drag,
+     the press and the ✕ go. `.wr-shut` dims it without taking the pointer
+     off, so the hover still answers.
+   - THE CARD STILL SHOWS for somebody who may send, even with nothing sent.
+     The door greyed says it is shut; no door at all says there was never
+     one. */
 function renderTransplantSend() {
   const host = document.getElementById('tp-send-section');
   if (!host) return;
-  if (_payrollView !== 'transplanting') { host.innerHTML = ''; return; }
+  if (_payrollView !== 'transplanting') {
+    host.innerHTML = ''; host.classList.remove('wr-shut'); return;
+  }
   const n = getNursery(), m = getMonth();
   const may = mayDo('tp_crew');
+  /* Its own signature, per nursery and per month, and it FAILS OPEN: a lock
+     module that could not be read answers no verification, so the section is
+     exactly what it was. */
+  const shut = workRecLocked('transplanting');
+  const canSend = may && !shut;
+  host.classList.toggle('wr-shut', shut);
 
   const draw = (body) => { host.innerHTML = body; };
   const data = _tpSendCache;
@@ -3031,10 +3081,10 @@ function renderTransplantSend() {
          that plot, which is the other half of what this row says. */
       cells.push(`<tr${sent ? ' style="background:#f8fafc;"' : ''}>
         ${i === 0 ? `<td rowspan="${p.jobs.length}" style="font-weight:800;vertical-align:middle;"
-            ${may ? `ondragover="tpPairDragOver(event,'${esc(p.key)}')"
+            ${canSend ? `ondragover="tpPairDragOver(event,'${esc(p.key)}')"
                     ondragleave="tpPairDragLeave(event)"
                     ondrop="tpPairDrop(event,'${esc(p.key)}')"` : ''}>
-            ${esc(p.plot)}${tpPairChips(p, may)}</td>` : ''}
+            ${esc(p.plot)}${tpPairChips(p, may, shut)}</td>` : ''}
         <td style="text-align:left;${sent ? 'color:#64748b;' : ''}">${esc(j.label)}</td>
         <td style="${sent ? 'color:#64748b;' : ''}">${sent
           ? Number(j.sent).toLocaleString() + tpGotLine(j)
@@ -3059,7 +3109,7 @@ function renderTransplantSend() {
     ${data.installed ? '' : `<div style="margin:10px 14px 0;padding:8px 10px;border-radius:8px;
       background:var(--gold-bg);border:1.5px solid var(--gold-border);color:#92400e;
       font-size:11.5px;font-weight:700;">${esc(t('pay.tpSendSetup'))}</div>`}
-    ${_tpAdd.open && may ? tpAddPanelHtml(data, n, m) : ''}
+    ${_tpAdd.open && canSend ? tpAddPanelHtml(data, n, m) : ''}
     ${rows.length ? `<div class="tbl-wrap" style="margin-top:10px;"><table class="sched-table">
       <thead><tr>
         <th style="text-align:left;">${esc(t('pay.plot'))}</th>
@@ -3176,6 +3226,11 @@ function tpAddPanelHtml(data, n, m) {
 async function tpAddGo() {
   if (_tpSendBusy) return;
   if (!needDo('tp_crew')) return;
+  /* A VERIFIED SHEET REFUSES -- see the head of renderTransplantSend. The
+     permission first (who you are), then the signature (what state the sheet
+     is in), which is the order every other writer on the eight sheets asks
+     them in. */
+  if (!wrAllows('transplanting')) return;
   const data = _tpSendCache;
   if (!data) return;
   const plot = String(_tpAdd.plot || '').trim();
@@ -3250,6 +3305,14 @@ async function tpAddGo() {
 async function tpPairBatch(plotKey, batch, undo) {
   if (_tpSendBusy) return;
   if (!needDo('tp_crew')) return;
+  /* AND SO DOES THIS ONE, though the office named only Add plot. It writes to
+     `nops_transplant_field_records`, which is this sheet's own table, and the
+     sheet's signature means the sheet is closed -- so leaving the one writer
+     out would be a verified sheet with a live drag that changes stored rows,
+     which is the fault being reported, one gesture along. The crew-correction
+     handlers beside it (tpEditStart, tpEditSave) have refused on a verified
+     sheet since the day the strip was built. */
+  if (!wrAllows('transplanting')) return;
   const data = _tpSendCache; if (!data) return;
   const s = data.live[plotKey]; if (!s) return;
   const b = String(batch || '').trim(); if (!b) return;
