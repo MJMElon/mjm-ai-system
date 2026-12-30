@@ -49,7 +49,8 @@ async function boot(browser, opts) {
   });
   await page.addInitScript((o) => {
     window.__PDFS = []; window.__WRITES = []; window.__NAMES = []; window.__MOVES = []; window.__CONFIG = [];
-    const db = { config: (o.config || []).slice(), saved: o.saved.slice(), names: o.names.slice(), moves: (o.moves || []).slice() };
+    const db = { config: (o.config || []).slice(), saved: o.saved.slice(), names: o.names.slice(),
+                 moves: (o.moves || []).slice(), vers: (o.vers || []).slice() };
     window.__DB = db;
     const fin = (v) => typeof v === 'number' && isFinite(v);
     const guard = (m, a) => a.forEach((v, i) => {
@@ -90,6 +91,17 @@ async function boot(browser, opts) {
       if (table === 'nops_seed_planting_names') {
         if (st.op === 'upsert') { window.__NAMES.push({ row: st.row, opt: st.opt }); return { data: null, error: null }; }
         return { data: db.names.filter(r => (st.in.month || []).includes(r.month)), error: null };
+      }
+      /* The sheet's own signature. The lock module reads all three of its
+         tables with a plain select('*'); the other two answer empty, which
+         is a month nobody has locked. A delete is what Unlock sends. */
+      if (table === 'mjmnpayroll_verifications') {
+        if (st.op === 'delete') {
+          db.vers = db.vers.filter(v => !(v.month === st.eq.month && v.sheet === st.eq.sheet
+                                          && (v.scope || '') === (st.eq.scope || '')));
+          return { data: null, error: null };
+        }
+        return { data: db.vers.slice(), error: null };
       }
       if (table === 'nops_seed_planting_batch_month') {
         if (st.op === 'upsert') {
@@ -597,6 +609,108 @@ const sheetOf = (page) => page.evaluate((ids) => {
        ((await sheetOf(f.page)).sections[1] || {}).off],
       [true, 0, false]);
     await f.page.close();
+  }
+
+  /* ── 10. A VERIFIED SHEET SHUTS BOTH BANDS ─────────────────────────────
+     The office, over a verified Pre Nursery sheet: *"底下的soil filling to
+     hyplug的remove from this month 和 edit worker也要灰色掉不能按after
+     verify"*.
+
+     The Hyplug band is a CARD OF ITS OWN (`#sp-hy-wrap`), inserted after
+     the Seed Planting card, so `.wr-shut` — which the paint block toggles
+     on `#payroll-table`, `#payroll-extra` and `#payroll-names` — never
+     reached it: the Seed band's own Edit workers went grey and the
+     identical pair under it stayed bright.
+
+     IT IS MEASURED, NEVER READ OFF THE CLASS. A class says what somebody
+     meant; `pointer-events` is what the office's finger meets, and this
+     page's stylesheet is served locally so the real rule answers.
+
+     SECTION 10a IS THE CONTROL AND THE REST MEANS NOTHING WITHOUT IT: an
+     unverified sheet must still carry pressable buttons on both bands and
+     a press must still open the names box, or a build that greyed
+     everything, or drew nothing at all, would pass every check below.   */
+  {
+    console.log('\n— 10. A verified sheet shuts both bands');
+    const VERS = [{ month: '2026-10', sheet: 'workrec:seed_planting', scope: 'PN',
+                    verified_by: 'esther@mjmnursery.com', verified_at: '2026-12-30T02:00:00Z' }];
+    /* The two buttons the office named, by the band they are on. A button
+       that is not drawn answers so by name rather than reading as dead. */
+    const DOOR = (page) => page.evaluate(() => {
+      const one = (sel) => {
+        const b = document.querySelector(sel);
+        if (!b) return 'no such button';
+        const s = getComputedStyle(b);
+        return s.pointerEvents === 'none' && Number(s.opacity) < 1 ? 'dead'
+             : s.pointerEvents === 'none' ? 'no pointer' : 'live';
+      };
+      const hy = document.getElementById('sp-hy-wrap');
+      return {
+        card: !!(hy && hy.classList.contains('wr-shut')),
+        remove: one('[data-sp-remove="hyplug"]'),
+        editHy: one('[data-sp-edit="hyplug"]'),
+        editSeed: one('[data-sp-edit="seed"]'),
+      };
+    });
+    const WROTE = (page) => page.evaluate(() =>
+      window.__CONFIG.length + window.__WRITES.length + window.__NAMES.length + window.__MOVES.length);
+
+    /* 10a. THE CONTROL. */
+    const a = await boot(browser, { logs: LOGS, saved, names, noTable: false });
+    check('CONTROL · an unverified sheet carries both buttons, live, on both bands',
+      await DOOR(a.page), { card: false, remove: 'live', editHy: 'live', editSeed: 'live' });
+    await a.page.click('[data-sp-edit="hyplug"]');
+    await a.page.waitForTimeout(300);
+    check('CONTROL · …and pressing Edit workers really opens the names box',
+      await a.page.evaluate(() => document.querySelectorAll('tr.sp-names-row').length > 0), true);
+    check('CONTROL · no page errors there', a.errs, []);
+    await a.page.close();
+
+    /* 10b. VERIFIED: the office's own two buttons, and the Seed band's. */
+    const b = await boot(browser, { logs: LOGS, saved, names, noTable: false, vers: VERS });
+    check('the strip reads verified', await b.page.evaluate(() =>
+      (document.getElementById('vb-workrec') || {}).className || ''), 'verify-bar verify-done');
+    check('✕ Remove for this month and Edit workers are BOTH dead on the soil filling band',
+      await DOOR(b.page), { card: true, remove: 'dead', editHy: 'dead', editSeed: 'dead' });
+
+    /* The office still has to READ the sheet: a lock takes the gestures,
+       never the figures. */
+    const sv = await sheetOf(b.page);
+    check('…and the sheet is still every row and every figure, both bands',
+      [sv.sections.length, sv.sections[0].body.length, sv.sections[1].body.length,
+       sv.sections[1].foot.slice(0, 3)],
+      [2, 2, 2, ['Soil Filling to Hyplug — Total (Capacity)', '3,800', '—']]);
+
+    /* THE PAINT IS NOT THE GATE: called straight out of the console. */
+    await b.page.evaluate(() => setSeedPlantingJobOff('hyplug', true));
+    await b.page.evaluate(() => removeSeedPlantingWorker(0, 'hyplug'));
+    await b.page.evaluate(() => toggleSeedPlantingCheck('hyplug', 0));
+    await b.page.waitForTimeout(300);
+    check('a console call writes nothing, whichever writer it is', await WROTE(b.page), 0);
+    check('…and the refusal names Seed Planting, which is the sheet that was signed',
+      b.dialogs.some(x => /Seed Planting/i.test(x) && /Unlock/i.test(x)), true);
+    check('…and the band is still there, not removed', ((await sheetOf(b.page)).sections[1] || {}).off, false);
+    check('no page errors there', b.errs, []);
+    await b.page.close();
+
+    /* 10c. UNLOCK PUTS BOTH BANDS BACK. */
+    const c = await boot(browser, { logs: LOGS, saved, names, noTable: false, vers: VERS });
+    check('shut before Unlock', (await DOOR(c.page)).remove, 'dead');
+    await c.page.evaluate(() => unverifyWorkRec());
+    await c.page.waitForTimeout(600);
+    check('Unlock opens the soil filling band with the sheet',
+      await DOOR(c.page), { card: false, remove: 'live', editHy: 'live', editSeed: 'live' });
+    await c.page.close();
+
+    /* 10d. ANOTHER SHEET'S SIGNATURE LEAVES THIS ONE OPEN — the lock is per
+       sheet, which is what lets the office sign P & D and go on keying the
+       Pre Nursery. */
+    const d2 = await boot(browser, { logs: LOGS, saved, names, noTable: false,
+      vers: [{ month: '2026-10', sheet: 'workrec:pd', scope: 'UNN2',
+               verified_by: 'esther@mjmnursery.com', verified_at: '2026-12-30T02:00:00Z' }] });
+    check('a verified P & D does not shut the Pre Nursery sheet',
+      await DOOR(d2.page), { card: false, remove: 'live', editHy: 'live', editSeed: 'live' });
+    await d2.page.close();
   }
 
   await browser.close();
