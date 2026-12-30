@@ -9964,6 +9964,19 @@ function _chemMatched(row, list, ambiguous) {
   });
 }
 
+/* THE WALKS A ROW SHOWS when several rows share one round (P & D: Antracol
+   and Cyper on the same plot in Round 1). The round group holds every walk of
+   that round, so each row used to show all of them. Where the row names a
+   chemical that has its own group, the row shows only that chemical's walks.
+   Otherwise it keeps the whole round, as before. Only the walks change here;
+   the links and the ticks are still the round's. */
+function _rowWalks(r, g, idx, ambiguous) {
+  const whole = (g && g.tracks || []).slice();
+  if (!ambiguous || !_chemKey(r && r.racun)) return whole;
+  const cg = idx && idx.__byChem && idx.__byChem[_fieldChemKey(r.jenis, r.plot, r.racun)];
+  return cg ? (cg.tracks || []).slice() : whole;
+}
+
 function applyFieldRecords(nursery, monthLbl) {
   const idx = fieldRecordIndex(monthLbl);
   const plots = NURSERY_PLOTS[nursery] || [];
@@ -10178,8 +10191,9 @@ function applyFieldRecords(nursery, monthLbl) {
        link goes, so an unverified or deleted record cannot leave a verdict
        pointing at nothing. */
     r._fieldIds = g.ids.slice();
-    // The walks on those records, for the Track Record column.
-    r._fieldTracks = (g.tracks || []).slice();
+    // The walks on those records, for the Track Record column. Where several
+    // rows share this round, each shows the walks of its own chemical.
+    r._fieldTracks = _rowWalks(r, g, idx, (roundRows[key] || 0) > 1);
     /* THE FIELD FILLS AN EMPTY CELL. IT NEVER WRITES OVER A FULL ONE.
 
        It used to keep ownership of a cell it had filled — _fromFieldDate on
