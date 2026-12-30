@@ -14647,7 +14647,7 @@ function togRec(id,f){ const r=records.find(x=>x.id===id); if(_recLocked(r)) ret
    the plot); unticking one leaves it out. Nothing is typed. The hidden
    #rf-batch keeps the value the save and the linked quantity already read. */
 let _rfBatchPick = null;   // { plot, ticked: Set of batch keys }
-function _rfPlotBatches(plot) {
+function _rfPlotBatches(plot, tarikh, jenis) {
   const pk = plot ? PlotMovement.plotKey(plot) : '';
   if (!pk || !PlotMovement.ready()) return [];
   const net = {}, label = {};
@@ -14655,6 +14655,20 @@ function _rfPlotBatches(plot) {
     if (e.plotKey !== pk) return;
     label[e.batchKey] = label[e.batchKey] || e.batch || e.batchKey;
     net[e.batchKey] = (net[e.batchKey] || 0) + PlotMovement.signed(e.type, e.qty);
+  });
+  /* THE SAME BATCHES THE PREVIEW COUNTS. A batch can have nothing standing
+     over its whole life and still have seedlings standing ON THE WORK DATE —
+     252 on N11 was sold and 3rd culled later, so its all-time net is nought,
+     yet the preview (which counts as at the work date) reads 117 of it. The
+     box must offer the batches the preview is adding up, or a batch shows in
+     the figure with no tick to take it out. */
+  const link = PlotMovement.linkedQty(plot, '', tarikh || '',
+    PlotMovement.qtyOpts({ jenis: jenis || '', exclBal: _rfExclBal }));
+  (link && link.perBatch || []).forEach((p) => {
+    if (!(p.qty > 0)) return;
+    const k = PlotMovement.batchKey(p.batch);
+    if (!label[k]) label[k] = p.batch;
+    if (net[k] === undefined) net[k] = p.qty;
   });
   return Object.keys(net).filter((k) => net[k] > 0).sort()
     .map((k) => ({ key: k, label: label[k] }));
@@ -14665,13 +14679,18 @@ function _rfBatchSync(reset, savedText) {
   const box = document.getElementById('rf-batch-ticks');
   if (!box) return;
   const plot = (document.getElementById('rf-plot')?.value || '').trim();
+  const tarikh = document.getElementById('rf-tarikh')?.value || '';
+  const jenis = document.getElementById('rf-jenis')?.value || '';
+  /* A DATE CHANGE keeps the ticks the office already made: only a new plot,
+     or a record being opened, starts the ticks over. */
   if (reset || !_rfBatchPick || _rfBatchPick.plot !== plot) {
-    const names = _rfPlotBatches(plot);
+    const names = _rfPlotBatches(plot, tarikh, jenis);
     const saved = PlotMovement.batchList(savedText || '');
     _rfBatchPick = { plot, ticked: new Set(saved.length ? saved : names.map((n) => n.key)) };
   }
   const pick = _rfBatchPick;
-  const names = _rfPlotBatches(plot);
+  pick.tarikh = tarikh; pick.jenis = jenis;
+  const names = _rfPlotBatches(plot, pick.tarikh, pick.jenis);
   const keys = names.map((n) => n.key);
   /* A batch the record holds that the plot no longer lists stays ticked and
      visible, so an old record never silently loses one. */
@@ -14693,7 +14712,7 @@ function _rfBatchWrite() {
   const hid = document.getElementById('rf-batch');
   const pick = _rfBatchPick;
   if (!hid || !pick) return;
-  const names = _rfPlotBatches(pick.plot);
+  const names = _rfPlotBatches(pick.plot, pick.tarikh, pick.jenis);
   const keys = names.map((n) => n.key);
   const extra = [...pick.ticked].filter((k) => !keys.includes(k));
   const everyListed = keys.every((k) => pick.ticked.has(k)) && extra.length === 0;
