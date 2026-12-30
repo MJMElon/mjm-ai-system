@@ -6146,8 +6146,10 @@ function downloadPayrollPDF(opts) {
     const rows = st.rows, saved = st.saved;
     const fig = v => v ? Number(v).toLocaleString('en-MY') : '';
 
+    /* EVERY WORKER ON ONE PAGE -- *"print的时候 全部worker要在同一页"*. The
+       workers are never split across pages any more; with many of them the
+       fixed columns give back room first, then the figures shrink to fit. */
     const W_DATE = 24, W_BATCH = 24, W_QTY = 24, W_SUM = 26;
-    const FIX = W_DATE + W_BATCH + W_QTY + W_SUM;
 
     let started = false;
     SP_JOBS.filter(j => !_spJobOff(st, j.job)).forEach((j) => {
@@ -6157,18 +6159,17 @@ function downloadPayrollPDF(opts) {
          paper must do the same -- the union of both lists here put the
          sowing's names over the soil filling and the other way round. */
       const cols = spOwnColumns(st, job);
-      const per = Math.max(1, Math.floor((CONTENT_W - FIX) / 12));
-      const chunks = [];
-      for (let i = 0; i < cols.length; i += per) chunks.push(cols.slice(i, i + per));
-      chunks.forEach((chunk, ci) => {
+      const chunks = [cols];
+      chunks.forEach((chunk) => {
         if (started) newPage();
         started = true;
-        const part = chunks.length > 1
-          ? `${t('pay.workersRange')} ${ci * per + 1}–${ci * per + chunk.length} ${t('pay.ofTotal')} ${cols.length}`
-          : '';
+        const part = '';
         let y = titleBlock(label, part);
-        const wkW = (CONTENT_W - FIX) / chunk.length;
-        const widths = [W_DATE, W_BATCH, W_QTY, ...chunk.map(() => wkW), W_SUM];
+        const tight = chunk.length && (CONTENT_W - (W_DATE + W_BATCH + W_QTY + W_SUM)) / chunk.length < 12;
+        const fw = tight ? [19, 13, 19, 21] : [W_DATE, W_BATCH, W_QTY, W_SUM];
+        const FIX = fw[0] + fw[1] + fw[2] + fw[3];
+        const wkW = chunk.length ? (CONTENT_W - FIX) / chunk.length : 0;
+        const widths = [fw[0], fw[1], fw[2], ...chunk.map(() => wkW), fw[3]];
         const xs = []; let x = MARGIN;
         widths.forEach(w => { xs.push(x); x += w; });
         const iSum = widths.length - 1;
