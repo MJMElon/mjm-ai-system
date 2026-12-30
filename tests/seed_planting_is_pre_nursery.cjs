@@ -276,10 +276,12 @@ const sheetOf = (page) => page.evaluate((ids) => {
   check('…and the soil filling is the section under it, over the same batches',
     [sh.sections.length, sec2().band, sec2().body.map(r => r[1])],
     [2, 'Soil Filling to Hyplug', ['278', '279']]);
-  check('…with its OWN worker columns, and padded out to the sheet width',
+  /* NOT PADDED any more: each section is sized to its own content
+     (the office: 根据内容调整大小 不需要跟着上面的section). */
+  check('…with its OWN worker columns, and NOT padded out to the sheet width',
     [sec2().head.length < sh.head.length,
      await page.evaluate(() => !!document.querySelector('#sp-hy-table td.sp-fill, #sp-hy-table th.sp-fill'))],
-    [true, true]);
+    [true, false]);
   check('…and its own quantity heading, since it is holes and not seeds',
     [sh.head[2], sec2().head[2]], ['Qty planted', 'Qty to fill']);
 

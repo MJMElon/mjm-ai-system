@@ -2347,7 +2347,8 @@ tr.sp-job-off .sp-off-note{font-weight:500;font-size:11px;margin-left:8px;color:
 .tf-own{font-size:12px;color:#64748b;margin-top:4px;}
 
 #sp-hy-wrap{margin-top:16px;}
-#sp-hy-table{width:100%;}
+#sp-hy-table{width:auto !important;min-width:0 !important;}
+#sp-hy-wrap{width:fit-content;max-width:100%;}
 /* Mengisi Tanah ke Hyplug has its own colour, so it reads as a different job
    from Seed Planting above it. */
 #payroll-table tbody tr.sp-job-row.sp-job-hyplug > td.sp-job,
@@ -2502,3 +2503,12 @@ th.wk-th.sp-title{text-align:left !important;}
 /* The plot cell is the drop target, so the drag reads as putting the delivery
    onto the plot it went into. */
 #tp-send-section td.tp-pair-over{background:#f0fdf4;outline:2px dashed #86efac;outline-offset:-3px;}
+
+/* Seed Planting & Hyplug: the Edit / Done / Remove buttons and the worker
+   picker sit at the LEFT, next to what they act on. The table can be wider
+   than the screen, and pushed to the far right they were only reachable by
+   scrolling sideways (the office: "我要划到很后面才能edit"). */
+.sp-title-bar{justify-content:flex-start;position:sticky;left:12px;width:max-content;max-width:calc(100vw - 80px);}
+.sp-title-acts{margin-left:14px;}
+tr.sp-names-row > td > .sp-names{position:sticky;left:12px;width:max-content;max-width:calc(100vw - 340px);}
+tr.sp-names-row > td .sp-names-add{margin-left:14px;}
