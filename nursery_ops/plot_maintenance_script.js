@@ -1109,7 +1109,9 @@ function syncJobNurseries() {
   const box = document.getElementById('nursery-circles');
   if (!box) return;
   const onPayroll = !!document.querySelector('#tab-payroll.tab-panel.active');
-  const allowed = onPayroll ? jobNurseries(_payrollView) : MAINT_NURSERIES.slice();
+  /* Work Records is the main nursery's list: the Pre Nursery is drawn only on
+     Worker Activity, where a job decides it. */
+  const allowed = onPayroll ? jobNurseries(_payrollView) : MAINT_NURSERIES.filter(n => n !== 'PN');
   box.querySelectorAll('.nursery-circle').forEach(b => {
     b.style.display = allowed.includes(b.dataset.n) ? '' : 'none';
   });
