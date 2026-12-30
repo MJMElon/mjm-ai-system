@@ -9973,8 +9973,12 @@ function _chemMatched(row, list, ambiguous) {
 function _rowWalks(r, g, idx, ambiguous) {
   const whole = (g && g.tracks || []).slice();
   if (!ambiguous || !_chemKey(r && r.racun)) return whole;
-  const cg = idx && idx.__byChem && idx.__byChem[_fieldChemKey(r.jenis, r.plot, r.racun)];
-  return cg ? (cg.tracks || []).slice() : whole;
+  // Only the walks of THIS round that carry this row's chemical. The chemical
+  // index is month-wide, so it would pull in the other weeks' walks too.
+  const want = _fieldChemKey(r.jenis, r.plot, r.racun);
+  const same = (g && Array.isArray(g.list) ? g.list : [])
+    .filter(f => _fieldChemKey(f.jenis || r.jenis, f.plot_name || r.plot, f.chemical) === want);
+  return same.length ? _fieldTracks(same).tracks : whole;
 }
 
 function applyFieldRecords(nursery, monthLbl) {
