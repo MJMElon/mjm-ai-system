@@ -2502,3 +2502,12 @@ th.wk-th.sp-title{text-align:left !important;}
 /* The plot cell is the drop target, so the drag reads as putting the delivery
    onto the plot it went into. */
 #tp-send-section td.tp-pair-over{background:#f0fdf4;outline:2px dashed #86efac;outline-offset:-3px;}
+
+/* Seed Planting & Hyplug: the Edit / Done / Remove buttons and the worker
+   picker sit at the LEFT, next to what they act on. The table can be wider
+   than the screen, and pushed to the far right they were only reachable by
+   scrolling sideways (the office: "我要划到很后面才能edit"). */
+.sp-title-bar{justify-content:flex-start;position:sticky;left:12px;width:max-content;max-width:calc(100vw - 80px);}
+.sp-title-acts{margin-left:14px;}
+tr.sp-names-row > td > .sp-names{position:sticky;left:12px;width:max-content;max-width:calc(100vw - 340px);}
+tr.sp-names-row > td .sp-names-add{margin-left:14px;}
