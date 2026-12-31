@@ -54,7 +54,7 @@
   if (v === '1' || (v === null && window.innerWidth < 1200)) document.documentElement.classList.add('np-collapsed');
 } catch (e) {} })();
 </script>
-<link rel="stylesheet" href="npayroll_styles.css?v=56">
+<link rel="stylesheet" href="npayroll_styles.css?v=57">
     <script src="../shared/shared_cf_select.js"></script>
 <link rel="stylesheet" href="../shared/shared_responsive.css?v=1">
 <script src="../shared/shared_page_memory.js?v=2"></script>
@@ -434,10 +434,13 @@
       <div class="verify-bar" id="vb-seedplant"></div>
       <!-- THE SUMMARY THE OFFICE ASKED FOR — *"我要像transplanting那样，上边
            有summary 有batch, amount, total workdone"*. The same `.pt-glance`
-           ribbon the Transplanting claim opens with, asked of this sheet's
-           own unit: a card per BATCH, because the batches are what this
-           sheet's columns are. See renderPreNurseryGlance(). -->
-      <div id="seedplant-glance" class="pt-glance"></div>
+           ribbon the Transplanting claim opens with, and like that one a
+           card per JOB: *"我要batch重复 工作不重复"*. The batches are listed
+           INSIDE each card, a line apiece. `pn-glance` only widens the
+           column so a horizontal batch line has room for its figure; the
+           cards themselves are `.pt-card`, shared with every other ribbon
+           on this page. See renderPreNurseryGlance(). -->
+      <div id="seedplant-glance" class="pt-glance pn-glance"></div>
       <!-- A BATCH A ROW, A PLANTER A COLUMN — *"我要横向的 batch是row 工人是
            column"*. The money each planter is owed moved out of their row and
            into the foot of their column with the turn; `renderSeedPlanting`
@@ -679,7 +682,7 @@
   </div>
 </div>
 
-<script src="npayroll_script.js?v=174"></script>
+<script src="npayroll_script.js?v=175"></script>
 
 <!-- Nelos floating To-Do dock — the round button in the corner.
      See shared/shared_nelos_dock.js -->

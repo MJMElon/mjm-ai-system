@@ -805,53 +805,47 @@ function preNurseryClaim(recs, rateOf) {
      that is entirely HELD still is, because a claim short of work reads
      exactly like a quiet month. */
   const shown = jobs.filter(j => j.claim.people.length || j.claim.held.length);
-  /* ── THE SUMMARY AT THE TOP IS PER BATCH ─────────────────────────────
+  /* ── THE SUMMARY AT THE TOP IS ONE CARD PER JOB ──────────────────────
      *"Payroll那里的seed planting我要像transplanting那样，上边有summary 有
      batch, amount, total workdone"*. Transplanting opens with one card per
-     JOB -- its label, its capacity, and `Total Workdone (RM)`. This sheet's
-     COLUMNS are the batches, so the same ribbon asked of this sheet is one
-     card per BATCH, which is the unit the office named.
+     JOB -- its label, its capacity, and `Total Workdone (RM)` -- and this
+     sheet now does too, with its batches listed inside each card.
+
+     AT MOST ONE THING MAY REPEAT DOWN THE RIBBON, which is the office's own
+     rule: *"我想要精简 目前batch重复 工作名称重复 最多一个东西重复而已"*. A
+     card per (job, batch) repeats BOTH -- Batch 282 twice and SEED PLANTING
+     four times, which on their own December is eight cards saying four
+     batches and two jobs. Asked which of the two should repeat, they chose:
+     *"我要batch重复 工作不重复"*. So the JOB is the card and the batch is
+     what repeats, once inside each of the two.
 
      IT IS COLLECTED, NEVER RECOMPUTED. Every figure here comes off
-     `j.claim.rows`, which seedPlantingClaim already worked out for the
-     column feet -- so a card cannot disagree with the column under it. Two
-     walks of the same records is the fault this file has a heading about.
+     `j.claim`, which seedPlantingClaim already worked out for the column
+     feet -- so a card cannot disagree with the column under it. Two walks
+     of the same records is the fault this file has a heading about.
 
-     AND A QUANTITY IS NOT ADDED ACROSS THE TWO JOBS ON A CARD, which the
-     office settled in one line over their own November: *"把seed planting
-     和mengisi tanah分开 不要10326 x 2 会看不懂哪里来的"*, over a card reading
-     20,652 above a muted line saying 10,326 twice.
+     AND NOTHING ON A CARD IS SUMMED ACROSS THE TWO JOBS, which is still the
+     rule and is now true by construction: a card IS one job, so there is no
+     second one on it to add. That sentence was settled over their own
+     November -- *"把seed planting和mengisi tanah分开 不要10326 x 2 会看不懂
+     哪里来的"* -- and the reason stands: 10,326 seeds planted and the same
+     10,326 holes filled is one lot of seedlings counted twice, not a count
+     of anything standing anywhere. ACROSS BATCHES it is a real sum, and
+     that one the card carries (`qty`), because 15,569 + 10,321 + 15,327 +
+     10,420 really is 51,637 seeds sown.
 
-     THEY ARE RIGHT ABOUT WHAT THE FIGURE IS. 10,326 seeds were planted and
-     the same 10,326 holes were filled -- 20,652 is not a count of anything
-     standing anywhere, it is one lot of seedlings counted twice because two
-     jobs were done on them. MONEY IS additive (RM 206.52 + RM 278.80 is
-     really RM 485.32) and quantity is not, and a card carrying one of each
-     under one heading cannot say which is which. The muted split line was
-     the screen arguing for a figure that should not have been there, which
-     is the fault this file has a heading about.
+     IT WAS A CARD PER JOB ONCE BEFORE and came off (*"还是上一个版本比较好
+     有四个tile的"*), with the batches squeezed into one muted line under a
+     headline. What differs now is the inside: a line per batch, the day
+     beside it and its figure at the right edge, which is the office's own
+     drawing -- so the number a reader wants is on a line of its own rather
+     than inside a sentence.
 
-     SO A CARD IS ONE JOB ON ONE BATCH (`cards`), ordered by JOB and then by
-     batch -- the same order as the two bands of the sheet underneath, which
-     the office asked for in those words (*"分上下两部分就好"*). Nothing on a
-     card is summed across the jobs, and the cards still add up to exactly
-     what the month pays.
-
-     IT WAS ONE CARD PER JOB, with the batches as a muted line inside it,
-     for an afternoon in between -- *"seed planting 一个， hyplug一个 batch就
-     放在tile里面"*. The office read it and asked for this version back:
-     *"还是上一个版本比较好 有四个tile的"*. They are right about what the
-     ribbon is FOR: a tile is read at a glance, and the figure somebody
-     wants at a glance is one batch of one job, which is the figure the
-     column under it carries. A total of two batches is one more number to
-     take apart before it says anything.
-
-     `byBatch` stays, with `qty` the across-jobs sum, because the SHEET's
-     own grand-total row carries it -- see below, where the two bands
-     stacked above it are what make that sum traceable. */
+     `byBatch` stays, and so does its across-jobs `qty`, because the SHEET's
+     own grand-total row carries that sum -- see below, where the two bands
+     stacked above it are what make it traceable. */
   const bat = {};
   const byBatch = [];
-  const cards = [];
   jobs.forEach(j => j.claim.rows.forEach(r => {
     const b = bat[r.batch] || (bat[r.batch] = { batch: r.batch, date: r.date || '',
       qty: 0, amount: 0, byJob: {} });
@@ -862,21 +856,23 @@ function preNurseryClaim(recs, rateOf) {
     // The planted day is the batch's own and both jobs report it; the
     // earliest stands, so a blank on one of them cannot wipe it.
     if (!b.date || (r.date && String(r.date) < String(b.date))) b.date = r.date || b.date;
-    cards.push({ job: j.job, label: j.label, rate: j.rate, unit: j.unit,
-                 batch: r.batch, date: r.date || '', qty: r.qty, amount: r.amount });
   }));
   byBatch.forEach(b => { delete b._in; });
   /* The column order of the sheet itself -- planted day, then the batch --
-     so a reader going from a card to its column travels in a straight line. */
+     so a reader going from a card's line to its column travels in a
+     straight line. The cards are in `jobs`' own order, which is the order
+     the two bands under them are drawn in. */
   const byDay = (a, b) => String(a.date || '').localeCompare(String(b.date || ''))
     || String(a.batch).localeCompare(String(b.batch), undefined, { numeric: true });
   byBatch.sort(byDay);
-  /* The job order is `jobs`' own, which is the order the bands are drawn
-     in; inside a job the batches are the column order. A stable sort by day
-     is all that is needed, the push above being job by job already. */
-  jobs.forEach((j, n) => cards.forEach(x => { if (x.job === j.job) x._j = n; }));
-  cards.sort((a, b) => a._j - b._j || byDay(a, b));
-  cards.forEach(x => { delete x._j; });
+  /* A JOB WITH NOTHING CHECKED IS NOT A CARD. It has no figures, and a card
+     of dashes over a table that already says the month is empty is the same
+     sentence in a worse place. Held work is named in the note underneath. */
+  const cards = jobs.filter(j => j.claim.rows.length).map(j => ({
+    job: j.job, label: j.label, rate: j.rate, unit: j.unit,
+    qty: j.claim.qty, amount: j.claim.amount,
+    batches: j.claim.rows.slice().sort(byDay).map(r => ({
+      batch: r.batch, date: r.date || '', qty: r.qty, amount: r.amount })) }));
   return { jobs, shown, people: list, byBatch, cards,
            held: jobs.reduce((a, j) => a.concat(j.claim.held.map(h =>
              Object.assign({ _job: j.job, _label: j.label }, h))), []),
@@ -901,27 +897,35 @@ async function loadSeedPlanting(month) {
    copied: one office reads both claims, and a summary that answers the same
    question in a different shape is a shape somebody has to learn twice.
    What differs is the UNIT -- Transplanting's cards are its four jobs, and
-   this sheet is TWO jobs over a row of batches, so a card is ONE JOB ON ONE
-   BATCH. It was one card per job with the batches inside it for an
-   afternoon, and the office asked for this back: *"还是上一个版本比较好 有
-   四个tile的"*.
+   this sheet is TWO jobs over a row of batches, so a card is ONE JOB with
+   its batches listed inside it. It was a card per job per batch until the
+   office counted the repeats and said which of the two should be the one:
+   *"我要batch重复 工作不重复"*.
 
-   Four things in it:
+   Six things in it, and the first four are rules this file already has:
 
      · THE FIGURES ARE `preNurseryClaim`'s, handed in rather than
        re-derived. A card that disagreed with the column foot under it would
        be the worse of the two faults, because the card is what somebody
        reads first.
      · NO QUANTITY IS SUMMED ACROSS THE TWO JOBS -- the office's own
-       sentence, and `preNurseryClaim` has the whole of why. The card names
-       the job it is about, so there is nothing left to split underneath it
-       and `.pt-sub` is not drawn here.
-     · THE BATCH IS THE TOP LINE and the job the second, because the cards
-       run job by job: the job is the same down a whole run and the batch is
-       what varies, so the batch is what somebody is looking for.
+       sentence, and `preNurseryClaim` has the whole of why. It is true by
+       construction now: a card IS one job, so there is no second one on it
+       to add, and `.pt-sub` is not drawn here.
+     · ACROSS BATCHES IT IS A REAL SUM and the card carries it. 15,569 +
+       10,321 + 15,327 + 10,420 is 51,637 seeds sown, which is the figure
+       the band's own Subtotal row under it reads.
      · NOTHING CHECKED DRAWS NOTHING, rather than a row of empty cards.
        The table underneath already says why the month is empty, and a
-       ribbon of dashes over it is the same sentence in a worse place. */
+       ribbon of dashes over it is the same sentence in a worse place.
+     · A BATCH LINE IS HORIZONTAL -- the batch and its day on the left, the
+       figure hard right -- which is the office's own drawing. A list of
+       four batches stacked label-over-figure is eight lines for four
+       facts, and the figures then start in four different places.
+     · THE TOTAL BLOCK IS PUSHED TO THE FOOT (`.pn-card`, a flex column),
+       so the two cards line their money up however many batches each
+       carries. Left to flow, a one-batch card would put its total halfway
+       up the row and the ribbon would read as ragged. */
 function renderPreNurseryGlance(c) {
   const box = document.getElementById('seedplant-glance');
   if (!box) return;
@@ -934,11 +938,23 @@ function renderPreNurseryGlance(c) {
     return isNaN(t) ? String(d) : t.toLocaleDateString('en-MY', { day: '2-digit', month: 'short' });
   };
   box.innerHTML = list.map(x => {
-    const d = dayTxt(x.date);
-    return `<div class="pt-card">
-        <div class="pt-label">Batch ${esc(x.batch)}${d ? ` · ${esc(d)}` : ''}<span class="pt-job">${esc(x.label)}</span></div>
-        <div class="pt-val">${fig(x.qty)}</div>
-        <div class="pt-wd">Total Workdone (RM) : ${money(x.amount)}</div>
+    /* The batch NUMBER and its day, without the word Batch: the card is a
+       list of them, so the word would be on every line of it. */
+    const rows = (x.batches || []).map(b => {
+      const d = dayTxt(b.date);
+      return `<div class="pn-row">
+            <span class="pn-bt">${esc(b.batch)}${d ? ` · ${esc(d)}` : ''}</span>
+            <span class="pn-q">${fig(b.qty)}</span>
+          </div>`;
+    }).join('');
+    return `<div class="pt-card pn-card">
+        <div class="pt-label">${esc(x.label)}</div>
+        <div class="pn-rows">${rows}</div>
+        <div class="pn-tot">
+          <div class="pt-label">Total</div>
+          <div class="pt-val">${fig(x.qty)}</div>
+          <div class="pt-wd"><span>Total Workdone (RM)</span><span>${money(x.amount)}</span></div>
+        </div>
       </div>`;
   }).join('');
 }
@@ -7575,14 +7591,20 @@ function _seedPlantingPDF(how) {
      already learned the hard way, when the four cards the Transplanting
      sheet opens with were nowhere on its form. So the cards the office
      asked for go on this one, the same drawing as `drawCapRibbon` there,
-     off the same `c.byBatch` the screen reads.
+     off the same `c.cards` the screen reads.
 
      IT WRAPS, which is the one thing Transplanting's does not have to do.
-     That sheet has exactly four cards; this one has a card per JOB per
-     BATCH and a month can carry a dozen, which at four to a row is three
-     rows rather than twelve slivers 14mm wide with their money cut off.
-     `CARD_MIN` is what decides how many fit, so the row count follows the
-     paper rather than a number typed here.
+     That sheet has exactly four cards; this one has a card per JOB, which
+     is two today and is however many `PN_JOBS` grows to. `CARD_MIN` is
+     what decides how many fit, so the row count follows the paper rather
+     than a number typed here.
+
+     ONE HEIGHT, OFF THE FULLEST CARD, and the total block sits at the FOOT
+     of it rather than under the last batch -- which is the screen's
+     `margin-top:auto` written in millimetres. A job with one batch beside
+     a job with four would otherwise put its money a third of the way up
+     the row, and a ribbon whose totals do not line up is the one thing a
+     reader running across it cannot do at a glance.
 
      SAID ONCE, on page one, exactly as Transplanting says it: these are the
      month's totals and not this page of them, so repeating them overleaf
@@ -7601,39 +7623,68 @@ function _seedPlantingPDF(how) {
       Math.floor((INNER + GAP) / (CARD_MIN + GAP))));
     const cardW = (INNER - GAP * (perRow - 1)) / perRow, padX = 3;
     const maxW = cardW - padX * 2;
-    /* ONE HEIGHT for every card, so the rows line up. */
-    const cardH = 18;
+    /* ONE HEIGHT for every card, off the one carrying the most batches. */
+    const HEAD_Y = 4.6, ROW_Y0 = 9.6, ROW_H = 4.6, RULE_DY = 2.4,
+          TOT_DY = 4.2, TOT_V_DY = 5.2, WD_DY = 4.4, PAD_B = 1.8;
+    const maxRows = cards.reduce((a, b) => Math.max(a, (b.batches || []).length), 1);
+    const rowsH = (maxRows - 1) * ROW_H;
+    const cardH = ROW_Y0 + rowsH + RULE_DY + TOT_DY + TOT_V_DY + WD_DY + PAD_B;
     /* `fig` reads a nought as a dash, which is right in a table cell and
        wrong on a card the screen prints as 0 -- the two have to agree. */
     const num = v => Number(v || 0).toLocaleString('en-MY');
+    /* A LINE IS THE LABEL LEFT AND THE FIGURE HARD RIGHT, so the figure is
+       fitted FIRST and the label gets whatever room is left: squeezed the
+       other way round, a long batch line would push the number off the
+       card's own edge. */
+    const pair = (lx, rx, by, left, right, lSize, rSize, lMin, rMin) => {
+      doc.setFontSize(rSize); const rw = Math.max(doc.getTextWidth(right), 0);
+      fitLine(left, Math.max(6, rx - lx - rw - 3), lSize, lMin);
+      doc.text(left, lx, by);
+      fitLine(right, maxW, rSize, rMin);
+      doc.text(right, rx, by, { align: 'right' });
+    };
     let yy = top;
     cards.forEach((b, i) => {
       const col = i % perRow;
       if (col === 0 && i) yy += cardH + GAP;
       if (col === 0 && yy + cardH > FLOOR) { doc.addPage(); yy = 25; }
-      const x = MARGIN + col * (cardW + GAP);
+      const x = MARGIN + col * (cardW + GAP), rx = x + cardW - padX;
       doc.setDrawColor(190, 195, 230); doc.setLineWidth(0.25);
       doc.setFillColor(255, 255, 255); doc.rect(x, yy, cardW, cardH, 'FD');
-      const d = dayTxt(b.date);
-      const head = ('BATCH ' + b.batch + (d ? '  ·  ' + d : '')).toUpperCase();
+      /* THE JOB, said once at the top of its own card. */
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(67, 56, 202);
+      const jobTxt = String(b.label || '').toUpperCase();
+      fitLine(jobTxt, maxW, 7, 4.5);
+      doc.text(jobTxt, x + padX, yy + HEAD_Y);
+      /* A LINE PER BATCH: the number and its planted day, then its figure.
+         No word `Batch` -- the card is a list of them, so it would be on
+         every line. */
+      (b.batches || []).forEach((r, n) => {
+        const by = yy + ROW_Y0 + n * ROW_H;
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(110, 110, 130);
+        const d = dayTxt(r.date);
+        const lbl = (String(r.batch) + (d ? '  ·  ' + d : '')).toUpperCase();
+        doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 30, 60);
+        pair(x + padX, rx, by, lbl, num(r.qty), 6, 8, 4, 6);
+        if (n) { doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.15);
+                 doc.line(x + padX, by - ROW_H + 1.3, rx, by - ROW_H + 1.3); }
+      });
+      /* THE TOTAL BLOCK, at the foot: the job's own quantity added across
+         its batches -- a real sum, unlike the one across the two jobs --
+         and under it the money. */
+      const ruleY = yy + cardH - PAD_B - WD_DY - TOT_V_DY - TOT_DY + RULE_DY;
+      doc.setDrawColor(150, 155, 190); doc.setLineWidth(0.3);
+      doc.line(x + padX, ruleY, rx, ruleY);
       doc.setFont('helvetica', 'bold'); doc.setTextColor(110, 110, 130);
-      fitLine(head, maxW, 6.5, 4.5);
-      doc.text(head, x + padX, yy + 4.6);
-      /* WHICH JOB, on its own line. A card is one job on one batch and the
-         two are never added, so the paper has to say which -- the screen's
-         `.pt-job` line, in the place the split line used to sit. */
-      doc.setTextColor(67, 56, 202);
-      const jobTxt = b.label.toUpperCase();
-      fitLine(jobTxt, maxW, 6, 4);
-      doc.text(jobTxt, x + padX, yy + 8.2);
+      fitLine('TOTAL', maxW, 6.5, 4.5);
+      doc.text('TOTAL', x + padX, ruleY + TOT_DY);
       doc.setTextColor(30, 30, 60);
-      const qtyTxt = num(b.qty);
-      fitLine(qtyTxt, maxW, 9.5, 7);
-      doc.text(qtyTxt, x + padX, yy + 13.4);
+      const totTxt = num(b.qty);
+      fitLine(totTxt, maxW, 9.5, 7);
+      doc.text(totTxt, x + padX, ruleY + TOT_DY + TOT_V_DY);
       doc.setFont('helvetica', 'normal'); doc.setTextColor(49, 46, 129);
-      const wdTxt = 'Total Workdone (RM) : ' + money(b.amount);
-      fitLine(wdTxt, maxW, 6.5, 4);
-      doc.text(wdTxt, x + padX, yy + 16.3);
+      pair(x + padX, rx, yy + cardH - PAD_B, 'Total Workdone (RM)', money(b.amount),
+           6.5, 6.5, 4, 5);
     });
     return yy + cardH + 2;
   };

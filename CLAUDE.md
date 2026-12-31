@@ -15029,7 +15029,7 @@ column widths as well, which is a change nobody asked for. **That is the
 paragraph the section below takes back**, and the office is the one who
 asked for it.
 
-##### A TILE IS ONE JOB ON ONE BATCH, and the TOTAL ROW is where the two are added
+##### A TILE IS ONE JOB, and the TOTAL ROW is where the two are added
 
 Two sentences about one screen, and read together they are not the
 contradiction they look like.
@@ -15053,42 +15053,67 @@ screen along. It said `Seed Planting: 10,326` and `Mengisi Tanah ke Hyplug:
 seedlings whose halves happen to be equal. The office read it and asked
 what the number was.
 
-**SO A CARD IS ONE JOB ON ONE BATCH** (`cards`, beside `byBatch`), ordered
-by JOB and then by batch — the same order as the two bands underneath,
-which the office asked for in those words (*"分上下两部分就好"*). The batch
-is the top line because the cards run job by job: the job is the same word
-down a whole run and the batch is what varies.
+**IT WAS A CARD PER (JOB, BATCH) FOR A MONTH, and the office ended that by
+counting the repeats.** Over a ribbon of eight cards on their own December:
+*"我想要精简 目前batch重复 工作名称重复 最多一个东西重复而已 图一是工作
+重复"*, and then, asked which of the two should be the one: *"我要batch重复
+工作不重复"*.
 
-**IT WENT THE OTHER WAY FOR AN AFTERNOON AND CAME BACK, and the reversal
-is the part worth keeping.** It shipped as ONE TILE A JOB with the batches
-as a muted line inside it — *"seed planting 一个， hyplug一个 batch就放在
-tile里面"* — which is Transplanting's own ribbon exactly and reads
-perfectly well on paper. The office saw it and answered in one line:
-*"还是上一个版本比较好 有四个tile的"*.
+**AT MOST ONE THING MAY REPEAT DOWN A RIBBON, which is their rule and is a
+better one than either layout it settles.** A card per (job, batch) repeats
+BOTH — Batch 282 twice and SEED PLANTING four times — so four batches and
+two jobs come out as eight cards saying six things. A card per JOB repeats
+only the batch, inside each of the two.
 
-**THEY ARE RIGHT ABOUT WHAT A TILE IS FOR.** It is read at a glance, and
-the figure somebody wants at a glance is one batch of one job — which is
-the figure the column under it carries, so the eye travels in a straight
-line from the ribbon to the sheet. A tile reading 20,534 is a total of two
-batches: one more number to take apart before it says anything, with the
-parts set small underneath it in the place with the least room for them.
-The argument FOR one tile a job was that it matches Transplanting; the
-argument against is that this sheet's columns are batches and that one's
-are not.
+**SO A CARD IS ONE JOB** (`cards`, built off `j.claim` beside `byBatch`), in
+`jobs`' own order, which is the order the two bands underneath are drawn in
+(*"分上下两部分就好"*). Inside it is **a line per batch** — the number and
+its planted day on the left, the figure hard right — then the job's own
+total at the foot. That inner layout is the office's own drawing, sent with
+the words **横向扁平式设计**.
 
-Four things in it:
+**THIS AXIS HAD SHIPPED ONCE BEFORE AND CAME OFF**, which is worth knowing
+before anybody reads the two as the same decision. That version put the
+batches in ONE MUTED LINE under a headline figure — *"seed planting 一个，
+hyplug一个 batch就放在tile里面"* — and the office took it back: *"还是上一
+个版本比较好 有四个tile的"*. What was wrong with it was the INSIDE, not the
+axis: a batch's figure was inside a sentence rather than on a line of its
+own, so the number somebody wanted at a glance had to be picked out of
+prose. A line apiece with the figures in one column is what makes the same
+axis read.
+
+Seven things in it, and four are rules this file already has:
 
 - **NOTHING ON A CARD IS SUMMED ACROSS THE JOBS**, which is the office's
-  own first sentence, and the test asks it of their own number: 7,760 must
-  be on no tile.
-- **THE CARDS ADD UP TO EXACTLY WHAT THE MONTH PAYS**, which the test
-  asserts rather than trusting — the card is read first and a ribbon that
-  disagreed with the sheet under it is the worse of the two faults.
-- **THE CARDS ARE IN `jobs`' OWN ORDER**, which is the order the bands are
-  drawn in, so the ribbon and the sheet read top to bottom the same way.
-- **A HELD BATCH IS ON NO CARD** — 279 is keyed and not Checked, so it pays
-  nothing, and a summary that counted it would be the one figure on the
-  page claiming money the claim underneath does not pay.
+  own first sentence and is now true BY CONSTRUCTION: a card is one job, so
+  there is no second one on it to add. The test still asks it of their own
+  number — 7,760 must be nowhere on the ribbon.
+- **ACROSS BATCHES IT IS A REAL SUM and the card carries it.** 15,569 +
+  10,321 + 15,327 + 10,420 is 51,637 seeds sown, which is a count of
+  something; the band's own Subtotal row under it reads the same figure.
+  That is the whole difference between the two sums, and it is why a job
+  can be a tile where a batch could not carry a headline.
+- **THE CARDS ADD UP TO EXACTLY WHAT THE MONTH PAYS**, and so do the LINES
+  inside each card — a job whose batch lines did not come to its own total
+  would be the ribbon arguing with itself. Both are asserted rather than
+  trusted, the card being what somebody reads first.
+- **THE TOTAL BLOCK IS PUSHED TO THE FOOT** (`.pn-card`, a flex column; on
+  paper, one height off the fullest card and the total drawn at
+  `cardH - PAD_B`). The two cards carry different numbers of batches, so
+  left to flow a one-batch card would put its money a third of the way up
+  the row and the ribbon would read as ragged.
+- **THE WORD `Batch` IS NOT ON EVERY LINE.** The card is a list of them,
+  so it would be said four times to say nothing; the number and its day are
+  what tell the lines apart. The test asserts the absence.
+- **A HELD BATCH IS ON NO CARD, AND A JOB WITH NOTHING CHECKED IS NO CARD**
+  — 279 is keyed and not Checked, so it pays nothing, and a summary that
+  counted it would be the one figure on the page claiming money the claim
+  underneath does not pay.
+- **`.pt-job` IS GONE**, not left in the stylesheet: it was the job's line
+  inside the old batch label, and a class nothing applies is a class
+  somebody draws again. `.pn-bt` is in `.pt-label`'s own selector lists
+  rather than carrying a copy of them, so the two cannot drift — and it is
+  in the PHONE TYPE FLOOR list with it.
 
 **AND THEN THE OPPOSITE, ON THE ROW BELOW, AND IT IS NOT A CONTRADICTION:
 THE DIFFERENCE IS WHERE THE SUM IS READ.** The PRE NURSERY TOTAL row's
@@ -15158,16 +15183,19 @@ either, and the commit that carried them also carried a parallel session's
 work on three other files.
 
 **Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
-.cjs` is 70 checks and **17 of them failed on the build before the total
-row carried its batches**, each by NAME — every reader is guarded and the
-screen reads answer `'no #seedplant-table on the page'` rather than
-throwing. Its section 6 is the total row and the shared columns; the PDF
-half is COUNTED rather than read by position, because the jsPDF stub
-records lines and not cells: 7,760 is on no tile, so its one appearance IS
-the grand total, and the em dash is drawn ten times where it was four,
-which is the shared columns filling the Hyplug band in. `SHOT=/path.png`
-draws the tab as the office sees it, which is how every one of these
-layouts was judged — a check cannot read a layout.
+.cjs` is 73 checks — **17 failed on the build before the total row carried
+its batches, and 9 on the build whose ribbon was a card per (job, batch)**,
+each by NAME, every reader guarded and the screen reads answering `'no
+#seedplant-glance on the page'` rather than throwing. Its section 6 is the
+total row and the shared columns; the PDF half is COUNTED rather than read
+by position, because the jsPDF stub records lines and not cells: 7,760 is
+on no tile, so its one appearance IS the grand total, and the em dash is
+drawn ten times where it was four, which is the shared columns filling the
+Hyplug band in. **The "said once" check cannot be counted on the money**
+(`RM 137.20` is also the band's own Subtotal and should be) — it is counted
+on `Total Workdone (RM)` and on a batch line, which the ribbon alone draws.
+`SHOT=/path.png` draws the tab as the office sees it, which is how every
+one of these layouts was judged — a check cannot read a layout.
 
 ##### AND THE TWO BANDS DID NOT LINE UP, because they are two TABLES
 

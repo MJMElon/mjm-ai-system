@@ -617,18 +617,41 @@ tr:hover .cal-btn, .cal-btn:focus-visible { opacity: 1; }
   gap:10px;margin-bottom:14px;}
 .pt-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r-md);
   padding:10px 14px;}
-.pt-label{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
+.pt-label,.pn-bt{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
   color:var(--text-muted);}
 .pt-val{font-size:20px;font-weight:800;color:var(--ink-dark);margin-top:3px;
   font-variant-numeric:tabular-nums;}
 .pt-wd{font-size:11px;font-weight:700;color:var(--ink-deep);margin-top:5px;
   font-variant-numeric:tabular-nums;}
-/* WHICH JOB a Pre Nursery card is about, on its own line under the batch.
-   A card is one job on one batch — the two are never added — so the job has
-   to be on the face of it, and it is SET DARKER than the batch above it
-   because the batch is the same word on every card of a run while the job
-   is what the run IS. See renderPreNurseryGlance(). */
-.pt-job{display:block;margin-top:2px;color:var(--ink-deep);font-weight:800;}
+/* ── THE PRE NURSERY RIBBON: one card per JOB, its batches inside ───────
+   The office's own layout (*"我要batch重复 工作不重复"*, with a drawing):
+   the job named once at the top, then a line per batch — the number and its
+   planted day on the left, the figure hard right — then the job's own total
+   at the foot. See renderPreNurseryGlance().
+
+   `.pn-bt` is a LABEL and is styled as one by being in `.pt-label`'s own
+   selector lists rather than by a copy of them here, so the two can never
+   drift apart. `.pt-job` used to be the job's line inside the batch label
+   and is GONE with it: a class left in the stylesheet is a class somebody
+   draws again.
+
+   The card is a flex COLUMN so `.pn-tot` can be pushed to the foot — the
+   two cards carry different numbers of batches and their money has to sit
+   on one line across the row. Scoped to `.pn-card` and not to `.pt-card`,
+   which every other ribbon on this page shares and which has fixed
+   content. */
+.pn-glance{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));}
+.pn-card{display:flex;flex-direction:column;}
+.pn-rows{margin-top:10px;}
+.pn-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:5px 0;border-bottom:1px solid var(--line);}
+.pn-row:last-child{border-bottom:none;}
+.pn-q{font-size:16px;font-weight:700;color:var(--text-head);
+  font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pn-tot{margin-top:auto;padding-top:12px;border-top:1.5px solid var(--line);}
+/* The money line is the office's own: the words left, the figure hard
+   right, over the same width the batch rows are read down. */
+.pn-card .pt-wd{display:flex;justify-content:space-between;gap:12px;}
 
 /* A muted line under a card's total. The Pre Nursery ribbon carried the job
    split here and no longer has one to carry; kept for any card that wants a
@@ -836,6 +859,7 @@ table.job-table tfoot td.jg-start, table.job-table tfoot td.stk-sub { border-lef
   .lock-month .lm-date,
   .tp-map-b,
   .pt-label,
+  .pn-bt,
   .pt-sub,
   .side-head { font-size:11px; }
 }
@@ -923,7 +947,7 @@ body:not([data-tab="payroll"]) .side-nav .side-sub.active .side-ic { color: #8a9
   box-shadow: var(--shadow-sm); padding: var(--sp-4) var(--sp-5); min-height: 104px; }
 .dash-card { transition: border-color .15s, box-shadow .15s; }
 .dash-card:hover { border-color: var(--line-strong) !important; box-shadow: var(--shadow-md); }
-.dash-card .dc-label, .pt-label, .pt-card.job-card .pt-label, .pt-card.cat-card .pt-label {
+.dash-card .dc-label, .pt-label, .pn-bt, .pt-card.job-card .pt-label, .pt-card.cat-card .pt-label {
   font-size: var(--fs-xs); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
 .dash-card .dc-val, .pt-val, .pt-card.job-card .pt-val, .pt-card.cat-card .pt-val {
   font-size: var(--fs-xl); font-weight: 700; color: var(--text-head); margin-top: 6px; letter-spacing: -.01em;
