@@ -876,7 +876,7 @@
     </div>
 </div>
 
-<script src="../shared/shared_life_of_plot_build.js?v=146"></script>
+<script src="../shared/shared_life_of_plot_build.js?v=147"></script>
 <script src="../shared/shared_plot_map.js?v=4"></script>
 <script src="../shared/shared_tray_stock.js?v=2"></script>
 <script src="../shared/shared_bird_eye.js?v=5"></script>
@@ -1764,6 +1764,13 @@
         const c3Tot = bs.reduce((a, b) => a + (c3On(b) && b.c3Has ? b.c3Qty : 0), 0);
         const rows = [];
         groups.forEach(g => g.batches.forEach(b => {
+            /* A 3rd culling taken in SESSIONS (CullSessions) is two rows under one
+               batch, one per day (the office: 3rd culling 1 on 24/11 and 419 on
+               21/12). The shared figures — the batch, transplanting, 2nd culling,
+               and the pending culling, drone count, variance and rate — are ONE
+               cell spanning both rows, because they are one record (420). */
+            const sess = (c3On(b) && b.c3Has && Array.isArray(b.c3Sessions) && b.c3Sessions.length > 1) ? b.c3Sessions : null;
+            const sp = sess ? ' rowspan="2"' : '';
             /* Alive is worked out LIVE, the way Tab 5 shows it (transplanted - dead
                + adjustments), never the Alive: saved in the remark: that is the
                figure on the day of the save and goes stale once a calibration is
@@ -1771,16 +1778,26 @@
             const alive = b.c2Has ? Math.max(0, b.tAdj - b.c2Qty) : b.tAdj;
             alive2 += alive;
             const c2 = b.c2Has ? b.c2Qty : 0, c3 = c3On(b) && b.c3Has ? b.c3Qty : 0, m3 = b.c3Map || 0;
-            rows.push({
-                head: `<tr data-b="${lpBatchKey(b.batch)}"><td class="l batch">${b.batch}</td>`
+            const headA = `<tr data-b="${lpBatchKey(b.batch)}"><td class="l batch"${sp}>${b.batch}</td>`
                     // Transplanting: the day and how many went in (the office: only these two)
                     // A batch that went in on more than one day shows each delivery
                     // on its own line (the office: B1 237, 475 in Sep and 707 in Dec,
                     // which the Cycle target already reads month by month).
                     + ((b.tDays || []).filter(t => t.day).length > 1
-                        ? `<td class="l s1 lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${t.day}</div>`).join('')}</td>`
-                          + `<td class="lp-tdays">${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}</td>`
-                        : `<td class="l s1">${b.tDate || '–'}</td><td>${nf(b.tAdj) || '0'}</td>`),
+                        ? `<td class="l s1 lp-tdays"${sp}>${b.tDays.filter(t => t.day).map(t => `<div>${t.day}</div>`).join('')}</td>`
+                          + `<td class="lp-tdays"${sp}>${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}</td>`
+                        : `<td class="l s1"${sp}>${b.tDate || '–'}</td><td${sp}>${nf(b.tAdj) || '0'}</td>`);
+            const alive2nd = b.c2Has ? `<td${sp}>${nf(alive) || '0'}</td><td class="cull"${sp}>${nf(b.c2Qty) || '0'}</td><td class="cull"${sp}>${lpPct(c2, b.tAdj)}</td>` : null;
+            const c3Shared = c3On(b) ? `<td class="cull"${sp}>${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td${sp}>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
+                      + lpVarCell(m3 - c3, 'Batch ' + b.batch + '\n' + (b.c3Note || 'No reason written on the batch report')).replace('<td', '<td' + sp) + `<td class="cull"${sp}>${lpPct(c3, b.tAdj)}</td>` : null;
+            if (sess) {
+                rows.push({ sessA: true, head: headA, c2D: b.c2Has ? (b.c2Date || '–') : null, c2: alive2nd,
+                    c2Est: b.c2Has ? null : lpEst(b.tDate, LP_EST_C2), c3D: sess[0].day, c3: c3Shared });
+                rows.push({ sessB: true, head: '<tr>', c3D: sess[1].day });
+                return;
+            }
+            rows.push({
+                head: headA,
                 // 2nd culling: alive, dead, culling rate. Nothing keyed yet is one blank
                 // cell carrying when it is due: the 4th month after transplant.
                 c2D: b.c2Has ? (b.c2Date || '–') : null,
@@ -1799,10 +1816,21 @@
         const span = (k, i) => { let n = 1; while (i + n < rows.length && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
         let body = '';
         rows.forEach((r, i) => {
+            /* The second row of a 3rd culling taken in sessions: only its own date
+               and nothing else, the rest of it is the cell above spanning down. */
+            if (r.sessB) { body += '<tr><td class="l s1">' + r.c3D + '</td></tr>'; return; }
             body += r.head;
             /* Batches next to each other culled on the same day share ONE date cell
-               (the office: "2nd 3rd cull 可以merge起来"). */
-            const dcell = k => (i > 0 && rows[i - 1][k] != null && rows[i - 1][k] === r[k]) ? '' : (n => `<td class="l s1"${n > 1 ? ` rowspan="${n}"` : ''}>${r[k]}</td>`)(span(k, i));
+               (the office: "2nd 3rd cull 可以merge起来"). A session row never shares. */
+            const prevPlain = i > 0 && !rows[i - 1].sessB && !rows[i - 1].sessA;
+            const dcell = k => (prevPlain && rows[i - 1][k] != null && rows[i - 1][k] === r[k]) ? '' : (n => `<td class="l s1"${n > 1 ? ` rowspan="${n}"` : ''}>${r[k]}</td>`)(span(k, i));
+            if (r.sessA) {
+                body += r.c2 != null ? `<td class="l s1" rowspan="2">${r.c2D}</td>` + r.c2
+                                     : `<td class="l s1 est" colspan="4" rowspan="2">${r.c2Est}</td>`;
+                body += `<td class="l s1">${r.c3D}</td>` + r.c3;
+                body += '</tr>';
+                return;
+            }
             if (r.c2 != null) body += dcell('c2D') + r.c2;
             else if (!(i > 0 && rows[i - 1].c2Est === r.c2Est)) { const n = span('c2Est', i); body += `<td class="l s1 est" colspan="4"${n > 1 ? ` rowspan="${n}"` : ''}>${r.c2Est}</td>`; }
             if (r.c3 != null) body += dcell('c3D') + r.c3;

@@ -75,10 +75,26 @@
             day,
             sortDay: day || lpLatest(use.map(sessDay)) || lpLatest(use.map(r => String(r.created_at || '').slice(0, 10))),
             rows: use.length,
+            /* The days a 3rd culling was taken (CullSessions), when it was taken
+               in more than one part. Null otherwise, or when they do not add up. */
+            sessions: lpSessionsOf(main.remark, use.reduce((a, r) => a + Math.abs(Number(r.quantity_change) || 0), 0)),
             // Why the drone map and the culled qty disagree: Tab 6 own MismatchNote.
             note: use.map(r => { const m = String(r.remark || '').match(/MismatchNote:(\S+)/); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } })
                      .filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('\n') || null,
         };
+    }
+    function lpSessionsOf(remark, total) {
+        const m = String(remark || '').match(/CullSessions:\s*(\S+)/);
+        if (!m) return null;
+        const out = [];
+        for (const part of m[1].split(';')) {
+            const x = part.match(/^(\d{4}-\d{2}-\d{2})x(\d+)$/);
+            if (!x) return null;
+            out.push({ day: x[1], qty: Number(x[2]) });
+        }
+        const sum = out.reduce((a, o) => a + o.qty, 0);
+        if (!out.length || sum !== Math.abs(Number(total) || 0)) return null;
+        return out.sort((a, b) => a.day.localeCompare(b.day));
     }
     function lpEarliest(days) { return days.filter(Boolean).sort()[0] || null; }
     function lpLatest(days) { return days.filter(Boolean).sort().slice(-1)[0] || null; }
@@ -776,7 +792,7 @@
                         tDate, tByMonth, tDays: Object.values(tDays).sort((x, y) => x.day.localeCompare(y.day)),
                         tQty, adj, tAdj: tQty + adj,
                         c2Date: c2.day, c2Qty: c2.qty, c2Alive: c2.alive, c2Has: c2.rows > 0,
-                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note, xferByMonth: b.xfer || {},
+                        c3Date: c3.day, c3Sort: c3.sortDay, c3Qty: c3.qty, c3Map: c3.map, c3Has: c3.rows > 0, c3Note: c3.note, c3Sessions: c3.sessions, xferByMonth: b.xfer || {},
                     };
                 }).sort((x, y) => (lpBatchDay(x) || '9999').localeCompare(lpBatchDay(y) || '9999') || lpNatural(x.batch, y.batch));
                 return {
