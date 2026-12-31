@@ -15213,6 +15213,50 @@ function saveRec(){
   /* The choice is no longer offered: only a row that already had it keeps it. */
   if (!_rfExclBal) delete obj.exclBal;
   if(!obj.plot){ alert('Please enter a plot number.'); return; }
+  /* THE PLOT IS STORED THE WAY THE LIST SPELLS IT, and `#rf-plot` being a
+     free text box is the whole reason this is here. What was typed used to
+     be stored as typed, and `renderRecords` filters on
+     `nurseryPlots.includes(r.plot)` — an EXACT, case-sensitive match — so a
+     plot keyed in another case was stored perfectly well and then appeared
+     on NO screen: not in the list, not in the counts, and
+     `applyFieldRecords` drops every record that would have paired with it.
+
+     IT HAPPENED, and it is what this is for: ONE row in 2669 read `u8-r`
+     where every other row of that plot reads `U8-R`. The office keyed it
+     three times, it went three times, and nothing anywhere said where —
+     *"又来了"*. A row that is saved must never be a row that cannot be
+     seen, which is `_mergePlotsWithRows`' own sentence one module along.
+
+     IT IS THE RULE THIS FILE ALREADY HAS, not a new one: when
+     `applyFieldRecords` makes a row for an unpaired verified record it
+     matches the plot through `plotKey` and stores the LIST's spelling, and
+     builds no row at all where that answers nothing. `saveRec` was the one
+     writer of a plot that did not obey it.
+
+     ASKED BEFORE THE ROUND IS NUMBERED, because `nextRoundFor` scans the
+     other rows of this plot: asked in the wrong case it matches none of
+     them and answers Round 1 over a plot that is on its fourth.
+
+     AND IT FAILS OPEN. An empty or absent plot list is the list not having
+     been read, never a plot that is not on it — a check that cannot run
+     must not take the screen away. */
+  const plotList = NURSERY_PLOTS[getNursery()] || [];
+  if (plotList.length) {
+    const want  = MJMMaintField.plotKey(obj.plot);
+    const known = plotList.find((p) => MJMMaintField.plotKey(p) === want);
+    /* REFUSED, never stored, because stored is exactly what it already
+       was: invisible. The test is the one the LIST applies, so the save
+       refuses precisely what the list would refuse to show, and the
+       message names the one door a plot is added by. */
+    if (!known) {
+      alert(`Plot "${obj.plot}" is not on ${NURSERY_LABELS[getNursery()] || getNursery()}'s plot list.\n\n`
+          + `A row keyed against it would be saved and then show on no screen at all, `
+          + `so it is not saved. Check the spelling, or add the plot in `
+          + `Seedling Stock Management \u2192 System Settings \u2192 Add Plot.`);
+      return;
+    }
+    obj.plot = known;
+  }
   /* A new row nobody has numbered is the next round on this plot and job —
      an extra pass after the scheduled ones. Only on a NEW row, and only when
      no round was typed: editing must never renumber a row underneath
