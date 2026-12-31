@@ -1813,7 +1813,7 @@
         }));
         /* Rows next to each other due in the same month share ONE estimate cell
            (the office: "一样的日期可以merge起来"). */
-        const span = (k, i) => { let n = 1; while (i + n < rows.length && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
+        const span = (k, i) => { let n = 1; while (i + n < rows.length && !rows[i + n].sessA && !rows[i + n].sessB && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
         let body = '';
         rows.forEach((r, i) => {
             /* The second row of a 3rd culling taken in sessions: only its own date
