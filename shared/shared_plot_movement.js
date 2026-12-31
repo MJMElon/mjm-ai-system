@@ -85,6 +85,23 @@
     const m = /(\d+)$/.exec(noNote(v).replace(/[^0-9A-Za-z]+$/, ''));
     return m ? String(parseInt(m[1], 10)) : rawBatch(v);
   };
+  /* The sessions a 3rd culling was taken in, from its CullSessions remark
+     ("2026-11-24x1;2026-12-21x419"), or null when it has none or they do not
+     add up to the row's quantity. Same rule in operation_reports.html. */
+  function cullSessionsOf(remark, total) {
+    const m = String(remark || '').match(/CullSessions:\s*(\S+)/);
+    if (!m) return null;
+    const out = [];
+    for (const part of m[1].split(';')) {
+      const x = part.match(/^(\d{4}-\d{2}-\d{2})x(\d+)$/);
+      if (!x) return null;
+      out.push({ date: x[1], n: Number(x[2]) });
+    }
+    const sum = out.reduce((a, o) => a + o.n, 0);
+    if (!out.length || sum !== Math.abs(Number(total) || 0)) return null;
+    return out.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   function batchList(s) {
     return String(s == null ? '' : s).split(/[,;/|]+/).map(batchKey).filter(Boolean);
   }
@@ -222,13 +239,27 @@
         if (t === 'Return_Transfer' && !APPROVED.test(l.remark || '')) return;
         const ms = parseDate(logDate(l));
         if (ms == null) return;
+        /* A 3RD CULLING CAN BE TAKEN IN SESSIONS. CullSessions in the remark
+           says which day took how many (24/11 took 1, 21/12 took the other
+           419). Each session is its own movement on its own day, and the batch
+           is only GONE from the plot once the last session has been taken. */
+        const sess = t === '3rd_Culling' ? cullSessionsOf(l.remark, l.quantity_change) : null;
+        if (sess) {
+          sess.forEach((x, i) => evs.push({
+            plotKey: plotKey(l.plot_name), batchKey: batchKey(l.batch_name),
+            batch: l.batch_name || '—', type: t, qty: x.n,
+            ms: parseDate(x.date), cullDone: i === sess.length - 1
+          }));
+          return;
+        }
         evs.push({
           plotKey:  plotKey(l.plot_name),
           batchKey: batchKey(l.batch_name),
           batch:    l.batch_name || '—',
           type:     (t === 'Cull3_Transfer' || t === 'Return_Transfer') ? 'Cull3_Transfer_In' : t,
           qty:      Number(l.quantity_change || 0),
-          ms
+          ms,
+          cullDone: true
         });
       });
       // The other side of every transfer: plot_name above is where the
@@ -369,7 +400,9 @@
      rule moved 72,900 seedlings elsewhere and left their own screen as it
      was. Do not re-add it without running that check first. */
   function hasCull3(evs) {
+    /* cullDone is false only for a session that is not the last one. */
     return (evs || []).some(e => e.type === '3rd_Culling'
+                              && e.cullDone !== false
                               && Math.abs(Number(e.qty || 0)) > 0);
   }
 
