@@ -11004,7 +11004,23 @@ function autoSyncRecords() {
      sat untouched. So `_byHand` is asked as well, and it is asked of the ROW
      rather than of the plot: what makes a row safe is that a person keyed it,
      not which plot it happens to be on. */
-  const kept = mine.filter(r => !claimed.has(r) && (!r._src || r._byHand));
+  /* AND A ROW THIS PAGE BUILT FROM A VERIFIED RECORD IS NOT THE SCHEDULE'S
+     EITHER. `_byHand` closed the half somebody typed; `_fromFieldRow` is the
+     other half, and U8-R met it the same evening the first fix shipped —
+     three rows approved, checked, and rebuilt unchecked on the next load.
+
+     SAME MECHANISM, ONE CLASS OF ROW ALONG. The adoption a dozen lines up
+     takes a row with no `_src` whose jenis||racun||plot equals a generated
+     row and stamps `row._src = fresh._src`; on an EMPTY -R plot the first
+     sync of every load generates those rows (`_replantEmpty` fails open
+     while the ledger lands) and the second does not, so the stamp is there
+     and the slot is gone. The row then dropped and `applyFieldRecords` built
+     it again with a new id — and the CHECK, which lives on the row, went
+     with it. The Weeding row of the same plot and month survived untouched,
+     because its racun reads `Round 1: Weeding` and no generated row spells
+     it that way, so nothing ever adopted it. That is the whole of why it was
+     these three rows and not the rest. */
+  const kept = mine.filter(r => !claimed.has(r) && (!r._src || r._byHand || r._fromFieldRow));
   // Every row this pass owns is stamped with the month it was built for.
   merged.forEach(r => { r._month = m; });
   kept.forEach(r => { r._month = m; });

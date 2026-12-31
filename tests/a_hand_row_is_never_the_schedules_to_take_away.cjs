@@ -72,6 +72,15 @@ const ROWS = () => ([
   { id: 805, _month: 'Dec 2026', plot: 'U9', jenis: 'Merumput',
     racun: 'Round 1: Merumput dalam polibeg', _src: 'wd|R1|U9',
     tarikh: '2026-12-04', qty: 120, carlos: 0, gaia: 0, remark: '' },
+  /* 6 · THE SECOND HALF OF THE SAME FAULT — a row the PAGE built from a
+         verified record (`_fromFieldRow`), adopted onto a slot exactly as
+         802 was, and CHECKED. `_byHand` does not cover it, so the first fix
+         left it going, and U8-R lost three of these the same evening:
+         approved, checked, and rebuilt unchecked on the next load. */
+  { id: 806, _month: 'Dec 2026', plot: 'U8-R', jenis: 'Penyemburan racun kulat dan serangga',
+    racun: 'Round 1: Cyper 60mL + Bond 15mL', _src: 'pd|W1|P|U8-R', _fromFieldRow: 1,
+    _fieldIds: [3894], checked: 1, qtyFrozen: 120,
+    tarikh: '2026-12-06', qty: null, carlos: 0, gaia: 0, remark: '' },
 ]);
 
 let DB;
@@ -200,7 +209,7 @@ const sync = (page) => page.evaluate(async () => {
 const seen = (page) => page.evaluate(() => {
   try {
     return (typeof records === 'undefined' ? [] : records)
-      .filter((r) => r.id >= 801 && r.id <= 805).map((r) => r.id).sort((x, y) => x - y);
+      .filter((r) => r.id >= 801 && r.id <= 806).map((r) => r.id).sort((x, y) => x - y);
   } catch (e) { return ['threw']; }
 });
 
@@ -212,7 +221,7 @@ const seen = (page) => page.evaluate(() => {
      be measuring that sync rather than the fixture. */
   console.log('\n1 · THE CONTROL — the five rows are in the database');
   reset();
-  check('the stored row holds all five', storedIds(), [801, 802, 803, 804, 805]);
+  check('the stored row holds all six', storedIds(), [801, 802, 803, 804, 805, 806]);
 
   console.log('\n2 · A SYNC WITH NO SLOT TICKED');
   const page = await boot(browser);
@@ -228,11 +237,22 @@ const seen = (page) => page.evaluate(() => {
   check('802, the ADOPTED hand row, is still there', after.includes(802), true);
   check('803, the plain hand row with no slot, is still there', after.includes(803), true);
   check('804, another month of the same nursery, is untouched', after.includes(804), true);
-  check('so the page holds exactly the three', after, [802, 803, 804]);
+  check('806, the ADOPTED row the page built from a record, is still there', after.includes(806), true);
+  check('so the page holds exactly the four', after, [802, 803, 804, 806]);
+
+  /* THE CHECK IS THE WHOLE POINT OF KEEPING IT. A row rebuilt from the same
+     record would be there too, under a new id and with nothing ticked — which
+     is what the office was looking at. */
+  const chk = await page.evaluate(() => {
+    try { const r = (typeof records === 'undefined' ? [] : records).find(x => x.id === 806);
+          return r ? [r.checked || 0, r.qtyFrozen || 0] : 'gone'; }
+    catch (e) { return ['threw']; }
+  });
+  check('and it kept its Check and its frozen figure', chk, [1, 120]);
 
   console.log('\n5 · AND THAT IS WHAT REACHED THE DATABASE');
   await page.waitForTimeout(600);
-  check('the stored row holds the same three', storedIds(), [802, 803, 804]);
+  check('the stored row holds the same four', storedIds(), [802, 803, 804, 806]);
 
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
