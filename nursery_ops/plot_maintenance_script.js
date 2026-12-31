@@ -13092,8 +13092,8 @@ function renderRecords() {
          may actually take the record is decided at the drag, by the one
          rule, and only those light up. Written here rather than filtered
          here because the answer depends on which record is in the hand. */
-      const _cls = [r.checked ? 'rec-row-checked' : '', _recBesideRound(r) ? 'rec-row-beside' : ''].filter(Boolean).join(' ');
-      html += `<tr${_cls ? ` class="${_cls}"` : ''}${_recBesideRound(r) ? ' title="Added for a verified phone record that fits no row: the schedule already has this Round on another row. Check it, Edit it or Delete it."' : ''} data-rec-id="${r.id}"`
+      const _cls = [r.checked ? 'rec-row-checked' : ''].filter(Boolean).join(' ');
+      html += `<tr${_cls ? ` class="${_cls}"` : ''} data-rec-id="${r.id}"`
         + ` ondragover="recDragOver(event,${r.id})" ondragleave="recDragLeave(event)"`
         + ` ondrop="recDrop(event,${r.id})">
         <td class="rc-date">${_dateWithChip(r, waitingOn[r.id])}</td>
