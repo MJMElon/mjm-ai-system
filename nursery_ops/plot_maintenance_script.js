@@ -9972,6 +9972,16 @@ function _chemMatched(row, list, ambiguous) {
    chemical that has its own group, the row shows only that chemical's walks.
    Otherwise it keeps the whole round, as before. Only the walks change here;
    the links and the ticks are still the round's. */
+/* THE PARENT'S WALK FOR A REPLANT ROW. Same plot without the -R, same day,
+   same work. Only verified records count (fieldRecords holds those). */
+function _replantParentTracks(r) {
+  if (!r || !/-R$/.test(String(r.plot || ''))) return [];
+  const parent = String(r.plot).replace(/-R$/, '');
+  const same = (fieldRecords || []).filter(f => f && f.plot_name === parent
+    && f.work_date === r.tarikh && f.jenis === r.jenis && !f.rejected_at);
+  if (!same.length) return [];
+  return (_fieldTracks(same).tracks || []).slice();
+}
 function _rowWalks(r, g, idx, ambiguous) {
   const whole = (g && g.tracks || []).slice();
   if (!ambiguous || !_chemKey(r && r.racun)) return whole;
@@ -10188,6 +10198,12 @@ function applyFieldRecords(nursery, monthLbl) {
       delete r._fieldDates;
       delete r._fieldIds;
       delete r._fieldTracks;
+      /* A REPLANT ROW WITH NO WALK OF ITS OWN takes its parent's walk for the
+         same work on the same day — the parent and the -R were walked together,
+         so the parent's map is the -R's map. Worked out on every load, never
+         stored, so it is not lost on the next page load. */
+      const pw = _replantParentTracks(r);
+      if (pw.length) r._fieldTracks = pw;
       syncTicks(r, null);
       return;
     }
