@@ -9972,15 +9972,41 @@ function _chemMatched(row, list, ambiguous) {
    chemical that has its own group, the row shows only that chemical's walks.
    Otherwise it keeps the whole round, as before. Only the walks change here;
    the links and the ticks are still the round's. */
-/* THE PARENT'S WALK FOR A REPLANT ROW. Same plot without the -R, same day,
-   same work. Only verified records count (fieldRecords holds those). */
-function _replantParentTracks(r) {
-  if (!r || !/-R$/.test(String(r.plot || ''))) return [];
-  const parent = String(r.plot).replace(/-R$/, '');
-  const same = (fieldRecords || []).filter(f => f && f.plot_name === parent
-    && f.work_date === r.tarikh && f.jenis === r.jenis && !f.rejected_at);
-  if (!same.length) return [];
-  return (_fieldTracks(same).tracks || []).slice();
+/* THE WALK IS SHARED BETWEEN A REPLANT ROW AND ITS PARENT.
+
+   The office, Dec 2026: where the -R plot and the main plot have the same job,
+   the same round, the same day and the same chemical, a walk on EITHER side
+   is shown on BOTH. Both directions: a -R row with no walk of its own takes
+   the parent's, and a parent row with no walk takes the -R's.
+
+   Display only. It is worked out on every load from the rows' own walks, never
+   written into anything kept, and it touches no link, tick, date or approval.
+   A row that has its own walk keeps it. Shared walks are flagged `_sharedTrack`
+   so the next load can tell them from a row's own walk and clear them first. */
+function _replantCounterpart(plot) {
+  const s = String(plot || '');
+  return /-R$/i.test(s) ? s.replace(/-R$/i, '') : s + '-R';
+}
+function _shareReplantWalks(monthLbl) {
+  const rows = (records || []).filter(r => r && _recInMonth(r, monthLbl));
+  const ownWalk = (r) => Array.isArray(r._fieldTracks) && r._fieldTracks.length > 0 && !r._sharedTrack;
+  rows.forEach(r => {
+    if (ownWalk(r)) return;
+    const day = _tarikhToISO(r.tarikh);
+    const wk = MJMMaintField.rowWeek(r);
+    const ck = _chemKey(r.racun);
+    if (!day || !wk || !ck) return;
+    const want = MJMMaintField.plotKey(_replantCounterpart(r.plot));
+    const twin = rows.find(c => c !== r && ownWalk(c)
+      && MJMMaintField.plotKey(c.plot) === want
+      && c.jenis === r.jenis
+      && _tarikhToISO(c.tarikh) === day
+      && MJMMaintField.rowWeek(c) === wk
+      && _chemKey(c.racun) === ck);
+    if (!twin) return;
+    r._fieldTracks = twin._fieldTracks.slice();
+    r._sharedTrack = true;
+  });
 }
 function _rowWalks(r, g, idx, ambiguous) {
   const whole = (g && g.tracks || []).slice();
@@ -10001,6 +10027,14 @@ function applyFieldRecords(nursery, monthLbl) {
   /* Names the field credited that have no column on this page — reported
      once at the end rather than dropped without a word. */
   const unmatched = new Set();
+  /* Clear walks shared on the last load, so each load works them out afresh
+     from the rows' own walks and a stale share cannot outlive its source. */
+  (records || []).forEach(r => {
+    if (r && _recInMonth(r, monthLbl) && r._sharedTrack) {
+      delete r._sharedTrack;
+      delete r._fieldTracks;
+    }
+  });
 
   /* A VERIFIED RECORD THAT FITS NO ROW GETS A ROW OF ITS OWN, even where the
      schedule carries the same Round. It used to be refused one there (one job
@@ -10198,12 +10232,8 @@ function applyFieldRecords(nursery, monthLbl) {
       delete r._fieldDates;
       delete r._fieldIds;
       delete r._fieldTracks;
-      /* A REPLANT ROW WITH NO WALK OF ITS OWN takes its parent's walk for the
-         same work on the same day — the parent and the -R were walked together,
-         so the parent's map is the -R's map. Worked out on every load, never
-         stored, so it is not lost on the next page load. */
-      const pw = _replantParentTracks(r);
-      if (pw.length) r._fieldTracks = pw;
+      /* A replant walk shared from its counterpart is worked out at the end
+         of this pass (_shareReplantWalks), not here. */
       syncTicks(r, null);
       return;
     }
@@ -10312,6 +10342,10 @@ function applyFieldRecords(nursery, monthLbl) {
       syncTicks(r, g);
     });
   }
+
+  /* A walk shared between a replant row and its parent, once every row's own
+     walk is settled. */
+  _shareReplantWalks(monthLbl);
 
   /* Save only the sheets that changed, and only if something did — this runs
      on every schedule sync and an unconditional write would be four upserts a
