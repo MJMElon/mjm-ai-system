@@ -1788,12 +1788,19 @@
                           + `<td class="lp-tdays"${sp}>${b.tDays.filter(t => t.day).map(t => `<div>${nf(t.qty) || '0'}</div>`).join('')}</td>`
                         : `<td class="l s1"${sp}>${b.tDate || '–'}</td><td${sp}>${nf(b.tAdj) || '0'}</td>`);
             const alive2nd = b.c2Has ? `<td${sp}>${nf(alive) || '0'}</td><td class="cull"${sp}>${nf(b.c2Qty) || '0'}</td><td class="cull"${sp}>${lpPct(c2, b.tAdj)}</td>` : null;
-            const c3Shared = c3On(b) ? `<td class="cull"${sp}>${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td${sp}>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
-                      + lpVarCell(m3 - c3, 'Batch ' + b.batch + '\n' + (b.c3Note || 'No reason written on the batch report')).replace('<td', '<td' + sp) + `<td class="cull"${sp}>${lpPct(c3, b.tAdj)}</td>` : null;
+            /* With sessions, Drone Count is per session (one line each), while the
+               pending culling, variance and rate stay one merged figure: the total
+               drone count of the sessions against the one pending culling. */
+            const c3Shared = !c3On(b) ? null : sess
+                ? `<td class="cull"${sp}>${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td>${nf(sess[0].qty) || '0'}</td>`
+                  + lpVarCell(sess.reduce((a, x) => a + x.qty, 0) - c3, 'Batch ' + b.batch + ' · drone count of the sessions less the pending culling').replace('<td', '<td' + sp)
+                  + `<td class="cull"${sp}>${lpPct(c3, b.tAdj)}</td>`
+                : `<td class="cull">${b.c3Has ? nf(b.c3Qty) || '0' : '–'}</td><td>${b.c3Map != null ? nf(b.c3Map) || '0' : '–'}</td>`
+                  + lpVarCell(m3 - c3, 'Batch ' + b.batch + '\n' + (b.c3Note || 'No reason written on the batch report')) + `<td class="cull">${lpPct(c3, b.tAdj)}</td>`;
             if (sess) {
                 rows.push({ sessA: true, head: headA, c2D: b.c2Has ? (b.c2Date || '–') : null, c2: alive2nd,
-                    c2Est: b.c2Has ? null : lpEst(b.tDate, LP_EST_C2), c3D: sess[0].day, c3: c3Shared });
-                rows.push({ sessB: true, head: '<tr>', c3D: sess[1].day });
+                    c2Est: b.c2Has ? null : lpEst(b.tDate, LP_EST_C2), c3D: sess[0].day, c3Q: sess[0].qty, c3: c3Shared });
+                rows.push({ sessB: true, head: '<tr>', c3D: sess[1].day, c3Q: sess[1].qty });
                 return;
             }
             rows.push({
@@ -1813,12 +1820,12 @@
         }));
         /* Rows next to each other due in the same month share ONE estimate cell
            (the office: "一样的日期可以merge起来"). */
-        const span = (k, i) => { let n = 1; while (i + n < rows.length && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
+        const span = (k, i) => { let n = 1; while (i + n < rows.length && !rows[i + n].sessA && !rows[i + n].sessB && rows[i + n][k] != null && rows[i + n][k] === rows[i][k]) n++; return n; };
         let body = '';
         rows.forEach((r, i) => {
             /* The second row of a 3rd culling taken in sessions: only its own date
                and nothing else, the rest of it is the cell above spanning down. */
-            if (r.sessB) { body += '<tr><td class="l s1">' + r.c3D + '</td></tr>'; return; }
+            if (r.sessB) { body += '<tr><td class="l s1">' + r.c3D + '</td><td>' + (nf(r.c3Q) || '0') + '</td></tr>'; return; }
             body += r.head;
             /* Batches next to each other culled on the same day share ONE date cell
                (the office: "2nd 3rd cull 可以merge起来"). A session row never shares. */
