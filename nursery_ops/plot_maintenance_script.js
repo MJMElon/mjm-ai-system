@@ -14451,15 +14451,143 @@ async function saveRejSubmission() {
 
 let _recSaveTimer = null;
 function _afterRecordChange() { try { renderPayroll(); } catch(_) {} }
+
+/* ── THE BLOB IS WRITTEN WHOLE, SO A STALE TAB WIPED A MORNING ───────────
+
+   *"不要自作聪明可以吗 ... 我approve了你干嘛又不save"*, and the day before
+   *"不要再把我手动改的东西弄不见！"*.
+
+   `nops_maint_records` is ONE row carrying every work record in the system
+   — 2,667 of them — and this page is its ONLY writer, which is what made
+   this invisible: no other screen could be blamed. It wrote the whole array
+   on every press and took no notice of what was in the row, so THE LAST TAB
+   TO SAVE WON, with whatever copy it happened to have loaded. Two tabs open,
+   or two people, and one of them presses anything: the other's morning is
+   gone.
+
+   READ OFF THE LIVE DATABASE, which is what settled it: U8-R's three 6 Dec
+   rows were built at 06:10 (their ids are the clock), were absent again by
+   06:51 — the page rebuilt them, with new ids and no tick — and the row was
+   last saved at 06:57. A row the page builds and a row somebody checked are
+   both kept across a reload (driven, both ways), so for them to be missing
+   at 06:51 something must have written an array from BEFORE 06:10 over the
+   one after it.
+
+   AND NOTHING SAID A WORD, which on a page whose rows are a piece-rate
+   claim is the whole of the fault: an overwrite was not detectable at all,
+   and a refused write was a `console.warn`.
+
+   SO THE WRITE CARRIES THE STAMP IT READ. `updated_at` is the row's own
+   version: the write names the stamp this page last saw and the database
+   refuses it if anybody has written since.
+
+   A REFUSAL IS MERGED, NEVER THROWN AWAY. The rows are independent and
+   keyed by id, so the three-way merge is the obvious one — take the STORED
+   array, drop the rows this page has changed or deleted since it loaded,
+   and put this page's back. Two people on different rows both keep their
+   work; two people on the SAME row is last-writer-wins, which is what it
+   has always been and what the office expects.
+
+   IT FAILS BACK TO EXACTLY WHAT IT DID, which is what makes it safe to put
+   on the one write every press on this page goes through. No stamp read (an
+   old database, a read that failed) is the plain upsert it always was; a
+   `.select()` that answers nothing is not read as a conflict until the
+   stored stamp has been looked at and really has moved — a policy that
+   allows the write and returns no row would otherwise read as one; and a
+   merge that cannot be worked out writes this page's array, which is
+   today's behaviour. The one thing it will not do again is fail quietly. */
+let _recRev  = null;   // the updated_at this page last saw on the row
+let _recBase = null;   // the rows as they stood at that stamp, for the merge
+let _recSaving = false, _recSaveAgain = false, _recToldAt = 0;
+
+function _recSnap() { try { return JSON.parse(JSON.stringify(records || [])); } catch (_) { return null; } }
+function _recSeen(stamp, rows) { _recRev = stamp || null; _recBase = rows || _recSnap(); }
+
+/* WHAT THIS PAGE CHANGED, laid onto what is stored. Keyed on the row id,
+   which is what every other reader of this list keys on. */
+function _recMergeOnto(stored) {
+  if (!Array.isArray(stored) || !Array.isArray(_recBase)) return null;
+  const k = (r) => String((r && r.id) !== undefined && r.id !== null ? r.id : '');
+  const base = new Map(); _recBase.forEach((r) => base.set(k(r), JSON.stringify(r)));
+  const here = new Set(); (records || []).forEach((r) => here.add(k(r)));
+  const mine = (records || []).filter((r) => base.get(k(r)) !== JSON.stringify(r));
+  const gone = new Set(); base.forEach((_, id) => { if (!here.has(id)) gone.add(id); });
+  const mineIds = new Set(mine.map(k));
+  return stored.filter((r) => !mineIds.has(k(r)) && !gone.has(k(r))).concat(mine);
+}
+
+function _recSaveFailed(why) {
+  console.warn('[maint] records save failed:', why);
+  const now = Date.now();
+  if (now - _recToldAt < 60000) return;
+  _recToldAt = now;
+  alert('This page could not save to the database.\n\n' + why + '\n\n'
+      + 'What is on screen is NOT stored. Do not close the page — check the '
+      + 'connection and press whatever you changed again.');
+}
+
+async function _recWriteOnce() {
+  const stamp = new Date().toISOString();
+  const mine = records;
+  let res;
+  try {
+    res = _recRev
+      ? await _supabase.from('nops_maint_records')
+          .update({ records: mine, updated_at: stamp })
+          .eq('id', 1).eq('updated_at', _recRev).select('updated_at')
+      : await _supabase.from('nops_maint_records')
+          .upsert({ id: 1, records: mine, updated_at: stamp }).select('updated_at');
+  } catch (e) { return { ok: false, why: (e && e.message) || String(e) }; }
+  if (res && res.error) return { ok: false, why: res.error.message || String(res.error) };
+  if (Array.isArray(res && res.data) && res.data.length) { _recSeen(stamp, _recSnap()); return { ok: true }; }
+
+  /* THE WRITE ANSWERED NOTHING, which is three different things and only one
+     of them is a conflict. Ask the row itself rather than guessing. */
+  let stored = null;
+  try {
+    const r = await _supabase.from('nops_maint_records')
+      .select('records, updated_at').eq('id', 1).maybeSingle();
+    stored = (r && r.data) || null;
+  } catch (_) { stored = null; }
+  if (!stored) { _recSeen(stamp, _recSnap()); return { ok: true }; }   // cannot tell: behave as before
+  if (String(stored.updated_at || '') === stamp) { _recSeen(stamp, _recSnap()); return { ok: true }; }
+  if (!_recRev || String(stored.updated_at || '') === String(_recRev)) {
+    /* Nothing moved, so this was not a conflict — the write simply did not
+       land. Say so rather than leaving the screen claiming it is saved. */
+    return { ok: false, why: 'The database did not take the change.' };
+  }
+  return { ok: false, conflict: stored };
+}
+
+async function _recSave() {
+  if (_recSaving) { _recSaveAgain = true; return; }
+  _recSaving = true;
+  try {
+    let out = await _recWriteOnce();
+    if (out.conflict) {
+      /* SOMEBODY ELSE SAVED SINCE THIS PAGE LOADED. Lay this page's own
+         rows back onto theirs and write once more, from their stamp. */
+      const merged = _recMergeOnto(out.conflict.records);
+      _recSeen(out.conflict.updated_at, Array.isArray(out.conflict.records) ? out.conflict.records : null);
+      if (Array.isArray(merged)) {
+        records = merged;
+        try { renderRecords(); } catch (_) {}
+        try { _afterRecordChange(); } catch (_) {}
+      }
+      out = await _recWriteOnce();
+      if (out.conflict) out = { ok: false, why: 'Another screen is saving at the same time.' };
+    }
+    if (!out.ok) _recSaveFailed(out.why || 'Unknown error.');
+  } catch (e) { _recSaveFailed((e && e.message) || String(e)); }
+  _recSaving = false;
+  if (_recSaveAgain) { _recSaveAgain = false; _recSave(); }
+}
+
 function persistRecords() {
   _afterRecordChange();
   if (!_supabase || !_dbReady) return;
   clearTimeout(_recSaveTimer);
-  _recSaveTimer = setTimeout(() => {
-    _supabase.from('nops_maint_records')
-      .upsert({ id: 1, records: records, updated_at: new Date().toISOString() })
-      .then(({ error }) => { if (error) console.warn('[maint] records save failed:', error.message); });
-  }, 400);
+  _recSaveTimer = setTimeout(_recSave, 400);
 }
 /* A CHECKED ROW IS LOCKED, AND THE ADMIN IS NOT AN EXCEPTION.
 
@@ -16389,7 +16517,14 @@ async function initDb() {
     }
     const [stRes, recRes, qtyRes, cpRes, prRes, wkRes, regRes, payRes, lockRes] = await Promise.all([
       _supabase.from('nops_maint_state').select('nursery, month, payload'),
-      _supabase.from('nops_maint_records').select('records').eq('id', 1).maybeSingle(),
+      /* `updated_at` is the row's own version, and persistRecords writes
+         against it — see the block above it for why. A database that
+         refuses the column answers with the records alone and the page
+         saves exactly as it always did. */
+      _supabase.from('nops_maint_records').select('records, updated_at').eq('id', 1).maybeSingle()
+        .then(r => (r && r.error)
+          ? _supabase.from('nops_maint_records').select('records').eq('id', 1).maybeSingle()
+          : r, () => _supabase.from('nops_maint_records').select('records').eq('id', 1).maybeSingle()),
       // trays arrives with migration_nops_maint_settings.sql; without it the
       // select 400s, so ask for it and fall back to the columns that predate it.
       _supabase.from('nops_maint_plot_qty').select('nursery, plot, qty, trays')
@@ -16438,6 +16573,14 @@ async function initDb() {
     });
     if (recRes.data && Array.isArray(recRes.data.records) && recRes.data.records.length) {
       records = recRes.data.records;
+    }
+    /* The stamp this page is working from, and the rows as they stood at it.
+       Both halves matter: the stamp is what the write names, and the rows
+       are what a merge needs to tell this page's own changes from the rest. */
+    if (recRes.data) {
+      let was = [];
+      try { was = JSON.parse(JSON.stringify(recRes.data.records || [])); } catch (_) { was = []; }
+      _recSeen(recRes.data.updated_at, was);
     }
     (qtyRes.data || []).forEach(r => {
       if (!plotQtyOverrides[r.nursery]) plotQtyOverrides[r.nursery] = {};

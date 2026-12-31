@@ -16963,6 +16963,94 @@ CONTROL it has become: two indistinguishable rows, and both stand.
 `many_sent_back_records_go_at_once.cjs` asserts the ABSENCE of `pairOf`,
 because a later hand pairing a row to delete is how this comes round again.
 
+### AND A STALE TAB WIPED A MORNING: 我approve了你干嘛又不save
+
+The other half of the same message, and it is the one that was losing work
+rather than merely deleting one row too many: *"我approve了你干嘛又不save"*,
+with two crops of U8-R — four rows reading ✓ CHECKED, then the same four
+after a refresh with three of them unchecked and their quantity back on the
+live link.
+
+**`nops_maint_records` IS ONE ROW CARRYING EVERY WORK RECORD IN THE SYSTEM
+— 2,667 OF THEM — AND THIS PAGE IS ITS ONLY WRITER**, which is exactly what
+kept this invisible for so long: no other screen could be blamed, so every
+report of it was investigated as a rendering fault. `persistRecords` wrote
+the whole array on every press and took no notice of what was in the row,
+so **THE LAST TAB TO SAVE WON**, with whatever copy it happened to have
+loaded. Two tabs open, or two people, and one of them presses anything: the
+other's morning is gone.
+
+**IT WAS SETTLED OFF THE LIVE DATABASE RATHER THAN BY READING THE
+RENDERER**, which is what three wrong diagnoses in a row had cost. U8-R's
+three 6 Dec rows carried ids `1798697404xxx` — the ids are `Date.now()`, so
+they are a clock, and that is **06:10**. An hour later they were
+`1798699885xxx`, which is **06:51**: the page had REBUILT them, with new ids
+and no tick. The row was last saved at **06:57**. A row the page builds and
+a row somebody has checked are both kept across a reload — driven both
+ways, which is what ruled the renderer out — so for them to be absent at
+06:51 something must have written an array from BEFORE 06:10 over the one
+after it.
+
+**AND NOTHING SAID A WORD**, which on a page whose rows are a piece-rate
+claim is the whole of the fault: an overwrite was not detectable at all,
+and a refused write was a `console.warn`.
+
+**SO THE WRITE CARRIES THE STAMP IT READ.** `updated_at` is the row's own
+version: `initDb` reads it, the write names it (`.eq('updated_at', _recRev)`)
+and the database refuses the write if anybody has saved since.
+
+**A REFUSAL IS MERGED, NEVER THROWN AWAY.** The rows are independent and
+keyed by id, so the three-way merge is the obvious one — take the STORED
+array, drop the rows this page has changed or deleted since it loaded
+(`_recBase` is the copy taken at the stamp), and put this page's back. Two
+people on different rows both keep their work; two people on the SAME row is
+last-writer-wins, which is what it has always been and what the office
+expects. The merged array is then put on screen as well, so the page agrees
+with what is stored rather than quietly carrying a copy that is behind.
+
+Five things in it, and three are rules this file already has:
+
+- **IT FAILS BACK TO EXACTLY WHAT IT DID**, which is what makes it safe to
+  put on the one write every press on this page goes through. No stamp read
+  — an old database, a column the select refuses, a read that failed — is
+  the plain upsert it always was.
+- **A `.select()` THAT ANSWERS NOTHING IS NOT A CONFLICT UNTIL THE ROW HAS
+  BEEN ASKED.** Three different things return no rows: a real conflict, a
+  write that simply did not land, and a policy that allows the write and
+  returns nothing. Only a re-read of `updated_at` tells them apart — equal
+  to the stamp just written means it landed, equal to the old one means it
+  did not, anything else is somebody else. Read as a conflict outright, a
+  crude stub or a narrow SELECT policy would send every save round the
+  merge.
+- **A SAVE THAT DID NOT LAND IS SAID OUT LOUD**, once a minute at most, and
+  it says the thing that matters — *what is on screen is NOT stored*. It
+  was a console warning, which on this page is the same as silence.
+- **THE SAVES ARE SERIALISED** (`_recSaving` / `_recSaveAgain`), because two
+  writes in flight against one stamp is the same race one layer down.
+- **`_dbReady` IS LEFT ALONE.** A write before the initial load lands is
+  still dropped, and that is deliberate and documented where it stands: the
+  page's seed rows must never clobber the saved ones. It is a boot-time
+  window and widening it is its own change.
+
+**WHAT IT COSTS, named rather than buried: the order of the stored array
+moves.** A merge puts this page's own rows back at the end. Nothing reads
+that order — every screen sorts the list for itself — and the test asserts
+by id for that reason.
+
+**Nothing to run in the database.** `updated_at` has been a column of
+`nops_maint_records` since it was created and this page has been writing it
+on every save all along; what changed is that it is now read and compared.
+
+`tests/a_stale_tab_does_not_wipe_a_morning.cjs` is 17 checks and **5 fail
+on the previous build**, the headline one in the office's own shape — *BOTH
+are in the database — A's row was not wiped → got [[901,0],[902,1]]*. **Its
+database lives on the NODE side behind an exposed function**, which is the
+whole reason the file can see this at all: two Playwright pages are two
+JavaScript contexts, so a per-page `window.__DB` cannot show one page's
+write to the other and every check would pass over the bug. **Section 1 is
+the CONTROL** — an ordinary save by one page must still land, or a build
+that refused every write would pass every check below it.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
