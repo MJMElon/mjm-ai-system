@@ -9329,27 +9329,73 @@ function _proofOn(r) {
   if (tr.some((x) => Math.round(Number(x.m) || 0) > 0)) return false;
   return !!(_tarikhToISO(r.tarikh) || (r._fieldIds && r._fieldIds.length));
 }
-function _proofRecordIds(r) {
+/* Every verified record of one plot, day and job. On P & D two chemicals
+   share a morning, so the hits are narrowed to the same chemical, matched
+   loosely on its first three letters because the phone spelling wanders
+   (Anteracol for Antracol). */
+/* STRICT is for a plot that is NOT this row's own — see the twin share in
+   _proofRecordIds. On the row's own plot the chemical narrows a crowd and is
+   otherwise let be, because one record on a day is that day's answer whatever
+   it is spelled. Borrowing across plots has no such slack: U5 sprayed
+   Antracol and U5-R Cyper on one morning, and the Antracol pictures are not
+   the Cyper walk, so there the chemical has to AGREE or nothing is taken. */
+function _proofHitsOn(plotK, day, jenis, racun, strict) {
+  const pk = MJMMaintField.plotKey;
+  let hit = (fieldRecords || []).filter((f) =>
+    String(f.work_date || '').slice(0, 10) === day &&
+    pk(f.plot_name) === plotK && _rejJenis(f) === jenis);
+  const c3 = (x) => MJMMaintField.chemKey(x).slice(0, 3);
+  const want = c3(racun);
+  if (strict) return want ? hit.filter((f) => c3(f.chemical) === want) : hit;
+  if (hit.length > 1 && want) {
+    const same = hit.filter((f) => c3(f.chemical) === want);
+    if (same.length) hit = same;
+  }
+  return hit;
+}
+function _proofRecordIds(r, noShare) {
   /* The records the row is linked to AND every verified record of the same
      plot, day and job: a row can be linked to a teammate record with no
-     photos while the one carrying them sits beside it (U2, 07 Nov). On
-     P & D two chemicals share a morning, so the hits are narrowed to the
-     same chemical, matched loosely on its first three letters because the
-     phone spelling wanders (Anteracol for Antracol). */
+     photos while the one carrying them sits beside it (U2, 07 Nov). */
   const out = new Set((r._fieldIds || []).map(String));
   const day = _tarikhToISO(r.tarikh);
-  if (day) {
-    const pk = MJMMaintField.plotKey;
-    let hit = (fieldRecords || []).filter((f) =>
-      String(f.work_date || '').slice(0, 10) === day &&
-      pk(f.plot_name) === pk(r.plot) && _rejJenis(f) === r.jenis);
-    const c3 = (x) => MJMMaintField.chemKey(x).slice(0, 3);
-    if (hit.length > 1 && c3(r.racun)) {
-      const same = hit.filter((f) => c3(f.chemical) === c3(r.racun));
-      if (same.length) hit = same;
-    }
-    hit.forEach((f) => out.add(String(f.id)));
-  }
+  if (day) _proofHitsOn(MJMMaintField.plotKey(r.plot), day, r.jenis, r.racun)
+            .forEach((f) => out.add(String(f.id)));
+  const own = [...out];
+  if (noShare || !day) return own;
+
+  /* THE PHOTOS ARE SHARED BETWEEN A REPLANT ROW AND ITS PARENT, which is the
+     rule `_shareReplantWalks` already applies to the WALK, asked of the other
+     column. The office, over their own 13 Dec: *"U2-R 13/12 没有图没有地图,
+     U2同样日期同样工作 没地图有图 所以U2-R也要共用图片"* — and the sentence
+     behind it, *"除了地图以外 图片也是要[共享]"*.
+
+     IT IS THE SAME MORNING, which is why this is safe: a -R plot is walked
+     WITH its parent (the office's own *N5-R PxD do together with N5*), so one
+     set of pictures is the honest answer for both rows. The conditions are
+     the walk rule's own — the same job, the same day and the same chemical —
+     and the day is stricter than the round that rule asks for.
+
+     BORROWED ONLY WHERE THE ROW HAS NONE OF ITS OWN, the way the walk is: a
+     row that was photographed keeps its own pictures and takes none from the
+     twin, so nothing that reads correctly today moves.
+
+     IT IS ASKED ON THE SECOND PASS, and that is not a detail. Whether a row
+     has photos of its own is not knowable until its records have been READ —
+     the list fetches them lazily for the rows on screen — so the first pass
+     answers with the row's own ids, the fetch lands and re-renders, and this
+     is reached knowing the answer. A row whose records are not all read yet
+     is left alone rather than being handed the twin's pictures over photos it
+     is about to turn out to have. It settles: on the pass after the twin's
+     records are read, nothing is left to fetch and nothing re-renders.
+
+     Display only. Nothing is written, no link, tick, date or approval moves,
+     and a row with no twin, or whose twin was photographed on another day,
+     job or chemical, reads exactly as it did. */
+  if (!own.every((id) => _proofPhotos.has(id))) return own;
+  if (own.some((id) => (_proofPhotos.get(id) || []).length)) return own;
+  _proofHitsOn(MJMMaintField.plotKey(_replantCounterpart(r.plot)), day, r.jenis, r.racun, true)
+    .forEach((f) => out.add(String(f.id)));
   return [...out];
 }
 /* What the remark cell answers, for the Remark filter: 'photo' (Photo

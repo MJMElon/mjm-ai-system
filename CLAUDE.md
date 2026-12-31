@@ -17197,6 +17197,67 @@ on a `-R` plot and on an ordinary one alike, or a build that simply kept
 everything would pass every check below and unticking a round would quietly
 stop working.
 
+#### AND THE PHOTOS SHARE THE WAY THE WALK DOES: 除了地图以外 图片也是要
+
+The office, over their own 13 Dec: *"U2-R 13/12 没有图没有地图, U2同样日期
+同样工作 没地图有图 所以U2-R也要共用图片"*.
+
+**`_shareReplantWalks` HAD DONE THIS FOR THE WALK SINCE DEC 2026 and the
+photo column never learned it.** That rule shows a walk on BOTH rows where
+the `-R` plot and the main plot carry the same job, round, day and chemical;
+`_proofRecordIds` matched records on the row's OWN plot and nothing else, so
+U2 showed its pictures and U2-R — **the same morning** — read **No photo**.
+One rule asked of one column and not of the one beside it, which is the
+thinner-copy fault this file is full of.
+
+**IT IS SAFE BECAUSE IT IS THE SAME MORNING, and that is the office's own
+fact rather than an assumption:** a `-R` plot is walked WITH its parent
+(*N5-R PxD do together with N5*, three sections up), so one set of pictures
+is the honest answer for both rows.
+
+Four things in it, and three are rules this file already has:
+
+- **BORROWED ONLY WHERE THE ROW HAS NONE OF ITS OWN**, the way the walk is.
+  A row that was photographed keeps its own and takes nothing, so nothing
+  that reads correctly today moves.
+- **THE CHEMICAL MUST AGREE, where on the row's own plot it need not.**
+  `_proofHitsOn` takes a `strict` flag for exactly this: on the row's own
+  plot one record on a day is that day's answer however it is spelled, and
+  the chemical only narrows a crowd. Across plots there is no such slack —
+  **U5 sprayed Antracol and U5-R Cyper on one morning**, and the Antracol
+  pictures are not the Cyper walk. **The test caught this**: the first build
+  shared them, because the lenient rule only narrows when more than one
+  record matches and there was exactly one.
+- **IT IS ASKED ON THE SECOND PASS, and that is not a detail.** Whether a row
+  has photos of its own is not knowable until its records have been READ —
+  the list fetches them lazily for the rows on screen — so the first pass
+  answers with the row's own ids, the fetch lands and re-renders, and the
+  share is reached knowing the answer. A row whose records are not all read
+  yet is left alone rather than handed the twin's pictures over photos it is
+  about to turn out to have. It settles by itself: on the pass after the
+  twin's records are read, nothing is left to fetch and nothing re-renders.
+- **Display only.** Nothing is written, no link, tick, date or approval
+  moves, and a row with no twin — or whose twin was photographed on another
+  day, job or chemical — reads exactly as it did.
+
+**WHAT IS DELIBERATELY NOT DONE: a borrowed picture is not MARKED as
+borrowed**, because the walk rule beside it is not either and two answers to
+one question on one row is worse than neither. The day the office asks which
+plot a picture came from, that is a line in the thumbnail's `title`.
+
+**Nothing to run in the database.** `tests/a_replant_row_shares_its_parents_
+photos.cjs` is 11 checks and **2 fail on the previous build**, both of them
+the office's own row. **Section 1 is the CONTROL** — the parent must still
+show its own, and a row with no twin and no photos must still read No photo
+— and **section 3** is the other half, a row that has its own keeping ONLY
+its own; without them a build that handed every row every picture in the
+month would pass everything below. **Its fixture took two goes to be driven
+at all**, and both traps are worth knowing: the photos are queued by the
+CELL as it draws, so on any other tab nothing is ever asked for and every
+row answers *no photos* — which reads exactly like the rule failing; and the
+list opens on **PENDING** (`_recSection`), where none of these rows is
+drawn, so the tab has to be put on All before anything is read.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
