@@ -16708,6 +16708,85 @@ group line and carries no chip at all. **The control is the last check** and
 passes on both builds on purpose: it must NOT be on Approved, or a build that
 quietly called `approveSubmission` would pass every check above it.
 
+#### AND A ROW SPELLS ITS PLOT THE WAY THE LIST SPELLS IT: 又来了
+
+The office, three times about one row: *"我明明记得我有手动add record for U8-R,
+round 1 antracol 6/12 为什么不见了"*, then *"又来了"*, then *"我刚刚加回去了
+也approve了 / 现在又这样 不见了"*.
+
+**IT WAS NEVER DELETED, AND THE DATA NAMED THE FAULT IN ONE QUERY.** Read off
+the live database before anything was changed: the row is in
+`nops_maint_records.records`, dated 06 Dec, Round 1 Antracol — with
+**`plot: "u8-r"`**, lower case, against every other row of that plot reading
+`U8-R`. **ONE element in 2669 is not upper case, and it is that row**; all
+109 plots in `shared_plots` are upper case, so the list's own spelling is not
+a guess.
+
+**TWO HALVES, AND NEITHER IS WRONG ON ITS OWN.** `#rf-plot` is a FREE TEXT
+box (`placeholder="e.g. B1"`), so what was typed was stored as typed; and
+`renderRecords` filters on `nurseryPlots.includes(r.plot)`, an **exact,
+case-sensitive** match. Together they are *stored perfectly well and on no
+screen at all*: not on the list, not in the counts, and `applyFieldRecords`
+drops every phone record that would have paired with it. **A row that is
+saved must never be a row that cannot be seen** — `_mergePlotsWithRows`' own
+sentence, one module along.
+
+**THE RULE IS THIS FILE'S OWN AND `saveRec` WAS THE ONE WRITER NOT OBEYING
+IT.** When `applyFieldRecords` makes a row for an unpaired verified record it
+matches the plot through `plotKey` and stores the **LIST's** spelling, and
+builds no row at all where that answers nothing. `saveRec` now does the same.
+
+Five things in it, and three are rules this file already has:
+
+- **IT REFUSES A PLOT ON NO LIST RATHER THAN STORING IT**, because stored is
+  exactly what it already was: invisible. The test it applies is **the one
+  the LIST applies**, so the save refuses precisely what the list would
+  refuse to show — one rule, not two — and the message names the plot and the
+  one door a plot is added by (Seedling Stock → System Settings → Add Plot).
+- **ASKED BEFORE THE ROUND IS NUMBERED.** `nextRoundFor` scans the other rows
+  of this plot; asked in the wrong case it matches none of them and answers
+  Round 1 over a plot already on its second. That is why the normalising sits
+  above it and not below.
+- **IT FAILS OPEN.** An empty or absent plot list is the list not having been
+  READ, never a plot that is not on it — a check that cannot run must not
+  take the screen away.
+- **ONLY THE WRITE SIDE MOVED.** `renderRecords` still matches exactly, and
+  deliberately: a second rule for case in the renderer would draw `u8-r` as a
+  group of its OWN beside `U8-R`, which is one plot reading *Task : 1/1* and
+  *Task : 3/3* at once. One spelling in, one group out.
+- **THE OTHER HALF OF WHAT THEY SAW IS NOT A FAULT.** The worker recorded
+  **two** P & D sprays on U8-R that day — 3894 Cyper and 3895 Antracol, both
+  verified by Akbar on the 8th — and the office had one P & D row for that
+  week, so both records paired onto it by the round key. That is the pairing
+  working; adding the Antracol row by hand is what gives 3895 a row of its
+  own, and `_chemMatched` then splits them, the round key being ambiguous.
+
+**THE ROW ALREADY STORED IS PUT RIGHT BY
+`shared/RUN_ME_a_record_row_spells_its_plot_like_the_list.sql`**, which
+sweeps every element rather than naming U8-R: a plot that is not upper case
+AND whose upper-case form is a real `plot_name` is set to that spelling, and
+anything else is **NAMED in the result and left alone**, because which plot
+somebody meant is a question about that row. `WITH ORDINALITY` and the
+`ORDER BY` keep the array in its order — a repair must not reshuffle 2669
+rows under the office — and nothing but the plot text is touched. Safe to run
+twice by construction. On the live database it is **1 row**, `u8-r` → `U8-R`.
+Tested on the scratch Postgres against the office's own four U8-R rows plus a
+plot on no list, proving the order kept and the blob **identical apart from
+that one plot** (the tick, the frozen quantity and both `_fieldIds` intact),
+then an empty blob, a blob with nothing wrong, and twice.
+
+`tests/a_row_spells_its_plot_like_the_list.cjs` is 23 checks and **9 fail on
+the previous build**, the headline one in the office's own shape — *typing
+"b1" stores "B1" → got ["b1"]*. **Section 1 is the CONTROL and the rest means
+nothing without it**: a plot typed the way the list spells it must still save
+and must still show, or a build that refused everything would pass every
+check below. Two things it had to learn: the page boots with **ten rows its
+own schedule generated**, so an absolute list of plots asserts the fixture
+rather than the save and every assertion reads `_byHand` instead; and a
+hand-keyed DATED row is `_recApproved`, so the groups are read on **All**,
+which holds both halves, rather than on whichever tab it was expected to
+land in.
+
 The office: *"如果worker那边没有的schedule 我想要FC可以帮忙加 加了以后工人才
 开始做就有track record了"*.
 
