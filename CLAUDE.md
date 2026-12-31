@@ -17104,12 +17104,30 @@ real page, the office's hand-keyed `Round 1: Antracol` row picks up
 because the two are identical in jenis, racun and plot. Nothing is paid
 twice (a record reaching two rows is one morning on two rows, and only one
 of them is Checked), but it is why U8-R and no other plot has a twin. **The
-office has been asked whether to clear that row and has not answered.**
+office asked for it cleared** — *清掉* — and
+`shared/RUN_ME_a_hand_row_that_duplicates_an_auto_row.sql` is that, written
+as a RULE rather than as an id: a hand row that is **not Checked**, carries
+**no quantity** keyed or frozen and **no record of its own**, sitting beside
+an auto-built row of the same month, plot, work type and chemical that DOES
+carry one. On the whole 2,666-element blob that is **exactly one row**, and
+every other hand-added row is NAMED in the result and left alone. The plot is
+matched WITHOUT CASE, because a row stored in another letter case is on no
+screen at all and so is the likeliest twin of the lot; the chemical is
+matched EXACTLY, two sprays of one plot in one week being told apart by
+nothing else. The array ORDER is kept, which is the one thing a repair of an
+array has to prove.
 
-**Nothing to run in the database.** The suite is 23 checks and **2 fail on
-the previous build**; section 5 is the CONTROL — a row somebody really did
-delete must still be gone after a merge, or a merge that simply kept
-everything would pass every check above it.
+**AND THE LOWER-CASE SPELLING CAME BACK, WHICH SETTLES THE DIAGNOSIS ABOVE.**
+`RUN_ME_a_record_row_spells_its_plot_like_the_list.sql` had already set that
+row to `U8-R` and read **0 still wrong**; three hours later the blob carried
+`u8-r` again, the three rows had been rebuilt a SECOND time (16:27 MYT) and
+the row was saved at 16:31. **A spelling can only come back off a copy loaded
+before the repair**, so a tab open since that morning was still writing — the
+proof-by-elimination above, confirmed by the data rather than argued.
+
+**The suite is 23 checks and 2 fail on the previous build**; section 5 is the
+CONTROL — a row somebody really did delete must still be gone after a merge,
+or a merge that simply kept everything would pass every check above it.
 
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
