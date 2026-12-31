@@ -18660,3 +18660,18 @@ one GDA, numbered `GDA-` + the DO number. `shared/RUN_ME_goods_delivery_acknowle
 
 `tests/a_gda_records_a_shortage.cjs` here and
 `FC-Portal tests/a_gda_is_signed_after_the_scan.cjs`.
+
+## A paid website order completes itself when its AL balance reaches nought
+
+`shared/RUN_ME_paid_order_completes_at_al_zero.sql`. The AL is the order
+(`shared_al_orders.al_number` = `salesweb_customer_orders.order_number`), and
+`salesweb_complete_if_collected(order)` is the one rule: an order reading
+**Paid or Ready for Collection**, not deleted or archived, whose AL has a
+quantity and a balance of 0, becomes **Completed** with a timeline line
+changed_by **System**. Two triggers ask it: `salesweb_complete_on_al_zero`
+(the AL row, after `al_balance_from_dos`, so whichever app saved the DO) and
+`salesweb_complete_on_paid` (an order collected before it was paid, then
+marked Paid). Pending Payment and Partially Paid are never moved;
+`amount_paid` is not touched; a DO cancelled afterwards does NOT take an
+order back out of Completed. A refusal (the customer guard) is a WARNING, so
+a DO can never fail over it. The first run sweeps the 79 already at nought.
