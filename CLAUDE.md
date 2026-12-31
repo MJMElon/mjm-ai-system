@@ -11539,6 +11539,7 @@ customer cannot sign until it is ticked. Nothing is in red. The words live ONCE 
   the characters the terms use (`scripts/cut_consent_font.py`). A Chinese term
   reworded needs the font cut again; the test fails on a missing character.
   Both are loaded only when a PDF is made.
+- **Clause 9 lost "video (CCTV)" on 31 Dec 2026, 09:00 MYT** (`CLAUSE9_NO_CCTV_FROM`): only the last sentence changed, in all three languages, and an earlier consent prints it with the CCTV wording. The Google Sheet v5 already carried the new sentence.
 - **Clauses 3 and 8 changed on 29 Dec 2026, 16:15 MYT** (`CLAUSE3_8_CHANGED_FROM`):
   clause 3 is *Loading & Breed Verification* (breed checked only where the
   order names one, no age), clause 8 is full payment confirmed before
