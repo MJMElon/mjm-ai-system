@@ -17051,6 +17051,66 @@ write to the other and every check would pass over the bug. **Section 1 is
 the CONTROL** — an ordinary save by one page must still land, or a build
 that refused every write would pass every check below it.
 
+#### AND IT HAPPENED AGAIN AN HOUR LATER: 还是不
+
+The office pressed Check on the three U8-R rows an hour after the fix
+shipped, refreshed, and they were unchecked again.
+
+**THE DATA NAMED THE CULPRIT AND IT WAS NOT THE RECORDS BLOB.** The ids are
+`Date.now()`, so they are a clock: the three were built at **06:51**, built
+AGAIN at **08:02**, and the row was saved at **08:05**. One query settles
+what kind of event that was —
+
+| | |
+|---|---|
+| every other December row | built **01:55 to 06:48**, Check still on |
+| the three U8-R rows | built **08:02**, Check gone |
+
+so it is not a wholesale overwrite: **a stale tab rewrote the whole blob and
+only U8-R differed between the two copies**, because only U8-R had rows the
+stale tab had never seen. It rebuilt them from the verified records, with
+new ids and no Check, and wrote that over the morning.
+
+**THE WRITING TAB WAS RUNNING THE PREVIOUS BUILD, and that is provable by
+elimination rather than asserted.** The current build was driven through
+every sequence that could do it — three plain loads, a Check then a reload,
+and the real morning's timeline with `RUN_ME_a_record_row_spells_its_plot_
+like_the_list.sql` run in the middle — and the rows keep their ids and their
+Check in all of them. And had the writing tab been on the new build, its
+merge would have left **six** rows on U8-R, three checked and three not,
+which is not what the office was looking at. **A fix only protects the tabs
+that have loaded it**; one left open from before goes on doing the old
+thing until it is refreshed.
+
+**WHAT WAS CLOSED IS THE SIX, which is this page's own fault and not the old
+build's.** Two rules in `_recMergeOnto`:
+
+- **A ROW THIS PAGE NO LONGER HAS IS NOT A ROW SOMEBODY DELETED.**
+  `applyFieldRecords` never removes a row; `deleteRec`, `deleteSubmission`
+  and `mergeHandRowsIntoSchedule` do, and each of them now says so through
+  `_recForget`. Inferring a deletion from absence was reading a page's
+  ignorance as a decision. **It is a belt rather than a repair** — the old
+  `gone` set happened to agree in this case, and the test says so by passing
+  that half on both builds.
+- **AND A REBUILD LOSES TO THE ROW THAT IS ALREADY THERE.** A `_fromFieldRow`
+  row of this page's whose `_fieldIds` are ALL already carried by a stored
+  row is dropped on the merge: the stored one has the Check, the figure and
+  the ticks, the fresh one has a new id and nothing. That is the half that is
+  red on the previous build.
+
+**AND THE HAND-ADDED ROW IS A SECOND READER OF ONE RECORD.** Driven on the
+real page, the office's hand-keyed `Round 1: Antracol` row picks up
+`_fieldIds [3895]` — the very record the auto-built row beside it carries —
+because the two are identical in jenis, racun and plot. Nothing is paid
+twice (a record reaching two rows is one morning on two rows, and only one
+of them is Checked), but it is why U8-R and no other plot has a twin. **The
+office has been asked whether to clear that row and has not answered.**
+
+**Nothing to run in the database.** The suite is 23 checks and **2 fail on
+the previous build**; section 5 is the CONTROL — a row somebody really did
+delete must still be gone after a merge, or a merge that simply kept
+everything would pass every check above it.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果

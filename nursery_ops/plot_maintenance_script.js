@@ -14503,17 +14503,47 @@ let _recSaving = false, _recSaveAgain = false, _recToldAt = 0;
 function _recSnap() { try { return JSON.parse(JSON.stringify(records || [])); } catch (_) { return null; } }
 function _recSeen(stamp, rows) { _recRev = stamp || null; _recBase = rows || _recSnap(); }
 
+/* A ROW SOMEBODY DELETED ON PURPOSE, and nothing else. The merge below is
+   the only reader: it drops a stored row where the id is in here and keeps
+   it in every other case. Three gestures put an id in, and they are the
+   only three things in this page that ever take a row off the list. */
+const _recDeleted = new Set();
+function _recForget(id) { try { _recDeleted.add(String(id)); } catch (_) {} }
+
 /* WHAT THIS PAGE CHANGED, laid onto what is stored. Keyed on the row id,
-   which is what every other reader of this list keys on. */
+   which is what every other reader of this list keys on.
+
+   TWO RULES, and both are about a page that has been open a while. The
+   office met them on U8-R: a tab loaded before three rows existed in
+   another tab rebuilt them from the verified records, with new ids and no
+   Check, and wrote that over a morning somebody had agreed.
+
+     · A ROW THIS PAGE NO LONGER HAS IS NOT A ROW SOMEBODY DELETED.
+       applyFieldRecords never removes a row; only deleteRec,
+       deleteSubmission and mergeHandRowsIntoSchedule do, and each of them
+       says so through _recForget. A row this page simply never saw — built
+       in another tab while this one sat open — is somebody else's work and
+       stays. Read as a deletion it was the whole of the fault.
+
+     · AND A REBUILD LOSES TO THE ROW THAT IS ALREADY THERE. The stored row
+       carries the Check, the figure and the ticks; the fresh one carries a
+       new id and nothing. Keeping both would put the same morning on the
+       list twice, one of them the office's agreed row and one a copy. */
 function _recMergeOnto(stored) {
   if (!Array.isArray(stored) || !Array.isArray(_recBase)) return null;
   const k = (r) => String((r && r.id) !== undefined && r.id !== null ? r.id : '');
   const base = new Map(); _recBase.forEach((r) => base.set(k(r), JSON.stringify(r)));
-  const here = new Set(); (records || []).forEach((r) => here.add(k(r)));
   const mine = (records || []).filter((r) => base.get(k(r)) !== JSON.stringify(r));
-  const gone = new Set(); base.forEach((_, id) => { if (!here.has(id)) gone.add(id); });
   const mineIds = new Set(mine.map(k));
-  return stored.filter((r) => !mineIds.has(k(r)) && !gone.has(k(r))).concat(mine);
+  const kept = stored.filter((r) => !mineIds.has(k(r)) && !_recDeleted.has(k(r)));
+
+  const have = new Set();
+  kept.forEach((r) => ((r && r._fieldIds) || []).forEach((id) => have.add(String(id))));
+  const add = mine.filter((r) => !(r && r._fromFieldRow
+    && ((r._fieldIds || []).length > 0)
+    && (r._fieldIds || []).every((id) => have.has(String(id)))));
+
+  return kept.concat(add);
 }
 
 function _recSaveFailed(why) {
@@ -14875,6 +14905,7 @@ function mergeHandRowsIntoSchedule() {
     drop.add(ss[0]);
   });
   if (drop.size) {
+    drop.forEach(r => _recForget(r && r.id));
     records = records.filter(r => !drop.has(r));
     console.info('[maint] ' + drop.size + ' row(s) added by hand took the place of the same scheduled row');
   }
@@ -15344,6 +15375,7 @@ async function deleteRec(id){
     try { persistStateSoon(n, m); } catch (e) { console.warn('[maint] schedule not saved:', e); }
   }
   if (fids.length) {
+    _recForget(id);
     records = records.filter(x => x.id !== id);
     persistRecords();
     try { await _reloadSubmissions(); } catch (_) {}
@@ -15352,6 +15384,7 @@ async function deleteRec(id){
     return;
   }
 
+  _recForget(id);
   records = records.filter(x => x.id !== id);
   renderRecords();
   persistRecords();

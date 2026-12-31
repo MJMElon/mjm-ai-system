@@ -93,6 +93,8 @@ const stored = () => JSON.parse(JSON.stringify(DB.nops_maint_records[0]));
    reads — every screen sorts it for itself. */
 const checkedOf = () => stored().records.map((r) => [r.id, r.checked || 0])
   .sort((x, y) => x[0] - y[0]);
+const idsOf = () => stored().records.map((r) => r.id).sort((x, y) => x - y);
+const bump = (t) => { DB.nops_maint_records[0].updated_at = t; };
 
 async function boot(browser) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
@@ -230,6 +232,48 @@ const rowsSeen = (page) => page.evaluate(() =>
             c.__asked.some((m) => /NOT stored/i.test(m)));
   check('…and the database really did not take it', checkedOf(), [[901, 0], [902, 0]]);
   await c.close();
+
+  /* ── 4 · THE OFFICE'S U8-R, WHICH IS THE OTHER HALF OF IT ───────────── */
+  console.log('\n4 · A ROW THIS PAGE NEVER SAW IS NOT A ROW SOMEBODY DELETED');
+  reset();
+  const d = await boot(browser);
+  /* Another tab builds a row for a verified record and the office Checks
+     it, while d has been sitting on the copy it loaded. */
+  DB.nops_maint_records[0].records.push({
+    id: 903, _month: 'Dec 2026', plot: 'U8-R', jenis: 'Membaja',
+    racun: 'Round 1: Compound 55 20gm', tarikh: '2026-12-06', qty: null,
+    carlos: 0, gaia: 0, remark: '', _fromFieldRow: 1, _fieldIds: [3895],
+    checked: 1, checkedBy: 'Esther Wong Sze Qi', qtyFrozen: 120 });
+  bump('2026-12-31T09:00:00.000Z');
+
+  check('d presses something of its own', await checkRow(d, 901), 'ok');
+  await d.waitForTimeout(1800);
+  check('the row d never saw is still there', idsOf(), [901, 902, 903]);
+  check('…and it still carries its Check', checkedOf(), [[901, 1], [902, 0], [903, 1]]);
+
+  /* And now the rebuild: d, which never saw 903, builds a row of its own
+     for the very same verified record. The stored row has the Check on it. */
+  bump('2026-12-31T09:30:00.000Z');
+  await d.evaluate(() => {
+    records.push({ id: 904, _month: 'Dec 2026', plot: 'U8-R', jenis: 'Membaja',
+      racun: 'Round 1: Compound 55 20gm', tarikh: '2026-12-06', qty: null,
+      carlos: 0, gaia: 0, remark: '', _fromFieldRow: 1, _fieldIds: [3895] });
+    persistRecords();
+  });
+  await d.waitForTimeout(1800);
+  check('the rebuild does not stand beside the stored row', idsOf(), [901, 902, 903]);
+  check('…and the Check on it did not move', checkedOf(), [[901, 1], [902, 0], [903, 1]]);
+  await d.close();
+
+  /* ── 5 · THE CONTROL: a delete somebody pressed still deletes ────────── */
+  console.log('\n5 · AND A ROW SOMEBODY DELETED STAYS DELETED THROUGH A MERGE');
+  reset();
+  const e = await boot(browser);
+  bump('2026-12-31T09:00:00.000Z');          // somebody else saved first
+  await e.evaluate(() => { try { deleteRec(902); } catch (_) {} });
+  await e.waitForTimeout(1800);
+  check('the row the office deleted is gone', idsOf(), [901]);
+  await e.close();
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   await browser.close();
