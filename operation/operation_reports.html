@@ -4138,6 +4138,19 @@ const emptyRow = (scope) => MOVE_COLS[scope].reduce((a, c) => { a[c.key] = 0; re
  * exactly while a plot·batch is 2nd culled and not yet 3rd culled, and
  * the two read the same again once the 3rd is keyed and evidenced.
  */
+function cullSessionsOf(remark, total) {
+  const m = String(remark || '').match(/CullSessions:\s*(\S+)/);
+  if (!m) return null;
+  const out = [];
+  for (const part of m[1].split(';')) {
+    const x = part.match(/^(\d{4}-\d{2}-\d{2})x(\d+)$/);
+    if (!x) return null;
+    out.push({ date: x[1], n: Number(x[2]) });
+  }
+  const sum = out.reduce((a, o) => a + o.n, 0);
+  if (!out.length || sum !== Math.abs(Number(total) || 0)) return null;
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
 function netOfRow(scope, b) {
   const superseded = (b.cull3 || 0) > 0;
   return MOVE_COLS[scope].reduce((s, c) =>
@@ -4404,8 +4417,19 @@ async function runMovementReportCombined(withCull2) {
       // box actually has a number in it (see operation_batch_detail.html).
       const mapQtyMatch = (l.remark || '').match(/MapQty:\s*(\d+)/);
       if (mapQtyMatch && passMain(l.plot_name)) {
-        push('main', d, l.plot_name, b, 'cull3', q);
-        pushDetail(l.plot_name, b, 'cull3', d, q, '');
+        /* A 3rd culling taken in sessions (CullSessions in the remark) is
+           counted on each session's own day: 24/11 took 1, 21/12 took 419.
+           Same rule as shared_plot_movement.js cullSessionsOf. */
+        const sess = cullSessionsOf(l.remark, q);
+        if (sess) {
+          sess.forEach(x => {
+            push('main', x.date, l.plot_name, b, 'cull3', x.n);
+            pushDetail(l.plot_name, b, 'cull3', x.date, x.n, '');
+          });
+        } else {
+          push('main', d, l.plot_name, b, 'cull3', q);
+          pushDetail(l.plot_name, b, 'cull3', d, q, '');
+        }
       }
       return;
     }
