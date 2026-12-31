@@ -16638,7 +16638,75 @@ Section 1 of `tests/checked_locks_the_qty_not_the_crew.cjs` lifts the shipped
 `ambiguous` TRUE on purpose: that section is about the narrowing, and lifted
 with the flag false every check in it would pass over the rule.
 
-#### AND A ROW THE OFFICE NEVER PLANNED IS ADDED BY THE FIELD CONDUCTOR
+#### AND A SEND-BACK CAN BE TAKEN BACK: 回去pending
+
+The office, over their own Rejected tab — 22 rows, eight of them reading
+*Row deleted by the office on Work Records*: *"被reject的 要多一个option就是
+回去pending 在action那边加一个undo的按钮"*.
+
+**THE THIRD STATE HAD NO BUTTON.** A record is waiting, verified or sent
+back, and the sent-back list offered exactly two ways out: **✓** moves it to
+APPROVED, which is a verdict nobody may have meant to give, and **Del**
+removes it for good. There was no way to say *nobody has decided yet*, which
+on a record sent back by mistake is the truth — so the office's own choice
+was between over-approving it and losing it.
+
+**THE WRITE NAMES ALL FIVE COLUMNS, and that is the one line worth reading
+twice.** Clearing the reject trio alone looks sufficient — `verified_at` is
+already null on every row of this list, rejecting having cleared it — but
+`_pendingOnly` is `verified_at IS NULL AND rejected_at IS NULL`, so a row
+that somehow carries both would come out of Undo **APPROVED**, which is the
+opposite of what the button says. Named, the answer is Pending whatever the
+row arrived carrying, and the three-state rule holds by construction rather
+than by the row having been well-behaved.
+
+**IT ASKS THE `approve` TICK, not `edit_submission`.** Undo verifies nothing,
+so it is not an approval — and the gate still has to be that one, because
+whoever holds it can ALREADY move this very record to approved with the
+button beside it, which is strictly more than Undo does. So asking for
+`approve` hands nobody a power they did not have; `edit_submission` would,
+since somebody trusted to correct a record would be changing a verdict.
+Adding it to `FN_NEED` is the whole of the wiring: the gate wraps the
+function and `applyNopsAdminUI` greys `[onclick^="undoRejection("]` off the
+same table, so the paint cannot disagree with the refusal.
+
+Five more things, and three are rules this file already has:
+
+- **TWO WAYS IN, ONE WAY BACK.** The conductor sent it back on his phone, or
+  the office deleted the scheduled row on this very page (`deleteRecord`
+  writes that reason, which is what the office was looking at). Pending is
+  the honest answer to both. **What it does NOT do is bring the deleted
+  scheduled row back** — the record then sits on Pending as work no round
+  claims, which is what it is and which the row says in its own words. The
+  confirm says so rather than leaving it to be discovered.
+- **IT IS NOT A BULK BUTTON**, which the office did not ask for and which the
+  twelve-confirms argument one section up would support the day they do.
+- **UNDO IS FIRST IN THE CELL**, as far from Delete as the cell goes: to
+  somebody running down the column both read as *this row should not be
+  here*, and only one of them can be taken back. The other three keep their
+  order.
+- **SLATE, because the colour says what the press DOES** — green the record
+  counts, red it goes, slate it changes without a verdict being given, which
+  is Edit and now Undo. The `undo` icon was already in `_REC_ICONS`, unused.
+- **It is the LAST reader of a record's verdict to learn the three states.**
+  Anything new that writes `rejected_at` has to write `verified_at` with it.
+
+**Nothing to run in the database.** All five columns have existed since
+`add_maint_field_reject.sql`; the whole of this is on the screen.
+
+Section 3b of `tests/maint_sent_back.cjs` is 13 checks and **12 fail on the
+previous build**, each by NAME. **The press is GUARDED**, and that is not
+tidiness: a bare `page.evaluate(() => undoRejection(901))` on a build without
+the function is an unhandled rejection that takes the whole FILE down, so
+sections 4 to 8 go unasked and the run says nothing about any of them — the
+house trap, met inside the file it is met in most often. **The Pending half
+is read off the WAITING CHIP and never off the plot name**: the scheduled row
+for B8 is on Pending whether or not the record came back to it, so
+`includes('B8')` passed on the previous code, saying nothing — and the chip
+is found on the DATA row, since the first row mentioning B8 is the plot's own
+group line and carries no chip at all. **The control is the last check** and
+passes on both builds on purpose: it must NOT be on Approved, or a build that
+quietly called `approveSubmission` would pass every check above it.
 
 The office: *"如果worker那边没有的schedule 我想要FC可以帮忙加 加了以后工人才
 开始做就有track record了"*.

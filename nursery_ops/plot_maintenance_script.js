@@ -7862,6 +7862,7 @@ const I18N = {
     'rej.count':'{n} sent back', 'rej.noReason':'No reason was given',
     'rej.none':'Nothing has been sent back for this nursery.',
     'rej.approve':'Approve', 'rej.approveTip':'Accept this record — it moves up into the approved list',
+    'rej.undo':'Undo', 'rej.undoTip':'Put this record back to Pending — the reason it was sent back is cleared and it waits to be approved again. It is not approved by this.',
     'rej.editTitle':'Edit Sent-Back Record', 'rej.saveOnly':'Save (still sent back)',
     'rej.editTitleWaiting':'Edit Submitted Record',
     'rej.waitingNote':'Nobody has sent this record back — it is still waiting to be approved. Saving a correction here does NOT approve it.',
@@ -8101,6 +8102,7 @@ const I18N = {
     'rej.count':'{n} dihantar balik', 'rej.noReason':'Tiada sebab diberi',
     'rej.none':'Tiada rekod dihantar balik untuk nurseri ini.',
     'rej.approve':'Luluskan', 'rej.approveTip':'Terima rekod ini — ia naik ke senarai yang diluluskan',
+    'rej.undo':'Buat Asal', 'rej.undoTip':'Kembalikan rekod ini ke Belum Lulus — sebab ia dihantar balik dibersihkan dan ia menunggu kelulusan semula. Ia TIDAK diluluskan dengan ini.',
     'rej.editTitle':'Sunting Rekod Dihantar Balik', 'rej.saveOnly':'Simpan (masih dihantar balik)',
     'rej.editTitleWaiting':'Sunting Rekod Yang Dihantar',
     'rej.waitingNote':'Tiada sesiapa menghantar balik rekod ini — ia masih menunggu kelulusan. Menyimpan pembetulan di sini TIDAK meluluskannya.',
@@ -13402,7 +13404,11 @@ function renderRejectedSubmissions(f) {
       <td class="rej-why">${esc(r.reject_reason || t('rej.noReason'))}</td>
       <td class="rc-c">${_rejSentBackCell(r)}</td>
       <td class="rc-act">
-        ${_recIconBtn('check', 'btn-check', `approveSubmission(${r.id})`, '✓ ' + t('rej.approve'), t('rej.approveTip'))}${
+        ${/* UNDO FIRST, which is as far from Delete as this cell goes. To
+             somebody running down the column both are "this row should not
+             be here", and only one of them can be taken back. */ ''}
+        ${_recIconBtn('undo', 'btn-undo', `undoRejection(${r.id})`, t('rej.undo'), t('rej.undoTip'))}${
+          _recIconBtn('check', 'btn-check', `approveSubmission(${r.id})`, '✓ ' + t('rej.approve'), t('rej.approveTip'))}${
           _recIconBtn('edit', 'btn-edit', `editSubmission(${r.id})`, t('rec.edit'), 'Edit')}${
           _recIconBtn('trash', 'btn-danger', `deleteSubmission(${r.id})`, t('rec.del'), t('rej.delTip'))}
       </td>
@@ -14025,6 +14031,59 @@ async function approveSubmission(id) {
               rejected_at: null, rejected_by: null, reject_reason: null })
     .eq('id', f.id);
   if (error) { alert('Could not approve it: ' + (error.message || error)); return; }
+  await _reloadSubmissions();
+}
+
+/* UNDO — *"被reject的 要多一个option就是回去pending"*.
+
+   Nothing could take a send-back back. The ✓ beside this button moves a
+   record all the way to APPROVED, which is a verdict somebody may not have
+   meant to give, and Delete removes it for good — so a record sent back by
+   mistake had two answers and neither of them was "nobody has decided yet",
+   which is what it actually is.
+
+   THE WRITE NAMES ALL FIVE COLUMNS, because a record is in exactly ONE of
+   three states — waiting, verified, sent back — and `verified_at` is what
+   decides between the first two. On every row of this list it is already
+   null, rejecting having cleared it; clearing the reject trio alone would
+   put a row that somehow carries both into APPROVED, which is the opposite
+   of what the button says. Named, the answer is Pending whatever the row
+   arrived carrying. See shared/add_maint_field_reject.sql.
+
+   IT IS THE `approve` TICK, and that is the one choice here worth writing
+   down. Undo verifies nothing, so it is not an approval — but whoever holds
+   that tick can ALREADY move this very record to approved with the button
+   beside it, which is strictly more than this does, so asking for it hands
+   nobody a power they did not have. `edit_submission` would: somebody
+   trusted to correct a record would be changing a verdict.
+
+   TWO WAYS A RECORD GETS HERE, ONE WAY BACK. The conductor sent it back on
+   his phone, or the office deleted the scheduled row on this very page
+   (`deleteRecord` writes *Row deleted by the office on Work Records*).
+   Pending is the honest answer to both, and it is the one the office named.
+   What it does NOT do is bring back a scheduled row that went with it — the
+   record then sits on Pending as work no round claims, which is what it is,
+   and it says so on the row. */
+async function undoRejection(id) {
+  const f = _submissionById(id);
+  if (!f) return;
+  if (!mayMaintAct('approve', 'view')) {
+    alert('You are not allowed to change a submitted record\u2019s verdict.\n\n'
+        + 'Ask an admin to tick "Approve a submitted work record" on Module Assess Control.');
+    return;
+  }
+  if (!f.rejected_at) { alert('This record has not been sent back.'); return; }
+  if (!_supabase) { alert('Not connected to the database.'); return; }
+  const where = `${jenisLabel(_rejJenis(f)) || _rejJenis(f)} · Plot ${f.plot_name} · ${_tarikhDisplay(f.work_date)}`;
+  if (!confirm(`Put this record back to Pending?\n\n${where}\n\n`
+             + `The reason it was sent back is cleared and it waits to be approved again.\n\n`
+             + `It is NOT approved by this, and a scheduled row that was deleted `
+             + `with it does not come back.`)) return;
+  const { error } = await _supabase.from('nops_maint_field_records')
+    .update({ rejected_at: null, rejected_by: null, reject_reason: null,
+              verified_at: null, verified_by: null })
+    .eq('id', f.id);
+  if (error) { alert('Could not put it back: ' + (error.message || error)); return; }
   await _reloadSubmissions();
 }
 
@@ -20757,7 +20816,10 @@ const FN_NEED = {
   deleteSubmission: 'edit_submission', deleteSelectedSubmissions: 'edit_submission',
   recPinRecord: 'merge_record', recDrop: 'merge_record', openRecMerge: 'merge_record',
   recMergeApply: 'merge_record', recUnpinRecord: 'merge_record',
-  toggleChecked: 'check_record', approveSubmission: 'approve',
+  /* undoRejection asks the APPROVE tick and not edit_submission: it changes
+     a verdict, and whoever holds approve can already move the same record
+     further than undo does. The reasoning is beside the function. */
+  toggleChecked: 'check_record', approveSubmission: 'approve', undoRejection: 'approve',
   removeProofPhotos: 'check_record', restoreProofPhotos: 'check_record',
   saveAllSchedules: 'publish_schedule',
   togglePayrollTick: 'worker_record', toggleDoWorkerTick: 'worker_record',

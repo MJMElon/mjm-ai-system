@@ -2169,13 +2169,16 @@ button:has(> .sr-only){position:relative;}
    sheets had drifted away from it. */
 #recview-list .rec-table .audit-pill{font-size:10.5px;padding:3px 9px;border:none;letter-spacing:.03em;}
 
-/* ── The actions: three icon buttons, same size, a colour each ── */
+/* ── The actions: icon buttons, one size, a colour by what the press DOES.
+      Green says the record counts, red says it goes, slate says it changes
+      without a verdict being given -- which is Edit, and Undo beside it,
+      putting a sent-back record back to Pending. ── */
 #recview-list .rec-table .btn-act{display:inline-flex;align-items:center;justify-content:center;
   width:30px;height:30px;padding:0 !important;margin:0 1px !important;border:none !important;border-radius:7px;
   background:transparent !important;box-shadow:none;vertical-align:middle;}
 #recview-list .rec-table .btn-act svg{width:17px;height:17px;}
 #recview-list .rec-table .btn-act.btn-check{color:var(--wr-ink) !important;}
-#recview-list .rec-table .btn-act.btn-edit,#recview-list .rec-table .btn-act.btn-uncheck{color:#56635c !important;}
+#recview-list .rec-table .btn-act.btn-edit,#recview-list .rec-table .btn-act.btn-undo,#recview-list .rec-table .btn-act.btn-uncheck{color:#56635c !important;}
 #recview-list .rec-table .btn-act.btn-danger{color:var(--wr-red) !important;}
 #recview-list .rec-table .btn-act:hover{background:#eef3f0 !important;}
 #recview-list .rec-table .btn-act.btn-danger:hover{background:#fdeeee !important;}

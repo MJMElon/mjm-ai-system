@@ -429,6 +429,112 @@ const recText = (page) => page.evaluate(() =>
     await page.close();
   }
 
+  /* ── 3b. UNDO — *"被reject的 要多一个option就是回去pending"* ───────────
+     The ✓ above and this button both take the row off this list, and the
+     whole of the difference is WHERE it lands: approve says the work
+     counts, undo says nobody has decided yet. So every check here is a
+     PAIR — gone from Rejected, and then read on Pending — and the one that
+     matters most is the control at the foot: it must NOT be on Approved,
+     or a build that simply called approveSubmission would pass the lot. */
+  console.log('\nUndoing one, back to Pending');
+  {
+    const { page, dialogs } = await boot({ browser, field: [sentBack()] });
+    await addScheduleRow(page, { jenis: PD, racun: RACUN, plot: 'B8' });
+
+    const acts = await page.evaluate(() => {
+      const tr = document.querySelector('#rej-body tr');
+      if (!tr) return 'no row on the sent-back list';
+      return [...tr.querySelectorAll('.rc-act button')]
+        .map((b) => [b.getAttribute('aria-label'), (b.getAttribute('onclick') || '').split('(')[0]]);
+    });
+    check('the row carries four buttons, and Undo is the first of them',
+          Array.isArray(acts) ? acts.map((a) => a[1]) : acts,
+          ['undoRejection', 'approveSubmission', 'editSubmission', 'deleteSubmission']);
+    check('…named, so a tooltip and a screen reader both read it',
+          Array.isArray(acts) ? acts[0][0] : acts, 'Undo');
+
+    /* THE PRESS IS GUARDED, and this is not tidiness: on a build with no
+       `undoRejection` a bare evaluate is an unhandled rejection that takes
+       the whole FILE down, so sections 4 to 8 go unasked and the run says
+       nothing about any of them. Guarded, the absence is ONE named failure
+       and every check under it is still put. */
+    dialogs.length = 0;
+    const fired = await page.evaluate(() => {
+      if (typeof undoRejection !== 'function') return 'this build has no undoRejection';
+      try { undoRejection(901); } catch (e) { return String((e && e.message) || e); }
+      return 'ok';
+    });
+    check('pressing Undo reaches the page’s own writer', fired, 'ok');
+    if (fired === 'ok') {
+      await page.waitForFunction(() => {
+        const b = document.getElementById('rej-body');
+        return b && /Nothing has been sent back/i.test(b.textContent || '');
+      }, { timeout: 10000 }).catch(() => {});
+    }
+
+    checkTrue('it asks first, naming the job', /Plot B8/.test(dialogs[0] || ''));
+    checkTrue('…and says it is not an approval',
+              /NOT approved/i.test(dialogs[0] || ''));
+
+    const w = await page.evaluate(() =>
+      window.__WRITES.filter((x) => x.table === 'nops_maint_field_records' && x.op === 'update'));
+    check('one write, to the record that was sent back', w.length, 1);
+    check('…on that record', w.length ? w[0].ids : w, [901]);
+    check('…the reason it was sent back is CLEARED',
+          w.length ? [w[0].patch.rejected_at, w[0].patch.rejected_by, w[0].patch.reject_reason]
+                   : w, [null, null, null]);
+    /* THE CONTROL IN THE WRITE ITSELF. A record is in exactly one of three
+       states and `verified_at` is what decides between waiting and signed
+       off, so the patch has to NAME it — left out, a row carrying both
+       would come out of this APPROVED, which is the opposite of the
+       button. */
+    check('…and it is left UNSIGNED, which is what Pending means',
+          w.length ? [w[0].patch.verified_at, w[0].patch.verified_by] : w, [null, null]);
+
+    /* AND IT IS READ OFF THE WAITING CHIP, never off the plot name. The
+       scheduled row for B8 is on Pending whether or not the worker's
+       record ever came back to it, so `includes('B8')` is true on a build
+       where nothing happened — it passed on the previous code, which is
+       the quietest way for a check like this to say nothing. The chip is
+       drawn for a submission waiting on that row and for nothing else.
+
+       THE DATA ROW, never the first row mentioning B8 — that one is the
+       plot's own group line, which carries the name and no cells, so a
+       plain `find` reads "no chip" on a build that drew one perfectly
+       well. And the chip here has NO LABEL on its face: this scheduled row
+       has no date of its own, so the day is the whole chip and the
+       sentence is in its tooltip, which is `_dateWithChip`'s own rule. */
+    await page.evaluate(() =>
+      switchRecSection('pending', document.getElementById('recsec-btn-pending')));
+    await page.waitForTimeout(150);
+    const wait = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('#rec-body tr')]
+        .find((tr) => tr.children.length > 4 && /\bB8\b/.test(tr.textContent || ''));
+      if (!row) return 'no B8 record row on Pending';
+      const chip = row.querySelector('.rec-waiting');
+      if (!chip) return 'no waiting chip on it';
+      return { day: (chip.textContent || '').replace(/\s+/g, ' ').trim(),
+               tip: chip.getAttribute('title') || '' };
+    });
+    checkTrue('IT IS ON PENDING — the B8 row carries a waiting chip',
+              !!(wait && wait.tip));
+    checkTrue('…saying a record is waiting for approval',
+              /Waiting for approval/i.test((wait && wait.tip) || String(wait)));
+    checkTrue('…and naming the day the worker did it',
+              String((wait && wait.day) || wait).includes(SHOWN_DATE));
+
+    /* THE CONTROL, and it passes on BOTH builds on purpose: what must not
+       move did not. Without it a build that quietly called approveSubmission
+       would pass every check above. */
+    await page.evaluate(() =>
+      switchRecSection('approved', document.getElementById('recsec-btn-approved')));
+    await page.waitForTimeout(150);
+    const appr = await recText(page);
+    checkFalse('…and NOT on Approved, which is the whole of what Undo is not',
+               appr.includes(SHOWN_DATE));
+    await page.close();
+  }
+
   /* ── 4. DELETE, AND THE SCHEDULED ROW WITH IT ────────────────────── */
   console.log('\nDeleting one');
   {
