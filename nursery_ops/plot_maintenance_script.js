@@ -10125,6 +10125,30 @@ function applyFieldRecords(nursery, monthLbl) {
     roundRows[k] = (roundRows[k] || 0) + 1;
   });
 
+  /* WHICH RECORDS A ROW ACTUALLY TOOK, which is not the same question as
+     which KEY was used, and the difference is a row that goes missing.
+
+     A round carrying TWO rows is P & D — Cyper on one, Antracol on the
+     other — and both their records sit under ONE key. The row that got
+     there first used to take the whole group AND consume the key, so the
+     second spray's record reached nothing and the unpaired loop below,
+     which is what BUILDS a row for a record nobody has paired, never saw
+     it. The office kept adding the Antracol row by hand, it kept coming
+     back empty, and *"又来了"*.
+
+     So the group is narrowed by chemical the way the WALKS already were
+     (`_rowWalks`), the ids actually taken are remembered here, and the key
+     is consumed only when the whole group went. What is left over then
+     reaches the unpaired loop and gets a row of its own — carrying its own
+     date, batch, walk and ticks, rebuilt on every load. That row cannot be
+     lost, because nothing has to remember it. */
+  const tookIds = new Set();
+  const _take = (key, whole, g2) => {
+    const got = (g2 && g2.ids) || [];
+    got.forEach((id) => tookIds.add(String(id)));
+    if (key && got.length >= (((whole && whole.ids) || []).length)) usedKeys.add(key);
+  };
+
   records.forEach(r => {
     if (!plots.includes(r.plot)) return;
     // A month's field records fill that month's rows and no other.
@@ -10164,7 +10188,7 @@ function applyFieldRecords(nursery, monthLbl) {
       const mine = _chemMatched(r, gc.list, (roundRows[key] || 0) > 1);
       if (!mine.length) return;
       const g2 = mine.length === (gc.list || []).length ? gc : _summariseFieldGroup(mine);
-      usedKeys.add(key);
+      _take(key, gc, g2);
       r._fieldIds = g2.ids.slice();
       r._fieldTracks = (g2.tracks || []).slice();
       syncTicks(r, g2);
@@ -10182,7 +10206,18 @@ function applyFieldRecords(nursery, monthLbl) {
         if (byChem[ck] && !usedKeys.has(ck)) { g = byChem[ck]; key = ck; }
       }
     }
-    if (g) usedKeys.add(key);
+    /* AND THE SAME NARROWING THE CHECKED BRANCH ABOVE ALREADY DOES, asked
+       here too. Only the chemical index route is left whole: that one is
+       already a chemical, so there is nothing to narrow it by. A row whose
+       chemical matches nothing in the round has no group at all — those
+       records are the other row's — and falls into the branch below. */
+    const gWhole = g;
+    if (g && key && idx[key] === g && (roundRows[key] || 0) > 1) {
+      const mine = _chemMatched(r, g.list, true);
+      if (!mine.length) g = null;
+      else if (mine.length !== (g.list || []).length) g = _summariseFieldGroup(mine);
+    }
+    if (g) _take(key, gWhole, g);
     if (!g) {
       /* The LINKS go, because they point at field records that are no longer
          there — deleted, unverified again, or a month the screen has moved
@@ -10354,7 +10389,14 @@ function applyFieldRecords(nursery, monthLbl) {
     /* A round already checked has its work on record: the same morning sent
        again is not a second unpaired job. See _checkedRoundKeys. */
     if (coveredKeys.has(k)) return;
-    const g = idx[k];
+    /* WHAT IS LEFT OF THE GROUP, not the whole of it. Where two rows share
+       one round the first took its own chemical's records and left the key
+       open; building a row off the whole group here would credit this row
+       with the other spray's record as well. */
+    const gAll = idx[k];
+    const left = (gAll.list || []).filter((f) => !tookIds.has(String(f.id)));
+    if (!left.length) return;
+    const g = left.length === (gAll.list || []).length ? gAll : _summariseFieldGroup(left);
     /* Consumed through the chemical rather than the round: the record DID
        reach a row, just not by the key it is filed under here. Reporting it
        as lost would be this page complaining about work it has in hand. */
@@ -10375,26 +10417,51 @@ function applyFieldRecords(nursery, monthLbl) {
     const wk = String(k).split('||')[2] || (f.week_no || _weekOfDate(f.work_date));
     const plotName = plots.find(p => MJMMaintField.plotKey(p) === MJMMaintField.plotKey(f.plot_name));
     if (fj && plotName && /^[0-9]+$/.test(String(wk))) {
-      const chem = String(f.chemical || '').trim();
-      const row = {
-        id: Date.now() + Math.floor(Math.random() * 1000) + records.length,
-        _month: monthLbl, _fromFieldRow: 1,
-        tarikh: (g.dates && g.dates[0]) || '-',
-        jenis: fj,
-        racun: `Round ${wk}: ` + (chem || jenisLabel(fj)),
-        plot: plotName,
-        batch: (g.batches || []).join(', '),
-        qty: null, carlos: 0, gaia: 0, remark: ''
-      };
-      if (g.dates && g.dates.length > 1) row._fieldDates = g.dates.slice();
-      row._fromFieldDate = 1;
-      if (row.batch) row._fromFieldBatch = 1;
-      row._fieldIds = (g.ids || []).slice();
-      row._fieldTracks = (g.tracks || []).slice();
-      records.push(row);
+      /* ONE ROW PER CHEMICAL, because a round can hold two sprays.
+         P & D is Cyper AND Antracol on one plot in one week — the office:
+         *"cyper, becker, destroy是p, antracol, dithane, thiram, daconil,
+         manzate是d, 这两个药水可以同时进行"* — and the index is keyed on the
+         ROUND, so both their records arrive here as one group. Built as one
+         row they became one job: the row was named after whichever record
+         sorted first, carried the other spray's record and walk as well,
+         and the second spray had no row anywhere. The office kept adding it
+         by hand and it kept going — *"又来了"*.
+
+         STRICTLY A SPLIT OF WHAT IS ALREADY HERE: a group whose records all
+         name one chemical, or name none at all, is one group and one row
+         exactly as before. Only a genuinely different chemical makes two,
+         which is two sprays somebody really did. */
+      const byChem = new Map();
+      (g.list || []).forEach((rec) => {
+        const ck = _chemKey(rec && rec.chemical) || '';
+        if (!byChem.has(ck)) byChem.set(ck, []);
+        byChem.get(ck).push(rec);
+      });
+      const lots = byChem.size > 1
+        ? [...byChem.values()].map((list) => _summariseFieldGroup(list))
+        : [g];
+      lots.forEach((gc, nth) => {
+        const chem = String(((gc.list || [])[0] || {}).chemical || '').trim();
+        const row = {
+          id: Date.now() + Math.floor(Math.random() * 1000) + records.length + nth,
+          _month: monthLbl, _fromFieldRow: 1,
+          tarikh: (gc.dates && gc.dates[0]) || '-',
+          jenis: fj,
+          racun: `Round ${wk}: ` + (chem || jenisLabel(fj)),
+          plot: plotName,
+          batch: (gc.batches || []).join(', '),
+          qty: null, carlos: 0, gaia: 0, remark: ''
+        };
+        if (gc.dates && gc.dates.length > 1) row._fieldDates = gc.dates.slice();
+        row._fromFieldDate = 1;
+        if (row.batch) row._fromFieldBatch = 1;
+        row._fieldIds = (gc.ids || []).slice();
+        row._fieldTracks = (gc.tracks || []).slice();
+        records.push(row);
+        syncTicks(row, gc);
+        addedRows++;
+      });
       usedKeys.add(k);
-      syncTicks(row, g);
-      addedRows++;
       return;
     }
     unpaired.push(`${f.plot_name} ${jenisLabel(f.jenis)} `

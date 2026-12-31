@@ -16787,6 +16787,77 @@ hand-keyed DATED row is `_recApproved`, so the groups are read on **All**,
 which holds both halves, rather than on whichever tab it was expected to
 land in.
 
+##### AND TWO SPRAYS IN ONE ROUND ARE TWO ROWS: 又来了
+
+The office, three times about one row: *"我明明记得我有手动add record for
+U8-R, round 1 antracol 6/12 为什么不见了"*, then *"又来了"*, then *"我刚刚加
+回去了 也approve了 / 现在又这样 不见了"*.
+
+**TWO FAULTS, AND THE SECOND IS THE ONE THAT KEPT DOING IT.** The first is
+the section above — the plot was stored `u8-r` and the list matches
+case-sensitively. The repair put that right and the row came back; it went
+again within the hour, and the live database says why: the Cyper row carried
+**`_fieldIds [3894, 3895]`** and the Antracol row carried none.
+
+**THE PAIRING KEY IS (job, plot, ROUND) AND P & D IS TWO SPRAYS IN ONE
+ROUND** — the office's own rule, written down one function along: *"cyper,
+becker, destroy是p, antracol, dithane, thiram, daconil, manzate是d, 这两个
+药水可以同时进行"*. So both records sit under one key, and three things
+followed from it: the first row to reach the key took the **whole group**,
+`usedKeys` then **consumed** the key, and the loop that BUILDS a row for an
+unpaired record never saw the second spray. The Antracol row showed no date,
+no walk and no crew, so it read as a row nobody had done — and nothing would
+ever rebuild it, because it was a hand-added row and hand-added rows are only
+ever kept, never made.
+
+**THE NARROWING ALREADY EXISTED AND WAS ASKED IN ONE PLACE OUT OF THREE.**
+`_chemMatched` was asked on a CHECKED row only, and `_rowWalks` narrowed the
+WALKS on every row — which is why each row already showed its own map while
+sharing its records. The ids were the half left out.
+
+Five things in it, and three are rules this file already has:
+
+- **THE KEY IS CONSUMED ONLY WHEN THE WHOLE GROUP WENT** (`_take`, `tookIds`).
+  That is the whole of the fix: a row taking half a group leaves the key open,
+  the leftovers reach the unpaired loop, and the second spray gets a row of
+  its own — `_fromFieldRow`, so it is **rebuilt on every load and cannot be
+  lost**. The office does not have to add it by hand at all.
+- **AND THE UNPAIRED LOOP BUILDS ONE ROW PER CHEMICAL.** With no office row
+  for either spray nothing is ambiguous — `roundRows` counts the office's own
+  rows — so the group arrived whole and was built as ONE row named after
+  whichever record sorted first, carrying the other spray's record and walk.
+  Section 2 of the test is that shape and it is the commonest one.
+- **IT IS STRICTLY A SPLIT OF WHAT IS ALREADY THERE.** A group whose records
+  all name one chemical, or name none, is one group and one row exactly as
+  before — which is every Manuring, Weeding and Interrow round, and is
+  **section 1, the CONTROL**. Only a genuinely different chemical makes two,
+  and that is two sprays somebody really did.
+- **A ROW WHOSE CHEMICAL MATCHES NOTHING HAS NO GROUP AT ALL**, rather than
+  falling back to the whole round: those records are the other row's. It
+  takes the existing "no group" branch, which drops the links and keeps the
+  values — the rule this file already has.
+- **THE CHEMICAL INDEX ROUTE IS LEFT WHOLE.** That key is already a chemical,
+  so there is nothing to narrow it by, and narrowing it would be asking the
+  same question twice.
+
+**WHAT IT COSTS, named rather than buried: a hand-added row can now sit
+beside a row the page built for the same spray.** The page only ever built
+one row per round before, so this could not arise; it can now where the
+office keyed a row for a spray whose record was verified afterwards. No
+record is ever on two rows — section 3 asserts exactly that, because a record
+counted twice is a plot's capacity split among the wrong people — so nothing
+is paid twice; it is a duplicate ROW, which the office can delete.
+
+**Nothing to run in the database.** The whole of it is on the screen.
+
+`tests/two_sprays_in_one_round_are_two_rows.cjs` is 11 checks and **8 fail on
+the previous build**, the headline one in the office's own data (*Cyper
+carries its own record and not Antracol's → got [3894,3895]*). The 3 that
+pass on both are the controls. **Its fixture has to carry `shared_plots`**:
+the hardcoded fallback ranges hold no `-R` plot at all, so without it the
+page is right to build nothing and every check would be asking about an empty
+screen.
+
 The office: *"如果worker那边没有的schedule 我想要FC可以帮忙加 加了以后工人才
 开始做就有track record了"*.
 
