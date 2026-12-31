@@ -382,11 +382,11 @@ const selCount = (page) => page.evaluate(() =>
       /_rejShownIds/.test(js) && !/toggleRejAll[\s\S]{0,200}\bmine\b/.test(js), true);
     check('the delete carries both halves of the write',
       /\.in\('id'[\s\S]{0,200}\.not\('rejected_at', 'is', null\)/.test(js), true);
-    /* The paired scheduled rows are the half a bulk delete most easily
-       loses -- without them the work comes back next month as outstanding. */
-    check('…and the scheduled rows are paired BEFORE the delete',
-      js.indexOf('const pairOf = new Map()') < js.indexOf("from('nops_maint_field_records')\n    .delete()"),
-      true);
+    /* NO SCHEDULED ROW GOES WITH THEM. It used to take the row the pairing
+       matched, and the pairing is a rule rather than a key -- the office
+       deleted one record and lost two rows. */
+    check('…and NOTHING pairs a scheduled row to delete with it',
+      /const pairOf = new Map\(\)/.test(js), false);
   }
 
   await browser.close();

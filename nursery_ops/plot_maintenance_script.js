@@ -14160,8 +14160,7 @@ async function undoRejection(id) {
   const where = `${jenisLabel(_rejJenis(f)) || _rejJenis(f)} · Plot ${f.plot_name} · ${_tarikhDisplay(f.work_date)}`;
   if (!confirm(`Put this record back to Pending?\n\n${where}\n\n`
              + `The reason it was sent back is cleared and it waits to be approved again.\n\n`
-             + `It is NOT approved by this, and a scheduled row that was deleted `
-             + `with it does not come back.`)) return;
+             + `It is NOT approved by this.`)) return;
   const { error } = await _supabase.from('nops_maint_field_records')
     .update({ rejected_at: null, rejected_by: null, reject_reason: null,
               verified_at: null, verified_by: null })
@@ -14170,35 +14169,37 @@ async function undoRejection(id) {
   await _reloadSubmissions();
 }
 
-/* DELETE — the record, and the scheduled row it was paired to.
+/* DELETE — THE RECORD, AND NOTHING ELSE.
 
-   Both, because the office asked for both: a submission that was refused and
-   then deleted is a job that is not happening, and leaving its scheduled row
-   behind puts it back on next month's list as outstanding work. The pairing
-   is a rule rather than a key, so the confirm NAMES the row that will go, and
-   where the rule cannot pick out exactly one row it says so and deletes only
-   the submission. */
+   *"我删除一条你干嘛删除两条？"*, over N18-R: two Interrow rows on the 24th,
+   Round 2 and Round 4, the Round 4 one refused and deleted from the
+   Sent-back list — and the Round 2 row went with it.
+
+   IT USED TO DELETE THE PAIRED SCHEDULE ROW AS WELL, and the argument for
+   it was good: a submission refused and then deleted is a job that is not
+   happening, so its scheduled row left behind puts it back on next month's
+   list as outstanding work. What that argument left out is that the
+   pairing is a RULE and not a key — `fieldKey` is (job, plot, ROUND), and
+   a record whose `week_no` is empty cannot form a round at all, so it
+   falls through to the chemical and can land on a row the office never
+   pointed at. N18-R's own record carries no week.
+
+   SO THE RULE IS THE PLAINEST ONE THERE IS: the press deletes the thing it
+   is on. A scheduled row is deleted on the schedule, by somebody who can
+   see which round they are deleting. A rule that is right nine times in
+   ten and silently takes the wrong round the tenth is not worth the ninth,
+   because what it takes cannot be got back. */
 async function deleteSubmission(id) {
   const f = _submissionById(id);
   if (!f) return;
   if (!_supabase) { alert('Not connected to the database.'); return; }
-  const row  = _submissionScheduleRow(f);
   const what = `${jenisLabel(_rejJenis(f)) || _rejJenis(f)} · Plot ${f.plot_name} · ${_tarikhDisplay(f.work_date)}`;
-  const tail = row
-    ? `AND the scheduled row it is paired to:\n\n    ${_scheduleRowLabel(row)}\n\n`
-      + `Both go. This cannot be undone.`
-    : `The scheduled row it belongs to could NOT be identified — either this `
-      + `plot has no matching row this month, or more than one row matches and `
-      + `guessing would delete the wrong round. Only the worker's record will `
-      + `be deleted; the schedule is left alone.`;
-  if (!confirm(`Delete this record from the database?\n\n    ${what}\n\n${tail}`)) return;
+  if (!confirm(`Delete this record from the database?\n\n    ${what}\n\n`
+    + `Only this record goes. Nothing on the schedule is touched.\n\n`
+    + `This cannot be undone.`)) return;
 
   const { error } = await _supabase.from('nops_maint_field_records').delete().eq('id', f.id);
   if (error) { alert('Could not delete it: ' + (error.message || error)); return; }
-  // The schedule lives in one JSONB row, so this is a local edit that
-  // persistRecords writes back — done only after the record itself is gone,
-  // so a failed delete does not take a scheduled row with it.
-  if (row) records = records.filter((r) => r.id !== row.id);
   await _reloadSubmissions();
 }
 
@@ -14212,17 +14213,8 @@ async function deleteSubmission(id) {
    cases on `.eq('status','resolved')`, and **the count is what came BACK**
    rather than what was sent. A row somebody else has moved is theirs.
 
-   THE SCHEDULED ROWS GO TOO, exactly as a single Del takes one: a record
-   deleted is a job that is not happening, and the paired office row left
-   behind puts it on next month's list as outstanding work. The pairing is a
-   RULE and not a key, so `_submissionScheduleRow` is asked per record and
-   says nothing where it cannot pick out exactly one — the confirm counts
-   those separately rather than guessing, because deleting the wrong round's
-   row is not something a confirm box can take back.
-
-   The pairs are worked out BEFORE the delete, off `records` as it stands.
-   Afterwards the field record is gone and the rule has nothing left to pair
-   against, so the schedule would survive every time. */
+   NO SCHEDULED ROW GOES WITH THEM, exactly as a single Del takes none —
+   see `deleteSubmission` above for why that came off. */
 async function deleteSelectedSubmissions() {
   const ids = [..._rejPickedIds];
   if (!ids.length) return;
@@ -14231,17 +14223,6 @@ async function deleteSelectedSubmissions() {
   const picked = ids.map(_submissionById).filter(Boolean);
   if (!picked.length) { clearRejSelection(); return; }
 
-  /* ASKED ONCE, per record, and kept. A second walk of the pairing rule
-     after the delete would be a second answer to one question — and it
-     would be asked of a `records` list this function is about to edit. */
-  const pairOf = new Map();
-  let unpaired = 0;
-  picked.forEach((f) => {
-    const row = _submissionScheduleRow(f);
-    if (row) pairOf.set(String(f.id), row); else unpaired++;
-  });
-  const rows = [...new Set([...pairOf.values()].map((r) => r.id))];
-
   /* The confirm NAMES them rather than counting them, up to a point: a list
      somebody can read is what makes this a decision instead of a leap. Past
      ten it is a wall, and the count is the honest summary. */
@@ -14249,16 +14230,10 @@ async function deleteSelectedSubmissions() {
     `    ${jenisLabel(_rejJenis(f)) || _rejJenis(f)} · Plot ${f.plot_name} · ${_tarikhDisplay(f.work_date)}`);
   if (picked.length > 10) names.push(`    …and ${picked.length - 10} more`);
 
-  const tail = rows.length
-    ? `\n${rows.length} scheduled row${rows.length === 1 ? '' : 's'} paired to them will go as well.`
-    : '';
-  const warn = unpaired
-    ? `\n${unpaired} of them could not be paired to a scheduled row — guessing `
-      + `would delete the wrong round, so only the worker's record goes for `
-      + `those and the schedule is left alone.`
-    : '';
   if (!confirm(`Delete ${picked.length} record${picked.length === 1 ? '' : 's'} `
-    + `from the database?\n\n${names.join('\n')}\n${tail}${warn}\n\nThis cannot be undone.`)) return;
+    + `from the database?\n\n${names.join('\n')}\n\n`
+    + `Only these records go. Nothing on the schedule is touched.\n\n`
+    + `This cannot be undone.`)) return;
 
   const { data, error } = await _supabase.from('nops_maint_field_records')
     .delete().in('id', picked.map((f) => f.id))
@@ -14266,13 +14241,7 @@ async function deleteSelectedSubmissions() {
     .select('id');
   if (error) { alert('Could not delete them: ' + (error.message || error)); return; }
 
-  /* ONLY THE SCHEDULE OF WHAT ACTUALLY WENT. A row whose record the database
-     refused to delete still has its work outstanding. */
   const gone = new Set((data || []).map((d) => String(d.id)));
-  const kill = new Set();
-  gone.forEach((id) => { const row = pairOf.get(id); if (row) kill.add(row.id); });
-  if (kill.size) records = records.filter((r) => !kill.has(r.id));
-
   _rejPickedIds.clear();
   if (gone.size < picked.length) {
     alert(`${gone.size} of ${picked.length} were deleted. The rest are no `

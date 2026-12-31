@@ -8,11 +8,12 @@
 
    This drives the real page: a record sent back, shown in its own part of the
    list with the reason on it, then approved (and it flows up into the
-   schedule row it belongs to), then edited, then deleted along with that
-   schedule row. The last section leaves the browser behind and checks the
-   PAIRING rule on its own, because the delete depends on it picking out
-   exactly one row and refusing to guess — and that is the one failure a
-   confirm box cannot take back.
+   schedule row it belongs to), then edited, then deleted — and the delete
+   takes THE RECORD AND NOTHING ELSE, because it used to take the schedule
+   row the pairing matched and the office met what that costs: *"我删除一条
+   你干嘛删除两条？"*. The last section leaves the browser behind and checks
+   the PAIRING rule on its own; it is still what the waiting chip and the
+   drag are drawn from, it simply no longer decides what a delete removes.
 
    Run: NODE_PATH=/opt/node22/lib/node_modules node tests/maint_sent_back.cjs
    with a static server on 8777 serving the repository root:
@@ -535,7 +536,15 @@ const recText = (page) => page.evaluate(() =>
     await page.close();
   }
 
-  /* ── 4. DELETE, AND THE SCHEDULED ROW WITH IT ────────────────────── */
+  /* ── 4. DELETE ONE, AND ONE IS WHAT GOES ─────────────────────────────
+     *"我删除一条你干嘛删除两条？"* — N18-R carried two Interrow rows on the
+     24th, Round 2 and Round 4; the Round 4 record was refused and deleted
+     from this list, and the Round 2 row went with it.
+
+     It used to delete the schedule row the pairing rule matched. The rule
+     is (job, plot, ROUND) and a record carrying no week cannot form a
+     round at all, so it can land on a row nobody pointed at — and what it
+     takes cannot be got back. The press deletes the thing it is on. */
   console.log('\nDeleting one');
   {
     const { page, dialogs } = await boot({ browser, field: [sentBack()] });
@@ -550,8 +559,10 @@ const recText = (page) => page.evaluate(() =>
     const asked = dialogs[0] || '';
     checkTrue('it asks first', /Delete this record/i.test(asked));
     checkTrue('…naming the record', /Plot B8/.test(asked));
-    checkTrue('…AND NAMING THE SCHEDULED ROW THAT GOES WITH IT',
-              asked.includes(RACUN) && /scheduled row it is paired to/i.test(asked));
+    checkTrue('…and saying NOTHING ON THE SCHEDULE IS TOUCHED',
+              /Nothing on the schedule is touched/i.test(asked));
+    checkFalse('…and it does NOT name a scheduled row to go with it',
+               /scheduled row it is paired to/i.test(asked));
     checkTrue('…and saying it cannot be undone', /cannot be undone/i.test(asked));
 
     const del = await page.evaluate(() =>
@@ -560,7 +571,8 @@ const recText = (page) => page.evaluate(() =>
     check('…that record', del[0].ids, [901]);
 
     const after = await recText(page);
-    checkFalse('the scheduled row it was paired to is gone too', after.includes(RACUN));
+    checkTrue('THE SCHEDULED ROW IT WAS PAIRED TO IS STILL THERE',
+              after.includes(RACUN));
     checkTrue('…and the OTHER plot’s row is untouched', after.includes('B9'));
     await page.close();
   }
@@ -584,12 +596,8 @@ const recText = (page) => page.evaluate(() =>
       .some((r) => r.id === 901), { timeout: 10000 });
 
     const asked = dialogs[0] || '';
-    checkTrue('it says the scheduled row could not be identified',
-              /could NOT be identified/i.test(asked));
-    checkTrue('…and why — guessing would delete the wrong round',
-              /wrong round/i.test(asked));
-    checkTrue('…and that the schedule is left alone',
-              /schedule is left alone/i.test(asked));
+    checkTrue('it says nothing on the schedule is touched',
+              /Nothing on the schedule is touched/i.test(asked));
 
     const stillTwo = await page.evaluate(() =>
       (document.getElementById('rec-body').textContent.match(/Manzate/g) || []).length);

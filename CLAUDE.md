@@ -9556,24 +9556,11 @@ came BACK — `.in('id', …)` **and `.not('rejected_at','is',null)`**, so a
 record somebody approved between the draw and the press is theirs and is
 left alone.
 
-**WHAT IS THIS SCREEN'S OWN IS THE SCHEDULED ROWS.** A single Del already
-takes the office row its record was paired to, because a record deleted is a
-job that is not happening and the row left behind puts it on next month's
-list as outstanding work. A bulk delete that forgot that would leave twelve
-of them. Three things in it:
-
-- **The pairing is asked ONCE, per record, BEFORE the write**
-  (`pairOf`). `_submissionScheduleRow` pairs the field record against
-  `records`, so after the delete there is nothing left to pair against and
-  the schedule would survive every time — and a second walk of the rule
-  after the fact is a second answer to one question.
-- **Only the schedule of what ACTUALLY went.** A row the database refused
-  still has its work outstanding, so `pairOf` is read against the ids that
-  came back and not the ids that were sent.
-- **It still refuses to guess.** Where the rule cannot pick out exactly one
-  row the confirm says how many are in that state and deletes only the
-  worker's record — deleting the wrong round's row is not something a
-  confirm box can take back.
+**IT TOOK THE PAIRED SCHEDULE ROW WITH IT AND NO LONGER DOES** — see
+*"我删除一条你干嘛删除两条"* below, which is the office meeting what that
+cost. The single Del and the bulk delete both take the RECORD and nothing
+else; `pairOf` and its three rules are gone from this function, and
+`many_sent_back_records_go_at_once.cjs` asserts the absence.
 
 **It is a `confirm()` and not a dialog**, which is the one place this
 differs from the Nelos close: that one takes a REMARK, and a box somebody
@@ -16113,9 +16100,8 @@ it, or leave it where it was.
 RATHER THAN A SCREEN.** A loose row IS a `nops_maint_field_records` row —
 the same thing the sent-back list edits — so `approveSubmission`,
 `editSubmission` and `deleteSubmission` already fit it exactly: they ask the
-permission, they name what they are about to do, they re-read afterwards,
-and `deleteSubmission` already takes the paired schedule row with it where
-the rule can pick out exactly one. Three new handlers written here would be
+permission, they name what they are about to do, and they re-read
+afterwards. Three new handlers written here would be
 the thinner copy this file is full of, and the test asks for the CALL rather
 than the icon so a build that grew them fails.
 
@@ -16917,6 +16903,65 @@ run fresh, run twice, a duplicate add refused by the index even in another
 letter case, a bounded worker seeing only his own plot while a worker with no
 boundary sees every one, a removal hiding the row, a re-add after a removal,
 and a bad token raising *not signed in*.
+
+### AND A DELETE TAKES THE RECORD AND NOTHING ELSE: 我删除一条你干嘛删除两条
+
+The office, over N18-R: two **Interrow** rows on the 24th, one Round 2 and
+one Round 4, the Round 4 one wrong. They sent its record back, went to the
+Sent-back list and deleted it — *"结果approve那边的round 2 也不见了"* —
+then, two messages later, *"不要自作聪明可以吗 我删除一条你干嘛删除两条？"*.
+
+**IT WAS DELIBERATE, AND THE ARGUMENT FOR IT READ PERFECTLY WELL.** A
+submission that was refused and then deleted is a job that is not
+happening, and its scheduled row left behind puts it back on next month's
+list as outstanding work. So `deleteSubmission` deleted the record and the
+row `_submissionScheduleRow` paired it to, named that row in the confirm,
+and refused to guess where the rule could not pick out exactly one.
+
+**WHAT IT LEFT OUT IS THAT THE PAIRING IS A RULE AND NOT A KEY.**
+`fieldKey` is (job, plot, **ROUND**), and the round a record carries is
+`week_no` — **which can be empty**: N18-R's own December record is
+`week_no NULL`, read off the live database. A record with no round cannot
+match by round at all, so it falls through to the CHEMICAL, and two rows
+of one plot and one job in one month usually carry the same chemical with
+only the round label telling them apart. So the rule can land on a row
+nobody pointed at, and a confirm box cannot take back what it then takes:
+the Round 2 row is gone, and nothing anywhere records that it existed.
+
+**SO THE PRESS DELETES THE THING IT IS ON.** Both the single Del and the
+bulk delete write only `nops_maint_field_records`; `pairOf`, the "N
+scheduled rows paired to them will go as well" sentence and the whole
+could-not-be-identified branch are gone, and both confirms say **Nothing
+on the schedule is touched**.
+
+Four things in it, and three are rules this file already has:
+
+- **A SCHEDULED ROW IS DELETED ON THE SCHEDULE**, by somebody who can see
+  which round they are deleting. That gesture already exists (`deleteRec`),
+  it already writes a rejection on the paired record saying *Row deleted by
+  the office on Work Records*, and it is one screen away.
+- **A RULE THAT IS RIGHT NINE TIMES IN TEN IS NOT WORTH THE NINTH** where
+  the tenth cannot be undone — the same judgement the drone-map pairing and
+  the worker-name resolver both make, and the reason `ids.length !== 1`
+  answers *nothing* rather than picking one.
+- **WHAT IT COSTS, named rather than buried: a refused record deleted now
+  leaves its scheduled row standing**, so the job reads as outstanding
+  until somebody deletes the row as well. That is the office's own choice
+  with the alternative in front of them, and it is the safe direction: a
+  row left behind is a row they can see and delete, where a row taken is a
+  row nothing mentions again.
+- **`_submissionScheduleRow` STAYS and is not weakened.** It is still what
+  the waiting chip on a Pending row is drawn from, what the drag writes
+  against and what the merge dialog reads; it simply no longer decides what
+  a delete removes.
+
+**Nothing to run in the database.** Sections 4 and 5 of
+`tests/maint_sent_back.cjs` are the rule and **4 of its 108 checks fail on
+the previous build**, the headline one in the office's own terms — *THE
+SCHEDULED ROW IT WAS PAIRED TO IS STILL THERE*. Section 5 is kept as the
+CONTROL it has become: two indistinguishable rows, and both stand.
+`many_sent_back_records_go_at_once.cjs` asserts the ABSENCE of `pairOf`,
+because a later hand pairing a row to delete is how this comes round again.
 
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
