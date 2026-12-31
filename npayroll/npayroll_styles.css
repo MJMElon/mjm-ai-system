@@ -649,6 +649,13 @@ tr:hover .cal-btn, .cal-btn:focus-visible { opacity: 1; }
 .pn-q{font-size:16px;font-weight:700;color:var(--text-head);
   font-variant-numeric:tabular-nums;white-space:nowrap;}
 .pn-tot{margin-top:auto;padding-top:12px;border-top:1.5px solid var(--line);}
+/* EVERY FIGURE ON THE CARD READS DOWN ONE RIGHT-HAND COLUMN -- the batch
+   lines, the TOTAL and the money. The TOTAL sat under its own label, hard
+   left, and was the one figure on the card not in that column (*"51637 搬去
+   右边 align"*). Baseline, not centre, because the label is 10.5px against a
+   20px figure and two boxes centred on each other read as neither aligned. */
+.pn-tot-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+.pn-tot-row .pt-val{margin-top:0;}
 /* The money line is the office's own: the words left, the figure hard
    right, over the same width the batch rows are read down. */
 .pn-card .pt-wd{display:flex;justify-content:space-between;gap:12px;}

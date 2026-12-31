@@ -902,7 +902,7 @@ async function loadSeedPlanting(month) {
    office counted the repeats and said which of the two should be the one:
    *"我要batch重复 工作不重复"*.
 
-   Six things in it, and the first four are rules this file already has:
+   Seven things in it, and the first four are rules this file already has:
 
      · THE FIGURES ARE `preNurseryClaim`'s, handed in rather than
        re-derived. A card that disagreed with the column foot under it would
@@ -925,7 +925,12 @@ async function loadSeedPlanting(month) {
      · THE TOTAL BLOCK IS PUSHED TO THE FOOT (`.pn-card`, a flex column),
        so the two cards line their money up however many batches each
        carries. Left to flow, a one-batch card would put its total halfway
-       up the row and the ribbon would read as ragged. */
+       up the row and the ribbon would read as ragged.
+     · AND THE TOTAL IS IN THE SAME RIGHT-HAND COLUMN as everything else on
+       the card. It sat under its own label, hard left, so a card carrying
+       six figures had five in one column and one out of it -- which the
+       office read off the screen and nothing in the text of these checks
+       could have seen. The paper does it too, and both are MEASURED. */
 function renderPreNurseryGlance(c) {
   const box = document.getElementById('seedplant-glance');
   if (!box) return;
@@ -951,8 +956,10 @@ function renderPreNurseryGlance(c) {
         <div class="pt-label">${esc(x.label)}</div>
         <div class="pn-rows">${rows}</div>
         <div class="pn-tot">
-          <div class="pt-label">Total</div>
-          <div class="pt-val">${fig(x.qty)}</div>
+          <div class="pn-tot-row">
+            <div class="pt-label">Total</div>
+            <div class="pt-val">${fig(x.qty)}</div>
+          </div>
           <div class="pt-wd"><span>Total Workdone (RM)</span><span>${money(x.amount)}</span></div>
         </div>
       </div>`;
@@ -7623,12 +7630,16 @@ function _seedPlantingPDF(how) {
       Math.floor((INNER + GAP) / (CARD_MIN + GAP))));
     const cardW = (INNER - GAP * (perRow - 1)) / perRow, padX = 3;
     const maxW = cardW - padX * 2;
-    /* ONE HEIGHT for every card, off the one carrying the most batches. */
-    const HEAD_Y = 4.6, ROW_Y0 = 9.6, ROW_H = 4.6, RULE_DY = 2.4,
-          TOT_DY = 4.2, TOT_V_DY = 5.2, WD_DY = 4.4, PAD_B = 1.8;
+    /* ONE HEIGHT for every card, off the one carrying the most batches, and
+       MEASURED FROM THE FOOT UP when it is drawn: the money sits `PAD_B`
+       off the bottom edge, the TOTAL row `WD_DY` above it, the rule
+       `RULE_UP` above that. `GAP_RULE` is the only distance taken from the
+       top, being the room between the last batch line and the rule. */
+    const HEAD_Y = 4.6, ROW_Y0 = 9.6, ROW_H = 4.6, GAP_RULE = 6.2,
+          RULE_UP = 5.6, WD_DY = 4.4, PAD_B = 1.8;
     const maxRows = cards.reduce((a, b) => Math.max(a, (b.batches || []).length), 1);
     const rowsH = (maxRows - 1) * ROW_H;
-    const cardH = ROW_Y0 + rowsH + RULE_DY + TOT_DY + TOT_V_DY + WD_DY + PAD_B;
+    const cardH = ROW_Y0 + rowsH + GAP_RULE + RULE_UP + WD_DY + PAD_B;
     /* `fig` reads a nought as a dash, which is right in a table cell and
        wrong on a card the screen prints as 0 -- the two have to agree. */
     const num = v => Number(v || 0).toLocaleString('en-MY');
@@ -7671,20 +7682,26 @@ function _seedPlantingPDF(how) {
       });
       /* THE TOTAL BLOCK, at the foot: the job's own quantity added across
          its batches -- a real sum, unlike the one across the two jobs --
-         and under it the money. */
-      const ruleY = yy + cardH - PAD_B - WD_DY - TOT_V_DY - TOT_DY + RULE_DY;
+         and under it the money. Both are the label left and the figure HARD
+         RIGHT, in the same column the batch lines above them are read down.
+         It is not a `pair()` because the two halves differ in colour as well
+         as in size, so the figure is fitted and drawn first and the label is
+         then given whatever room is left -- which is `pair()`'s own order,
+         for its own reason: squeezed the other way a long label pushes the
+         number off the card's edge. */
+      const wdY = yy + cardH - PAD_B, totY = wdY - WD_DY, ruleY = totY - RULE_UP;
       doc.setDrawColor(150, 155, 190); doc.setLineWidth(0.3);
       doc.line(x + padX, ruleY, rx, ruleY);
-      doc.setFont('helvetica', 'bold'); doc.setTextColor(110, 110, 130);
-      fitLine('TOTAL', maxW, 6.5, 4.5);
-      doc.text('TOTAL', x + padX, ruleY + TOT_DY);
-      doc.setTextColor(30, 30, 60);
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 30, 60);
       const totTxt = num(b.qty);
       fitLine(totTxt, maxW, 9.5, 7);
-      doc.text(totTxt, x + padX, ruleY + TOT_DY + TOT_V_DY);
+      const totW = doc.getTextWidth(totTxt);
+      doc.text(totTxt, rx, totY, { align: 'right' });
+      doc.setTextColor(110, 110, 130);
+      fitLine('TOTAL', Math.max(6, rx - (x + padX) - totW - 3), 6.5, 4.5);
+      doc.text('TOTAL', x + padX, totY);
       doc.setFont('helvetica', 'normal'); doc.setTextColor(49, 46, 129);
-      pair(x + padX, rx, yy + cardH - PAD_B, 'Total Workdone (RM)', money(b.amount),
-           6.5, 6.5, 4, 5);
+      pair(x + padX, rx, wdY, 'Total Workdone (RM)', money(b.amount), 6.5, 6.5, 4, 5);
     });
     return yy + cardH + 2;
   };

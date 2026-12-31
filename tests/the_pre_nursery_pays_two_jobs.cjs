@@ -403,7 +403,7 @@ const RECS = [
     if (typeof window.downloadSeedPlantingPDF !== 'function') return null;
     window.downloadSeedPlantingPDF();
     const d = window.__PDFS[0];
-    return d ? { lines: d.lines, saved: d.saved } : null;
+    return d ? { lines: d.lines, marks: d.marks, saved: d.saved } : null;
   });
   check('the claim form draws both jobs and totals them',
     dl && [dl.lines.some(t => /^Seed Planting {2}·  RM 0\.02 a seed$/.test(t)),
@@ -517,6 +517,66 @@ const RECS = [
     Array.isArray(cards) ? cards.map(x => [x.totLabel, x.tot, x.wd]) : cards,
     [['Total', '6,860', ['Total Workdone (RM)', 'RM 137.20']],
      ['Total', '4,000', ['Total Workdone (RM)', 'RM 108.00']]]);
+  /* EVERY FIGURE ON A CARD READS DOWN ONE RIGHT-HAND COLUMN -- the batch
+     lines, the TOTAL and the money (*"51637 搬去右边 align"*). The TOTAL sat
+     under its own label, hard left, so a card carrying six figures had five
+     in one column and one out of it.
+
+     IT IS MEASURED AND NOT READ. The office saw this on the screen; the
+     checks above read the TEXT of every one of those cells and were green
+     the whole time, because where a cell lands is not in its text. Within a
+     pixel, because a right edge is a float and a sub-pixel difference is
+     not a thing anybody can see.
+
+     AND IT IS THE INK THAT IS MEASURED, never the element. The TOTAL used
+     to be a block-level `div`, so its BOX ran the whole width of the card
+     and its right edge sat exactly where the figures beside it do -- with
+     the number itself hard left inside it. Asked of the box this check
+     passed on the very build the office was complaining about. A `Range`
+     over the contents is where the digits actually are. */
+  const edges = await pay.evaluate(() => {
+    const box = document.getElementById('seedplant-glance');
+    if (!box) return 'no #seedplant-glance on the page';
+    const r = (el) => {
+      if (!el) return null;
+      const g = document.createRange(); g.selectNodeContents(el);
+      return Math.round(g.getBoundingClientRect().right);
+    };
+    return [...box.querySelectorAll('.pt-card')].map(el => {
+      const wd = el.querySelector('.pn-tot .pt-wd');
+      return {
+        batches: [...el.querySelectorAll('.pn-q')].map(r),
+        tot: r(el.querySelector('.pn-tot .pt-val')),
+        money: r(wd && wd.lastElementChild)
+      };
+    });
+  });
+  check('every figure on a card lines up on one right-hand edge',
+    Array.isArray(edges)
+      ? edges.map(x => {
+          const all = x.batches.concat([x.tot, x.money]);
+          return all.some(v => v === null) ? all
+            : [all.length, Math.max(...all) - Math.min(...all)];
+        })
+      : edges,
+    [[5, 0], [3, 0]]);
+  /* AND ON THE PAPER, for the same reason and asked the same way. The
+     window is the card title to its own money line, which is the LAST thing
+     drawn on a card -- never a count of marks typed in here, or a third job
+     would make this red over a change it was not about. */
+  const paperCols = (title) => {
+    const m = (dl && dl.marks) || [];
+    const a = m.findIndex(k => k.t === title);
+    if (a < 0) return 'no ' + title + ' on the paper';
+    const w = m.findIndex((k, i) => i > a && k.t === 'Total Workdone (RM)');
+    if (w < 0) return 'no money line under ' + title;
+    const xs = m.slice(a, w + 2).filter(k => k.a === 'right')
+                .map(k => Math.round(k.x * 10) / 10);
+    return [xs.length, new Set(xs).size];
+  };
+  check('...and so does every figure on the printed card',
+    [paperCols('SEED PLANTING'), paperCols('SOIL FILLING TO HYPLUG')],
+    [[5, 1], [3, 1]]);
   /* ABSENCES, asserted as hard as the figures: a hook for the muted split
      line, and the class the per-job-per-batch card named its job with, are
      both lines somebody adds back. */
@@ -773,14 +833,19 @@ async function bootPayroll(browser, recs) {
       if (!fin(v)) throw new Error('Invalid arguments passed to jsPDF.' + m + ' (argument ' + (i + 1) + ' is ' + v + ')');
     });
     window.jspdf = { jsPDF: class {
-      constructor(op) { this.o = op || {}; this.lines = []; this.saved = null; window.__PDFS.push(this); }
+      constructor(op) { this.o = op || {}; this.lines = []; this.marks = []; this.saved = null; window.__PDFS.push(this); }
       setFont() {} setFontSize(n) { this._s = n; } setTextColor() {} setFillColor() {} setDrawColor() {} setLineWidth() {}
       rect(x, y, w, h) { guard('rect', [x, y, w, h]); }
       line(a, b, c, d) { guard('line', [a, b, c, d]); }
       addPage() {} autoPrint() { this.printed = true; } output() { return 'blob:x'; }
       getTextWidth(t) { return String(t).length * (this._s || 9) * 0.18; }
       splitTextToSize(t) { return [String(t)]; }
-      text(t, x, y) { guard('text', [x, y]); this.lines.push(String(t)); }
+      /* `lines` is the text alone and every older check reads it. `marks`
+         carries WHERE each one landed, which is the only way to ask
+         whether a column of figures lines up -- the office read that off
+         the screen and no reading of the strings could have seen it. */
+      text(t, x, y, o) { guard('text', [x, y]); this.lines.push(String(t));
+        this.marks.push({ t: String(t), x, y, a: (o && o.align) || 'left' }); }
       save(n) { this.saved = n; }
     } };
     window.Chart = class { constructor() {} update() {} destroy() {} resize() {} };

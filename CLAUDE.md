@@ -15102,6 +15102,28 @@ Seven things in it, and four are rules this file already has:
   `cardH - PAD_B`). The two cards carry different numbers of batches, so
   left to flow a one-batch card would put its money a third of the way up
   the row and the ribbon would read as ragged.
+- **AND EVERY FIGURE READS DOWN ONE RIGHT-HAND COLUMN** — *"51637 搬去右边
+  align"*. The TOTAL sat under its own label, hard left, so a card carrying
+  six figures had five in one column and one out of it. It is the label
+  left and the figure hard right now (`.pn-tot-row`, and on paper the
+  figure fitted and drawn first so a long label cannot push it off the
+  card's edge), which is what every other line on the card already was.
+  **THE PAPER'S TOTAL BLOCK IS MEASURED FROM THE FOOT UP** for it — the
+  money `PAD_B` off the bottom edge, the TOTAL `WD_DY` above that, the rule
+  `RULE_UP` above that — because the two lines became one and the old
+  `ruleY` expression was carrying a `+ RULE_DY` that silently narrowed the
+  gap between the figure and the money.
+- **IT IS MEASURED, AND IT IS THE INK AND NEVER THE ELEMENT.** The TOTAL was
+  a block-level `div`, so its BOX ran the whole width of the card and its
+  right edge sat exactly where the figures beside it do, with the number
+  itself hard left inside it — **so the first version of this check passed
+  on the very build the office was complaining about.** A `Range` over the
+  contents is where the digits actually are. The paper half needed the
+  jsPDF stub to record WHERE each string landed (`marks`, beside the
+  untouched `lines`), since an alignment is not in the text: every
+  right-aligned mark between a card's title and its own money line must
+  share one x, and the window is bounded by that money line rather than by
+  a count of marks typed into the check.
 - **THE WORD `Batch` IS NOT ON EVERY LINE.** The card is a list of them,
   so it would be said four times to say nothing; the number and its day are
   what tell the lines apart. The test asserts the absence.
@@ -15183,8 +15205,9 @@ either, and the commit that carried them also carried a parallel session's
 work on three other files.
 
 **Nothing to run in the database.** `tests/the_pre_nursery_pays_two_jobs
-.cjs` is 73 checks — **17 failed on the build before the total row carried
-its batches, and 9 on the build whose ribbon was a card per (job, batch)**,
+.cjs` is 75 checks — **17 failed on the build before the total row carried
+its batches, 9 on the build whose ribbon was a card per (job, batch), and 2
+on the build whose TOTAL hung out of the column** (*got [[5,536],[3,535]]*),
 each by NAME, every reader guarded and the screen reads answering `'no
 #seedplant-glance on the page'` rather than throwing. Its section 6 is the
 total row and the shared columns; the PDF half is COUNTED rather than read
