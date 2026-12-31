@@ -15114,6 +15114,13 @@ function _scheduleTicksFor(rec, n, m) {
   return hits;
 }
 
+/* Another row in the list with the same job, chemical and plot, i.e. one that
+   sits in the same schedule slot. Used by deleteRec so a twin keeps its tick. */
+function _twinRowRemains(r, id) {
+  return (records || []).some(x => x && x.id !== id && x.plot === r.plot
+    && x.jenis === r.jenis && x.racun === r.racun);
+}
+
 async function deleteRec(id){
   const r = records.find(x => x.id === id);
   if (!r) return;
@@ -15133,7 +15140,10 @@ async function deleteRec(id){
   const fids = Array.isArray(r._fieldIds) ? r._fieldIds.slice() : [];
   const n = getNursery(), m = getMonth();
   let ticks = [];
-  if (!r._fromFieldRow) {
+  /* A TWIN ROW KEEPS THE TICK. Two rows with the same job, chemical and plot
+     share one schedule slot. Clearing the tick for the one being deleted
+     also drops the other, so the sync rebuilds neither. */
+  if (!r._fromFieldRow && !_twinRowRemains(r, id)) {
     try { ticks = _scheduleTicksFor(r, n, m); }
     catch (e) { console.warn('[maint] the schedule could not be asked about this row:', e); }
   }
