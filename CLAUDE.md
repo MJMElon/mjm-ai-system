@@ -17129,6 +17129,74 @@ proof-by-elimination above, confirmed by the data rather than argued.
 CONTROL — a row somebody really did delete must still be gone after a merge,
 or a merge that simply kept everything would pass every check above it.
 
+#### AND THE STALE TAB WAS NOT IT AT ALL: 根本没人开着另外一台
+
+Everything above this line is the history of a diagnosis the office killed in
+two sentences — *"根本没人开着另外一台"*, and then the one that settles it:
+*"为什么只挡u8r n17r 其他我也有改啊"*.
+
+**THEY ARE RIGHT, AND THE SECOND SENTENCE IS THE WHOLE OF WHY.** A wholesale
+overwrite takes everything that tab changed; theirs kept every other edit of
+the afternoon and lost two plots. **A selective loss is not an overwrite**, so
+no amount of refreshing was ever going to end it — and the answer was in their
+own data within one query:
+
+| `-R` plot | standing | hand-keyed rows |
+|---|---|---|
+| N18-R, N19-R, U12-R, U2-R, U7-R | **seedlings** | **all 14 still there** |
+| **U8-R, N17-R** | **NOTHING** | **gone** |
+
+`U8-R` and `N17-R` are the only two `-R` plots in the company with no row at
+all in `shared_plot_batch_balance`. They are exactly the two that lost work.
+
+**IT IS ONE LINE AT THE FOOT OF `autoSyncRecords`**, and TWO comments in that
+same function promised the opposite in as many words — *"a row holding NO slot
+is somebody's own and is never touched"*, and `_replantEmpty`'s *"a row
+somebody keyed BY HAND on such a plot is never the schedule's to take away (it
+carries no `_src`, so `kept` keeps it)"*. **A comment asserting a rule the code
+does not have**, the trap this file keeps meeting, and this time it cost two
+mornings.
+
+The row does not keep no slot. **It is ADOPTED and stamped with one:**
+
+- the chemical match a dozen lines above `kept` takes a row with no `_src`
+  whose `jenis||racun||plot` equals a generated row and claims it, writing
+  `row._src = fresh._src`. That is right in itself — it is what stops the
+  plot drawing the row twice — and `saveRec` stamps the same pair itself when
+  a hand row fills an empty scheduled row;
+- and then the next pass tested **`_src` ALONE**, so the row went the moment
+  the schedule stopped generating that slot.
+
+**FOR AN ORDINARY PLOT THAT NEEDS THE OFFICE TO UNTICK A ROUND. FOR A `-R`
+PLOT IT NEEDS NOBODY**, because `_replantEmpty` fails OPEN while the batch
+ledger is still landing (`if (!window.PlotMovement || !PlotMovement.ready())
+return false;`). So **every single page load** runs it twice over: the first
+sync generates the empty plot's rows and adopts the hand row, the second —
+ledger in, plot empty, no rows generated — drops it. **One tab, one load, no
+second machine**, which is precisely what the office said and what the
+stale-tab reading could not account for.
+
+**SO `_byHand` IS ASKED AS WELL, and it is asked of the ROW and never of the
+plot**: what makes a row safe is that a person keyed it, not which plot it
+sits on. Both writers already set it (`saveRec` on either branch,
+`mergeHandRowsIntoSchedule`), so nothing had to start marking anything.
+
+**WHAT IT COSTS, named rather than buried: a hand row adopted onto a slot now
+survives the office unticking that round.** It was theirs before the schedule
+ever claimed it, so that is the right answer — and the alternative is the one
+that has now lost work twice.
+
+**Nothing to run in the database.** `tests/a_hand_row_is_never_the_schedules_
+to_take_away.cjs` is 9 checks and **3 fail on the previous build**, the
+headline one being the adopted hand row simply absent. **Section 1 is the
+CONTROL and is asserted BEFORE the page opens**, because the page runs a sync
+as it boots and reading the rows off the page first would measure that sync
+rather than the fixture; **section 3 is the other half of it** — a row the
+schedule generated and nobody typed into must STILL go when its tick is gone,
+on a `-R` plot and on an ordinary one alike, or a build that simply kept
+everything would pass every check below and unticking a round would quietly
+stop working.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果

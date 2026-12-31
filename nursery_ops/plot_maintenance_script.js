@@ -10897,8 +10897,34 @@ function autoSyncRecords() {
 
   /* Everything of this nursery the schedule did not claim. A row with a slot
      has lost its tick and goes; a row without one was never the schedule's
-     to take away. */
-  const kept = mine.filter(r => !claimed.has(r) && !r._src);
+     to take away.
+
+     AND A ROW SOMEBODY TYPED IS THEIRS WHATEVER IS LATER STAMPED ON IT. The
+     two notes above promise that in as many words — "a row holding NO slot is
+     somebody's own and is never touched", and `_replantEmpty` says "a row
+     somebody keyed BY HAND on such a plot is never the schedule's to take
+     away (it carries no `_src`, so `kept` keeps it)". Neither was true, and
+     the office lost a morning on U8-R and another on N17-R to it:
+
+       · the chemical match a dozen lines up ADOPTS a row with no slot, so a
+         hand row whose job, chemical and plot equal a generated one is
+         claimed and comes out of that pass carrying `_src`. That is right in
+         itself — it is what stops the plot drawing the row twice;
+       · but on the NEXT pass the test here is `_src` alone, so the moment the
+         schedule stops generating that slot the row goes. For an ordinary
+         plot that is the office unticking it. For a -R plot it needs nobody:
+         `_replantEmpty` fails OPEN while the batch ledger is still landing,
+         so the first sync of every load generates the plot's rows and claims
+         the hand row, and the second sync — ledger in, plot empty — drops it.
+         ONE page load, no second tab, and the row is gone.
+
+     U8-R and N17-R are the only two -R plots in the company with nothing
+     standing, which is exactly why they were the only two that lost rows
+     while fourteen hand-keyed rows on the -R plots that still hold seedlings
+     sat untouched. So `_byHand` is asked as well, and it is asked of the ROW
+     rather than of the plot: what makes a row safe is that a person keyed it,
+     not which plot it happens to be on. */
+  const kept = mine.filter(r => !claimed.has(r) && (!r._src || r._byHand));
   // Every row this pass owns is stamped with the month it was built for.
   merged.forEach(r => { r._month = m; });
   kept.forEach(r => { r._month = m; });
