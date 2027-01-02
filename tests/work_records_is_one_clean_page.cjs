@@ -329,7 +329,7 @@ async function boot(browser) {
   const acts = await ev(() => {
     const rows = [...document.querySelectorAll('#rec-body tr')].filter(tr => !tr.classList.contains('plot-group-row'));
     const of = (tr) => [...tr.cells[tr.cells.length-1].querySelectorAll('button')].map(b => ({
-      label: b.getAttribute('aria-label'), title: !!b.title, svg: !!b.querySelector('svg'),
+      label: b.getAttribute('aria-label'), title: !!(b.title || b.dataset.tip), svg: !!b.querySelector('svg'),
       cls: b.className, text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
       click: b.getAttribute('onclick'), w: Math.round(b.getBoundingClientRect().width),
       colour: getComputedStyle(b).color }));
@@ -418,7 +418,7 @@ async function boot(browser) {
 
   } catch (e) { fail++; console.log('  FAIL '+'8. The toolbar and the head are one control height'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
-  console.log('\n9. The redesign: subtitle, search, date picker, pages and View more');
+  console.log('\n9. The redesign: subtitle, search, date picker, header funnels, one page and View more');
   const r9 = await ev(() => {
     const out = {};
     out.sub = (document.getElementById('sm-sub') || {}).textContent || '';
@@ -444,17 +444,29 @@ async function boot(browser) {
     const base = records.find(r => r.plot === 'B1' && _recInMonth(r, getMonth()));
     for (let i = 0; i < 40; i++) records.push(Object.assign({}, base, { id: 9000 + i, checked: false, remark: i === 0 ? 'line one of a long remark that keeps on going and going well past the two lines this cell is given, and then some more words after that' : '' }));
     recFilterChanged();
-    out.page1 = dataRows().length;
-    out.range = (document.querySelector('#rec-pager .rp-range') || {}).textContent || '';
-    out.onBtn = (document.querySelector('#rec-pager .rp-on') || {}).textContent || '';
+    out.all = dataRows().length;
+    out.pager = !!document.getElementById('rec-pager') || typeof window.recGoPage === 'function';
     const more = document.querySelector('#rec-body .rc-more');
     out.more = !!more;
     if (more) { const box = more.previousElementSibling; const h = box.clientHeight; more.click(); out.opens = box.clientHeight > h; }
-    recGoPage(2);
-    out.page2 = dataRows().length;
-    out.page2Head = !!document.querySelector('#rec-body tr.plot-group-row');
+    /* Work Type and Plot are funnels on their headings. */
+    out.noBoxes = !document.querySelector('.rec-filters #rf-filter-jenis, .rec-filters #rf-filter-plot, .rec-filters .rf-box-sel');
+    out.funnels = ['rf-filter-jenis-btn', 'rf-filter-plot-btn'].map(id => { const b = document.getElementById(id); return !!(b && b.closest('th')); });
+    document.getElementById('rf-filter-plot-btn').click();
+    const pm = document.getElementById('rf-filter-plot-menu');
+    out.plotMenuOpen = !pm.hidden && pm.querySelectorAll('button').length > 1;
+    const b2 = [...pm.querySelectorAll('button')].find(b => b.dataset.v === 'B2');
+    if (b2) b2.click();
+    out.plotPick = dataRows().map(tr => tr.querySelector('td.rc-plot').textContent.trim());
+    out.plotOn = document.getElementById('rf-filter-plot-btn').classList.contains('on');
+    setRecSel('rf-filter-plot', '');
+    document.getElementById('rf-filter-jenis-btn').click();
+    const jm = document.getElementById('rf-filter-jenis-menu');
+    const one = [...jm.querySelectorAll('button')].find(b => b.dataset.v);
+    if (one) one.click();
+    out.jenisOne = new Set(dataRows().map(tr => tr.querySelector('.rc-work-t').textContent.trim())).size;
+    setRecSel('rf-filter-jenis', '');
     records.length = 0; saved.forEach(r => records.push(r)); recFilterChanged();
-    out.noPager = !document.querySelector('#rec-pager .rp-btn');
     return out;
   });
   check('the nursery and month are under the title', /Nursery — /.test(r9.sub), true);
@@ -464,14 +476,15 @@ async function boot(browser) {
   check('the date is a date picker', r9.dateType, 'date');
   check('…picking a day keeps only that day', r9.dateHit, true);
   check('…and a day with nothing shows nothing', r9.dateMiss, 0);
-  check('a long month is paged 30 rows at a time', r9.page1, 30);
-  check('…saying the range and the total', /^Showing 1 – 30 of \d+ records$/.test(r9.range), true);
-  check('…with page 1 lit', r9.onBtn, '1');
-  check('…page 2 has the rest, under its plot heading', [r9.page2 > 0, r9.page2Head], [true, true]);
+  check('no pages: a long month is every row on one page', [r9.all > 40, r9.pager], [true, false]);
+  check('Work Type and Plot are not boxes in the filter row', r9.noBoxes, true);
+  check('…they are funnels on the Work Details and Plot headings', r9.funnels, [true, true]);
+  check('the Plot funnel opens a list of plots', r9.plotMenuOpen, true);
+  check('…picking B2 keeps only B2, and the funnel is lit', [[...new Set(r9.plotPick)], r9.plotOn], [['B2'], true]);
+  check('the Work Type funnel keeps one job', r9.jenisOne, 1);
   check('a long remark gets View more, and it opens the rest', [r9.more, r9.opens], [true, true]);
-  check('a month of a few rows has no page buttons', r9.noPager, true);
   } catch (e) { fail++; console.log('  FAIL 9. the redesign -- could not be asked: ' + String(e.message).split('\n')[0]); }
-  if (SHOT) { await ev(() => { switchRecSection('approved', document.getElementById('recsec-btn-approved')); window.scrollTo(0, 0); }); await page.waitForTimeout(500); await page.screenshot({ path: SHOT + '/work_records.png', fullPage: false }); }
+  if (SHOT) { await ev(() => { switchRecSection('approved', document.getElementById('recsec-btn-approved')); window.scrollTo(0, 0); }); await page.waitForTimeout(500); await page.screenshot({ path: SHOT + '/work_records.png', fullPage: false }); const del = await page.$('#rec-body .btn-act.btn-danger'); if (del) { await del.hover(); await page.waitForTimeout(200); await page.screenshot({ path: SHOT + '/work_records_tip.png', fullPage: false }); } }
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
