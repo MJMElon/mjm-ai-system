@@ -470,6 +470,10 @@ async function boot(browser) {
     setRecChk('unchecked');
     out.allUnchecked = dataRows().filter(tr => tr.querySelector('td.rc-status')).map(tr => !!tr.querySelector('td.rc-status .rec-checked-badge'));
     setRecChk('');
+    out.chkMenu = [...document.querySelectorAll('#rec-chk-menu button')].map(b => b.textContent.trim());
+    setRecChk('rejected');
+    out.rejTab = _recSection;
+    switchRecSection('all', document.getElementById('recsec-btn-all'));
     records.length = 0; saved.forEach(r => records.push(r)); recFilterChanged();
     return out;
   });
@@ -486,6 +490,8 @@ async function boot(browser) {
   check('the Plot funnel opens a list of plots', r9.plotMenuOpen, true);
   check('…picking B2 keeps only B2, and the funnel is lit', [[...new Set(r9.plotPick)], r9.plotOn], [['B2'], true]);
   check('the Work Type funnel keeps one job', r9.jenisOne, 1);
+  check('the Status filter offers All / Checked / Pending / Rejected', r9.chkMenu, ['All', 'Checked', 'Pending', 'Rejected']);
+  check('…and Rejected opens the Rejected tab', r9.rejTab, 'rejected');
   check('on All, Unchecked shows the rows not checked, and none that are', [r9.allUnchecked.length > 0, r9.allUnchecked.some(Boolean)], [true, false]);
   check('a long remark gets View more, and it opens the rest', [r9.more, r9.opens], [true, true]);
   } catch (e) { fail++; console.log('  FAIL 9. the redesign -- could not be asked: ' + String(e.message).split('\n')[0]); }
