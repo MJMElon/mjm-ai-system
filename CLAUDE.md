@@ -17129,6 +17129,135 @@ proof-by-elimination above, confirmed by the data rather than argued.
 CONTROL — a row somebody really did delete must still be gone after a merge,
 or a merge that simply kept everything would pass every check above it.
 
+#### AND THE STALE TAB WAS NOT IT AT ALL: 根本没人开着另外一台
+
+Everything above this line is the history of a diagnosis the office killed in
+two sentences — *"根本没人开着另外一台"*, and then the one that settles it:
+*"为什么只挡u8r n17r 其他我也有改啊"*.
+
+**THEY ARE RIGHT, AND THE SECOND SENTENCE IS THE WHOLE OF WHY.** A wholesale
+overwrite takes everything that tab changed; theirs kept every other edit of
+the afternoon and lost two plots. **A selective loss is not an overwrite**, so
+no amount of refreshing was ever going to end it — and the answer was in their
+own data within one query:
+
+| `-R` plot | standing | hand-keyed rows |
+|---|---|---|
+| N18-R, N19-R, U12-R, U2-R, U7-R | **seedlings** | **all 14 still there** |
+| **U8-R, N17-R** | **NOTHING** | **gone** |
+
+`U8-R` and `N17-R` are the only two `-R` plots in the company with no row at
+all in `shared_plot_batch_balance`. They are exactly the two that lost work.
+
+**IT IS ONE LINE AT THE FOOT OF `autoSyncRecords`**, and TWO comments in that
+same function promised the opposite in as many words — *"a row holding NO slot
+is somebody's own and is never touched"*, and `_replantEmpty`'s *"a row
+somebody keyed BY HAND on such a plot is never the schedule's to take away (it
+carries no `_src`, so `kept` keeps it)"*. **A comment asserting a rule the code
+does not have**, the trap this file keeps meeting, and this time it cost two
+mornings.
+
+The row does not keep no slot. **It is ADOPTED and stamped with one:**
+
+- the chemical match a dozen lines above `kept` takes a row with no `_src`
+  whose `jenis||racun||plot` equals a generated row and claims it, writing
+  `row._src = fresh._src`. That is right in itself — it is what stops the
+  plot drawing the row twice — and `saveRec` stamps the same pair itself when
+  a hand row fills an empty scheduled row;
+- and then the next pass tested **`_src` ALONE**, so the row went the moment
+  the schedule stopped generating that slot.
+
+**FOR AN ORDINARY PLOT THAT NEEDS THE OFFICE TO UNTICK A ROUND. FOR A `-R`
+PLOT IT NEEDS NOBODY**, because `_replantEmpty` fails OPEN while the batch
+ledger is still landing (`if (!window.PlotMovement || !PlotMovement.ready())
+return false;`). So **every single page load** runs it twice over: the first
+sync generates the empty plot's rows and adopts the hand row, the second —
+ledger in, plot empty, no rows generated — drops it. **One tab, one load, no
+second machine**, which is precisely what the office said and what the
+stale-tab reading could not account for.
+
+**SO `_byHand` IS ASKED AS WELL, and it is asked of the ROW and never of the
+plot**: what makes a row safe is that a person keyed it, not which plot it
+sits on. Both writers already set it (`saveRec` on either branch,
+`mergeHandRowsIntoSchedule`), so nothing had to start marking anything.
+
+**WHAT IT COSTS, named rather than buried: a hand row adopted onto a slot now
+survives the office unticking that round.** It was theirs before the schedule
+ever claimed it, so that is the right answer — and the alternative is the one
+that has now lost work twice.
+
+**Nothing to run in the database.** `tests/a_hand_row_is_never_the_schedules_
+to_take_away.cjs` is 9 checks and **3 fail on the previous build**, the
+headline one being the adopted hand row simply absent. **Section 1 is the
+CONTROL and is asserted BEFORE the page opens**, because the page runs a sync
+as it boots and reading the rows off the page first would measure that sync
+rather than the fixture; **section 3 is the other half of it** — a row the
+schedule generated and nobody typed into must STILL go when its tick is gone,
+on a `-R` plot and on an ordinary one alike, or a build that simply kept
+everything would pass every check below and unticking a round would quietly
+stop working.
+
+#### AND THE PHOTOS SHARE THE WAY THE WALK DOES: 除了地图以外 图片也是要
+
+The office, over their own 13 Dec: *"U2-R 13/12 没有图没有地图, U2同样日期
+同样工作 没地图有图 所以U2-R也要共用图片"*.
+
+**`_shareReplantWalks` HAD DONE THIS FOR THE WALK SINCE DEC 2026 and the
+photo column never learned it.** That rule shows a walk on BOTH rows where
+the `-R` plot and the main plot carry the same job, round, day and chemical;
+`_proofRecordIds` matched records on the row's OWN plot and nothing else, so
+U2 showed its pictures and U2-R — **the same morning** — read **No photo**.
+One rule asked of one column and not of the one beside it, which is the
+thinner-copy fault this file is full of.
+
+**IT IS SAFE BECAUSE IT IS THE SAME MORNING, and that is the office's own
+fact rather than an assumption:** a `-R` plot is walked WITH its parent
+(*N5-R PxD do together with N5*, three sections up), so one set of pictures
+is the honest answer for both rows.
+
+Four things in it, and three are rules this file already has:
+
+- **BORROWED ONLY WHERE THE ROW HAS NONE OF ITS OWN**, the way the walk is.
+  A row that was photographed keeps its own and takes nothing, so nothing
+  that reads correctly today moves.
+- **THE CHEMICAL MUST AGREE, where on the row's own plot it need not.**
+  `_proofHitsOn` takes a `strict` flag for exactly this: on the row's own
+  plot one record on a day is that day's answer however it is spelled, and
+  the chemical only narrows a crowd. Across plots there is no such slack —
+  **U5 sprayed Antracol and U5-R Cyper on one morning**, and the Antracol
+  pictures are not the Cyper walk. **The test caught this**: the first build
+  shared them, because the lenient rule only narrows when more than one
+  record matches and there was exactly one.
+- **IT IS ASKED ON THE SECOND PASS, and that is not a detail.** Whether a row
+  has photos of its own is not knowable until its records have been READ —
+  the list fetches them lazily for the rows on screen — so the first pass
+  answers with the row's own ids, the fetch lands and re-renders, and the
+  share is reached knowing the answer. A row whose records are not all read
+  yet is left alone rather than handed the twin's pictures over photos it is
+  about to turn out to have. It settles by itself: on the pass after the
+  twin's records are read, nothing is left to fetch and nothing re-renders.
+- **Display only.** Nothing is written, no link, tick, date or approval
+  moves, and a row with no twin — or whose twin was photographed on another
+  day, job or chemical — reads exactly as it did.
+
+**WHAT IS DELIBERATELY NOT DONE: a borrowed picture is not MARKED as
+borrowed**, because the walk rule beside it is not either and two answers to
+one question on one row is worse than neither. The day the office asks which
+plot a picture came from, that is a line in the thumbnail's `title`.
+
+**Nothing to run in the database.** `tests/a_replant_row_shares_its_parents_
+photos.cjs` is 11 checks and **2 fail on the previous build**, both of them
+the office's own row. **Section 1 is the CONTROL** — the parent must still
+show its own, and a row with no twin and no photos must still read No photo
+— and **section 3** is the other half, a row that has its own keeping ONLY
+its own; without them a build that handed every row every picture in the
+month would pass everything below. **Its fixture took two goes to be driven
+at all**, and both traps are worth knowing: the photos are queued by the
+CELL as it draws, so on any other tab nothing is ever asked for and every
+row answers *no photos* — which reads exactly like the rule failing; and the
+list opens on **PENDING** (`_recSection`), where none of these rows is
+drawn, so the tab has to be put on All before anything is read.
+
 ## Worker Activity downloads ONE job, for the nurseries ticked
 
 The office: *"Work Activity 全部应该要有一个Download button for 不同的工作，如果
