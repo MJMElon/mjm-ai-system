@@ -13123,13 +13123,16 @@ function renderRecords() {
      tab counts and the plot line still answer for the whole month. A loose
      submission is never checked, so Checked leaves them off as well. */
   const cSel = document.getElementById('rf-filter-check');
-  const cF = cSel && _recSection === 'approved' ? cSel.value : '';
+  /* Asked on All as well as Approved: All carries the Status column and its
+     funnel, and a funnel that changes nothing there reads as a broken one. */
+  const cF = cSel && (_recSection === 'approved' || _recSection === 'all') ? cSel.value : '';
   /* The Remark filter, approved tab only too: the Remark column is not on Pending. */
   const rSel = document.getElementById('rf-filter-proof');
-  const rF = rSel && _recSection === 'approved' ? rSel.value : '';   // "这个选项只需要在approved tab出现"
+  const rF = rSel && (_recSection === 'approved' || _recSection === 'all') ? rSel.value : '';   // "这个选项只需要在approved tab出现"
   /* ALL is Pending and Approved together, the same rows the two tabs split. */
-  const sectioned = (_recSection === 'rejected' || _recSection === 'all') ? filtered
-    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved'))
+  const sectioned = (_recSection === 'rejected' ? filtered
+    : _recSection === 'all' ? filtered
+    : filtered.filter((r) => _recApproved(r) === (_recSection === 'approved')))
     .filter((r) => !cF || (cF === 'checked') === !!r.checked)
     .filter((r) => !rF || _proofState(r) === rF);
 
