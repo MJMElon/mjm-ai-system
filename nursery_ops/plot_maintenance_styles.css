@@ -2609,6 +2609,11 @@ tr.sp-names-row > td .sp-names-add{margin-left:14px;}
   letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;}
 #recview-list .rec-table .rec-st-wait{background:#fdf0dc;color:#92400e;}
 #recview-list .rec-table .rec-st-ok{background:#e8f5ec;color:#166534;}
+/* The Checked chip in the Status column reads in the same type as the
+   Pending / Approved badge beside it: one column, one font. */
+#recview-list .rec-table td.rc-status .rec-checked-badge{font-family:inherit;font-size:11px;font-weight:800;
+  letter-spacing:.03em;padding:4px 10px;margin-right:0;line-height:normal;
+  background:#e8f5ec;color:#166534;border:none;box-shadow:none;}
 #recview-list .rec-table .audit-pill.audit-ok{background:#e8f5ec;color:#166534;}
 #recview-list .rec-table .audit-pill.audit-bad{background:#fde8e8;color:#b42318;}
 #recview-list .rec-table .audit-pill{border-radius:999px;font-weight:800;}
