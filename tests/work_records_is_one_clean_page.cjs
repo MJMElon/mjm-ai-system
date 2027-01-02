@@ -442,7 +442,7 @@ async function boot(browser) {
     d.value = ''; recFilterChanged();
     const saved = records.slice();
     const base = records.find(r => r.plot === 'B1' && _recInMonth(r, getMonth()));
-    for (let i = 0; i < 40; i++) records.push(Object.assign({}, base, { id: 9000 + i, checked: false, remark: i === 0 ? 'line one of a long remark that keeps on going and going well past the two lines this cell is given, and then some more words after that' : '' }));
+    for (let i = 0; i < 40; i++) records.push(Object.assign({}, base, { id: 9000 + i, checked: i === 1, checked_by: i === 1 ? 'x@y' : undefined, remark: i === 0 ? 'line one of a long remark that keeps on going and going well past the two lines this cell is given, and then some more words after that' : '' }));
     recFilterChanged();
     out.all = dataRows().length;
     out.pager = !!document.getElementById('rec-pager') || typeof window.recGoPage === 'function';
@@ -466,6 +466,10 @@ async function boot(browser) {
     if (one) one.click();
     out.jenisOne = new Set(dataRows().map(tr => tr.querySelector('.rc-work-t').textContent.trim())).size;
     setRecSel('rf-filter-jenis', '');
+    /* The Status funnel on ALL: Unchecked shows the rows not yet checked. */
+    setRecChk('unchecked');
+    out.allUnchecked = dataRows().filter(tr => tr.querySelector('td.rc-status')).map(tr => !!tr.querySelector('td.rc-status .rec-checked-badge'));
+    setRecChk('');
     records.length = 0; saved.forEach(r => records.push(r)); recFilterChanged();
     return out;
   });
@@ -482,6 +486,7 @@ async function boot(browser) {
   check('the Plot funnel opens a list of plots', r9.plotMenuOpen, true);
   check('…picking B2 keeps only B2, and the funnel is lit', [[...new Set(r9.plotPick)], r9.plotOn], [['B2'], true]);
   check('the Work Type funnel keeps one job', r9.jenisOne, 1);
+  check('on All, Unchecked shows the rows not checked, and none that are', [r9.allUnchecked.length > 0, r9.allUnchecked.some(Boolean)], [true, false]);
   check('a long remark gets View more, and it opens the rest', [r9.more, r9.opens], [true, true]);
   } catch (e) { fail++; console.log('  FAIL 9. the redesign -- could not be asked: ' + String(e.message).split('\n')[0]); }
   if (SHOT) { await ev(() => { switchRecSection('approved', document.getElementById('recsec-btn-approved')); window.scrollTo(0, 0); }); await page.waitForTimeout(500); await page.screenshot({ path: SHOT + '/work_records.png', fullPage: false }); const del = await page.$('#rec-body .btn-act.btn-danger'); if (del) { await del.hover(); await page.waitForTimeout(200); await page.screenshot({ path: SHOT + '/work_records_tip.png', fullPage: false }); } }
