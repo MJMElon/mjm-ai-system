@@ -2323,7 +2323,20 @@ function tpBatchDate(ix, r) {
   return hits.map(x => x.date).sort().pop();
 }
 /* What the Date column shows: the batch report day, else the keyed one. */
-function tpShownDate(r) { return (r && (r._batchDate || r.work_date)) || ''; }
+function tpShownDate(r) { return tpSendDateFor(r) || (r && (r._batchDate || r.work_date)) || ''; }
+/* THE DATE KEYED ON THE SEND BELOW, when the office has keyed one for this
+   record's plot, job and month. Read from the send cache, never written into
+   the record, and it changes no month: the claim still pays under schedule_month. */
+function tpSendDateFor(r) {
+  const data = _tpSendCache;
+  if (!data || !data.live || !r) return '';
+  const s = data.live[tpSendKey(r.plot_name)];
+  const j = s && s.jobs[r.work_type];
+  if (!j || !j.date) return '';
+  if (j.months.length && r.schedule_month
+      && !j.months.some(x => tpSendKey(x) === tpSendKey(r.schedule_month))) return '';
+  return j.date;
+}
 function tpDateText(r) {
   const d = tpShownDate(r);
   return d ? new Date(String(d).slice(0, 10)).toLocaleDateString('en-MY') : '—';
@@ -2822,6 +2835,7 @@ function tpSendRows(sends, nurseryOf, nursery, ledger, month) {
                correction is a row of its own carrying a negative. */
             sent: mine ? j.qty : null,
             sentMonth: j ? j.month : '',
+            date: j ? (j.date || '') : '',
             /* SENT, BUT NOT IN THIS MONTH. What the dash says on its hover,
                so a job that has gone is never mistaken for one nobody sent. */
             elsewhere: (j && !mine) ? j.month : '',
@@ -2851,6 +2865,10 @@ function tpSendRows(sends, nurseryOf, nursery, ledger, month) {
    indistinguishable from a month with nothing sent -- which is the shape
    this file is most careful about everywhere else. */
 let _tpSendCache = null, _tpSendErr = '', _tpSendBusy = false;
+/* Whether nops_transplant_sends has the work_date column (RUN_ME_transplant_send_date.sql).
+   Asked by the read itself: a database without it refuses the select, which is
+   retried without the column and the date cell is drawn shut. */
+let _tpSendDateCol = true;
 /* The Add-a-plot draft, declared up here with the rest of this section state
    rather than beside its own panel: renderTransplantSend reads it, and a `let`
    below the reader is a temporal dead zone waiting for the first hand that
@@ -2871,15 +2889,23 @@ async function tpSendLoad(force) {
       }
       return all;
     };
+    const sendCols = () => 'id, plot_name, nursery_name, batch_name, work_type, qty, schedule_month'
+      + (_tpSendDateCol ? ', work_date' : '');
+    const readSends = () => page(() => _supabase.from(TP_SEND_TABLE)
+        .select(sendCols()).is('removed_at', null))
+      .catch(e => {
+        if (_tpSendDateCol && /work_date/i.test(String((e && e.message) || e))) {
+          _tpSendDateCol = false;
+          return readSends();
+        }
+        throw e;
+      });
     const [sends, extra, ledger] = await Promise.all([
       /* THE TABLE NOT BEING THERE IS NOT A FAILED READ. A database that has
          not had RUN_ME_transplant_sends.sql run has sent nothing, which is
          exactly an empty list -- the section then draws the Add panel with no
          rows under it, and the first Confirm says which file to run. */
-      page(() => _supabase.from(TP_SEND_TABLE)
-        .select('id, plot_name, nursery_name, batch_name, work_type, qty, schedule_month')
-        .is('removed_at', null))
-        .catch(() => null),
+      readSends().catch(() => null),
       /* BOTH ANSWERS FROM ONE READ, which is that function own argument: the
          `place` index says which nursery a plot is in, and `offer` is the plot
          list the Add panel picks from. Two reads would be two answers. */
@@ -2921,11 +2947,16 @@ async function tpSendLoad(force) {
          is not, the figure standing is the sum and both months are where it
          is read from. */
       const mo = String(r.schedule_month || '').trim();
+      /* THE DATE THE WORK WAS DONE -- the office keys it here and it is the one
+         the transplanting table above shows. One date per job: the first row
+         that carries one. */
+      const wd = String(r.work_date || '').slice(0, 10);
       cur.jobs[j] = cur.jobs[j]
         ? { qty: cur.jobs[j].qty + Number(r.qty || 0), month: String(r.schedule_month || ''),
-            months: cur.jobs[j].months.concat(mo ? [mo] : []) }
+            months: cur.jobs[j].months.concat(mo ? [mo] : []),
+            date: cur.jobs[j].date || wd }
         : { qty: Number(r.qty || 0), month: String(r.schedule_month || ''),
-            months: mo ? [mo] : [] };
+            months: mo ? [mo] : [], date: wd };
     });
     _tpSendCache = {
       live,
@@ -2949,6 +2980,34 @@ async function tpSendLoad(force) {
    only ever shows itself when it fails is indistinguishable from a comparison
    that was never made, which is the whole reason this exists. Amber only on a
    gap, because on this page amber means somebody has to look. */
+/* THE DATE THE WORK WAS DONE, keyed on a sent job. It writes work_date on the
+   job's send rows for the month they are paid in and changes nothing else:
+   not the month, the quantity or the crew. The month is what the claim pays
+   under, and a date typed here must not move money. */
+async function tpSetSendDate(input, plotKey, job) {
+  if (_tpSendBusy) return;
+  if (!needDo('tp_crew')) { input.value = ''; return; }
+  if (workRecLocked('transplanting')) { renderTransplantSend(); return; }
+  const data = _tpSendCache;
+  const s = data && data.live[plotKey];
+  const j = s && s.jobs[job];
+  if (!j || !_supabase || !_tpSendDateCol) { renderTransplantSend(); return; }
+  const v = input.value || null;
+  const months = j.months.length ? j.months : [j.month];
+  _tpSendBusy = true;
+  try {
+    const res = await _supabase.from(TP_SEND_TABLE).update({ work_date: v })
+      .eq('plot_name', s.plot).eq('work_type', job)
+      .in('schedule_month', months).is('removed_at', null);
+    if (res.error) throw res.error;
+    j.date = v || '';
+  } catch (e) {
+    alert(t('pay.tpSendDateFail') + ' ' + String((e && e.message) || e));
+  } finally {
+    _tpSendBusy = false;
+    renderPayroll();
+  }
+}
 function tpGotLine(j) {
   if (!j || j.planted == null) return '';
   const got = Number(j.planted), gap = Number(j.gap || 0);
@@ -3093,6 +3152,13 @@ function renderTransplantSend() {
           : `<span title="${esc(j.elsewhere
               ? t('pay.tpSendOther', { m: j.elsewhere })
               : t('pay.tpAddUse'))}" style="color:var(--text-faint);">—</span>`}</td>
+        <td style="${sent ? '' : 'color:var(--text-faint);'}">${sent
+          ? `<input type="date" value="${esc(j.date || '')}"
+              ${canSend && _tpSendDateCol ? '' : 'disabled'}
+              title="${esc(t('pay.tpSendDateHint'))}"
+              onchange="tpSetSendDate(this,'${esc(p.key)}','${esc(j.key)}')"
+              style="font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--border,#d6dde3);border-radius:6px;background:#fff;">`
+          : '—'}</td>
         <td style="${sent ? 'color:#64748b;' : 'color:var(--text-faint);'}"
             ${sent ? `title="${esc(t('pay.tpSendPaid', { m: j.sentMonth || '—' }))}"` : ''}>${
           sent ? esc(j.sentMonth || '—') : '—'}</td>
@@ -3117,6 +3183,7 @@ function renderTransplantSend() {
         <th style="text-align:left;">${esc(t('pay.plot'))}</th>
         <th style="text-align:left;">${esc(t('pay.work'))}</th>
         <th>${esc(t('pay.tpSendQty'))}</th>
+        <th>${esc(t('pay.tpSendDate'))}</th>
         <th>${esc(t('pay.month'))}</th>
       </tr></thead><tbody>${cells.join('')}</tbody>
     </table></div>` : ''}
@@ -7723,6 +7790,9 @@ const I18N = {
        the section head says why the ledger one was cancelled. */
     'pay.tpSendTitle':'Claimable Pre-Transplanting Jobs',
     'pay.tpSendQty':'Polybag quantity',
+    'pay.tpSendDate':'Date',
+    'pay.tpSendDateHint':'The date the work was done. Saving it changes nothing else.',
+    'pay.tpSendDateFail':'The date was not saved.',
     'pay.tpSentGot':'Planted {q}',
     'pay.tpSentShort':'{q} short',
     'pay.tpSentOver':'{q} over',
@@ -7983,6 +8053,9 @@ const I18N = {
     'pay.tpNotDoneLabel':'Tidak dibuat',
     'pay.tpSendTitle':'Kerja Sebelum Pindah Anak Benih Boleh Dituntut',
     'pay.tpSendQty':'Kuantiti polibeg',
+    'pay.tpSendDate':'Tarikh',
+    'pay.tpSendDateHint':'Tarikh kerja dibuat. Simpan tarikh tidak mengubah yang lain.',
+    'pay.tpSendDateFail':'Tarikh tidak disimpan.',
     'pay.tpSentGot':'Ditanam {q}',
     'pay.tpSentShort':'kurang {q}',
     'pay.tpSentOver':'lebih {q}',
@@ -21279,6 +21352,7 @@ const FN_NEED = {
      what CLOSES the panel -- wrapped, a refusal would trap somebody inside a
      form they may not send. Opening asks on its own, inside the function. */
   tpAddGo: 'tp_crew',
+  tpSetSendDate: 'tp_crew',
   /* The pairing and its way back. The drag handlers are NOT here: they carry
      nothing to a database and tpPairBatch asks on its own, so wrapping a
      dragover would be refusing a mouse move. */
