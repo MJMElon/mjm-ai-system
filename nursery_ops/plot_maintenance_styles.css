@@ -2650,3 +2650,69 @@ tr.sp-names-row > td .sp-names-add{margin-left:14px;}
   text-transform:none;white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(2px);
   transition:opacity .08s,transform .08s;z-index:40;}
 #recview-list .btn-act[data-tip]:hover::after,#recview-list .btn-act[data-tip]:focus-visible::after{opacity:1;transform:none;}
+
+/* ══ MONTHLY NIGHT WATCHMAN RECORD, in the Work Records look (Jan 2027) ══
+   The title and the nursery and month are in the page head; the record's
+   own head is kept for the printed sheet only. Tabs, filter row and table
+   are the Work Records ones. */
+#recview-watchman .wm-wrap{background:transparent;border:none;border-radius:0;padding:0;}
+#recview-watchman .wm-head{display:none;}
+#recview-watchman .rec-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;border-bottom:1px solid var(--wr-line);}
+#recview-watchman .rec-tabs .subtab-btn{display:inline-flex;align-items:center;gap:8px;height:40px;
+  padding:0 16px !important;margin:0 0 -1px;border:1px solid var(--wr-line) !important;border-bottom:none !important;
+  border-radius:10px 10px 0 0 !important;background:#f4f6f5 !important;color:var(--wr-text) !important;
+  font-size:13.5px;font-weight:700;box-shadow:none !important;}
+#recview-watchman .rec-tabs .subtab-btn::after{display:none !important;}
+#recview-watchman .rec-tabs .subtab-btn:hover{background:#eaf2ed !important;}
+#recview-watchman .rec-tabs .subtab-btn.active{background:var(--wr-ink) !important;border-color:var(--wr-ink) !important;color:#fff !important;}
+#recview-watchman .rec-tabs .rt-ico{width:16px;height:16px;flex:0 0 auto;}
+#recview-watchman .rec-tabs .rt-dot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;flex:0 0 auto;color:#fff;}
+#recview-watchman .rec-tabs .rt-dot svg{width:13px;height:13px;}
+#recview-watchman .rec-tabs .rt-pend{background:#f59e0b;}
+#recview-watchman .rec-tabs .rt-ok{background:#16a34a;}
+#recview-watchman .rec-tabs .rt-bad{background:#dc2626;}
+#recview-watchman .rec-tabs .subtab-btn.active .rt-dot{box-shadow:0 0 0 2px rgba(255,255,255,.55);}
+#recview-watchman .rec-part-count{display:inline-grid;place-items:center;min-width:22px;height:20px;margin-left:0;padding:0 6px;
+  border-radius:999px;font-size:11px;font-weight:800;border:none;}
+#recview-watchman .wm-n-all{background:#e5ede8;color:var(--wr-ink);}
+#recview-watchman .wm-n-pending{background:#fde9c8;color:#92400e;}
+#recview-watchman .wm-n-approved{background:#d8f0df;color:#166534;}
+#recview-watchman .wm-n-rejected{background:#fcdcdc;color:#991b1b;}
+#recview-watchman .rec-tabs .subtab-btn.active .rec-part-count{background:rgba(255,255,255,.92);}
+
+#recview-watchman .rec-filters{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0 0 12px;}
+#recview-watchman .rf-box{display:flex;align-items:center;gap:8px;height:40px;padding:0 4px 0 12px;
+  border:1px solid var(--wr-line);border-radius:var(--wr-r);background:#fff;min-width:0;}
+#recview-watchman .rf-box:focus-within{border-color:#9fc3ad;}
+#recview-watchman .rf-lbl{font-size:12.5px;font-weight:700;color:var(--wr-text);white-space:nowrap;}
+#recview-watchman .rf-box-date{flex:0 1 240px;}
+#recview-watchman .rf-box-q{flex:1 1 360px;padding-left:10px;}
+#recview-watchman .rf-q-ico{width:16px;height:16px;color:var(--wr-muted);flex:0 0 auto;}
+#recview-watchman .rf-box input.filter-sel{flex:1 1 auto;min-width:0;width:100% !important;height:36px !important;
+  border:none !important;box-shadow:none !important;background:transparent !important;padding:0 6px !important;font-size:13px;font-weight:600;}
+#recview-watchman .rec-filters .rf-go,#recview-watchman .rec-filters .btn-ico{width:40px;height:40px;flex:0 0 40px;border-radius:var(--wr-r);
+  display:inline-grid;place-items:center;padding:0;}
+#recview-watchman .rec-filters .btn-ico svg{width:18px;height:18px;}
+#recview-watchman .rec-filters .rf-gap{flex:0 0 4px;}
+@media(max-width:700px){#recview-watchman .rec-filters{flex-wrap:wrap;}#recview-watchman .rf-box-date,#recview-watchman .rf-box-q{flex:1 1 100%;}}
+
+#recview-watchman .wm-sum{margin:0 0 10px;padding:6px 12px;border:1px solid var(--wr-line);border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;}
+#recview-watchman .wm-card{border:1px solid var(--wr-line);border-radius:var(--wr-r);overflow:hidden;background:#fff;}
+#recview-watchman .wm-card .tbl-wrap{max-height:calc(100vh - 300px);min-height:160px;overflow:auto;}
+#recview-watchman .wm-guard .wm-card .tbl-wrap{max-height:none;min-height:0;}
+#recview-watchman .rec-table thead th{position:sticky;top:0;z-index:2;background:#eaf4ee;color:var(--wr-text);
+  font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;padding:12px 10px;text-align:left;
+  border-bottom:1px solid #d7e7dd;border-right:1px solid #deece3;}
+#recview-watchman .rec-table thead th.wm-c{text-align:center;}
+#recview-watchman .rec-table thead th:last-child,#recview-watchman .rec-table tbody td:last-child{border-right:none;}
+#recview-watchman .rec-table tbody td{padding:12px 10px;height:60px;border-right:1px solid #f0f3f1;border-bottom:1px solid #f0f3f1;vertical-align:middle;}
+#recview-watchman .rec-table tbody tr:last-child td{border-bottom:none;}
+#recview-watchman .rec-table tbody tr:hover td{background:#f2f9f4;}
+#recview-watchman .wm-date{font-weight:600;}
+#recview-watchman .wm-day,#recview-watchman .wm-ver{padding:4px 10px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;}
+#recview-watchman .wm-ver.wm-auto{text-transform:none;letter-spacing:0;font-weight:700;}
+#recview-watchman .wm-time{padding:3px 8px;font-weight:600;}
+#recview-watchman .wm-sub2{font-size:14px;font-weight:700;margin:0 0 8px;}
+#recview-watchman .rec-tabs{padding:0 !important;}
+#recview-watchman .wm-guard .wm-card{max-width:460px;}
+#recview-watchman .wm-guard .tbl-wrap{max-width:none;}

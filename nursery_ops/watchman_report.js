@@ -32,13 +32,15 @@
   // verified yet) or Approved (nights he has), the same split as the Monthly
   // Maintenance Record. Approved first: that is the record.
   let section = 'approved';
+  // The filter row: a day picked, and words searched (guards, day, state, verifier).
+  let wmDay = '', wmQ = '';
   // FC verification started here (MM_VERIFY_FROM in the FC Portal
   // src/components/verify/watchman.js, change one, change the other). A night
   // before it had no FC step to wait for, so it reads as approved.
   const VERIFY_FROM = '2026-12-01';
   const T = {
     en: {
-      title: 'Monthly Night Watchman Record', print: 'Print',
+      title: 'Monthly Night Watchman Record', print: 'Print', search: 'Search', searchPh: 'Search guard, night or verifier...', fDate: 'Date',
       date: 'Date', times: 'Check-in Times', done: 'Done', day: 'Night', guards: 'Guards',
       ok: 'Completed', no: 'Not Completed', wait: 'In Progress', rain: 'Could not patrol', video: 'Video',
       byGuard: 'By guard', guard: 'Guard', nights: 'Days worked',
@@ -52,7 +54,7 @@
       failed: 'The night watchman records could not be read just now. Try again in a moment.'
     },
     bm: {
-      title: 'Rekod Jaga Malam Bulanan', print: 'Cetak',
+      title: 'Rekod Jaga Malam Bulanan', print: 'Cetak', search: 'Cari', searchPh: 'Cari pengawal, malam atau pengesah...', fDate: 'Tarikh',
       date: 'Tarikh', times: 'Masa Daftar Masuk', done: 'Selesai', day: 'Malam', guards: 'Pengawal',
       ok: 'Lengkap', no: 'Tidak Lengkap', wait: 'Sedang Berjalan', rain: 'Tidak boleh ronda', video: 'Video',
       byGuard: 'Ikut pengawal', guard: 'Pengawal', nights: 'Hari bekerja',
@@ -173,14 +175,21 @@
       .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
   }
 
+  /* 2026-12-04 reads 04 Dec 2026, as the Work Records dates do. */
+  function dayText(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso || '';
+    return `${m[3]} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2] - 1]} ${m[1]}`;
+  }
+
   function guardTableHtml(list) {
     if (!list.length) return '';
     return `<div class="wm-guard">
       <div class="wm-sub2">${escH(L('byGuard'))}</div>
-      <div class="tbl-wrap"><table class="rec-table wm-table wm-guard-table">
+      <div class="wm-card"><div class="tbl-wrap"><table class="rec-table wm-table wm-guard-table">
         <thead><tr><th>${escH(L('guard'))}</th><th class="wm-c">${escH(L('nights'))}</th></tr></thead>
         <tbody>${list.map(g => `<tr><td class="wm-gname">${escH(g.name)}</td><td class="wm-c"><b>${g.days}</b></td></tr>`).join('')}</tbody>
-      </table></div>
+      </table></div></div>
     </div>`;
   }
 
@@ -284,12 +293,35 @@
     const nApp = rows.filter(r => r.approved).length, nRej = rows.filter(r => r.rejected).length;
     const nPend = rows.length - nApp - nRej;
     const partOf = r => (r.approved ? 'approved' : r.rejected ? 'rejected' : 'pending');
-    const shown = rows.filter(r => section === 'all' || partOf(r) === section);
+    const qL = wmQ.trim().toLowerCase();
+    const said = r => [r.date, dayText(r.date), L(r.state), r.guards.join(' '),
+      r.check ? (r.check.verified_name || r.check.verified_by || '') : '', r.check ? r.check.remark || '' : ''].join(' ').toLowerCase();
+    const shown = rows.filter(r => section === 'all' || partOf(r) === section)
+      .filter(r => !wmDay || r.date === wmDay)
+      .filter(r => !qL || said(r).includes(qL));
     const over = shown.filter(r => r.state !== 'wait');
     const ok = over.filter(r => r.state === 'ok' || r.state === 'rain').length;
     const appDates = new Set(rows.filter(r => r.approved).map(r => r.date));
-    const tab = (k, n) => `<button type="button" class="subtab-btn${section === k ? ' active' : ''}" data-wm-tab="${k}" onclick="wmSection('${k}')">${escH(L(k))}${n == null ? '' : ` <span class="rec-part-count">${n}</span>`}</button>`;
-    const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all')}${tab('pending', nPend)}${tab('approved', nApp)}${tab('rejected', nRej)}</div>`;
+    /* The Work Records look: rounded tabs with an icon and a count each. */
+    const ICO = {
+      all: '<svg class="rt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>',
+      pending: '<span class="rt-dot rt-pend" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>',
+      approved: '<span class="rt-dot rt-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12 4 4 8-8"/></svg></span>',
+      rejected: '<span class="rt-dot rt-bad" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M8 8l8 8M16 8l-8 8"/></svg></span>'
+    };
+    const tab = (k, n) => `<button type="button" class="subtab-btn${section === k ? ' active' : ''}" data-wm-tab="${k}" onclick="wmSection('${k}')">${ICO[k]}<span>${escH(L(k))}</span>${n == null ? '' : ` <span class="rec-part-count wm-n-${k}">${n}</span>`}</button>`;
+    const tabs = `<div class="subtabs-bar rec-tabs wm-tabs">${tab('all', rows.length)}${tab('pending', nPend)}${tab('approved', nApp)}${tab('rejected', nRej)}</div>`;
+    const SRCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    const filters = `<div class="toolbar rec-filters wm-filters">
+        <label class="rf-box rf-box-date"><span class="rf-lbl">${escH(L('fDate'))}</span>
+          <input class="filter-sel" type="date" id="wm-f-date" value="${escH(wmDay)}" onchange="wmFilter()"></label>
+        <div class="rf-box rf-box-q">${SRCH.replace('<svg ', '<svg class="rf-q-ico" ')}
+          <input class="filter-sel" type="search" id="wm-f-q" value="${escH(wmQ)}" placeholder="${escH(L('searchPh'))}"
+                 onkeydown="if(event.key==='Enter')wmFilter()" oninput="if(!this.value)wmFilter()"></div>
+        <button type="button" class="btn btn-primary btn-ico rf-go" onclick="wmFilter()" title="${escH(L('search'))}" aria-label="${escH(L('search'))}">${SRCH}</button>
+        <span class="rf-gap"></span>
+        ${rows.length ? `<button type="button" class="btn btn-ico wm-print" onclick="printWatchman()" title="${escH(L('print'))}" aria-label="${escH(L('print'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></button>` : ''}
+      </div>`;
     const who = r => {
       if (!r.check) return r.auto && r.date >= VERIFY_FROM ? `<span class="wm-ver wm-auto">${escH(L('autoOk'))}</span>` : '';
       const name = r.check.verified_name || r.check.verified_by || '';
@@ -302,25 +334,30 @@
     let body;
     if (!plan.active) body = `<div class="wm-note">${escH(L('off', { n: placeName }))}</div>`;
     else if (!rows.length) body = `<div class="wm-note">${escH(L('none'))}</div>`;
-    else if (!shown.length) body = tabs + `<div class="wm-note">${escH(L('noneTab'))}</div>`;
+    else if (!shown.length) body = tabs + filters + `<div class="wm-note">${escH(L('noneTab'))}</div>`;
     else {
-      body = tabs + `<div class="wm-sum"><strong>${escH(loc)}</strong> ${ok} / ${over.length} ${escH(L('complete'))}</div>
-      <div class="tbl-wrap"><table class="rec-table wm-table">
+      body = tabs + filters + `<div class="wm-sum"><strong>${escH(loc)}</strong> ${ok} / ${over.length} ${escH(L('complete'))}</div>
+      <div class="wm-card"><div class="tbl-wrap"><table class="rec-table wm-table">
         <thead><tr><th>${escH(L('date'))}</th><th>${escH(L('times'))}</th><th class="wm-c">${escH(L('done'))}</th><th class="wm-c">${escH(L('day'))}</th><th>${escH(L('guards'))}</th><th>${escH(L('verified'))}</th></tr></thead>
         <tbody>${shown.map(r => `<tr class="wm-row-${r.state}">
-          <td class="wm-date">${escH(r.date)}</td>
+          <td class="wm-date" data-iso="${escH(r.date)}">${escH(dayText(r.date))}</td>
           <td><span class="wm-times">${r.times.map(t => `<span class="wm-time ${t.state}">${t.state === 'ok' ? '✓' : (t.state === 'no' ? '✕' : (t.state === 'rain' ? '🌧' : '…'))} ${escH(clock(t.time))}${t.state === 'rain' ? ` ${escH(t.reason)}${t.video ? ` <a class="wm-video" href="${escH(t.video)}" target="_blank" rel="noopener">${escH(L('video'))}</a>` : ''}` : ''}</span>`).join('')}</span></td>
           <td class="wm-c">${r.done} / ${r.times.length}</td>
           <td class="wm-c"><span class="wm-day ${r.state}">${escH(L(r.state))}</span></td>
           <td>${escH(r.guards.length ? r.guards.join(', ') : '-')}</td>
           <td class="wm-vcell">${who(r) || (r.approved ? '' : '-')}</td>
         </tr>`).join('')}</tbody>
-      </table></div>${section === 'pending' ? '' : guardTableHtml(byGuard(logs, loc, from, to, appDates))}`;
+      </table></div></div>${section === 'pending' ? '' : guardTableHtml(byGuard(logs, loc, from, to, appDates))}`;
     }
+    const monthName = typeof getMonth === 'function' ? getMonth() : ym;
+    /* The page head carries the title and the nursery and month, the way it
+       does for Work Records. The head inside stays for the printed sheet. */
+    const smT = document.getElementById('sm-title'), smS = document.getElementById('sm-sub');
+    if (smT) smT.textContent = L('title');
+    if (smS) smS.textContent = placeName + ' \u2014 ' + monthName;
     box.innerHTML = `<div class="wm-wrap">
       <div class="wm-head"><div><div class="wm-title">${escH(L('title'))}</div>
-        <div class="wm-sub">${escH(placeName)} · ${escH(typeof getMonth === 'function' ? getMonth() : ym)}</div></div>
-        ${rows.length ? `<button type="button" class="wm-print" onclick="printWatchman()">${escH(L('print'))}</button>` : ''}
+        <div class="wm-sub">${escH(placeName)} · ${escH(monthName)}</div></div>
       </div>${body}</div>`;
   }
 
@@ -470,7 +507,7 @@
     doc.open();
     doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escH(L('title'))}</title><style>
       body{font-family:Arial,sans-serif;font-size:11px;color:#1f2a24;margin:16px}
-      .wm-print,.wm-tabs{display:none}.wm-title{font-size:16px;font-weight:700}.wm-sub{color:#555;margin:2px 0 10px}
+      .wm-print,.wm-tabs,.wm-filters{display:none}.wm-title{font-size:16px;font-weight:700}.wm-sub{color:#555;margin:2px 0 10px}
       .wm-sum{margin:0 0 8px}table{width:100%;border-collapse:collapse}
       th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f3f2}
       .wm-c{text-align:center}.wm-time{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}
@@ -485,6 +522,11 @@
 
   window.renderWatchman = renderWatchman;
   window.wmSection = k => { section = k; return renderWatchman(); };
+  window.wmFilter = () => {
+    const d = document.getElementById('wm-f-date'), q = document.getElementById('wm-f-q');
+    wmDay = d ? d.value : ''; wmQ = q ? q.value : '';
+    return renderWatchman();
+  };
   window.printWatchman = printWatchman;
   window.renderWatchmanActivity = renderWatchmanActivity;
   window.mmTick = mmTick;

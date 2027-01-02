@@ -223,9 +223,9 @@ async function boot(browser) {
     const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')];
     const guards = [...document.querySelectorAll('#recview-watchman .wm-guard-table tbody tr')]
       .map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
-    const pick = (d) => { const r = rows.find((x) => x.cells[0].textContent.trim() === d);
+    const pick = (d) => { const r = rows.find((x) => (x.cells[0].dataset.iso || x.cells[0].textContent.trim()) === d);
       return r ? [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()) : null; };
-    return { first: rows[0] && rows[0].cells[0].textContent.trim(), last: rows.length && rows[rows.length - 1].cells[0].textContent.trim(),
+    return { first: rows[0] && (rows[0].cells[0].dataset.iso || rows[0].cells[0].textContent.trim()), last: rows.length && (rows[rows.length - 1].cells[0].dataset.iso || rows[rows.length - 1].cells[0].textContent.trim()),
              d20: pick('2026-11-20'), d21: pick('2026-11-21'),
              sum: (document.querySelector('#recview-watchman .wm-sum') || {}).textContent,
              print: !!document.querySelector('#recview-watchman .wm-print'), guards };
@@ -267,7 +267,7 @@ async function boot(browser) {
     document.getElementById('global-month').value = '2026-12';
     const read = () => {
       const rows = [...document.querySelectorAll('#recview-watchman .wm-table:not(.wm-guard-table) tbody tr')]
-        .map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
+          .map((r) => [...r.cells].map((c, i) => (i === 0 && c.dataset.iso) || c.textContent.replace(/\s+/g, ' ').trim()));
       const guards = [...document.querySelectorAll('#recview-watchman .wm-guard-table tbody tr')]
         .map((r) => [...r.cells].map((c) => c.textContent.trim()));
       const tabs = [...document.querySelectorAll('#recview-watchman .wm-tabs .subtab-btn')]
@@ -280,8 +280,15 @@ async function boot(browser) {
     const pending = read();
     await (window.wmSection ? window.wmSection('rejected') : Promise.resolve());
     const rejected = read();
+    let byDay = null, byQ = null;
+    if (window.wmFilter) {
+      await window.wmSection('all');
+      document.getElementById('wm-f-date').value = '2026-12-02'; await window.wmFilter(); byDay = read().dates;
+      document.getElementById('wm-f-date').value = ''; document.getElementById('wm-f-q').value = 'Budi'; await window.wmFilter(); byQ = read().dates;
+      document.getElementById('wm-f-q').value = ''; await window.wmFilter();
+    }
     if (window.wmSection) await window.wmSection('approved');
-    return { approved, pending, rejected };
+    return { approved, pending, rejected, byDay, byQ };
   });
   check('it opens on Approved, with a count on each tab',
         D.approved.tabs.map((t) => t[0]).filter((x) => /Pending|Approved/.test(x)).length === 2
@@ -297,6 +304,8 @@ async function boot(browser) {
   check('the guard days count only the approved nights, the automatic one included', D.approved.guards.slice().sort(), [['Budi', '1'], ['Siti', '1']]);
   check('a night the FC rejected is on Rejected, with his remark',
         D.rejected.dates.includes('2026-12-03') && /Rejected · Amri/.test(D.rejected.rows.map((r) => r.join('|')).join()) && /Nobody came/.test(D.rejected.rows.map((r) => r.join('|')).join()), true);
+  check('the date picker keeps only that night', D.byDay, ['2026-12-02']);
+  check('the search finds the nights a guard worked', D.byQ, ['2026-12-04']);
   check('and it is on neither Pending nor Approved', [D.pending.dates.includes('2026-12-03'), D.approved.dates.includes('2026-12-03')], [false, false]);
   /* ── 2d. Worker Activity → Mata Malam: date, time, location, name ── */
   console.log('\nWorker Activity: Mata Malam');

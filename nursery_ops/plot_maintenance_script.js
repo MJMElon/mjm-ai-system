@@ -11436,6 +11436,14 @@ function switchRecordView(view) {
   document.querySelectorAll('.recview').forEach(v => v.classList.remove('active'));
   const el = document.getElementById('recview-' + view);
   if (el) el.classList.add('active');
+  /* The Night Watchman record titles the page head itself; every other view
+     wears the side bar's Work Records and the nursery and month. */
+  if (view !== 'watchman') {
+    const smT = document.getElementById('sm-title'), smS = document.getElementById('sm-sub');
+    const nb = typeof navTabFor === 'function' ? navTabFor('record') : null;
+    if (smT && nb) smT.textContent = nb.textContent.trim();
+    if (smS) smS.textContent = (NURSERY_NAMES[getNursery()] || getNursery()) + ' \u2014 ' + getMonth();
+  }
   if (view === 'chart') renderPerformance();
   else if (view === 'list') renderRecords();
   else if (view === 'watchman' && typeof renderWatchman === 'function') renderWatchman();
