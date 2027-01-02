@@ -9471,7 +9471,7 @@ function openProofPhotos(id) {
     + (urls.length > 1 ? `<button data-d="-1" style="${btn}left:14px;">‹</button><button data-d="1" style="${btn}right:14px;">›</button>` : '')
     + `<button data-x="1" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:22px;cursor:pointer;">×</button>`
     + `<span style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;"></span>`
-    + `<button data-rm="1" title="The pictures are not this work: the row reads No photo" style="position:absolute;top:14px;left:14px;height:40px;padding:0 16px;border-radius:20px;border:0;background:#b42318;color:#fff;font:inherit;font-weight:700;cursor:pointer;">Remove photos</button>`;
+    + (_recLocked(r) ? '' : `<button data-rm="1" title="The pictures are not this work: the row reads No photo" style="position:absolute;top:14px;left:14px;height:40px;padding:0 16px;border-radius:20px;border:0;background:#b42318;color:#fff;font:inherit;font-weight:700;cursor:pointer;">Remove photos</button>`);
   const img = box.querySelector('img'), cnt = box.querySelector('span');
   const show = () => { img.src = urls[i]; cnt.textContent = urls.length > 1 ? `${i + 1} / ${urls.length}` : ''; };
   const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
@@ -9501,6 +9501,10 @@ function removeProofPhotos(id) {
      did take has to say what was wrong with them. */
   const r = (records || []).find((x) => x.id === id);
   if (!r) return false;
+  /* A Checked row takes no remark. Removing the photos writes one (the
+     reason) onto the row, so it is refused here as well as hidden in the
+     viewer — a button that is drawn but refuses is still a way in. */
+  if (_recLocked(r)) { _denyLocked(); return false; }
   const box = document.createElement('div');
   box.id = 'proof-rm-box';
   box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;';
