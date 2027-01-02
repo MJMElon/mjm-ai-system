@@ -9471,7 +9471,7 @@ function openProofPhotos(id) {
     + (urls.length > 1 ? `<button data-d="-1" style="${btn}left:14px;">‹</button><button data-d="1" style="${btn}right:14px;">›</button>` : '')
     + `<button data-x="1" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:22px;cursor:pointer;">×</button>`
     + `<span style="position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;"></span>`
-    + (_recLocked(r) ? '' : `<button data-rm="1" title="The pictures are not this work: the row reads No photo" style="position:absolute;top:14px;left:14px;height:40px;padding:0 16px;border-radius:20px;border:0;background:#b42318;color:#fff;font:inherit;font-weight:700;cursor:pointer;">Remove photos</button>`);
+    + `<button data-rm="1" title="The pictures are not this work: the row reads No photo" style="position:absolute;top:14px;left:14px;height:40px;padding:0 16px;border-radius:20px;border:0;background:#b42318;color:#fff;font:inherit;font-weight:700;cursor:pointer;">Remove photos</button>`;
   const img = box.querySelector('img'), cnt = box.querySelector('span');
   const show = () => { img.src = urls[i]; cnt.textContent = urls.length > 1 ? `${i + 1} / ${urls.length}` : ''; };
   const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
@@ -9501,10 +9501,6 @@ function removeProofPhotos(id) {
      did take has to say what was wrong with them. */
   const r = (records || []).find((x) => x.id === id);
   if (!r) return false;
-  /* A Checked row takes no remark. Removing the photos writes one (the
-     reason) onto the row, so it is refused here as well as hidden in the
-     viewer — a button that is drawn but refuses is still a way in. */
-  if (_recLocked(r)) { _denyLocked(); return false; }
   const box = document.createElement('div');
   box.id = 'proof-rm-box';
   box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;';
@@ -9533,6 +9529,38 @@ function removeProofPhotos(id) {
   document.body.appendChild(box);
   box.querySelector('#proof-rm-note').focus();
   return false;
+}
+/* THE REMARK CAN BE WRITTEN ON A CHECKED ROW, WITHOUT UNCHECKING IT. A
+   checked row is locked for its figure and its crew (see _recLocked); the
+   remark is neither, and making somebody uncheck a whole row just to write
+   one sentence is the trap this screen avoids. Only the remark is written. */
+function editRecRemark(id) {
+  const r = (records || []).find((x) => x.id === id);
+  if (!r) return;
+  const box = document.createElement('div');
+  box.id = 'rec-remark-box';
+  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;';
+  box.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px;width:min(460px,92vw);font:inherit;">
+      <div style="font-weight:800;margin-bottom:6px;">Remark: ${esc(r.plot)} · ${esc(_tarikhDisplay(r.tarikh))}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Saved on this row. The row stays Checked and its figures do not change.</div>
+      <textarea id="rec-remark-note" rows="3" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">${esc(r.remark || '')}</textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button type="button" data-c="1" style="font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Cancel</button>
+        <button type="button" data-ok="1" style="font:inherit;font-weight:700;padding:7px 14px;border-radius:8px;border:0;background:#1b4332;color:#fff;cursor:pointer;">Save remark</button>
+      </div></div>`;
+  const close = () => box.remove();
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (e.target === box || (b && b.dataset.c)) return close();
+    if (b && b.dataset.ok) {
+      const note = box.querySelector('#rec-remark-note').value.trim();
+      r.remark = note || '';
+      close();
+      renderRecords(); persistRecords();
+    }
+  });
+  document.body.appendChild(box);
+  box.querySelector('#rec-remark-note').focus();
 }
 function restoreProofPhotos(id) {
   const r = (records || []).find((x) => x.id === id);
@@ -13213,13 +13241,16 @@ function renderRecords() {
         <td class="rc-c rc-ph">${_nelosCell(r)}</td>
         <td class="rc-act">
           ${r.checked
+            /* THE REMARK IS WRITABLE WHILE CHECKED. It sits beside the chip
+               so the row's remark never needs an uncheck. */
+            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
+              + _recIconBtn('edit', 'btn-edit', `editRecRemark(${r.id})`, 'Remark', 'Write or change the remark — no need to uncheck')
             /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
                not a lock, it is a trap. The lock itself stays: a checked row
                offers Uncheck and nothing else -- see _recLocked. */
             /* THE CHIP IS THE SHARED ONE. This row restated it, and the
                other four sheets then drifted away from it — which is what
                the office was looking at. */
-            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
@@ -21141,6 +21172,7 @@ const FN_NEED = {
      further than undo does. The reasoning is beside the function. */
   toggleChecked: 'check_record', approveSubmission: 'approve', undoRejection: 'approve',
   removeProofPhotos: 'check_record', restoreProofPhotos: 'check_record',
+  editRecRemark: 'add_record',
   saveAllSchedules: 'publish_schedule',
   togglePayrollTick: 'worker_record', toggleDoWorkerTick: 'worker_record',
   tpEditStart: 'tp_crew', tpEditSave: 'tp_crew',
