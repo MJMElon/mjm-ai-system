@@ -7575,7 +7575,12 @@ function _seedPlantingPDF(how) {
   const CONTENT_R = MARGIN + INNER, CENTER_X = PAGE_W / 2;
   const HF = [232, 236, 252], TF = [222, 228, 250], JF = [240, 243, 254];
 
-  const HEAD_H = 16, ROW_H = 9, FOOT_H = 10, BAND_H = 9;
+  const HEAD_H = 16, FOOT_H = 10, BAND_H = 9;
+  /* The row height. It starts at 9 and is worked out below, once the ribbon
+     above is drawn and the number of workers is known, so the whole claim
+     fits ONE page. The office asked for one page: the Grand Total was being
+     pushed onto a second sheet by itself. */
+  let ROW_H = 9;
   /* The floor every page stops at, so no row is drawn under the signature
      and the footer note — the rule the Seed Audit sheet had to learn when
      the office found a row eaten off the foot of page one. */
@@ -7706,6 +7711,18 @@ function _seedPlantingPDF(how) {
     return yy + cardH + 2;
   };
   y = drawBatchRibbon(y);
+
+  /* FIT ON ONE PAGE. Everything below the ribbon is a fixed overhead per job
+     (band, head, subtotal, a gap) plus one row per worker, the grand total and
+     the held notes. Whatever height is left is shared over the worker rows,
+     never below 5 mm so the figures stay readable. */
+  {
+    const workerRows = paid.reduce((n, j) => n + j.claim.people.length, 0);
+    const heldLines = c.jobs.filter(j => j.claim.held.length).length;
+    const overhead = paid.length * (BAND_H + HEAD_H + FOOT_H + 3) + FOOT_H + heldLines * 6 + 8;
+    const room = FLOOR - y - overhead;
+    if (workerRows) ROW_H = Math.max(5, Math.min(9, room / workerRows));
+  }
 
   /* ONE JOB, DRAWN. Its own batch columns inside the shared width, its own
      rate, its own subtotal. Walked rather than written out twice, so a third
