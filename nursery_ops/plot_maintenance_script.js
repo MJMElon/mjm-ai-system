@@ -7924,8 +7924,8 @@ const I18N = {
     'rec.looseSub':'Work that reached the office and matched no round this month — add the round on the schedule, or approve it and check where it lands',
     'rec.nonePending':'Nothing is waiting — every row here has been approved',
     'rec.noneApproved':'Nothing approved yet — it is all still in Pending',
-    'rec.noneChecked':'No checked row matches','rec.noneUnchecked':'No unchecked row matches',
-    'rec.prfPhoto':'Photo provided','rec.prfNone':'No photo','rec.prfRemoved':'Photo removed','rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked',
+    'rec.noneChecked':'No checked row matches','rec.noneUnchecked':'No pending row matches',
+    'rec.prfPhoto':'Photo provided','rec.prfNone':'No photo','rec.prfRemoved':'Photo removed','rec.chkAll':'All','rec.chkChecked':'Checked','rec.chkUnchecked':'Unchecked','rec.chkPending':'Pending','rec.chkRejected':'Rejected',
     'rec.partRejected':'Rejected',
     'rec.partRejectedSub':'Records a Field Conductor refused — approve one and it flows back into the approved section',
     'rej.workedBy':'Worked By', 'rej.reportedBy':'Reported By',
@@ -8170,7 +8170,7 @@ const I18N = {
     'rec.nonePending':'Tiada yang menunggu — semua baris di sini sudah diluluskan',
     'rec.noneApproved':'Belum ada yang diluluskan — semuanya masih di Belum Lulus',
     'rec.noneChecked':'Tiada baris disemak','rec.noneUnchecked':'Tiada baris belum disemak',
-    'rec.prfPhoto':'Ada gambar','rec.prfNone':'Tiada gambar','rec.prfRemoved':'Gambar dibuang','rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak',
+    'rec.prfPhoto':'Ada gambar','rec.prfNone':'Tiada gambar','rec.prfRemoved':'Gambar dibuang','rec.chkAll':'Semua','rec.chkChecked':'Disemak','rec.chkUnchecked':'Belum disemak','rec.chkPending':'Belum disemak','rec.chkRejected':'Ditolak',
     'rec.partRejected':'Ditolak',
     'rec.partRejectedSub':'Rekod yang ditolak Field Conductor — luluskan dan ia kembali ke bahagian diluluskan',
     'rej.workedBy':'Dibuat Oleh', 'rej.reportedBy':'Dilapor Oleh',
@@ -12976,6 +12976,19 @@ function toggleRecChkMenu(ev) {
   m.hidden = !m.hidden;
 }
 function setRecChk(v) {
+  /* The Status filter is Checked / Pending / Rejected. Pending is every row
+     not yet checked. Rejected records are the sent-back list, which has a
+     table of its own, so that choice opens the Rejected tab. */
+  if (v === 'rejected') {
+    const m0 = document.getElementById('rec-chk-menu');
+    if (m0) m0.hidden = true;
+    const inp0 = document.getElementById('rf-filter-check');
+    if (inp0) inp0.value = '';
+    const b0 = document.getElementById('rec-chk-btn');
+    if (b0) b0.classList.remove('on');
+    switchRecSection('rejected', document.getElementById('recsec-btn-rejected'));
+    return;
+  }
   const inp = document.getElementById('rf-filter-check');
   inp.value = v;
   document.getElementById('rec-chk-menu').hidden = true;

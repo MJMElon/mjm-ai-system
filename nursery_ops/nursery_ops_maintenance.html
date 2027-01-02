@@ -382,12 +382,13 @@
                    than read from Nelos, because Nelos does not know which
                    maintenance row a case belongs to — see _nelosCell. -->
               <th class="th-c rc-ph" data-i18n="rec.nelos">Nelos Case</th>
-              <th class="th-c rec-act-th"><span data-i18n="rec.status">Status</span><button type="button" class="rec-chk-btn" id="rec-chk-btn" onclick="toggleRecChkMenu(event)" title="Filter: checked / unchecked" aria-label="Filter checked / unchecked"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" fill="currentColor"/></svg></button>
+              <th class="th-c rec-act-th"><span data-i18n="rec.status">Status</span><button type="button" class="rec-chk-btn" id="rec-chk-btn" onclick="toggleRecChkMenu(event)" title="Filter: checked / pending / rejected" aria-label="Filter checked / pending / rejected"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" fill="currentColor"/></svg></button>
                 <input type="hidden" id="rf-filter-check" value="" onchange="renderRecords()">
                 <div class="rec-chk-menu" id="rec-chk-menu" hidden>
                   <button type="button" data-v="" onclick="setRecChk('')"><span data-i18n="rec.chkAll">All</span></button>
                   <button type="button" data-v="checked" onclick="setRecChk('checked')"><span data-i18n="rec.chkChecked">Checked</span></button>
-                  <button type="button" data-v="unchecked" onclick="setRecChk('unchecked')"><span data-i18n="rec.chkUnchecked">Unchecked</span></button>
+                  <button type="button" data-v="unchecked" onclick="setRecChk('unchecked')"><span data-i18n="rec.chkPending">Pending</span></button>
+                  <button type="button" data-v="rejected" onclick="setRecChk('rejected')"><span data-i18n="rec.chkRejected">Rejected</span></button>
                 </div></th>
               <th class="th-c" data-i18n="rec.actions">Actions</th>
             </tr></thead>
@@ -1192,7 +1193,7 @@
      page's own, and the office asked for it here; the rules are shared, so
      the file is shared. -->
 <script src="../shared/shared_npayroll_lock.js?v=3"></script>
-<script src="plot_maintenance_script.js?v=415"></script>
+<script src="plot_maintenance_script.js?v=416"></script>
 <script src="watchman_report.js?v=13"></script>
 
 <!-- Back to the top of the Work Record list. The record table runs to
