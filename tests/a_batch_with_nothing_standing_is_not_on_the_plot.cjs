@@ -297,12 +297,12 @@ async function boot(browser) {
     if (!rows.length) return { text: 'no rows drawn', cls: '', tip: '' };
     const hit = rows.filter((r) => {
       const td = r.querySelectorAll('td');
-      return String(td[3].textContent).trim() === String(records[i].plot)
-          && String(td[2].textContent).indexOf(String(records[i].racun).split(':')[1].trim()) >= 0;
+      return String(td[2].textContent).trim() === String(records[i].plot)
+          && String(td[1].textContent).indexOf(String(records[i].racun).split(':')[1].trim()) >= 0;
     });
     if (hit.length !== 1) return { text: 'row not drawn', cls: '', tip: '' };
     const row = hit[0];
-    const d = row.querySelectorAll('td')[w === 'batch' ? 4 : 5];
+    const d = row.querySelectorAll('td')[w === 'batch' ? 3 : 4];
     const sp = d.querySelector('span');
     return { text: (d.textContent || '').trim(), cls: sp ? sp.className : '',
              tip: sp ? (sp.title || '') : '' };

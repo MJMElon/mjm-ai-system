@@ -248,11 +248,11 @@ async function boot(browser) {
                  textColour: cs.color,
                  tip: sp.getAttribute('title') || '' };
       };
-      out.push({ plot: String(td[3].textContent).trim(),
+      out.push({ plot: String(td[2].textContent).trim(),
                  checked: tr.classList.contains('rec-row-checked'),
-                 batchText: String(td[4].textContent).trim(),
-                 qtyText: String(td[5].textContent).trim(),
-                 batch: read(td[4]), qty: read(td[5]) });
+                 batchText: String(td[3].textContent).trim(),
+                 qtyText: String(td[4].textContent).trim(),
+                 batch: read(td[3]), qty: read(td[4]) });
     });
     return out;
   });

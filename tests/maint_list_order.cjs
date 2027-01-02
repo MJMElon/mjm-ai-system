@@ -177,7 +177,7 @@ const table = (page) => page.evaluate(() =>
       const m = up.match(/PLOT\s+([A-Z0-9-]+)/);
       return m ? 'PLOT ' + m[1] : up;
     }
-    return txt(tr.children[1]) + ' ' + txt(tr.children[0]);
+    return txt(tr.children[1].querySelector('.rc-work-t') || tr.children[1]) + ' ' + txt(tr.children[0]);
   }));
 
 (async () => {

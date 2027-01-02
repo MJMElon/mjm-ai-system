@@ -170,7 +170,7 @@ const table = (page) => page.evaluate(() =>
     .filter((tr) => tr.children.length > 3)
     .map((tr) => {
       const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-      return txt(tr.children[1]) + ' ' + txt(tr.children[0]) + ' = ' + txt(tr.children[5]);
+      return txt(tr.children[1].querySelector('.rc-work-t') || tr.children[1]) + ' ' + txt(tr.children[0]) + ' = ' + txt(tr.children[4]);
     }));
 
 (async () => {
@@ -224,8 +224,8 @@ const table = (page) => page.evaluate(() =>
       [...document.querySelectorAll('#rec-body tr')]
         .filter((tr) => tr.children.length > 3)
         .map((tr) => {
-          const s = tr.children[5].querySelector('span[title]:not(.qty-frozen)');
-          return (tr.children[1].textContent || '').trim()
+          const s = tr.children[4].querySelector('span[title]:not(.qty-frozen)');
+          return ((tr.children[1].querySelector('.rc-work-t') || tr.children[1]).textContent || '').trim()
                + '::' + (s ? /2nd culling/i.test(s.getAttribute('title') || '') : 'none');
         }));
     check('only the interrow cells explain the 2nd culling', tips, [
@@ -332,7 +332,7 @@ const table = (page) => page.evaluate(() =>
     const cells = await page.evaluate(() =>
       [...document.querySelectorAll('#rec-body tr')]
         .filter((tr) => tr.children.length > 3)
-        .map((tr) => (tr.children[4].textContent || '').replace(/\s+/g, ' ').trim()));
+        .map((tr) => (tr.children[3].textContent || '').replace(/\s+/g, ' ').trim()));
     /* THE NAME AND NOT THE MARK. This asked for a 🔗 on the BATCH cell; the
        office took it off — a cell wearing nothing is the report's own answer
        and `batch-differs` is the row to go and check — so what is left to
