@@ -9353,6 +9353,7 @@ function _proofHitsOn(plotK, day, jenis, racun, strict) {
   }
   return hit;
 }
+const INTERROW_JENIS = 'Meracun rumput secara selingan';
 function _proofRecordIds(r, noShare) {
   /* The records the row is linked to AND every verified record of the same
      plot, day and job: a row can be linked to a teammate record with no
@@ -9394,7 +9395,12 @@ function _proofRecordIds(r, noShare) {
      job or chemical, reads exactly as it did. */
   if (!own.every((id) => _proofPhotos.has(id))) return own;
   if (own.some((id) => (_proofPhotos.get(id) || []).length)) return own;
-  _proofHitsOn(MJMMaintField.plotKey(_replantCounterpart(r.plot)), day, r.jenis, r.racun, true)
+  /* Interrow spraying walks the ground BETWEEN the rows, one walk per plot per
+     day, so the chemical does not tell two mornings apart there: U12 was
+     Acosta and U12-R Monex on the same interrow walk (9 Dec). On every other
+     job the chemical must agree (P & D sprays two chemicals in one morning). */
+  const sameChemOnly = r.jenis !== INTERROW_JENIS;
+  _proofHitsOn(MJMMaintField.plotKey(_replantCounterpart(r.plot)), day, r.jenis, r.racun, sameChemOnly)
     .forEach((f) => out.add(String(f.id)));
   return [...out];
 }
