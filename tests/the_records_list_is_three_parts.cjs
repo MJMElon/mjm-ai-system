@@ -770,7 +770,7 @@ async function boot(browser) {
   await pick('unchecked');
   const unc = await rowsNow();
   check('the Actions heading carries a filter ICON, not a dropdown',
-    await page.evaluate(() => !!document.querySelector('.rec-act-th #rec-chk-btn svg') && !document.querySelector('.rec-act-th select, .rec-act-th .cf-wrap')), true);
+    await page.evaluate(() => !!document.querySelector('.rec-act-th #rec-chk-btn svg') && !document.querySelector('.rec-act-th select:not([hidden]), .rec-act-th .cf-wrap')), true);
   check('the icon is filled while a filter is on', await page.evaluate(() => document.getElementById('rec-chk-btn').classList.contains('on')), true);
   check('Checked shows only checked rows', chk.length > 0 && chk.every(Boolean), true);
   check('Unchecked shows only unchecked rows', unc.length > 0 && unc.every((x) => !x), true);

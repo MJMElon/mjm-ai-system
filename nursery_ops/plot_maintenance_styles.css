@@ -2630,15 +2630,23 @@ tr.sp-names-row > td .sp-names-add{margin-left:14px;}
 #recview-list .rec-table tr.plot-group-row td.rec-group-cell{height:auto;padding:6px 12px;border-right:none;}
 
 /* ── The pages ── */
-.rec-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 2px 4px;}
-.rec-pager:empty{display:none;}
-.rec-pager .rp-range{font-size:13px;font-weight:600;color:var(--wr-muted);}
-.rec-pager .rp-pages{display:inline-flex;align-items:center;gap:6px;}
-.rec-pager .rp-btn{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--wr-line);border-radius:var(--wr-r);
   background:#fff;color:var(--wr-text);font-size:13px;font-weight:700;cursor:pointer;display:inline-grid;place-items:center;}
-.rec-pager .rp-btn:hover:not(:disabled){border-color:#9fc3ad;}
-.rec-pager .rp-btn.rp-on{background:var(--wr-ink);border-color:var(--wr-ink);color:#fff;}
-.rec-pager .rp-btn:disabled{opacity:.4;cursor:default;}
-.rec-pager .rp-arrow svg{width:16px;height:16px;}
-.rec-pager .rp-gap{color:var(--wr-muted);font-weight:700;}
 #recview-list .rec-table .chk-na{font-size:14px;}
+
+/* Work Type and Plot filter from their headings (Jan 2027). Unlike the
+   Remark and Status funnels they answer on Pending too. The plot list can
+   be long, so its menu scrolls. */
+#recview-list .rec-pending-view .rec-chk-btn.rec-hf{display:inline-flex;}
+#recview-list .rec-pending-view .rec-chk-menu.rec-hf:not([hidden]){display:block;}
+#recview-list .rec-chk-menu.rec-hf{left:8px;right:auto;max-height:320px;overflow-y:auto;min-width:170px;}
+#recview-list .rf-box-date{flex:0 1 240px;}
+#recview-list .rf-box-q{flex:1 1 360px;}
+@media(max-width:1100px){#recview-list .rf-box-date{flex:1 1 200px;}#recview-list .rf-box-q{flex:2 1 260px;}}
+
+/* An Actions icon names what it does the moment it is pointed at. */
+#recview-list .btn-act[data-tip]{position:relative;}
+#recview-list .btn-act[data-tip]::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 6px);
+  padding:5px 9px;border-radius:6px;background:#1f2a24;color:#fff;font-size:12px;font-weight:600;letter-spacing:0;
+  text-transform:none;white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(2px);
+  transition:opacity .08s,transform .08s;z-index:40;}
+#recview-list .btn-act[data-tip]:hover::after,#recview-list .btn-act[data-tip]:focus-visible::after{opacity:1;transform:none;}

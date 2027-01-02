@@ -7889,7 +7889,6 @@ const I18N = {
     'pdf.include':'Include schedules', 'btn.cancel':'Cancel', 'btn.downloadPdf':'⬇ Download PDF',
     'rec.workDetails':'Work Details', 'rec.status':'Status', 'rec.fWork':'Work Type', 'rec.fDate':'Date', 'rec.searchPh':'Search...',
     'rec.stPending':'Pending', 'rec.stApproved':'Approved', 'rec.viewMore':'View more', 'rec.viewLess':'View less',
-    'rec.showing':'Showing {a} – {b} of {n} records', 'rec.prevPage':'Previous page', 'rec.nextPage':'Next page',
     'rec.tarikh':'Date', 'rec.jenis':'Work Type', 'rec.racun':'Chemical',
     'rec.plot':'Plot', 'rec.batch':'Batch', 'rec.qty':'Quantity', 'rec.gaia':'Gaia', 'rec.remark':'Remark',
     'rec.audit':'Audit', 'rec.auditOk':'Satisfied', 'rec.auditBad':'Unsatisfied',
@@ -8144,7 +8143,6 @@ const I18N = {
     'pdf.include':'Sertakan jadual', 'btn.cancel':'Batal', 'btn.downloadPdf':'⬇ Muat Turun PDF',
     'rec.workDetails':'Butiran Kerja', 'rec.status':'Status', 'rec.fWork':'Jenis Kerja', 'rec.fDate':'Tarikh', 'rec.searchPh':'Cari...',
     'rec.stPending':'Belum Lulus', 'rec.stApproved':'Lulus', 'rec.viewMore':'Lihat lagi', 'rec.viewLess':'Kurangkan',
-    'rec.showing':'Menunjukkan {a} – {b} daripada {n} rekod', 'rec.prevPage':'Halaman sebelum', 'rec.nextPage':'Halaman seterusnya',
     'rec.tarikh':'Tarikh', 'rec.jenis':'Jenis Kerja', 'rec.racun':'Racun / Bahan',
     'rec.plot':'Plot', 'rec.batch':'Batch', 'rec.qty':'Kuantiti', 'rec.gaia':'Gaia', 'rec.remark':'Catatan',
     'rec.audit':'Audit', 'rec.auditOk':'Memuaskan', 'rec.auditBad':'Tidak Memuaskan',
@@ -11461,7 +11459,6 @@ function switchRecSection(section, btn) {
      onto itself. */
   if (typeof _rejPickedIds !== 'undefined' && _rejPickedIds.size) _rejPickedIds.clear();
   _recSection = section;
-  _recPage = 1;
   const bar = btn ? btn.closest('.subtabs-bar') : null;
   if (bar) bar.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -12905,8 +12902,12 @@ const _REC_ICONS = {
   trash: '<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>'
 };
 function _recIconBtn(icon, cls, onclick, label, tip) {
+  /* The tip shows the moment the icon is pointed at (CSS, data-tip), in
+     place of the browser's own title, which waits a second. */
+  let word = String(label || '').replace(/^\u2713\s*/, '');
+  if (word === 'Del') word = currentLang === 'bm' ? 'Padam' : 'Delete';
   return `<button type="button" class="btn btn-sm btn-act ${cls}" onclick="${onclick}" `
-    + `title="${esc(tip || label)}" aria-label="${esc(label)}">`
+    + `data-tip="${esc(word)}" aria-label="${esc(label)}">`
     + `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" `
     + `stroke-linejoin="round" aria-hidden="true">${_REC_ICONS[icon]}</svg>`
     + `<span class="sr-only">${esc(label)}</span></button>`;
@@ -13006,7 +13007,52 @@ document.addEventListener('click', (e) => {
   if (m && !m.hidden && !e.target.closest('#rec-chk-menu')) m.hidden = true;
 });
 
+/* WORK TYPE AND PLOT ARE FUNNELS ON THEIR HEADINGS, the way Remark's is.
+   The select stays (hidden) and is still what renderRecords reads and what
+   the plot list is filled into; the menu is drawn from its options each
+   time it opens, so a plot added later is in it. */
+function toggleRecSelMenu(ev, id) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById(id + '-menu');
+  const sel = document.getElementById(id);
+  if (!m || !sel) return;
+  const open = m.hidden;
+  document.querySelectorAll('#recview-list .rec-chk-menu').forEach((x) => { x.hidden = true; });
+  if (!open) return;
+  m.innerHTML = '';
+  Array.from(sel.options).forEach((o) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.v = o.value;
+    b.textContent = o.textContent;
+    if (o.value === sel.value) b.classList.add('sel');
+    b.onclick = (e) => { e.stopPropagation(); setRecSel(id, o.value); };
+    m.appendChild(b);
+  });
+  m.hidden = false;
+}
+function setRecSel(id, v) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  sel.value = v;
+  const m = document.getElementById(id + '-menu');
+  if (m) m.hidden = true;
+  _recSelMark(id);
+  recFilterChanged();
+}
+function _recSelMark(id) {
+  const sel = document.getElementById(id), b = document.getElementById(id + '-btn');
+  if (sel && b) b.classList.toggle('on', !!sel.value);
+}
+document.addEventListener('click', (e) => {
+  ['rf-filter-jenis', 'rf-filter-plot'].forEach((id) => {
+    const m = document.getElementById(id + '-menu');
+    if (m && !m.hidden && !e.target.closest('#' + id + '-menu')) m.hidden = true;
+  });
+});
+
 function renderRecords() {
+  _recSelMark('rf-filter-jenis'); _recSelMark('rf-filter-plot');
   const jF   = document.getElementById('rf-filter-jenis').value;
   const pF   = document.getElementById('rf-filter-plot').value;
   const dF   = document.getElementById('rf-filter-date').value.trim().toLowerCase();
@@ -13243,7 +13289,6 @@ function renderRecords() {
       : 'rec.none';
     tbody.innerHTML = `<tr><td colspan="${recCols}" style="text-align:center;padding:2.5rem;color:var(--text-faint);">${esc(t(why))}</td></tr>`;
     _recTabCounts(filtered, waitingLoose);
-    _recPager(0);
     return;
   }
 
@@ -13449,71 +13494,24 @@ function renderRecords() {
       </tr>` });
     });
   });
-  /* ── THE PAGE ── */
-  const per = REC_PER_PAGE;
-  const pages = Math.max(1, Math.ceil(items.length / per));
-  if (_recPage > pages) _recPage = pages;
-  if (_recPage < 1) _recPage = 1;
-  const from = (_recPage - 1) * per;
-  const slice = items.slice(from, from + per);
+  /* ONE PAGE, every row (the office: no pages). A plot's heading goes
+     above its first row. */
   let html = '';
   let lastPlot = null;
-  slice.forEach((it) => {
+  items.forEach((it) => {
     if (it.plot !== lastPlot) { html += it.head; lastPlot = it.plot; }
     html += it.html;
   });
   tbody.innerHTML = html;
   _recTabCounts(filtered, waitingLoose);
-  _recPager(items.length, from, slice.length, pages);
   /* The route thumbnails, for the rows that end up on screen. */
   try { _trackMinis(); } catch (_) {}
   try { _recClampRemarks(); } catch (_) {}
 }
 
-/* How many rows a page of Work Records holds. */
-var REC_PER_PAGE = 30;
-var _recPage = 1;
-
-/* A filter changed: back to the first page, then draw. */
+/* A filter changed: draw again. */
 function recFilterChanged() {
-  _recPage = 1;
   renderRecords();
-}
-
-function recGoPage(n) {
-  _recPage = n;
-  renderRecords();
-  const wrap = document.querySelector('#recsec-approved .tbl-wrap');
-  if (wrap) wrap.scrollTop = 0;
-}
-
-/* The range shown at the bottom left and the pages at the bottom right.
-   Pages past seven are shortened to the first, the last and the two either
-   side of the one open. */
-function _recPager(total, from, shown, pages) {
-  const el = document.getElementById('rec-pager');
-  if (!el) return;
-  if (!total) { el.innerHTML = ''; return; }
-  const range = `<span class="rp-range">${esc(t('rec.showing', { a: from + 1, b: from + shown, n: total }))}</span>`;
-  if (pages <= 1) { el.innerHTML = range; return; }
-  const want = new Set([1, pages, _recPage - 1, _recPage, _recPage + 1]);
-  let btns = '';
-  let last = 0;
-  for (let i = 1; i <= pages; i++) {
-    if (pages > 7 && !want.has(i)) continue;
-    if (last && i - last > 1) btns += '<span class="rp-gap">…</span>';
-    btns += `<button type="button" class="rp-btn${i === _recPage ? ' rp-on' : ''}" onclick="recGoPage(${i})"`
-      + `${i === _recPage ? ' aria-current="page"' : ''}>${i}</button>`;
-    last = i;
-  }
-  const arrow = (to, dis, lbl, d) => `<button type="button" class="rp-btn rp-arrow" onclick="recGoPage(${to})"${dis ? ' disabled' : ''}`
-    + ` title="${esc(t(lbl))}" aria-label="${esc(t(lbl))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"`
-    + ` stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
-  el.innerHTML = range + '<span class="rp-pages">'
-    + arrow(_recPage - 1, _recPage <= 1, 'rec.prevPage', 'M15 6l-6 6 6 6')
-    + btns
-    + arrow(_recPage + 1, _recPage >= pages, 'rec.nextPage', 'M9 6l6 6-6 6')
-    + '</span>';
 }
 
 /* A REMARK IS TWO LINES, and View more opens the rest. Measured after the
