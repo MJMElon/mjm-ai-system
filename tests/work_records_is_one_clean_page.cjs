@@ -226,26 +226,36 @@ async function boot(browser) {
     const cells = [...row.cells].map(td => getComputedStyle(td).textAlign.replace('start', 'left'));
     return { heads, cells, last: (tbl.tHead.rows[0].cells[tbl.tHead.rows[0].cells.length-1].querySelector("[data-i18n]") || tbl.tHead.rows[0].cells[tbl.tHead.rows[0].cells.length-1]).textContent.trim() };
   });
-  const WANT = ['left','left','left','center','left','right','center','left','center','center','center'];   // Done Repair came off
+  /* THE REDESIGN (Jan 2027): Date, Work Details, Plot, Batch, Quantity, Track
+     Record, Remark, Audit, NELOS Case, Status, Actions. */
+  const WANT = ['left','left','center','left','right','center','left','center','center','center','center'];
   check('the headings', align.heads, WANT);
   check('the cells under them', align.cells, WANT);
   check('the last column is headed Actions', align.last, 'Actions');
 
   } catch (e) { fail++; console.log('  FAIL '+'3. Every column sits where its type says, heading and cells alike'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
-  console.log('\n4. One table, no vertical lines, neutral chemical labels');
+  console.log('\n4. One table, subtle dividers, the chemical under the job');
   const look = await ev(() => {
     const tbl = document.querySelector('#recsec-approved .rec-table');
     const v = [...tbl.querySelectorAll('tbody td')].filter(td => {
       const s = getComputedStyle(td); return parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderRightWidth) > 0; }).length;
     const pills = [...tbl.querySelectorAll('.pill')].map(p => { const s = getComputedStyle(p); return [s.backgroundColor, s.borderTopWidth]; });
+    const heavy = [...tbl.querySelectorAll('tbody td')].filter(td => parseFloat(getComputedStyle(td).borderRightWidth) > 1).length;
+    const wk = tbl.querySelector('tbody td.rc-work');
+    const work = wk ? { t: !!wk.querySelector('.rc-work-t'), s: !!wk.querySelector('.rc-work-s'),
+      small: parseFloat(getComputedStyle(wk.querySelector('.rc-work-s')).fontSize) < parseFloat(getComputedStyle(wk.querySelector('.rc-work-t')).fontSize) } : null;
     const grp = tbl.querySelector('.rec-group-cell'), gs = getComputedStyle(grp);
-    return { v, pillKinds: [...new Set(pills.map(p => p.join('|')))], grp: [gs.backgroundColor, gs.color, Math.round(grp.getBoundingClientRect().height)],
+    return { v, heavy, work, pillKinds: [...new Set(pills.map(p => p.join('|')))], grp: [gs.backgroundColor, gs.color, Math.round(grp.getBoundingClientRect().height)],
              groupText: grp.textContent.replace(/\s+/g, ' ').trim(),
              thumbs: [...new Set([...tbl.querySelectorAll('.trk-mini')].map(s => s.getBoundingClientRect().width + 'x' + s.getBoundingClientRect().height))] };
   });
-  check('no body cell draws a vertical line', look.v, 0);
-  check('every chemical label is the one neutral label, with no outline', look.pillKinds, ['rgb(242, 245, 243)|0px']);
+  /* The office asked for SUBTLE vertical dividers now, so a line is allowed
+     and a heavy one is not. */
+  check('the vertical dividers are hairlines, never heavy', look.heavy, 0);
+  check('the job and its chemical are one Work Details cell, the chemical smaller under it',
+        look.work, { t: true, s: true, small: true });
+  check('and there is no separate chemical label any more', look.pillKinds, []);
   check('the plot group is a light green band, compact', [look.grp[0], look.grp[2] <= 40], ['rgb(232, 243, 236)', true]);
   check('…and says the plot and its tasks', look.groupText, 'Plot B1 Task : 2/3');
 
@@ -323,7 +333,9 @@ async function boot(browser) {
       cls: b.className, text: (b.textContent || '').replace(/\s+/g, ' ').trim(),
       click: b.getAttribute('onclick'), w: Math.round(b.getBoundingClientRect().width),
       colour: getComputedStyle(b).color }));
-    return { open: of(rows[1]), checked: of(rows[0]),
+    const chip = [...rows[0].querySelectorAll('td.rc-status button')].map(b => ({ cls: b.className,
+      text: (b.textContent || '').replace(/\s+/g, ' ').trim(), title: !!b.title, click: b.getAttribute('onclick') }));
+    return { open: of(rows[1]), checked: of(rows[0]), chip,
              oneLine: rows.every(tr => { const bs = [...tr.cells[tr.cells.length-1].querySelectorAll('button')];
                return bs.every(b => Math.abs(b.getBoundingClientRect().top - bs[0].getBoundingClientRect().top) < 2); }) };
   });
@@ -342,12 +354,16 @@ async function boot(browser) {
      none, it carries the word): it is that the cell holds exactly one
      control, that it is the shared chip and not a restatement of it, and
      that it calls the same handler the icon did. */
-  check('a checked row offers one control, and it is the shared Checked chip',
-        acts.checked.map(a => a.cls), ['rec-checked-badge rec-checked-btn']);
+  /* SINCE THE REDESIGN THE CHIP IS IN THE STATUS COLUMN, and the checked
+     row's Actions hold only the remark pencil. */
+  check('a checked row offers one action, the remark pencil',
+        acts.checked.map(a => String(a.click).replace(/\(\d+\)/, '()')), ['editRecRemark()']);
+  check('…its Status is the shared Checked chip',
+        acts.chip.map(a => a.cls), ['rec-checked-badge rec-checked-btn']);
   check('…reading CHECKED, with the who-and-when hover',
-        acts.checked.map(a => /CHECKED/i.test(a.text) && a.title), [true]);
+        acts.chip.map(a => /CHECKED/i.test(a.text) && a.title), [true]);
   check('…and pressing it unchecks the row',
-        acts.checked.map(a => String(a.click).replace(/\(\d+\)/, '()')), ['toggleChecked()']);
+        acts.chip.map(a => String(a.click).replace(/\(\d+\)/, '()')), ['toggleChecked()']);
   check('the buttons of every row sit on one line', acts.oneLine, true);
 
   } catch (e) { fail++; console.log('  FAIL '+'5. The actions are icons, and each one is the old button'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
@@ -368,7 +384,7 @@ async function boot(browser) {
 
   } catch (e) { fail++; console.log('  FAIL '+'6. Pressing them still does what the words did'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
-  console.log('\n7. Pending / Approved / Rejected are text tabs with a green underline');
+  console.log('\n7. The status tabs: the open one dark green, each with its count badge');
   /* Asked of whichever tab is ACTIVE rather than of Approved by name, so a
      fourth part, or a different one opening first, does not fail a check
      about how a tab is DRAWN. The three are still named, because a tab
@@ -379,21 +395,83 @@ async function boot(browser) {
     if (el.some((e) => !e)) return { missing: ids.filter((i) => !document.getElementById(i)) };
     const on = el.find((e) => e.classList.contains('active')), s = getComputedStyle(on);
     const off = el.find((e) => !e.classList.contains('active'));
+    const all = document.getElementById('recsec-btn-all');
+    const hs = [all, ...el].map((e) => Math.round(e.getBoundingClientRect().height));
     return { three: el.length, fill: s.backgroundColor, ink: s.color,
-             rule: s.boxShadow.includes('rgb(13, 92, 55)'), idle: getComputedStyle(off).color };
+             idleFill: getComputedStyle(off).backgroundColor, oneHeight: new Set(hs).size === 1,
+             icons: el.every((e) => !!e.querySelector('.rt-dot svg')),
+             allCount: !!document.getElementById('rec-count-all') };
   });
-  check('active: no fill, green text and underline; idle: grey', tabs,
-        { three: 3, fill: 'rgba(0, 0, 0, 0)', ink: 'rgb(13, 92, 55)', rule: true, idle: 'rgb(107, 122, 114)' });
+  check('active: dark green with white text; idle: light grey; all one height, each with its icon', tabs,
+        { three: 3, fill: 'rgb(13, 92, 55)', ink: 'rgb(255, 255, 255)', idleFill: 'rgb(244, 246, 245)',
+          oneHeight: true, icons: true, allCount: true });
 
   } catch (e) { fail++; console.log('  FAIL '+'7. Approved / Rejected are text tabs with a green underline'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
   try {
-  console.log('\n8. The toolbar and the head are one control height');
-  const hs = await ev(() => [...new Set([...document.querySelectorAll('#recview-list .toolbar .cf-btn, #recview-list .toolbar input.filter-sel, #recview-list .toolbar .btn-ico, .sm-head .sm-month-btn, .sm-head .sched-step')]
+  console.log('\n8. The filter row is one height, and so is the head');
+  const hs = await ev(() => [...new Set([...document.querySelectorAll('#recview-list .rec-filters .rf-box, #recview-list .rec-filters .btn-ico')]
     .filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)))]);
-  check('every control is 34px tall', hs, [34]);
+  check('every filter control is 40px tall', hs, [40]);
+  const hh = await ev(() => [...new Set([...document.querySelectorAll('.sm-head .sm-month-btn, .sm-head .sched-step')]
+    .filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)))]);
+  check('every control in the head is 34px tall', hh, [34]);
 
   } catch (e) { fail++; console.log('  FAIL '+'8. The toolbar and the head are one control height'+' -- could not be asked: ' + String(e.message).split('\n')[0]); }
-  if (SHOT) { await ev(() => { window.scrollTo(0, 0); }); await page.screenshot({ path: SHOT + '/work_records.png', fullPage: false }); }
+  try {
+  console.log('\n9. The redesign: subtitle, search, date picker, pages and View more');
+  const r9 = await ev(() => {
+    const out = {};
+    out.sub = (document.getElementById('sm-sub') || {}).textContent || '';
+    out.filtersUnderTabs = !!document.querySelector('.rec-tabs + .rec-filters');
+    switchRecSection('all', document.getElementById('recsec-btn-all'));
+    const dataRows = () => [...document.querySelectorAll('#rec-body tr')].filter(tr => !tr.classList.contains('plot-group-row') && tr.cells.length > 1);
+    const before = dataRows().length;
+    const q = document.getElementById('rf-filter-q');
+    q.value = 'B2'; recFilterChanged();
+    out.search = dataRows().map(tr => tr.querySelector('td.rc-plot') && tr.querySelector('td.rc-plot').textContent.trim());
+    q.value = ''; recFilterChanged();
+    out.back = dataRows().length === before;
+    const d = document.getElementById('rf-filter-date');
+    out.dateType = d.type;
+    const first = records.find(r => r.tarikh && _recInMonth(r, getMonth()) && NURSERY_PLOTS[getNursery()].includes(r.plot));
+    const iso = first ? _tarikhToISO(first.tarikh) : '';
+    d.value = iso; recFilterChanged();
+    out.dateHit = iso ? dataRows().length > 0 && dataRows().every(tr => tr.querySelector('td.rc-date').textContent.includes(_tarikhDisplay(iso))) : 'no dated row';
+    d.value = '2099-01-01'; recFilterChanged();
+    out.dateMiss = dataRows().length;
+    d.value = ''; recFilterChanged();
+    const saved = records.slice();
+    const base = records.find(r => r.plot === 'B1' && _recInMonth(r, getMonth()));
+    for (let i = 0; i < 40; i++) records.push(Object.assign({}, base, { id: 9000 + i, checked: false, remark: i === 0 ? 'line one of a long remark that keeps on going and going well past the two lines this cell is given, and then some more words after that' : '' }));
+    recFilterChanged();
+    out.page1 = dataRows().length;
+    out.range = (document.querySelector('#rec-pager .rp-range') || {}).textContent || '';
+    out.onBtn = (document.querySelector('#rec-pager .rp-on') || {}).textContent || '';
+    const more = document.querySelector('#rec-body .rc-more');
+    out.more = !!more;
+    if (more) { const box = more.previousElementSibling; const h = box.clientHeight; more.click(); out.opens = box.clientHeight > h; }
+    recGoPage(2);
+    out.page2 = dataRows().length;
+    out.page2Head = !!document.querySelector('#rec-body tr.plot-group-row');
+    records.length = 0; saved.forEach(r => records.push(r)); recFilterChanged();
+    out.noPager = !document.querySelector('#rec-pager .rp-btn');
+    return out;
+  });
+  check('the nursery and month are under the title', /Nursery — /.test(r9.sub), true);
+  check('the filter row sits under the status tabs', r9.filtersUnderTabs, true);
+  check('Search narrows to the plot searched for', [...new Set(r9.search)], ['B2']);
+  check('…and clearing it brings every row back', r9.back, true);
+  check('the date is a date picker', r9.dateType, 'date');
+  check('…picking a day keeps only that day', r9.dateHit, true);
+  check('…and a day with nothing shows nothing', r9.dateMiss, 0);
+  check('a long month is paged 30 rows at a time', r9.page1, 30);
+  check('…saying the range and the total', /^Showing 1 – 30 of \d+ records$/.test(r9.range), true);
+  check('…with page 1 lit', r9.onBtn, '1');
+  check('…page 2 has the rest, under its plot heading', [r9.page2 > 0, r9.page2Head], [true, true]);
+  check('a long remark gets View more, and it opens the rest', [r9.more, r9.opens], [true, true]);
+  check('a month of a few rows has no page buttons', r9.noPager, true);
+  } catch (e) { fail++; console.log('  FAIL 9. the redesign -- could not be asked: ' + String(e.message).split('\n')[0]); }
+  if (SHOT) { await ev(() => { switchRecSection('approved', document.getElementById('recsec-btn-approved')); window.scrollTo(0, 0); }); await page.waitForTimeout(500); await page.screenshot({ path: SHOT + '/work_records.png', fullPage: false }); }
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

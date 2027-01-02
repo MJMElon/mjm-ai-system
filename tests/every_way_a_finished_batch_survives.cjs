@@ -317,9 +317,9 @@ async function boot(browser) {
       const rows = [...document.querySelectorAll('#recview-list .rec-table tbody tr')]
         .filter((r) => r.querySelectorAll('td').length >= 6);
       if (!rows.length) return { text: 'no rows drawn', cls: '', tip: '' };
-      const hit = rows.filter((r) => String(r.querySelectorAll('td')[3].textContent).trim() === p);
+      const hit = rows.filter((r) => String(r.querySelectorAll('td')[2].textContent).trim() === p);
       if (hit.length !== 1) return { text: 'row not drawn', cls: '', tip: '' };
-      const d = hit[0].querySelectorAll('td')[w === 'batch' ? 4 : 5];
+      const d = hit[0].querySelectorAll('td')[w === 'batch' ? 3 : 4];
       const sp = d.querySelector('span');
       return { text: (d.textContent || '').trim(),
                cls: sp ? sp.className : 'no mark at all',

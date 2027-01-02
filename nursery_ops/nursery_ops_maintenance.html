@@ -23,7 +23,7 @@
        note in CLAUDE.md on the plate being the module. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b4332'/%3E%3Cg transform='translate(9.6 9.6) scale(1.8667)' fill='%23ffffff'%3E%3Cpath d='M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z'/%3E%3C/g%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="plot_maintenance_styles.css?v=203">
+  <link rel="stylesheet" href="plot_maintenance_styles.css?v=204">
     <script src="../shared/shared_cf_select.js"></script>
 <script src="../shared/shared_page_memory.js?v=2"></script>
 </head>
@@ -187,7 +187,7 @@
            Both hide themselves on a panel that has no use for them:
            Schedule shows every nursery at once, Setting has no month. -->
       <div class="sm-head">
-        <div class="sm-title" id="sm-title">Work Records</div>
+        <div class="sm-title-wrap"><div class="sm-title" id="sm-title">Work Records</div><div class="sm-sub" id="sm-sub"></div></div>
         <div class="sm-tools">
           <div class="top-ctrl" id="top-nursery-ctrl">
             <!-- Backing store for the circle buttons below, not its own
@@ -249,30 +249,6 @@
 
            The filters below belong to BOTH: whichever section is open
            answers the same question about the same nursery. -->
-        <div class="toolbar">
-          <select class="filter-sel" id="rf-filter-jenis" onchange="renderRecords()">
-            <option value="" data-i18n="rec.allJenis">All Jenis Kerja</option>
-            <option value="Penyemburan racun kulat dan serangga" data-i18n="jenis.pd">Penyemburan racun kulat dan serangga</option>
-            <option value="Meracun rumput secara selingan" data-i18n="jenis.interrow">Meracun rumput secara selingan</option>
-            <option value="Merumput" data-i18n="jenis.weeding">Merumput</option>
-            <option value="Membaja" data-i18n="jenis.manuring">Membaja</option>
-          </select>
-          <select class="filter-sel" id="rf-filter-plot" onchange="renderRecords()">
-            <option value="" data-i18n="rec.allPlot">All Plot</option>
-          </select>
-          <input class="filter-sel" type="text" id="rf-filter-date"
-                 placeholder="Filter by date…" data-i18n-ph="rec.filterDate" oninput="renderRecords()"
-                 style="width:160px;height:36px;padding:0 10px;font-size:12px;">
-          <!-- Icon buttons, at the office's request — the title says what
-               each does. No data-i18n here: applyI18n writes textContent,
-               which would replace the icon with words. -->
-          <button class="btn btn-primary btn-ico" onclick="openRecModal()" title="Add Record" aria-label="Add Record">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
-          </button>
-          <button class="btn btn-ico" onclick="syncRecordsFromSchedule()" title="Sync from Schedule" aria-label="Sync from Schedule">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-          </button>
-        </div>
 
         <!-- Approved / Rejected sit UNDER the filter row now, as tabs on the
              top edge of the table itself — the active one a white tab that
@@ -290,13 +266,51 @@
                filter. Two panes would be two copies of a twelve-column
                table, which is how the two come to disagree about a row. -->
           <button class="subtab-btn" id="recsec-btn-all"
-                  onclick="switchRecSection('all',this)"><span data-i18n="rec.partAll">All</span></button>
+                  onclick="switchRecSection('all',this)"><svg class="rt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span data-i18n="rec.partAll">All</span> <span class="rec-part-count" id="rec-count-all"></span></button>
           <button class="subtab-btn" id="recsec-btn-pending"
-                  onclick="switchRecSection('pending',this)"><span data-i18n="rec.partPending">Pending</span> <span class="rec-part-count" id="rec-count-pending"></span></button>
+                  onclick="switchRecSection('pending',this)"><span class="rt-dot rt-pend" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><span data-i18n="rec.partPending">Pending</span> <span class="rec-part-count" id="rec-count-pending"></span></button>
           <button class="subtab-btn" id="recsec-btn-approved"
-                  onclick="switchRecSection('approved',this)"><span data-i18n="rec.partApproved">Approved</span> <span class="rec-part-count" id="rec-count-approved"></span></button>
+                  onclick="switchRecSection('approved',this)"><span class="rt-dot rt-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12 4 4 8-8"/></svg></span><span data-i18n="rec.partApproved">Approved</span> <span class="rec-part-count" id="rec-count-approved"></span></button>
           <button class="subtab-btn" id="recsec-btn-rejected"
-                  onclick="switchRecSection('rejected',this)"><span data-i18n="rec.partRejected">Rejected</span> <span class="rec-part-count" id="rej-count"></span></button>
+                  onclick="switchRecSection('rejected',this)"><span class="rt-dot rt-bad" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M8 8l8 8M16 8l-8 8"/></svg></span><span data-i18n="rec.partRejected">Rejected</span> <span class="rec-part-count" id="rej-count"></span></button>
+        </div>
+
+        <!-- THE FILTER ROW, under the tabs: Work Type, Plot, Date, Search, then
+             the two page actions (Add Record, Sync). Every control is one
+             height. The filters answer for every tab. -->
+        <div class="toolbar rec-filters">
+          <label class="rf-box rf-box-sel"><span class="rf-lbl" data-i18n="rec.fWork">Work Type</span>
+          <select class="filter-sel" id="rf-filter-jenis" onchange="recFilterChanged()">
+            <option value="" data-i18n="rec.allJenis">All Jenis Kerja</option>
+            <option value="Penyemburan racun kulat dan serangga" data-i18n="jenis.pd">Penyemburan racun kulat dan serangga</option>
+            <option value="Meracun rumput secara selingan" data-i18n="jenis.interrow">Meracun rumput secara selingan</option>
+            <option value="Merumput" data-i18n="jenis.weeding">Merumput</option>
+            <option value="Membaja" data-i18n="jenis.manuring">Membaja</option>
+          </select></label>
+          <label class="rf-box rf-box-sel"><span class="rf-lbl" data-i18n="rec.plot">Plot</span>
+          <select class="filter-sel" id="rf-filter-plot" onchange="recFilterChanged()">
+            <option value="" data-i18n="rec.allPlot">All Plot</option>
+          </select></label>
+          <label class="rf-box rf-box-date"><span class="rf-lbl" data-i18n="rec.fDate">Date</span>
+          <input class="filter-sel" type="date" id="rf-filter-date" onchange="recFilterChanged()" oninput="recFilterChanged()"></label>
+          <div class="rf-box rf-box-q">
+            <svg class="rf-q-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input class="filter-sel" type="search" id="rf-filter-q" placeholder="Search..." data-i18n-ph="rec.searchPh"
+                   onkeydown="if(event.key==='Enter')recFilterChanged()" oninput="if(!this.value)recFilterChanged()">
+          </div>
+          <button class="btn btn-primary btn-ico rf-go" onclick="recFilterChanged()" title="Search" aria-label="Search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <span class="rf-gap"></span>
+          <!-- Icon buttons, at the office's request — the title says what
+               each does. No data-i18n here: applyI18n writes textContent,
+               which would replace the icon with words. -->
+          <button class="btn btn-ico" onclick="openRecModal()" title="Add Record" aria-label="Add Record">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+          </button>
+          <button class="btn btn-ico" onclick="syncRecordsFromSchedule()" title="Sync from Schedule" aria-label="Sync from Schedule">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
         </div>
 
         <div id="recsec-approved" class="recsec active">
@@ -325,27 +339,21 @@
                  cut to what it actually holds and the free text is allowed to
                  wrap. -->
             <colgroup>
-              <col style="width:90px;" ><!-- Date     — "03 Sep 2026" over two lines is fine -->
-              <col style="width:96px;" ><!-- Work Type -->
-              <col style="width:156px;"><!-- Chemical — the pill WRAPS inside this; see .rec-table .pill -->
-              <col style="width:52px;" ><!-- Plot     -->
-              <col style="width:138px;"><!-- Batch    — three a line, so five wrap to two -->
-              <col style="width:78px;" ><!-- Quantity -->
-              <col class="rc-ph" style="width:136px;"><!-- Track Record: picture + distance, e.g. 1.63 km -->
-              <!-- Remark and Audit sat 125 and 105 apart in a table whose
-                   spare width is shared out among the columns, so the wider
-                   Remark took most of it and left a hand's breadth of nothing
-                   between a dash and a verdict. Narrowed to what each holds:
-                   Remark is usually empty, Audit is one word. -->
-              <col class="rc-ph" style="width:80px;" ><!-- Remark   -->
-              <col class="rc-ph" style="width:84px;" ><!-- Audit    -->
-              <col class="rc-ph" style="width:70px;" ><!-- Nelos Case  -->
-              <col style="width:128px;"><!-- Check / Edit / Del — three icon buttons on one line -->
+              <col style="width:104px;"><!-- Date -->
+              <col style="width:190px;"><!-- Work Details: the job over its chemical -->
+              <col style="width:58px;" ><!-- Plot -->
+              <col style="width:96px;" ><!-- Batch -->
+              <col style="width:84px;" ><!-- Quantity -->
+              <col class="rc-ph" style="width:136px;"><!-- Track Record: picture + distance -->
+              <col class="rc-ph" style="width:150px;"><!-- Remark: two lines and View more -->
+              <col class="rc-ph" style="width:104px;"><!-- Audit -->
+              <col class="rc-ph" style="width:86px;" ><!-- NELOS Case -->
+              <col style="width:112px;"><!-- Status -->
+              <col style="width:104px;"><!-- Actions -->
             </colgroup>
             <thead><tr>
               <th class="th-left"          data-i18n="rec.tarikh">Tarikh</th>
-              <th class="th-left"          data-i18n="rec.jenis">Jenis Kerja</th>
-              <th class="th-left"          data-i18n="rec.racun">Racun / Chemical</th>
+              <th class="th-left"          data-i18n="rec.workDetails">Work Details</th>
               <th class="th-c"     data-i18n="rec.plot">Plot</th>
               <th class="th-left"  data-i18n="rec.batch">Batch</th>
               <th class="th-r"     data-i18n="rec.qty">Quantity</th>
@@ -373,17 +381,20 @@
                    than read from Nelos, because Nelos does not know which
                    maintenance row a case belongs to — see _nelosCell. -->
               <th class="th-c rc-ph" data-i18n="rec.nelos">Nelos Case</th>
-              <th class="th-c rec-act-th"><span data-i18n="rec.actions">Actions</span><button type="button" class="rec-chk-btn" id="rec-chk-btn" onclick="toggleRecChkMenu(event)" title="Filter: checked / unchecked" aria-label="Filter checked / unchecked"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" fill="currentColor"/></svg></button>
+              <th class="th-c rec-act-th"><span data-i18n="rec.status">Status</span><button type="button" class="rec-chk-btn" id="rec-chk-btn" onclick="toggleRecChkMenu(event)" title="Filter: checked / unchecked" aria-label="Filter checked / unchecked"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" fill="currentColor"/></svg></button>
                 <input type="hidden" id="rf-filter-check" value="" onchange="renderRecords()">
                 <div class="rec-chk-menu" id="rec-chk-menu" hidden>
                   <button type="button" data-v="" onclick="setRecChk('')"><span data-i18n="rec.chkAll">All</span></button>
                   <button type="button" data-v="checked" onclick="setRecChk('checked')"><span data-i18n="rec.chkChecked">Checked</span></button>
                   <button type="button" data-v="unchecked" onclick="setRecChk('unchecked')"><span data-i18n="rec.chkUnchecked">Unchecked</span></button>
                 </div></th>
+              <th class="th-c" data-i18n="rec.actions">Actions</th>
             </tr></thead>
             <tbody id="rec-body"></tbody>
           </table>
         </div></div>
+        <!-- The range shown and the pages, under the table. -->
+        <div class="rec-pager" id="rec-pager"></div>
 
         </div><!-- /recsec-approved -->
 
@@ -1181,7 +1192,7 @@
      page's own, and the office asked for it here; the rules are shared, so
      the file is shared. -->
 <script src="../shared/shared_npayroll_lock.js?v=3"></script>
-<script src="plot_maintenance_script.js?v=411"></script>
+<script src="plot_maintenance_script.js?v=412"></script>
 <script src="watchman_report.js?v=13"></script>
 
 <!-- Back to the top of the Work Record list. The record table runs to

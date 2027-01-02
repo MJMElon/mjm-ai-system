@@ -2525,3 +2525,115 @@ th.wk-th.sp-title{text-align:left !important;}
 .sp-title-acts{margin-left:14px;}
 tr.sp-names-row > td > .sp-names{position:sticky;left:12px;width:max-content;max-width:calc(100vw - 340px);}
 tr.sp-names-row > td .sp-names-add{margin-left:14px;}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   WORK RECORDS, REDESIGNED (Jan 2027)
+   The office reference: white page, light grey lines, MJM green for what is
+   selected and what matters. Tabs as a row of rounded tabs with counts, one
+   filter row under them, then the table with a light green sticky heading,
+   and the pages under it. Last in the file so it is the last word on this
+   page; everything is scoped to the Work Records list or the page head.
+   ══════════════════════════════════════════════════════════════════════════ */
+.sm-title-wrap{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.sm-sub{font-size:13.5px;font-weight:600;color:var(--wr-muted);}
+.sm-sub:empty{display:none;}
+#tab-record .maint-print-hdr{display:none;}
+@media print{#tab-record .maint-print-hdr{display:block;}}
+
+/* ── The status tabs ── */
+#recview-list .rec-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 0;margin:0 0 12px;
+  border-bottom:1px solid var(--wr-line);}
+#recview-list .rec-tabs .subtab-btn,
+#recview-list .rec-tabs #recsec-btn-rejected{display:inline-flex;align-items:center;gap:8px;height:40px;
+  padding:0 16px !important;margin:0 0 -1px;border:1px solid var(--wr-line) !important;border-bottom:none !important;
+  border-radius:10px 10px 0 0 !important;background:#f4f6f5 !important;color:var(--wr-text) !important;
+  font-size:13.5px;font-weight:700;box-shadow:none !important;}
+#recview-list .rec-tabs .subtab-btn:hover{background:#eaf2ed !important;}
+#recview-list .rec-tabs .subtab-btn.active,
+#recview-list .rec-tabs #recsec-btn-rejected.active{background:var(--wr-ink) !important;border-color:var(--wr-ink) !important;
+  color:#fff !important;box-shadow:none !important;}
+#recview-list .rec-tabs .rt-ico{width:16px;height:16px;flex:0 0 auto;}
+#recview-list .rec-tabs .rt-dot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;flex:0 0 auto;color:#fff;}
+#recview-list .rec-tabs .rt-dot svg{width:13px;height:13px;}
+#recview-list .rec-tabs .rt-pend{background:#f59e0b;}
+#recview-list .rec-tabs .rt-ok{background:#16a34a;}
+#recview-list .rec-tabs .rt-bad{background:#dc2626;}
+#recview-list .rec-tabs .subtab-btn.active .rt-dot{box-shadow:0 0 0 2px rgba(255,255,255,.55);}
+#recview-list .rec-part-count,
+#recview-list .rec-tabs .subtab-btn.active .rec-part-count{display:inline-grid;place-items:center;min-width:22px;height:20px;
+  margin-left:0;padding:0 6px;border-radius:999px;font-size:11px;font-weight:800;border:none;}
+#recview-list #rec-count-all{background:#e5ede8;color:var(--wr-ink);}
+#recview-list #rec-count-pending{background:#fde9c8;color:#92400e;}
+#recview-list #rec-count-approved{background:#d8f0df;color:#166534;}
+#recview-list #rej-count{background:#fcdcdc;color:#991b1b;}
+#recview-list .rec-tabs .subtab-btn.active .rec-part-count{background:rgba(255,255,255,.92);}
+
+/* ── The filter row ── */
+#recview-list .rec-filters{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0 0 12px;}
+#recview-list .rf-box{display:flex;align-items:center;gap:8px;height:40px;padding:0 4px 0 12px;
+  border:1px solid var(--wr-line);border-radius:var(--wr-r);background:#fff;min-width:0;}
+#recview-list .rf-box:focus-within{border-color:#9fc3ad;}
+#recview-list .rf-lbl{font-size:12.5px;font-weight:700;color:var(--wr-text);white-space:nowrap;}
+#recview-list .rf-box-sel{flex:1 1 220px;}
+#recview-list .rf-box-date{flex:0 1 230px;}
+#recview-list .rf-box-q{flex:1 1 240px;padding-left:10px;}
+#recview-list .rf-q-ico{width:16px;height:16px;color:var(--wr-muted);flex:0 0 auto;}
+#recview-list .rf-box .filter-sel,#recview-list .rf-box .cf-btn,
+#recview-list .rf-box input.filter-sel{flex:1 1 auto;min-width:0;width:100% !important;height:36px !important;
+  border:none !important;box-shadow:none !important;background:transparent !important;padding:0 6px !important;font-size:13px;font-weight:600;}
+#recview-list .rf-box .cf-wrap{flex:1 1 auto !important;width:auto !important;min-width:0;}
+#recview-list .rec-filters .rf-go{width:40px;height:40px;flex:0 0 40px;border-radius:var(--wr-r);}
+#recview-list .rec-filters .rf-gap{flex:0 0 4px;}
+#recview-list .rec-filters .btn-ico{width:40px;height:40px;flex:0 0 40px;}
+@media(max-width:1100px){#recview-list .rec-filters{flex-wrap:wrap;}
+  #recview-list .rf-box-sel,#recview-list .rf-box-date,#recview-list .rf-box-q{flex:1 1 45%;}}
+@media(max-width:600px){#recview-list .rf-box-sel,#recview-list .rf-box-date,#recview-list .rf-box-q{flex:1 1 100%;}}
+
+/* ── The table ── */
+#recview-list .card{border:1px solid var(--wr-line);border-radius:var(--wr-r);overflow:hidden;}
+#recsec-approved .tbl-wrap{max-height:calc(100vh - 290px);min-height:240px;overflow:auto;}
+#recview-list .rec-table thead th{position:sticky;top:0;z-index:2;background:#eaf4ee;color:var(--wr-text);
+  font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;padding:12px 10px;
+  border-bottom:1px solid #d7e7dd;border-right:1px solid #deece3;}
+#recview-list .rec-table thead th:last-child,#recview-list .rec-table tbody td:last-child{border-right:none;}
+#recview-list .rec-table tbody td{padding:12px 10px;height:64px;border-right:1px solid #f0f3f1;vertical-align:middle;}
+#recview-list .rec-table tbody tr:not(.plot-group-row):hover td{background:#f2f9f4;}
+#recview-list .rec-table td.rc-date{font-weight:600;}
+#recview-list .rec-table .rc-work-t{font-weight:700;color:var(--wr-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#recview-list .rec-table .rc-work-s{font-size:11.5px;color:var(--wr-muted);margin-top:2px;line-height:1.35;}
+#recview-list .rec-table td.rc-plot{color:var(--wr-ink);font-weight:800;font-size:14px;}
+#recview-list .rec-table td.rc-batch{color:var(--wr-text);}
+#recview-list .rec-table td.rc-qty{color:var(--wr-ink);font-weight:800;font-size:14px;}
+#recview-list .rec-table td.rc-status,#recview-list .rec-table td.rc-act{text-align:center;}
+#recview-list .rec-table .rec-st{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;
+  letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;}
+#recview-list .rec-table .rec-st-wait{background:#fdf0dc;color:#92400e;}
+#recview-list .rec-table .rec-st-ok{background:#e8f5ec;color:#166534;}
+#recview-list .rec-table .audit-pill.audit-ok{background:#e8f5ec;color:#166534;}
+#recview-list .rec-table .audit-pill.audit-bad{background:#fde8e8;color:#b42318;}
+#recview-list .rec-table .audit-pill{border-radius:999px;font-weight:800;}
+
+/* The remark: two lines, and View more for the rest. */
+#recview-list .rec-table .rc-clamp.rc-clamp-on{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;line-height:1.4;}
+#recview-list .rec-table .rc-more{display:inline-block;margin-top:2px;padding:0;border:0;background:none;
+  color:var(--wr-ink);font-size:11.5px;font-weight:700;cursor:pointer;}
+#recview-list .rec-table .rc-more:hover{text-decoration:underline;}
+
+
+/* The plot heading inside the table: slim, so the rows keep the page. */
+#recview-list .rec-table tr.plot-group-row td.rec-group-cell{height:auto;padding:6px 12px;border-right:none;}
+
+/* ── The pages ── */
+.rec-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 2px 4px;}
+.rec-pager:empty{display:none;}
+.rec-pager .rp-range{font-size:13px;font-weight:600;color:var(--wr-muted);}
+.rec-pager .rp-pages{display:inline-flex;align-items:center;gap:6px;}
+.rec-pager .rp-btn{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--wr-line);border-radius:var(--wr-r);
+  background:#fff;color:var(--wr-text);font-size:13px;font-weight:700;cursor:pointer;display:inline-grid;place-items:center;}
+.rec-pager .rp-btn:hover:not(:disabled){border-color:#9fc3ad;}
+.rec-pager .rp-btn.rp-on{background:var(--wr-ink);border-color:var(--wr-ink);color:#fff;}
+.rec-pager .rp-btn:disabled{opacity:.4;cursor:default;}
+.rec-pager .rp-arrow svg{width:16px;height:16px;}
+.rec-pager .rp-gap{color:var(--wr-muted);font-weight:700;}
+#recview-list .rec-table .chk-na{font-size:14px;}

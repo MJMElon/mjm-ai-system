@@ -165,9 +165,9 @@ const cells = (page) => page.evaluate(() => {
     .filter((tr) => tr.children.length > 3)
     .map((tr) => {
       const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-      const q = tr.children[5], sp = q.querySelector('span[title]');
+      const q = tr.children[4], sp = q.querySelector('span[title]');
       const state = !sp ? 'keyed' : (/qty-frozen/.test(sp.className) ? 'held' : 'link');
-      return txt(tr.children[3]) + ' ' + state + ' ' + txt(q);
+      return txt(tr.children[2]) + ' ' + state + ' ' + txt(q);
     }).sort();
 });
 

@@ -144,7 +144,7 @@ async function planAndSync(page, plot, chem) {
 const rows = (page) => page.evaluate(() =>
   [...document.querySelectorAll('#rec-body tr')]
     .filter((tr) => !tr.classList.contains('plot-group-row') && tr.children.length > 3)
-    .map((tr) => (tr.children[2].textContent || '').replace(/\s+/g, ' ').trim()));
+    .map((tr) => ((tr.children[1].querySelector('.rc-work-s') || tr.children[1]).textContent || '').replace(/\s+/g, ' ').trim()));
 
 const ticked = (page, plot) => page.evaluate((p) => {
   const n = getNursery(), m = getMonth();
@@ -250,7 +250,7 @@ const ticked = (page, plot) => page.evaluate((p) => {
 
     await page.evaluate(() => {
       const r = [...document.querySelectorAll('#rec-body tr')]
-        .find((tr) => tr.children.length > 3 && /B1/.test(tr.children[3].textContent));
+        .find((tr) => tr.children.length > 3 && /B1/.test(tr.children[2].textContent));
       r.querySelector('.btn-danger').click();
     });
     await page.waitForTimeout(150);
@@ -299,7 +299,7 @@ const ticked = (page, plot) => page.evaluate((p) => {
     const kept = await page.evaluate(() => {
       const r = [...document.querySelectorAll('#rec-body tr')]
         .find((tr) => tr.children.length > 3 && /Keyed by hand/.test(tr.textContent));
-      return r ? [...r.children].slice(3, 6).map((td) => td.textContent.replace(/\s+/g, ' ').trim()) : null;
+      return r ? [...r.children].slice(2, 5).map((td) => td.textContent.replace(/\s+/g, ' ').trim()) : null;
     });
     check('…with what was keyed into it', kept, ['B3', '268', '4,755']);
     await page.close();
@@ -360,7 +360,7 @@ const ticked = (page, plot) => page.evaluate((p) => {
     const cells = await page.evaluate(() => {
       const r = [...document.querySelectorAll('#rec-body tr')]
         .find((tr) => tr.children.length > 3 && /Becker/.test(tr.textContent));
-      return r ? [...r.children].slice(3, 6).map((td) => td.textContent.replace(/\s+/g, ' ').trim()) : null;
+      return r ? [...r.children].slice(2, 5).map((td) => td.textContent.replace(/\s+/g, ' ').trim()) : null;
     });
     check('the batch and the quantity are still on the row', cells, ['B1', '268', '4,755']);
     await page.close();
@@ -415,8 +415,16 @@ const ticked = (page, plot) => page.evaluate((p) => {
        rather than for the word, and the press below finds it the same way —
        looking for /Uncheck/ found nothing and took the harness down on a
        `.click` of undefined, with everything under it unasked. */
+    /* THE CHIP SITS IN THE STATUS COLUMN since the Work Records redesign,
+       and pressing it still unchecks. */
     checkTrue('…AND THE CHIP IS THE WAY BACK, not a dead end',
-              (await btns()).length === 1 && /CHECKED/i.test((await btns())[0]));
+              await page.evaluate(() => {
+                const r = [...document.querySelectorAll('#rec-body tr')]
+                  .find((tr) => tr.children.length > 3 && /Antracol/.test(tr.textContent));
+                const c = r && r.querySelector('td.rc-status .rec-checked-badge');
+                return !!c && /CHECKED/i.test(c.textContent)
+                  && /toggleChecked/.test(c.getAttribute('onclick') || '');
+              }));
 
     asked.length = 0;
     await page.evaluate(() => {

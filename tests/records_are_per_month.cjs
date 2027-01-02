@@ -150,7 +150,7 @@ const drawn = (page) => page.evaluate(() => {
       .filter((tr) => tr.children.length > 3)
       .forEach((tr) => {
         const txt = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
-        out.push(txt(tr.children[0]) + ' / ' + txt(tr.children[2]) + ' / ' + txt(tr.children[5]));
+        out.push(txt(tr.children[0]) + ' / ' + txt(tr.children[1].querySelector('.rc-work-s') || tr.children[1]) + ' / ' + txt(tr.children[4]));
       });
     if (!b) break;
   }

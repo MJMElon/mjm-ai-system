@@ -252,7 +252,7 @@ async function boot(browser) {
   console.log('\n2. Pending: every ticked row nobody has approved');
   await open('pending');
   const r = await rows();
-  const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[3]);
+  const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[2]);
   check('the unapproved rows are here', plots.sort(), ['B1', 'B2', 'B4']);
   check('and the approved one is NOT', plots.indexOf('B1') >= 0 && plots.length === 3, true);
   } catch (e) { fail++; console.log('  FAIL 2. pending -- ' + String(e.message).split('\n')[0]); }
@@ -261,7 +261,7 @@ async function boot(browser) {
   console.log('\n3. …and the work a worker did that is waiting for the FC');
   const waiting = await ev(() => [...document.querySelectorAll('#rec-body tr')]
     .filter((tr) => tr.querySelector('.rec-waiting') && !tr.classList.contains('rec-row-loose'))
-    .map((tr) => ({ plot: tr.children[3].textContent.trim(),
+    .map((tr) => ({ plot: tr.children[2].textContent.trim(),
                     chip: tr.querySelector('.rec-waiting').textContent.replace(/\s+/g, ' ').trim() })));
   check('the B2 row says somebody is waiting on it', (waiting[0] || {}).plot, 'B2');
   check('and the day they say they did it', /12 Nov/.test((waiting[0] || {}).chip || ''), true);
@@ -327,7 +327,7 @@ async function boot(browser) {
        row that has a date of its own — and that one carries no count, so
        the count check would silently read a row it is not about. */
     const row = [...document.querySelectorAll('#rec-body tr')]
-      .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === 'B2'
+      .find((tr) => tr.children[2] && tr.children[2].textContent.trim() === 'B2'
                  && tr.querySelector('.rec-waiting'));
     const el = row && row.querySelector('.rec-waiting');
     if (!el) return 'no chip';
@@ -356,7 +356,7 @@ async function boot(browser) {
      the two lines together. */
   const both = await ev(() => {
     const row = [...document.querySelectorAll('#rec-body tr')]
-      .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === 'B4'
+      .find((tr) => tr.children[2] && tr.children[2].textContent.trim() === 'B4'
                  && tr.querySelector('.rec-waiting'));
     if (!row) return 'no B4 row';
     const td = row.children[0], el = row.querySelector('.rec-waiting');
@@ -373,7 +373,7 @@ async function boot(browser) {
   const dash = await ev(() => {
     const cellOf = (plot) => {
       const row = [...document.querySelectorAll('#rec-body tr')]
-        .find((tr) => tr.children[3] && tr.children[3].textContent.trim() === plot
+        .find((tr) => tr.children[2] && tr.children[2].textContent.trim() === plot
                    && !tr.classList.contains('rec-row-loose'));
       return row ? row.children[0].textContent.replace(/\s+/g, ' ').trim() : 'no ' + plot;
     };
@@ -419,9 +419,9 @@ async function boot(browser) {
   console.log('\n4. A submission no scheduled round claims sits under ITS OWN PLOT');
   const r = await rows();
   const loose = (r.filter ? r : []).filter((x) => x.loose);
-  check('both are drawn', (loose.map ? loose : []).map((x) => x.cells[3]).sort(), ['B1', 'B5']);
+  check('both are drawn', (loose.map ? loose : []).map((x) => x.cells[2]).sort(), ['B1', 'B5']);
   check('with the worker on it',
-        loose.length ? /Rahim|Hadi/.test(loose[0].cells[7]) : 'no row', true);
+        loose.length ? /Rahim|Hadi/.test(loose[0].cells[6]) : 'no row', true);
   /* THE OFFICE'S OWN SENTENCE, and the one check that cannot pass on the
      previous page: the B1 submission is inside B1's group, under B1's own
      heading, not in a block above the plots. Read as the group the row
@@ -437,7 +437,7 @@ async function boot(browser) {
         return;
       }
       if (tr.classList.contains('rec-row-loose')) {
-        out.push({ plot: tr.children[3].textContent.trim(), group: plot });
+        out.push({ plot: tr.children[2].textContent.trim(), group: plot });
       }
     });
     return out;
@@ -511,9 +511,9 @@ async function boot(browser) {
     const btns = [...cell.querySelectorAll('button')];
     return {
       calls: btns.map((b) => String(b.getAttribute('onclick') || '').replace(/\(\d+\)/, '()')),
-      tag: !!cell.querySelector('.rec-loose-tag'),
+      tag: !!tr.querySelector('.rec-loose-tag'),   // in the Status column since the redesign
       wrap: getComputedStyle(cell).whiteSpace,
-      plot: tr.children[3].textContent.trim(),
+      plot: tr.children[2].textContent.trim(),
       id: (/\((\d+)\)/.exec(btns[0] ? btns[0].getAttribute('onclick') : '') || [])[1],
     };
   });
@@ -521,7 +521,7 @@ async function boot(browser) {
   check('…and they are the submission handlers, not three new ones',
         acts.calls || acts.err,
         ['approveSubmission()', 'editSubmission()', 'deleteSubmission()']);
-  check('…the "not on schedule" tag is still there beside them', acts.tag, true);
+  check('…the "not on schedule" tag is still on the row', acts.tag, true);
   /* The pill plus three icons in a nowrap cell makes the narrowest column
      on the row the widest and pushes the quantities off the screen. */
   check('…and that cell may wrap', acts.wrap, 'normal');
@@ -562,7 +562,7 @@ async function boot(browser) {
   console.log('\n5. Approved is what the FC approved, and nothing else');
   await open('approved');
   const r = await rows();
-  const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[3]);
+  const plots = (r.filter ? r : []).filter((x) => !x.group && !x.loose).map((x) => x.cells[2]);
   check('only the linked row', plots, ['B1']);
   /* NO CHIP HERE AT ALL — *"Approved tab 的橙色 完全不需要这个功能"*. 9106
      is a second submission waiting on the approved B1 row, so the fixture
@@ -651,8 +651,8 @@ async function boot(browser) {
      wrong reason, which is what the second run of this did. */
   const chemOn = async (w) => { await open(w);
     const rs = await rows();
-    return rs.filter((r) => !r.group && !r.loose && /^B7$/.test(r.cells[3]))
-             .map((r) => r.cells[2]); };
+    return rs.filter((r) => !r.group && !r.loose && /^B7$/.test(r.cells[2]))
+             .map((r) => r.cells[1]); };
   const appr = await chemOn('approved');
   const pend = await chemOn('pending');
   check('the CHECKED row is in Approved', (appr || []).some((s) => /Antracol/.test(s)), true);

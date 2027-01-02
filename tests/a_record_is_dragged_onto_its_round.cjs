@@ -235,7 +235,7 @@ const seedFn = () => {
   try {
   console.log('\n1. A row with a round to go to can be picked up; one without cannot');
   const rows = await ev(() => [...document.querySelectorAll('#rec-body tr.rec-row-loose')]
-    .map((tr) => ({ plot: tr.children[3].textContent.trim(),
+    .map((tr) => ({ plot: tr.children[2].textContent.trim(),
                     drag: tr.getAttribute('draggable') === 'true',
                     grab: tr.classList.contains('rec-row-drag'),
                     tip: (tr.querySelector('.rec-loose-tag') || {}).title || '' })));
@@ -332,7 +332,7 @@ const seedFn = () => {
   await page.waitForTimeout(150);
   const after = await ev(() => {
     const loose = [...document.querySelectorAll('#rec-body tr.rec-row-loose')]
-      .map((tr) => tr.children[3].textContent.trim());
+      .map((tr) => tr.children[2].textContent.trim());
     const tr = document.querySelector('#rec-body tr[data-rec-id="602"]');
     const chip = tr && tr.querySelector('.rec-waiting');
     return { loose, chip: chip ? chip.textContent.replace(/\s+/g, ' ').trim() : 'no chip',

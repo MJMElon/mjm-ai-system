@@ -7887,6 +7887,9 @@ const I18N = {
     'pdf.title':'Download Schedule PDF', 'pdf.short.pd':'P&D SPRAYING', 'pdf.short.manuring':'MANURING',
     'pdf.short.weeding':'WEEDING', 'pdf.short.interrow':'INTERROW SPRAY', 'pdf.merumput':'Weeding in polybag',
     'pdf.include':'Include schedules', 'btn.cancel':'Cancel', 'btn.downloadPdf':'⬇ Download PDF',
+    'rec.workDetails':'Work Details', 'rec.status':'Status', 'rec.fWork':'Work Type', 'rec.fDate':'Date', 'rec.searchPh':'Search...',
+    'rec.stPending':'Pending', 'rec.stApproved':'Approved', 'rec.viewMore':'View more', 'rec.viewLess':'View less',
+    'rec.showing':'Showing {a} – {b} of {n} records', 'rec.prevPage':'Previous page', 'rec.nextPage':'Next page',
     'rec.tarikh':'Date', 'rec.jenis':'Work Type', 'rec.racun':'Chemical',
     'rec.plot':'Plot', 'rec.batch':'Batch', 'rec.qty':'Quantity', 'rec.gaia':'Gaia', 'rec.remark':'Remark',
     'rec.audit':'Audit', 'rec.auditOk':'Satisfied', 'rec.auditBad':'Unsatisfied',
@@ -7896,7 +7899,7 @@ const I18N = {
     'rec.actions':'Actions',
     'rec.uncheck':'Uncheck', 'rec.edit':'Edit', 'rec.del':'Del', 'rec.checkedChip':'Checked',
     'rec.track':'Track Record', 'rec.trackView':'View track', 'rec.trackNone':'No walk was recorded for this job.',
-    'rec.nelos':'Nelos Case', 'rec.repaired':'Done Repair',
+    'rec.nelos':'NELOS Case', 'rec.repaired':'Done Repair',
     'rec.nelosNa':'A case is raised on Nelos when the auditor marks a job Unsatisfied. This one has not been.',
     'rec.repairedNa':'Closed by the Field Conductor once the repair is done — after a case has been opened.',
     'rec.donePct':'Done %', 'rec.none':'No records found.',
@@ -8139,6 +8142,9 @@ const I18N = {
     'pdf.title':'Muat Turun Jadual PDF', 'pdf.short.pd':'RACUN P&D', 'pdf.short.manuring':'MEMBAJA',
     'pdf.short.weeding':'MERUMPUT', 'pdf.short.interrow':'RACUN SELINGAN', 'pdf.merumput':'Merumput dalam polibeg',
     'pdf.include':'Sertakan jadual', 'btn.cancel':'Batal', 'btn.downloadPdf':'⬇ Muat Turun PDF',
+    'rec.workDetails':'Butiran Kerja', 'rec.status':'Status', 'rec.fWork':'Jenis Kerja', 'rec.fDate':'Tarikh', 'rec.searchPh':'Cari...',
+    'rec.stPending':'Belum Lulus', 'rec.stApproved':'Lulus', 'rec.viewMore':'Lihat lagi', 'rec.viewLess':'Kurangkan',
+    'rec.showing':'Menunjukkan {a} – {b} daripada {n} rekod', 'rec.prevPage':'Halaman sebelum', 'rec.nextPage':'Halaman seterusnya',
     'rec.tarikh':'Tarikh', 'rec.jenis':'Jenis Kerja', 'rec.racun':'Racun / Bahan',
     'rec.plot':'Plot', 'rec.batch':'Batch', 'rec.qty':'Kuantiti', 'rec.gaia':'Gaia', 'rec.remark':'Catatan',
     'rec.audit':'Audit', 'rec.auditOk':'Memuaskan', 'rec.auditBad':'Tidak Memuaskan',
@@ -8148,7 +8154,7 @@ const I18N = {
     'rec.actions':'Tindakan',
     'rec.uncheck':'Uncheck', 'rec.edit':'Edit', 'rec.del':'Del', 'rec.checkedChip':'Checked',
     'rec.track':'Rekod Laluan', 'rec.trackView':'Lihat laluan', 'rec.trackNone':'Tiada laluan direkodkan untuk kerja ini.',
-    'rec.nelos':'Kes Nelos', 'rec.repaired':'Pembaikan Selesai',
+    'rec.nelos':'Kes NELOS', 'rec.repaired':'Pembaikan Selesai',
     'rec.nelosNa':'Kes dibuka di Nelos apabila juruaudit menanda kerja Tidak Memuaskan. Kerja ini belum ditanda.',
     'rec.repairedNa':'Ditutup oleh Field Conductor selepas pembaikan siap \u2014 selepas kes dibuka.',
     'rec.donePct':'% Selesai', 'rec.none':'Tiada rekod dijumpai.',
@@ -9200,7 +9206,7 @@ function _nelosCaseOf(r) {
 function _nelosCell(r) {
   const caseId = _nelosCaseOf(r);
   if (!caseId) {
-    return `<span class="chk-btn chk-na" title="${esc(t('rec.nelosNa'))}">·</span>`;
+    return `<span class="chk-btn chk-na" title="${esc(t('rec.nelosNa'))}" style="color:var(--text-faint);">—</span>`;
   }
   const c = nelosCaseStatus[String(caseId)] || {};
   const solved = c.status === 'resolved' || c.status === 'closed';
@@ -11340,6 +11346,8 @@ function switchTab(name, btn) {
   const title = document.getElementById('sm-title');
   const src = btn || navTabFor(name);
   if (title && src) title.textContent = src.textContent.trim();
+  const smSub = document.getElementById('sm-sub');
+  if (smSub && name !== 'record') smSub.textContent = '';
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
   const panel = document.getElementById('tab-'+name);
   if (panel) panel.classList.add('active');
@@ -11453,6 +11461,7 @@ function switchRecSection(section, btn) {
      onto itself. */
   if (typeof _rejPickedIds !== 'undefined' && _rejPickedIds.size) _rejPickedIds.clear();
   _recSection = section;
+  _recPage = 1;
   const bar = btn ? btn.closest('.subtabs-bar') : null;
   if (bar) bar.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -13002,6 +13011,21 @@ function renderRecords() {
   const pF   = document.getElementById('rf-filter-plot').value;
   const dF   = document.getElementById('rf-filter-date').value.trim().toLowerCase();
   const nF   = getNursery();   // always follows topbar nursery selector
+  /* THE DATE BOX IS A PICKER NOW, so it hands back 2026-12-05. A day is
+     asked as a DAY: every day the row carries, in ISO, against the one
+     picked. Anything else typed in (an older link, a test) is still read
+     the old way, as words in the date. */
+  const dISO = /^\d{4}-\d{2}-\d{2}$/.test(dF) ? dF : '';
+  const dayHit = (d) => (dISO ? _tarikhToISO(d) === dISO || String(d || '').slice(0, 10) === dISO
+    : `${d || ''} ${_tarikhDisplay(d)}`.toLowerCase().includes(dF));
+  /* THE SEARCH looks across what a row says: the plot, the batch, the job,
+     the chemical, the remark and who checked it. Lower case, words as typed. */
+  const qEl  = document.getElementById('rf-filter-q');
+  const qF   = qEl ? qEl.value.trim().toLowerCase() : '';
+  const qHit = (parts) => !qF || parts.map((x) => String(x == null ? '' : x)).join(' ').toLowerCase().includes(qF);
+  const sub  = document.getElementById('sm-sub');
+  const recOn = document.getElementById('tab-record');
+  if (sub && recOn && recOn.classList.contains('active')) sub.textContent = (NURSERY_NAMES[nF] || nF) + ' \u2014 ' + getMonth();
 
   /* The second part of this list — the submissions that were sent back —
      answers the same question under the same filters, so it is redrawn from
@@ -13028,9 +13052,10 @@ function renderRecords() {
     if (dF) {
       const days = Array.isArray(r._fieldDates) && r._fieldDates.length
         ? r._fieldDates : [r.tarikh];
-      const hay = days.map((x) => `${x || ''} ${_tarikhDisplay(x)}`).join(' ').toLowerCase();
-      if (!hay.includes(dF)) return false;
+      if (!days.some(dayHit)) return false;
     }
+    if (qF && !qHit([r.plot, r.batch, jenisLabel(r.jenis), r.jenis, r.racun, r.remark,
+                     r.checkedBy, _tarikhDisplay(r.tarikh)])) return false;
     return true;
   });
 
@@ -13149,10 +13174,9 @@ function renderRecords() {
          narrowing to one plot leaves another plot's work on screen. */
       if (jF && _rejJenis(f) !== jF) return;
       if (pF && pk(f.plot_name) !== pk(pF)) return;
-      if (dF) {
-        const d = f.work_date || '';
-        if (!`${d} ${_tarikhDisplay(d)}`.toLowerCase().includes(dF)) return;
-      }
+      if (dF && !dayHit(f.work_date || '')) return;
+      if (qF && !qHit([f.plot_name, f.batch_name, jenisLabel(_rejJenis(f)), f.chemical,
+                       _rejWorkedBy(f), _tarikhDisplay(f.work_date)])) return;
       /* A CHECKED ROUND NO LONGER HIDES A SUBMISSION, and that is the whole
          of what the office found.
 
@@ -13219,6 +13243,7 @@ function renderRecords() {
       : 'rec.none';
     tbody.innerHTML = `<tr><td colspan="${recCols}" style="text-align:center;padding:2.5rem;color:var(--text-faint);">${esc(t(why))}</td></tr>`;
     _recTabCounts(filtered, waitingLoose);
+    _recPager(0);
     return;
   }
 
@@ -13324,18 +13349,16 @@ function renderRecords() {
       : t('rec.looseSub');
     return `<tr class="rec-row-loose${targets.length ? ' rec-row-drag' : ''}"${drag}>
       <td class="rc-date">${esc(_tarikhDisplay(f.work_date))}</td>
-      <td class="rc-jenis">${esc(jenisLabel(jenis) || '—')}</td>
-      <td class="rc-chem"><span class="pill ${pillCls(jenis)}">${esc(f.chemical || '—')}</span></td>
+      <td class="rc-work"><div class="rc-work-t">${esc(jenisLabel(jenis) || '—')}</div><div class="rc-work-s">${esc(f.chemical || '—')}</div></td>
       <td class="rc-plot">${esc(f.plot_name || '—')}</td>
       <td class="rc-batch">${esc(f.batch_name || '—')}</td>
       <td class="rc-qty">${f.qty == null || f.qty === '' ? '—' : numMY(Number(f.qty))}</td>
       <td class="rc-track rc-ph">—</td>
-      <td class="rc-remark rc-ph">${esc(_rejWorkedBy(f) || '—')}</td>
-      <td class="rc-act rc-act-loose" colspan="${_pend ? 1 : 3}">
-        <span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span>
-        ${/* 要有delete edit approve button: the same three the Sent back
-             list carries, on the worker record itself. Approve verifies it,
-             Edit corrects it, Delete removes it. */ ''}
+      <td class="rc-remark rc-ph"><div class="rc-clamp">${esc(_rejWorkedBy(f) || '—')}</div></td>
+      <td class="rc-c rc-ph">—</td>
+      <td class="rc-c rc-ph">—</td>
+      <td class="rc-status"><span class="rec-loose-tag" title="${esc(tagTip)}">${esc(t('rec.looseTag'))}</span></td>
+      <td class="rc-act rc-act-loose">
         <span class="rec-loose-act">${
           _recIconBtn('check', 'btn-check', `approveSubmission(${f.id})`, '✓ ' + t('rej.approve'), t('rej.approveTip'))}${
           _recIconBtn('edit', 'btn-edit', `editSubmission(${f.id})`, t('rec.edit'), 'Edit')}${
@@ -13344,7 +13367,10 @@ function renderRecords() {
     </tr>`;
   };
 
-  let html = '';
+  /* EVERY ROW IS BUILT FIRST and the page is cut after, so a plot heading
+     is drawn wherever its plot starts on a page, including a plot that runs
+     on from the page before. */
+  const items = [];   // { plot, head, html }
   sortedPlots.forEach(plot => {
     /* Inside a plot: the four jobs in the order the rest of the page already
        puts them, and inside each job the days in the order they happened.
@@ -13375,14 +13401,14 @@ function renderRecords() {
     const sub = plotAll[plot]
       ? `Task : ${plotDone[plot] || 0}/${plotAll[plot] || 0}`
       : t('rec.looseOnly');
-    html += `<tr class="plot-group-row">
+    const head = `<tr class="plot-group-row">
       <td colspan="${recCols}" class="rec-group-cell">
         <span class="rec-group-plot">Plot ${plot}</span>
         <span class="rec-group-sub">${esc(sub)}</span>
       </td>
     </tr>`;
     recs.forEach(r => {
-      if (r._loose) { html += looseRowHtml(r._loose); return; }
+      if (r._loose) { items.push({ plot, head, html: looseRowHtml(r._loose) }); return; }
       /* Settled rows carry a tint. The badge alone is at the far right of a
          wide table, so scanning down the middle of the sheet — the dates, the
          quantities — gave no clue which rows were agreed and which were still
@@ -13393,42 +13419,124 @@ function renderRecords() {
          rule, and only those light up. Written here rather than filtered
          here because the answer depends on which record is in the hand. */
       const _cls = [r.checked ? 'rec-row-checked' : ''].filter(Boolean).join(' ');
-      html += `<tr${_cls ? ` class="${_cls}"` : ''} data-rec-id="${r.id}"`
+      const approved = _recApproved(r);
+      items.push({ plot, head, html: `<tr${_cls ? ` class="${_cls}"` : ''} data-rec-id="${r.id}"`
         + ` ondragover="recDragOver(event,${r.id})" ondragleave="recDragLeave(event)"`
         + ` ondrop="recDrop(event,${r.id})">
         <td class="rc-date">${_dateWithChip(r, waitingOn[r.id])}</td>
-        <td class="rc-jenis">${jenisLabel(r.jenis)}</td>
-        <td class="rc-chem"><span class="pill ${pillCls(r.jenis)}">${r.racun||'—'}</span></td>
+        <td class="rc-work"><div class="rc-work-t">${jenisLabel(r.jenis)}</div><div class="rc-work-s">${r.racun || '—'}</div></td>
         <td class="rc-plot">${r.plot}</td>
         <td class="rc-batch">${_batchCell(r)}</td>
         <td class="rc-qty">${_qtyCell(r)}</td>
         <td class="rc-track rc-ph">${_trackCell(r)}</td>
-        <td class="rc-remark rc-ph">${_proofCell(r)}</td>
+        <td class="rc-remark rc-ph"><div class="rc-clamp">${_proofCell(r)}</div></td>
         <td class="rc-c rc-ph">${_auditCell(r)}</td>
         <td class="rc-c rc-ph">${_nelosCell(r)}</td>
+        <td class="rc-status">${r.checked
+            /* THE CHIP IS THE SHARED ONE, and pressing it unchecks, as it
+               always has. It moved out of Actions into the Status column. */
+            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
+            : `<span class="rec-st ${approved ? 'rec-st-ok' : 'rec-st-wait'}">${esc(t(approved ? 'rec.stApproved' : 'rec.stPending'))}</span>`}</td>
         <td class="rc-act">
           ${r.checked
-            /* THE REMARK IS WRITABLE WHILE CHECKED. It sits beside the chip
-               so the row's remark never needs an uncheck. */
-            ? _checkedChipHtml(r.checkedBy, r.checkedAt, `toggleChecked(${r.id})`)
-              + _recIconBtn('edit', 'btn-edit', `editRecRemark(${r.id})`, 'Remark', 'Write or change the remark — no need to uncheck')
-            /* UNCHECK IS OFFERED TO WHOEVER COULD CHECK. A one-way button is
-               not a lock, it is a trap. The lock itself stays: a checked row
-               offers Uncheck and nothing else -- see _recLocked. */
-            /* THE CHIP IS THE SHARED ONE. This row restated it, and the
-               other four sheets then drifted away from it — which is what
-               the office was looking at. */
+            /* THE REMARK IS WRITABLE WHILE CHECKED, so the row's remark never
+               needs an uncheck. A checked row offers nothing else. */
+            ? _recIconBtn('edit', 'btn-edit', `editRecRemark(${r.id})`, 'Remark', 'Write or change the remark — no need to uncheck')
             : _recIconBtn('check', 'btn-check', `toggleChecked(${r.id})`, '✓ Check', 'Check — locks the row for normal users')
               + _recIconBtn('edit', 'btn-edit', `editRec(${r.id})`, t('rec.edit'), 'Edit')
               + _recIconBtn('trash', 'btn-danger', `deleteRec(${r.id})`, t('rec.del'), 'Delete')}
         </td>
-      </tr>`;
+      </tr>` });
     });
+  });
+  /* ── THE PAGE ── */
+  const per = REC_PER_PAGE;
+  const pages = Math.max(1, Math.ceil(items.length / per));
+  if (_recPage > pages) _recPage = pages;
+  if (_recPage < 1) _recPage = 1;
+  const from = (_recPage - 1) * per;
+  const slice = items.slice(from, from + per);
+  let html = '';
+  let lastPlot = null;
+  slice.forEach((it) => {
+    if (it.plot !== lastPlot) { html += it.head; lastPlot = it.plot; }
+    html += it.html;
   });
   tbody.innerHTML = html;
   _recTabCounts(filtered, waitingLoose);
+  _recPager(items.length, from, slice.length, pages);
   /* The route thumbnails, for the rows that end up on screen. */
   try { _trackMinis(); } catch (_) {}
+  try { _recClampRemarks(); } catch (_) {}
+}
+
+/* How many rows a page of Work Records holds. */
+var REC_PER_PAGE = 30;
+var _recPage = 1;
+
+/* A filter changed: back to the first page, then draw. */
+function recFilterChanged() {
+  _recPage = 1;
+  renderRecords();
+}
+
+function recGoPage(n) {
+  _recPage = n;
+  renderRecords();
+  const wrap = document.querySelector('#recsec-approved .tbl-wrap');
+  if (wrap) wrap.scrollTop = 0;
+}
+
+/* The range shown at the bottom left and the pages at the bottom right.
+   Pages past seven are shortened to the first, the last and the two either
+   side of the one open. */
+function _recPager(total, from, shown, pages) {
+  const el = document.getElementById('rec-pager');
+  if (!el) return;
+  if (!total) { el.innerHTML = ''; return; }
+  const range = `<span class="rp-range">${esc(t('rec.showing', { a: from + 1, b: from + shown, n: total }))}</span>`;
+  if (pages <= 1) { el.innerHTML = range; return; }
+  const want = new Set([1, pages, _recPage - 1, _recPage, _recPage + 1]);
+  let btns = '';
+  let last = 0;
+  for (let i = 1; i <= pages; i++) {
+    if (pages > 7 && !want.has(i)) continue;
+    if (last && i - last > 1) btns += '<span class="rp-gap">…</span>';
+    btns += `<button type="button" class="rp-btn${i === _recPage ? ' rp-on' : ''}" onclick="recGoPage(${i})"`
+      + `${i === _recPage ? ' aria-current="page"' : ''}>${i}</button>`;
+    last = i;
+  }
+  const arrow = (to, dis, lbl, d) => `<button type="button" class="rp-btn rp-arrow" onclick="recGoPage(${to})"${dis ? ' disabled' : ''}`
+    + ` title="${esc(t(lbl))}" aria-label="${esc(t(lbl))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"`
+    + ` stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
+  el.innerHTML = range + '<span class="rp-pages">'
+    + arrow(_recPage - 1, _recPage <= 1, 'rec.prevPage', 'M15 6l-6 6 6 6')
+    + btns
+    + arrow(_recPage + 1, _recPage >= pages, 'rec.nextPage', 'M9 6l6 6-6 6')
+    + '</span>';
+}
+
+/* A REMARK IS TWO LINES, and View more opens the rest. Measured after the
+   draw: only a remark that really runs past two lines gets the button. A
+   cell holding a photo is left as it is, the photo being the answer. */
+function _recClampRemarks() {
+  document.querySelectorAll('#rec-body .rc-clamp').forEach((box) => {
+    if (box.dataset.clampDone) return;
+    box.dataset.clampDone = '1';
+    if (box.querySelector('img,.trk-btn,.proof-thumb,button')) return;
+    box.classList.add('rc-clamp-on');
+    if (box.scrollHeight <= box.clientHeight + 2) { box.classList.remove('rc-clamp-on'); return; }
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'rc-more';
+    more.textContent = t('rec.viewMore');
+    more.onclick = (e) => {
+      e.stopPropagation();
+      const open = box.classList.toggle('rc-clamp-on');
+      more.textContent = t(open ? 'rec.viewMore' : 'rec.viewLess');
+    };
+    box.after(more);
+  });
 }
 
 /* The two counts on the tabs, off the SAME filtered list the table is drawn
@@ -13443,6 +13551,7 @@ function _recTabCounts(filtered, loose) {
     el.style.display = n ? '' : 'none';
   };
   const approved = filtered.filter(_recApproved).length;
+  set('rec-count-all', filtered.length + (loose || []).length);
   set('rec-count-approved', approved);
   set('rec-count-pending', filtered.length - approved + (loose || []).length);
   /* WHICH TAB IS LIT IS READ OFF `_recSection`, never written into the
